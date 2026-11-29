@@ -187,8 +187,9 @@ pub struct Config {
     pub uptime_timeout_secs: u64,
     /// How often the cold tier is sealed, in seconds.
     ///
-    /// `0` turns the cold tier off. The default is every hour: the seal only
-    /// writes the days that are due, so most of the time it has nothing to do.
+    /// **The cold tier is off by default** (`0`) ⇒ ⇒ the rows stay in the hot
+    /// tier until somebody asks for the archive. Turning it on is one env
+    /// var: the seal runs on that clock and the merge rides along with it.
     pub cold_interval_secs: u64,
     /// How often the complete weeks are merged into one shard each, in
     /// seconds.
@@ -442,10 +443,11 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(10);
 
-        // The cold tier: sealed every hour, with two days of grace.
+        // The cold tier: **off by default** — the rows stay in the hot tier
+        // until somebody turns the archive on.
         let cold_interval_secs = env_any("SUMIMI_COLD_INTERVAL_SECS")
             .and_then(|v| v.parse().ok())
-            .unwrap_or(3600);
+            .unwrap_or(0);
         let cold_grace_days = env_any("SUMIMI_COLD_GRACE_DAYS")
             .and_then(|v| v.parse().ok())
             .unwrap_or(2)
