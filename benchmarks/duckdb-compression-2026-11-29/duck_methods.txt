@@ -1,0 +1,82 @@
+the type      the methods the engine takes
+------------------------------------------------------------------------------------------------
+VARCHAR       uncompressed, zstd
+              refused none: Not implemented Error: Enum value: unrecognized value "none" for enum "CompressionType"
+              refused constant: Binder Error: Can't compress column "c" with type 'VARCHAR' (physical: VARCHAR) using compression type 'Constant'
+              refused rle: Binder Error: Can't compress column "c" with type 'VARCHAR' (physical: VARCHAR) using compression type 'RLE'
+              refused dictionary: Binder Error: Can't compress using user-provided compression type 'Dictionary', that type is deprecated and only has decompress support
+              refused fsst: Binder Error: Can't compress using user-provided compression type 'FSST', that type is deprecated and only has decompress support
+              refused chimp: Binder Error: Can't compress using user-provided compression type 'Chimp', that type is deprecated and only has decompress support
+              refused patas: Binder Error: Can't compress using user-provided compression type 'Patas', that type is deprecated and only has decompress support
+              refused bitpacking: Binder Error: Can't compress column "c" with type 'VARCHAR' (physical: VARCHAR) using compression type 'BitPacking'
+              refused pfor: Binder Error: Can't compress using user-provided compression type 'PFOR', that type is not available yet
+              refused roaring: Binder Error: Can't compress column "c" with type 'VARCHAR' (physical: VARCHAR) using compression type 'Roaring'
+              refused alp: Binder Error: Can't compress column "c" with type 'VARCHAR' (physical: VARCHAR) using compression type 'ALP'
+              refused alprd: Binder Error: Can't compress column "c" with type 'VARCHAR' (physical: VARCHAR) using compression type 'ALPRD'
+BLOB          uncompressed, zstd
+              refused none: Not implemented Error: Enum value: unrecognized value "none" for enum "CompressionType"
+              refused constant: Binder Error: Can't compress column "c" with type 'BLOB' (physical: VARCHAR) using compression type 'Constant'
+              refused rle: Binder Error: Can't compress column "c" with type 'BLOB' (physical: VARCHAR) using compression type 'RLE'
+              refused dictionary: Binder Error: Can't compress using user-provided compression type 'Dictionary', that type is deprecated and only has decompress support
+              refused fsst: Binder Error: Can't compress using user-provided compression type 'FSST', that type is deprecated and only has decompress support
+              refused chimp: Binder Error: Can't compress using user-provided compression type 'Chimp', that type is deprecated and only has decompress support
+              refused patas: Binder Error: Can't compress using user-provided compression type 'Patas', that type is deprecated and only has decompress support
+              refused bitpacking: Binder Error: Can't compress column "c" with type 'BLOB' (physical: VARCHAR) using compression type 'BitPacking'
+              refused pfor: Binder Error: Can't compress using user-provided compression type 'PFOR', that type is not available yet
+              refused roaring: Binder Error: Can't compress column "c" with type 'BLOB' (physical: VARCHAR) using compression type 'Roaring'
+              refused alp: Binder Error: Can't compress column "c" with type 'BLOB' (physical: VARCHAR) using compression type 'ALP'
+              refused alprd: Binder Error: Can't compress column "c" with type 'BLOB' (physical: VARCHAR) using compression type 'ALPRD'
+TIMESTAMP     uncompressed, constant, rle, bitpacking
+              refused none: Not implemented Error: Enum value: unrecognized value "none" for enum "CompressionType"
+              refused dictionary: Binder Error: Can't compress using user-provided compression type 'Dictionary', that type is deprecated and only has decompress support
+              refused fsst: Binder Error: Can't compress using user-provided compression type 'FSST', that type is deprecated and only has decompress support
+              refused chimp: Binder Error: Can't compress using user-provided compression type 'Chimp', that type is deprecated and only has decompress support
+              refused patas: Binder Error: Can't compress using user-provided compression type 'Patas', that type is deprecated and only has decompress support
+              refused pfor: Binder Error: Can't compress using user-provided compression type 'PFOR', that type is not available yet
+              refused zstd: Binder Error: Can't compress column "c" with type 'TIMESTAMP' (physical: INT64) using compression type 'ZSTD'
+              refused roaring: Binder Error: Can't compress column "c" with type 'TIMESTAMP' (physical: INT64) using compression type 'Roaring'
+              refused alp: Binder Error: Can't compress column "c" with type 'TIMESTAMP' (physical: INT64) using compression type 'ALP'
+              refused alprd: Binder Error: Can't compress column "c" with type 'TIMESTAMP' (physical: INT64) using compression type 'ALPRD'
+UUID          uncompressed, constant, rle, bitpacking
+              refused none: Not implemented Error: Enum value: unrecognized value "none" for enum "CompressionType"
+              refused dictionary: Binder Error: Can't compress using user-provided compression type 'Dictionary', that type is deprecated and only has decompress support
+              refused fsst: Binder Error: Can't compress using user-provided compression type 'FSST', that type is deprecated and only has decompress support
+              refused chimp: Binder Error: Can't compress using user-provided compression type 'Chimp', that type is deprecated and only has decompress support
+              refused patas: Binder Error: Can't compress using user-provided compression type 'Patas', that type is deprecated and only has decompress support
+              refused pfor: Binder Error: Can't compress using user-provided compression type 'PFOR', that type is not available yet
+              refused zstd: Binder Error: Can't compress column "c" with type 'UUID' (physical: INT128) using compression type 'ZSTD'
+              refused roaring: Binder Error: Can't compress column "c" with type 'UUID' (physical: INT128) using compression type 'Roaring'
+              refused alp: Binder Error: Can't compress column "c" with type 'UUID' (physical: INT128) using compression type 'ALP'
+              refused alprd: Binder Error: Can't compress column "c" with type 'UUID' (physical: INT128) using compression type 'ALPRD'
+DOUBLE        uncompressed, constant, rle, alp, alprd
+              refused none: Not implemented Error: Enum value: unrecognized value "none" for enum "CompressionType"
+              refused dictionary: Binder Error: Can't compress using user-provided compression type 'Dictionary', that type is deprecated and only has decompress support
+              refused fsst: Binder Error: Can't compress using user-provided compression type 'FSST', that type is deprecated and only has decompress support
+              refused chimp: Binder Error: Can't compress using user-provided compression type 'Chimp', that type is deprecated and only has decompress support
+              refused patas: Binder Error: Can't compress using user-provided compression type 'Patas', that type is deprecated and only has decompress support
+              refused bitpacking: Binder Error: Can't compress column "c" with type 'DOUBLE' (physical: DOUBLE) using compression type 'BitPacking'
+              refused pfor: Binder Error: Can't compress using user-provided compression type 'PFOR', that type is not available yet
+              refused zstd: Binder Error: Can't compress column "c" with type 'DOUBLE' (physical: DOUBLE) using compression type 'ZSTD'
+              refused roaring: Binder Error: Can't compress column "c" with type 'DOUBLE' (physical: DOUBLE) using compression type 'Roaring'
+BIGINT        uncompressed, constant, rle, bitpacking
+              refused none: Not implemented Error: Enum value: unrecognized value "none" for enum "CompressionType"
+              refused dictionary: Binder Error: Can't compress using user-provided compression type 'Dictionary', that type is deprecated and only has decompress support
+              refused fsst: Binder Error: Can't compress using user-provided compression type 'FSST', that type is deprecated and only has decompress support
+              refused chimp: Binder Error: Can't compress using user-provided compression type 'Chimp', that type is deprecated and only has decompress support
+              refused patas: Binder Error: Can't compress using user-provided compression type 'Patas', that type is deprecated and only has decompress support
+              refused pfor: Binder Error: Can't compress using user-provided compression type 'PFOR', that type is not available yet
+              refused zstd: Binder Error: Can't compress column "c" with type 'BIGINT' (physical: INT64) using compression type 'ZSTD'
+              refused roaring: Binder Error: Can't compress column "c" with type 'BIGINT' (physical: INT64) using compression type 'Roaring'
+              refused alp: Binder Error: Can't compress column "c" with type 'BIGINT' (physical: INT64) using compression type 'ALP'
+              refused alprd: Binder Error: Can't compress column "c" with type 'BIGINT' (physical: INT64) using compression type 'ALPRD'
+INTEGER       uncompressed, constant, rle, bitpacking
+              refused none: Not implemented Error: Enum value: unrecognized value "none" for enum "CompressionType"
+              refused dictionary: Binder Error: Can't compress using user-provided compression type 'Dictionary', that type is deprecated and only has decompress support
+              refused fsst: Binder Error: Can't compress using user-provided compression type 'FSST', that type is deprecated and only has decompress support
+              refused chimp: Binder Error: Can't compress using user-provided compression type 'Chimp', that type is deprecated and only has decompress support
+              refused patas: Binder Error: Can't compress using user-provided compression type 'Patas', that type is deprecated and only has decompress support
+              refused pfor: Binder Error: Can't compress using user-provided compression type 'PFOR', that type is not available yet
+              refused zstd: Binder Error: Can't compress column "c" with type 'INTEGER' (physical: INT32) using compression type 'ZSTD'
+              refused roaring: Binder Error: Can't compress column "c" with type 'INTEGER' (physical: INT32) using compression type 'Roaring'
+              refused alp: Binder Error: Can't compress column "c" with type 'INTEGER' (physical: INT32) using compression type 'ALP'
+              refused alprd: Binder Error: Can't compress column "c" with type 'INTEGER' (physical: INT32) using compression type 'ALPRD'

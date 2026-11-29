@@ -1,0 +1,18 @@
+DuckDB · the time columns' shape · 2767665 rows · 3 site files
+
+the column       the shape               the bytes      B/row  the bits
+----------------------------------------------------------------------
+created_at       TIMESTAMP (µs)           11010048       3.98      31.8
+created_at       TIMESTAMP_MS              7340032       2.65      21.2
+created_at       TIMESTAMP_S               3145728       1.14       9.1
+created_at       BIGINT ms                 7340032       2.65      21.2
+created_at       BIGINT s                  3145728       1.14       9.1
+created_at       TIMESTAMP · cut to ms       11010048       3.98      31.8
+created_at       TIMESTAMP · cut to s       11010048       3.98      31.8
+session_start    TIMESTAMP (µs)           13107200       4.74      37.9
+session_start    TIMESTAMP_MS              8650752       3.13      25.0
+session_start    TIMESTAMP_S               6553600       2.37      18.9
+session_start    BIGINT ms                 8650752       3.13      25.0
+session_start    BIGINT s                  6553600       2.37      18.9
+session_start    TIMESTAMP · cut to ms       13107200       4.74      37.9
+session_start    TIMESTAMP · cut to s       13107200       4.74      37.9

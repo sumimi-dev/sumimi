@@ -1,0 +1,208 @@
+DuckDB · the per-column knob · 2767665 rows · 3 site files
+
+the column         the type       the method  the bytes     B/row
+--------------------------------------------------------------------
+browser            VARCHAR    the auto choice    2359296      0.85  ← the best
+browser            VARCHAR       zstd (4096)   18874368      6.82
+browser            VARCHAR          zstd (0)   18874368      6.82
+browser            VARCHAR      uncompressed   30408704     10.99
+browser_version    VARCHAR    the auto choice    2359296      0.85  ← the best
+browser_version    VARCHAR       zstd (4096)   18874368      6.82
+browser_version    VARCHAR          zstd (0)   18874368      6.82
+browser_version    VARCHAR      uncompressed   19660800      7.10
+channel            VARCHAR    the auto choice    2359296      0.85  ← the best
+channel            VARCHAR       zstd (4096)   18874368      6.82
+channel            VARCHAR          zstd (0)   18874368      6.82
+channel            VARCHAR      uncompressed   30670848     11.08
+city               VARCHAR    the auto choice    2621440      0.95  ← the best
+city               VARCHAR       zstd (4096)   18874368      6.82
+city               VARCHAR          zstd (0)   18874368      6.82
+city               VARCHAR      uncompressed   32243712     11.65
+cls                DOUBLE     the auto choice     786432      0.28  ← the best
+cls                DOUBLE                alp     786432      0.28
+cls                DOUBLE                rle     786432      0.28
+cls                DOUBLE       uncompressed     786432      0.28
+country            VARCHAR    the auto choice    2359296      0.85  ← the best
+country            VARCHAR       zstd (4096)   18874368      6.82
+country            VARCHAR          zstd (0)   18874368      6.82
+country            VARCHAR      uncompressed   18874368      6.82
+created_at         TIMESTAMP  the auto choice   11010048      3.98  ← the best
+created_at         TIMESTAMP      bitpacking   11010048      3.98
+created_at         TIMESTAMP             rle   24379392      8.81
+created_at         TIMESTAMP    uncompressed   24641536      8.90
+device             VARCHAR    the auto choice    1835008      0.66  ← the best
+device             VARCHAR       zstd (4096)   18874368      6.82
+device             VARCHAR          zstd (0)   18874368      6.82
+device             VARCHAR      uncompressed   30670848     11.08
+event_id           UUID       the auto choice    5242880      1.89  ← the best
+event_id           UUID           bitpacking    5242880      1.89
+event_id           UUID                  rle   51380224     18.56
+event_id           UUID         uncompressed   47972352     17.33
+event_name         VARCHAR    the auto choice    2359296      0.85  ← the best
+event_name         VARCHAR       zstd (4096)   13369344      4.83
+event_name         VARCHAR          zstd (0)   13369344      4.83
+event_name         VARCHAR      uncompressed   15990784      5.78
+event_type         VARCHAR    the auto choice    1835008      0.66  ← the best
+event_type         VARCHAR       zstd (4096)   18874368      6.82
+event_type         VARCHAR          zstd (0)   18874368      6.82
+event_type         VARCHAR      uncompressed   33554432     12.12
+fbclid             VARCHAR    the auto choice    1572864      0.57  ← the best
+fbclid             VARCHAR       zstd (4096)   13107200      4.74
+fbclid             VARCHAR          zstd (0)   13107200      4.74
+fbclid             VARCHAR      uncompressed   13107200      4.74
+fcp                DOUBLE     the auto choice     786432      0.28  ← the best
+fcp                DOUBLE                alp     786432      0.28
+fcp                DOUBLE                rle     786432      0.28
+fcp                DOUBLE       uncompressed     786432      0.28
+gclid              VARCHAR    the auto choice    1572864      0.57  ← the best
+gclid              VARCHAR       zstd (4096)   13107200      4.74
+gclid              VARCHAR          zstd (0)   13107200      4.74
+gclid              VARCHAR      uncompressed   13107200      4.74
+hostname           VARCHAR    the auto choice    1572864      0.57  ← the best
+hostname           VARCHAR       zstd (4096)   13107200      4.74
+hostname           VARCHAR          zstd (0)   13107200      4.74
+hostname           VARCHAR      uncompressed   53215232     19.23
+inp                DOUBLE     the auto choice     786432      0.28  ← the best
+inp                DOUBLE                alp     786432      0.28
+inp                DOUBLE                rle     786432      0.28
+inp                DOUBLE       uncompressed     786432      0.28
+ip                 VARCHAR    the auto choice    1572864      0.57  ← the best
+ip                 VARCHAR       zstd (4096)   13107200      4.74
+ip                 VARCHAR          zstd (0)   13107200      4.74
+ip                 VARCHAR      uncompressed   13107200      4.74
+ip_prefix          VARCHAR    the auto choice    1572864      0.57  ← the best
+ip_prefix          VARCHAR       zstd (4096)   13107200      4.74
+ip_prefix          VARCHAR          zstd (0)   13107200      4.74
+ip_prefix          VARCHAR      uncompressed   13107200      4.74
+language           VARCHAR    the auto choice    1572864      0.57  ← the best
+language           VARCHAR       zstd (4096)   13107200      4.74
+language           VARCHAR          zstd (0)   13107200      4.74
+language           VARCHAR      uncompressed   13107200      4.74
+latitude           DOUBLE     the auto choice     786432      0.28  ← the best
+latitude           DOUBLE                alp     786432      0.28
+latitude           DOUBLE                rle     786432      0.28
+latitude           DOUBLE       uncompressed     786432      0.28
+lcp                DOUBLE     the auto choice     786432      0.28  ← the best
+lcp                DOUBLE                alp     786432      0.28
+lcp                DOUBLE                rle     786432      0.28
+lcp                DOUBLE       uncompressed     786432      0.28
+li_fat_id          VARCHAR    the auto choice    1572864      0.57  ← the best
+li_fat_id          VARCHAR       zstd (4096)   13107200      4.74
+li_fat_id          VARCHAR          zstd (0)   13107200      4.74
+li_fat_id          VARCHAR      uncompressed   13107200      4.74
+longitude          DOUBLE     the auto choice     786432      0.28  ← the best
+longitude          DOUBLE                alp     786432      0.28
+longitude          DOUBLE                rle     786432      0.28
+longitude          DOUBLE       uncompressed     786432      0.28
+msclkid            VARCHAR    the auto choice    1572864      0.57  ← the best
+msclkid            VARCHAR       zstd (4096)   13107200      4.74
+msclkid            VARCHAR          zstd (0)   13107200      4.74
+msclkid            VARCHAR      uncompressed   13107200      4.74
+os                 VARCHAR    the auto choice    2359296      0.85  ← the best
+os                 VARCHAR       zstd (4096)   18874368      6.82
+os                 VARCHAR          zstd (0)   18874368      6.82
+os                 VARCHAR      uncompressed   27787264     10.04
+os_version         VARCHAR    the auto choice    2359296      0.85  ← the best
+os_version         VARCHAR       zstd (4096)   18874368      6.82
+os_version         VARCHAR          zstd (0)   18874368      6.82
+os_version         VARCHAR      uncompressed   18874368      6.82
+page_title         VARCHAR    the auto choice    1572864      0.57  ← the best
+page_title         VARCHAR       zstd (4096)   13107200      4.74
+page_title         VARCHAR          zstd (0)   13107200      4.74
+page_title         VARCHAR      uncompressed   13107200      4.74
+referrer_domain    VARCHAR    the auto choice    2097152      0.76  ← the best
+referrer_domain    VARCHAR       zstd (4096)   19136512      6.91
+referrer_domain    VARCHAR          zstd (0)   19136512      6.91
+referrer_domain    VARCHAR      uncompressed   32505856     11.74
+referrer_name      VARCHAR    the auto choice    2097152      0.76  ← the best
+referrer_name      VARCHAR       zstd (4096)   17563648      6.35
+referrer_name      VARCHAR          zstd (0)   17563648      6.35
+referrer_name      VARCHAR      uncompressed   23592960      8.52
+referrer_path      VARCHAR    the auto choice   13107200      4.74  ← the best
+referrer_path      VARCHAR       zstd (4096)   19136512      6.91
+referrer_path      VARCHAR          zstd (0)   19136512      6.91
+referrer_path      VARCHAR      uncompressed   32505856     11.74
+referrer_query     VARCHAR    the auto choice    1572864      0.57  ← the best
+referrer_query     VARCHAR       zstd (4096)   13107200      4.74
+referrer_query     VARCHAR          zstd (0)   13107200      4.74
+referrer_query     VARCHAR      uncompressed   13107200      4.74
+region             VARCHAR    the auto choice    2621440      0.95  ← the best
+region             VARCHAR       zstd (4096)   18874368      6.82
+region             VARCHAR          zstd (0)   18874368      6.82
+region             VARCHAR      uncompressed   35651584     12.88
+screen             VARCHAR    the auto choice    1572864      0.57  ← the best
+screen             VARCHAR       zstd (4096)   13107200      4.74
+screen             VARCHAR          zstd (0)   13107200      4.74
+screen             VARCHAR      uncompressed   13107200      4.74
+session_id         BLOB       the auto choice   13631488      4.93  ← the best
+session_id         BLOB          zstd (4096)   24903680      9.00
+session_id         BLOB             zstd (0)   24903680      9.00
+session_id         BLOB         uncompressed   36438016     13.17
+session_start      TIMESTAMP  the auto choice   13107200      4.74  ← the best
+session_start      TIMESTAMP      bitpacking   13107200      4.74
+session_start      TIMESTAMP             rle   28835840     10.42
+session_start      TIMESTAMP    uncompressed   24641536      8.90
+tag                VARCHAR    the auto choice    2359296      0.85  ← the best
+tag                VARCHAR       zstd (4096)   13369344      4.83
+tag                VARCHAR          zstd (0)   13369344      4.83
+tag                VARCHAR      uncompressed   18350080      6.63
+ttclid             VARCHAR    the auto choice    1572864      0.57  ← the best
+ttclid             VARCHAR       zstd (4096)   13107200      4.74
+ttclid             VARCHAR          zstd (0)   13107200      4.74
+ttclid             VARCHAR      uncompressed   13107200      4.74
+ttfb               DOUBLE     the auto choice     786432      0.28  ← the best
+ttfb               DOUBLE                alp     786432      0.28
+ttfb               DOUBLE                rle     786432      0.28
+ttfb               DOUBLE       uncompressed     786432      0.28
+twclid             VARCHAR    the auto choice    1572864      0.57  ← the best
+twclid             VARCHAR       zstd (4096)   13107200      4.74
+twclid             VARCHAR          zstd (0)   13107200      4.74
+twclid             VARCHAR      uncompressed   13107200      4.74
+url_path           VARCHAR    the auto choice    2621440      0.95  ← the best
+url_path           VARCHAR       zstd (4096)   18874368      6.82
+url_path           VARCHAR          zstd (0)   18874368      6.82
+url_path           VARCHAR      uncompressed   42205184     15.25
+url_query          VARCHAR    the auto choice    1572864      0.57  ← the best
+url_query          VARCHAR       zstd (4096)   13107200      4.74
+url_query          VARCHAR          zstd (0)   13107200      4.74
+url_query          VARCHAR      uncompressed   13107200      4.74
+user_agent         VARCHAR    the auto choice    1572864      0.57  ← the best
+user_agent         VARCHAR       zstd (4096)   13107200      4.74
+user_agent         VARCHAR          zstd (0)   13107200      4.74
+user_agent         VARCHAR      uncompressed   13107200      4.74
+user_id            UUID       the auto choice     786432      0.28  ← the best
+user_id            UUID           bitpacking     786432      0.28
+user_id            UUID                  rle     786432      0.28
+user_id            UUID         uncompressed     786432      0.28
+utm_campaign       VARCHAR    the auto choice    1572864      0.57  ← the best
+utm_campaign       VARCHAR       zstd (4096)   13369344      4.83
+utm_campaign       VARCHAR          zstd (0)   13369344      4.83
+utm_campaign       VARCHAR      uncompressed   15990784      5.78
+utm_content        VARCHAR    the auto choice    1572864      0.57  ← the best
+utm_content        VARCHAR       zstd (4096)   13369344      4.83
+utm_content        VARCHAR          zstd (0)   13369344      4.83
+utm_content        VARCHAR      uncompressed   13369344      4.83
+utm_medium         VARCHAR    the auto choice    1572864      0.57  ← the best
+utm_medium         VARCHAR       zstd (4096)   13369344      4.83
+utm_medium         VARCHAR          zstd (0)   13369344      4.83
+utm_medium         VARCHAR      uncompressed   13369344      4.83
+utm_source         VARCHAR    the auto choice    2097152      0.76  ← the best
+utm_source         VARCHAR       zstd (4096)   13369344      4.83
+utm_source         VARCHAR          zstd (0)   13369344      4.83
+utm_source         VARCHAR      uncompressed   14942208      5.40
+utm_term           VARCHAR    the auto choice    1572864      0.57  ← the best
+utm_term           VARCHAR       zstd (4096)   13369344      4.83
+utm_term           VARCHAR          zstd (0)   13369344      4.83
+utm_term           VARCHAR      uncompressed   15990784      5.78
+ver                VARCHAR    the auto choice    1572864      0.57  ← the best
+ver                VARCHAR       zstd (4096)   13107200      4.74
+ver                VARCHAR          zstd (0)   13107200      4.74
+ver                VARCHAR      uncompressed   13107200      4.74
+visit_id           UUID       the auto choice    8388608      3.03  ← the best
+visit_id           UUID           bitpacking    8388608      3.03
+visit_id           UUID                  rle   50855936     18.38
+visit_id           UUID         uncompressed   47972352     17.33
+website_id         VARCHAR    the auto choice    1572864      0.57  ← the best
+website_id         VARCHAR       zstd (4096)   13107200      4.74
+website_id         VARCHAR          zstd (0)   13107200      4.74
+website_id         VARCHAR      uncompressed  112984064     40.82
