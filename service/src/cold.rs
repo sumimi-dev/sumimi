@@ -128,13 +128,17 @@ impl Cold {
         if !self.has_shards(site) {
             return None;
         }
+        // **The table is named in the glob** — a day holds three tables (the
+        // events, their properties, the revenue) and their shards live in
+        // the same directory ⇒ ⇒ a glob that did not name the table would
+        // read them all as one ⇒ ⇒ the union with the hot table would not
+        // even line up.
         let glob = self
             .site_dir(site)
             .join("week=*")
-            .join("*.parquet")
+            .join(format!("{table}.sumimi.*.parquet"))
             .to_string_lossy()
             .replace('\'', "''");
-        let _ = table;
         Some(format!(
             "SELECT * EXCLUDE (week) FROM read_parquet('{glob}')"
         ))

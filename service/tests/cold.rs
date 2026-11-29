@@ -172,3 +172,48 @@ fn a_restart_does_not_hand_out_the_ids_the_shards_hold() {
         "the ids of a new run must be above the ones the shards hold ({hot} vs {cold})"
     );
 }
+
+/// The shards of one table must not be read as another table's.
+///
+/// **A day holds three tables** — the events, their properties, the revenue —
+/// and their shards live in the same directory ⇒ ⇒ the read has to name the
+/// table it wants, or the schemas mix and the numbers are wrong.
+#[test]
+fn the_cold_read_names_its_table() {
+    let directory = Temp::new("cold-tables");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None).unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let hits: Vec<sumimi_service::models::Hit> = (0..10)
+        .map(|index| {
+            HitBuilder::new(&site.id, &format!("s{index}"), &format!("v{index}"))
+                .url("/a")
+                .country("DE")
+                .at(now - chrono::Duration::days(3))
+                .properties([sumimi_service::models::Property {
+                    key: "plan".to_string(),
+                    value: sumimi_service::models::PropertyValue::Text("pro".to_string()),
+                }])
+                .build()
+        })
+        .collect();
+    db.write_batch(&hits).unwrap();
+
+    // **The properties have their own shards** — the same directory.
+    let sealed = db.seal_cold(0).unwrap();
+    // **The hot rows go** — what the job does once the shard is verified.
+    for (site_id, day) in &sealed.days {
+        let end = day.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::days(1);
+        db.delete_before(end, Some(site_id)).unwrap();
+    }
+
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(7));
+    let log = db.event_log(&query).unwrap();
+    assert_eq!(log.len(), 10, "the ten events should be there");
+    let with_data = log.iter().filter(|row| row.data.is_some()).count();
+    assert_eq!(
+        with_data, 10,
+        "the properties of every event should come back from the cold tier"
+    );
+}
