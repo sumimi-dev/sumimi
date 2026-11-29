@@ -512,7 +512,12 @@ impl Db {
     fn largest_counter(&self) -> Result<u64> {
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let instance = self.event_ids.instance();
-        let mut largest = crate::db::largest_counter(&conn, None, instance).unwrap_or(0);
+        // **The high-water mark the instance remembers** — the rows that carry
+        // the ids leave the hot tier when they are sealed into shards ⇒ ⇒ the
+        // largest id in the tables falls ⇒ ⇒ the counter is seeded from both.
+        let mut largest =
+            crate::db::remembered_counter(&conn, crate::db::EVENT_ID_COUNTER);
+        largest = largest.max(crate::db::largest_counter(&conn, None, instance).unwrap_or(0));
         if self.layout == Layout::PerSite {
             for site in self.sites.lock().unwrap_or_else(|e| e.into_inner()).iter() {
                 let alias = crate::db::site_alias(site);
@@ -528,7 +533,13 @@ impl Db {
     fn largest_visit_counter(&self) -> Result<u64> {
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let instance = self.event_ids.instance();
-        let mut largest = crate::db::largest_visit_counter(&conn, None, instance).unwrap_or(0);
+        // **The high-water mark the instance remembers** — the same reason as
+        // the event ids'.
+        let mut largest =
+            crate::db::remembered_counter(&conn, crate::db::VISIT_ID_COUNTER);
+        largest = largest.max(
+            crate::db::largest_visit_counter(&conn, None, instance).unwrap_or(0),
+        );
         if self.layout == Layout::PerSite {
             for site in self.sites.lock().unwrap_or_else(|e| e.into_inner()).iter() {
                 let alias = crate::db::site_alias(site);

@@ -101,3 +101,61 @@ fn the_cold_tier_holds_the_old_rows() {
         assert_eq!(left.name, right.name);
     }
 }
+
+/// A restart must not hand out the ids the shards already hold.
+///
+/// **The rows that carry the ids leave the hot tier** when they are sealed ⇒ ⇒
+/// the largest id in the tables falls ⇒ ⇒ so the counter is seeded from the
+/// instance's own bookkeeping — the high-water mark in the main file's
+/// `meta`.
+#[test]
+fn a_restart_does_not_hand_out_the_ids_the_shards_hold() {
+    let directory = Temp::new("cold-ids");
+    let path = directory.0.join("data.duckdb");
+
+    let site_id = {
+        let db = Db::open(&path, "128MB").unwrap();
+        let site = db.create_website("Example", None, 0, None).unwrap();
+        db.write_batch(&old_hits(&site.id)).unwrap();
+        db.seal_cold(0).unwrap();
+        site.id
+    };
+
+    // **A restart** — the counter is seeded again, from the bookkeeping.
+    let db = Db::open(&path, "128MB").unwrap();
+    db.write_batch(&old_hits(&site_id)).unwrap();
+
+    let alias = sumimi_service::db::site_alias(&site_id);
+    let glob = db
+        .cold()
+        .site_dir(&site_id)
+        .join("week=*")
+        .join("*.parquet")
+        .to_string_lossy()
+        .replace('\'', "''");
+
+    let (hot, cold): (u64, u64) = db
+        .with_read(|conn| {
+            let hot: Option<uuid::Uuid> = conn.query_row(
+                &format!("SELECT MIN(event_id) FROM {alias}.website_event"),
+                [],
+                |row| row.get(0),
+            )?;
+            let cold: Option<uuid::Uuid> = conn.query_row(
+                &format!("SELECT MAX(event_id) FROM read_parquet('{glob}')"),
+                [],
+                |row| row.get(0),
+            )?;
+            Ok((
+                hot.map(|id| sumimi_service::event_id::counter_of(&id)).unwrap_or(0),
+                cold.map(|id| sumimi_service::event_id::counter_of(&id)).unwrap_or(0),
+            ))
+        })
+        .unwrap();
+
+    assert!(cold > 0, "the shards should hold the old ids");
+    assert!(
+        hot > cold,
+        "the ids of a new run must be above the ones the shards hold ({hot} vs {cold})"
+    );
+}

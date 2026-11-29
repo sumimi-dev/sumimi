@@ -147,6 +147,14 @@ pub struct Sealed {
     pub files: Vec<PathBuf>,
     /// The rows that went into them.
     pub rows: i64,
+    /// The largest event id that went into them.
+    ///
+    /// **The rows that carry the ids leave the hot tier** ⇒ ⇒ the largest id
+    /// in the tables falls ⇒ ⇒ so the counter's high-water mark has to be
+    /// remembered somewhere that does not (see [`crate::db::remember_counter`]).
+    pub event_counter: u64,
+    /// The largest visit id that went into them — the same reason.
+    pub visit_counter: u64,
 }
 
 /// Seal one day of one site: the rows of that day become a shard.
@@ -163,25 +171,67 @@ pub fn seal_day(
     catalog: &str,
     site: &str,
     day: NaiveDate,
+    instance: u128,
 ) -> Result<Sealed> {
     let start = day.and_hms_opt(0, 0, 0).unwrap();
     let end = start + Duration::days(1);
     let directory = cold.week_dir(site, week_of(day));
     let mut sealed = Sealed::default();
 
+    // **The ranges of this instance's ids** — the rows of another instance
+    // (rows that came with a site that moved here) are not ours to continue.
+    let event_low = crate::event_id::compose(instance, 0);
+    let event_high = crate::event_id::compose(instance, crate::event_id::COUNTER_MAX);
+    let visit_low = crate::event_id::compose_version(
+        crate::event_id::VISIT_VERSION,
+        instance,
+        0,
+    );
+    let visit_high = crate::event_id::compose_version(
+        crate::event_id::VISIT_VERSION,
+        instance,
+        crate::event_id::COUNTER_MAX,
+    );
+
     for table in TABLES {
-        let count: i64 = conn
+        // The nil id stands for "none": the crate cannot read a NULL uuid
+        // (it panics), and the nil id's counter is zero — which is what an
+        // empty day means.
+        let nil = "'00000000-0000-0000-0000-000000000000'::UUID";
+        let (count, largest_event): (i64, uuid::Uuid) = conn
             .query_row(
                 &format!(
-                    "SELECT count(*) FROM {catalog}.{table} \
-                     WHERE created_at >= ? AND created_at < ?"
+                    "SELECT count(*), COALESCE(MAX(event_id), {nil}) FROM {catalog}.{table} \
+                     WHERE created_at >= ? AND created_at < ? \
+                       AND (event_id IS NULL OR event_id BETWEEN ? AND ?)"
                 ),
-                duckdb::params![start, end],
-                |row| row.get(0),
+                duckdb::params![start, end, event_low, event_high],
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .with_context(|| format!("counting the rows of {table} on {day}"))?;
         if count == 0 {
             continue;
+        }
+        sealed.event_counter = sealed
+            .event_counter
+            .max(crate::event_id::counter_of(&largest_event));
+
+        // **The property table has no visit id** ⇒ ⇒ the visit id is asked
+        // for only where there is one — and only the ids of this instance
+        // count.
+        if *table != "event_data" {
+            let largest_visit: uuid::Uuid = conn.query_row(
+                &format!(
+                    "SELECT COALESCE(MAX(visit_id), {nil}) FROM {catalog}.{table} \
+                     WHERE created_at >= ? AND created_at < ? \
+                       AND (visit_id IS NULL OR visit_id BETWEEN ? AND ?)"
+                ),
+                duckdb::params![start, end, visit_low, visit_high],
+                |row| row.get(0),
+            )?;
+            sealed.visit_counter = sealed
+                .visit_counter
+                .max(crate::event_id::counter_of(&largest_visit));
         }
 
         std::fs::create_dir_all(&directory)
@@ -327,6 +377,7 @@ pub fn seal_due(
     cold: &Cold,
     grace_days: i64,
     today: NaiveDate,
+    instance: u128,
 ) -> Result<Sealed> {
     let last = today - Duration::days(grace_days + 1);
     let mut total = Sealed::default();
@@ -354,7 +405,7 @@ pub fn seal_due(
                 .join(Cold::shard_name("website_event", start, end));
 
             if !shard.exists() {
-                let sealed = seal_day(conn, cold, &alias, &id, day)?;
+                let sealed = seal_day(conn, cold, &alias, &id, day, instance)?;
                 for file in &sealed.files {
                     // **Read it back.** A shard that was written but cannot be
                     // read is not a backup.
@@ -362,7 +413,23 @@ pub fn seal_due(
                 }
                 total.rows += sealed.rows;
                 total.files.extend(sealed.files);
+                total.event_counter = total.event_counter.max(sealed.event_counter);
+                total.visit_counter = total.visit_counter.max(sealed.visit_counter);
             }
+
+            // **The high-water marks are remembered** — the rows that carry
+            // the ids are about to leave the hot tier ⇒ ⇒ the largest id in
+            // the tables falls ⇒ ⇒ so the counter has to be told.
+            crate::db::remember_counter(
+                conn,
+                crate::db::EVENT_ID_COUNTER,
+                total.event_counter,
+            )?;
+            crate::db::remember_counter(
+                conn,
+                crate::db::VISIT_ID_COUNTER,
+                total.visit_counter,
+            )?;
 
             // **The hot rows go now** — the shard is there and it was read.
             delete_hot(conn, &alias, &id, end)?;

@@ -215,6 +215,48 @@ pub const EVENT_ID_INSTANCE: &str = "event_id_instance";
 /// The meta key of the fields this instance has used.
 pub const EVENT_ID_INSTANCES_USED: &str = "event_id_instances_used";
 
+/// The meta key of the event id counter's high-water mark.
+///
+/// **The counter must not go backwards.** The rows that carry the ids leave
+/// the hot tier when they are sealed into shards ⇒ ⇒ so the largest id in the
+/// tables falls ⇒ ⇒ and a counter seeded from the tables would hand out ids
+/// that the shards already hold ⇒ ⇒ ⇒ the high-water mark lives **here**, in
+/// the main file, which never rotates.
+pub const EVENT_ID_COUNTER: &str = "event_id_counter";
+
+/// The meta key of the visit id counter's high-water mark — the same reason.
+pub const VISIT_ID_COUNTER: &str = "visit_id_counter";
+
+/// Remember a counter's high-water mark.
+///
+/// **It only goes up**: a smaller value is ignored, so the mark can be
+/// written from anywhere without a lock on the order.
+pub fn remember_counter(conn: &Connection, key: &str, counter: u64) -> Result<()> {
+    if counter == 0 {
+        return Ok(());
+    }
+    let current = remembered_counter(conn, key);
+    if counter <= current {
+        return Ok(());
+    }
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES (?, ?) \
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        [key, &counter.to_string()],
+    )?;
+    Ok(())
+}
+
+/// A counter's high-water mark, as the instance's bookkeeping has it.
+pub fn remembered_counter(conn: &Connection, key: &str) -> u64 {
+    conn.query_row("SELECT value FROM meta WHERE key = ?", [key], |row| {
+        row.get::<_, String>(0)
+    })
+    .ok()
+    .and_then(|value| value.trim().parse().ok())
+    .unwrap_or(0)
+}
+
 /// The instance half of the event ids, as the instance's bookkeeping has it.
 pub fn event_id_instance(conn: &Connection) -> Option<u128> {
     let value: String = conn

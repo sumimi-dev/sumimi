@@ -335,7 +335,10 @@ impl Storage for Db {
     fn seal_cold(&self, grace_days: i64) -> Result<crate::cold::Sealed> {
         let cold = self.cold().clone();
         let today = crate::db::now().date();
-        self.with_write(|conn| crate::cold::seal_due(conn, &cold, grace_days, today))
+        let instance = self.event_ids.instance();
+        self.with_write(|conn| {
+            crate::cold::seal_due(conn, &cold, grace_days, today, instance)
+        })
     }
 
     fn merge_cold(&self, grace_days: i64) -> Result<Vec<std::path::PathBuf>> {
