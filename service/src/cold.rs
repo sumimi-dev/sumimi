@@ -160,6 +160,74 @@ impl Cold {
     }
 }
 
+/// The cold tier in an object store.
+///
+/// **The shards are the same files** — the same layout, the same names — so
+/// the remote is a copy of the local tier, and the reports read it with the
+/// same statement.
+///
+/// The remote costs a request per shard (the head of the file, and its last
+/// sixteen kilobytes — the footer is there) ⇒ ⇒ the fewer shards there are,
+/// the cheaper every query is ⇒ ⇒ **folding the days into weeks is what
+/// makes a remote tier bearable** (measured on R2: sixty day shards cost
+/// 122 requests per query, nine week shards twenty).
+#[derive(Debug, Clone)]
+pub struct Remote {
+    /// The bucket the shards live in.
+    pub bucket: String,
+    /// The prefix inside the bucket — the instance's own space in it.
+    pub prefix: String,
+    /// The endpoint. R2's is `https://<account>.r2.cloudflarestorage.com`.
+    pub endpoint: Option<String>,
+    /// The region. R2's is `auto`.
+    pub region: Option<String>,
+    /// The access key id.
+    pub access_key_id: String,
+    /// The secret access key.
+    pub secret_access_key: String,
+}
+
+impl Remote {
+    /// The rows of a table, as the reports read them.
+    ///
+    /// **The same statement the local tier uses** ⇒ ⇒ the numbers do not
+    /// know where the rows live.
+    pub fn read_expr(&self, site: &str, table: &str) -> String {
+        let mut key = String::from("s3://");
+        key.push_str(&self.bucket);
+        key.push('/');
+        if !self.prefix.is_empty() {
+            key.push_str(self.prefix.trim_matches('/'));
+            key.push('/');
+        }
+        key.push_str(site);
+        key.push_str("/week=*/");
+        key.push_str(table);
+        key.push_str(".sumimi.*.parquet");
+        format!(
+            "SELECT * EXCLUDE (week) FROM read_parquet('{}')",
+            key.replace('\'', "''")
+        )
+    }
+
+    /// The settings the DuckDB connection needs to read the bucket.
+    pub fn settings(&self) -> Vec<(&'static str, String)> {
+        let mut settings = Vec::new();
+        if let Some(endpoint) = &self.endpoint {
+            settings.push(("s3_endpoint", endpoint.clone()));
+        }
+        if let Some(region) = &self.region {
+            settings.push(("s3_region", region.clone()));
+        }
+        settings.push(("s3_access_key_id", self.access_key_id.clone()));
+        settings.push(("s3_secret_access_key", self.secret_access_key.clone()));
+        // **Path style** — the S3-compatible services are reached by the
+        // path, not by a host name per bucket.
+        settings.push(("s3_url_style", "path".to_string()));
+        settings
+    }
+}
+
 /// The Monday of the week a day belongs to.
 ///
 /// The week is the unit the merge works in and the unit the hive partition

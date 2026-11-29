@@ -112,6 +112,39 @@ impl Paths {
     }
 }
 
+/// Where the cold tier is read from.
+///
+/// **Local** — the shards are beside the data file (the default).
+/// **Remote** — they are in the bucket, and the ones beside the file are not
+/// read. The two hold the same days ⇒ ⇒ reading both would count every day
+/// twice ⇒ ⇒ there is no "both".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColdSource {
+    /// The shards beside the data file.
+    Local,
+    /// The shards in the bucket.
+    Remote,
+}
+
+impl ColdSource {
+    /// The name it is written as.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ColdSource::Local => "local",
+            ColdSource::Remote => "remote",
+        }
+    }
+
+    /// Read it from a string.
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "local" => Some(ColdSource::Local),
+            "remote" => Some(ColdSource::Remote),
+            _ => None,
+        }
+    }
+}
+
 /// Runtime configuration.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -198,6 +231,12 @@ pub struct Config {
     /// **independent flow**: it works on the shards alone, so it can also run
     /// somewhere else (in the cloud, on its own copy of them).
     pub cold_merge_interval_secs: u64,
+    /// Where the cold tier is read from.
+    ///
+    /// **Local** (the default) — the shards are beside the data file.
+    /// **Remote** — they are in the bucket (`backup.json` says which), and
+    /// the ones beside the file are not read.
+    pub cold_source: ColdSource,
     /// How many days a day is left open before it is sealed.
     ///
     /// The rows carry the clock of the client, so a row of "yesterday" can
@@ -445,6 +484,9 @@ impl Config {
 
         // The cold tier: **off by default** — the rows stay in the hot tier
         // until somebody turns the archive on.
+        let cold_source = env_any("SUMIMI_COLD_SOURCE")
+            .and_then(|value| ColdSource::parse(&value))
+            .unwrap_or(ColdSource::Local);
         let cold_interval_secs = env_any("SUMIMI_COLD_INTERVAL_SECS")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
@@ -626,6 +668,7 @@ impl Config {
             flush_interval_secs,
             cache_stale_secs,
             uptime_interval_secs,
+            cold_source,
             cold_interval_secs,
             cold_merge_interval_secs,
             cold_grace_days,

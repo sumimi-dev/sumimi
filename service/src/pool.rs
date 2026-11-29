@@ -185,6 +185,9 @@ pub struct Db {
     cold: crate::cold::Cold,
     /// The sites whose file is attached.
     sites: Mutex<HashSet<String>>,
+    /// The cold tier in a bucket — when the shards live there instead of
+    /// beside the file.
+    remote: Mutex<Option<crate::cold::Remote>>,
 }
 
 /// The instance field of the event ids.
@@ -245,6 +248,7 @@ impl Db {
             ),
             layout,
             sites: Mutex::new(HashSet::new()),
+            remote: Mutex::new(None),
         };
         db.attach_all_sites()?;
         let counter = db.largest_counter()?;
@@ -288,7 +292,38 @@ impl Db {
     /// It knows the cold tier ⇒ ⇒ the reports read the hot rows and the cold
     /// ones as one table ⇒ ⇒ the 口径 does not know where the rows live.
     pub fn dialect(&self) -> crate::reports::Duck {
-        crate::reports::Duck::new(self.layout()).with_cold(Some(self.cold.clone()))
+        let remote = self
+            .remote
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone();
+        crate::reports::Duck::new(self.layout())
+            .with_cold(Some(self.cold.clone()))
+            .with_remote(remote)
+    }
+
+    /// Read the cold tier from a bucket instead of from beside the file.
+    ///
+    /// **The connection learns the bucket** ⇒ ⇒ the S3 settings and the
+    /// extension that speaks it. The metadata cache is turned on: without it
+    /// every query fetches the footer of every shard again (measured on R2:
+    /// 1.5 seconds against sixty shards, four milliseconds with it).
+    pub fn set_remote(&self, remote: Option<crate::cold::Remote>) -> Result<()> {
+        let conn = self.conn.lock().unwrap_or_else(|error| error.into_inner());
+        if let Some(remote) = &remote {
+            conn.execute_batch("LOAD httpfs").or_else(|_| {
+                conn.execute_batch("INSTALL httpfs; LOAD httpfs")
+            })?;
+            for (name, value) in remote.settings() {
+                conn.execute_batch(&format!(
+                    "SET {name} = '{}'",
+                    value.replace('\'', "''")
+                ))?;
+            }
+            conn.execute_batch("SET enable_http_metadata_cache=true")?;
+        }
+        *self.remote.lock().unwrap_or_else(|error| error.into_inner()) = remote;
+        Ok(())
     }
 
     pub fn layout(&self) -> Layout {
@@ -428,6 +463,7 @@ impl Db {
             layout: Layout::PerSite,
             cold: crate::cold::Cold::beside(path),
             sites: Mutex::new(HashSet::new()),
+            remote: Mutex::new(None),
         };
 
         // Every site's file is attached — and created, if it is not there yet.
@@ -654,6 +690,7 @@ impl Db {
             // An archive is read-only: it has no cold tier of its own.
             cold: crate::cold::Cold::beside(Path::new(&pattern)),
             sites: Mutex::new(HashSet::new()),
+            remote: Mutex::new(None),
         })
     }
 

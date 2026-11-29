@@ -204,13 +204,36 @@ pub async fn serve_on_runtime(args: ServeArgs) -> Result<()> {
 /// PostgreSQL; see `pro/backend.rs`.
 fn open_storage(config: &Config, backend: &str) -> Result<Arc<dyn Storage>> {
     let storage: Arc<dyn Storage> = match backend.to_ascii_lowercase().as_str() {
-        "duckdb" => Arc::new(Db::open_with(
-            &config.paths.data,
-            &config.duckdb_memory_limit,
-            &config.duckdb_flush_threshold,
-            &config.duckdb_temp_limit,
-            config.duckdb_threads,
-        )?),
+        "duckdb" => {
+            let db = Db::open_with(
+                &config.paths.data,
+                &config.duckdb_memory_limit,
+                &config.duckdb_flush_threshold,
+                &config.duckdb_temp_limit,
+                config.duckdb_threads,
+            )?;
+            // **The cold tier in a bucket** — the reports read the shards
+            // there instead of the ones beside the file. The credentials are
+            // the backup's own (`backup.json`).
+            if config.cold_source == crate::config::ColdSource::Remote {
+                match crate::backup::Target::load(&config.paths.dir)? {
+                    Some(target) => {
+                        db.set_remote(Some(target.remote())).map_err(|error| {
+                            anyhow::anyhow!(
+                                "the cold tier is set to be read from the bucket, but the \
+                                 bucket could not be opened: {error}"
+                            )
+                        })?;
+                        tracing::info!("the cold tier is read from the bucket");
+                    }
+                    None => anyhow::bail!(
+                        "the cold tier is set to be read from the bucket, but there is no \
+                         backup.json beside the instance"
+                    ),
+                }
+            }
+            Arc::new(db)
+        }
         "sqlite" => Arc::new(crate::sqlite::SqliteBackend::open(&config.paths.data)?),
         other => anyhow::bail!("unknown backend '{other}' (duckdb, sqlite)"),
     };

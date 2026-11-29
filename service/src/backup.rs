@@ -107,6 +107,19 @@ impl Target {
         Ok(Arc::from(store))
     }
 
+    /// The target as the cold tier's remote — the reports can read the
+    /// bucket instead of the shards beside the file.
+    pub fn remote(&self) -> crate::cold::Remote {
+        crate::cold::Remote {
+            bucket: self.bucket.clone(),
+            prefix: self.prefix.clone(),
+            endpoint: self.endpoint.clone(),
+            region: self.region.clone(),
+            access_key_id: self.access_key_id.clone(),
+            secret_access_key: self.secret_access_key.clone(),
+        }
+    }
+
     /// The key of a shard: the prefix, the site, and the path under the
     /// site's cold directory.
     ///

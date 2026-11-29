@@ -35,12 +35,18 @@ pub struct Duck {
     layout: Layout,
     /// The cold tier — the shards beside the file, when the instance has one.
     cold: Option<crate::cold::Cold>,
+    /// The cold tier in a bucket — when the shards live there instead.
+    remote: Option<crate::cold::Remote>,
 }
 
 impl Duck {
     /// The dialect of the given shape.
     pub fn new(layout: Layout) -> Self {
-        Self { layout, cold: None }
+        Self {
+            layout,
+            cold: None,
+            remote: None,
+        }
     }
 
     /// The dialect of the given shape, with the cold tier beside it.
@@ -53,6 +59,16 @@ impl Duck {
         self
     }
 
+    /// The dialect with the cold tier in a bucket.
+    ///
+    /// **The remote replaces the local tier** — the shards beside the file
+    /// and the shards in the bucket hold the same days ⇒ ⇒ reading both
+    /// would count every day twice.
+    pub fn with_remote(mut self, remote: Option<crate::cold::Remote>) -> Self {
+        self.remote = remote;
+        self
+    }
+
     /// The rows of a table: the hot ones and, when the site has shards, the
     /// cold ones.
     ///
@@ -60,11 +76,16 @@ impl Duck {
     /// the rows live in Parquet files ⇒ ⇒ the numbers are the same either
     /// way.
     fn with_cold_rows(&self, hot: &str, website_id: &str, table: &str) -> String {
-        match self
-            .cold
-            .as_ref()
-            .and_then(|cold| cold.read_expr(website_id, table))
-        {
+        // **One place at a time**: the shards beside the file, or the ones in
+        // the bucket — never both, they hold the same days.
+        let cold = match &self.remote {
+            Some(remote) => Some(remote.read_expr(website_id, table)),
+            None => self
+                .cold
+                .as_ref()
+                .and_then(|cold| cold.read_expr(website_id, table)),
+        };
+        match cold {
             Some(cold) => format!("((SELECT * FROM {hot}) UNION ALL ({cold}))"),
             None => hot.to_string(),
         }
