@@ -69,7 +69,18 @@ fn the_cold_tier_holds_the_old_rows() {
     // **The cold tier's turn** — no grace, so the days that are due go.
     let sealed = db.seal_cold(0).unwrap();
     assert!(sealed.rows > 0, "the old rows should have been sealed");
-    assert!(db.cold().has_shards(&site.id), "the site should have shards");
+    assert!(
+        !db.cold().has_shards(&site.id),
+        "the shards are waiting — the reports do not see them yet"
+    );
+
+    // **The reports still say the same** — the waiting shards are invisible,
+    // so the day is not counted twice.
+    let waiting = db.summary(&query).unwrap();
+    assert_eq!(
+        waiting.pageviews, before.pageviews,
+        "the day must not be counted twice while its shard waits"
+    );
 
     // **The hot rows are still there** — they go only after the backup is
     // verified, and that is the job's business, not the seal's.
@@ -89,12 +100,16 @@ fn the_cold_tier_holds_the_old_rows() {
     };
     assert_eq!(hot(&db), 10, "the seal does not delete the hot rows");
 
-    // **Now they go** — what the job does once the backup is verified.
+    // **Now they go** — what the job does once the backup is verified: the
+    // hot rows leave and the shards become visible, both in one lock.
     for (site_id, day) in &sealed.days {
-        let end = day.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::days(1);
-        db.delete_before(end, Some(site_id)).unwrap();
+        db.finish_cold(site_id, *day, &sealed.shards).unwrap();
     }
     assert_eq!(hot(&db), 0, "the hot rows should have gone into the shards");
+    assert!(
+        db.cold().has_shards(&site.id),
+        "the shards are published now"
+    );
 
     // **The numbers are the same** — the rows moved, the answers did not.
     let after = db.summary(&query).unwrap();
@@ -128,8 +143,7 @@ fn a_restart_does_not_hand_out_the_ids_the_shards_hold() {
         db.write_batch(&old_hits(&site.id)).unwrap();
         let sealed = db.seal_cold(0).unwrap();
         for (site_id, day) in &sealed.days {
-            let end = day.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::days(1);
-            db.delete_before(end, Some(site_id)).unwrap();
+            db.finish_cold(site_id, *day, &sealed.shards).unwrap();
         }
         site.id
     };
@@ -204,8 +218,7 @@ fn the_cold_read_names_its_table() {
     let sealed = db.seal_cold(0).unwrap();
     // **The hot rows go** — what the job does once the shard is verified.
     for (site_id, day) in &sealed.days {
-        let end = day.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::days(1);
-        db.delete_before(end, Some(site_id)).unwrap();
+        db.finish_cold(site_id, *day, &sealed.shards).unwrap();
     }
 
     let query = ReportQuery::new(&site.id, TimeRange::last_days(7));
@@ -216,4 +229,42 @@ fn the_cold_read_names_its_table() {
         with_data, 10,
         "the properties of every event should come back from the cold tier"
     );
+}
+
+/// A day whose upload failed must be uploaded again — not written again.
+///
+/// **The shard waits** until the bucket has it ⇒ ⇒ if the upload fails, the
+/// shard stays in the waiting room ⇒ ⇒ the next round must pick it up
+/// (and must not write it a second time).
+#[test]
+fn an_unfinished_day_is_picked_up_again() {
+    let directory = Temp::new("cold-resume");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None).unwrap();
+    db.write_batch(&old_hits(&site.id)).unwrap();
+
+    // **The first round** — the shards are written and they wait.
+    let first = db.seal_cold(0).unwrap();
+    assert!(first.rows > 0, "the old rows should have been sealed");
+    assert!(
+        !db.cold().has_shards(&site.id),
+        "nothing is published until the bucket has it"
+    );
+
+    // **The second round** — the same days come up again.
+    let second = db.seal_cold(0).unwrap();
+    assert_eq!(
+        second.rows, first.rows,
+        "the waiting shards are picked up again — not written again"
+    );
+    assert_eq!(second.shards.len(), first.shards.len());
+    for (left, right) in first.shards.iter().zip(second.shards.iter()) {
+        assert_eq!(left.path, right.path, "it is the same file");
+    }
+
+    // **Now it is published.**
+    for (site_id, day) in &second.days {
+        db.finish_cold(site_id, *day, &second.shards).unwrap();
+    }
+    assert!(db.cold().has_shards(&site.id), "the shards are published");
 }

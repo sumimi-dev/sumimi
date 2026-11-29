@@ -466,14 +466,16 @@ pub async fn serve_with_geo(
                             tracing::warn!(%error, "the backup did not finish — the hot rows stay");
                             continue;
                         }
-                        // **Now the hot rows go.**
+                        // **Now the hot rows go — and the shards become
+                        // visible.** Both in one lock: a report never sees
+                        // the day twice (once in the shard, once in the hot
+                        // tier) and never misses it.
                         let storage = state.storage.clone();
                         let days = sealed.days.clone();
+                        let shards = sealed.shards.clone();
                         let deleted = tokio::task::spawn_blocking(move || {
                             for (site, day) in &days {
-                                let end = day.and_hms_opt(0, 0, 0).unwrap()
-                                    + chrono::Duration::days(1);
-                                storage.delete_before(end, Some(site))?;
+                                storage.finish_cold(site, *day, &shards)?;
                             }
                             Ok::<(), anyhow::Error>(())
                         })

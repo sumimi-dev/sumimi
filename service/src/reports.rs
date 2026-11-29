@@ -341,6 +341,22 @@ impl Storage for Db {
         })
     }
 
+    fn finish_cold(
+        &self,
+        site: &str,
+        day: chrono::NaiveDate,
+        shards: &[crate::cold::Shard],
+    ) -> Result<()> {
+        let cold = self.cold().clone();
+        let end = day.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::days(1);
+        // **One lock for both** ⇒ ⇒ no report sees the day twice, and none
+        // misses it.
+        self.with_write(|conn| {
+            delete_before(conn, end, Some(site), self.layout())?;
+            crate::cold::publish(&cold, site, shards)
+        })
+    }
+
     fn merge_cold(&self, grace_days: i64) -> Result<Vec<std::path::PathBuf>> {
         let cold = self.cold().clone();
         let today = crate::db::now().date();

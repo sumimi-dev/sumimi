@@ -55,6 +55,13 @@ pub const TABLES: &[&str] = &["website_event", "event_data", "revenue"];
 /// more than the query it is guarding.)
 const MARKER: &str = ".cold";
 
+/// The directory the shards wait in before they are published.
+///
+/// **The reports' glob is one level deep** (`week=*/<table>.sumimi.*.parquet`)
+/// ⇒ ⇒ a shard that waits here is invisible to them ⇒ ⇒ a day is either hot
+/// or cold, never both.
+const PENDING: &str = ".pending";
+
 /// The cold tier of one instance.
 #[derive(Debug, Clone)]
 pub struct Cold {
@@ -95,6 +102,14 @@ impl Cold {
     /// The directory of one site.
     pub fn site_dir(&self, site: &str) -> PathBuf {
         self.root.join(site)
+    }
+
+    /// The directory the shards of a week wait in.
+    ///
+    /// **It is hidden and one level down** ⇒ ⇒ the glob the reports read
+    /// does not see the shards that are still waiting.
+    pub fn pending_dir(&self, site: &str, week: NaiveDate) -> PathBuf {
+        self.week_dir(site, week).join(PENDING)
     }
 
     /// The directory of one week of one site.
@@ -288,10 +303,19 @@ pub fn seal_day(
                 .max(crate::event_id::counter_of(&largest_visit));
         }
 
-        std::fs::create_dir_all(&directory)
-            .with_context(|| format!("creating {}", directory.display()))?;
+        // **The shard waits in the hidden directory** ⇒ ⇒ the glob the
+        // reports read does not see it ⇒ ⇒ the day is still hot, and the
+        // two do not count it twice.
         let file = directory.join(Cold::shard_name(table, start, end));
-        let temporary = directory.join(format!("{}.tmp", file.file_name().unwrap().to_string_lossy()));
+        let waiting = cold
+            .pending_dir(site, week_of(day))
+            .join(Cold::shard_name(table, start, end));
+        std::fs::create_dir_all(waiting.parent().unwrap())
+            .with_context(|| format!("creating {}", waiting.parent().unwrap().display()))?;
+        let temporary = waiting.with_file_name(format!(
+            "{}.tmp",
+            waiting.file_name().unwrap().to_string_lossy()
+        ));
 
         conn.execute_batch(&format!(
             "COPY (SELECT * FROM {catalog}.{table} \
@@ -301,13 +325,16 @@ pub fn seal_day(
             temporary.to_string_lossy().replace('\'', "''")
         ))
         .with_context(|| format!("writing the shard of {table} for {day}"))?;
-        std::fs::rename(&temporary, &file).with_context(|| {
-            format!("moving the shard of {table} for {day} into place")
+        std::fs::rename(&temporary, &waiting).with_context(|| {
+            format!("moving the shard of {table} for {day} into the waiting room")
         })?;
 
         sealed.shards.push(Shard {
             site: site.to_string(),
-            path: file.clone(),
+            // **The file that is there now** — the waiting one.
+            path: waiting,
+            // **The name it will have** — the key in the bucket and the name
+            // the reports' glob will match.
             relative: file
                 .strip_prefix(cold.site_dir(site))
                 .unwrap_or(&file)
@@ -319,7 +346,27 @@ pub fn seal_day(
         sealed.rows += count;
     }
 
-    if !sealed.shards.is_empty() {
+    Ok(sealed)
+}
+
+/// Publish the shards that are waiting: they become the visible ones.
+///
+/// **The rename is the publication** ⇒ ⇒ the reports' glob sees a shard
+/// only once it is there for good — and the caller deletes the hot rows of
+/// the day in the same lock, so no report can see the day twice (once in
+/// the shard, once in the hot tier) or not at all.
+pub fn publish(cold: &Cold, site: &str, shards: &[Shard]) -> Result<()> {
+    let mut published = false;
+    for shard in shards.iter().filter(|shard| shard.site == site) {
+        let file = cold.site_dir(site).join(&shard.relative);
+        if shard.path == file || !shard.path.exists() {
+            continue;
+        }
+        std::fs::rename(&shard.path, &file)
+            .with_context(|| format!("publishing the shard {}", file.display()))?;
+        published = true;
+    }
+    if published {
         // The site has shards now — say so, so the reports read them.
         let marker = cold.site_dir(site).join(MARKER);
         if !marker.is_file() {
@@ -327,7 +374,18 @@ pub fn seal_day(
             std::fs::write(&marker, b"")?;
         }
     }
-    Ok(sealed)
+    Ok(())
+}
+
+/// How many rows a written shard holds.
+fn rows_of(conn: &Connection, file: &Path) -> Result<i64> {
+    let path = file.to_string_lossy().replace('\'', "''");
+    let count: i64 = conn
+        .query_row(&format!("SELECT count(*) FROM read_parquet('{path}')"), [], |row| {
+            row.get(0)
+        })
+        .with_context(|| format!("counting the rows of {}", file.display()))?;
+    Ok(count)
 }
 
 /// Read a shard back and count its rows.
@@ -474,11 +532,44 @@ pub fn seal_due(
         while day <= last {
             let start = day.and_hms_opt(0, 0, 0).unwrap();
             let end = start + Duration::days(1);
-            let shard = cold
-                .week_dir(&id, week_of(day))
-                .join(Cold::shard_name("website_event", start, end));
+            let week = week_of(day);
 
-            if !shard.exists() {
+            // **The three states of a day** — published, waiting, or not
+            // written yet.
+            let mut waiting = Vec::new();
+            let mut missing = false;
+            for table in TABLES {
+                let published = cold
+                    .week_dir(&id, week)
+                    .join(Cold::shard_name(table, start, end));
+                if published.exists() {
+                    continue;
+                }
+                let waiting_file = cold
+                    .pending_dir(&id, week)
+                    .join(Cold::shard_name(table, start, end));
+                if waiting_file.exists() {
+                    // **Interrupted** — the shard was written but the upload
+                    // or the publication did not happen ⇒ ⇒ it goes into the
+                    // upload again, and it is not written a second time.
+                    let rows = rows_of(conn, &waiting_file)?;
+                    waiting.push(Shard {
+                        site: id.clone(),
+                        path: waiting_file,
+                        relative: published
+                            .strip_prefix(cold.site_dir(&id))
+                            .unwrap_or(&published)
+                            .to_path_buf(),
+                        start,
+                        end,
+                        rows,
+                    });
+                    continue;
+                }
+                missing = true;
+            }
+
+            if missing {
                 let sealed = seal_day(conn, cold, &alias, &id, day, instance)?;
                 for shard in &sealed.shards {
                     // **Read it back.** A shard that was written but cannot be
@@ -489,6 +580,9 @@ pub fn seal_due(
                 total.shards.extend(sealed.shards);
                 total.event_counter = total.event_counter.max(sealed.event_counter);
                 total.visit_counter = total.visit_counter.max(sealed.visit_counter);
+            } else {
+                total.rows += waiting.iter().map(|shard| shard.rows).sum::<i64>();
+                total.shards.extend(waiting);
             }
 
             // **The high-water marks are remembered** — the rows that carry
@@ -584,6 +678,16 @@ pub fn merge_due(
             // **The last day of the week** — the week is only complete when
             // that day is sealed too.
             if week + Duration::days(6) > last {
+                continue;
+            }
+            // **A day that is still waiting must not be folded** — its shard
+            // is not visible yet, and the week's shard would hold its rows
+            // while the day's own shard would be published later ⇒ ⇒ the
+            // week would be counted twice.
+            if cold.pending_dir(&id, week).is_dir() && std::fs::read_dir(cold.pending_dir(&id, week))?
+                .filter_map(|entry| entry.ok())
+                .any(|entry| entry.path().extension().and_then(|e| e.to_str()) == Some("parquet"))
+            {
                 continue;
             }
             merged.extend(merge_directory(conn, &cold.week_dir(&id, week))?);

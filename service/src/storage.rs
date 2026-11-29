@@ -739,6 +739,23 @@ pub trait Storage: Send + Sync {
         Ok(crate::cold::Sealed::default())
     }
 
+    /// The hot rows of a sealed day go, and its shards become visible.
+    ///
+    /// **Both in one lock** ⇒ ⇒ no report can see the day twice (once in the
+    /// shard, once in the hot tier) or not at all.
+    ///
+    /// The caller does this after the shards are in the bucket: a shard that
+    /// is not in the bucket is not a backup, and the rows stay where they
+    /// are.
+    fn finish_cold(
+        &self,
+        _site: &str,
+        _day: chrono::NaiveDate,
+        _shards: &[crate::cold::Shard],
+    ) -> Result<()> {
+        Ok(())
+    }
+
     /// Merge the weeks that are complete into one shard each.
     ///
     /// **This is an independent flow**: it works on the shards alone — the
