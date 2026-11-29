@@ -190,6 +190,37 @@ pub struct Db {
     remote: Mutex<Option<crate::cold::Remote>>,
 }
 
+/// Where an extension is, if it is shipped with the product.
+///
+/// **Next to the executable** (in `extensions/`) or where
+/// `SUMIMI_EXTENSIONS_DIR` says ⇒ ⇒ the product does not need the network to
+/// read a remote cold tier.
+fn extension(name: &str) -> Option<std::path::PathBuf> {
+    let mut roots: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(directory) = std::env::var("SUMIMI_EXTENSIONS_DIR") {
+        roots.push(std::path::PathBuf::from(directory));
+    }
+    if let Ok(executable) = std::env::current_exe() {
+        if let Some(directory) = executable.parent() {
+            roots.push(directory.join("extensions"));
+        }
+    }
+    for root in roots {
+        // **The compressed one first** — it is a third of the size, and
+        // DuckDB loads it as it is.
+        for name in [
+            format!("{name}.duckdb_extension.gz"),
+            format!("{name}.duckdb_extension"),
+        ] {
+            let path = root.join(name);
+            if path.is_file() {
+                return Some(path);
+            }
+        }
+    }
+    None
+}
+
 /// The instance field of the event ids.
 ///
 /// It comes from the environment when it is set — two nodes writing into the
@@ -325,9 +356,20 @@ impl Db {
     pub fn set_remote(&self, remote: Option<crate::cold::Remote>) -> Result<()> {
         let conn = self.conn.lock().unwrap_or_else(|error| error.into_inner());
         if let Some(remote) = &remote {
-            conn.execute_batch("LOAD httpfs").or_else(|_| {
-                conn.execute_batch("INSTALL httpfs; LOAD httpfs")
-            })?;
+            // **The extension is shipped with the product** ⇒ ⇒ a box without
+            // internet can still read a remote cold tier. The install is the
+            // fallback — it needs the network.
+            match extension("httpfs") {
+                Some(path) => {
+                    let path = path.to_string_lossy().replace('\'', "''");
+                    conn.execute_batch(&format!("LOAD '{path}'"))?;
+                }
+                None => {
+                    conn.execute_batch("LOAD httpfs").or_else(|_| {
+                        conn.execute_batch("INSTALL httpfs; LOAD httpfs")
+                    })?;
+                }
+            }
             for (name, value) in remote.settings() {
                 conn.execute_batch(&format!(
                     "SET {name} = '{}'",
