@@ -1,0 +1,35 @@
+the data: 46 day(s) · 2767665 rows · 2439233 page views
+  per day: min 14 · median 58954 · max 69425 page views
+  first five days:
+    2026-03-01    34246 rows    30287 pv
+    2026-03-02    63040 rows    55501 pv
+    2026-03-03    63744 rows    56140 pv
+    2026-03-04    63290 rows    55726 pv
+    2026-03-05    64078 rows    56504 pv
+  last three days:
+    2026-04-15       33 rows       14 pv
+    2026-04-14    78790 rows    69425 pv
+    2026-04-13    78265 rows    68914 pv
+
+the whole archive: 46 file(s) ·  50.95 MB · written in    737.8 ms
+  the day file 0:     74.0 ms ·   1.16 MB
+  the day file 1:     62.5 ms ·   1.15 MB
+  the day file 2:     38.0 ms ·   0.64 MB
+  the day file 3:     38.4 ms ·   0.65 MB
+  the day file 4:     63.3 ms ·   1.20 MB
+  the day file 5:     64.2 ms ·   1.19 MB
+  the day file 6:     65.8 ms ·   1.21 MB
+
+the three ways:
+  day (7 files):    406.2 ms of writing ·   7.20 MB
+  merge (plain):    165.4 ms ·   7.09 MB   (the seven read again, one written)
+  merge (sorted):   146.0 ms ·   7.51 MB   (the same, sorted by time)
+  direct (1 file):   210.9 ms ·   6.99 MB   (one scan of the hot tier)
+  the whole archive merged:   1041.2 ms ·  50.62 MB   (46 files,  50.95 MB in)
+
+the country: US
+  the seven days   all rows     1.9 ms · one country     2.4 ms
+  merged, plain    all rows     0.7 ms · one country     1.4 ms
+  merged, sorted   all rows     0.7 ms · one country     1.4 ms
+  direct           all rows     0.7 ms · one country     1.4 ms
+  the whole merged all rows     3.7 ms · one country     4.4 ms
