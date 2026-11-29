@@ -440,7 +440,6 @@ pub async fn serve_with_geo(
         let state = state.clone();
         let interval = std::time::Duration::from_secs(config.cold_interval_secs);
         let grace_days = config.cold_grace_days;
-        let cold_merge_interval_secs = config.cold_merge_interval_secs;
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(interval);
             loop {
@@ -494,27 +493,36 @@ pub async fn serve_with_geo(
                         tracing::warn!(%error, "the cold tier's job did not finish")
                     }
                 }
+            }
+        });
+    }
 
-                // **The merge is a separate flow.** It works on the shards
-                // alone ⇒ ⇒ so it can run here, on a schedule of its own, or
-                // in the cloud on its own copy of them.
-                if cold_merge_interval_secs > 0 {
-                    let storage = state.storage.clone();
-                    let grace = grace_days;
-                    let merged =
-                        tokio::task::spawn_blocking(move || storage.merge_cold(grace)).await;
-                    match merged {
-                        Ok(Ok(files)) if !files.is_empty() => tracing::info!(
-                            shards = files.len(),
-                            "the cold tier merged the weeks that were complete"
-                        ),
-                        Ok(Ok(_)) => {}
-                        Ok(Err(error)) => {
-                            tracing::warn!(%error, "the cold tier could not be merged")
-                        }
-                        Err(error) => {
-                            tracing::warn!(%error, "the cold tier's merge did not finish")
-                        }
+    // **The merge is a separate flow, on a clock of its own.** It works on
+    // the shards alone ⇒ ⇒ so it can also run in the cloud, on its own copy
+    // of them.
+    if config.cold_interval_secs > 0 && config.cold_merge_interval_secs > 0 {
+        let state = state.clone();
+        let interval = std::time::Duration::from_secs(config.cold_merge_interval_secs);
+        let grace_days = config.cold_grace_days;
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(interval);
+            loop {
+                ticker.tick().await;
+                let storage = state.storage.clone();
+                let grace = grace_days;
+                let merged =
+                    tokio::task::spawn_blocking(move || storage.merge_cold(grace)).await;
+                match merged {
+                    Ok(Ok(files)) if !files.is_empty() => tracing::info!(
+                        shards = files.len(),
+                        "the cold tier merged the weeks that were complete"
+                    ),
+                    Ok(Ok(_)) => {}
+                    Ok(Err(error)) => {
+                        tracing::warn!(%error, "the cold tier could not be merged")
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "the cold tier's merge did not finish")
                     }
                 }
             }
