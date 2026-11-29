@@ -1,0 +1,15 @@
+parquet_metadata_cache_size        （没有这个设置）
+enable_external_file_cache         （没有这个设置）
+external_file_cache_entry_size     （没有这个设置）
+
+the same connection, six times:
+  #0    18.8 ms
+  #1     7.0 ms
+  #2     7.4 ms
+  #3     7.4 ms
+  #4     7.2 ms
+  #5     7.4 ms
+
+a fresh connection: 17.8 ms
+
+the metadata cache setting: there is NOT one (Catalog Error: unrecognized configuration parameter "parquet_metadata_cache_size")

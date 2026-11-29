@@ -1,0 +1,6 @@
+the shard     the files the days    the bytes    the write     the list     the glob
+--------------------------------------------------------------------------------------
+one file              1        0      49.0 MB       0.9 s         4 ms         4 ms
+day                  46        1      51.1 MB       0.7 s         2 ms         7 ms
+week                  8        7      51.9 MB       1.0 s         1 ms         3 ms
+month                 2       30      51.9 MB       1.3 s         3 ms         4 ms
