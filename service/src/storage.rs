@@ -738,6 +738,15 @@ pub trait Storage: Send + Sync {
         Ok(crate::cold::Sealed::default())
     }
 
+    /// Merge the weeks that are complete into one shard each.
+    ///
+    /// **This is an independent flow**: it works on the shards alone — the
+    /// hot rows are not involved ⇒ ⇒ so it can run where the shards are, and
+    /// the cloud can run it on its own copy.
+    fn merge_cold(&self, _grace_days: i64) -> Result<Vec<std::path::PathBuf>> {
+        Ok(Vec::new())
+    }
+
     /// Delete everything older than a moment. Used by the archival job once the cold
     /// tier holds the data.
     ///

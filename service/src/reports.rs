@@ -335,16 +335,13 @@ impl Storage for Db {
     fn seal_cold(&self, grace_days: i64) -> Result<crate::cold::Sealed> {
         let cold = self.cold().clone();
         let today = crate::db::now().date();
-        self.with_write(|conn| {
-            let mut sealed = crate::cold::seal_due(conn, &cold, grace_days, today)?;
-            // **The weeks that are complete become one shard each.** The days
-            // are sealed first, so a week is never merged while a day of it is
-            // still hot.
-            sealed
-                .files
-                .extend(crate::cold::merge_due(conn, &cold, grace_days, today)?);
-            Ok(sealed)
-        })
+        self.with_write(|conn| crate::cold::seal_due(conn, &cold, grace_days, today))
+    }
+
+    fn merge_cold(&self, grace_days: i64) -> Result<Vec<std::path::PathBuf>> {
+        let cold = self.cold().clone();
+        let today = crate::db::now().date();
+        self.with_write(|conn| crate::cold::merge_due(conn, &cold, grace_days, today))
     }
 
     fn delete_before(

@@ -190,6 +190,13 @@ pub struct Config {
     /// `0` turns the cold tier off. The default is every hour: the seal only
     /// writes the days that are due, so most of the time it has nothing to do.
     pub cold_interval_secs: u64,
+    /// How often the complete weeks are merged into one shard each, in
+    /// seconds.
+    ///
+    /// `0` turns the merge off — the shards stay one per day. The merge is an
+    /// **independent flow**: it works on the shards alone, so it can also run
+    /// somewhere else (in the cloud, on its own copy of them).
+    pub cold_merge_interval_secs: u64,
     /// How many days a day is left open before it is sealed.
     ///
     /// The rows carry the clock of the client, so a row of "yesterday" can
@@ -443,6 +450,10 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(2)
             .max(0);
+        // The merge: once a day, on its own clock.
+        let cold_merge_interval_secs = env_any("SUMIMI_COLD_MERGE_INTERVAL_SECS")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(86_400);
 
         // How old a cached report may be. Thirty seconds is invisible on a
         // dashboard and turns a hundred queries into one.
@@ -614,6 +625,7 @@ impl Config {
             cache_stale_secs,
             uptime_interval_secs,
             cold_interval_secs,
+            cold_merge_interval_secs,
             cold_grace_days,
             uptime_timeout_secs,
             retention_days,

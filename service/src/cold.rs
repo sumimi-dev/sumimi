@@ -239,13 +239,7 @@ pub fn verify(conn: &Connection, file: &Path) -> Result<i64> {
 /// The row groups are left at DuckDB's default (122,880 rows) — **the size of
 /// them is a question that is still open** (a smaller group prunes finer and
 /// costs about 3% more bytes).
-pub fn merge_week(
-    conn: &Connection,
-    cold: &Cold,
-    site: &str,
-    week: NaiveDate,
-) -> Result<Vec<PathBuf>> {
-    let directory = cold.week_dir(site, week);
+pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBuf>> {
     if !directory.is_dir() {
         return Ok(Vec::new());
     }
@@ -253,9 +247,9 @@ pub fn merge_week(
     // **The shards of that week, by the table they hold.**
     let mut by_table: std::collections::BTreeMap<String, Vec<PathBuf>> =
         std::collections::BTreeMap::new();
-    for entry in std::fs::read_dir(&directory).with_context(|| {
-        format!("reading the shards of {}", directory.display())
-    })? {
+    let entries = std::fs::read_dir(directory)
+        .with_context(|| format!("reading the shards of {}", directory.display()))?;
+    for entry in entries {
         let entry = entry?;
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) != Some("parquet") {
@@ -273,6 +267,17 @@ pub fn merge_week(
             .push(path);
     }
 
+    // **The range the merged shard carries** — the week the directory is.
+    let week = directory
+        .file_name()
+        .and_then(|n| n.to_str())
+        .and_then(|n| n.strip_prefix("week="))
+        .and_then(|n| NaiveDate::parse_from_str(n, "%Y-%m-%d").ok())
+        .unwrap_or_else(|| {
+            // The directory is not named after a week ⇒ ⇒ the range is read
+            // off the shards themselves.
+            NaiveDate::from_ymd_opt(1970, 1, 1).unwrap()
+        });
     let start = week.and_hms_opt(0, 0, 0).unwrap();
     let end = start + Duration::days(7);
     let mut written = Vec::new();
@@ -423,7 +428,7 @@ pub fn merge_due(
             if week + Duration::days(6) > last {
                 continue;
             }
-            merged.extend(merge_week(conn, cold, &id, week)?);
+            merged.extend(merge_directory(conn, &cold.week_dir(&id, week))?);
         }
     }
     Ok(merged)
