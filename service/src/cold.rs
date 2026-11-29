@@ -229,24 +229,39 @@ pub fn seal_day(
     );
 
     for table in TABLES {
-        // The nil id stands for "none": the crate cannot read a NULL uuid
-        // (it panics), and the nil id's counter is zero — which is what an
-        // empty day means.
-        let nil = "'00000000-0000-0000-0000-000000000000'::UUID";
-        let (count, largest_event): (i64, uuid::Uuid) = conn
+        // **How many rows the shard will hold** — every row of that day,
+        // including the ones another instance brought with it.
+        let count: i64 = conn
             .query_row(
                 &format!(
-                    "SELECT count(*), COALESCE(MAX(event_id), {nil}) FROM {catalog}.{table} \
-                     WHERE created_at >= ? AND created_at < ? \
-                       AND (event_id IS NULL OR event_id BETWEEN ? AND ?)"
+                    "SELECT count(*) FROM {catalog}.{table} \
+                     WHERE created_at >= ? AND created_at < ?"
                 ),
-                duckdb::params![start, end, event_low, event_high],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                duckdb::params![start, end],
+                |row| row.get(0),
             )
             .with_context(|| format!("counting the rows of {table} on {day}"))?;
         if count == 0 {
             continue;
         }
+
+        // The nil id stands for "none": the crate cannot read a NULL uuid
+        // (it panics), and the nil id's counter is zero — which is what an
+        // empty day means.
+        let nil = "'00000000-0000-0000-0000-000000000000'::UUID";
+        // **The counters only move for the rows this instance minted** — the
+        // rows of another instance are somebody else's to continue.
+        let largest_event: uuid::Uuid = conn
+            .query_row(
+                &format!(
+                    "SELECT COALESCE(MAX(event_id), {nil}) FROM {catalog}.{table} \
+                     WHERE created_at >= ? AND created_at < ? \
+                       AND (event_id IS NULL OR event_id BETWEEN ? AND ?)"
+                ),
+                duckdb::params![start, end, event_low, event_high],
+                |row| row.get(0),
+            )
+            .with_context(|| format!("finding the largest event id of {table} on {day}"))?;
         sealed.event_counter = sealed
             .event_counter
             .max(crate::event_id::counter_of(&largest_event));
@@ -315,14 +330,24 @@ pub fn seal_day(
 ///
 /// **This is the verification.** A shard that was written but cannot be read
 /// is not a backup, and the hot rows have to stay where they are.
-pub fn verify(conn: &Connection, file: &Path) -> Result<i64> {
+///
+/// **The count has to be the one the shard was written from** — a file that
+/// opens is not enough; it has to hold the same rows. Otherwise a shard that
+/// lost rows on the way to the disk would pass.
+pub fn verify(conn: &Connection, file: &Path, expected: i64) -> Result<()> {
     let path = file.to_string_lossy().replace('\'', "''");
     let count: i64 = conn
         .query_row(&format!("SELECT count(*) FROM read_parquet('{path}')"), [], |row| {
             row.get(0)
         })
         .with_context(|| format!("reading the shard {}", file.display()))?;
-    Ok(count)
+    if count != expected {
+        anyhow::bail!(
+            "the shard {} holds {count} rows, it was written from {expected}",
+            file.display()
+        );
+    }
+    Ok(())
 }
 
 /// Merge one week of one site into a single shard per table.
@@ -453,8 +478,8 @@ pub fn seal_due(
                 let sealed = seal_day(conn, cold, &alias, &id, day, instance)?;
                 for shard in &sealed.shards {
                     // **Read it back.** A shard that was written but cannot be
-                    // read is not a backup.
-                    verify(conn, &shard.path)?;
+                    // read — or that lost rows on the way — is not a backup.
+                    verify(conn, &shard.path, shard.rows)?;
                 }
                 total.rows += sealed.rows;
                 total.shards.extend(sealed.shards);
