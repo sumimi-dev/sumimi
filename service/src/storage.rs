@@ -726,14 +726,15 @@ pub trait Storage: Send + Sync {
     /// The two numbers mean the same thing on every backend.
     fn prune(&self, website: Option<&str>) -> Result<(u64, u64)>;
 
-    /// Seal the cold tier: the days that are due become shards, and the hot
-    /// rows of those days go.
+    /// Seal the cold tier: the days that are due become shards.
     ///
     /// **Only the DuckDB backend has a cold tier of its own** ⇒ ⇒ the others
     /// do nothing.
     ///
-    /// The hot rows of a day go **only after its shard has been read back** —
-    /// a shard that cannot be read is not a backup.
+    /// **The hot rows do not go here.** The shards are written and read back
+    /// (a shard that cannot be read is not a backup) ⇒ ⇒ and then the caller
+    /// uploads them and deletes the hot rows — the hot rows go **only after
+    /// the backup is verified**.
     fn seal_cold(&self, _grace_days: i64) -> Result<crate::cold::Sealed> {
         Ok(crate::cold::Sealed::default())
     }

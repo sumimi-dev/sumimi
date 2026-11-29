@@ -8,6 +8,7 @@
 pub mod analyst;
 pub mod api;
 pub mod auth;
+pub mod backup;
 pub mod channels;
 pub mod cold;
 pub mod config;

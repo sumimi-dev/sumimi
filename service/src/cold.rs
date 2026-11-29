@@ -64,8 +64,16 @@ pub struct Cold {
 impl Cold {
     /// The cold tier beside the given DuckDB file.
     ///
-    /// `data.duckdb` ⇒ `data.duckdb.cold/` — the same shape as the sites'
+    /// `data.duckdb` ⇒ `data.duckdb.cold/v14/` — the same shape as the sites'
     /// files (`data.duckdb.sites/`), so the instance stays one directory.
+    ///
+    /// **The schema version is a level of the path.** The shards of one
+    /// version have one schema between them — DuckDB reads a glob of files
+    /// whose schemas differ either with an error or, worse, by dropping a
+    /// column ⇒ ⇒ so a version's shards live in their own directory ⇒ ⇒
+    /// when the schema changes, the new version starts with an empty cold
+    /// tier and the old one's shards stay where they are (they are not read,
+    /// and not migrated either — nobody depends on them).
     pub fn beside(path: &Path) -> Self {
         let mut name = path
             .file_name()
@@ -73,7 +81,9 @@ impl Cold {
             .unwrap_or_else(|| "sumimi.duckdb".to_string());
         name.push_str(".cold");
         Self {
-            root: path.with_file_name(name),
+            root: path
+                .with_file_name(name)
+                .join(format!("v{}", crate::db::SCHEMA_VERSION)),
         }
     }
 
@@ -140,12 +150,37 @@ pub fn week_of(day: NaiveDate) -> NaiveDate {
     day - Duration::days(day.weekday().num_days_from_monday() as i64)
 }
 
+/// One shard that was written.
+#[derive(Debug, Clone)]
+pub struct Shard {
+    /// The site it belongs to.
+    pub site: String,
+    /// The file itself.
+    pub path: PathBuf,
+    /// The path under the site's cold directory — the key under the site in
+    /// the backup.
+    pub relative: PathBuf,
+    /// The first moment it holds.
+    pub start: NaiveDateTime,
+    /// The moment after the last one it holds.
+    pub end: NaiveDateTime,
+    /// The rows in it.
+    pub rows: i64,
+}
+
 /// What one seal wrote.
 #[derive(Debug, Default, Clone)]
 pub struct Sealed {
     /// The shards that were written.
-    pub files: Vec<PathBuf>,
-    /// The rows that went into them.
+    pub shards: Vec<Shard>,
+    /// The sites that were sealed, and the last day that was sealed for each.
+    ///
+    /// **The hot rows go only after the backup is verified** ⇒ ⇒ the delete
+    /// is not part of the seal: it is the caller's business, and it is
+    /// per site — a site whose last day is older must not lose the rows of a
+    /// day that was never sealed.
+    pub days: Vec<(String, chrono::NaiveDate)>,
+    /// The rows that went into the shards.
     pub rows: i64,
     /// The largest event id that went into them.
     ///
@@ -251,11 +286,21 @@ pub fn seal_day(
             format!("moving the shard of {table} for {day} into place")
         })?;
 
-        sealed.files.push(file);
+        sealed.shards.push(Shard {
+            site: site.to_string(),
+            path: file.clone(),
+            relative: file
+                .strip_prefix(cold.site_dir(site))
+                .unwrap_or(&file)
+                .to_path_buf(),
+            start,
+            end,
+            rows: count,
+        });
         sealed.rows += count;
     }
 
-    if !sealed.files.is_empty() {
+    if !sealed.shards.is_empty() {
         // The site has shards now — say so, so the reports read them.
         let marker = cold.site_dir(site).join(MARKER);
         if !marker.is_file() {
@@ -406,13 +451,13 @@ pub fn seal_due(
 
             if !shard.exists() {
                 let sealed = seal_day(conn, cold, &alias, &id, day, instance)?;
-                for file in &sealed.files {
+                for shard in &sealed.shards {
                     // **Read it back.** A shard that was written but cannot be
                     // read is not a backup.
-                    verify(conn, file)?;
+                    verify(conn, &shard.path)?;
                 }
                 total.rows += sealed.rows;
-                total.files.extend(sealed.files);
+                total.shards.extend(sealed.shards);
                 total.event_counter = total.event_counter.max(sealed.event_counter);
                 total.visit_counter = total.visit_counter.max(sealed.visit_counter);
             }
@@ -431,12 +476,29 @@ pub fn seal_due(
                 total.visit_counter,
             )?;
 
-            // **The hot rows go now** — the shard is there and it was read.
-            delete_hot(conn, &alias, &id, end)?;
+            match total.days.iter_mut().find(|(site, _)| *site == id) {
+                Some((_, last)) => *last = day,
+                None => total.days.push((id.clone(), day)),
+            }
             day += Duration::days(1);
         }
     }
     Ok(total)
+}
+
+/// Delete the hot rows of the days that were sealed.
+///
+/// **Only after the backup is verified** — a shard that was not uploaded (or
+/// whose copy could not be read back) is not a backup, and the rows stay where
+/// they are.
+pub fn delete_sealed(
+    conn: &Connection,
+    catalog: &str,
+    site: &str,
+    day: NaiveDate,
+) -> Result<()> {
+    let end = day.and_hms_opt(0, 0, 0).unwrap() + Duration::days(1);
+    delete_hot(conn, catalog, site, end)
 }
 
 /// Delete the rows of a site that are older than the given moment.

@@ -453,12 +453,40 @@ pub async fn serve_with_geo(
                 })
                 .await;
                 match sealed {
-                    Ok(Ok(sealed)) if sealed.rows > 0 => tracing::info!(
-                        shards = sealed.files.len(),
-                        rows = sealed.rows,
-                        "the cold tier took the old rows into shards"
-                    ),
-                    Ok(Ok(_)) => {}
+                    Ok(Ok(sealed)) => {
+                        tracing::info!(
+                            shards = sealed.shards.len(),
+                            rows = sealed.rows,
+                            "the cold tier took the old rows into shards"
+                        );
+                        // **The backup, and only then the delete.** The hot
+                        // rows of a day go **after** its shard has been
+                        // uploaded and read back — a shard that is not in the
+                        // bucket is not a backup.
+                        if let Err(error) = back_up(&state, &sealed).await {
+                            tracing::warn!(%error, "the backup did not finish — the hot rows stay");
+                            continue;
+                        }
+                        // **Now the hot rows go.**
+                        let storage = state.storage.clone();
+                        let days = sealed.days.clone();
+                        let deleted = tokio::task::spawn_blocking(move || {
+                            for (site, day) in &days {
+                                let end = day.and_hms_opt(0, 0, 0).unwrap()
+                                    + chrono::Duration::days(1);
+                                storage.delete_before(end, Some(site))?;
+                            }
+                            Ok::<(), anyhow::Error>(())
+                        })
+                        .await;
+                        match deleted {
+                            Ok(Ok(())) => {}
+                            Ok(Err(error)) => {
+                                tracing::warn!(%error, "the hot rows could not be deleted")
+                            }
+                            Err(error) => tracing::warn!(%error, "the delete did not finish"),
+                        }
+                    }
                     Ok(Err(error)) => {
                         tracing::warn!(%error, "the cold tier could not be sealed")
                     }
@@ -647,4 +675,33 @@ async fn stdin_closed() {
         }
     })
     .await;
+}
+
+/// Copy the shards to the bucket, and read them back.
+///
+/// **There is no bucket ⇒ there is nothing to do** ⇒ ⇒ the hot rows are
+/// deleted on the strength of the local shard alone (which the seal has
+/// already read back).
+async fn back_up(state: &AppState, sealed: &crate::cold::Sealed) -> anyhow::Result<()> {
+    let target = match crate::backup::Target::load(&state.config.paths.dir)? {
+        Some(target) => target,
+        None => return Ok(()),
+    };
+    let store = target.store()?;
+    for shard in &sealed.shards {
+        let key = target.key_of(&shard.site, &shard.relative);
+        let bytes = std::fs::metadata(&shard.path)?.len();
+        let attributes = crate::backup::Attributes {
+            epoch_start: shard.start.and_utc().timestamp(),
+            epoch_end: shard.end.and_utc().timestamp(),
+            schema_version: crate::db::SCHEMA_VERSION,
+            rows: shard.rows,
+            bytes,
+            checksum: crate::backup::checksum(&shard.path)?,
+        };
+        crate::backup::upload(&store, &key, &shard.path, &attributes).await?;
+        crate::backup::verify(&store, &key, &attributes).await?;
+        tracing::info!(%key, rows = shard.rows, bytes, "the shard is in the bucket");
+    }
+    Ok(())
 }

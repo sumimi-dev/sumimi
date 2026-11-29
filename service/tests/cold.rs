@@ -71,9 +71,10 @@ fn the_cold_tier_holds_the_old_rows() {
     assert!(sealed.rows > 0, "the old rows should have been sealed");
     assert!(db.cold().has_shards(&site.id), "the site should have shards");
 
-    // **The hot rows are gone** — they are in the shards now.
-    let hot: i64 = db
-        .with_read(|conn| {
+    // **The hot rows are still there** — they go only after the backup is
+    // verified, and that is the job's business, not the seal's.
+    let hot = |db: &Db| -> i64 {
+        db.with_read(|conn| {
             let count = conn.query_row(
                 &format!(
                     "SELECT count(*) FROM {}.website_event",
@@ -84,8 +85,16 @@ fn the_cold_tier_holds_the_old_rows() {
             )?;
             Ok(count)
         })
-        .unwrap();
-    assert_eq!(hot, 0, "the hot rows should have gone into the shards");
+        .unwrap()
+    };
+    assert_eq!(hot(&db), 10, "the seal does not delete the hot rows");
+
+    // **Now they go** — what the job does once the backup is verified.
+    for (site_id, day) in &sealed.days {
+        let end = day.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::days(1);
+        db.delete_before(end, Some(site_id)).unwrap();
+    }
+    assert_eq!(hot(&db), 0, "the hot rows should have gone into the shards");
 
     // **The numbers are the same** — the rows moved, the answers did not.
     let after = db.summary(&query).unwrap();
@@ -117,7 +126,11 @@ fn a_restart_does_not_hand_out_the_ids_the_shards_hold() {
         let db = Db::open(&path, "128MB").unwrap();
         let site = db.create_website("Example", None, 0, None).unwrap();
         db.write_batch(&old_hits(&site.id)).unwrap();
-        db.seal_cold(0).unwrap();
+        let sealed = db.seal_cold(0).unwrap();
+        for (site_id, day) in &sealed.days {
+            let end = day.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::days(1);
+            db.delete_before(end, Some(site_id)).unwrap();
+        }
         site.id
     };
 

@@ -49,6 +49,18 @@ duckdb.workspace = true
 # blocking thread, never on the request path.
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 
+# The backup to object storage (R2, OSS, MinIO — anything that speaks the S3
+# protocol).
+#
+# `object_store` is the Arrow ecosystem's client: small (the HTTP stack is
+# already in the tree), and it takes the credentials explicitly — which is
+# what we want, because the secret must not be picked up from the
+# environment by accident.
+#
+# **0.12 and not 0.14**: 0.13 raised its MSRV to 1.85, and this crate's is
+# 1.80 ⇒ ⇒ 0.12.5 asks for 1.64 ⇒ ⇒ the product's floor does not move.
+object_store = { version = "0.12.5", default-features = false, features = ["aws"] }
+
 # The `functions` feature is the one thing rusqlite keeps behind a flag: it lets
 # SQLite call back into Rust. The migration from schema v3 to v4 needs it —
 # SQLite has no hash of its own, so the old text ids are turned into UUIDs by a
