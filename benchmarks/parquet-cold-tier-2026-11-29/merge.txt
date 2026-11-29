@@ -11,25 +11,67 @@ the data: 46 day(s) · 2767665 rows · 2439233 page views
     2026-04-14    78790 rows    69425 pv
     2026-04-13    78265 rows    68914 pv
 
-the whole archive: 46 file(s) ·  50.95 MB · written in    737.8 ms
-  the day file 0:     74.0 ms ·   1.16 MB
-  the day file 1:     62.5 ms ·   1.15 MB
-  the day file 2:     38.0 ms ·   0.64 MB
-  the day file 3:     38.4 ms ·   0.65 MB
-  the day file 4:     63.3 ms ·   1.20 MB
-  the day file 5:     64.2 ms ·   1.19 MB
-  the day file 6:     65.8 ms ·   1.21 MB
+the whole archive: 46 file(s) ·  51.17 MB · written in    746.3 ms
+  the day file 0:     72.4 ms ·   1.16 MB
+  the day file 1:     64.6 ms ·   1.15 MB
+  the day file 2:     37.8 ms ·   0.64 MB
+  the day file 3:     36.5 ms ·   0.65 MB
+  the day file 4:     62.0 ms ·   1.20 MB
+  the day file 5:     64.4 ms ·   1.19 MB
+  the day file 6:     64.2 ms ·   1.21 MB
 
 the three ways:
-  day (7 files):    406.2 ms of writing ·   7.20 MB
-  merge (plain):    165.4 ms ·   7.09 MB   (the seven read again, one written)
-  merge (sorted):   146.0 ms ·   7.51 MB   (the same, sorted by time)
-  direct (1 file):   210.9 ms ·   6.99 MB   (one scan of the hot tier)
-  the whole archive merged:   1041.2 ms ·  50.62 MB   (46 files,  50.95 MB in)
+  day (7 files):    401.8 ms of writing ·   7.20 MB
+  merge (plain):    169.6 ms ·   7.09 MB   (the seven read again, one written)
+  merge (sorted):   142.9 ms ·   7.51 MB   (the same, sorted by time)
+  direct (1 file):   224.8 ms ·   6.99 MB   (one scan of the hot tier)
+  the whole archive merged:   1086.8 ms ·  50.59 MB   (46 files,  51.17 MB in)
 
 the country: US
-  the seven days   all rows     1.9 ms · one country     2.4 ms
-  merged, plain    all rows     0.7 ms · one country     1.4 ms
-  merged, sorted   all rows     0.7 ms · one country     1.4 ms
+  the seven days   all rows     2.0 ms · one country     2.3 ms
+  merged, plain    all rows     0.8 ms · one country     1.4 ms
+  merged, sorted   all rows     0.8 ms · one country     1.5 ms
   direct           all rows     0.7 ms · one country     1.4 ms
-  the whole merged all rows     3.7 ms · one country     4.4 ms
+  the whole merged all rows     3.8 ms · one country     4.4 ms
+
+the sweep — the same rows, two units:
+the window the days the weeks   a day file  a week file    the gap
+1 day(s)          1        1       0.5 ms       2.1 ms      -1.6 ms   | a country:     1.1 ms vs     2.4 ms
+7 day(s)          7        2       2.1 ms       2.5 ms      -0.4 ms   | a country:     2.7 ms vs     3.2 ms
+30 day(s)        30        5       4.4 ms       3.5 ms       0.9 ms   | a country:     5.1 ms vs     4.7 ms
+45 day(s)        45        8       5.8 ms       4.0 ms       1.8 ms   | a country:     6.8 ms vs     5.4 ms
+
+why — the files behind the two units:
+  the 1-day window · a day file           1 file(s) · 78790 rows in 1 row group(s) ·   0.5 ms · a country   1.1 ms
+        78790 rows · 2026-04-14 00:00:04 … 2026-04-14 23:59:57
+  the 1-day window · a week file          1 file(s) · 157088 rows in 2 row group(s) ·   2.1 ms · a country   2.2 ms
+       124744 rows · 2026-04-13 00:00:02 … 2026-04-15 00:06:23
+        32344 rows · 2026-04-13 00:01:02 … 2026-04-15 00:06:22
+  the 1-day window · a week file, sorted  1 file(s) · 157088 rows in 2 row group(s) ·   1.8 ms · a country   2.1 ms
+       122880 rows · 2026-04-13 00:00:02 … 2026-04-14 17:03:26
+        34208 rows · 2026-04-14 17:03:26 … 2026-04-15 00:06:23
+  the 7-day window · a day file           7 file(s) · 474203 rows in 7 row group(s) ·   2.2 ms · a country   2.4 ms
+        76774 rows · 2026-04-08 00:00:06 … 2026-04-08 23:59:54
+        77277 rows · 2026-04-09 00:00:02 … 2026-04-09 23:59:53
+        77450 rows · 2026-04-10 00:00:04 … 2026-04-10 23:59:58
+        42886 rows · 2026-04-11 00:00:01 … 2026-04-11 23:59:58
+      … and 3 more row group(s)
+  the 7-day window · a week file          2 file(s) · 626231 rows in 6 row group(s) ·   2.4 ms · a country   3.0 ms
+       124924 rows · 2026-04-06 00:00:04 … 2026-04-08 23:56:10
+       122880 rows · 2026-04-08 23:56:11 … 2026-04-12 18:50:38
+       123694 rows · 2026-04-06 00:00:02 … 2026-04-12 23:59:50
+        97645 rows · 2026-04-06 00:00:39 … 2026-04-12 23:59:40
+      … and 2 more row group(s)
+  the 7-day window · a week file, sorted  2 file(s) · 626231 rows in 6 row group(s) ·   2.7 ms · a country   2.8 ms
+       122880 rows · 2026-04-06 00:00:02 … 2026-04-07 17:52:27
+       122880 rows · 2026-04-07 17:52:28 … 2026-04-09 11:10:16
+       122880 rows · 2026-04-09 11:10:16 … 2026-04-10 20:23:16
+       100503 rows · 2026-04-10 20:23:16 … 2026-04-12 23:59:50
+      … and 2 more row group(s)
+
+the row group size — one week, four granularities:
+the group    the bytes the groups  a 1-day ask  a 7-day ask
+122880           2.87 MB          2       1.8 ms       1.7 ms   (a country:   2.1 ms · written in  132.3 ms)
+61440            2.83 MB          3       1.4 ms       1.3 ms   (a country:   1.6 ms · written in  119.5 ms)
+30720            2.88 MB          6       1.4 ms       1.3 ms   (a country:   1.5 ms · written in  101.1 ms)
+15360            2.96 MB         10       1.5 ms       1.5 ms   (a country:   1.6 ms · written in  104.3 ms)
