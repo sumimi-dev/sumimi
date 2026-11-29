@@ -756,6 +756,14 @@ pub trait Storage: Send + Sync {
         Ok(())
     }
 
+    /// The shards a site has — their keys under the site's directory.
+    ///
+    /// **This is what the manifest beside the shards says** ⇒ ⇒ the reports
+    /// can read an archive that only an address points at.
+    fn cold_shards(&self, _site: &str) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     /// Merge the weeks that are complete into one shard each.
     ///
     /// **This is an independent flow**: it works on the shards alone — the

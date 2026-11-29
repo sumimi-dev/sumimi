@@ -117,6 +117,8 @@ impl Target {
             region: self.region.clone(),
             access_key_id: self.access_key_id.clone(),
             secret_access_key: self.secret_access_key.clone(),
+            url: None,
+            keys: Vec::new(),
         }
     }
 
@@ -240,6 +242,24 @@ pub async fn upload(
         .put_opts(&path, PutPayload::from(bytes), options)
         .await
         .with_context(|| format!("uploading {key}"))?;
+    Ok(())
+}
+
+/// Write the manifest — the list of a site's shards — beside them.
+///
+/// **It is what an address-only reader needs** ⇒ ⇒ whoever puts the shards
+/// in a bucket writes it, and the customer restores with it as well.
+pub async fn write_manifest(
+    store: &Arc<dyn ObjectStore>,
+    key: &str,
+    keys: &[String],
+) -> Result<()> {
+    let body = serde_json::to_vec(keys)?;
+    let path = ObjectPath::from(key);
+    store
+        .put(&path, PutPayload::from(body))
+        .await
+        .with_context(|| format!("writing the manifest {key}"))?;
     Ok(())
 }
 

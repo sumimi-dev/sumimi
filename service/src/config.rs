@@ -122,8 +122,12 @@ impl Paths {
 pub enum ColdSource {
     /// The shards beside the data file.
     Local,
-    /// The shards in the bucket.
+    /// The shards in the bucket — the credentials are the backup's own.
     Remote,
+    /// The shards at an address — a public bucket, a presigned URL, a CDN.
+    ///
+    /// **Reading needs nothing but an address.**
+    Url,
 }
 
 impl ColdSource {
@@ -132,6 +136,7 @@ impl ColdSource {
         match self {
             ColdSource::Local => "local",
             ColdSource::Remote => "remote",
+            ColdSource::Url => "url",
         }
     }
 
@@ -140,6 +145,7 @@ impl ColdSource {
         match text.trim().to_ascii_lowercase().as_str() {
             "local" => Some(ColdSource::Local),
             "remote" => Some(ColdSource::Remote),
+            "url" => Some(ColdSource::Url),
             _ => None,
         }
     }
@@ -237,6 +243,11 @@ pub struct Config {
     /// **Remote** — they are in the bucket (`backup.json` says which), and
     /// the ones beside the file are not read.
     pub cold_source: ColdSource,
+    /// Where the cold tier is, when it is read from an address.
+    ///
+    /// It carries the bucket's own space — the public URL of a bucket, a
+    /// presigned URL, or the address of a CDN in front of one.
+    pub cold_url: Option<String>,
     /// How many days a day is left open before it is sealed.
     ///
     /// The rows carry the clock of the client, so a row of "yesterday" can
@@ -487,6 +498,7 @@ impl Config {
         let cold_source = env_any("SUMIMI_COLD_SOURCE")
             .and_then(|value| ColdSource::parse(&value))
             .unwrap_or(ColdSource::Local);
+        let cold_url = env_any("SUMIMI_COLD_URL");
         let cold_interval_secs = env_any("SUMIMI_COLD_INTERVAL_SECS")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
@@ -669,6 +681,7 @@ impl Config {
             cache_stale_secs,
             uptime_interval_secs,
             cold_source,
+            cold_url,
             cold_interval_secs,
             cold_merge_interval_secs,
             cold_grace_days,

@@ -215,21 +215,34 @@ fn open_storage(config: &Config, backend: &str) -> Result<Arc<dyn Storage>> {
             // **The cold tier in a bucket** — the reports read the shards
             // there instead of the ones beside the file. The credentials are
             // the backup's own (`backup.json`).
-            if config.cold_source == crate::config::ColdSource::Remote {
-                match crate::backup::Target::load(&config.paths.dir)? {
-                    Some(target) => {
-                        db.set_remote(Some(target.remote())).map_err(|error| {
-                            anyhow::anyhow!(
-                                "the cold tier is set to be read from the bucket, but the \
-                                 bucket could not be opened: {error}"
-                            )
-                        })?;
-                        tracing::info!("the cold tier is read from the bucket");
+            match config.cold_source {
+                crate::config::ColdSource::Local => {}
+                crate::config::ColdSource::Remote => {
+                    match crate::backup::Target::load(&config.paths.dir)? {
+                        Some(target) => {
+                            db.set_remote(Some(target.remote())).map_err(|error| {
+                                anyhow::anyhow!(
+                                    "the cold tier is set to be read from the bucket, but the \
+                                     bucket could not be opened: {error}"
+                                )
+                            })?;
+                            tracing::info!("the cold tier is read from the bucket");
+                        }
+                        None => anyhow::bail!(
+                            "the cold tier is set to be read from the bucket, but there is no \
+                             backup.json beside the instance"
+                        ),
                     }
-                    None => anyhow::bail!(
-                        "the cold tier is set to be read from the bucket, but there is no \
-                         backup.json beside the instance"
-                    ),
+                }
+                crate::config::ColdSource::Url => {
+                    let url = config.cold_url.clone().ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "the cold tier is set to be read from an address, but \
+                             SUMIMI_COLD_URL is not set"
+                        )
+                    })?;
+                    db.set_remote(Some(crate::cold::Remote::at(url.clone())))?;
+                    tracing::info!("the cold tier is read from {url}");
                 }
             }
             Arc::new(db)
@@ -735,6 +748,29 @@ async fn back_up(state: &AppState, sealed: &crate::cold::Sealed) -> anyhow::Resu
         crate::backup::upload(&store, &key, &shard.path, &attributes).await?;
         crate::backup::verify(&store, &key, &attributes).await?;
         tracing::info!(%key, rows = shard.rows, bytes, "the shard is in the bucket");
+    }
+
+    // **The manifest** — the list of the shards, beside them ⇒ ⇒ a reader
+    // that has only an address knows which files are there.
+    let mut sites: Vec<String> = sealed.shards.iter().map(|shard| shard.site.clone()).collect();
+    sites.sort();
+    sites.dedup();
+    for site in sites {
+        let keys = state.storage.cold_shards(&site)?;
+        if keys.is_empty() {
+            continue;
+        }
+        let key = format!(
+            "{}/{site}/manifest.json",
+            target.prefix.trim_matches('/')
+        );
+        let key = if target.prefix.trim_matches('/').is_empty() {
+            format!("{site}/manifest.json")
+        } else {
+            key
+        };
+        crate::backup::write_manifest(&store, &key, &keys).await?;
+        tracing::info!(%key, shards = keys.len(), "the manifest is in the bucket");
     }
     Ok(())
 }

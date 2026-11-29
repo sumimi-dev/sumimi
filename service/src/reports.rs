@@ -86,6 +86,8 @@ impl Duck {
                 .and_then(|cold| cold.read_expr(website_id, table)),
         };
         match cold {
+            // **Nothing there** — the manifest says the site has no shards.
+            Some(cold) if cold.is_empty() => hot.to_string(),
             Some(cold) => format!("((SELECT * FROM {hot}) UNION ALL ({cold}))"),
             None => hot.to_string(),
         }
@@ -266,7 +268,8 @@ impl Storage for Db {
 
     fn summary(&self, query: &ReportQuery) -> Result<SummaryMetrics> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| summary(conn, query, &self.dialect()))
+        let dialect = self.dialect();
+        self.with_read(|conn| summary(conn, query, &dialect))
     }
 
     fn summary_with_change(&self, query: &ReportQuery) -> Result<MetricsSummary> {
@@ -286,27 +289,32 @@ impl Storage for Db {
 
     fn breakdown(&self, query: &ReportQuery, dimension: Dimension) -> Result<Vec<BreakdownRow>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| breakdown(conn, query, dimension, &self.dialect()))
+        let dialect = self.dialect();
+        self.with_read(|conn| breakdown(conn, query, dimension, &dialect))
     }
 
     fn timeseries(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| timeseries(conn, query, &self.dialect()))
+        let dialect = self.dialect();
+        self.with_read(|conn| timeseries(conn, query, &dialect))
     }
 
     fn events(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| events(conn, query, &self.dialect()))
+        let dialect = self.dialect();
+        self.with_read(|conn| events(conn, query, &dialect))
     }
 
     fn query_strings(&self, query: &ReportQuery) -> Result<Vec<(String, i64)>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| query_strings(conn, query, &self.dialect()))
+        let dialect = self.dialect();
+        self.with_read(|conn| query_strings(conn, query, &dialect))
     }
 
     fn event_log(&self, query: &ReportQuery) -> Result<Vec<EventRow>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| event_log(conn, query, &self.dialect()))
+        let dialect = self.dialect();
+        self.with_read(|conn| event_log(conn, query, &dialect))
     }
 
     fn sessions(&self, query: &ReportQuery) -> Result<Vec<SessionRow>> {
@@ -321,7 +329,8 @@ impl Storage for Db {
 
     fn recent_events(&self, query: &ReportQuery, limit: i64) -> Result<Vec<SessionEvent>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| recent_events(conn, query, limit, &self.dialect()))
+        let dialect = self.dialect();
+        self.with_read(|conn| recent_events(conn, query, limit, &dialect))
     }
 
     fn next_visit_id(&self) -> uuid::Uuid {
@@ -346,7 +355,8 @@ impl Storage for Db {
 
     fn revenue(&self, query: &ReportQuery) -> Result<Vec<crate::models::Revenue>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| revenue(conn, query, &self.dialect()))
+        let dialect = self.dialect();
+        self.with_read(|conn| revenue(conn, query, &dialect))
     }
 
     fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
@@ -376,6 +386,10 @@ impl Storage for Db {
             delete_before(conn, end, Some(site), self.layout())?;
             crate::cold::publish(&cold, site, shards)
         })
+    }
+
+    fn cold_shards(&self, site: &str) -> Result<Vec<String>> {
+        self.cold().published_keys(site)
     }
 
     fn merge_cold(&self, grace_days: i64) -> Result<Vec<std::path::PathBuf>> {

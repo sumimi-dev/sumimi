@@ -292,11 +292,25 @@ impl Db {
     /// It knows the cold tier ⇒ ⇒ the reports read the hot rows and the cold
     /// ones as one table ⇒ ⇒ the 口径 does not know where the rows live.
     pub fn dialect(&self) -> crate::reports::Duck {
-        let remote = self
+        let mut remote = self
             .remote
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .clone();
+        // **An address cannot be globbed** ⇒ ⇒ the list of the shards comes
+        // from the manifest beside them ⇒ ⇒ one request per report.
+        if let Some(remote) = remote.as_mut() {
+            if remote.url.is_some() {
+                let sites = self
+                    .with_read(crate::db::site_ids)
+                    .unwrap_or_default();
+                for site in sites {
+                    if let Err(error) = remote.load_manifest(&site) {
+                        tracing::warn!(%error, "the manifest of the cold tier could not be read");
+                    }
+                }
+            }
+        }
         crate::reports::Duck::new(self.layout())
             .with_cold(Some(self.cold.clone()))
             .with_remote(remote)

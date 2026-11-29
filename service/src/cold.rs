@@ -62,6 +62,9 @@ const MARKER: &str = ".cold";
 /// or cold, never both.
 const PENDING: &str = ".pending";
 
+/// The name of the manifest — the list of a site's shards.
+const MANIFEST: &str = "manifest.json";
+
 /// The cold tier of one instance.
 #[derive(Debug, Clone)]
 pub struct Cold {
@@ -131,6 +134,43 @@ impl Cold {
         self.site_dir(site).join(MARKER).is_file()
     }
 
+    /// The shards a site has — their keys under the site's directory.
+    ///
+    /// **This is the manifest's content** ⇒ ⇒ whoever puts the shards in a
+    /// bucket writes it beside them, and the customer restores with it too.
+    pub fn published_keys(&self, site: &str) -> Result<Vec<String>> {
+        let mut keys = Vec::new();
+        let directory = self.site_dir(site);
+        if !directory.is_dir() {
+            return Ok(keys);
+        }
+        for entry in std::fs::read_dir(&directory)
+            .with_context(|| format!("reading {}", directory.display()))?
+        {
+            let entry = entry?;
+            let week = entry.path();
+            if !week.is_dir() {
+                continue;
+            }
+            for shard in std::fs::read_dir(&week)
+                .with_context(|| format!("reading {}", week.display()))?
+            {
+                let shard = shard?;
+                let path = shard.path();
+                if path.extension().and_then(|extension| extension.to_str()) != Some("parquet") {
+                    continue;
+                }
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                keys.push(format!(
+                    "{}/{name}",
+                    week.file_name().unwrap_or_default().to_string_lossy()
+                ));
+            }
+        }
+        keys.sort();
+        Ok(keys)
+    }
+
     /// The rows of a table, as the reports read them.
     ///
     /// `None` when the site has no shard — the reports then read the hot
@@ -185,17 +225,106 @@ pub struct Remote {
     pub access_key_id: String,
     /// The secret access key.
     pub secret_access_key: String,
+    /// An https address instead of a bucket.
+    ///
+    /// **Reading needs nothing but an address** — a public bucket, a
+    /// presigned URL, a CDN in front of the bucket. The address carries the
+    /// bucket's own space, so the prefix is empty for that shape.
+    pub url: Option<String>,
+    /// The shards that are there — the keys under the address.
+    ///
+    /// **An https address cannot be globbed** (DuckDB says so: *globs for
+    /// generic HTTP files are not supported*) ⇒ ⇒ the file list has to come
+    /// from somewhere ⇒ ⇒ it comes from the **manifest** beside the shards
+    /// (`manifest.json`, one per site).
+    pub keys: Vec<String>,
 }
 
 impl Remote {
+    /// A remote that is only an address — a public bucket, a presigned URL,
+    /// a CDN.
+    ///
+    /// **Reading needs nothing else** ⇒ ⇒ the whole shape of the cold tier
+    /// in a bucket is one address.
+    pub fn at(url: impl Into<String>) -> Self {
+        Self {
+            bucket: String::new(),
+            prefix: String::new(),
+            endpoint: None,
+            region: None,
+            access_key_id: String::new(),
+            secret_access_key: String::new(),
+            url: Some(url.into()),
+            keys: Vec::new(),
+        }
+    }
+
+    /// The manifest of a site — the list of its shards.
+    ///
+    /// It sits beside the shards (`<site>/manifest.json`) ⇒ ⇒ whoever put
+    /// the shards there writes it too ⇒ ⇒ the customer restores with it as
+    /// well.
+    pub fn manifest_url(&self, site: &str) -> Option<String> {
+        let url = self.url.as_ref()?;
+        Some(format!(
+            "{}/{site}/{MANIFEST}",
+            url.trim_end_matches('/')
+        ))
+    }
+
+    /// The shards of a site, from its manifest.
+    ///
+    /// **One request** ⇒ ⇒ the address is the only thing the operator has
+    /// to give, and the manifest says which files are there.
+    pub fn load_manifest(&mut self, site: &str) -> Result<()> {
+        let Some(url) = self.manifest_url(site) else {
+            return Ok(());
+        };
+        let mut response = ureq::get(&url)
+            .call()
+            .with_context(|| format!("reading the manifest {url}"))?;
+        let text = response
+            .body_mut()
+            .read_to_string()
+            .with_context(|| format!("reading the manifest {url}"))?;
+        let keys: Vec<String> = serde_json::from_str(&text)
+            .with_context(|| format!("parsing the manifest {url}"))?;
+        self.keys = keys;
+        Ok(())
+    }
+
     /// The rows of a table, as the reports read them.
     ///
     /// **The same statement the local tier uses** ⇒ ⇒ the numbers do not
     /// know where the rows live.
     pub fn read_expr(&self, site: &str, table: &str) -> String {
-        let mut key = String::from("s3://");
-        key.push_str(&self.bucket);
-        key.push('/');
+        // **An address has no glob** ⇒ ⇒ the list comes from the manifest.
+        if let Some(url) = &self.url {
+            let mut files = Vec::new();
+            for key in self.keys.iter().filter(|key| key_of_table(key) == table) {
+                files.push(format!(
+                    "'{}'",
+                    format!("{}/{site}/{key}", url.trim_end_matches('/'))
+                        .replace('\'', "''")
+                ));
+            }
+            if files.is_empty() {
+                return String::new();
+            }
+            return format!(
+                "SELECT * EXCLUDE (week) FROM read_parquet([{}])",
+                files.join(", ")
+            );
+        }
+        let mut key = match &self.url {
+            Some(url) => format!("{}/", url.trim_end_matches('/')),
+            None => {
+                let mut key = String::from("s3://");
+                key.push_str(&self.bucket);
+                key.push('/');
+                key
+            }
+        };
         if !self.prefix.is_empty() {
             key.push_str(self.prefix.trim_matches('/'));
             key.push('/');
@@ -211,7 +340,12 @@ impl Remote {
     }
 
     /// The settings the DuckDB connection needs to read the bucket.
+    ///
+    /// **An address needs none** — the files are read over plain https.
     pub fn settings(&self) -> Vec<(&'static str, String)> {
+        if self.url.is_some() {
+            return Vec::new();
+        }
         let mut settings = Vec::new();
         if let Some(endpoint) = &self.endpoint {
             settings.push(("s3_endpoint", endpoint.clone()));
@@ -226,6 +360,15 @@ impl Remote {
         settings.push(("s3_url_style", "path".to_string()));
         settings
     }
+}
+
+/// The table a shard's key belongs to.
+///
+/// The key is `week=…/<table>.sumimi.<start>.<end>.parquet` ⇒ ⇒ the table is
+/// what is between the last slash and the first dot.
+fn key_of_table(key: &str) -> &str {
+    let name = key.rsplit('/').next().unwrap_or(key);
+    name.split('.').next().unwrap_or(name)
 }
 
 /// The Monday of the week a day belongs to.
