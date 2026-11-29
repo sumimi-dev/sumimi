@@ -430,6 +430,45 @@ pub async fn serve_with_geo(
         }
     }
 
+    // **The cold tier.** Every hour the days that are due become shards, and
+    // the hot rows of those days go — but only after the shard has been read
+    // back.
+    //
+    // ⇒ ⇒ It is a background job, not a command: the operator does not have
+    // to remember to run it, and the data does not wait for them.
+    if config.cold_interval_secs > 0 {
+        let state = state.clone();
+        let interval = std::time::Duration::from_secs(config.cold_interval_secs);
+        let grace_days = config.cold_grace_days;
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(interval);
+            loop {
+                ticker.tick().await;
+                let storage = state.storage.clone();
+                // The seal writes files and deletes rows — it is a blocking
+                // job, so it does not sit on the runtime's threads.
+                let sealed = tokio::task::spawn_blocking(move || {
+                    storage.seal_cold(grace_days)
+                })
+                .await;
+                match sealed {
+                    Ok(Ok(sealed)) if sealed.rows > 0 => tracing::info!(
+                        shards = sealed.files.len(),
+                        rows = sealed.rows,
+                        "the cold tier took the old rows into shards"
+                    ),
+                    Ok(Ok(_)) => {}
+                    Ok(Err(error)) => {
+                        tracing::warn!(%error, "the cold tier could not be sealed")
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "the cold tier's job did not finish")
+                    }
+                }
+            }
+        });
+    }
+
     // The uptime checker: every website, every few minutes.
     if config.uptime_interval_secs > 0 {
         let state = state.clone();

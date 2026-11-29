@@ -178,6 +178,11 @@ pub struct Db {
     pub(crate) visit_ids: crate::event_id::Generator,
     /// How the fact tables are reached.
     layout: Layout,
+    /// The cold tier — the shards beside the file.
+    ///
+    /// It is where the rows go when they leave the hot tier, and where the
+    /// reports read them from.
+    cold: crate::cold::Cold,
     /// The sites whose file is attached.
     sites: Mutex<HashSet<String>>,
 }
@@ -230,6 +235,7 @@ impl Db {
         let instance = event_id_instance(&conn);
         let db = Self {
             path: path.to_path_buf(),
+            cold: crate::cold::Cold::beside(path),
             memory_limit: "0B".to_string(),
             conn: Mutex::new(conn),
             event_ids: crate::event_id::Generator::new(instance),
@@ -272,6 +278,19 @@ impl Db {
     }
 
     /// How the fact tables are reached.
+    /// The cold tier of this instance — the shards beside the file.
+    pub fn cold(&self) -> &crate::cold::Cold {
+        &self.cold
+    }
+
+    /// The dialect the reports are written in.
+    ///
+    /// It knows the cold tier ⇒ ⇒ the reports read the hot rows and the cold
+    /// ones as one table ⇒ ⇒ the 口径 does not know where the rows live.
+    pub fn dialect(&self) -> crate::reports::Duck {
+        crate::reports::Duck::new(self.layout()).with_cold(Some(self.cold.clone()))
+    }
+
     pub fn layout(&self) -> Layout {
         self.layout
     }
@@ -407,6 +426,7 @@ impl Db {
                 instance,
             ),
             layout: Layout::PerSite,
+            cold: crate::cold::Cold::beside(path),
             sites: Mutex::new(HashSet::new()),
         };
 
@@ -620,6 +640,8 @@ impl Db {
             ),
             // The archive is one flat set of files — there is no file per site.
             layout: Layout::Flat,
+            // An archive is read-only: it has no cold tier of its own.
+            cold: crate::cold::Cold::beside(Path::new(&pattern)),
             sites: Mutex::new(HashSet::new()),
         })
     }

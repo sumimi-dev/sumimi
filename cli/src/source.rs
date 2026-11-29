@@ -169,14 +169,6 @@ impl Source {
     }
 
     /// Open a Parquet archive as a source (read-only, queried in place).
-    pub fn parquet(pattern: &str) -> Result<Self> {
-        let storage = Db::open_archive(pattern)?;
-        Ok(Source::Local {
-            storage: Arc::new(storage),
-            path: PathBuf::from(pattern),
-        })
-    }
-
     /// Open a local database file for writing.
     pub fn local_writable(path: &Path) -> Result<Self> {
         let storage = Self::open_local(path, AccessMode::ReadWrite)?;

@@ -33,12 +33,41 @@ use crate::storage::{
 pub struct Duck {
     /// How the fact tables are reached.
     layout: Layout,
+    /// The cold tier — the shards beside the file, when the instance has one.
+    cold: Option<crate::cold::Cold>,
 }
 
 impl Duck {
     /// The dialect of the given shape.
     pub fn new(layout: Layout) -> Self {
-        Self { layout }
+        Self { layout, cold: None }
+    }
+
+    /// The dialect of the given shape, with the cold tier beside it.
+    ///
+    /// **The cold tier is read through the same statement as the hot one**
+    /// ⇒ ⇒ the 口径 does not know where the rows live ⇒ ⇒ the shape of the
+    /// storage is free to change without touching a single number.
+    pub fn with_cold(mut self, cold: Option<crate::cold::Cold>) -> Self {
+        self.cold = cold;
+        self
+    }
+
+    /// The rows of a table: the hot ones and, when the site has shards, the
+    /// cold ones.
+    ///
+    /// The two are read as one table ⇒ ⇒ a report does not know that part of
+    /// the rows live in Parquet files ⇒ ⇒ the numbers are the same either
+    /// way.
+    fn with_cold_rows(&self, hot: &str, website_id: &str, table: &str) -> String {
+        match self
+            .cold
+            .as_ref()
+            .and_then(|cold| cold.read_expr(website_id, table))
+        {
+            Some(cold) => format!("((SELECT * FROM {hot}) UNION ALL ({cold}))"),
+            None => hot.to_string(),
+        }
     }
 
     /// The catalog a site's tables live in.
@@ -86,25 +115,28 @@ impl Dialect for Duck {
     }
 
     fn event_table(&self, website_id: &str) -> String {
-        match self.catalog(website_id) {
+        let hot = match self.catalog(website_id) {
             Some(catalog) => format!("{catalog}.website_event"),
             None => "website_event".to_string(),
-        }
+        };
+        self.with_cold_rows(&hot, website_id, "website_event")
     }
 
     fn revenue_table(&self, website_id: &str) -> String {
-        match self.catalog(website_id) {
+        let hot = match self.catalog(website_id) {
             Some(catalog) => format!("{catalog}.revenue"),
             None => "revenue".to_string(),
-        }
+        };
+        self.with_cold_rows(&hot, website_id, "revenue")
     }
 
     /// The property table, in the site's own file.
     fn event_data_table(&self, website_id: &str) -> String {
-        match self.catalog(website_id) {
+        let hot = match self.catalog(website_id) {
             Some(catalog) => format!("{catalog}.event_data"),
             None => "event_data".to_string(),
-        }
+        };
+        self.with_cold_rows(&hot, website_id, "event_data")
     }
 }
 
@@ -213,7 +245,7 @@ impl Storage for Db {
 
     fn summary(&self, query: &ReportQuery) -> Result<SummaryMetrics> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| summary(conn, query, self.layout()))
+        self.with_read(|conn| summary(conn, query, &self.dialect()))
     }
 
     fn summary_with_change(&self, query: &ReportQuery) -> Result<MetricsSummary> {
@@ -233,27 +265,27 @@ impl Storage for Db {
 
     fn breakdown(&self, query: &ReportQuery, dimension: Dimension) -> Result<Vec<BreakdownRow>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| breakdown(conn, query, dimension, self.layout()))
+        self.with_read(|conn| breakdown(conn, query, dimension, &self.dialect()))
     }
 
     fn timeseries(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| timeseries(conn, query, self.layout()))
+        self.with_read(|conn| timeseries(conn, query, &self.dialect()))
     }
 
     fn events(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| events(conn, query, self.layout()))
+        self.with_read(|conn| events(conn, query, &self.dialect()))
     }
 
     fn query_strings(&self, query: &ReportQuery) -> Result<Vec<(String, i64)>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| query_strings(conn, query, self.layout()))
+        self.with_read(|conn| query_strings(conn, query, &self.dialect()))
     }
 
     fn event_log(&self, query: &ReportQuery) -> Result<Vec<EventRow>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| event_log(conn, query, self.layout()))
+        self.with_read(|conn| event_log(conn, query, &self.dialect()))
     }
 
     fn sessions(&self, query: &ReportQuery) -> Result<Vec<SessionRow>> {
@@ -268,7 +300,7 @@ impl Storage for Db {
 
     fn recent_events(&self, query: &ReportQuery, limit: i64) -> Result<Vec<SessionEvent>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| recent_events(conn, query, limit, self.layout()))
+        self.with_read(|conn| recent_events(conn, query, limit, &self.dialect()))
     }
 
     fn next_visit_id(&self) -> uuid::Uuid {
@@ -293,11 +325,26 @@ impl Storage for Db {
 
     fn revenue(&self, query: &ReportQuery) -> Result<Vec<crate::models::Revenue>> {
         self.ensure_site(&query.website_id)?;
-        self.with_read(|conn| revenue(conn, query, self.layout()))
+        self.with_read(|conn| revenue(conn, query, &self.dialect()))
     }
 
     fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
         self.with_write(|conn| prune(conn, website, self.layout()))
+    }
+
+    fn seal_cold(&self, grace_days: i64) -> Result<crate::cold::Sealed> {
+        let cold = self.cold().clone();
+        let today = crate::db::now().date();
+        self.with_write(|conn| {
+            let mut sealed = crate::cold::seal_due(conn, &cold, grace_days, today)?;
+            // **The weeks that are complete become one shard each.** The days
+            // are sealed first, so a week is never merged while a day of it is
+            // still hot.
+            sealed
+                .files
+                .extend(crate::cold::merge_due(conn, &cold, grace_days, today)?);
+            Ok(sealed)
+        })
     }
 
     fn delete_before(
@@ -593,11 +640,11 @@ fn metric(value: i64, previous: f64) -> MetricValue {
 fn summary(
     conn: &Connection,
     query: &ReportQuery,
-    layout: Layout,
+    dialect: &Duck,
 ) -> Result<SummaryMetrics> {
     // The statement is the shared one (see `crate::query`): the page views,
     // the visitors and the visits.
-    let statement = crate::query::summary(query, &Duck::new(layout));
+    let statement = crate::query::summary(query, dialect);
     let mut stmt = conn.prepare(&statement.sql)?;
     let (pageviews, visitors, views) = match stmt.query(duckdb::params_from_iter(values(&statement)))?.next()? {
         Some(row) => (
@@ -610,7 +657,7 @@ fn summary(
     drop(stmt);
 
     // The bounces and the average session length.
-    let statement = crate::query::summary_sessions(query, &Duck::new(layout));
+    let statement = crate::query::summary_sessions(query, dialect);
     let mut stmt = conn.prepare(&statement.sql)?;
     let (bounces, duration) = match stmt.query(duckdb::params_from_iter(values(&statement)))?.next()? {
         Some(row) => (row.get::<_, i64>(0)?, row.get::<_, f64>(1)?),
@@ -632,9 +679,9 @@ fn breakdown(
     conn: &Connection,
     query: &ReportQuery,
     dimension: Dimension,
-    layout: Layout,
+    dialect: &Duck,
 ) -> Result<Vec<BreakdownRow>> {
-    let statement = crate::query::breakdown(query, dimension, &Duck::new(layout));
+    let statement = crate::query::breakdown(query, dimension, dialect);
 
     let mut stmt = conn.prepare(&statement.sql)?;
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
@@ -659,9 +706,9 @@ fn breakdown(
 fn query_strings(
     conn: &Connection,
     query: &ReportQuery,
-    layout: Layout,
+    dialect: &Duck,
 ) -> Result<Vec<(String, i64)>> {
-    let statement = crate::query::query_strings(query, &Duck::new(layout));
+    let statement = crate::query::query_strings(query, dialect);
 
     let mut stmt = conn.prepare(&statement.sql)?;
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
@@ -676,9 +723,9 @@ fn query_strings(
 fn timeseries(
     conn: &Connection,
     query: &ReportQuery,
-    layout: Layout,
+    dialect: &Duck,
 ) -> Result<Vec<BreakdownRow>> {
-    let statement = crate::query::timeseries(query, &Duck::new(layout));
+    let statement = crate::query::timeseries(query, dialect);
 
     let mut stmt = conn.prepare(&statement.sql)?;
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
@@ -699,9 +746,9 @@ fn timeseries(
 fn events(
     conn: &Connection,
     query: &ReportQuery,
-    layout: Layout,
+    dialect: &Duck,
 ) -> Result<Vec<BreakdownRow>> {
-    let statement = crate::query::events(query, &Duck::new(layout));
+    let statement = crate::query::events(query, dialect);
 
     let mut stmt = conn.prepare(&statement.sql)?;
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
@@ -721,9 +768,9 @@ fn events(
 fn event_log(
     conn: &Connection,
     query: &ReportQuery,
-    layout: Layout,
+    dialect: &Duck,
 ) -> Result<Vec<EventRow>> {
-    let statement = crate::query::event_log(query, &Duck::new(layout));
+    let statement = crate::query::event_log(query, dialect);
 
     let mut stmt = conn.prepare(&statement.sql)?;
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
@@ -736,7 +783,7 @@ fn event_log(
 
     // The properties are rows of the table of their own ⇒ ⇒ they are read
     // for the events of this page and put back into the rows they belong to.
-    let properties = read_properties(conn, query, &out, layout)?;
+    let properties = read_properties(conn, query, &out, dialect)?;
     for row in &mut out {
         let id = match uuid::Uuid::parse_str(&row.id) {
             Ok(id) => id,
@@ -757,7 +804,7 @@ fn read_properties(
     conn: &Connection,
     query: &ReportQuery,
     rows: &[EventRow],
-    layout: Layout,
+    dialect: &Duck,
 ) -> Result<HashMap<uuid::Uuid, Vec<crate::models::Property>>> {
     let ids: Vec<uuid::Uuid> = rows
         .iter()
@@ -766,7 +813,7 @@ fn read_properties(
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let statement = crate::query::event_properties(&query.website_id, &ids, &Duck::new(layout));
+    let statement = crate::query::event_properties(&query.website_id, &ids, dialect);
     let mut stmt = conn.prepare(&statement.sql)?;
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
     let mut out = Vec::new();
@@ -785,9 +832,9 @@ fn recent_events(
     conn: &Connection,
     query: &ReportQuery,
     limit: i64,
-    layout: Layout,
+    dialect: &Duck,
 ) -> Result<Vec<SessionEvent>> {
-    let statement = crate::query::recent_events(query, limit, &Duck::new(layout));
+    let statement = crate::query::recent_events(query, limit, dialect);
 
     let mut stmt = conn.prepare(&statement.sql)?;
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
@@ -802,9 +849,9 @@ fn recent_events(
 fn revenue(
     conn: &Connection,
     query: &ReportQuery,
-    layout: Layout,
+    dialect: &Duck,
 ) -> Result<Vec<crate::models::Revenue>> {
-    let statement = crate::query::revenue(query, &Duck::new(layout));
+    let statement = crate::query::revenue(query, dialect);
 
     let mut stmt = conn.prepare(&statement.sql)?;
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;

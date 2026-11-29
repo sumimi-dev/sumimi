@@ -9,6 +9,7 @@ pub mod analyst;
 pub mod api;
 pub mod auth;
 pub mod channels;
+pub mod cold;
 pub mod config;
 pub mod db;
 pub mod error;

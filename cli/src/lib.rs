@@ -48,9 +48,6 @@ struct Cli {
     /// Print raw JSON instead of a table.
     #[arg(long, global = true)]
     json: bool,
-    /// Analyse a Parquet archive instead of the database (e.g. './archive/*').
-    #[arg(long, global = true, env = "SUMIMI_PARQUET")]
-    parquet: Option<String>,
     /// The data engine: `duckdb` (the default) or `sqlite`.
     #[arg(long, global = true, env = "SUMIMI_BACKEND", default_value = "duckdb")]
     backend: String,
@@ -148,24 +145,6 @@ enum Command {
         /// End of the window.
         #[arg(long)]
         to: Option<String>,
-    },
-    /// Write the database to a Parquet archive (one file per day).
-    Backup {
-        /// The directory to write the archive to.
-        #[arg(long, default_value = "archive")]
-        out: PathBuf,
-        /// Only archive this website.
-        #[arg(long)]
-        website: Option<String>,
-        /// Start of the range (YYYY-MM-DD).
-        #[arg(long)]
-        from: Option<String>,
-        /// End of the range (YYYY-MM-DD).
-        #[arg(long)]
-        to: Option<String>,
-        /// Keep files that already exist.
-        #[arg(long)]
-        skip_existing: bool,
     },
     /// Check whether a website is up.
     ///
@@ -460,13 +439,6 @@ pub fn run() -> Result<()> {
                 geoip::download(&cli.dir, kind)
             }
         },
-        Command::Backup {
-            out,
-            website,
-            from,
-            to,
-            skip_existing,
-        } => cmd_backup(&cli, out, website.as_deref(), from.as_deref(), to.as_deref(), *skip_existing),
         Command::Uptime {
             url,
             timeout,
@@ -719,61 +691,6 @@ fn cmd_seed(cli: &Cli, options: seed::SeedOptions) -> Result<()> {
     println!("as of: {as_of}");
     println!("website: {website_id}");
     println!("start the server and open the dashboard to see it");
-    Ok(())
-}
-
-/// Write the database to a Parquet archive (one file per day).
-fn cmd_backup(
-    cli: &Cli,
-    out: &std::path::Path,
-    website: Option<&str>,
-    from: Option<&str>,
-    to: Option<&str>,
-    skip_existing: bool,
-) -> Result<()> {
-    // The data file lives **inside the instance directory**. (Using the
-    // default path here meant `sumimi backup --dir <dir>` archived an
-    // **empty** database — and said it had archived 0 rows, which looks
-    // like a successful backup of an empty site.)
-    let path = sumimi_service::config::Paths::new(
-        Some(cli.dir.clone()),
-        cli.db.clone(),
-        &cli.backend,
-    )
-    .data;
-
-    // The backup reads the database, so the server must be stopped (DuckDB
-    // allows a single writer per file). `--url` is not supported here for the
-    // same reason.
-    let db = sumimi_service::pool::Db::open(&path, "256MB")
-        .map_err(|err| anyhow!("opening {}: {err}", path.display()))?;
-
-    let from = from.map(parse_date).transpose()?;
-    let to = to.map(parse_date).transpose()?;
-
-    let stats = db
-        .with_write(|conn| {
-            backup::export(
-                conn,
-                out,
-                website,
-                from,
-                to,
-                skip_existing,
-            )
-        })
-        .map_err(|err| anyhow!("{err}"))?;
-
-    println!(
-        "archived {} rows into {} file(s) under {}",
-        stats.rows,
-        stats.files,
-        stats.directory.display()
-    );
-    println!(
-        "read it back with:  sumimi --parquet '{}/' summary <website-id>",
-        stats.directory.display()
-    );
     Ok(())
 }
 
@@ -1246,9 +1163,6 @@ fn encode(value: &str) -> String {
 /// Open the configured source.
 fn open_source(cli: &Cli, writable: bool) -> Result<Source> {
     // The cold tier: a Parquet archive, queried in place.
-    if let Some(pattern) = &cli.parquet {
-        return Source::parquet(pattern);
-    }
 
     if let Some(url) = &cli.url {
         return Source::remote(
@@ -1275,12 +1189,6 @@ fn open_source(cli: &Cli, writable: bool) -> Result<Source> {
     } else {
         Source::local(&path)
     }
-}
-
-/// Parse a `YYYY-MM-DD` date.
-fn parse_date(value: &str) -> Result<chrono::NaiveDate> {
-    chrono::NaiveDate::parse_from_str(value.trim(), "%Y-%m-%d")
-        .map_err(|err| anyhow!("invalid date '{value}': {err}"))
 }
 
 /// Parse the moment the history is as of.

@@ -185,6 +185,17 @@ pub struct Config {
     pub uptime_interval_secs: u64,
     /// How long a website has to answer before it counts as down, in seconds.
     pub uptime_timeout_secs: u64,
+    /// How often the cold tier is sealed, in seconds.
+    ///
+    /// `0` turns the cold tier off. The default is every hour: the seal only
+    /// writes the days that are due, so most of the time it has nothing to do.
+    pub cold_interval_secs: u64,
+    /// How many days a day is left open before it is sealed.
+    ///
+    /// The rows carry the clock of the client, so a row of "yesterday" can
+    /// turn up today ⇒ ⇒ a day is left open for this many days, so those rows
+    /// are still in the hot tier when it is sealed.
+    pub cold_grace_days: i64,
     /// How old a cached report may be, in seconds.
     ///
     /// The cache is thrown away whenever the data changes, and the writer
@@ -424,6 +435,15 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(10);
 
+        // The cold tier: sealed every hour, with two days of grace.
+        let cold_interval_secs = env_any("SUMIMI_COLD_INTERVAL_SECS")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(3600);
+        let cold_grace_days = env_any("SUMIMI_COLD_GRACE_DAYS")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(2)
+            .max(0);
+
         // How old a cached report may be. Thirty seconds is invisible on a
         // dashboard and turns a hundred queries into one.
         let cache_stale_secs = env_any("SUMIMI_CACHE_STALE_SECS")
@@ -593,6 +613,8 @@ impl Config {
             flush_interval_secs,
             cache_stale_secs,
             uptime_interval_secs,
+            cold_interval_secs,
+            cold_grace_days,
             uptime_timeout_secs,
             retention_days,
             session_timeout_seconds,

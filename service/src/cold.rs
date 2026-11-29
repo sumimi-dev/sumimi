@@ -1,0 +1,430 @@
+//! The cold tier: the Parquet shards beside the DuckDB file.
+//!
+//! **The hot tier is the DuckDB file; the cold tier is the shards** — one
+//! shard per day, written once, and read by the reports through the dialect
+//! (see [`crate::reports`]).
+//!
+//! ## The layout
+//!
+//! ```text
+//! data.duckdb.cold/<site>/week=2026-06-01/website_event.sumimi.1780272000.1780358400.parquet
+//! ```
+//!
+//! - **The directory is the week** — the week the shard belongs to. It is
+//!   the hive partition, so DuckDB skips the weeks a query does not need, and
+//!   it is the unit the merge replaces (a week of day-shards becomes one
+//!   shard).
+//! - **The file carries the range** — `<table>.sumimi.<epoch-start>.<epoch-end>.parquet`
+//!   — the half-open interval `[start, end)` the shard holds. The names of
+//!   the shards in a week are how the merge finds them: it groups them by
+//!   the range they carry, not by their file name.
+//!
+//! ## The rules
+//!
+//! 1. **A shard is written once.** It is never rewritten. (The merge replaces
+//!    a week's shards with one; that is the only thing that removes them.)
+//! 2. **The rows are written in time order** — so the statistics of the row
+//!    groups are worth something (a query skips the groups that cannot
+//!    match).
+//! 3. **The hot rows go only after the shard has been read back** — a shard
+//!    that was not verified is not a backup, and the hot rows are still
+//!    there.
+//!
+//! ## Why the shards are beside the file
+//!
+//! The instance is **one directory** to back up, move or delete: the DuckDB
+//! file, the sites' files beside it, and the cold tier beside them.
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
+use duckdb::Connection;
+
+/// The tables that are sharded — every table with a moment of its own.
+///
+/// The property table (`event_data`) is sharded by **the moment of the event
+/// the property belongs to**, so its shards land in the same week as the
+/// events they describe.
+pub const TABLES: &[&str] = &["website_event", "event_data", "revenue"];
+
+/// The file that says a site has shards.
+///
+/// It is written **after** the first shard, so its presence means there is
+/// something to read. (The check is one `stat`; walking the tree would cost
+/// more than the query it is guarding.)
+const MARKER: &str = ".cold";
+
+/// The cold tier of one instance.
+#[derive(Debug, Clone)]
+pub struct Cold {
+    root: PathBuf,
+}
+
+impl Cold {
+    /// The cold tier beside the given DuckDB file.
+    ///
+    /// `data.duckdb` ⇒ `data.duckdb.cold/` — the same shape as the sites'
+    /// files (`data.duckdb.sites/`), so the instance stays one directory.
+    pub fn beside(path: &Path) -> Self {
+        let mut name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| "sumimi.duckdb".to_string());
+        name.push_str(".cold");
+        Self {
+            root: path.with_file_name(name),
+        }
+    }
+
+    /// The root of the cold tier.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The directory of one site.
+    pub fn site_dir(&self, site: &str) -> PathBuf {
+        self.root.join(site)
+    }
+
+    /// The directory of one week of one site.
+    pub fn week_dir(&self, site: &str, week: NaiveDate) -> PathBuf {
+        self.site_dir(site).join(format!("week={week}"))
+    }
+
+    /// The name of a shard: the table, the range it holds, the format.
+    pub fn shard_name(table: &str, start: NaiveDateTime, end: NaiveDateTime) -> String {
+        format!(
+            "{table}.sumimi.{}.{}.parquet",
+            start.and_utc().timestamp(),
+            end.and_utc().timestamp()
+        )
+    }
+
+    /// Whether the site has any shard to read.
+    pub fn has_shards(&self, site: &str) -> bool {
+        self.site_dir(site).join(MARKER).is_file()
+    }
+
+    /// The rows of a table, as the reports read them.
+    ///
+    /// `None` when the site has no shard — the reports then read the hot
+    /// table alone, which is what they did before the cold tier existed.
+    ///
+    /// The `week` column is the hive partition DuckDB finds in the
+    /// directory names; it is dropped here, so the shard's columns are the
+    /// table's columns, in the table's order.
+    pub fn read_expr(&self, site: &str, table: &str) -> Option<String> {
+        if !self.has_shards(site) {
+            return None;
+        }
+        let glob = self
+            .site_dir(site)
+            .join("week=*")
+            .join("*.parquet")
+            .to_string_lossy()
+            .replace('\'', "''");
+        let _ = table;
+        Some(format!(
+            "SELECT * EXCLUDE (week) FROM read_parquet('{glob}')"
+        ))
+    }
+}
+
+/// The Monday of the week a day belongs to.
+///
+/// The week is the unit the merge works in and the unit the hive partition
+/// names, so it has to be a fixed calendar grid: the natural week, Monday to
+/// Sunday.
+pub fn week_of(day: NaiveDate) -> NaiveDate {
+    day - Duration::days(day.weekday().num_days_from_monday() as i64)
+}
+
+/// What one seal wrote.
+#[derive(Debug, Default, Clone)]
+pub struct Sealed {
+    /// The shards that were written.
+    pub files: Vec<PathBuf>,
+    /// The rows that went into them.
+    pub rows: i64,
+}
+
+/// Seal one day of one site: the rows of that day become a shard.
+///
+/// **The hot rows are not touched** — that is the caller's business, and only
+/// after the shard has been read back (see [`verify`]).
+///
+/// The rows are written in time order, one file per table, and the file is
+/// moved into place after it is written: a crash never leaves a half-written
+/// shard behind.
+pub fn seal_day(
+    conn: &Connection,
+    cold: &Cold,
+    catalog: &str,
+    site: &str,
+    day: NaiveDate,
+) -> Result<Sealed> {
+    let start = day.and_hms_opt(0, 0, 0).unwrap();
+    let end = start + Duration::days(1);
+    let directory = cold.week_dir(site, week_of(day));
+    let mut sealed = Sealed::default();
+
+    for table in TABLES {
+        let count: i64 = conn
+            .query_row(
+                &format!(
+                    "SELECT count(*) FROM {catalog}.{table} \
+                     WHERE created_at >= ? AND created_at < ?"
+                ),
+                duckdb::params![start, end],
+                |row| row.get(0),
+            )
+            .with_context(|| format!("counting the rows of {table} on {day}"))?;
+        if count == 0 {
+            continue;
+        }
+
+        std::fs::create_dir_all(&directory)
+            .with_context(|| format!("creating {}", directory.display()))?;
+        let file = directory.join(Cold::shard_name(table, start, end));
+        let temporary = directory.join(format!("{}.tmp", file.file_name().unwrap().to_string_lossy()));
+
+        conn.execute_batch(&format!(
+            "COPY (SELECT * FROM {catalog}.{table} \
+               WHERE created_at >= TIMESTAMP '{start}' AND created_at < TIMESTAMP '{end}' \
+               ORDER BY created_at) \
+             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD)",
+            temporary.to_string_lossy().replace('\'', "''")
+        ))
+        .with_context(|| format!("writing the shard of {table} for {day}"))?;
+        std::fs::rename(&temporary, &file).with_context(|| {
+            format!("moving the shard of {table} for {day} into place")
+        })?;
+
+        sealed.files.push(file);
+        sealed.rows += count;
+    }
+
+    if !sealed.files.is_empty() {
+        // The site has shards now — say so, so the reports read them.
+        let marker = cold.site_dir(site).join(MARKER);
+        if !marker.is_file() {
+            std::fs::create_dir_all(cold.site_dir(site))?;
+            std::fs::write(&marker, b"")?;
+        }
+    }
+    Ok(sealed)
+}
+
+/// Read a shard back and count its rows.
+///
+/// **This is the verification.** A shard that was written but cannot be read
+/// is not a backup, and the hot rows have to stay where they are.
+pub fn verify(conn: &Connection, file: &Path) -> Result<i64> {
+    let path = file.to_string_lossy().replace('\'', "''");
+    let count: i64 = conn
+        .query_row(&format!("SELECT count(*) FROM read_parquet('{path}')"), [], |row| {
+            row.get(0)
+        })
+        .with_context(|| format!("reading the shard {}", file.display()))?;
+    Ok(count)
+}
+
+/// Merge one week of one site into a single shard per table.
+///
+/// The day's shards are read, written as one shard that carries the whole
+/// week, and only then removed. The rows are written in time order, so the
+/// statistics of the row groups are worth something.
+///
+/// The row groups are left at DuckDB's default (122,880 rows) — **the size of
+/// them is a question that is still open** (a smaller group prunes finer and
+/// costs about 3% more bytes).
+pub fn merge_week(
+    conn: &Connection,
+    cold: &Cold,
+    site: &str,
+    week: NaiveDate,
+) -> Result<Vec<PathBuf>> {
+    let directory = cold.week_dir(site, week);
+    if !directory.is_dir() {
+        return Ok(Vec::new());
+    }
+
+    // **The shards of that week, by the table they hold.**
+    let mut by_table: std::collections::BTreeMap<String, Vec<PathBuf>> =
+        std::collections::BTreeMap::new();
+    for entry in std::fs::read_dir(&directory).with_context(|| {
+        format!("reading the shards of {}", directory.display())
+    })? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("parquet") {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let Some(table) = name.split('.').next() else {
+            continue;
+        };
+        by_table
+            .entry(table.to_string())
+            .or_default()
+            .push(path);
+    }
+
+    let start = week.and_hms_opt(0, 0, 0).unwrap();
+    let end = start + Duration::days(7);
+    let mut written = Vec::new();
+    for (table, mut files) in by_table {
+        if files.len() < 2 {
+            continue;
+        }
+        files.sort();
+        let list = files
+            .iter()
+            .map(|f| format!("'{}'", f.to_string_lossy().replace('\'', "''")))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let file = directory.join(Cold::shard_name(&table, start, end));
+        let temporary = directory.join(format!(
+            "{}.tmp",
+            file.file_name().unwrap().to_string_lossy()
+        ));
+        conn.execute_batch(&format!(
+            "COPY (SELECT * FROM read_parquet([{list}]) ORDER BY created_at) \
+             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD)",
+            temporary.to_string_lossy().replace('\'', "''")
+        ))
+        .with_context(|| format!("merging the shards of {table} for the week of {week}"))?;
+        std::fs::rename(&temporary, &file)
+            .with_context(|| format!("moving the merged shard of {table} into place"))?;
+        for old in files {
+            std::fs::remove_file(&old)?;
+        }
+        written.push(file);
+    }
+    Ok(written)
+}
+
+/// Seal the days that are due, and let the hot tier go of them.
+///
+/// A day is **due** when it is older than the grace period and it has no
+/// shard yet. The days are sealed in order, oldest first, and the hot rows
+/// of a day go **only after its shard has been read back** — a shard that
+/// cannot be read is not a backup, and the rows are still where they were.
+///
+/// The grace period matters because the rows carry the clock of the client:
+/// a row of "yesterday" can turn up today ⇒ ⇒ a day is left open for a few
+/// days, so those rows are still in the hot tier when it is sealed.
+pub fn seal_due(
+    conn: &Connection,
+    cold: &Cold,
+    grace_days: i64,
+    today: NaiveDate,
+) -> Result<Sealed> {
+    let last = today - Duration::days(grace_days + 1);
+    let mut total = Sealed::default();
+
+    for id in crate::db::site_ids(conn)? {
+        let alias = crate::db::site_alias(&id);
+
+        // **The oldest row still in the hot tier** — the days before it are
+        // sealed already (their rows are gone).
+        let earliest: Option<NaiveDateTime> = conn.query_row(
+            &format!("SELECT min(created_at) FROM {alias}.website_event"),
+            [],
+            |row| row.get(0),
+        )?;
+        let Some(earliest) = earliest else {
+            continue;
+        };
+
+        let mut day = earliest.date();
+        while day <= last {
+            let start = day.and_hms_opt(0, 0, 0).unwrap();
+            let end = start + Duration::days(1);
+            let shard = cold
+                .week_dir(&id, week_of(day))
+                .join(Cold::shard_name("website_event", start, end));
+
+            if !shard.exists() {
+                let sealed = seal_day(conn, cold, &alias, &id, day)?;
+                for file in &sealed.files {
+                    // **Read it back.** A shard that was written but cannot be
+                    // read is not a backup.
+                    verify(conn, file)?;
+                }
+                total.rows += sealed.rows;
+                total.files.extend(sealed.files);
+            }
+
+            // **The hot rows go now** — the shard is there and it was read.
+            delete_hot(conn, &alias, &id, end)?;
+            day += Duration::days(1);
+        }
+    }
+    Ok(total)
+}
+
+/// Delete the rows of a site that are older than the given moment.
+///
+/// The rows of the property table go with their events.
+fn delete_hot(
+    conn: &Connection,
+    catalog: &str,
+    site: &str,
+    before: NaiveDateTime,
+) -> Result<()> {
+    for table in ["revenue", "event_data", "website_event"] {
+        conn.execute(
+            &format!("DELETE FROM {catalog}.{table} WHERE website_id = ? AND created_at < ?"),
+            duckdb::params![site, before],
+        )?;
+    }
+    Ok(())
+}
+
+/// Merge the weeks that are complete into one shard each.
+///
+/// A week is **complete** when every one of its days has been sealed — that
+/// is, when its last day is older than the grace period ⇒ ⇒ **a week is
+/// never merged while a day of it is still hot**, because then the day's
+/// shard and the week's shard would both hold those rows.
+///
+/// The merge is idempotent: a week that is already one shard is left alone.
+pub fn merge_due(
+    conn: &Connection,
+    cold: &Cold,
+    grace_days: i64,
+    today: NaiveDate,
+) -> Result<Vec<PathBuf>> {
+    let last = today - Duration::days(grace_days + 1);
+    let mut merged = Vec::new();
+    for id in crate::db::site_ids(conn)? {
+        let directory = cold.site_dir(&id);
+        if !directory.is_dir() {
+            continue;
+        }
+        let mut weeks: Vec<NaiveDate> = Vec::new();
+        for entry in std::fs::read_dir(&directory)? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().to_string();
+            if let Some(rest) = name.strip_prefix("week=") {
+                if let Ok(date) = NaiveDate::parse_from_str(rest, "%Y-%m-%d") {
+                    weeks.push(date);
+                }
+            }
+        }
+        weeks.sort();
+        for week in weeks {
+            // **The last day of the week** — the week is only complete when
+            // that day is sealed too.
+            if week + Duration::days(6) > last {
+                continue;
+            }
+            merged.extend(merge_week(conn, cold, &id, week)?);
+        }
+    }
+    Ok(merged)
+}

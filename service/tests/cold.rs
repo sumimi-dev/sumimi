@@ -1,0 +1,103 @@
+//! The cold tier: the days that are due become shards, and the reports do
+//! not notice.
+//!
+//! **The rows move; the answers do not.** That is the whole promise of the
+//! cold tier: the old rows leave the DuckDB file and become Parquet shards
+//! beside it, and every report answers the same numbers as before.
+
+use sumimi_service::pool::Db;
+use sumimi_service::storage::{Dimension, ReportQuery, Storage, TimeRange};
+use sumimi_service::testing::HitBuilder;
+
+/// A temporary directory that cleans itself up.
+struct Temp(std::path::PathBuf);
+
+impl Temp {
+    fn new(name: &str) -> Self {
+        let directory = std::env::temp_dir().join(format!(
+            "sumimi-test-{name}-{}-{:?}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        Temp(directory)
+    }
+}
+
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Ten page views over three days — all of them old enough to be sealed.
+fn old_hits(website_id: &str) -> Vec<sumimi_service::models::Hit> {
+    let now = chrono::Utc::now().naive_utc();
+    (0..10)
+        .map(|index| {
+            HitBuilder::new(
+                website_id,
+                &format!("session-{index}"),
+                &format!("visitor-{}", index % 4),
+            )
+            .url(if index % 2 == 0 { "/a" } else { "/b" })
+            .country("DE")
+            .at(now - chrono::Duration::days(3 + index % 3))
+            .build()
+        })
+        .collect()
+}
+
+#[test]
+fn the_cold_tier_holds_the_old_rows() {
+    let directory = Temp::new("cold-tier");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db
+        .create_website("Example", None, 0, None)
+        .unwrap();
+    db.write_batch(&old_hits(&site.id)).unwrap();
+
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(7));
+    let before = db.summary(&query).unwrap();
+    let pages_before = db.breakdown(&query, Dimension::Url).unwrap();
+    assert_eq!(before.pageviews, 10, "the ten hits should be there");
+
+    // **The cold tier's turn** — no grace, so the days that are due go.
+    let sealed = db.seal_cold(0).unwrap();
+    assert!(sealed.rows > 0, "the old rows should have been sealed");
+    assert!(db.cold().has_shards(&site.id), "the site should have shards");
+
+    // **The hot rows are gone** — they are in the shards now.
+    let hot: i64 = db
+        .with_read(|conn| {
+            let count = conn.query_row(
+                &format!(
+                    "SELECT count(*) FROM {}.website_event",
+                    sumimi_service::db::site_alias(&site.id)
+                ),
+                [],
+                |row| row.get(0),
+            )?;
+            Ok(count)
+        })
+        .unwrap();
+    assert_eq!(hot, 0, "the hot rows should have gone into the shards");
+
+    // **The numbers are the same** — the rows moved, the answers did not.
+    let after = db.summary(&query).unwrap();
+    assert_eq!(before.pageviews, after.pageviews);
+    assert_eq!(before.visitors, after.visitors);
+    assert_eq!(before.views, after.views);
+    assert_eq!(before.bounces, after.bounces);
+
+    let pages_after = db.breakdown(&query, Dimension::Url).unwrap();
+    assert_eq!(pages_before.len(), pages_after.len());
+    for (left, right) in pages_before.iter().zip(pages_after.iter()) {
+        assert_eq!(left.value, right.value);
+        assert_eq!(left.name, right.name);
+    }
+}
