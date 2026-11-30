@@ -1,0 +1,334 @@
+//! **The two shapes of the properties, measured on the disk.**
+//!
+//! The proposal (mneme#227) says: drop the EAV table, put the properties back
+//! into the event row as three map columns — one per value type. It claims the
+//! disk shrinks by 40–70% against EAV. **That number is a guess until it is
+//! measured**, so this measures it.
+//!
+//! Three databases, the **same** events in each (the generator is
+//! deterministic, so the event rows are byte for byte the same):
+//!
+//! | file | the event table | the properties |
+//! |---|---|---|
+//! | `props_base.duckdb` | the real `website_event` (51 columns) | none |
+//! | `props_eav.duckdb` | the real `website_event` (51 columns) | the real `website_event_data` (11 columns, EAV) |
+//! | `props_merged.duckdb` | the real `website_event` + three map columns | in the row |
+//!
+//! The property part is then `size(with properties) - size(without)`, and the
+//! two shapes are compared on that.
+//!
+//! **The scale is a million events** — the default, not a stress test. The
+//! properties: **24% of the events have some** (the share the real traffic
+//! has), and those events carry 2.8 properties each (four slots, with the
+//! shares of the real traffic).
+//!
+//! ```bash
+//! cargo run --release --example props_shape_bytes -p sumimi-service
+//! ```
+
+use std::path::Path;
+
+use duckdb::Connection;
+
+/// How many events.
+const EVENTS: i64 = 1_000_000;
+
+/// The property slots — the key, the type, and the share of the events that
+/// carry it (out of the 24% that have any property at all).
+const SLOTS: [(i64, &str); 4] = [(100, "price"), (5, "sku"), (5, "qty"), (5, "order_date")];
+
+/// The name of a file, and its path.
+fn path_of(name: &str) -> String {
+    format!("/tmp/{name}.duckdb")
+}
+
+/// **A value for one column of the event table**, given the row number `g`.
+///
+/// The values vary the way traffic varies: the paths repeat (fifty of them),
+/// the countries repeat (thirty), the ids are all different. A column that
+/// never repeats would measure the dictionary, not the shape.
+fn value_for(column: &sumimi_service::schema::Column, g: &str) -> String {
+    use sumimi_service::schema::Kind;
+    match column.kind {
+        Kind::RowId => format!("({g})::BIGINT"),
+        Kind::EventId => format!("md5('e' || ({g})::VARCHAR)::UUID"),
+        Kind::Uuid => format!("md5('v' || ({g})::VARCHAR)::UUID"),
+        Kind::Blob => {
+            format!("('\\x' || lpad(to_hex(({g}) % 18446744073709551615), 16, '0'))::BLOB")
+        }
+        Kind::Text => format!("'{}-' || (({g}) % 50)", column.name),
+        Kind::Int => format!("(({g}) % 1000)::BIGINT"),
+        Kind::Small => format!("((({g}) % 7))::INTEGER"),
+        Kind::Real => format!("((({g}) % 10000) / 100.0)::DOUBLE"),
+        Kind::Time => format!("TIMESTAMP '2026-12-01 00:00:00' + INTERVAL (({g})) SECOND"),
+    }
+}
+
+/// **The insert of the event table** — the real schema, a million rows.
+fn insert_events(conn: &Connection) -> anyhow::Result<()> {
+    let columns = sumimi_service::schema::EVENT;
+    let names = columns
+        .iter()
+        .map(|column| column.name.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let values = columns
+        .iter()
+        .map(|column| value_for(column, "g"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    conn.execute_batch(&format!(
+        "INSERT INTO website_event ({names}) SELECT {values} FROM range({EVENTS}) t(g);"
+    ))?;
+    Ok(())
+}
+
+/// **The condition under which an event carries a property** — the first slot
+/// is every event that has any property (24% of them), the others are shares
+/// of that.
+fn slot_condition(index: usize) -> String {
+    match index {
+        0 => "g % 100 < 24".to_string(),
+        1 => "g % 100 < 24 AND g % 5 < 4".to_string(),
+        2 => "g % 100 < 24 AND g % 5 < 3".to_string(),
+        _ => "g % 100 < 24 AND g % 5 < 2".to_string(),
+    }
+}
+
+/// **The value of one property** — by key.
+fn slot_value(key: &str, g: &str) -> String {
+    match key {
+        "price" => format!("((({g}) % 1000) / 10.0)::DOUBLE"),
+        "qty" => format!("((({g}) % 7))::DOUBLE"),
+        "sku" => format!("'sku-' || (({g}) % 50)"),
+        _ => format!(
+            "(TIMESTAMP '2026-12-01 00:00:00' + INTERVAL (({g}) % 86400) SECOND)::TIMESTAMP"
+        ),
+    }
+}
+
+/// **The EAV property rows** — one row per property, with the six columns of
+/// context the table carries.
+fn insert_property_rows(conn: &Connection) -> anyhow::Result<()> {
+    let context = "md5('e' || (g)::VARCHAR)::UUID, 'site-1', \
+                    ('\\x' || lpad(to_hex((g) % 18446744073709551615), 16, '0'))::BLOB, \
+                    'url_path-' || (g % 50), 'event_name-' || (g % 50), \
+                    TIMESTAMP '2026-12-01 00:00:00' + INTERVAL (g) SECOND";
+    for (index, (_, key)) in SLOTS.iter().enumerate() {
+        let value = slot_value(key, "g");
+        // The value goes into the column its type belongs to; the other two
+        // stay null — the same three columns the table has today.
+        let (string_value, number_value, date_value, data_type) = match *key {
+            "price" | "qty" => ("NULL".to_string(), value, "NULL".to_string(), "'number'"),
+            "sku" => (value, "NULL".to_string(), "NULL".to_string(), "'string'"),
+            _ => (
+                "NULL".to_string(),
+                "NULL".to_string(),
+                value,
+                "'date'",
+            ),
+        };
+        conn.execute_batch(&format!(
+            "INSERT INTO website_event_data \
+             (event_id, website_id, session_id, url_path, event_name, created_at, \
+              data_key, string_value, number_value, date_value, data_type) \
+             SELECT {context}, '{key}', {string_value}, {number_value}, {date_value}, {data_type} \
+             FROM range({EVENTS}) t(g) WHERE {condition};",
+            condition = slot_condition(index),
+        ))?;
+    }
+    Ok(())
+}
+
+/// **The three map columns** — the same properties, in the row.
+///
+/// The maps are built from the same conditions as the EAV rows, so the two
+/// shapes hold the same data. Each map is built from one list of entries, so
+/// the value types stay the ones the column declares.
+fn insert_maps(conn: &Connection) -> anyhow::Result<()> {
+    // The numeric map: the price and the quantity, when the event has them.
+    let numeric = |key: &str| {
+        format!(
+            "CASE WHEN {condition} THEN [{{'key': '{key}', 'value': {value}}}] ELSE [] END",
+            condition = slot_condition(SLOTS.iter().position(|(_, k)| *k == key).unwrap()),
+            value = slot_value(key, "g"),
+        )
+    };
+    let string = numeric("sku");
+    let date = numeric("order_date");
+    let names = sumimi_service::schema::EVENT
+        .iter()
+        .map(|column| column.name.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let values = sumimi_service::schema::EVENT
+        .iter()
+        .map(|column| value_for(column, "g"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    conn.execute_batch(&format!(
+        "INSERT INTO website_event ({names}, props_str, props_num, props_date) \
+         SELECT {values}, \
+                map_from_entries({sku})::MAP(VARCHAR, VARCHAR), \
+                map_from_entries(list_concat({price}, {qty}))::MAP(VARCHAR, DOUBLE), \
+                map_from_entries({date})::MAP(VARCHAR, TIMESTAMP) \
+         FROM range({EVENTS}) t(g);",
+        price = numeric("price"),
+        qty = numeric("qty"),
+        sku = string,
+        date = date,
+    ))?;
+    Ok(())
+}
+
+/// The size of a database file, after the checkpoint.
+fn size_of(path: &str) -> u64 {
+    std::fs::metadata(Path::new(path)).map(|meta| meta.len()).unwrap_or(0)
+}
+
+/// **The same data in Parquet** — the cold layer's format, and a format with
+/// no slack: every column has its own pages, so the bytes add up.
+///
+/// The DuckDB file is not a fair measure: each column's last block is only
+/// partly used, so a few megabytes of map data can hide in the slack of the
+/// fifty-one event columns. Parquet has no such slack.
+fn parquet_of(conn: &Connection, name: &str, query: &str) -> anyhow::Result<(u64, Vec<(String, u64)>)> {
+    let path = format!("/tmp/{name}.parquet");
+    let _ = std::fs::remove_file(&path);
+    conn.execute_batch(&format!(
+        "COPY ({query}) TO '{path}' (FORMAT PARQUET, COMPRESSION ZSTD)"
+    ))?;
+    let size = std::fs::metadata(Path::new(&path))?.len();
+
+    // The bytes per column, out of the file's own metadata.
+    let mut stmt = conn.prepare(
+        "SELECT path_in_schema, sum(total_compressed_size) \
+         FROM parquet_metadata(?) GROUP BY 1 ORDER BY 1",
+    )?;
+    let rows = stmt.query_map([path.as_str()], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as u64))
+    })?;
+    let mut columns = Vec::new();
+    for row in rows {
+        columns.push(row?);
+    }
+    Ok((size, columns))
+}
+
+/// Build one database: the events, and (maybe) the properties.
+fn build(name: &str, merged: bool, eav: bool) -> anyhow::Result<(i64, i64)> {
+    let path = path_of(name);
+    let _ = std::fs::remove_file(&path);
+    let conn = Connection::open(&path)?;
+    let version: String = conn.query_row("SELECT version()", [], |row| row.get(0))?;
+    println!("{name}: duckdb {version}");
+
+    let mut ddl = format!(
+        "CREATE TABLE website_event ({});",
+        sumimi_service::db::event_columns_ddl()
+    );
+    if merged {
+        ddl.push_str(
+            "ALTER TABLE website_event ADD COLUMN props_str MAP(VARCHAR, VARCHAR);\
+             ALTER TABLE website_event ADD COLUMN props_num MAP(VARCHAR, DOUBLE);\
+             ALTER TABLE website_event ADD COLUMN props_date MAP(VARCHAR, TIMESTAMP);",
+        );
+    }
+    conn.execute_batch(&ddl)?;
+
+    if merged {
+        insert_maps(&conn)?;
+    } else {
+        insert_events(&conn)?;
+        if eav {
+            conn.execute_batch(&format!(
+                "CREATE TABLE website_event_data ({});",
+                sumimi_service::schema::columns_ddl(
+                    sumimi_service::schema::EVENT_DATA,
+                    &sumimi_service::db::Duck,
+                )
+            ))?;
+            insert_property_rows(&conn)?;
+        }
+    }
+
+    let events: i64 = conn.query_row("SELECT count(*) FROM website_event", [], |row| row.get(0))?;
+    let properties: i64 = if eav {
+        conn.query_row(
+            "SELECT count(*) FROM website_event_data",
+            [],
+            |row| row.get(0),
+        )?
+    } else {
+        0
+    };
+    conn.execute_batch("CHECKPOINT;")?;
+    drop(conn);
+    Ok((events, properties))
+}
+
+fn main() -> anyhow::Result<()> {
+    let (events, _) = build("props_base", false, false)?;
+    let (_, eav_rows) = build("props_eav", false, true)?;
+    let (merged_events, _) = build("props_merged", true, false)?;
+
+    let base = size_of(&path_of("props_base"));
+    let eav = size_of(&path_of("props_eav"));
+    let merged = size_of(&path_of("props_merged"));
+
+    println!();
+    println!("events: {events} (merged: {merged_events})");
+    println!("property rows (EAV): {eav_rows}");
+    println!("the duckdb file — the event table alone: {base} bytes");
+    println!("the duckdb file — EAV: {eav} bytes | merged: {merged} bytes");
+    println!("(the duckdb file is not the fair measure — each column's last block is slack)");
+
+    // The fair measure: Parquet, per column.
+    let base_conn = Connection::open(path_of("props_base"))?;
+    let eav_conn = Connection::open(path_of("props_eav"))?;
+    let merged_conn = Connection::open(path_of("props_merged"))?;
+    let (base_pq, _) = parquet_of(&base_conn, "props_base_pq", "SELECT * FROM website_event")?;
+    let (eav_pq, eav_columns) =
+        parquet_of(&eav_conn, "props_eav_pq", "SELECT * FROM website_event_data")?;
+    let (merged_pq, merged_columns) =
+        parquet_of(&merged_conn, "props_merged_pq", "SELECT * FROM website_event")?;
+
+    let map_bytes: u64 = merged_columns
+        .iter()
+        .filter(|(name, _)| name.starts_with("props_"))
+        .map(|(_, bytes)| bytes)
+        .sum();
+    let saving = if eav_pq == 0 {
+        0.0
+    } else {
+        100.0 * (1.0 - map_bytes as f64 / eav_pq as f64)
+    };
+
+    println!();
+    println!("parquet (zstd) — the event table alone: {base_pq} bytes");
+    println!("parquet (zstd) — the EAV property table: {eav_pq} bytes");
+    println!(
+        "parquet (zstd) — the merged table: {merged_pq} bytes | the map columns: {map_bytes} bytes"
+    );
+    println!(
+        "the merged shape saves {saving:.1}% of the property part ({} vs {eav_pq} bytes)",
+        map_bytes
+    );
+    println!(
+        "per property row: EAV {:.1} bytes | merged {:.2} bytes",
+        eav_pq as f64 / eav_rows.max(1) as f64,
+        map_bytes as f64 / eav_rows.max(1) as f64
+    );
+    println!();
+    println!("the EAV property table, per column:");
+    for (name, bytes) in &eav_columns {
+        println!("  {name:16} {bytes:>12} bytes");
+    }
+    println!("the merged table, the map columns:");
+    for (name, bytes) in &merged_columns {
+        if name.starts_with("props_") {
+            println!("  {name:16} {bytes:>12} bytes");
+        }
+    }
+    Ok(())
+}
