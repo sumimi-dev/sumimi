@@ -268,3 +268,66 @@ fn an_unfinished_day_is_picked_up_again() {
     }
     assert!(db.cold().has_shards(&site.id), "the shards are published");
 }
+
+/// The shards must be **Iceberg data files** — every column carries the field
+/// id the readers map the columns by.
+///
+/// **Without the ids the file is not "unreadable", it is read as empty** (the
+/// DuckDB Iceberg extension returns the rows with every column null, silently)
+/// ⇒ ⇒ so this is asserted, not assumed.
+#[test]
+fn the_shards_carry_the_field_ids() {
+    let directory = Temp::new("cold-field-ids");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None).unwrap();
+    db.write_batch(&old_hits(&site.id)).unwrap();
+    let sealed = db.seal_cold(0).unwrap();
+    for (site_id, day) in &sealed.days {
+        db.finish_cold(site_id, *day, &sealed.shards).unwrap();
+    }
+
+    // **The shards** — every file under the parts.
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(db.cold().site_dir(&site.id)).unwrap() {
+        let part = entry.unwrap().path();
+        if !part.is_dir() {
+            continue;
+        }
+        for shard in std::fs::read_dir(&part).unwrap() {
+            let path = shard.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) == Some("parquet") {
+                files.push(format!("'{}'", path.to_string_lossy().replace('\'', "''")));
+            }
+        }
+    }
+    assert!(!files.is_empty(), "there should be shards to look at");
+    let list = format!("[{}]", files.join(", "));
+
+    let (with_ids, columns): (i64, i64) = db
+        .with_read(|conn| {
+            let with_ids: i64 = conn.query_row(
+                &format!(
+                    "SELECT count(*) FROM parquet_schema({list}) WHERE field_id IS NOT NULL"
+                ),
+                [],
+                |row| row.get(0),
+            )?;
+            let columns: i64 = conn.query_row(
+                &format!(
+                    "SELECT count(*) FROM parquet_schema({list}) WHERE name <> 'duckdb_schema'"
+                ),
+                [],
+                |row| row.get(0),
+            )?;
+            Ok((with_ids, columns))
+        })
+        .unwrap();
+    assert!(
+        columns > 0,
+        "the shards should have columns ({columns} columns, {with_ids} with an id)"
+    );
+    assert_eq!(
+        with_ids, columns,
+        "every column of every shard must carry its field id"
+    );
+}

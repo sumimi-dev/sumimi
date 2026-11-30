@@ -43,6 +43,40 @@ use anyhow::{Context, Result};
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
 use duckdb::Connection;
 
+
+/// The column list of a table — the same list its schema has.
+fn columns_of(table: &str) -> &'static [crate::schema::Column] {
+    match table {
+        "website_event" => crate::schema::EVENT,
+        "event_data" => crate::schema::EVENT_DATA,
+        "revenue" => crate::schema::REVENUE,
+        _ => &[],
+    }
+}
+
+/// The `FIELD_IDS` map of a table — **the column and its id**.
+///
+/// **The id is the column's number in the table's order** (1..N) — the same
+/// map the Iceberg table's schema declares, so the file and the table agree
+/// (the three places that must agree: this map, the table's schema, and the
+/// table's own column order).
+///
+/// **Why the ids are there at all**: Iceberg's readers map a data file's
+/// columns to the table's columns **by id**, not by name ⇒ ⇒ a file without
+/// them is not "unreadable", it is read as **empty** (the DuckDB Iceberg
+/// extension returns the rows with every column null, silently).
+///
+/// The ids cost **two bytes per column** and they live in the file's footer,
+/// not in its data ⇒ ⇒ the data itself is untouched.
+fn field_ids(table: &str) -> String {
+    columns_of(table)
+        .iter()
+        .enumerate()
+        .map(|(index, column)| format!("\"{}\": {}", column.name, index + 1))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The tables that are sharded — every table with a moment of its own.
 ///
 /// The property table (`event_data`) is sharded by **the moment of the event
@@ -539,8 +573,9 @@ pub fn seal_day(
             "COPY (SELECT * FROM {catalog}.{table} \
                WHERE created_at >= TIMESTAMP '{start}' AND created_at < TIMESTAMP '{end}' \
                ORDER BY created_at) \
-             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD)",
-            temporary.to_string_lossy().replace('\'', "''")
+             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}})",
+            temporary.to_string_lossy().replace('\'', "''"),
+            ids = field_ids(table)
         ))
         .with_context(|| format!("writing the shard of {table} for {day}"))?;
         std::fs::rename(&temporary, &waiting).with_context(|| {
@@ -698,8 +733,9 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
         ));
         conn.execute_batch(&format!(
             "COPY (SELECT * FROM read_parquet([{list}]) ORDER BY created_at) \
-             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD)",
-            temporary.to_string_lossy().replace('\'', "''")
+             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}})",
+            temporary.to_string_lossy().replace('\'', "''"),
+            ids = field_ids(&table)
         ))
         .with_context(|| format!("merging the shards of {table} for the part of {part}"))?;
         std::fs::rename(&temporary, &file)
