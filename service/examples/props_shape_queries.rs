@@ -23,12 +23,17 @@ use std::time::Instant;
 use duckdb::Connection;
 
 /// The databases, one per shape.
+///
+/// The prefix (`PROPS_PREFIX`) is the one the bytes example used, so a bigger
+/// run can be measured on its own.
 fn database(shape: &str) -> String {
-    match shape {
-        "eav" => "/tmp/props_eav.duckdb".to_string(),
-        "merged" => "/tmp/props_merged.duckdb".to_string(),
+    let prefix = std::env::var("PROPS_PREFIX").unwrap_or_else(|_| "props".to_string());
+    let name = match shape {
+        "eav" => "eav",
+        "merged" => "merged",
         _ => panic!("unknown shape: {shape}"),
-    }
+    };
+    format!("/tmp/{prefix}_{name}.duckdb")
 }
 
 /// **The questions.** Each one: the name, the EAV statement, the map statement.

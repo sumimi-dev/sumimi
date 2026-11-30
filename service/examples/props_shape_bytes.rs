@@ -30,8 +30,19 @@ use std::path::Path;
 
 use duckdb::Connection;
 
-/// How many events.
-const EVENTS: i64 = 1_000_000;
+/// How many events — the environment can raise it (`PROPS_EVENTS`).
+fn events() -> i64 {
+    std::env::var("PROPS_EVENTS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(1_000_000)
+}
+
+/// The prefix of the file names (`PROPS_PREFIX`) — so a bigger run does not
+/// overwrite the smaller one.
+fn prefix() -> String {
+    std::env::var("PROPS_PREFIX").unwrap_or_else(|_| "props".to_string())
+}
 
 /// The property slots — the key, the type, and the share of the events that
 /// carry it (out of the 24% that have any property at all).
@@ -39,7 +50,7 @@ const SLOTS: [(i64, &str); 4] = [(100, "price"), (5, "sku"), (5, "qty"), (5, "or
 
 /// The name of a file, and its path.
 fn path_of(name: &str) -> String {
-    format!("/tmp/{name}.duckdb")
+    format!("/tmp/{}_{name}.duckdb", prefix())
 }
 
 /// **A value for one column of the event table**, given the row number `g`.
@@ -78,7 +89,8 @@ fn insert_events(conn: &Connection) -> anyhow::Result<()> {
         .collect::<Vec<_>>()
         .join(", ");
     conn.execute_batch(&format!(
-        "INSERT INTO website_event ({names}) SELECT {values} FROM range({EVENTS}) t(g);"
+        "INSERT INTO website_event ({names}) SELECT {values} FROM range({events}) t(g);",
+        events = events(),
     ))?;
     Ok(())
 }
@@ -133,8 +145,9 @@ fn insert_property_rows(conn: &Connection) -> anyhow::Result<()> {
              (event_id, website_id, session_id, url_path, event_name, created_at, \
               data_key, string_value, number_value, date_value, data_type) \
              SELECT {context}, '{key}', {string_value}, {number_value}, {date_value}, {data_type} \
-             FROM range({EVENTS}) t(g) WHERE {condition};",
+             FROM range({events}) t(g) WHERE {condition};",
             condition = slot_condition(index),
+            events = events(),
         ))?;
     }
     Ok(())
@@ -172,7 +185,8 @@ fn insert_maps(conn: &Connection) -> anyhow::Result<()> {
                 map_from_entries({sku})::MAP(VARCHAR, VARCHAR), \
                 map_from_entries(list_concat({price}, {qty}))::MAP(VARCHAR, DOUBLE), \
                 map_from_entries({date})::MAP(VARCHAR, TIMESTAMP) \
-         FROM range({EVENTS}) t(g);",
+         FROM range({events}) t(g);",
+        events = events(),
         price = numeric("price"),
         qty = numeric("qty"),
         sku = string,
@@ -193,7 +207,7 @@ fn size_of(path: &str) -> u64 {
 /// partly used, so a few megabytes of map data can hide in the slack of the
 /// fifty-one event columns. Parquet has no such slack.
 fn parquet_of(conn: &Connection, name: &str, query: &str) -> anyhow::Result<(u64, Vec<(String, u64)>)> {
-    let path = format!("/tmp/{name}.parquet");
+    let path = format!("/tmp/{}_{name}.parquet", prefix());
     let _ = std::fs::remove_file(&path);
     conn.execute_batch(&format!(
         "COPY ({query}) TO '{path}' (FORMAT PARQUET, COMPRESSION ZSTD)"
@@ -268,30 +282,31 @@ fn build(name: &str, merged: bool, eav: bool) -> anyhow::Result<(i64, i64)> {
 }
 
 fn main() -> anyhow::Result<()> {
-    let (events, _) = build("props_base", false, false)?;
-    let (_, eav_rows) = build("props_eav", false, true)?;
-    let (merged_events, _) = build("props_merged", true, false)?;
+    let events_total = events();
+    let (events, _) = build("base", false, false)?;
+    let (_, eav_rows) = build("eav", false, true)?;
+    let (merged_events, _) = build("merged", true, false)?;
 
-    let base = size_of(&path_of("props_base"));
-    let eav = size_of(&path_of("props_eav"));
-    let merged = size_of(&path_of("props_merged"));
+    let base = size_of(&path_of("base"));
+    let eav = size_of(&path_of("eav"));
+    let merged = size_of(&path_of("merged"));
 
     println!();
-    println!("events: {events} (merged: {merged_events})");
+    println!("events: {events} (merged: {merged_events}) | the scale: {events_total}");
     println!("property rows (EAV): {eav_rows}");
     println!("the duckdb file — the event table alone: {base} bytes");
     println!("the duckdb file — EAV: {eav} bytes | merged: {merged} bytes");
     println!("(the duckdb file is not the fair measure — each column's last block is slack)");
 
     // The fair measure: Parquet, per column.
-    let base_conn = Connection::open(path_of("props_base"))?;
-    let eav_conn = Connection::open(path_of("props_eav"))?;
-    let merged_conn = Connection::open(path_of("props_merged"))?;
-    let (base_pq, _) = parquet_of(&base_conn, "props_base_pq", "SELECT * FROM website_event")?;
+    let base_conn = Connection::open(path_of("base"))?;
+    let eav_conn = Connection::open(path_of("eav"))?;
+    let merged_conn = Connection::open(path_of("merged"))?;
+    let (base_pq, _) = parquet_of(&base_conn, "base_pq", "SELECT * FROM website_event")?;
     let (eav_pq, eav_columns) =
-        parquet_of(&eav_conn, "props_eav_pq", "SELECT * FROM website_event_data")?;
+        parquet_of(&eav_conn, "eav_pq", "SELECT * FROM website_event_data")?;
     let (merged_pq, merged_columns) =
-        parquet_of(&merged_conn, "props_merged_pq", "SELECT * FROM website_event")?;
+        parquet_of(&merged_conn, "merged_pq", "SELECT * FROM website_event")?;
 
     let map_bytes: u64 = merged_columns
         .iter()
