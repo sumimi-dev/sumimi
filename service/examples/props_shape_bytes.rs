@@ -58,6 +58,12 @@ fn clustered() -> bool {
     std::env::var("PROPS_CLUSTER").is_ok()
 }
 
+/// **NULL instead of an empty map** (`PROPS_NULL=1`): the map columns are NULL
+/// where the type has nothing — the validity mask instead of a container.
+fn null_maps() -> bool {
+    std::env::var("PROPS_NULL").is_ok()
+}
+
 /// The name of a file, and its path.
 fn path_of(name: &str) -> String {
     format!("/tmp/{}_{name}.duckdb", prefix())
@@ -178,6 +184,23 @@ fn insert_property_rows(conn: &Connection) -> anyhow::Result<()> {
 /// The maps are built from the same conditions as the EAV rows, so the two
 /// shapes hold the same data. Each map is built from one list of entries, so
 /// the value types stay the ones the column declares.
+/// The map column: the map itself, or NULL when the type has nothing.
+///
+/// The numeric map holds the price and the quantity, so its condition is
+/// either of the two.
+fn column_of(entry: String, kind: &str, slot: usize) -> String {
+    let map = format!("map_from_entries({entry})::MAP(VARCHAR, {kind})");
+    if !null_maps() {
+        return map;
+    }
+    let condition = match slot {
+        1 => slot_condition(1),
+        2 => format!("({} OR {})", slot_condition(0), slot_condition(2)),
+        _ => slot_condition(3),
+    };
+    format!("CASE WHEN {condition} THEN {map} ELSE NULL END")
+}
+
 fn insert_maps(conn: &Connection) -> anyhow::Result<()> {
     // The numeric map: the price and the quantity, when the event has them.
     let numeric = |key: &str| {
@@ -187,8 +210,6 @@ fn insert_maps(conn: &Connection) -> anyhow::Result<()> {
             value = slot_value(key, "g"),
         )
     };
-    let string = numeric("sku");
-    let date = numeric("order_date");
     let names = sumimi_service::schema::EVENT
         .iter()
         .map(|column| column.name.to_string())
@@ -202,17 +223,24 @@ fn insert_maps(conn: &Connection) -> anyhow::Result<()> {
     conn.execute_batch(&format!(
         "INSERT INTO website_event ({names}, props_string, props_number, props_date, has_props) \
          SELECT {values}, \
-                map_from_entries({sku})::MAP(VARCHAR, VARCHAR), \
-                map_from_entries(list_concat({price}, {qty}))::MAP(VARCHAR, DOUBLE), \
-                map_from_entries({date})::MAP(VARCHAR, TIMESTAMP), \
+                {sku_column}, \
+                {number_column}, \
+                {date_column}, \
                 ({condition}) \
          FROM range({events}) t(g);",
         events = events(),
         condition = slot_condition(0),
-        price = numeric("price"),
-        qty = numeric("qty"),
-        sku = string,
-        date = date,
+        sku_column = column_of(numeric("sku"), "VARCHAR", 1),
+        number_column = column_of(
+            format!(
+                "list_concat({}, {})",
+                numeric("price"),
+                numeric("qty")
+            ),
+            "DOUBLE",
+            2,
+        ),
+        date_column = column_of(numeric("order_date"), "TIMESTAMP", 3),
     ))?;
     Ok(())
 }

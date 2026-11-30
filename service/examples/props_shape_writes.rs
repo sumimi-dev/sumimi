@@ -113,6 +113,14 @@ fn maps_of(hit: &Hit) -> (Value, Value, Value) {
     )
 }
 
+/// Is the map empty?
+fn is_empty(map: &Value) -> bool {
+    match map {
+        Value::Map(entries) => entries.iter().next().is_none(),
+        _ => true,
+    }
+}
+
 /// The tables of one shape.
 fn create(conn: &Connection, shape: &str) -> anyhow::Result<()> {
     let events = sumimi_service::db::event_columns_ddl();
@@ -141,6 +149,9 @@ fn main() -> anyhow::Result<()> {
     // `bare`: the same rows without the properties — the baseline each shape
     // is measured against.
     let bare = std::env::args().nth(2).as_deref() == Some("bare");
+    // `null`: the map columns hold NULL instead of an empty map when the hit
+    // has no property of that type (the validity mask instead of a container).
+    let null_maps = std::env::args().nth(2).as_deref() == Some("null");
     let path = format!("/tmp/props_write_{shape}.duckdb");
     let _ = std::fs::remove_file(&path);
     let conn = Connection::open(&path)?;
@@ -218,7 +229,18 @@ fn main() -> anyhow::Result<()> {
                         Value::Map(OrderedMap::from(Vec::new())),
                     )
                 } else {
-                    maps_of(hit)
+                    let (strings, numbers, dates) = maps_of(hit);
+                    if null_maps {
+                        // NULL where the type has nothing — the validity mask
+                        // instead of an empty container.
+                        (
+                            if is_empty(&strings) { Value::Null } else { strings },
+                            if is_empty(&numbers) { Value::Null } else { numbers },
+                            if is_empty(&dates) { Value::Null } else { dates },
+                        )
+                    } else {
+                        (strings, numbers, dates)
+                    }
                 };
                 let mut row = sumimi_service::db::event_row(&id, hit, &kind, &session);
                 row.push(&strings);
@@ -232,7 +254,13 @@ fn main() -> anyhow::Result<()> {
     }
 
     let elapsed = started.elapsed();
-    let mode = if bare { "bare " } else { "full" };
+    let mode = if bare {
+        "bare"
+    } else if null_maps {
+        "null"
+    } else {
+        "full"
+    };
     conn.execute_batch("CHECKPOINT;")?;
     let size = std::fs::metadata(&path)?.len();
 
