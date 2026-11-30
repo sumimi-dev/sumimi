@@ -217,6 +217,14 @@ pub struct Config {
     pub max_batch: usize,
     /// Seconds between writer flushes.
     pub flush_interval_secs: u64,
+    /// **The write path's strategy** — `streaming` (the default) or `batched`.
+    ///
+    /// * `streaming` — one queue, one batch, all the sites mixed. Simple, and
+    ///   the memory is bounded in one place.
+    /// * `batched` — one bucket per site, one deadline per site: each site is
+    ///   written with **all** of its rows (measured: the throughput depends on
+    ///   the rows per site per write).
+    pub write_strategy: String,
     /// How often the uptime of the websites is checked, in seconds.
     ///
     /// `0` turns the checker off. The default is every five minutes: often
@@ -485,6 +493,18 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(2);
 
+        // **The strategy** — the simple one is the default; the batched one is
+        // the comparison (it has the two knobs: the length and the delay).
+        let write_strategy = env_any("SUMIMI_WRITE_STRATEGY")
+            .unwrap_or_else(|| "streaming".to_string())
+            .trim()
+            .to_lowercase();
+        if !matches!(write_strategy.as_str(), "streaming" | "batched") {
+            anyhow::bail!(
+                "SUMIMI_WRITE_STRATEGY is \"{write_strategy}\" — it is \"streaming\" or \"batched\""
+            );
+        }
+
         // The uptime checker: every five minutes, with ten seconds to answer.
         let uptime_interval_secs = env_any("SUMIMI_UPTIME_INTERVAL_SECS")
             .and_then(|v| v.parse().ok())
@@ -673,6 +693,7 @@ impl Config {
             duckdb_threads,
             max_queue,
             max_batch,
+            write_strategy,
             max_body_bytes,
             max_inflight_requests,
             max_inflight_bytes,

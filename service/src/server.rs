@@ -400,10 +400,25 @@ pub async fn serve_with_geo(
         }
     }
 
-    let (writer, _writer_handle) = Writer::spawn_with(
+    // **The write path's strategy** — the streaming one by default; the
+    // batched one (one bucket per site) is the comparison.
+    let interval = std::time::Duration::from_secs(config.flush_interval_secs);
+    let strategy: std::sync::Arc<dyn crate::writer::Strategy> =
+        match config.write_strategy.as_str() {
+            "batched" => std::sync::Arc::new(crate::writer::batched::Batched::new(
+                config.max_queue,
+                config.max_batch,
+                interval,
+            )),
+            _ => std::sync::Arc::new(crate::writer::streaming::Streaming::new(
+                config.max_queue,
+                config.max_batch,
+                interval,
+            )),
+        };
+    let (writer, _writer_handle) = Writer::spawn_with_strategy(
         storage.clone(),
-        std::time::Duration::from_secs(config.flush_interval_secs),
-        config.max_queue,
+        strategy,
         config.max_batch,
     );
 
