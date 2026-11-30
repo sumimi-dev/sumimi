@@ -31,6 +31,7 @@ fn database(shape: &str) -> String {
     let name = match shape {
         "eav" => "eav",
         "merged" => "merged",
+        "arrays" => "merged",
         _ => panic!("unknown shape: {shape}"),
     };
     format!("/tmp/{prefix}_{name}.duckdb")
@@ -40,18 +41,20 @@ fn database(shape: &str) -> String {
 ///
 /// The two statements must answer the same question — the example prints the
 /// answer of each, side by side, so a difference is visible.
-const QUERIES: [(&str, &str, &str); 10] = [
+const QUERIES: [(&str, &str, &str, &str); 10] = [
     (
         "按属性值筛，数一数",
         "SELECT count(*) FROM website_event_data \
          WHERE data_key = 'price' AND number_value < 10",
         "SELECT count(*) FROM website_event WHERE props_number['price'] < 10",
+        "SELECT count(*) FROM website_event WHERE list_extract(number_values, list_position(number_keys, 'price')) < 10",
     ),
     (
         "按属性值筛，聚合",
         "SELECT sum(number_value) FROM website_event_data \
          WHERE data_key = 'price' AND number_value < 100",
         "SELECT sum(props_number['price']) FROM website_event WHERE props_number['price'] < 100",
+        "SELECT sum(list_extract(number_values, list_position(number_keys, 'price'))) FROM website_event WHERE list_extract(number_values, list_position(number_keys, 'price')) < 100",
     ),
     (
         "按属性值筛，再要事件表的列（join 那笔）",
@@ -59,6 +62,7 @@ const QUERIES: [(&str, &str, &str); 10] = [
          JOIN website_event_data d ON e.event_id = d.event_id \
          WHERE d.data_key = 'price' AND d.number_value < 10",
         "SELECT count(*), sum(lcp) FROM website_event WHERE props_number['price'] < 10",
+        "SELECT count(*), sum(lcp) FROM website_event WHERE list_extract(number_values, list_position(number_keys, 'price')) < 10",
     ),
     (
         "属性报表：所有属性按 key 统计",
@@ -71,6 +75,7 @@ const QUERIES: [(&str, &str, &str); 10] = [
            UNION ALL \
            SELECT unnest(map_keys(props_date)), NULL FROM website_event \
          ) GROUP BY k",
+        "SELECT k, count(*), sum(v) FROM ( SELECT unnest(number_keys) AS k, unnest(number_values) AS v FROM website_event UNION ALL SELECT unnest(string_keys), NULL FROM website_event UNION ALL SELECT unnest(date_keys), NULL FROM website_event ) GROUP BY k",
     ),
     (
         "按属性值筛，按页面分组",
@@ -78,6 +83,7 @@ const QUERIES: [(&str, &str, &str); 10] = [
          WHERE data_key = 'price' AND number_value < 10 GROUP BY url_path",
         "SELECT url_path, count(*) FROM website_event \
          WHERE props_number['price'] < 10 GROUP BY url_path",
+        "SELECT url_path, count(*) FROM website_event WHERE list_extract(number_values, list_position(number_keys, 'price')) < 10 GROUP BY url_path",
     ),
     (
         "取一页事件的属性（我们的 API 那一问）",
@@ -87,6 +93,7 @@ const QUERIES: [(&str, &str, &str); 10] = [
         "SELECT event_id, props_string, props_number, props_date FROM website_event \
          WHERE event_id IN ( \
            SELECT md5('e' || g::VARCHAR)::UUID FROM range(1000) t(g))",
+        "SELECT event_id, string_keys, string_values, number_keys, number_values, date_keys, date_values FROM website_event WHERE event_id IN ( SELECT md5('e' || g::VARCHAR)::UUID FROM range(1000) t(g))",
     ),
     (
         "按属性值筛，加上 has_props 标志",
@@ -94,6 +101,7 @@ const QUERIES: [(&str, &str, &str); 10] = [
          WHERE data_key = 'price' AND number_value < 10",
         "SELECT count(*) FROM website_event \
          WHERE has_props AND props_number['price'] < 10",
+        "SELECT count(*) FROM website_event WHERE has_props AND list_extract(number_values, list_position(number_keys, 'price')) < 10",
     ),
     (
         "按属性值筛，用 element_at 取值",
@@ -101,6 +109,7 @@ const QUERIES: [(&str, &str, &str); 10] = [
          WHERE data_key = 'price' AND number_value < 10",
         "SELECT count(*) FROM website_event \
          WHERE element_at(props_number, 'price')[1] < 10",
+        "SELECT count(*) FROM website_event WHERE list_extract(number_values, list_position(number_keys, 'price')) < 10",
     ),
     (
         "按属性值筛，先判键在不在再取值",
@@ -109,6 +118,7 @@ const QUERIES: [(&str, &str, &str); 10] = [
         "SELECT count(*) FROM website_event \
          WHERE list_contains(map_keys(props_number), 'price') \
            AND props_number['price'] < 10",
+        "SELECT count(*) FROM website_event WHERE list_contains(number_keys, 'price') AND list_extract(number_values, list_position(number_keys, 'price')) < 10",
     ),
     (
         "整页读（我们的 API 的两问：事件 + 属性）",
@@ -119,6 +129,7 @@ const QUERIES: [(&str, &str, &str); 10] = [
         "SELECT event_id, url_path, lcp, props_string, props_number FROM website_event \
          WHERE event_id IN ( \
            SELECT md5('e' || g::VARCHAR)::UUID FROM range(1000) t(g))",
+        "SELECT event_id, url_path, lcp, string_keys, string_values, number_keys, number_values, date_keys, date_values FROM website_event WHERE event_id IN ( SELECT md5('e' || g::VARCHAR)::UUID FROM range(1000) t(g))",
     ),
 ];
 
@@ -184,7 +195,7 @@ fn main() -> anyhow::Result<()> {
     }
 
     if list {
-        for (number, (name, _, _)) in QUERIES.iter().enumerate() {
+        for (number, (name, _, _, _)) in QUERIES.iter().enumerate() {
             println!("{number}: {name}");
         }
         return Ok(());
@@ -198,8 +209,13 @@ fn main() -> anyhow::Result<()> {
         panic!("{path} is missing — run the props_shape_bytes example first");
     }
 
-    let (name, eav_sql, merged_sql) = QUERIES[index];
-    let sql = if shape == "eav" { eav_sql } else { merged_sql };
+    let (name, eav_sql, merged_sql, arrays_sql) = QUERIES[index];
+    let sql = match shape.as_str() {
+        "eav" => eav_sql,
+        "merged" => merged_sql,
+        "arrays" => arrays_sql,
+        _ => panic!("unknown shape: {shape}"),
+    };
 
     let conn = Connection::open(&path)?;
     // The settings our smallest tier uses: 128 MB of engine, two threads.

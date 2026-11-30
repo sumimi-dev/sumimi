@@ -121,6 +121,46 @@ fn is_empty(map: &Value) -> bool {
     }
 }
 
+/// The six lists of the parallel-array shape (`PROPS_SHAPE=arrays`).
+///
+/// The keys and the values in two parallel lists.
+fn arrays_of(hit: &Hit) -> Vec<Value> {
+    let mut string_keys: Vec<Value> = Vec::new();
+    let mut string_values: Vec<Value> = Vec::new();
+    let mut number_keys: Vec<Value> = Vec::new();
+    let mut number_values: Vec<Value> = Vec::new();
+    let mut date_keys: Vec<Value> = Vec::new();
+    let mut date_values: Vec<Value> = Vec::new();
+    for property in &hit.properties {
+        let key = Value::Text(property.key.clone());
+        match &property.value {
+            PropertyValue::Text(text) => {
+                string_keys.push(key);
+                string_values.push(Value::Text(text.clone()));
+            }
+            PropertyValue::Number(number) => {
+                number_keys.push(key);
+                number_values.push(Value::Double(*number));
+            }
+            PropertyValue::Date(date) => {
+                date_keys.push(key);
+                date_values.push(Value::Timestamp(
+                    TimeUnit::Microsecond,
+                    date.and_utc().timestamp_micros(),
+                ));
+            }
+        }
+    }
+    vec![
+        Value::List(string_keys),
+        Value::List(string_values),
+        Value::List(number_keys),
+        Value::List(number_values),
+        Value::List(date_keys),
+        Value::List(date_values),
+    ]
+}
+
 /// The tables of one shape.
 fn create(conn: &Connection, shape: &str) -> anyhow::Result<()> {
     let events = sumimi_service::db::event_columns_ddl();
@@ -132,6 +172,13 @@ fn create(conn: &Connection, shape: &str) -> anyhow::Result<()> {
                 sumimi_service::schema::EVENT_DATA,
                 &sumimi_service::db::Duck,
             )
+        ))?;
+    } else if std::env::var("PROPS_SHAPE").as_deref() == Ok("arrays") {
+        conn.execute_batch(&format!(
+            "CREATE TABLE website_event ({events}, \
+             string_keys VARCHAR[], string_values VARCHAR[], \
+             number_keys VARCHAR[], number_values DOUBLE[], \
+             date_keys VARCHAR[], date_values TIMESTAMP[]);"
         ))?;
     } else {
         conn.execute_batch(&format!(
@@ -152,6 +199,8 @@ fn main() -> anyhow::Result<()> {
     // `null`: the map columns hold NULL instead of an empty map when the hit
     // has no property of that type (the validity mask instead of a container).
     let null_maps = std::env::args().nth(2).as_deref() == Some("null");
+    let arrays = std::env::var("PROPS_SHAPE").as_deref() == Ok("arrays");
+    let shape = if arrays { "arrays".to_string() } else { shape };
     let path = format!("/tmp/props_write_{shape}.duckdb");
     let _ = std::fs::remove_file(&path);
     let conn = Connection::open(&path)?;
@@ -215,6 +264,22 @@ fn main() -> anyhow::Result<()> {
             }
             appender.flush()?;
             properties.flush()?;
+        } else if std::env::var("PROPS_SHAPE").as_deref() == Ok("arrays") {
+            // One appender — the parallel-array shape.
+            let mut appender = conn.appender("website_event")?;
+            for hit in &hits {
+                let id = ids.next();
+                let kind = hit.kind.as_str();
+                let session = sumimi_service::ua::visitor_bytes(&hit.visitor_id);
+                let lists = arrays_of(hit);
+                let mut row = sumimi_service::db::event_row(&id, hit, &kind, &session);
+                for list in &lists {
+                    row.push(list);
+                }
+                appender.append_row(&row[..])?;
+                properties_written += hit.properties.len() as u64;
+            }
+            appender.flush()?;
         } else {
             // One appender — the map shape.
             let mut appender = conn.appender("website_event")?;

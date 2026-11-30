@@ -64,6 +64,15 @@ fn null_maps() -> bool {
     std::env::var("PROPS_NULL").is_ok()
 }
 
+/// The six columns of the parallel-array shape (`PROPS_SHAPE=arrays`).
+///
+/// The keys and the values are **two parallel lists**: `string_keys` with
+/// `string_values`, `number_keys` with `number_values`, `date_keys` with
+/// `date_values`.
+fn arrays_shape() -> bool {
+    std::env::var("PROPS_SHAPE").as_deref() == Ok("arrays")
+}
+
 /// The name of a file, and its path.
 fn path_of(name: &str) -> String {
     format!("/tmp/{}_{name}.duckdb", prefix())
@@ -220,6 +229,59 @@ fn insert_maps(conn: &Connection) -> anyhow::Result<()> {
         .map(|column| value_for(column, "g"))
         .collect::<Vec<_>>()
         .join(", ");
+    if arrays_shape() {
+        // The six parallel lists: the keys and the values, side by side.
+        let string_keys = format!(
+            "CASE WHEN {sku} THEN ['sku'] ELSE []::VARCHAR[] END",
+            sku = slot_condition(1)
+        );
+        let string_values = format!(
+            "CASE WHEN {sku} THEN [{value}] ELSE []::VARCHAR[] END",
+            sku = slot_condition(1),
+            value = slot_value("sku", "g")
+        );
+        let number_keys = format!(
+            "list_concat(CASE WHEN {price} THEN ['price'] ELSE []::VARCHAR[] END, \
+                           CASE WHEN {qty} THEN ['qty'] ELSE []::VARCHAR[] END)",
+            price = slot_condition(0),
+            qty = slot_condition(2)
+        );
+        let number_values = format!(
+            "list_concat(CASE WHEN {price} THEN [{price_value}] ELSE []::DOUBLE[] END, \
+                           CASE WHEN {qty} THEN [{qty_value}] ELSE []::DOUBLE[] END)",
+            price = slot_condition(0),
+            qty = slot_condition(2),
+            price_value = slot_value("price", "g"),
+            qty_value = slot_value("qty", "g")
+        );
+        let date_keys = format!(
+            "CASE WHEN {date} THEN ['order_date'] ELSE []::VARCHAR[] END",
+            date = slot_condition(3)
+        );
+        let date_values = format!(
+            "CASE WHEN {date} THEN [{value}] ELSE []::TIMESTAMP[] END",
+            date = slot_condition(3),
+            value = slot_value("order_date", "g")
+        );
+        conn.execute_batch(&format!(
+            "INSERT INTO website_event ({names}, string_keys, string_values, \
+             number_keys, number_values, date_keys, date_values, has_props) \
+             SELECT {values}, {string_keys}, {string_values}, {number_keys}, \
+                    {number_values}, {date_keys}, {date_values}, ({condition}) \
+             FROM range({events}) t(g);",
+            names = names,
+            values = values,
+            events = events(),
+            string_keys = string_keys,
+            string_values = string_values,
+            number_keys = number_keys,
+            number_values = number_values,
+            date_keys = date_keys,
+            date_values = date_values,
+            condition = slot_condition(0),
+        ))?;
+        return Ok(());
+    }
     conn.execute_batch(&format!(
         "INSERT INTO website_event ({names}, props_string, props_number, props_date, has_props) \
          SELECT {values}, \
@@ -292,12 +354,24 @@ fn build(name: &str, merged: bool, eav: bool) -> anyhow::Result<(i64, i64)> {
         sumimi_service::db::event_columns_ddl()
     );
     if merged {
-        ddl.push_str(
-            "ALTER TABLE website_event ADD COLUMN props_string MAP(VARCHAR, VARCHAR);\
-             ALTER TABLE website_event ADD COLUMN props_number MAP(VARCHAR, DOUBLE);\
-             ALTER TABLE website_event ADD COLUMN props_date MAP(VARCHAR, TIMESTAMP);\
-             ALTER TABLE website_event ADD COLUMN has_props BOOLEAN;",
-        );
+        if arrays_shape() {
+            ddl.push_str(
+                "ALTER TABLE website_event ADD COLUMN string_keys VARCHAR[];\
+                 ALTER TABLE website_event ADD COLUMN string_values VARCHAR[];\
+                 ALTER TABLE website_event ADD COLUMN number_keys VARCHAR[];\
+                 ALTER TABLE website_event ADD COLUMN number_values DOUBLE[];\
+                 ALTER TABLE website_event ADD COLUMN date_keys VARCHAR[];\
+                 ALTER TABLE website_event ADD COLUMN date_values TIMESTAMP[];\
+                 ALTER TABLE website_event ADD COLUMN has_props BOOLEAN;",
+            );
+        } else {
+            ddl.push_str(
+                "ALTER TABLE website_event ADD COLUMN props_string MAP(VARCHAR, VARCHAR);\
+                 ALTER TABLE website_event ADD COLUMN props_number MAP(VARCHAR, DOUBLE);\
+                 ALTER TABLE website_event ADD COLUMN props_date MAP(VARCHAR, TIMESTAMP);\
+                 ALTER TABLE website_event ADD COLUMN has_props BOOLEAN;",
+            );
+        }
     }
     conn.execute_batch(&ddl)?;
 
@@ -392,7 +466,7 @@ fn main() -> anyhow::Result<()> {
     }
     println!("the merged table, the map columns:");
     for (name, bytes) in &merged_columns {
-        if name.starts_with("props_") || name == "has_props" {
+        if name.starts_with("props_") || name == "has_props" || name.ends_with("_keys") || name.ends_with("_values") {
             println!("  {name:16} {bytes:>12} bytes");
         }
     }
