@@ -23,6 +23,8 @@
 /dist
 /sumami-*.tar.gz
 /sumimi-*.tar.gz
+/sumimi-*.tar.xz
+/sumimi-*.tar.xz
 
 # The tracker package — the build output and the npm dependencies
 /tracker/dist
