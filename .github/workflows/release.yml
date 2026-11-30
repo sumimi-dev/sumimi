@@ -45,21 +45,25 @@ jobs:
             os: macos-latest
             target: aarch64-apple-darwin
             suffix: Darwin-arm64
+            alias: macos-arm64
             extension: osx_arm64
           - name: macOS x64
             os: macos-15-intel
             target: x86_64-apple-darwin
             suffix: Darwin-x86_64
+            alias: macos-amd64
             extension: osx_amd64
           - name: Linux x64
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             suffix: Linux-x86_64
+            alias: linux-amd64
             extension: linux_amd64
           - name: Linux arm64
             os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             suffix: Linux-aarch64
+            alias: linux-arm64
             extension: linux_arm64
           - name: Windows x64
             os: windows-latest
@@ -161,7 +165,12 @@ jobs:
           set -euo pipefail
           VERSION="${TAG#v}"
           NAME="sumimi-v${VERSION}-${{ matrix.suffix }}"
-          tar czf "dist/${NAME}.tar.gz" -C bundle .
+          tar cJf "dist/${NAME}.tar.xz" -C bundle .
+          # **The alias** — the same archive under the name the install page
+          # links to, so `releases/latest/download/<name>` keeps working.
+          if [ -n "${{ matrix.alias }}" ]; then
+            cp "dist/${NAME}.tar.xz" "dist/sumimi-${{ matrix.alias }}.tar.xz"
+          fi
           ls -la dist/
 
       - name: The archive (Windows)
@@ -209,10 +218,10 @@ jobs:
               echo
               echo "| platform | file |"
               echo "| --- | --- |"
-              echo "| macOS (Apple Silicon) | \`sumimi-v${VERSION}-Darwin-arm64.tar.gz\` |"
-              echo "| macOS (Intel) | \`sumimi-v${VERSION}-Darwin-x86_64.tar.gz\` |"
-              echo "| Linux (x86-64) | \`sumimi-v${VERSION}-Linux-x86_64.tar.gz\` |"
-              echo "| Linux (ARM64) | \`sumimi-v${VERSION}-Linux-aarch64.tar.gz\` |"
+              echo "| macOS (Apple Silicon) | \`sumimi-v${VERSION}-Darwin-arm64.tar.xz\` |"
+              echo "| macOS (Intel) | \`sumimi-v${VERSION}-Darwin-x86_64.tar.xz\` |"
+              echo "| Linux (x86-64) | \`sumimi-v${VERSION}-Linux-x86_64.tar.xz\` |"
+              echo "| Linux (ARM64) | \`sumimi-v${VERSION}-Linux-aarch64.tar.xz\` |"
               echo "| Windows (x86-64) | \`sumimi-v${VERSION}-Windows-x86_64.zip\` |"
               echo "| Windows (ARM64) | \`sumimi-v${VERSION}-Windows-aarch64.zip\` |"
             } > notes.md

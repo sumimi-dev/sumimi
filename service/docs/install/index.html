@@ -171,12 +171,12 @@ docker run -d --name sumimi -p 3000:3000 -v sumimi-data:/data sumimi:local</code
     </div>
 
     <h3>Linux (x86-64)</h3>
-    <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.gz | tar xz
+    <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.xz | tar xJ
 ls -l</code></pre>
     <p>You should now see <code>sumimi</code>, the <code>sumimi-server</code> and <code>sumimi-client</code> symlinks, <code>js/</code> and <code>docs/</code>.</p>
 
     <h3>macOS (Apple silicon)</h3>
-    <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-macos-arm64.tar.gz | tar xz</code></pre>
+    <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-macos-arm64.tar.xz | tar xJ</code></pre>
     <p>
       The same layout, and the same rule: the executables are self-contained on macOS too, so
       there is nothing to copy next to them.

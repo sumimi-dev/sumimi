@@ -38,7 +38,7 @@ run:
 
 ## Build the release artefact.
 ##
-##   sumimi-v<ver>-<os>-<arch>.tar.gz
+##   sumimi-v<ver>-<os>-<arch>.tar.xz
 ##       the `sumimi` binary (server + client) + js/ + docs/
 ##
 ## One binary: the server and the client share the schema, the metric definitions and
@@ -50,8 +50,8 @@ package: release
 	ln -sf sumimi dist/bundle/sumimi-server; \
 	ln -sf sumimi dist/bundle/sumimi-client; \
 	cp -r js dist/bundle/js; cp -r service/docs dist/bundle/docs; \
-	tar czf sumimi-v$(VERSION)-$$(uname -s)-$$(uname -m).tar.gz -C dist/bundle .; \
-	echo "wrote sumimi-v$(VERSION)-$$(uname -s)-$$(uname -m).tar.gz"
+	tar cJf sumimi-v$(VERSION)-$$(uname -s)-$$(uname -m).tar.xz -C dist/bundle .; \
+	echo "wrote sumimi-v$(VERSION)-$$(uname -s)-$$(uname -m).tar.xz"
 
 ## Remove the build artefacts.
 clean:

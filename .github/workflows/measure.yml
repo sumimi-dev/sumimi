@@ -81,10 +81,10 @@ jobs:
           mkdir -p servers
           for tag in ${TAGS//,/ }; do
             echo "the server: $tag"
-            curl -sL --retry 5 -o "servers/$tag.tar.gz" \
-              "https://github.com/sumimi-dev/sumimi/releases/download/$tag/sumimi-$tag-Linux-x86_64.tar.gz"
+            curl -sL --retry 5 -o "servers/$tag.tar.xz" \
+              "https://github.com/sumimi-dev/sumimi/releases/download/$tag/sumimi-$tag-Linux-x86_64.tar.xz"
             mkdir -p "servers/$tag"
-            tar xzf "servers/$tag.tar.gz" -C "servers/$tag"
+            tar xJf "servers/$tag.tar.xz" -C "servers/$tag"
             "servers/$tag/sumimi" --version
           done
 
