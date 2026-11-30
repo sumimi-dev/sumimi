@@ -48,6 +48,16 @@ fn prefix() -> String {
 /// carry it (out of the 24% that have any property at all).
 const SLOTS: [(i64, &str); 4] = [(100, "price"), (5, "sku"), (5, "qty"), (5, "order_date")];
 
+/// **Clustered** (`PROPS_CLUSTER=1`): the properties sit in one block of rows
+/// instead of being spread over all of them.
+///
+/// The flag `has_props` is supposed to let the engine skip the row groups
+/// that hold no properties — but that only works if the properties are
+/// **clustered**: spread out, every row group has some.
+fn clustered() -> bool {
+    std::env::var("PROPS_CLUSTER").is_ok()
+}
+
 /// The name of a file, and its path.
 fn path_of(name: &str) -> String {
     format!("/tmp/{}_{name}.duckdb", prefix())
@@ -99,6 +109,16 @@ fn insert_events(conn: &Connection) -> anyhow::Result<()> {
 /// is every event that has any property (24% of them), the others are shares
 /// of that.
 fn slot_condition(index: usize) -> String {
+    if clustered() {
+        // The same counts, in one block at the front.
+        let share = match index {
+            0 => 24,
+            1 => 20,
+            2 => 15,
+            _ => 10,
+        };
+        return format!("g < {}", events() * share / 100);
+    }
     match index {
         0 => "g % 100 < 24".to_string(),
         1 => "g % 100 < 24 AND g % 5 < 4".to_string(),
@@ -180,13 +200,15 @@ fn insert_maps(conn: &Connection) -> anyhow::Result<()> {
         .collect::<Vec<_>>()
         .join(", ");
     conn.execute_batch(&format!(
-        "INSERT INTO website_event ({names}, props_string, props_number, props_date) \
+        "INSERT INTO website_event ({names}, props_string, props_number, props_date, has_props) \
          SELECT {values}, \
                 map_from_entries({sku})::MAP(VARCHAR, VARCHAR), \
                 map_from_entries(list_concat({price}, {qty}))::MAP(VARCHAR, DOUBLE), \
-                map_from_entries({date})::MAP(VARCHAR, TIMESTAMP) \
+                map_from_entries({date})::MAP(VARCHAR, TIMESTAMP), \
+                ({condition}) \
          FROM range({events}) t(g);",
         events = events(),
+        condition = slot_condition(0),
         price = numeric("price"),
         qty = numeric("qty"),
         sku = string,
@@ -245,7 +267,8 @@ fn build(name: &str, merged: bool, eav: bool) -> anyhow::Result<(i64, i64)> {
         ddl.push_str(
             "ALTER TABLE website_event ADD COLUMN props_string MAP(VARCHAR, VARCHAR);\
              ALTER TABLE website_event ADD COLUMN props_number MAP(VARCHAR, DOUBLE);\
-             ALTER TABLE website_event ADD COLUMN props_date MAP(VARCHAR, TIMESTAMP);",
+             ALTER TABLE website_event ADD COLUMN props_date MAP(VARCHAR, TIMESTAMP);\
+             ALTER TABLE website_event ADD COLUMN has_props BOOLEAN;",
         );
     }
     conn.execute_batch(&ddl)?;
@@ -341,7 +364,7 @@ fn main() -> anyhow::Result<()> {
     }
     println!("the merged table, the map columns:");
     for (name, bytes) in &merged_columns {
-        if name.starts_with("props_") {
+        if name.starts_with("props_") || name == "has_props" {
             println!("  {name:16} {bytes:>12} bytes");
         }
     }

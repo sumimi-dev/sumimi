@@ -40,7 +40,7 @@ fn database(shape: &str) -> String {
 ///
 /// The two statements must answer the same question — the example prints the
 /// answer of each, side by side, so a difference is visible.
-const QUERIES: [(&str, &str, &str); 7] = [
+const QUERIES: [(&str, &str, &str); 10] = [
     (
         "按属性值筛，数一数",
         "SELECT count(*) FROM website_event_data \
@@ -89,6 +89,28 @@ const QUERIES: [(&str, &str, &str); 7] = [
            SELECT md5('e' || g::VARCHAR)::UUID FROM range(1000) t(g))",
     ),
     (
+        "按属性值筛，加上 has_props 标志",
+        "SELECT count(*) FROM website_event_data \
+         WHERE data_key = 'price' AND number_value < 10",
+        "SELECT count(*) FROM website_event \
+         WHERE has_props AND props_number['price'] < 10",
+    ),
+    (
+        "按属性值筛，用 element_at 取值",
+        "SELECT count(*) FROM website_event_data \
+         WHERE data_key = 'price' AND number_value < 10",
+        "SELECT count(*) FROM website_event \
+         WHERE element_at(props_number, 'price')[1] < 10",
+    ),
+    (
+        "按属性值筛，先判键在不在再取值",
+        "SELECT count(*) FROM website_event_data \
+         WHERE data_key = 'price' AND number_value < 10",
+        "SELECT count(*) FROM website_event \
+         WHERE list_contains(map_keys(props_number), 'price') \
+           AND props_number['price'] < 10",
+    ),
+    (
         "整页读（我们的 API 的两问：事件 + 属性）",
         "SELECT event_id, url_path, lcp FROM website_event WHERE event_id IN ( \
            SELECT md5('e' || g::VARCHAR)::UUID FROM range(1000) t(g)); \
@@ -133,6 +155,7 @@ fn main() -> anyhow::Result<()> {
     let mut index: usize = 0;
     let mut runs: usize = 3;
     let mut list = false;
+    let mut explain = false;
     let mut cursor = 1;
     while cursor < args.len() {
         match args[cursor].as_str() {
@@ -150,6 +173,10 @@ fn main() -> anyhow::Result<()> {
             }
             "--list" => {
                 list = true;
+                cursor += 1;
+            }
+            "--explain" => {
+                explain = true;
                 cursor += 1;
             }
             other => panic!("unknown argument: {other}"),
@@ -181,6 +208,18 @@ fn main() -> anyhow::Result<()> {
     let spill = format!("/tmp/duckdb_spill_{shape}_{index}");
     let _ = std::fs::remove_dir_all(&spill);
     conn.execute_batch(&format!("SET temp_directory = '{spill}';"))?;
+
+    // The plan, when asked for: it says whether the engine skips row groups.
+    if explain {
+        let mut stmt = conn.prepare(&format!("EXPLAIN {sql}"))?;
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            let key: String = row.get(0)?;
+            let value: duckdb::types::Value = row.get(1)?;
+            println!("--- {key}\n{value:?}");
+        }
+        return Ok(());
+    }
 
     // The runs.
     let mut times = Vec::new();
