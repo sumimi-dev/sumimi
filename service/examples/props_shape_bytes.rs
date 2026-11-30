@@ -167,7 +167,7 @@ fn insert_maps(conn: &Connection) -> anyhow::Result<()> {
         .collect::<Vec<_>>()
         .join(", ");
     conn.execute_batch(&format!(
-        "INSERT INTO website_event ({names}, props_str, props_num, props_date) \
+        "INSERT INTO website_event ({names}, props_string, props_number, props_date) \
          SELECT {values}, \
                 map_from_entries({sku})::MAP(VARCHAR, VARCHAR), \
                 map_from_entries(list_concat({price}, {qty}))::MAP(VARCHAR, DOUBLE), \
@@ -229,8 +229,8 @@ fn build(name: &str, merged: bool, eav: bool) -> anyhow::Result<(i64, i64)> {
     );
     if merged {
         ddl.push_str(
-            "ALTER TABLE website_event ADD COLUMN props_str MAP(VARCHAR, VARCHAR);\
-             ALTER TABLE website_event ADD COLUMN props_num MAP(VARCHAR, DOUBLE);\
+            "ALTER TABLE website_event ADD COLUMN props_string MAP(VARCHAR, VARCHAR);\
+             ALTER TABLE website_event ADD COLUMN props_number MAP(VARCHAR, DOUBLE);\
              ALTER TABLE website_event ADD COLUMN props_date MAP(VARCHAR, TIMESTAMP);",
         );
     }
