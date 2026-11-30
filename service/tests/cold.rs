@@ -156,7 +156,7 @@ fn a_restart_does_not_hand_out_the_ids_the_shards_hold() {
     let glob = db
         .cold()
         .site_dir(&site_id)
-        .join("week=*")
+        .join("part=*")
         .join("*.parquet")
         .to_string_lossy()
         .replace('\'', "''");

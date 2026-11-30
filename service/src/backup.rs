@@ -127,7 +127,7 @@ impl Target {
     ///
     /// **The layout is the same as the local one** ⇒ ⇒ a customer who
     /// downloads the backup finds the files where they expect them, and the
-    /// tools that read hive partitions can prune by the week.
+    /// tools that read hive partitions can prune by the part.
     pub fn key_of(&self, site: &str, relative: &Path) -> String {
         let mut key = String::new();
         if !self.prefix.is_empty() {

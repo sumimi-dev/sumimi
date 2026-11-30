@@ -975,15 +975,15 @@ fn cmd_compact(cli: &Cli, website: Option<&str>, force: bool) -> Result<()> {
     }
 
     // **The files** — the main one, and the site's files.
-    let files = if website.is_none() {
-        sumimi_service::db::instance_files(&path, "duckdb")
-    } else {
-        let id = website.expect("the website is there");
-        let file = sumimi_service::db::site_path(&path, id, "duckdb");
-        if !file.exists() {
-            return Err(anyhow!("the site {id} has no file of its own"));
+    let files = match website {
+        None => sumimi_service::db::instance_files(&path, "duckdb"),
+        Some(id) => {
+            let file = sumimi_service::db::site_path(&path, id, "duckdb");
+            if !file.exists() {
+                return Err(anyhow!("the site {id} has no file of its own"));
+            }
+            vec![file]
         }
-        vec![file]
     };
 
     let mut given_back = 0u64;

@@ -1,43 +1,54 @@
-//! Do the Parquet shards need **field ids** to live in an Iceberg table — and what does it cost?
+//! **Parquet 的字段 id** —— Iceberg 要的那一串数字，用真实的表量。
 //!
 //! Iceberg's data files carry the field ids of the table's columns in the
-//! Parquet footer (`PARQUET:field_id`), and a reader maps the file's columns
-//! to the table's columns by id. A reader that finds no ids has nothing to
-//! map by: the DuckDB Iceberg extension read such a file as *rows with every
-//! column null*, silently.
+//! Parquet footer (`PARQUET:field_id`); a reader maps the file's columns to
+//! the table's columns by id. **A file without them is not "unreadable" — it is
+//! read as empty** (the DuckDB Iceberg extension returns the rows with every
+//! column null, silently).
 //!
-//! So the shards we write have to carry the ids. Three questions:
+//! So the shards we write have to carry them. Three questions, measured on
+//! the **real** table (the product's `website_event`, 51 columns):
 //!
-//! 1. **Does DuckDB write them?** (the default `COPY ... TO`)
-//! 2. **Can DuckDB write them?** (the `FIELD_IDS` copy option)
+//! 1. **Does the default `COPY` write them?** (no)
+//! 2. **Can DuckDB write them?** (yes — the `FIELD_IDS` copy option)
 //! 3. **What does it cost?** (bytes on the disk)
 //!
-//! The columns are the real ones (`website_event`), so the byte count is the
-//! one a real shard pays.
+//! It also writes a small **JSON sidecar** — the columns with their ids and
+//! their Iceberg types — because that is exactly the map the Iceberg table's
+//! schema has to declare, and the two must be the same map.
 //!
 //! ```bash
 //! cargo run --release --example parquet_fieldids -p sumimi-service
 //! ```
 
+use std::collections::HashMap;
+
 use duckdb::Connection;
 
-/// How many rows to write.
-fn rows() -> usize {
-    std::env::args()
-        .nth(1)
-        .and_then(|a| a.parse().ok())
-        .unwrap_or(100_000)
+/// The column list of `website_event` — the real one.
+fn columns() -> &'static [sumimi_service::schema::Column] {
+    sumimi_service::schema::EVENT
 }
 
-/// The columns of `website_event`, in the table's order.
-fn event_columns(conn: &Connection) -> anyhow::Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT name FROM pragma_table_info('website_event')")?;
-    let mut rows = stmt.query([])?;
-    let mut columns = Vec::new();
-    while let Some(row) = rows.next()? {
-        columns.push(row.get::<_, String>(0)?);
+/// **The Iceberg type of a column** — the map the table's schema declares.
+///
+/// * the sixteen-byte ids (the event id, the visit id, the user id) ⇒
+///   **`fixed[16]`** — Iceberg v2 has no `uuid` type (that is v3), and the
+///   bytes are the same either way;
+/// * the visitor's id ⇒ `binary` (its width is not fixed: ours is eight
+///   bytes, a row that came from Umami is sixteen);
+/// * the moments ⇒ `timestamp` (microseconds).
+fn iceberg_type(kind: sumimi_service::schema::Kind) -> &'static str {
+    use sumimi_service::schema::Kind;
+    match kind {
+        Kind::RowId | Kind::EventId | Kind::Uuid => "fixed16",
+        Kind::Text => "string",
+        Kind::Blob => "binary",
+        Kind::Int => "long",
+        Kind::Small => "int",
+        Kind::Real => "double",
+        Kind::Time => "timestamp",
     }
-    Ok(columns)
 }
 
 fn main() -> anyhow::Result<()> {
@@ -45,102 +56,98 @@ fn main() -> anyhow::Result<()> {
     let version: String = conn.query_row("SELECT version()", [], |row| row.get(0))?;
     println!("duckdb version: {version}");
 
-    // **A file to look into** — `cargo run --release --example parquet_fieldids
-    // -p sumimi-service -- <file.parquet>` prints how its bytes are spent.
-    if let Some(path) = std::env::args().nth(1) {
-        if path.ends_with(".parquet") {
-            let size = std::fs::metadata(&path)?.len();
-            println!("file: {path}\n  on disk: {size} bytes");
-            let mut stmt = conn.prepare("DESCRIBE SELECT * FROM parquet_metadata(?1)")?;
-            let columns: Vec<String> = stmt
-                .query_map([&path], |row| row.get::<_, String>(0))?
-                .filter_map(|row| row.ok())
-                .collect();
-            println!("  parquet_metadata columns: {}", columns.join(", "));
-            match conn.query_row(
-                "SELECT sum(total_compressed_size), sum(total_uncompressed_size) \
-                 FROM parquet_metadata(?1)",
-                [&path],
-                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
-            ) {
-                Ok((compressed, uncompressed)) => println!(
-                    "  the data pages (compressed): {compressed} bytes\n  \
-                     the rows, uncompressed: {uncompressed} bytes\n  \
-                     the footer and the page headers: {} bytes",
-                    size as i64 - compressed
-                ),
-                Err(e) => println!("  the sizes could not be read: {e}"),
-            }
-            return Ok(());
-        }
-    }
-
-    // The real schema — for the column names and their count.
+    // The real table — the real columns, the real types (the ids are UUIDs).
     conn.execute_batch(&format!(
         "CREATE TABLE website_event ({});",
         sumimi_service::db::event_columns_ddl()
     ))?;
-    let columns = event_columns(&conn)?;
-    println!("columns: {}", columns.len());
+    conn.execute_batch(
+        "INSERT INTO website_event \
+         (event_id, website_id, visit_id, session_id, session_start, created_at, url_path, referrer_domain) \
+         SELECT uuid(), 'site-1', uuid(), '\\x0011223344556677'::BLOB, \
+                TIMESTAMP '2026-11-30 12:00:00', TIMESTAMP '2026-11-30 12:00:01', \
+                '/p', 'example.com' \
+         FROM range(3);",
+    )?;
+    let rows: i64 = conn.query_row("SELECT count(*) FROM website_event", [], |row| row.get(0))?;
+    println!("the rows: {rows}");
 
-    // The same column names, one simple type each: the footer cost of the
-    // ids is per column, so the widths do not matter for the byte count.
-    let ddl = columns
-        .iter()
-        .map(|c| format!("{c} DOUBLE"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    conn.execute_batch(&format!("CREATE TABLE probe ({ddl});"))?;
-    let values = columns
-        .iter()
-        .map(|_| "i::DOUBLE")
-        .collect::<Vec<_>>()
-        .join(", ");
-    conn.execute_batch(&format!(
-        "INSERT INTO probe SELECT {values} FROM range({}) t(i);",
-        rows()
-    ))?;
-
-    // The ids: one per column, in the table's order. That is the same map the
-    // Iceberg table's schema declares (1..N in the table's column order).
+    // The ids: one per column, in the table's order.
+    let columns = columns();
     let ids = columns
         .iter()
         .enumerate()
-        .map(|(i, c)| format!("\"{c}\": {}", i + 1))
+        .map(|(index, column)| format!("\"{}\": {}", column.name, index + 1))
         .collect::<Vec<_>>()
         .join(", ");
+    println!("the columns: {}", columns.len());
 
-    for (name, options) in [
+    // The two writes: plain, and with the ids.
+    let mut sizes = HashMap::new();
+    for (label, options) in [
         ("plain", String::new()),
         ("with_field_ids", format!(", FIELD_IDS {{{ids}}}")),
     ] {
-        let path = format!("/tmp/parquet_fieldids_{name}.parquet");
+        let path = format!("/tmp/parquet_fieldids_{label}.parquet");
         let _ = std::fs::remove_file(&path);
-        let copy = format!("COPY probe TO '{path}' (FORMAT PARQUET{options})");
-        match conn.execute_batch(&copy) {
-            Ok(()) => {
-                let size = std::fs::metadata(&path)?.len();
-                let mut stmt = conn.prepare(&format!(
-                    "SELECT name, field_id FROM parquet_schema('{path}') WHERE field_id IS NOT NULL"
-                ))?;
-                let mut rows = stmt.query([])?;
-                let mut with_ids = Vec::new();
-                while let Some(row) = rows.next()? {
-                    with_ids.push(format!("{}={}", row.get::<_, String>(0)?, row.get::<_, i64>(1)?));
-                }
-                println!(
-                    "{name:16} {size:>12} bytes | columns with a field id: {} | {}",
-                    with_ids.len(),
-                    if with_ids.is_empty() {
-                        "none".to_string()
-                    } else {
-                        format!("{} ... {}", with_ids[0], with_ids[with_ids.len() - 1])
-                    }
-                );
-            }
-            Err(e) => println!("{name:16} FAILED: {e}"),
+        conn.execute_batch(&format!(
+            "COPY (SELECT * FROM website_event) TO '{path}' (FORMAT PARQUET, COMPRESSION ZSTD{options})"
+        ))?;
+        let size = std::fs::metadata(&path)?.len();
+
+        // How many columns carry an id?
+        let mut stmt = conn.prepare(&format!(
+            "SELECT count(*) FROM parquet_schema('{path}') WHERE field_id IS NOT NULL"
+        ))?;
+        let with_ids: i64 = stmt.query_row([], |row| row.get(0))?;
+
+        // And the ids themselves, for the first few.
+        let mut stmt = conn.prepare(&format!(
+            "SELECT name, field_id FROM parquet_schema('{path}') \
+             WHERE field_id IS NOT NULL ORDER BY field_id LIMIT 3"
+        ))?;
+        let rows = stmt.query_map([], |row| {
+            Ok(format!(
+                "{}={}",
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?
+            ))
+        })?;
+        let mut sample = Vec::new();
+        for row in rows {
+            sample.push(row?);
         }
+
+        println!(
+            "{label:16} {size:>12} bytes | the columns with an id: {with_ids}/{} | {}",
+            columns.len(),
+            sample.join(", ")
+        );
+        sizes.insert(label.to_string(), size);
     }
+
+    // The sidecar: the columns with their ids and their Iceberg types — the
+    // map the Iceberg table's schema has to declare, and the same map the
+    // `FIELD_IDS` option wrote.
+    let schema = columns
+        .iter()
+        .enumerate()
+        .map(|(index, column)| {
+            format!(
+                "{{\"name\": \"{}\", \"id\": {}, \"type\": \"{}\", \"optional\": {}}}",
+                column.name,
+                index + 1,
+                iceberg_type(column.kind),
+                column.nullable
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sidecar = format!(
+        "{{\"file\": \"/tmp/parquet_fieldids_with_field_ids.parquet\", \"rows\": {rows}, \"columns\": [{schema}]}}"
+    );
+    std::fs::write("/tmp/parquet_fieldids_schema.json", &sidecar)?;
+    println!("the schema sidecar: /tmp/parquet_fieldids_schema.json");
 
     Ok(())
 }

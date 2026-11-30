@@ -7,22 +7,24 @@
 //! ## The layout
 //!
 //! ```text
-//! data.duckdb.cold/<site>/week=2026-06-01/website_event.sumimi.1780272000.1780358400.parquet
+//! data.duckdb.cold/<site>/part=2026-06-01/website_event.sumimi.1780272000.1780358400.parquet
 //! ```
 //!
-//! - **The directory is the week** — the week the shard belongs to. It is
-//!   the hive partition, so DuckDB skips the weeks a query does not need, and
-//!   it is the unit the merge replaces (a week of day-shards becomes one
-//!   shard).
+//! - **The directory is the part** — the part the shard belongs to. A part
+//!   is **seven days** (the natural week, for now), and **the key does not
+//!   say so**: it is `part=<the part's first day>`, so the unit can change
+//!   without renaming a directory. It is the hive partition, so DuckDB skips
+//!   the parts a query does not need, and it is the unit the merge replaces
+//!   (a part of day-shards becomes one shard).
 //! - **The file carries the range** — `<table>.sumimi.<epoch-start>.<epoch-end>.parquet`
 //!   — the half-open interval `[start, end)` the shard holds. The names of
-//!   the shards in a week are how the merge finds them: it groups them by
+//!   the shards in a part are how the merge finds them: it groups them by
 //!   the range they carry, not by their file name.
 //!
 //! ## The rules
 //!
 //! 1. **A shard is written once.** It is never rewritten. (The merge replaces
-//!    a week's shards with one; that is the only thing that removes them.)
+//!    a part's shards with one; that is the only thing that removes them.)
 //! 2. **The rows are written in time order** — so the statistics of the row
 //!    groups are worth something (a query skips the groups that cannot
 //!    match).
@@ -44,7 +46,7 @@ use duckdb::Connection;
 /// The tables that are sharded — every table with a moment of its own.
 ///
 /// The property table (`event_data`) is sharded by **the moment of the event
-/// the property belongs to**, so its shards land in the same week as the
+/// the property belongs to**, so its shards land in the same part as the
 /// events they describe.
 pub const TABLES: &[&str] = &["website_event", "event_data", "revenue"];
 
@@ -57,7 +59,7 @@ const MARKER: &str = ".cold";
 
 /// The directory the shards wait in before they are published.
 ///
-/// **The reports' glob is one level deep** (`week=*/<table>.sumimi.*.parquet`)
+/// **The reports' glob is one level deep** (`part=*/<table>.sumimi.*.parquet`)
 /// ⇒ ⇒ a shard that waits here is invisible to them ⇒ ⇒ a day is either hot
 /// or cold, never both.
 const PENDING: &str = ".pending";
@@ -107,17 +109,22 @@ impl Cold {
         self.root.join(site)
     }
 
-    /// The directory the shards of a week wait in.
+    /// The directory the shards of a part wait in.
     ///
     /// **It is hidden and one level down** ⇒ ⇒ the glob the reports read
     /// does not see the shards that are still waiting.
-    pub fn pending_dir(&self, site: &str, week: NaiveDate) -> PathBuf {
-        self.week_dir(site, week).join(PENDING)
+    pub fn pending_dir(&self, site: &str, part: NaiveDate) -> PathBuf {
+        self.part_dir(site, part).join(PENDING)
     }
 
-    /// The directory of one week of one site.
-    pub fn week_dir(&self, site: &str, week: NaiveDate) -> PathBuf {
-        self.site_dir(site).join(format!("week={week}"))
+    /// The directory of one part of one site.
+    ///
+    /// **The key does not say how long a part is** — it is
+    /// `part=<the part's first day>`, and the length is the layout's
+    /// constant (seven days for now). So the unit can change without
+    /// renaming a directory.
+    pub fn part_dir(&self, site: &str, part: NaiveDate) -> PathBuf {
+        self.site_dir(site).join(format!("part={part}"))
     }
 
     /// The name of a shard: the table, the range it holds, the format.
@@ -148,12 +155,12 @@ impl Cold {
             .with_context(|| format!("reading {}", directory.display()))?
         {
             let entry = entry?;
-            let week = entry.path();
-            if !week.is_dir() {
+            let part = entry.path();
+            if !part.is_dir() {
                 continue;
             }
-            for shard in std::fs::read_dir(&week)
-                .with_context(|| format!("reading {}", week.display()))?
+            for shard in std::fs::read_dir(&part)
+                .with_context(|| format!("reading {}", part.display()))?
             {
                 let shard = shard?;
                 let path = shard.path();
@@ -163,7 +170,7 @@ impl Cold {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
                 keys.push(format!(
                     "{}/{name}",
-                    week.file_name().unwrap_or_default().to_string_lossy()
+                    part.file_name().unwrap_or_default().to_string_lossy()
                 ));
             }
         }
@@ -176,7 +183,7 @@ impl Cold {
     /// `None` when the site has no shard — the reports then read the hot
     /// table alone, which is what they did before the cold tier existed.
     ///
-    /// The `week` column is the hive partition DuckDB finds in the
+    /// The `part` column is the hive partition DuckDB finds in the
     /// directory names; it is dropped here, so the shard's columns are the
     /// table's columns, in the table's order.
     pub fn read_expr(&self, site: &str, table: &str) -> Option<String> {
@@ -190,12 +197,12 @@ impl Cold {
         // even line up.
         let glob = self
             .site_dir(site)
-            .join("week=*")
+            .join("part=*")
             .join(format!("{table}.sumimi.*.parquet"))
             .to_string_lossy()
             .replace('\'', "''");
         Some(format!(
-            "SELECT * EXCLUDE (week) FROM read_parquet('{glob}')"
+            "SELECT * EXCLUDE (part) FROM read_parquet('{glob}')"
         ))
     }
 }
@@ -208,9 +215,9 @@ impl Cold {
 ///
 /// The remote costs a request per shard (the head of the file, and its last
 /// sixteen kilobytes — the footer is there) ⇒ ⇒ the fewer shards there are,
-/// the cheaper every query is ⇒ ⇒ **folding the days into weeks is what
+/// the cheaper every query is ⇒ ⇒ **folding the days into parts is what
 /// makes a remote tier bearable** (measured on R2: sixty day shards cost
-/// 122 requests per query, nine week shards twenty).
+/// 122 requests per query, nine part shards twenty).
 #[derive(Debug, Clone)]
 pub struct Remote {
     /// The bucket the shards live in.
@@ -312,7 +319,7 @@ impl Remote {
                 return String::new();
             }
             return format!(
-                "SELECT * EXCLUDE (week) FROM read_parquet([{}])",
+                "SELECT * EXCLUDE (part) FROM read_parquet([{}])",
                 files.join(", ")
             );
         }
@@ -330,11 +337,11 @@ impl Remote {
             key.push('/');
         }
         key.push_str(site);
-        key.push_str("/week=*/");
+        key.push_str("/part=*/");
         key.push_str(table);
         key.push_str(".sumimi.*.parquet");
         format!(
-            "SELECT * EXCLUDE (week) FROM read_parquet('{}')",
+            "SELECT * EXCLUDE (part) FROM read_parquet('{}')",
             key.replace('\'', "''")
         )
     }
@@ -364,19 +371,19 @@ impl Remote {
 
 /// The table a shard's key belongs to.
 ///
-/// The key is `week=…/<table>.sumimi.<start>.<end>.parquet` ⇒ ⇒ the table is
+/// The key is `part=…/<table>.sumimi.<start>.<end>.parquet` ⇒ ⇒ the table is
 /// what is between the last slash and the first dot.
 fn key_of_table(key: &str) -> &str {
     let name = key.rsplit('/').next().unwrap_or(key);
     name.split('.').next().unwrap_or(name)
 }
 
-/// The Monday of the week a day belongs to.
+/// The first day of the part a day belongs to.
 ///
-/// The week is the unit the merge works in and the unit the hive partition
-/// names, so it has to be a fixed calendar grid: the natural week, Monday to
-/// Sunday.
-pub fn week_of(day: NaiveDate) -> NaiveDate {
+/// The part is the unit the merge works in and the unit the hive partition
+/// names, so it has to be a fixed calendar grid: **seven days**, Monday to
+/// Sunday (the natural week, for now).
+pub fn part_start(day: NaiveDate) -> NaiveDate {
     day - Duration::days(day.weekday().num_days_from_monday() as i64)
 }
 
@@ -440,7 +447,7 @@ pub fn seal_day(
 ) -> Result<Sealed> {
     let start = day.and_hms_opt(0, 0, 0).unwrap();
     let end = start + Duration::days(1);
-    let directory = cold.week_dir(site, week_of(day));
+    let directory = cold.part_dir(site, part_start(day));
     let mut sealed = Sealed::default();
 
     // **The ranges of this instance's ids** — the rows of another instance
@@ -519,7 +526,7 @@ pub fn seal_day(
         // two do not count it twice.
         let file = directory.join(Cold::shard_name(table, start, end));
         let waiting = cold
-            .pending_dir(site, week_of(day))
+            .pending_dir(site, part_start(day))
             .join(Cold::shard_name(table, start, end));
         std::fs::create_dir_all(waiting.parent().unwrap())
             .with_context(|| format!("creating {}", waiting.parent().unwrap().display()))?;
@@ -623,10 +630,10 @@ pub fn verify(conn: &Connection, file: &Path, expected: i64) -> Result<()> {
     Ok(())
 }
 
-/// Merge one week of one site into a single shard per table.
+/// Merge one part of one site into a single shard per table.
 ///
 /// The day's shards are read, written as one shard that carries the whole
-/// week, and only then removed. The rows are written in time order, so the
+/// part, and only then removed. The rows are written in time order, so the
 /// statistics of the row groups are worth something.
 ///
 /// The row groups are left at DuckDB's default (122,880 rows) — **the size of
@@ -637,7 +644,7 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
         return Ok(Vec::new());
     }
 
-    // **The shards of that week, by the table they hold.**
+    // **The shards of that part, by the table they hold.**
     let mut by_table: std::collections::BTreeMap<String, Vec<PathBuf>> =
         std::collections::BTreeMap::new();
     let entries = std::fs::read_dir(directory)
@@ -660,18 +667,18 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
             .push(path);
     }
 
-    // **The range the merged shard carries** — the week the directory is.
-    let week = directory
+    // **The range the merged shard carries** — the part the directory is.
+    let part = directory
         .file_name()
         .and_then(|n| n.to_str())
-        .and_then(|n| n.strip_prefix("week="))
+        .and_then(|n| n.strip_prefix("part="))
         .and_then(|n| NaiveDate::parse_from_str(n, "%Y-%m-%d").ok())
         .unwrap_or_else(|| {
-            // The directory is not named after a week ⇒ ⇒ the range is read
+            // The directory is not named after a part ⇒ ⇒ the range is read
             // off the shards themselves.
             NaiveDate::from_ymd_opt(1970, 1, 1).unwrap()
         });
-    let start = week.and_hms_opt(0, 0, 0).unwrap();
+    let start = part.and_hms_opt(0, 0, 0).unwrap();
     let end = start + Duration::days(7);
     let mut written = Vec::new();
     for (table, mut files) in by_table {
@@ -694,7 +701,7 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
              TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD)",
             temporary.to_string_lossy().replace('\'', "''")
         ))
-        .with_context(|| format!("merging the shards of {table} for the week of {week}"))?;
+        .with_context(|| format!("merging the shards of {table} for the part of {part}"))?;
         std::fs::rename(&temporary, &file)
             .with_context(|| format!("moving the merged shard of {table} into place"))?;
         for old in files {
@@ -743,7 +750,7 @@ pub fn seal_due(
         while day <= last {
             let start = day.and_hms_opt(0, 0, 0).unwrap();
             let end = start + Duration::days(1);
-            let week = week_of(day);
+            let part = part_start(day);
 
             // **The three states of a day** — published, waiting, or not
             // written yet.
@@ -751,13 +758,13 @@ pub fn seal_due(
             let mut missing = false;
             for table in TABLES {
                 let published = cold
-                    .week_dir(&id, week)
+                    .part_dir(&id, part)
                     .join(Cold::shard_name(table, start, end));
                 if published.exists() {
                     continue;
                 }
                 let waiting_file = cold
-                    .pending_dir(&id, week)
+                    .pending_dir(&id, part)
                     .join(Cold::shard_name(table, start, end));
                 if waiting_file.exists() {
                     // **Interrupted** — the shard was written but the upload
@@ -853,14 +860,14 @@ fn delete_hot(
     Ok(())
 }
 
-/// Merge the weeks that are complete into one shard each.
+/// Merge the parts that are complete into one shard each.
 ///
-/// A week is **complete** when every one of its days has been sealed — that
-/// is, when its last day is older than the grace period ⇒ ⇒ **a week is
+/// A part is **complete** when every one of its days has been sealed — that
+/// is, when its last day is older than the grace period ⇒ ⇒ **a part is
 /// never merged while a day of it is still hot**, because then the day's
-/// shard and the week's shard would both hold those rows.
+/// shard and the part's shard would both hold those rows.
 ///
-/// The merge is idempotent: a week that is already one shard is left alone.
+/// The merge is idempotent: a part that is already one shard is left alone.
 pub fn merge_due(
     conn: &Connection,
     cold: &Cold,
@@ -874,34 +881,34 @@ pub fn merge_due(
         if !directory.is_dir() {
             continue;
         }
-        let mut weeks: Vec<NaiveDate> = Vec::new();
+        let mut parts: Vec<NaiveDate> = Vec::new();
         for entry in std::fs::read_dir(&directory)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().to_string();
-            if let Some(rest) = name.strip_prefix("week=") {
+            if let Some(rest) = name.strip_prefix("part=") {
                 if let Ok(date) = NaiveDate::parse_from_str(rest, "%Y-%m-%d") {
-                    weeks.push(date);
+                    parts.push(date);
                 }
             }
         }
-        weeks.sort();
-        for week in weeks {
-            // **The last day of the week** — the week is only complete when
+        parts.sort();
+        for part in parts {
+            // **The last day of the part** — the part is only complete when
             // that day is sealed too.
-            if week + Duration::days(6) > last {
+            if part + Duration::days(6) > last {
                 continue;
             }
             // **A day that is still waiting must not be folded** — its shard
-            // is not visible yet, and the week's shard would hold its rows
+            // is not visible yet, and the part's shard would hold its rows
             // while the day's own shard would be published later ⇒ ⇒ the
-            // week would be counted twice.
-            if cold.pending_dir(&id, week).is_dir() && std::fs::read_dir(cold.pending_dir(&id, week))?
+            // part would be counted twice.
+            if cold.pending_dir(&id, part).is_dir() && std::fs::read_dir(cold.pending_dir(&id, part))?
                 .filter_map(|entry| entry.ok())
                 .any(|entry| entry.path().extension().and_then(|e| e.to_str()) == Some("parquet"))
             {
                 continue;
             }
-            merged.extend(merge_directory(conn, &cold.week_dir(&id, week))?);
+            merged.extend(merge_directory(conn, &cold.part_dir(&id, part))?);
         }
     }
     Ok(merged)
