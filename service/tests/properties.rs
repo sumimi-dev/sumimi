@@ -18,8 +18,16 @@ use sumimi_service::storage::{ReportQuery, Storage, TimeRange};
 use sumimi_service::testing::HitBuilder;
 
 /// A temporary database path.
+///
+/// **Every call gets a directory of its own** — the tests run in parallel, and
+/// two of them want a DuckDB database at the same time.
 fn temp_path(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sumimi-properties-{name}"));
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let unique = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "sumimi-properties-{name}-{}-{unique}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir.join("sumimi.duckdb")

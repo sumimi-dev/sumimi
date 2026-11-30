@@ -65,7 +65,9 @@ fn main() -> anyhow::Result<()> {
     let mut stmt = conn.prepare("SELECT id, props_num, props_str FROM t ORDER BY id")?;
     let rows = stmt.query_map([], |row| {
         // A typed getter on a map column: does the crate have one?
-        let typed = row.get::<_, String>(1).map(|v| v).unwrap_or_else(|e| format!("(no typed getter: {e})"));
+        let typed = row
+            .get::<_, String>(1)
+            .unwrap_or_else(|e| format!("(no typed getter: {e})"));
         let as_value = row.get::<_, Value>(1).map(|v| format!("{v:?}")).unwrap_or_else(|e| format!("(no value: {e})"));
         Ok(format!("{} | {typed} | {as_value}", row.get::<_, i64>(0)?))
     })?;
