@@ -1,0 +1,109 @@
+warning: unused workspace dependency `axum`
+  --> Cargo.toml:20:1
+   |
+20 | axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+   | ^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `axum`
+warning: unused workspace dependency `duckdb`
+  --> Cargo.toml:40:1
+   |
+40 | duckdb = { version = "1", default-features = false, features = ["chrono"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `duckdb`
+warning: unused workspace dependency `thiserror`
+  --> Cargo.toml:25:1
+   |
+25 | thiserror = "2"
+   | ^^^^^^^^^
+   |
+help: consider removing the workspace dependency `thiserror`
+warning: unused workspace dependency `tower-http`
+  --> Cargo.toml:27:1
+   |
+27 | tower-http = { version = "0.6", features = ["fs", "cors", "trace", "compression-gzip"] }
+   | ^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `tower-http`
+warning: workspace (manifest) generated 4 warnings
+warning: unused variable: `sessions`
+   --> pro/src/testing/umami.rs:893:9
+    |
+893 |     let sessions = write_sessions(&transaction, hits).await?;
+    |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sessions`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sumimi-pro` (lib) generated 1 warning (run `cargo fix --lib -p sumimi-pro` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 0.40s
+     Running `target/release/examples/duck_parquet 1000000`
+DuckDB 原生 · 2767665 行 · 盘上 117.7 MB · 真的用了 93.3 MB
+
+field ids: 51 列
+the parquet           the bytes      B/row          对原生
+--------------------------------------------------------
+zstd                  48.5 MB      17.51        41.2%
+zstd · level 9        47.6 MB      17.19        40.4%
+snappy                86.3 MB      31.19        73.3%
+gzip                  57.0 MB      20.58        48.4%
+uncompressed         206.5 MB      74.61       175.4%
+zstd + field ids      48.5 MB      17.51        41.2%
+
+field ids 多占 306 字节（0.0006% 的 parquet）—— 每个文件每列 2 字节
+
+每列一个文件：parquet（zstd）对 DuckDB 原生
+the column                parquet         duckdb        对原生
+------------------------------------------------------------
+browser                 0.6 MB      2.4 MB      27.5%
+browser_version         0.9 MB      2.4 MB      37.4%
+channel                 0.8 MB      2.4 MB      33.5%
+city                    1.1 MB      2.6 MB      40.3%
+cls                     0.0 MB      0.8 MB       0.3%
+country                 1.0 MB      2.4 MB      40.3%
+created_at              7.1 MB     11.0 MB      64.5%
+device                  0.5 MB      1.8 MB      25.7%
+event_id                2.8 MB      5.2 MB      53.8%
+event_name              0.3 MB      2.4 MB      13.6%
+event_type              0.2 MB      1.8 MB      12.2%
+fbclid                  0.0 MB      1.6 MB       0.2%
+fcp                     0.0 MB      0.8 MB       0.3%
+gclid                   0.0 MB      1.6 MB       0.2%
+hostname                0.0 MB      1.6 MB       0.4%
+inp                     0.0 MB      0.8 MB       0.3%
+ip                      0.0 MB      1.6 MB       0.3%
+ip_prefix               0.0 MB      1.6 MB       0.3%
+language                0.0 MB      1.6 MB       0.2%
+latitude                0.0 MB      0.8 MB       0.4%
+lcp                     0.0 MB      0.8 MB       0.3%
+li_fat_id               0.0 MB      1.6 MB       0.2%
+longitude               0.0 MB      0.8 MB       0.4%
+msclkid                 0.0 MB      1.6 MB       0.2%
+os                      0.9 MB      2.4 MB      37.3%
+os_version              1.0 MB      2.4 MB      42.9%
+page_title              0.0 MB      1.6 MB       0.2%
+referrer_domain         0.8 MB      2.1 MB      36.8%
+referrer_name           0.7 MB      2.1 MB      35.4%
+referrer_path           4.9 MB     13.1 MB      37.5%
+referrer_query          0.0 MB      1.6 MB       0.2%
+region                  1.1 MB      2.6 MB      40.3%
+screen                  0.0 MB      1.6 MB       0.2%
+session_id             10.4 MB     13.6 MB      76.1%
+session_start           6.8 MB     13.1 MB      52.0%
+tag                     0.3 MB      2.4 MB      13.6%
+ttclid                  0.0 MB      1.6 MB       0.2%
+ttfb                    0.0 MB      0.8 MB       0.3%
+twclid                  0.0 MB      1.6 MB       0.2%
+url_path                0.8 MB      2.6 MB      31.3%
+url_query               0.0 MB      1.6 MB       0.2%
+user_agent              0.0 MB      1.6 MB       0.3%
+user_id                 0.0 MB      0.8 MB       0.4%
+utm_campaign            0.2 MB      1.6 MB      13.8%
+utm_content             0.2 MB      1.6 MB      13.7%
+utm_medium              0.2 MB      1.6 MB      13.7%
+utm_source              0.3 MB      2.1 MB      13.5%
+utm_term                0.2 MB      1.6 MB      13.7%
+ver                     0.0 MB      1.6 MB       0.2%
+visit_id                4.3 MB      8.4 MB      51.0%
+website_id              0.0 MB      1.6 MB       0.6%

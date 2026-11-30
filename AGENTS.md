@@ -12,6 +12,10 @@ Sumimi is a **self-hosted, single-binary web analytics service**: Rust + Axum + 
 backend, **DuckDB 2.0.0** as the embedded analytics store, and an **Umami v2–compatible HTTP
 API** so existing Umami dashboards / trackers keep working.
 
+**Every DuckDB number in this repo comes from DuckDB 2.0.0 — the version the product
+ships. Never measure with an older DuckDB (the Python module on a developer machine is
+1.5.6); see §5.10.**
+
 The deployment target is a **cheap VPS**, not a cloud platform. There are two tiers,
 and **every test runs against both of them**:
 
@@ -1230,6 +1234,21 @@ renewal cron job, no reverse proxy whose only job is TLS.
    13-millionth row), while the same rows without one need 128 MB.
    *Check this before adding a write path:*
    `cargo run --release --example idx_memory -p sumimi-service -- <rows> <pk|nopk> <path> <limit>`.
+10. **Measure the engine the product ships. Never an older one.**
+    The product runs **DuckDB 2.0.0** (crate `duckdb 1.20000.1` — the crate version
+    encodes `2.0.0`). Every number about DuckDB's behaviour — the compression, the
+    parquet writer, the hive partition detection, the planner, the copy options —
+    **must** come from that engine.
+    * The `duckdb` **Python module on a developer machine is 1.5.6. That is an old
+      version: never measure with it.** It differs from 2.0 in behaviour, not only in
+      the version number (the parquet `FIELD_IDS` copy option is one of the things
+      that moved between them).
+    * Write the measurement as a **Rust example against the product's own crate** and
+      run it: `cargo run --release --example <name> -p sumimi-service`. The probes
+      live in `service/examples/` (`parquet_cost`, `parquet_fieldids`,
+      `identity_scale`, `column_cost`, …).
+    * **A number measured on the wrong engine is not a number — redo it.** Any
+      conclusion that rests on it is void until it is re-measured on 2.0.
 
 ---
 

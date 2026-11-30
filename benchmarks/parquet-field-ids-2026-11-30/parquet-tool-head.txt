@@ -1,0 +1,21 @@
+    Finished `release` profile [optimized] target(s) in 0.40s
+     Running `target/release/examples/duck_parquet 1000000`
+DuckDB 原生 · 2767665 行 · 盘上 117.7 MB · 真的用了 93.3 MB
+
+field ids: 51 列
+the parquet           the bytes      B/row          对原生
+--------------------------------------------------------
+zstd                  48.5 MB      17.51        41.2%
+zstd · level 9        47.6 MB      17.19        40.4%
+snappy                86.3 MB      31.19        73.3%
+gzip                  57.0 MB      20.58        48.4%
+uncompressed         206.5 MB      74.61       175.4%
+zstd + field ids      48.5 MB      17.51        41.2%
+
+field ids 多占 306 字节（0.0006% 的 parquet）—— 每个文件每列 2 字节
+
+每列一个文件：parquet（zstd）对 DuckDB 原生
+the column                parquet         duckdb        对原生
+------------------------------------------------------------
+browser                 0.6 MB      2.4 MB      27.5%
+browser_version         0.9 MB      2.4 MB      37.4%

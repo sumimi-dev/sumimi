@@ -1,0 +1,21 @@
+1000000 visits, the production-like dataset, four systems
+
+the privacy档: aligned
+我们：盘上 119.8 MB · 真的用了 93.6 MB（空块 26.3 MB）
+我们（parquet · zstd）：49.0 MB · 带 field id：49.0 MB（51 列，多 306 字节）
+system                             size   the data   per view         bulk small batches    summary      pages
+----------------------------------------------------------------------------------------------------------------
+Sumimi (DuckDB)                  119.8 M      93.6 M        49 B      14789 ms      85300 ms       55 ms        8 ms
+Plausible CE (ClickHouse)         97.4 M      97.4 M        40 B      26208 ms     920412 ms       15 ms       14 ms
+Sumimi (ClickHouse)               48.1 M      48.1 M        20 B      45811 ms    1816691 ms       14 ms       13 ms
+
+the dataset: 2767665 rows · 999890 visits · 2439233 page views
+system                          top pages     the same  time series   page views     visitors       visits     bounce %     duration
+------------------------------------------------------------------------------------------------------------------------
+Sumimi (DuckDB)                       8 ms          8 ms         22 ms       846147       284908       347013 23.49767876131442        71 s
+Plausible CE (ClickHouse)            14 ms          6 ms          6 ms       846147       285836       347013           23       153 s
+Sumimi (ClickHouse)                  13 ms         13 ms          9 ms       846147       284908       347013 23.49767876131442        71 s
+
+the numbers are not the same measure: DuckDB is a file on disk,
+PostgreSQL is pg_total_relation_size — it counts the indexes and
+the rows that have not been vacuumed yet — and ClickHouse is the

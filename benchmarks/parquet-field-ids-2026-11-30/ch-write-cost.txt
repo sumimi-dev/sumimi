@@ -1,0 +1,75 @@
+warning: unused workspace dependency `axum`
+  --> Cargo.toml:20:1
+   |
+20 | axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+   | ^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `axum`
+warning: unused workspace dependency `duckdb`
+  --> Cargo.toml:40:1
+   |
+40 | duckdb = { version = "1", default-features = false, features = ["chrono"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `duckdb`
+warning: unused workspace dependency `thiserror`
+  --> Cargo.toml:25:1
+   |
+25 | thiserror = "2"
+   | ^^^^^^^^^
+   |
+help: consider removing the workspace dependency `thiserror`
+warning: unused workspace dependency `tower-http`
+  --> Cargo.toml:27:1
+   |
+27 | tower-http = { version = "0.6", features = ["fs", "cors", "trace", "compression-gzip"] }
+   | ^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `tower-http`
+warning: workspace (manifest) generated 4 warnings
+warning: unused variable: `sessions`
+   --> pro/src/testing/umami.rs:893:9
+    |
+893 |     let sessions = write_sessions(&transaction, hits).await?;
+    |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sessions`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sumimi-pro` (lib) generated 1 warning (run `cargo fix --lib -p sumimi-pro` to apply 1 suggestion)
+warning: method `rss` is never used
+   --> pro/examples/ch_write_cost.rs:109:8
+    |
+ 72 | impl Server {
+    | ----------- method in this implementation
+...
+109 |     fn rss(&self) -> u64 {
+    |        ^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `client_rss` is never read
+   --> pro/examples/ch_write_cost.rs:135:5
+    |
+119 | struct Cost {
+    |        ---- field in this struct
+...
+135 |     client_rss: u64,
+    |     ^^^^^^^^^^
+
+warning: `sumimi-pro` (example "ch_write_cost") generated 2 warnings
+    Finished `release` profile [optimized] target(s) in 0.13s
+     Running `target/release/examples/ch_write_cost 1000000`
+1000000 visits — what the write costs
+
+the privacy档: aligned
+the rows: 2767665
+ours · composite key: done
+ours · short key: done
+plausible: done
+
+the variant                the rows     bulk s      small s   server cpu  server MB   client s
+------------------------------------------------------------------------------------------------
+ours · composite key        3424529       45.6       1804.7       1440.4       1295       19.2
+ours · short key            3424529       46.0       1878.4       1761.9       1508       19.4
+plausible                   3767555       26.8        936.3        638.8       1885       19.5

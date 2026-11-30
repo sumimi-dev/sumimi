@@ -1,0 +1,83 @@
+warning: unused workspace dependency `axum`
+  --> Cargo.toml:20:1
+   |
+20 | axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+   | ^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `axum`
+warning: unused workspace dependency `duckdb`
+  --> Cargo.toml:40:1
+   |
+40 | duckdb = { version = "1", default-features = false, features = ["chrono"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `duckdb`
+warning: unused workspace dependency `thiserror`
+  --> Cargo.toml:25:1
+   |
+25 | thiserror = "2"
+   | ^^^^^^^^^
+   |
+help: consider removing the workspace dependency `thiserror`
+warning: unused workspace dependency `tower-http`
+  --> Cargo.toml:27:1
+   |
+27 | tower-http = { version = "0.6", features = ["fs", "cors", "trace", "compression-gzip"] }
+   | ^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `tower-http`
+warning: workspace (manifest) generated 4 warnings
+warning: unused variable: `sessions`
+   --> pro/src/testing/umami.rs:893:9
+    |
+893 |     let sessions = write_sessions(&transaction, hits).await?;
+    |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sessions`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sumimi-pro` (lib) generated 1 warning (run `cargo fix --lib -p sumimi-pro` to apply 1 suggestion)
+warning: unused import: `peak_rss`
+  --> pro/examples/ch_write_cost.rs:50:25
+   |
+50 | use proc::{cpu_seconds, peak_rss};
+   |                         ^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Plain` is never constructed
+   --> pro/examples/ch_write_cost.rs:119:5
+    |
+112 | enum Codecs {
+    |      ------ variant in this enum
+...
+119 |     Plain,
+    |     ^^^^^
+    |
+    = note: `Codecs` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sumimi-pro` (example "ch_write_cost") generated 2 warnings (run `cargo fix --example "ch_write_cost" -p sumimi-pro` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 0.13s
+     Running `target/release/examples/ch_write_cost 100000`
+100000 visits — what the write costs
+
+the privacy档: aligned
+the rows: 276613
+ours: done
+ours · LZ4 codecs: done
+ours · property key without data_key: done
+ours · batches of 1000: done
+ours · events only: done
+ours · LZ4 · events only: done
+plausible: done
+
+the variant                              the rows   bulk s   small s  server cpu server MB client s   parts  merges   size MB
+--------------------------------------------------------------------------------------------------------------------
+ours                                       342275      4.6     184.2       146.6      1310      1.8     117       0     589.1
+ours · LZ4 codecs                          342275      4.7     172.5        68.6      1127      1.8     116       0     596.3
+ours · property key without data_key       342275      4.6     168.5        48.7      1156      1.7     117       0     589.1
+ours · batches of 1000                     342275     34.8      22.5       202.1      1121      1.4     115       0     589.1
+ours · events only                         276613      2.9      83.2        20.7      1125      1.2     109       0     588.6
+ours · LZ4 · events only                   276613      2.8      82.9        13.9      1063      1.2     106       0     594.9
+plausible                                  376518      2.7      90.0        23.0      1129      2.1     106       0     594.9
