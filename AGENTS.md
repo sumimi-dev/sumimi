@@ -1331,6 +1331,37 @@ cargo run -p sumimi-cli -- --db ./dev.duckdb summary <website-id>
 The first build compiles DuckDB from source — that is the slow part (set
 `CARGO_HTTP_TIMEOUT=600` on a slow link).
 
+### Releasing: build it here, upload it there
+
+**The release does not wait on CI.** The workflow (`.github/workflows/release.yml`)
+builds the six artefacts and creates the release — it works, and it is the
+fallback — but **it is not the only way, and it is not the fast one**: six
+runners, each compiling DuckDB from source, is half an hour of wall clock.
+
+**The fast way is local**: cross-compile with `cargo zigbuild` (zig is the
+cross-compiler — it also builds DuckDB's C++ for the target) and upload the
+archives with `gh release upload`.
+
+```bash
+cargo zigbuild --release --target x86_64-unknown-linux-gnu -p sumimi --bin sumimi
+cargo zigbuild --release --target aarch64-unknown-linux-gnu -p sumimi --bin sumimi
+cargo zigbuild --release --target x86_64-apple-darwin -p sumimi --bin sumimi
+```
+
+**Each target gets its own `CARGO_TARGET_DIR`** — DuckDB's build is the slow
+part, so the targets build side by side instead of in a queue.
+
+**What cross-compiling cannot do here: Windows.** The `windows-msvc` target
+needs Microsoft's libraries, and the `windows-gnu` one would need its runtime
+beside the executable — so the two Windows artefacts still come from CI (or
+from a Windows machine).
+
+**The private edition has its own branch per release**, and it tracks this
+one by version: `sumimi-dev/sumimi` tag `v0.6.0` ↔ `sumimi-dev/sumimi-pro`
+branch `release/v0.6.0` and tag `v0.6.0` — **the same version number on both
+sides, and the same product code underneath** (the private edition is this
+tree plus the backends).
+
 Local smoke test:
 
 ```bash
