@@ -354,7 +354,8 @@ fn the_event_row_has_a_value_for_every_column() {
     let kind = hit.kind.as_str();
     let id = sumimi_service::event_id::compose(7, 1);
     let session = sumimi_service::ua::visitor_bytes(&hit.visitor_id);
-    let row = sumimi_service::db::event_row(&id, &hit, &kind, &session);
+    let empty = sumimi_service::db::MapValues::empty();
+    let row = sumimi_service::db::event_row(&id, &hit, &kind, &session, &empty);
 
     assert_eq!(row.len(), sumimi_service::db::event_columns().len());
 }

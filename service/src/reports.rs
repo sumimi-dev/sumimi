@@ -6,8 +6,6 @@
 //!
 //! The SQLite and PostgreSQL backends live in the private `sumimi-pro` repository.
 
-use std::collections::HashMap;
-
 use anyhow::Result;
 use chrono::NaiveDateTime;
 use duckdb::types::Value;
@@ -153,14 +151,6 @@ impl Dialect for Duck {
         self.with_cold_rows(&hot, website_id, "revenue")
     }
 
-    /// The property table, in the site's own file.
-    fn event_data_table(&self, website_id: &str) -> String {
-        let hot = match self.catalog(website_id) {
-            Some(catalog) => format!("{catalog}.event_data"),
-            None => "event_data".to_string(),
-        };
-        self.with_cold_rows(&hot, website_id, "event_data")
-    }
 }
 
 /// A row of DuckDB, read by the name of its column.
@@ -189,6 +179,60 @@ impl crate::row::Row for DuckRow<'_> {
     fn time(&self, name: &str) -> Result<Option<NaiveDateTime>> {
         Ok(self.0.get::<_, Option<NaiveDateTime>>(name)?)
     }
+    fn bool(&self, name: &str) -> Result<Option<bool>> {
+        Ok(self.0.get::<_, Option<bool>>(name)?)
+    }
+    /// **DuckDB has no typed getter for a map** — the column comes back as a
+    /// `Value`, and the entries are taken out of it here.
+    fn map_text(&self, name: &str) -> Result<Option<Vec<(String, String)>>> {
+        Ok(map_entries(self.0.get::<_, Option<Value>>(name)?, |value| {
+            match value {
+                Value::Text(text) => Some(text.clone()),
+                _ => None,
+            }
+        }))
+    }
+    fn map_number(&self, name: &str) -> Result<Option<Vec<(String, f64)>>> {
+        Ok(map_entries(self.0.get::<_, Option<Value>>(name)?, |value| {
+            match value {
+                Value::Double(number) => Some(*number),
+                _ => None,
+            }
+        }))
+    }
+    fn map_time(&self, name: &str) -> Result<Option<Vec<(String, NaiveDateTime)>>> {
+        Ok(map_entries(self.0.get::<_, Option<Value>>(name)?, |value| {
+            match value {
+                Value::Timestamp(duckdb::types::TimeUnit::Microsecond, micros) => {
+                    chrono::DateTime::from_timestamp(0, 0)
+                        .map(|epoch| epoch.naive_utc() + chrono::Duration::microseconds(*micros))
+                }
+                _ => None,
+            }
+        }))
+    }
+}
+
+/// The entries of a map column.
+///
+/// **DuckDB has no typed getter for a map** (`Invalid column type Map`), so
+/// the column comes back as a `Value` and the entries are taken out of it
+/// here. **A value that is not the kind the column holds is skipped** — the
+/// column holds one kind of value.
+fn map_entries<T>(
+    value: Option<Value>,
+    take: impl Fn(&Value) -> Option<T>,
+) -> Option<Vec<(String, T)>> {
+    let Value::Map(entries) = value? else {
+        return None;
+    };
+    let mut out = Vec::new();
+    for (key, value) in entries.iter() {
+        let Value::Text(key) = key else { continue };
+        let Some(value) = take(value) else { continue };
+        out.push((key.clone(), value));
+    }
+    Some(out)
 }
 
 /// The values of a statement, as DuckDB wants them.
@@ -480,21 +524,19 @@ impl Storage for Db {
 }
 
 /// The tables of a site, as the statements name them.
-fn tables(layout: Layout, website_id: &str) -> (String, String, String) {
+///
+/// **There is no property table** — the properties are in the event row, in
+/// three map columns (see [`crate::props`]).
+fn tables(layout: Layout, website_id: &str) -> (String, String) {
     match layout {
         Layout::PerSite => {
             let alias = crate::db::site_alias(website_id);
             (
                 format!("{alias}.website_event"),
                 format!("{alias}.revenue"),
-                format!("{alias}.event_data"),
             )
         }
-        Layout::Flat => (
-            "website_event".to_string(),
-            "revenue".to_string(),
-            "event_data".to_string(),
-        ),
+        Layout::Flat => ("website_event".to_string(), "revenue".to_string()),
     }
 }
 
@@ -503,7 +545,7 @@ fn tables(layout: Layout, website_id: &str) -> (String, String, String) {
 /// ⇒ ⇒ The events and the revenue are in the site's own file; the site's row
 /// is in the main file and is not touched here.
 fn erase_site(conn: &Connection, website_id: &str, layout: Layout) -> Result<(u64, u64)> {
-    let (events, revenue, properties) = tables(layout, website_id);
+    let (events, revenue) = tables(layout, website_id);
     let events = conn.execute(
         &format!("DELETE FROM {events} WHERE website_id = ?"),
         [website_id],
@@ -512,12 +554,6 @@ fn erase_site(conn: &Connection, website_id: &str, layout: Layout) -> Result<(u6
         &format!("DELETE FROM {revenue} WHERE website_id = ?"),
         [website_id],
     )? as u64;
-    // The properties go with their events — they are not counted: the counts
-    // are the events' and the revenue's.
-    conn.execute(
-        &format!("DELETE FROM {properties} WHERE website_id = ?"),
-        [website_id],
-    )?;
     Ok((events, revenue))
 }
 
@@ -827,51 +863,13 @@ fn event_log(
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
+        // **The properties are in the row** — the three maps beside it, so
+        // there is no second query and no join.
         out.push(crate::row::event_log_row(&DuckRow(row))?);
     }
     drop(rows);
     drop(stmt);
-
-    // The properties are rows of the table of their own ⇒ ⇒ they are read
-    // for the events of this page and put back into the rows they belong to.
-    let properties = read_properties(conn, query, &out, dialect)?;
-    for row in &mut out {
-        let id = match uuid::Uuid::parse_str(&row.id) {
-            Ok(id) => id,
-            Err(_) => continue,
-        };
-        if let Some(list) = properties.get(&id) {
-            row.data = crate::row::properties_json(list);
-        }
-    }
     Ok(out)
-}
-
-/// The properties of the events of a page of the log.
-///
-/// **One query for the whole page** — the log is at most a thousand rows, and
-/// a query per event would be a thousand round trips.
-fn read_properties(
-    conn: &Connection,
-    query: &ReportQuery,
-    rows: &[EventRow],
-    dialect: &Duck,
-) -> Result<HashMap<uuid::Uuid, Vec<crate::models::Property>>> {
-    let ids: Vec<uuid::Uuid> = rows
-        .iter()
-        .filter_map(|row| uuid::Uuid::parse_str(&row.id).ok())
-        .collect();
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let statement = crate::query::event_properties(&query.website_id, &ids, dialect);
-    let mut stmt = conn.prepare(&statement.sql)?;
-    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
-    let mut out = Vec::new();
-    while let Some(row) = rows.next()? {
-        out.push(crate::row::property_row(&DuckRow(row))?);
-    }
-    Ok(crate::row::group_properties(out))
 }
 
 /// The most recent events of a window, newest first.
@@ -982,62 +980,21 @@ fn write_batch(
             )?,
             Layout::Flat => conn.appender("website_event")?,
         };
-        // The properties go into the table of their own.
-        //
-        // **The rows of one event are written next to each other** — that is
-        // what makes the context columns cheap: they are the same for every
-        // row of the event, so the engine's run-length code eats them.
-        let mut properties = match layout {
-            Layout::PerSite => Some(conn.appender_to_catalog_and_db(
-                "event_data",
-                &crate::db::site_alias(website_id),
-                "main",
-            )?),
-            Layout::Flat => Some(conn.appender("event_data")?),
-        };
+        // The properties go into the row — three maps and the flag.
         for hit in hits {
             let id = event_ids.next();
             let kind = hit.kind.as_str();
             // The visitor's id, in the width the column holds it: **the first
             // eight bytes of the hash** (see `crate::ua::visitor_bytes`).
             let session = crate::ua::visitor_bytes(&hit.visitor_id);
-            let row = crate::db::event_row(&id, hit, &kind, &session);
+            // **The properties are split into the three maps** — the key and
+            // the value in one place, the value keeping its type (see
+            // `crate::props`).
+            let props = crate::db::MapValues::of(&crate::props::Props::of(&hit.properties));
+            let row = crate::db::event_row(&id, hit, &kind, &session, &props);
             appender.append_row(&row[..])?;
-
-            if hit.properties.is_empty() {
-                continue;
-            }
-            let properties = properties.as_mut().expect("the appender is there");
-            for property in &hit.properties {
-                let (text, number, date): (Option<String>, Option<f64>, Option<chrono::NaiveDateTime>) =
-                    match &property.value {
-                        crate::models::PropertyValue::Text(value) => {
-                            (Some(value.clone()), None, None)
-                        }
-                        crate::models::PropertyValue::Number(value) => (None, Some(*value), None),
-                        crate::models::PropertyValue::Date(value) => (None, None, Some(*value)),
-                    };
-                let data_type: &'static str = property.value.data_type();
-                let row: [&dyn duckdb::ToSql; 11] = [
-                    &id,
-                    &website_id,
-                    &session,
-                    &hit.url,
-                    &hit.name,
-                    &hit.created_at,
-                    &property.key,
-                    &text,
-                    &number,
-                    &date,
-                    &data_type,
-                ];
-                properties.append_row(&row[..])?;
-            }
         }
         appender.flush()?;
-        if let Some(mut properties) = properties {
-            properties.flush()?;
-        }
     }
     Ok(())
 }
@@ -1064,7 +1021,7 @@ fn write_revenue(
     }
 
     for (website_id, records) in &by_site {
-        let (_events_table, revenue_table, _properties_table) = tables(layout, website_id);
+        let (_events_table, revenue_table) = tables(layout, website_id);
         let next_id: i64 = conn.query_row(
             &format!("SELECT COALESCE(MAX(id), 0) + 1 FROM {revenue_table}"),
             [],
@@ -1113,17 +1070,11 @@ fn delete_before(
     };
 
     for id in &sites {
-        let (events_table, revenue_table, properties_table) = tables(layout, id);
+        let (events_table, revenue_table) = tables(layout, id);
         revenue += conn.execute(
             &format!("DELETE FROM {revenue_table} WHERE website_id = ? AND created_at < ?"),
             duckdb::params![id, before],
         )? as u64;
-        // The properties go with their events — they are not counted: the
-        // counts are the events' and the revenue's.
-        conn.execute(
-            &format!("DELETE FROM {properties_table} WHERE website_id = ? AND created_at < ?"),
-            duckdb::params![id, before],
-        )?;
         events += conn.execute(
             &format!("DELETE FROM {events_table} WHERE website_id = ? AND created_at < ?"),
             duckdb::params![id, before],
@@ -1156,17 +1107,11 @@ fn prune(conn: &Connection, website: Option<&str>, layout: Layout) -> Result<(u6
     }
 
     for (id, cutoff) in &cutoffs {
-        let (events_table, revenue_table, properties_table) = tables(layout, id);
+        let (events_table, revenue_table) = tables(layout, id);
         revenue += conn.execute(
             &format!("DELETE FROM {revenue_table} WHERE website_id = ? AND created_at < ?"),
             duckdb::params![id, *cutoff],
         )? as u64;
-        // The properties go with their events — they are not counted: the
-        // counts are the events' and the revenue's.
-        conn.execute(
-            &format!("DELETE FROM {properties_table} WHERE website_id = ? AND created_at < ?"),
-            duckdb::params![id, *cutoff],
-        )?;
         events += conn.execute(
             &format!("DELETE FROM {events_table} WHERE website_id = ? AND created_at < ?"),
             duckdb::params![id, *cutoff],

@@ -477,6 +477,19 @@ impl Db {
                 );
                 conn.execute_batch("ALTER TABLE website ADD COLUMN settings VARCHAR;")?;
                 crate::db::write_version(&conn, None)?;
+            } else if version == 14 {
+                // **v14 → v15**: the properties move into the event row.
+                //
+                // **The rows are carried over** — the main file holds the
+                // sites and the bookkeeping, and neither changes; the site's
+                // own file is migrated when it is attached (see
+                // [`crate::db::migrate_site_props`]).
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the properties move into \
+                    the event row — the rows are carried over",
+                    path.display()
+                );
+                crate::db::write_version(&conn, None)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \

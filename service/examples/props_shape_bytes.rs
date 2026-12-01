@@ -97,6 +97,10 @@ fn value_for(column: &sumimi_service::schema::Column, g: &str) -> String {
         Kind::Small => format!("((({g}) % 7))::INTEGER"),
         Kind::Real => format!("((({g}) % 10000) / 100.0)::DOUBLE"),
         Kind::Time => format!("TIMESTAMP '2026-12-01 00:00:00' + INTERVAL (({g})) SECOND"),
+        Kind::Bool => "TRUE".to_string(),
+        // **The map columns are written by the shape's own insert** — the
+        // values here are the columns that are not maps.
+        Kind::Map(_) => "NULL".to_string(),
     }
 }
 

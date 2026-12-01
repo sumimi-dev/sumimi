@@ -303,7 +303,7 @@ fn the_shards_carry_the_field_ids() {
     assert!(!files.is_empty(), "there should be shards to look at");
     let list = format!("[{}]", files.join(", "));
 
-    let (with_ids, columns): (i64, i64) = db
+    let (with_ids, columns, nested): (i64, i64, i64) = db
         .with_read(|conn| {
             let with_ids: i64 = conn.query_row(
                 &format!(
@@ -319,15 +319,37 @@ fn the_shards_carry_the_field_ids() {
                 [],
                 |row| row.get(0),
             )?;
-            Ok((with_ids, columns))
+            // **The nested fields of a map** — the ones DuckDB cannot give an
+            // id to (its `FIELD_IDS` is a flat map of column names, so a
+            // dotted name is refused; measured in
+            // `service/examples/props_fieldids.rs`).
+            let nested: i64 = conn.query_row(
+                &format!(
+                    "SELECT count(*) FROM parquet_schema({list}) \
+                     WHERE field_id IS NULL AND name IN ('key', 'value', 'key_value')"
+                ),
+                [],
+                |row| row.get(0),
+            )?;
+            Ok((with_ids, columns, nested))
         })
         .unwrap();
     assert!(
         columns > 0,
         "the shards should have columns ({columns} columns, {with_ids} with an id)"
     );
+    // **Every column of the table carries its id** — and the only ones
+    // without are the fields **inside** a map, which DuckDB's writer cannot
+    // give an id to (the schema declares them; the readers map the nested
+    // fields by their names).
     assert_eq!(
-        with_ids, columns,
-        "every column of every shard must carry its field id"
+        with_ids + nested,
+        columns,
+        "every column of every shard must carry its field id — the map's nested \
+         fields are the exception, and only that"
+    );
+    assert!(
+        nested > 0,
+        "the shards should have map columns (their nested fields have no id)"
     );
 }

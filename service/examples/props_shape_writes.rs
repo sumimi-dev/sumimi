@@ -161,10 +161,36 @@ fn arrays_of(hit: &Hit) -> Vec<Value> {
     ]
 }
 
+/// The columns of the event table **without the properties** — the v0.6
+/// shape, which the EAV baseline is measured against.
+///
+/// **The property columns come last** (see `crate::schema::EVENT`), so the
+/// old table is the new one without its last four columns.
+fn event_columns_v06() -> String {
+    let columns: Vec<sumimi_service::schema::Column> = sumimi_service::schema::EVENT
+        .iter()
+        .filter(|column| {
+            !column.name.starts_with("props_") && column.name != sumimi_service::props::FLAG
+        })
+        .copied()
+        .collect();
+    sumimi_service::schema::columns_ddl(&columns, &sumimi_service::db::Duck)
+}
+
+/// How many columns the v0.6 table has.
+fn v06_columns() -> usize {
+    sumimi_service::schema::EVENT
+        .iter()
+        .filter(|column| {
+            !column.name.starts_with("props_") && column.name != sumimi_service::props::FLAG
+        })
+        .count()
+}
+
 /// The tables of one shape.
 fn create(conn: &Connection, shape: &str) -> anyhow::Result<()> {
-    let events = sumimi_service::db::event_columns_ddl();
     if shape == "eav" {
+        let events = event_columns_v06();
         conn.execute_batch(&format!("CREATE TABLE website_event ({events});"))?;
         conn.execute_batch(&format!(
             "CREATE TABLE website_event_data ({});",
@@ -174,6 +200,7 @@ fn create(conn: &Connection, shape: &str) -> anyhow::Result<()> {
             )
         ))?;
     } else if std::env::var("PROPS_SHAPE").as_deref() == Ok("arrays") {
+        let events = event_columns_v06();
         conn.execute_batch(&format!(
             "CREATE TABLE website_event ({events}, \
              string_keys VARCHAR[], string_values VARCHAR[], \
@@ -181,12 +208,9 @@ fn create(conn: &Connection, shape: &str) -> anyhow::Result<()> {
              date_keys VARCHAR[], date_values TIMESTAMP[]);"
         ))?;
     } else {
-        conn.execute_batch(&format!(
-            "CREATE TABLE website_event ({events}, \
-             props_string MAP(VARCHAR, VARCHAR), \
-             props_number MAP(VARCHAR, DOUBLE), \
-             props_date MAP(VARCHAR, TIMESTAMP));"
-        ))?;
+        // **The product's table** — the map columns are in the schema now.
+        let events = sumimi_service::db::event_columns_ddl();
+        conn.execute_batch(&format!("CREATE TABLE website_event ({events});"))?;
     }
     Ok(())
 }
@@ -220,7 +244,11 @@ fn main() -> anyhow::Result<()> {
                 let id = ids.next();
                 let kind = hit.kind.as_str();
                 let session = sumimi_service::ua::visitor_bytes(&hit.visitor_id);
-                let row = sumimi_service::db::event_row(&id, hit, &kind, &session);
+                // The v0.6 table has no property columns — the row is the
+                // product's row without its last four columns.
+                let empty = sumimi_service::db::MapValues::empty();
+                let mut row = sumimi_service::db::event_row(&id, hit, &kind, &session, &empty);
+                row.truncate(v06_columns());
                 appender.append_row(&row[..])?;
             }
             appender.flush()?;
@@ -232,7 +260,9 @@ fn main() -> anyhow::Result<()> {
                 let id = ids.next();
                 let kind = hit.kind.as_str();
                 let session = sumimi_service::ua::visitor_bytes(&hit.visitor_id);
-                let row = sumimi_service::db::event_row(&id, hit, &kind, &session);
+                let empty = sumimi_service::db::MapValues::empty();
+                let mut row = sumimi_service::db::event_row(&id, hit, &kind, &session, &empty);
+                row.truncate(v06_columns());
                 appender.append_row(&row[..])?;
                 for property in &hit.properties {
                     let (text, number, date): (
@@ -272,7 +302,9 @@ fn main() -> anyhow::Result<()> {
                 let kind = hit.kind.as_str();
                 let session = sumimi_service::ua::visitor_bytes(&hit.visitor_id);
                 let lists = arrays_of(hit);
-                let mut row = sumimi_service::db::event_row(&id, hit, &kind, &session);
+                let empty = sumimi_service::db::MapValues::empty();
+                let mut row = sumimi_service::db::event_row(&id, hit, &kind, &session, &empty);
+                row.truncate(v06_columns());
                 for list in &lists {
                     row.push(list);
                 }
@@ -287,30 +319,11 @@ fn main() -> anyhow::Result<()> {
                 let id = ids.next();
                 let kind = hit.kind.as_str();
                 let session = sumimi_service::ua::visitor_bytes(&hit.visitor_id);
-                let (strings, numbers, dates) = if bare {
-                    (
-                        Value::Map(OrderedMap::from(Vec::new())),
-                        Value::Map(OrderedMap::from(Vec::new())),
-                        Value::Map(OrderedMap::from(Vec::new())),
-                    )
-                } else {
-                    let (strings, numbers, dates) = maps_of(hit);
-                    if null_maps {
-                        // NULL where the type has nothing — the validity mask
-                        // instead of an empty container.
-                        (
-                            if is_empty(&strings) { Value::Null } else { strings },
-                            if is_empty(&numbers) { Value::Null } else { numbers },
-                            if is_empty(&dates) { Value::Null } else { dates },
-                        )
-                    } else {
-                        (strings, numbers, dates)
-                    }
-                };
-                let mut row = sumimi_service::db::event_row(&id, hit, &kind, &session);
-                row.push(&strings);
-                row.push(&numbers);
-                row.push(&dates);
+                // **The product's path** — the maps are built by the shared
+                // code (`crate::props`), and the empty ones are NULL.
+                let props = sumimi_service::props::Props::of(&hit.properties);
+                let values = sumimi_service::db::MapValues::of(&props);
+                let row = sumimi_service::db::event_row(&id, hit, &kind, &session, &values);
                 appender.append_row(&row[..])?;
                 properties_written += hit.properties.len() as u64;
             }

@@ -80,7 +80,12 @@ use duckdb::Connection;
 ///   page is `url_path`, its title is `page_title`, the referrer's host is
 ///   `referrer_domain`, and the click id is `li_fat_id`. ⇒ ⇒ The main file
 ///   holds the sites and the bookkeeping; each site's file holds its facts.
-pub const SCHEMA_VERSION: i64 = 14;
+/// * v15 — **the properties are in the event row** — three map columns, one
+///   per type of value, and the flag that says the row has any. ⇒ ⇒ The
+///   `event_data` table is not made any more; the rows of an old file are
+///   carried into the maps and the table is dropped (see
+///   [`migrate_site_props`]).
+pub const SCHEMA_VERSION: i64 = 15;
 
 /// How DuckDB spells the kinds.
 pub struct Duck;
@@ -116,6 +121,17 @@ impl crate::schema::Types for Duck {
     fn time(&self) -> String {
         "TIMESTAMP".to_string()
     }
+    fn bool(&self) -> String {
+        "BOOLEAN".to_string()
+    }
+    /// **A map** — DuckDB has one, and the value keeps its kind.
+    fn map(&self, value: crate::schema::MapValue) -> String {
+        match value {
+            crate::schema::MapValue::Text => "MAP(VARCHAR,VARCHAR)".to_string(),
+            crate::schema::MapValue::Real => "MAP(VARCHAR,DOUBLE)".to_string(),
+            crate::schema::MapValue::Time => "MAP(VARCHAR,TIMESTAMP)".to_string(),
+        }
+    }
 }
 
 /// The tables of the **main** file: the sites and the bookkeeping.
@@ -131,9 +147,13 @@ const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
 ///
 /// The names are Umami's — `website_event` is the table their rows come from
 /// and their tools read.
+///
+/// **There is no property table any more** — the properties are in the event
+/// row, in three map columns (see [`crate::props`]). A file that has one is
+/// an old file, and its rows are carried into the maps (see
+/// [`migrate_site_props`]).
 const SITE_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("website_event", crate::schema::EVENT),
-    ("event_data", crate::schema::EVENT_DATA),
     ("revenue", crate::schema::REVENUE),
 ];
 
@@ -482,8 +502,155 @@ pub fn attach_site(conn: &Connection, path: &Path, website_id: &str) -> Result<S
     // tables to exist is a writer, and the two cannot be the same connection.
     if !read_only {
         init_site_schema(conn, &alias)?;
+        // **An old file's properties move into the maps** (see
+        // [`migrate_site_props`]).
+        migrate_site_props(conn, &alias)?;
     }
     Ok(alias)
+}
+
+/// **Move the properties of an old file into the maps.**
+///
+/// The properties are **in the event row** now — three map columns, one per
+/// type of value — and the `event_data` table is not made any more ⇒ ⇒ so
+/// the rows of an old file are carried into the maps of their events.
+///
+/// **The table is dropped only after the maps are read back and compared** —
+/// the same rule the archive follows: a shard that cannot be read is not a
+/// backup, and a property that is lost on the way is a property that is gone.
+/// So the comparison comes first, and a difference **stops** the migration
+/// with the table still there.
+pub fn migrate_site_props(conn: &Connection, alias: &str) -> Result<()> {
+    let events = format!("{alias}.website_event");
+
+    // The map columns are added to an old table.
+    for (name, kind) in [
+        (crate::props::STRING, "MAP(VARCHAR,VARCHAR)"),
+        (crate::props::NUMBER, "MAP(VARCHAR,DOUBLE)"),
+        (crate::props::DATE, "MAP(VARCHAR,TIMESTAMP)"),
+        (crate::props::FLAG, "BOOLEAN"),
+    ] {
+        if !column_exists_at(conn, alias, "website_event", name) {
+            conn.execute_batch(&format!("ALTER TABLE {events} ADD COLUMN {name} {kind}"))?;
+        }
+    }
+
+    // A file that has no property table has nothing to carry over.
+    if !table_exists_at(conn, alias, "event_data") {
+        return Ok(());
+    }
+
+    let maps = old_maps(alias);
+
+    // The rows move into the maps of their events.
+    conn.execute_batch(&format!(
+        "UPDATE {events} AS e
+         SET props_string = m.string_map,
+             props_number = m.number_map,
+             props_date = m.date_map,
+             has_props = TRUE
+         FROM ({maps}) AS m
+         WHERE e.event_id = m.event_id",
+        events = events,
+        maps = maps,
+    ))?;
+
+    // **The maps are read back and compared** — every event, against the maps
+    // worked out of the old rows.
+    let different: i64 = conn.query_row(
+        &format!(
+            "SELECT count(*) FROM {events} AS e
+             JOIN ({maps}) AS m ON e.event_id = m.event_id
+             WHERE e.props_string IS DISTINCT FROM m.string_map
+                OR e.props_number IS DISTINCT FROM m.number_map
+                OR e.props_date IS DISTINCT FROM m.date_map
+                OR e.has_props IS DISTINCT FROM TRUE",
+            events = events,
+            maps = maps,
+        ),
+        [],
+        |row| row.get(0),
+    )?;
+    if different != 0 {
+        anyhow::bail!(
+            "the properties of {events} did not survive the move into the maps \
+             ({different} events differ) — the old table is still there"
+        );
+    }
+
+    // And no event was left behind: the ones that have properties are the
+    // ones the old table had rows for.
+    let expected: i64 = conn.query_row(
+        &format!("SELECT count(DISTINCT event_id) FROM {alias}.event_data"),
+        [],
+        |row| row.get(0),
+    )?;
+    let found: i64 = conn.query_row(
+        &format!("SELECT count(*) FROM {events} WHERE has_props"),
+        [],
+        |row| row.get(0),
+    )?;
+    if expected != found {
+        anyhow::bail!(
+            "the properties of {events} did not all move into the maps \
+             ({found} of {expected} events) — the old table is still there"
+        );
+    }
+
+    // The old table has served its purpose.
+    conn.execute_batch(&format!("DROP TABLE {alias}.event_data"))?;
+    Ok(())
+}
+
+/// **The maps of the old rows** — the same expression in the move and in the
+/// check, so the check compares the maps with the maps.
+///
+/// **The value's own column says its type**: the old table kept the text, the
+/// number and the date beside each other, and the one that holds the value is
+/// the one that is not null.
+fn old_maps(alias: &str) -> String {
+    format!(
+        "SELECT event_id,
+                CASE WHEN count(string_value) > 0
+                     THEN map_from_entries(list({{key: data_key, value: string_value}}) \
+                                          FILTER (WHERE string_value IS NOT NULL))
+                END AS string_map,
+                CASE WHEN count(number_value) > 0
+                     THEN map_from_entries(list({{key: data_key, value: number_value}}) \
+                                          FILTER (WHERE number_value IS NOT NULL))
+                END AS number_map,
+                CASE WHEN count(date_value) > 0
+                     THEN map_from_entries(list({{key: data_key, value: date_value}}) \
+                                          FILTER (WHERE date_value IS NOT NULL))
+                END AS date_map
+         FROM {alias}.event_data
+         GROUP BY event_id"
+    )
+}
+
+/// Is the table there — in this database?
+fn table_exists_at(conn: &Connection, catalog: &str, table: &str) -> bool {
+    conn.query_row(
+        "SELECT count(*) FROM information_schema.tables \
+         WHERE table_name = ? AND (table_catalog = ? OR table_schema = ?)",
+        [table, catalog, catalog],
+        |row| row.get::<_, i64>(0),
+    )
+    .map(|count| count > 0)
+    .unwrap_or(false)
+}
+
+/// Does the table have the column — in this database?
+fn column_exists_at(conn: &Connection, catalog: &str, table: &str, column: &str) -> bool {
+    conn.query_row(
+        "SELECT count(*) FROM information_schema.columns \
+         WHERE table_name = ? AND column_name = ? \
+           AND (table_catalog = ? OR table_schema = ?)",
+        [table, column, catalog, catalog],
+        |row| row.get::<_, i64>(0),
+    )
+    .map(|count| count > 0)
+    .unwrap_or(false)
 }
 
 /// Is this connection read-only?
@@ -666,6 +833,13 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
                     // in v0.6, so an old file cannot have it ⇒ ⇒ the rows that
                     // are carried over do not know which version served them.
                     "NULL".to_string()
+                } else if *new == crate::props::FLAG {
+                    // **The properties are not in the old table** — they are
+                    // in its `data` column, and they are put in the maps
+                    // below.
+                    "FALSE".to_string()
+                } else if new.starts_with("props_") {
+                    "NULL".to_string()
                 } else {
                     format!("e.{old}")
                 }
@@ -685,7 +859,12 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
         // object — becomes the **rows of the property table** ⇒ ⇒ the
         // properties survive the move instead of being dropped with the
         // column.
+        //
+        // **The table is made here and dropped right after** — the rows are
+        // carried into the maps of their events (see [`migrate_site_props`]),
+        // so the old shape is only a step on the way.
         if column_exists(conn, "event", "data") {
+            create_table(conn, Some(alias), "event_data", crate::schema::EVENT_DATA)?;
             conn.execute(
                 &format!(
                     "INSERT INTO {alias}.event_data \
@@ -707,6 +886,10 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
                 [website_id],
             )?;
         }
+
+        // The properties move into the maps of their events — and the old
+        // table goes with them.
+        migrate_site_props(conn, alias)?;
     }
 
     if table_exists(conn, "revenue") {
@@ -965,6 +1148,7 @@ pub fn event_row<'a>(
     hit: &'a crate::models::Hit,
     kind: &'a &'a str,
     session_id: &'a Vec<u8>,
+    props: &'a MapValues,
 ) -> Vec<&'a dyn duckdb::ToSql> {
     vec![
         id,
@@ -1018,7 +1202,83 @@ pub fn event_row<'a>(
         &hit.name,
         &hit.tag,
         &hit.ver,
+        // The three maps and the flag.
+        &props.string,
+        &props.number,
+        &props.date,
+        &props.flag,
     ]
+}
+
+/// **The property columns of one row** — the three maps and the flag.
+///
+/// **The empty maps are NULL**, not an empty map: writing an empty map costs
+/// a third of the write time (measured on a million events: 13.17 s against
+/// 8.81 s) ⇒ ⇒ so a map that has nothing in it is not written at all.
+pub struct MapValues {
+    /// The text map.
+    pub string: duckdb::types::Value,
+    /// The numeric map.
+    pub number: duckdb::types::Value,
+    /// The date map.
+    pub date: duckdb::types::Value,
+    /// The flag: does the row have properties at all?
+    pub flag: bool,
+}
+
+impl MapValues {
+    /// The property columns of one event.
+    pub fn of(props: &crate::props::Props) -> MapValues {
+        MapValues {
+            string: map_value(props.string.iter().map(|(key, value)| {
+                (
+                    duckdb::types::Value::Text(key.clone()),
+                    duckdb::types::Value::Text(value.clone()),
+                )
+            })),
+            number: map_value(props.number.iter().map(|(key, value)| {
+                (
+                    duckdb::types::Value::Text(key.clone()),
+                    duckdb::types::Value::Double(*value),
+                )
+            })),
+            date: map_value(props.date.iter().map(|(key, value)| {
+                (
+                    duckdb::types::Value::Text(key.clone()),
+                    timestamp(*value),
+                )
+            })),
+            flag: !props.is_empty(),
+        }
+    }
+
+    /// **The property columns of an event with no property.**
+    pub fn empty() -> MapValues {
+        MapValues {
+            string: duckdb::types::Value::Null,
+            number: duckdb::types::Value::Null,
+            date: duckdb::types::Value::Null,
+            flag: false,
+        }
+    }
+}
+
+/// **A map, as DuckDB wants it** — NULL when it is empty.
+fn map_value(entries: impl Iterator<Item = (duckdb::types::Value, duckdb::types::Value)>) -> duckdb::types::Value {
+    let entries: Vec<(duckdb::types::Value, duckdb::types::Value)> = entries.collect();
+    if entries.is_empty() {
+        return duckdb::types::Value::Null;
+    }
+    duckdb::types::Value::Map(duckdb::types::OrderedMap::from(entries))
+}
+
+/// **A moment, as DuckDB wants it** — microseconds since the epoch.
+pub fn timestamp(value: chrono::NaiveDateTime) -> duckdb::types::Value {
+    let epoch = chrono::DateTime::from_timestamp(0, 0)
+        .map(|d| d.naive_utc())
+        .unwrap_or_default();
+    let micros = (value - epoch).num_microseconds().unwrap_or(0);
+    duckdb::types::Value::Timestamp(duckdb::types::TimeUnit::Microsecond, micros)
 }
 
 /// Now, as a naive UTC timestamp.

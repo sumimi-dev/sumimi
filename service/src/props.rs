@@ -1,0 +1,311 @@
+//! The properties of an event — **three maps**.
+//!
+//! The properties of an event are **in its row**: three map columns, one per
+//! type of value ([`crate::schema::Kind::Map`]). The key and the value are in
+//! one place, and the value keeps its type — a number can be compared as a
+//! number, a date as a date.
+//!
+//! **This module is the one place that knows how a property is split, how two
+//! properties of the same key are reconciled, and in what order they come
+//! back.** Every engine asks it; no engine decides it. That is the same rule
+//! the columns follow (see [`crate::schema`]): the shape is written down
+//! once, and each engine only says how it spells it.
+//!
+//! # The rules
+//!
+//! * **The same key twice: the later one wins.** The key moves to the map its
+//!   value belongs to, so a key that said a number and then said text is one
+//!   property — a text one.
+//! * **The order is the order of the keys.** A map has no order of its own,
+//!   and the engines do not keep one (a JSON object has no order either), so
+//!   the order is imposed here — where it can be **the same for every
+//!   engine**. A report that lists the properties of an event answers the
+//!   same in all of them.
+//! * **An empty map is not written.** The column is **NULL**, not an empty
+//!   map: an empty map costs a third of the write time (measured on a
+//!   million events: 13.17 s against 8.81 s).
+
+use chrono::NaiveDateTime;
+
+use crate::models::{Property, PropertyValue};
+
+/// **The text of a date** — the format the API serves its timestamps in.
+///
+/// The engines that keep a map as text (SQLite, PostgreSQL) write the date
+/// this way, and read it back this way.
+pub const DATE_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.f";
+
+/// **The column of the text properties.**
+pub const STRING: &str = "props_string";
+
+/// **The column of the numeric properties.**
+pub const NUMBER: &str = "props_number";
+
+/// **The column of the date properties.**
+pub const DATE: &str = "props_date";
+
+/// **The column of the flag** — does the row have properties at all?
+pub const FLAG: &str = "has_props";
+
+/// **The three maps of one event** — the properties, split by the type of
+/// their value.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Props {
+    /// The text properties.
+    pub string: Vec<(String, String)>,
+    /// The numeric properties.
+    pub number: Vec<(String, f64)>,
+    /// The date properties.
+    pub date: Vec<(String, NaiveDateTime)>,
+}
+
+impl Props {
+    /// **The properties of an event, in three maps.**
+    ///
+    /// **The same key twice: the later one wins** (see the module's rules).
+    pub fn of(properties: &[Property]) -> Props {
+        let mut out = Props::default();
+        for property in properties {
+            out.put(property.key.clone(), &property.value);
+        }
+        out.sort();
+        out
+    }
+
+    /// Put one property in — the later one wins.
+    fn put(&mut self, key: String, value: &PropertyValue) {
+        // The key leaves the map it was in: a key that says a number now and
+        // text later is **one** property, and it is the later one.
+        self.string.retain(|(other, _)| *other != key);
+        self.number.retain(|(other, _)| *other != key);
+        self.date.retain(|(other, _)| *other != key);
+        match value {
+            PropertyValue::Text(text) => self.string.push((key, text.clone())),
+            PropertyValue::Number(number) => self.number.push((key, *number)),
+            PropertyValue::Date(moment) => self.date.push((key, *moment)),
+        }
+    }
+
+    /// The keys of each map, in order.
+    fn sort(&mut self) {
+        self.string.sort_by(|a, b| a.0.cmp(&b.0));
+        self.number.sort_by(|a, b| a.0.cmp(&b.0));
+        self.date.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+
+    /// Does the event have a property at all?
+    pub fn is_empty(&self) -> bool {
+        self.string.is_empty() && self.number.is_empty() && self.date.is_empty()
+    }
+
+    /// **The properties back** — the read path's answer.
+    ///
+    /// **In the order of the keys**, whichever map they came from.
+    pub fn properties(&self) -> Vec<Property> {
+        let mut out: Vec<Property> = Vec::with_capacity(
+            self.string.len() + self.number.len() + self.date.len(),
+        );
+        for (key, value) in &self.string {
+            out.push(Property {
+                key: key.clone(),
+                value: PropertyValue::Text(value.clone()),
+            });
+        }
+        for (key, value) in &self.number {
+            out.push(Property {
+                key: key.clone(),
+                value: PropertyValue::Number(*value),
+            });
+        }
+        for (key, value) in &self.date {
+            out.push(Property {
+                key: key.clone(),
+                value: PropertyValue::Date(*value),
+            });
+        }
+        out.sort_by(|a, b| a.key.cmp(&b.key));
+        out
+    }
+
+    /// **The text map as a JSON object** — `None` when it is empty.
+    ///
+    /// For the engines that keep a map as text (SQLite, PostgreSQL).
+    pub fn string_json(&self) -> Option<String> {
+        if self.string.is_empty() {
+            return None;
+        }
+        let mut map = serde_json::Map::new();
+        for (key, value) in &self.string {
+            map.insert(key.clone(), serde_json::Value::String(value.clone()));
+        }
+        Some(serde_json::Value::Object(map).to_string())
+    }
+
+    /// **The number map as a JSON object** — `None` when it is empty.
+    pub fn number_json(&self) -> Option<String> {
+        if self.number.is_empty() {
+            return None;
+        }
+        let mut map = serde_json::Map::new();
+        for (key, value) in &self.number {
+            map.insert(key.clone(), serde_json::Value::from(*value));
+        }
+        Some(serde_json::Value::Object(map).to_string())
+    }
+
+    /// **The date map as a JSON object** — `None` when it is empty.
+    ///
+    /// **The date is a string** — the same text the API serves its timestamps
+    /// in (see [`DATE_FORMAT`]).
+    pub fn date_json(&self) -> Option<String> {
+        if self.date.is_empty() {
+            return None;
+        }
+        let mut map = serde_json::Map::new();
+        for (key, value) in &self.date {
+            map.insert(
+                key.clone(),
+                serde_json::Value::String(value.format(DATE_FORMAT).to_string()),
+            );
+        }
+        Some(serde_json::Value::Object(map).to_string())
+    }
+}
+
+/// **A JSON object read as a map of text** — the engines that keep a map as
+/// text.
+///
+/// A value that is not text is skipped: the column holds one kind of value,
+/// so anything else is not a property of ours.
+pub fn json_text(text: &str) -> Vec<(String, String)> {
+    json_object(text)
+        .into_iter()
+        .filter_map(|(key, value)| match value {
+            serde_json::Value::String(text) => Some((key, text)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// **A JSON object read as a map of numbers**.
+pub fn json_number(text: &str) -> Vec<(String, f64)> {
+    json_object(text)
+        .into_iter()
+        .filter_map(|(key, value)| match value {
+            serde_json::Value::Number(number) => number.as_f64().map(|number| (key, number)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// **A JSON object read as a map of dates**.
+///
+/// **The date is a string** (see [`DATE_FORMAT`]); a string that is not a
+/// date is skipped.
+pub fn json_date(text: &str) -> Vec<(String, NaiveDateTime)> {
+    json_object(text)
+        .into_iter()
+        .filter_map(|(key, value)| match value {
+            serde_json::Value::String(text) => {
+                NaiveDateTime::parse_from_str(&text, DATE_FORMAT).ok().map(|moment| (key, moment))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// **A JSON object, as it is.**
+fn json_object(text: &str) -> Vec<(String, serde_json::Value)> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return Vec::new();
+    };
+    let Some(map) = value.as_object() else {
+        return Vec::new();
+    };
+    map.iter()
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn property(key: &str, value: PropertyValue) -> Property {
+        Property {
+            key: key.to_string(),
+            value,
+        }
+    }
+
+    #[test]
+    fn the_properties_are_split_by_the_type_of_their_value() {
+        let props = Props::of(&[
+            property("plan", PropertyValue::Text("pro".to_string())),
+            property("seats", PropertyValue::Number(3.0)),
+            property(
+                "signed",
+                PropertyValue::Date(NaiveDateTime::from_timestamp_opt(1_700_000_000, 0).unwrap()),
+            ),
+        ]);
+        assert_eq!(props.string, vec![("plan".to_string(), "pro".to_string())]);
+        assert_eq!(props.number, vec![("seats".to_string(), 3.0)]);
+        assert_eq!(props.date.len(), 1);
+    }
+
+    #[test]
+    fn the_later_property_wins() {
+        let props = Props::of(&[
+            property("seats", PropertyValue::Number(3.0)),
+            property("seats", PropertyValue::Text("three".to_string())),
+        ]);
+        // The key is **one** property, and it is the later one — so it is in
+        // the map of the later value.
+        assert!(props.number.is_empty());
+        assert_eq!(props.string, vec![("seats".to_string(), "three".to_string())]);
+    }
+
+    #[test]
+    fn the_properties_come_back_in_the_order_of_their_keys() {
+        let props = Props::of(&[
+            property("zebra", PropertyValue::Text("z".to_string())),
+            property("apple", PropertyValue::Number(1.0)),
+            property("mango", PropertyValue::Text("m".to_string())),
+        ]);
+        let keys: Vec<String> = props
+            .properties()
+            .into_iter()
+            .map(|property| property.key)
+            .collect();
+        assert_eq!(keys, vec!["apple", "mango", "zebra"]);
+    }
+
+    #[test]
+    fn an_empty_map_is_not_written() {
+        let props = Props::default();
+        assert!(props.is_empty());
+        assert!(props.string_json().is_none());
+        assert!(props.number_json().is_none());
+        assert!(props.date_json().is_none());
+    }
+
+    #[test]
+    fn a_map_survives_the_json() {
+        let props = Props::of(&[
+            property("plan", PropertyValue::Text("pro".to_string())),
+            property("seats", PropertyValue::Number(3.0)),
+        ]);
+        let text = props.string_json().unwrap();
+        assert_eq!(json_text(&text), props.string);
+        let number = props.number_json().unwrap();
+        assert_eq!(json_number(&number), props.number);
+    }
+
+    #[test]
+    fn a_date_survives_the_json() {
+        let moment = NaiveDateTime::from_timestamp_opt(1_700_000_000, 0).unwrap();
+        let props = Props::of(&[property("when", PropertyValue::Date(moment))]);
+        let text = props.date_json().unwrap();
+        assert_eq!(json_date(&text), vec![("when".to_string(), moment)]);
+    }
+}

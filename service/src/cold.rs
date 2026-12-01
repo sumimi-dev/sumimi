@@ -48,7 +48,6 @@ use duckdb::Connection;
 fn columns_of(table: &str) -> &'static [crate::schema::Column] {
     match table {
         "website_event" => crate::schema::EVENT,
-        "event_data" => crate::schema::EVENT_DATA,
         "revenue" => crate::schema::REVENUE,
         _ => &[],
     }
@@ -68,6 +67,18 @@ fn columns_of(table: &str) -> &'static [crate::schema::Column] {
 ///
 /// The ids cost **two bytes per column** and they live in the file's footer,
 /// not in its data ⇒ ⇒ the data itself is untouched.
+///
+/// **The ids reach only the top level.** A **map** is nested — the Parquet
+/// file holds it as a group (`key_value`) with a `key` and a `value` under it
+/// — and DuckDB's `FIELD_IDS` is a flat map of **column names** ⇒ ⇒ a dotted
+/// name is refused ("Column name "props_string.key" specified in FIELD_IDS
+/// not found") ⇒ ⇒ **the key and the value of a map carry no id in the file**
+/// (measured: `service/examples/props_fieldids.rs`).
+///
+/// ⇒ ⇒ The **schema** declares the ids inside the map (see
+/// [`iceberg_schema`]), and the readers map the nested fields by their
+/// **names** — the standard `key_value.key` / `key_value.value` of a Parquet
+/// map.
 fn field_ids(table: &str) -> String {
     columns_of(table)
         .iter()
@@ -77,12 +88,97 @@ fn field_ids(table: &str) -> String {
         .join(", ")
 }
 
+/// **The Iceberg schema of a table** — the columns with their ids and their
+/// types.
+///
+/// **This is the map the Iceberg table's schema has to declare**, and the top
+/// level of it is the same map the file carries (see [`field_ids`]) — the two
+/// must agree, or the reader maps the file's columns to the table's columns
+/// wrongly.
+///
+/// **A map is nested, so it has ids inside it**: the key and the value each
+/// have an id, and the ids continue after the columns' own (the columns' ids
+/// do not move — a file written before the maps existed still means the same
+/// thing).
+///
+/// The types are Iceberg's, not DuckDB's: the sixteen-byte ids are
+/// `fixed16` (Iceberg v2 has no `uuid` type), the moments are `timestamp`,
+/// and a map is `map<string, …>`.
+pub fn iceberg_schema(table: &str) -> String {
+    let columns = columns_of(table);
+    // The ids inside the maps continue after the columns' own.
+    let mut next_id = columns.len() as i64 + 1;
+    let entries: Vec<String> = columns
+        .iter()
+        .enumerate()
+        .map(|(index, column)| {
+            let id = index as i64 + 1;
+            match column.kind {
+                crate::schema::Kind::Map(value) => {
+                    let key_id = next_id;
+                    let value_id = next_id + 1;
+                    next_id += 2;
+                    format!(
+                        "{{\"name\": \"{}\", \"id\": {}, \"type\": \"map<string, {}>\", \
+                          \"optional\": {}, \"key-id\": {}, \"value-id\": {}}}",
+                        column.name,
+                        id,
+                        iceberg_map_value(value),
+                        column.nullable,
+                        key_id,
+                        value_id,
+                    )
+                }
+                _ => format!(
+                    "{{\"name\": \"{}\", \"id\": {}, \"type\": \"{}\", \"optional\": {}}}",
+                    column.name,
+                    id,
+                    iceberg_type(column.kind),
+                    column.nullable,
+                ),
+            }
+        })
+        .collect();
+    format!("[{}]", entries.join(", "))
+}
+
+/// **The Iceberg type of a column**.
+fn iceberg_type(kind: crate::schema::Kind) -> &'static str {
+    use crate::schema::Kind;
+    match kind {
+        // **The sixteen-byte ids** — Iceberg v2 has no `uuid` type (that is
+        // v3), and the bytes are the same either way.
+        Kind::RowId | Kind::EventId | Kind::Uuid => "fixed16",
+        Kind::Text => "string",
+        Kind::Blob => "binary",
+        Kind::Int => "long",
+        Kind::Small => "int",
+        Kind::Real => "double",
+        Kind::Time => "timestamp",
+        Kind::Bool => "boolean",
+        Kind::Map(value) => match value {
+            crate::schema::MapValue::Text => "map<string, string>",
+            crate::schema::MapValue::Real => "map<string, double>",
+            crate::schema::MapValue::Time => "map<string, timestamp>",
+        },
+    }
+}
+
+/// **The Iceberg type of the value a map holds**.
+fn iceberg_map_value(value: crate::schema::MapValue) -> &'static str {
+    match value {
+        crate::schema::MapValue::Text => "string",
+        crate::schema::MapValue::Real => "double",
+        crate::schema::MapValue::Time => "timestamp",
+    }
+}
+
 /// The tables that are sharded — every table with a moment of its own.
 ///
-/// The property table (`event_data`) is sharded by **the moment of the event
-/// the property belongs to**, so its shards land in the same part as the
-/// events they describe.
-pub const TABLES: &[&str] = &["website_event", "event_data", "revenue"];
+/// **There is no property table any more** — the properties are in the event
+/// row, in three map columns (see [`crate::props`]), so they are sharded with
+/// the events they belong to.
+pub const TABLES: &[&str] = &["website_event", "revenue"];
 
 /// The file that says a site has shards.
 ///
@@ -537,10 +633,8 @@ pub fn seal_day(
             .event_counter
             .max(crate::event_id::counter_of(&largest_event));
 
-        // **The property table has no visit id** ⇒ ⇒ the visit id is asked
-        // for only where there is one — and only the ids of this instance
-        // count.
-        if *table != "event_data" {
+        // **Only the ids of this instance count.**
+        {
             let largest_visit: uuid::Uuid = conn.query_row(
                 &format!(
                     "SELECT COALESCE(MAX(visit_id), {nil}) FROM {catalog}.{table} \
@@ -887,7 +981,7 @@ fn delete_hot(
     site: &str,
     before: NaiveDateTime,
 ) -> Result<()> {
-    for table in ["revenue", "event_data", "website_event"] {
+    for table in ["revenue", "website_event"] {
         conn.execute(
             &format!("DELETE FROM {catalog}.{table} WHERE website_id = ? AND created_at < ?"),
             duckdb::params![site, before],

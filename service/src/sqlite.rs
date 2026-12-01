@@ -22,7 +22,7 @@
 //! The SQL is SQLite's dialect on purpose — bucketing, distinct counting and the
 //! "the row of the newest hit" lookups all differ between engines.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -43,7 +43,10 @@ use crate::storage::{
 ///
 /// **A uuid is text.** SQLite has no uuid type, so the id is written as its
 /// text — the same way the session and the visitor's id are.
-struct Sqlite;
+///
+/// **It is public** so that the tests (and the tools that measure things) can
+/// spell the schema the way this backend spells it.
+pub struct Sqlite;
 
 impl crate::schema::Types for Sqlite {
     fn row_id(&self) -> String {
@@ -82,6 +85,13 @@ impl crate::schema::Types for Sqlite {
         // Microseconds since the epoch — an integer comparison.
         "INTEGER".to_string()
     }
+    fn bool(&self) -> String {
+        "BOOLEAN".to_string()
+    }
+    /// **SQLite has no map** — a map is a JSON object in a text column.
+    fn map(&self, _value: crate::schema::MapValue) -> String {
+        "TEXT".to_string()
+    }
 }
 
 /// The tables of the **main** file: the sites and the bookkeeping.
@@ -97,9 +107,11 @@ const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
 ///
 /// The names are Umami's — `website_event` is the table their rows come from
 /// and their tools read.
+///
+/// **There is no property table any more** — the properties are in the event
+/// row, in three map columns (see [`crate::props`]).
 const SITE_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("website_event", crate::schema::EVENT),
-    ("event_data", crate::schema::EVENT_DATA),
     ("revenue", crate::schema::REVENUE),
 ];
 
@@ -227,14 +239,6 @@ impl Dialect for SqliteDialect {
             None => "revenue".to_string(),
         }
     }
-
-    /// The property table, in the site's own file.
-    fn event_data_table(&self, website_id: &str) -> String {
-        match self.alias(website_id) {
-            Some(alias) => format!("{alias}.event_data"),
-            None => "event_data".to_string(),
-        }
-    }
 }
 
 /// A row of SQLite, read by the name of its column.
@@ -270,6 +274,33 @@ impl crate::row::Row for SqliteRow<'_> {
     /// A moment is stored as microseconds since the epoch.
     fn time(&self, name: &str) -> Result<Option<chrono::NaiveDateTime>> {
         Ok(self.0.get::<_, Option<i64>>(name)?.map(from_ts))
+    }
+    /// **SQLite has no boolean** — it is an integer, zero or one.
+    fn bool(&self, name: &str) -> Result<Option<bool>> {
+        Ok(self
+            .0
+            .get::<_, Option<i64>>(name)?
+            .map(|flag| flag != 0))
+    }
+    /// **SQLite has no map** — a map is a JSON object in a text column, and
+    /// the text is read here.
+    fn map_text(&self, name: &str) -> Result<Option<Vec<(String, String)>>> {
+        Ok(self
+            .0
+            .get::<_, Option<String>>(name)?
+            .map(|text| crate::props::json_text(&text)))
+    }
+    fn map_number(&self, name: &str) -> Result<Option<Vec<(String, f64)>>> {
+        Ok(self
+            .0
+            .get::<_, Option<String>>(name)?
+            .map(|text| crate::props::json_number(&text)))
+    }
+    fn map_time(&self, name: &str) -> Result<Option<Vec<(String, chrono::NaiveDateTime)>>> {
+        Ok(self
+            .0
+            .get::<_, Option<String>>(name)?
+            .map(|text| crate::props::json_date(&text)))
     }
 }
 
@@ -394,6 +425,19 @@ impl SqliteBackend {
                     path.display()
                 );
                 conn.execute_batch("ALTER TABLE website ADD COLUMN settings TEXT;")?;
+                write_schema_version(&conn)?;
+            } else if version == 14 {
+                // **v14 → v15**: the properties move into the event row.
+                //
+                // **The rows are carried over** — the main file holds the
+                // sites and the bookkeeping, and neither changes; the site's
+                // own file is migrated when it is attached (see
+                // [`migrate_site_props`]).
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the properties move into \
+                    the event row — the rows are carried over",
+                    path.display()
+                );
                 write_schema_version(&conn)?;
             } else {
                 tracing::warn!(
@@ -647,6 +691,9 @@ impl SqliteBackend {
             let conn = self.writer.lock().unwrap_or_else(|e| e.into_inner());
             attach_site(&conn, &file, &alias)?;
             init_site_schema(&conn, &alias)?;
+            // **An old file's properties move into the maps** (see
+            // [`migrate_site_props`]).
+            migrate_site_props(&conn, &alias)?;
         }
 
         let mut sites = self.sites.lock().unwrap_or_else(|e| e.into_inner());
@@ -865,7 +912,7 @@ fn ts(value: chrono::NaiveDateTime) -> i64 {
 ///   page is `url_path`, its title is `page_title`, the referrer's host is
 ///   `referrer_domain`, and the click id is `li_fat_id`. ⇒ ⇒ The main file
 ///   holds the sites and the bookkeeping; each site's file holds its facts.
-const SCHEMA_VERSION: i64 = 14;
+const SCHEMA_VERSION: i64 = 15;
 
 /// The schema version the database was written with (`0` for a fresh file).
 fn read_schema_version(conn: &Connection) -> Result<i64> {
@@ -1078,6 +1125,144 @@ fn init_site_schema(conn: &Connection, alias: &str) -> Result<()> {
     Ok(())
 }
 
+/// **Move the properties of an old file into the maps.**
+///
+/// The properties are **in the event row** now — three map columns, one per
+/// type of value — and the `event_data` table is not made any more ⇒ ⇒ so
+/// the rows of an old file are carried into the maps of their events.
+///
+/// **The table is dropped only after the maps are read back and compared** —
+/// a property that is lost on the way is a property that is gone.
+pub fn migrate_site_props(conn: &Connection, alias: &str) -> Result<()> {
+    let events = format!("{alias}.website_event");
+
+    // The map columns are added to an old table.
+    for (name, kind) in [
+        (crate::props::STRING, "TEXT"),
+        (crate::props::NUMBER, "TEXT"),
+        (crate::props::DATE, "TEXT"),
+        (crate::props::FLAG, "BOOLEAN"),
+    ] {
+        if !column_exists_at(conn, alias, "website_event", name) {
+            conn.execute_batch(&format!(
+                "ALTER TABLE {events} ADD COLUMN {name} {kind}"
+            ))?;
+        }
+    }
+
+    // A file that has no property table has nothing to carry over.
+    if !table_exists_at(conn, alias, "event_data") {
+        return Ok(());
+    }
+
+    let maps = old_maps(alias);
+
+    // The rows move into the maps of their events.
+    conn.execute_batch(&format!(
+        "UPDATE {events} AS e
+         SET props_string = m.string_map,
+             props_number = m.number_map,
+             props_date = m.date_map,
+             has_props = 1
+         FROM ({maps}) AS m
+         WHERE e.event_id = m.event_id",
+        events = events,
+        maps = maps,
+    ))?;
+
+    // **The maps are read back and compared** — every event, against the maps
+    // worked out of the old rows.
+    let different: i64 = conn.query_row(
+        &format!(
+            "SELECT count(*) FROM {events} AS e
+             JOIN ({maps}) AS m ON e.event_id = m.event_id
+             WHERE e.props_string IS NOT m.string_map
+                OR e.props_number IS NOT m.number_map
+                OR e.props_date IS NOT m.date_map
+                OR e.has_props IS NOT 1",
+            events = events,
+            maps = maps,
+        ),
+        [],
+        |row| row.get(0),
+    )?;
+    if different != 0 {
+        anyhow::bail!(
+            "the properties of {events} did not survive the move into the maps \
+             ({different} events differ) — the old table is still there"
+        );
+    }
+
+    // And no event was left behind.
+    let expected: i64 = conn.query_row(
+        &format!("SELECT count(DISTINCT event_id) FROM {alias}.event_data"),
+        [],
+        |row| row.get(0),
+    )?;
+    let found: i64 = conn.query_row(
+        &format!("SELECT count(*) FROM {events} WHERE has_props"),
+        [],
+        |row| row.get(0),
+    )?;
+    if expected != found {
+        anyhow::bail!(
+            "the properties of {events} did not all move into the maps \
+             ({found} of {expected} events) — the old table is still there"
+        );
+    }
+
+    // The old table has served its purpose.
+    conn.execute_batch(&format!("DROP TABLE {alias}.event_data"))?;
+    Ok(())
+}
+
+/// **The maps of the old rows** — the same expression in the move and in the
+/// check, so the check compares the maps with the maps.
+///
+/// **SQLite has no map** — a map is a JSON object in a text column ⇒ ⇒ so the
+/// maps are worked out with SQLite's own JSON functions.
+///
+/// **The value's own column says its type**: the old table kept the text, the
+/// number and the date beside each other, and the one that holds the value is
+/// the one that is not null.
+fn old_maps(alias: &str) -> String {
+    format!(
+        "SELECT event_id,
+                json_group_object(data_key, string_value) \
+                    FILTER (WHERE string_value IS NOT NULL) AS string_map,
+                json_group_object(data_key, number_value) \
+                    FILTER (WHERE number_value IS NOT NULL) AS number_map,
+                json_group_object(data_key, \
+                    strftime('%Y-%m-%dT%H:%M:%f', date_value / 1000000.0, 'unixepoch')) \
+                    FILTER (WHERE date_value IS NOT NULL) AS date_map
+         FROM {alias}.event_data
+         GROUP BY event_id"
+    )
+}
+
+/// Is the table there — in this database?
+fn table_exists_at(conn: &Connection, alias: &str, table: &str) -> bool {
+    conn.query_row(
+        "SELECT count(*) FROM pragma_table_list \
+         WHERE name = ?1 AND schema = ?2",
+        params![table, alias],
+        |row| row.get::<_, i64>(0),
+    )
+    .map(|count| count > 0)
+    .unwrap_or(false)
+}
+
+/// Does the table have the column — in this database?
+fn column_exists_at(conn: &Connection, alias: &str, table: &str, column: &str) -> bool {
+    conn.query_row(
+        "SELECT count(*) FROM pragma_table_info(?1, ?2) WHERE name = ?3",
+        params![table, alias, column],
+        |row| row.get::<_, i64>(0),
+    )
+    .map(|count| count > 0)
+    .unwrap_or(false)
+}
+
 /// Take away the log and the index that belong to a file.
 ///
 /// They are the old file's own — a `-wal` left behind would be replayed into
@@ -1211,6 +1396,13 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
                     // in v0.6, so an old file cannot have it ⇒ ⇒ the rows that
                     // are carried over do not know which version served them.
                     "NULL".to_string()
+                } else if *new == crate::props::FLAG {
+                    // **The properties are not in the old table** — they are
+                    // in its `data` column, and they are put in the maps
+                    // below.
+                    "0".to_string()
+                } else if new.starts_with("props_") {
+                    "NULL".to_string()
                 } else {
                     format!("e.{old}")
                 }
@@ -1231,6 +1423,13 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
         // properties survive the move instead of being dropped with the
         // column.
         if column_exists(conn, "event", "data") {
+            // **The old shape's table** — it is made here and dropped right
+            // after: the rows are carried into the maps of their events (see
+            // [`migrate_site_props`]).
+            conn.execute_batch(&format!(
+                "CREATE TABLE IF NOT EXISTS {alias}.event_data ({})",
+                crate::schema::columns_ddl(crate::schema::EVENT_DATA, &Sqlite)
+            ))?;
             conn.execute(
                 &format!(
                     "INSERT INTO {alias}.event_data \
@@ -1252,6 +1451,10 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
                 params![website_id],
             )?;
         }
+
+        // The properties move into the maps of their events — and the old
+        // table goes with them.
+        migrate_site_props(conn, alias)?;
     }
 
     if table_exists(conn, "revenue") {
@@ -1617,7 +1820,6 @@ impl Storage for SqliteBackend {
 
             for (website_id, hits) in &by_site {
                 let table = event_table(self.layout(), website_id);
-                let data_table = event_data_table(self.layout(), website_id);
                 // Prepare once: re-preparing per row dominated the write path.
                 //
                 // **Not `prepare_cached`** — the statement names the site's own
@@ -1635,7 +1837,8 @@ INSERT INTO {table} (
     utm_source, utm_medium, utm_campaign, utm_content, utm_term,
     gclid, fbclid, msclkid, ttclid, li_fat_id, twclid,
     lcp, inp, cls, fcp, ttfb,
-    event_type, event_name, tag, ver
+    event_type, event_name, tag, ver,
+    props_string, props_number, props_date, has_props
 ) VALUES (
     ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11,
     ?12, ?13, ?14,
@@ -1645,22 +1848,16 @@ INSERT INTO {table} (
     ?33, ?34, ?35, ?36, ?37, ?38,
     ?39, ?40, ?41, ?42, ?43,
     ?44, ?45, ?46, ?47, ?48, ?49,
-    ?50, ?51
+    ?50, ?51,
+    ?52, ?53, ?54, ?55
 )"#
                 ))?;
-                // The properties go into the table of their own — one row per
-                // property, in the order the properties came.
-                let mut insert_property = tx.prepare(&format!(
-                    r#"
-INSERT INTO {data_table} (
-    event_id, website_id, session_id, url_path, event_name, created_at,
-    data_key, string_value, number_value, date_value, data_type
-) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"#
-                ))?;
                 for hit in hits {
-                    // The id is minted here and used for the event row **and**
-                    // for the rows of its properties — they belong to it.
+                    // The id is minted here and used for the event row.
                     let event_id = self.event_ids.next();
+                    // **The properties go into the row** — three maps and the
+                    // flag (see `crate::props`).
+                    let props = crate::props::Props::of(&hit.properties);
                     insert.execute(params![
                         event_id.as_bytes().to_vec(),
                         hit.website_id,
@@ -1714,55 +1911,15 @@ INSERT INTO {data_table} (
                         hit.name,
                         hit.tag,
                         hit.ver,
+                        // The three maps — **an empty map is not written**
+                        // (the column is NULL) — and the flag.
+                        props.string_json(),
+                        props.number_json(),
+                        props.date_json(),
+                        !props.is_empty(),
                     ])?;
-
-                    // The properties of the event — one row per property, in
-                    // the order the properties came.
-                    //
-                    // **The rows of one event are written next to each other**
-                    // — that is what makes the context columns cheap: they
-                    // are the same for every row of the event.
-                    if hit.properties.is_empty() {
-                        continue;
-                    }
-                    // The visitor's id: the first eight bytes of the hash.
-                    let session = crate::ua::visitor_bytes(&hit.visitor_id);
-                    for property in &hit.properties {
-                        let (text, number, date): (
-                            Option<String>,
-                            Option<f64>,
-                            Option<chrono::NaiveDateTime>,
-                        ) = match &property.value {
-                            crate::models::PropertyValue::Text(value) => {
-                                (Some(value.clone()), None, None)
-                            }
-                            crate::models::PropertyValue::Number(value) => {
-                                (None, Some(*value), None)
-                            }
-                            crate::models::PropertyValue::Date(value) => {
-                                (None, None, Some(*value))
-                            }
-                        };
-                        let data_type: &'static str = property.value.data_type();
-                        insert_property.execute(params![
-                            event_id.as_bytes().to_vec(),
-                            hit.website_id,
-                            session,
-                            hit.url,
-                            hit.name,
-                            ts(hit.created_at),
-                            property.key,
-                            text,
-                            number,
-                            // SQLite keeps the moments as microseconds since
-                            // the epoch — the same as every other column.
-                            date.map(ts),
-                            data_type,
-                        ])?;
-                    }
                 }
                 drop(insert);
-                drop(insert_property);
             }
 
             tx.commit()?;
@@ -1962,21 +2119,12 @@ fn revenue_table(layout: Layout, website_id: &str) -> String {
     }
 }
 
-/// The property table of a site, as the statements name it.
-fn event_data_table(layout: Layout, website_id: &str) -> String {
-    match layout {
-        Layout::PerSite => format!("{}.event_data", crate::db::site_alias(website_id)),
-        Layout::Flat => "event_data".to_string(),
-    }
-}
-
 /// Delete everything a site stored.
 ///
 /// ⇒ ⇒ The events and the revenue are in the site's own file; the site's row
 /// is in the main file and is not touched here.
 fn erase_site(conn: &Connection, website_id: &str, layout: Layout) -> Result<(u64, u64)> {
     let (events, revenue) = tables(layout, website_id);
-    let properties = event_data_table(layout, website_id);
     let events = conn.execute(
         &format!("DELETE FROM {events} WHERE website_id = ?1"),
         params![website_id],
@@ -1985,12 +2133,6 @@ fn erase_site(conn: &Connection, website_id: &str, layout: Layout) -> Result<(u6
         &format!("DELETE FROM {revenue} WHERE website_id = ?1"),
         params![website_id],
     )? as u64;
-    // The properties go with their events — they are not counted: the counts
-    // are the events' and the revenue's.
-    conn.execute(
-        &format!("DELETE FROM {properties} WHERE website_id = ?1"),
-        params![website_id],
-    )?;
     Ok((events, revenue))
 }
 
@@ -2002,7 +2144,6 @@ fn delete_before_site(
     layout: Layout,
 ) -> Result<(u64, u64)> {
     let (events, revenue) = tables(layout, website_id);
-    let properties = event_data_table(layout, website_id);
     let events = conn.execute(
         &format!("DELETE FROM {events} WHERE website_id = ?1 AND created_at < ?2"),
         params![website_id, before],
@@ -2011,12 +2152,6 @@ fn delete_before_site(
         &format!("DELETE FROM {revenue} WHERE website_id = ?1 AND created_at < ?2"),
         params![website_id, before],
     )? as u64;
-    // The properties go with their events — they are not counted: the counts
-    // are the events' and the revenue's.
-    conn.execute(
-        &format!("DELETE FROM {properties} WHERE website_id = ?1 AND created_at < ?2"),
-        params![website_id, before],
-    )?;
     Ok((events, revenue))
 }
 
@@ -2173,54 +2308,12 @@ fn event_log(
     let mut rows = stmt.query(params.as_slice())?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
+        // **The properties are in the row** — the three maps beside it.
         out.push(crate::row::event_log_row(&SqliteRow(row))?);
     }
     drop(rows);
     drop(stmt);
-
-    // The properties are rows of the table of their own ⇒ ⇒ they are read
-    // for the events of this page and put back into the rows they belong to.
-    let properties = read_properties(conn, query, &out, dialect)?;
-    for row in &mut out {
-        let id = match uuid::Uuid::parse_str(&row.id) {
-            Ok(id) => id,
-            Err(_) => continue,
-        };
-        if let Some(list) = properties.get(&id) {
-            row.data = crate::row::properties_json(list);
-        }
-    }
     Ok(out)
-}
-
-/// The properties of the events of a page of the log.
-///
-/// **One query for the whole page** — the log is at most a thousand rows, and
-/// a query per event would be a thousand round trips.
-fn read_properties(
-    conn: &Connection,
-    query: &ReportQuery,
-    rows: &[EventRow],
-    dialect: &SqliteDialect,
-) -> Result<HashMap<uuid::Uuid, Vec<crate::models::Property>>> {
-    let ids: Vec<uuid::Uuid> = rows
-        .iter()
-        .filter_map(|row| uuid::Uuid::parse_str(&row.id).ok())
-        .collect();
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let statement = crate::query::event_properties(&query.website_id, &ids, dialect);
-    let bound = values(&statement);
-    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
-
-    let mut stmt = conn.prepare(&statement.sql)?;
-    let mut rows = stmt.query(params.as_slice())?;
-    let mut out = Vec::new();
-    while let Some(row) = rows.next()? {
-        out.push(crate::row::property_row(&SqliteRow(row))?);
-    }
-    Ok(crate::row::group_properties(out))
 }
 
 /// The most recent events of a window, newest first.
@@ -2353,13 +2446,11 @@ mod tests {
         // The main file holds the sites and the bookkeeping — and nothing else.
         assert_eq!(main_tables(&path), vec!["meta", "website"]);
 
-        // The site's file holds the facts — under Umami's names, and the
-        // properties in the table of their own.
+        // The site's file holds the facts — under Umami's names. **The
+        // properties are in the event row** (three map columns), so there is
+        // no property table.
         let site_file = crate::db::site_path(&path, &one.id, "sqlite");
-        assert_eq!(
-            main_tables(&site_file),
-            vec!["event_data", "revenue", "website_event"]
-        );
+        assert_eq!(main_tables(&site_file), vec!["revenue", "website_event"]);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

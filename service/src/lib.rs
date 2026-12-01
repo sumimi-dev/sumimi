@@ -22,6 +22,7 @@ pub mod machine;
 pub mod memcheck;
 pub mod models;
 pub mod pool;
+pub mod props;
 pub mod query;
 pub mod queue;
 pub mod reports;

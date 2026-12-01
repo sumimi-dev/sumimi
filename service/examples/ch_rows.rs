@@ -105,6 +105,33 @@ fn json_row(row: &dyn Row) -> anyhow::Result<String> {
                 serde_json::Value::from(row.int(column.name)?.unwrap_or_default())
             }
             Kind::Real => serde_json::Value::from(row.float(column.name)?.unwrap_or_default()),
+            Kind::Bool => serde_json::Value::Bool(row.bool(column.name)?.unwrap_or_default()),
+            Kind::Map(value) => {
+                // **A map is a JSON object** — the key and the value in one
+                // place, and the value keeping its type.
+                let mut map = serde_json::Map::new();
+                match value {
+                    schema::MapValue::Text => {
+                        for (key, text) in row.map_text(column.name)?.unwrap_or_default() {
+                            map.insert(key, serde_json::Value::String(text));
+                        }
+                    }
+                    schema::MapValue::Real => {
+                        for (key, number) in row.map_number(column.name)?.unwrap_or_default() {
+                            map.insert(key, serde_json::Value::from(number));
+                        }
+                    }
+                    schema::MapValue::Time => {
+                        for (key, moment) in row.map_time(column.name)?.unwrap_or_default() {
+                            map.insert(
+                                key,
+                                serde_json::Value::String(moment.format("%Y-%m-%d %H:%M:%S%.3f").to_string()),
+                            );
+                        }
+                    }
+                }
+                serde_json::Value::Object(map)
+            }
             Kind::Time => {
                 let moment = row.time(column.name)?;
                 let seconds = match moment {

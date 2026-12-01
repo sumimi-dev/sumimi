@@ -30,27 +30,6 @@ fn columns() -> &'static [sumimi_service::schema::Column] {
     sumimi_service::schema::EVENT
 }
 
-/// **The Iceberg type of a column** — the map the table's schema declares.
-///
-/// * the sixteen-byte ids (the event id, the visit id, the user id) ⇒
-///   **`fixed[16]`** — Iceberg v2 has no `uuid` type (that is v3), and the
-///   bytes are the same either way;
-/// * the visitor's id ⇒ `binary` (its width is not fixed: ours is eight
-///   bytes, a row that came from Umami is sixteen);
-/// * the moments ⇒ `timestamp` (microseconds).
-fn iceberg_type(kind: sumimi_service::schema::Kind) -> &'static str {
-    use sumimi_service::schema::Kind;
-    match kind {
-        Kind::RowId | Kind::EventId | Kind::Uuid => "fixed16",
-        Kind::Text => "string",
-        Kind::Blob => "binary",
-        Kind::Int => "long",
-        Kind::Small => "int",
-        Kind::Real => "double",
-        Kind::Time => "timestamp",
-    }
-}
-
 fn main() -> anyhow::Result<()> {
     let conn = Connection::open_in_memory()?;
     let version: String = conn.query_row("SELECT version()", [], |row| row.get(0))?;
@@ -129,20 +108,15 @@ fn main() -> anyhow::Result<()> {
     // The sidecar: the columns with their ids and their Iceberg types — the
     // map the Iceberg table's schema has to declare, and the same map the
     // `FIELD_IDS` option wrote.
-    let schema = columns
-        .iter()
-        .enumerate()
-        .map(|(index, column)| {
-            format!(
-                "{{\"name\": \"{}\", \"id\": {}, \"type\": \"{}\", \"optional\": {}}}",
-                column.name,
-                index + 1,
-                iceberg_type(column.kind),
-                column.nullable
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
+    //
+    // **The schema is the cold tier's own** (see `crate::cold::iceberg_schema`)
+    // — the map columns bring their **nested** ids with them (the key and the
+    // value of a map), which the file cannot carry (DuckDB's `FIELD_IDS` is a
+    // flat map of column names).
+    let schema = sumimi_service::cold::iceberg_schema("website_event")
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_string();
     let sidecar = format!(
         "{{\"file\": \"/tmp/parquet_fieldids_with_field_ids.parquet\", \"rows\": {rows}, \"columns\": [{schema}]}}"
     );

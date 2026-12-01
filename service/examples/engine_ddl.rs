@@ -49,6 +49,18 @@ impl Types for ClickHouse {
     fn time(&self) -> String {
         "DateTime64(3)".to_string()
     }
+    fn bool(&self) -> String {
+        "Bool".to_string()
+    }
+    /// **ClickHouse has a map** — and the codec on it is the point (the
+    /// default is LZ4; ZSTD(3) is 4.2 times smaller).
+    fn map(&self, value: schema::MapValue) -> String {
+        match value {
+            schema::MapValue::Text => "Map(String, String)".to_string(),
+            schema::MapValue::Real => "Map(String, Float64)".to_string(),
+            schema::MapValue::Time => "Map(String, DateTime64(3))".to_string(),
+        }
+    }
 }
 
 /// How SQLite spells the kinds.
@@ -84,6 +96,13 @@ impl Types for Sqlite {
     }
     fn time(&self) -> String {
         "INTEGER".to_string()
+    }
+    fn bool(&self) -> String {
+        "BOOLEAN".to_string()
+    }
+    /// **SQLite has no map** — a map is a JSON object in a text column.
+    fn map(&self, _value: schema::MapValue) -> String {
+        "TEXT".to_string()
     }
 }
 
