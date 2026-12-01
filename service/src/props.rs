@@ -178,24 +178,12 @@ impl Props {
 /// A value that is not text is skipped: the column holds one kind of value,
 /// so anything else is not a property of ours.
 pub fn json_text(text: &str) -> Vec<(String, String)> {
-    json_object(text)
-        .into_iter()
-        .filter_map(|(key, value)| match value {
-            serde_json::Value::String(text) => Some((key, text)),
-            _ => None,
-        })
-        .collect()
+    value_text(&parse(text))
 }
 
 /// **A JSON object read as a map of numbers**.
 pub fn json_number(text: &str) -> Vec<(String, f64)> {
-    json_object(text)
-        .into_iter()
-        .filter_map(|(key, value)| match value {
-            serde_json::Value::Number(number) => number.as_f64().map(|number| (key, number)),
-            _ => None,
-        })
-        .collect()
+    value_number(&parse(text))
 }
 
 /// **A JSON object read as a map of dates**.
@@ -203,28 +191,57 @@ pub fn json_number(text: &str) -> Vec<(String, f64)> {
 /// **The date is a string** (see [`DATE_FORMAT`]); a string that is not a
 /// date is skipped.
 pub fn json_date(text: &str) -> Vec<(String, NaiveDateTime)> {
-    json_object(text)
-        .into_iter()
-        .filter_map(|(key, value)| match value {
-            serde_json::Value::String(text) => {
-                NaiveDateTime::parse_from_str(&text, DATE_FORMAT).ok().map(|moment| (key, moment))
-            }
-            _ => None,
-        })
-        .collect()
+    value_date(&parse(text))
+}
+
+/// **A JSON value read as a map of text** — for the engines that hand the
+/// map over as a value and not as text (PostgreSQL's JSONB).
+pub fn value_text(value: &serde_json::Value) -> Vec<(String, String)> {
+    match value {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .filter_map(|(key, value)| match value {
+                serde_json::Value::String(text) => Some((key.clone(), text.clone())),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// **A JSON value read as a map of numbers**.
+pub fn value_number(value: &serde_json::Value) -> Vec<(String, f64)> {
+    match value {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .filter_map(|(key, value)| match value {
+                serde_json::Value::Number(number) => number.as_f64().map(|number| (key.clone(), number)),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// **A JSON value read as a map of dates**.
+pub fn value_date(value: &serde_json::Value) -> Vec<(String, NaiveDateTime)> {
+    match value {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .filter_map(|(key, value)| match value {
+                serde_json::Value::String(text) => NaiveDateTime::parse_from_str(text, DATE_FORMAT)
+                    .ok()
+                    .map(|moment| (key.clone(), moment)),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// **A JSON object, as it is.**
-fn json_object(text: &str) -> Vec<(String, serde_json::Value)> {
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
-        return Vec::new();
-    };
-    let Some(map) = value.as_object() else {
-        return Vec::new();
-    };
-    map.iter()
-        .map(|(key, value)| (key.clone(), value.clone()))
-        .collect()
+fn parse(text: &str) -> serde_json::Value {
+    serde_json::from_str::<serde_json::Value>(text).unwrap_or(serde_json::Value::Null)
 }
 
 #[cfg(test)]
