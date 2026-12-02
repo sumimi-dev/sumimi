@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sumimi — self-hosted web analytics for a cheap VPS</title>
-<meta name="description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 50–85× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.">
+<meta name="description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.">
 <link rel="canonical" href="https://sumimi.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta property="og:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 50–85× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.">
+<meta property="og:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.">
 <meta property="og:url" content="https://sumimi.dev/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,10 +18,10 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta name="twitter:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 50–85× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.">
+<meta name="twitter:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 50–85× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.5.4", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 50–85× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.7.0", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -162,17 +162,19 @@
             server is a handful of files on disk with no database server to install, secure or
             upgrade. The measurements are in
             <a href="blog/why-duckdb/">why DuckDB</a>: on the same data it needs
-            <strong>50–85× less space</strong> than Umami on PostgreSQL, and the panel queries
-            that took seconds take milliseconds.
+            <strong>28× less space</strong> than Umami on PostgreSQL for the whole database, and
+            the panel queries that took seconds take milliseconds.
           </p>
         </li>
       </ol>
     </div>
 
     <p>
-      Fifteen months of history became seven years on the same disk. The measured factor is
-      larger than that — 50–85× depending on how repetitive your URLs and titles are — but
-      the disk stopped being the thing I think about, and that was the whole point.
+      Fifteen months of history became seven years on the same disk. The measured factor
+      depends on how repetitive your URLs and titles are — 28× for the whole database, more on
+      the marginal cost of a single row, which is
+      <a href="blog/why-duckdb/">why DuckDB</a> goes into — but the disk stopped being the
+      thing I think about, and that was the whole point.
     </p>
 
     <h2>What it turned into</h2>
@@ -376,50 +378,42 @@
 
     <h2>The numbers that started it</h2>
     <p>
-      The same traffic, stored two ways — Umami on PostgreSQL, and Sumimi on DuckDB. Both
-      measured, on the same rows, with the same fields:
+      The same traffic, stored and served two ways — Umami v3 on PostgreSQL, and Sumimi on
+      DuckDB. One million visits (2,767,665 rows), one machine, one turn each, the same
+      fields:
     </p>
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>views a day</th><th>Umami + PostgreSQL</th><th>Sumimi + DuckDB</th></tr>
+          <tr>
+            <th>the measurement</th>
+            <th>Umami v3<br>PostgreSQL</th>
+            <th>Sumimi<br>DuckDB</th>
+            <th>Sumimi + archive<br>DuckDB</th>
+          </tr>
         </thead>
         <tbody>
-          <tr><td>10 000</td><td>17.3 GB / year</td><td><strong>0.20 GB / year</strong></td></tr>
-          <tr><td>100 000</td><td>173 GB / year</td><td><strong>2.0 GB / year</strong></td></tr>
-          <tr><td>1 000 000</td><td>1.73 TB / year</td><td><strong>20 GB / year</strong></td></tr>
+          <tr><td>the disk it takes</td><td>3,406 MB</td><td><strong>121.9 MB</strong></td><td><strong>55.6 MB</strong></td></tr>
+          <tr><td>per page view</td><td>1,396 B</td><td><strong>50 B</strong></td><td><strong>23 B</strong></td></tr>
+          <tr><td>writing it, in bulk</td><td>87.1 s</td><td><strong>17.2 s</strong></td><td>26.7 s</td></tr>
+          <tr><td>writing it, 100 hits at a time</td><td>112.2 s</td><td><strong>71.1 s</strong></td><td>70.7 s</td></tr>
+          <tr><td>the summary panel</td><td>996 ms</td><td><strong>55 ms</strong></td><td>80 ms</td></tr>
+          <tr><td>the top pages panel</td><td>1,995 ms</td><td><strong>6 ms</strong></td><td>16 ms</td></tr>
         </tbody>
       </table>
     </div>
     <p>
-      That is <strong>85× less space</strong> on the marginal cost — the fair comparison,
-      with the fixed overhead of an empty file taken out. On real site data, with real UUID
-      identifiers, it is about <strong>50×</strong>; the difference is how much your URLs and
-      titles repeat. Either way the gap is not a detail: PostgreSQL spends
+      That is <strong>28× less space</strong> for the whole database — and the panels follow the
+      storage: a query that took a second on PostgreSQL takes milliseconds here. The third
+      column is with the <strong>archive job</strong> on: it moves the days that are older than
+      a couple of days into Parquet shards and drops them from the hot file, and the reports
+      read the shards and the hot rows together. It is off by default today.
+    </p>
+    <p>
+      The gap is not a detail: PostgreSQL spends
       <strong>68% of its space on indexes</strong> on a table that is only ever appended to,
-      and a columnar engine compresses the repetition instead.
-    </p>
-    <p>
-      The queries follow the storage. The same panels, the same data, two engines:
-    </p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>the panel</th><th>DuckDB</th><th>SQLite</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>summary</td><td><strong>8.3 ms</strong></td><td>234.7 ms</td></tr>
-          <tr><td>timeseries</td><td><strong>5.1 ms</strong></td><td>97.0 ms</td></tr>
-          <tr><td>top 50 pages</td><td><strong>1.4 ms</strong></td><td>70.9 ms</td></tr>
-          <tr><td>referrers</td><td><strong>2.1 ms</strong></td><td>68.7 ms</td></tr>
-          <tr><td>browsers</td><td><strong>3.8 ms</strong></td><td>120.3 ms</td></tr>
-          <tr><td>countries</td><td><strong>3.7 ms</strong></td><td>115.3 ms</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      That is the stutter, gone. The story of how each of these numbers was measured — and
-      what the measurement traps were — is in
+      and a columnar engine compresses the repetition instead. How each of these numbers was
+      measured — and what the measurement traps were — is in
       <a href="blog/why-duckdb/">why DuckDB</a> and
       <a href="blog/how-much-traffic/">how much traffic a small box takes</a>.
     </p>

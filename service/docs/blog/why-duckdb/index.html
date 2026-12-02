@@ -103,6 +103,15 @@
           The difference is the identifier format and how much your URLs and titles repeat.
           So: <strong>promise 50–85×, and say which one you mean.</strong>
         </p>
+        <p>
+          A later round (2026-12-01, v0.7.0) measured the <strong>whole database</strong>
+          instead of the marginal cost, with one million visits on one machine: the same
+          traffic took 3,406 MB on Umami v3 + PostgreSQL, <strong>121.9 MB on DuckDB</strong>
+          (28×), and <strong>55.6 MB</strong> with the archive job on (61×). The panels
+          followed the storage — a summary took 996 ms on PostgreSQL and 55 ms on DuckDB.
+          The <a href="../../">home page</a> quotes that round; this post quotes the
+          marginal cost, because that is the question it answers.
+        </p>
       </div>
 
       <h2>Where the space goes on the PostgreSQL side</h2>
