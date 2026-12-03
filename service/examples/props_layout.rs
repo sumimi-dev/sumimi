@@ -9,6 +9,7 @@
 //! | `baseline` | `zero INTEGER` | the overhead — one column that is always zero |
 //! | `bool_only` | `has_props BOOLEAN` | today's column, alone |
 //! | `bool_int` | `has_props BOOLEAN`, `props_level INTEGER` | `1 + 0` = event, `1 + 1` = session, `1 + 2` = visit |
+//! | `bool_int_full` | the same, with the level spelled out | `0` = none, `1` = event, `2` = session, `3` = visit — the boolean beside it says the same thing twice |
 //! | `int_only` | `props_level INTEGER` | 0 = none, 1 = event, 2 = session, 3 = visit |
 //! | `int_int` | `props_level INTEGER`, `props_flags INTEGER` | the same level, and a flags column that is empty for now |
 //! | `packed` | `props_packed INTEGER` | the low bits are the level, the high bits are the flags |
@@ -90,6 +91,7 @@ fn ddl(layout: &str) -> String {
         "baseline" => "CREATE TABLE t (zero INTEGER)".to_string(),
         "bool_only" => "CREATE TABLE t (has_props BOOLEAN)".to_string(),
         "bool_int" => "CREATE TABLE t (has_props BOOLEAN, props_level INTEGER)".to_string(),
+        "bool_int_full" => "CREATE TABLE t (has_props BOOLEAN, props_level INTEGER)".to_string(),
         "int_only" => "CREATE TABLE t (props_level INTEGER)".to_string(),
         "int_int" => "CREATE TABLE t (props_level INTEGER, props_flags INTEGER)".to_string(),
         "packed" => "CREATE TABLE t (props_packed INTEGER)".to_string(),
@@ -103,13 +105,17 @@ fn insert(layout: &str) -> String {
     // The boolean layout: the level is 0 = event, 1 = session, 2 = visit.
     let level = match layout {
         "bool_int" => format!("CASE WHEN {has} THEN (g % 3) ELSE 0 END"),
+        // **The same layout with the level spelled out**: 0 = none, 1 = event,
+        // 2 = session, 3 = visit — the level column carries the "has" bit by
+        // itself, so the boolean beside it says the same thing twice.
+        "bool_int_full" => format!("CASE WHEN {has} THEN 1 + (g % 3) ELSE 0 END"),
         // The int layouts: 0 = none, 1 = event, 2 = session, 3 = visit.
         _ => format!("CASE WHEN {has} THEN 1 + (g % 3) ELSE 0 END"),
     };
     let values = match layout {
         "baseline" => "0".to_string(),
         "bool_only" => has.clone(),
-        "bool_int" => format!("{has}, {level}"),
+        "bool_int" | "bool_int_full" => format!("{has}, {level}"),
         "int_only" => level.clone(),
         "int_int" => format!("{level}, 0"),
         "packed" => level.clone(),
@@ -134,6 +140,11 @@ fn filters(layout: &str) -> Vec<(&'static str, String)> {
             ("has", "has_props".to_string()),
             ("level", "props_level = 1".to_string()),
             ("both", "has_props AND props_level = 1".to_string()),
+        ],
+        "bool_int_full" => vec![
+            ("has", "has_props".to_string()),
+            ("level", "props_level = 2".to_string()),
+            ("both", "has_props AND props_level = 2".to_string()),
         ],
         "int_only" | "int_int" => vec![
             ("has", "props_level > 0".to_string()),
