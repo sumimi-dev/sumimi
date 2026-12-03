@@ -37,7 +37,7 @@ fn app(name: &str, limits: sumimi_service::limits::Limits) -> (axum::Router, Wri
 
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;

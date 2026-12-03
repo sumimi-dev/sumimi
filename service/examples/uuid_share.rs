@@ -46,7 +46,7 @@ fn main() {
                 hostname VARCHAR, channel VARCHAR,
                 browser VARCHAR, browser_version VARCHAR, os VARCHAR, os_version VARCHAR,
                 device VARCHAR, screen VARCHAR, language VARCHAR,
-                country VARCHAR, region VARCHAR, city VARCHAR,
+                region VARCHAR, subdivision VARCHAR, city VARCHAR,
                 utm_source VARCHAR, utm_medium VARCHAR, utm_campaign VARCHAR,
                 utm_content VARCHAR, utm_term VARCHAR,
                 event_type VARCHAR, event_name VARCHAR, tag VARCHAR, data VARCHAR);

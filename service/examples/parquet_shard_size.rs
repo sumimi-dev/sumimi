@@ -51,7 +51,7 @@ fn fill(conn: &Connection, rows: i64, shape: &str) -> anyhow::Result<()> {
         ("device", "CASE WHEN i % 3 = 0 THEN 'mobile' ELSE 'desktop' END".to_string()),
         ("browser", "CASE WHEN i % 4 = 0 THEN 'safari' ELSE 'chrome' END".to_string()),
         ("os", "CASE WHEN i % 5 = 0 THEN 'ios' ELSE 'macos' END".to_string()),
-        ("country", "CASE WHEN i % 7 = 0 THEN 'DE' WHEN i % 11 = 0 THEN 'JP' ELSE 'US' END".to_string()),
+        ("region", "CASE WHEN i % 7 = 0 THEN 'DE' WHEN i % 11 = 0 THEN 'JP' ELSE 'US' END".to_string()),
         ("language", "'en'".to_string()),
         ("referrer_name", "CASE WHEN i % 6 = 0 THEN 'direct' ELSE 'google' END".to_string()),
         ("event_type", "'pageview'".to_string()),
@@ -71,7 +71,7 @@ fn fill(conn: &Connection, rows: i64, shape: &str) -> anyhow::Result<()> {
             ("browser_version", "'120.0.6099.109'".to_string()),
             ("os_version", "'14.2.1'".to_string()),
             ("screen", "'1920x1080'".to_string()),
-            ("region", "'California'".to_string()),
+            ("subdivision", "'California'".to_string()),
             ("city", "'San Francisco'".to_string()),
             ("latitude", "37.7749".to_string()),
             ("longitude", "-122.4194".to_string()),
@@ -255,7 +255,7 @@ fn event_id_cost(dir: &std::path::Path) -> anyhow::Result<()> {
                     "'chrome'".to_string()
                 } else if c == "os" {
                     "'macos'".to_string()
-                } else if c == "country" {
+                } else if c == "region" {
                     "'US'".to_string()
                 } else if c == "language" {
                     "'en'".to_string()

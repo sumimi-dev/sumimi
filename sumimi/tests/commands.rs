@@ -79,7 +79,7 @@ fn the_reports_answer() {
     let dir = temp_dir("reports");
     let website = instance(&dir);
 
-    for report in ["pages", "referrers", "browsers", "countries", "timeseries", "sessions"] {
+    for report in ["pages", "referrers", "browsers", "regions", "timeseries", "sessions"] {
         let (ok, output) = run(&dir, &[report, &website]);
         assert!(ok, "{report} failed: {output}");
     }

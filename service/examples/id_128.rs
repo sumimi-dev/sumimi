@@ -195,8 +195,8 @@ fn full_row(dir: &std::path::Path, rows: i64) -> anyhow::Result<()> {
                 "os_version" => "'14.2.1'".to_string(),
                 "device" => "'desktop'".to_string(),
                 "screen" => "'1920x1080'".to_string(),
-                "country" => "'US'".to_string(),
-                "region" => "'California'".to_string(),
+                "region" => "'US'".to_string(),
+                "subdivision" => "'California'".to_string(),
                 "city" => "'San Francisco'".to_string(),
                 "latitude" | "longitude" | "lcp" | "inp" | "cls" | "fcp" | "ttfb" => {
                     "1.234".to_string()

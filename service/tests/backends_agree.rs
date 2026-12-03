@@ -93,8 +93,8 @@ fn hits() -> Vec<Hit> {
                     .device(if number % 4 == 0 { "mobile" } else { "desktop" })
                     .screen("1920x1080")
                     .language(if number % 2 == 0 { "en-US" } else { "de-DE" })
-                    .country(if number % 2 == 0 { "DE" } else { "FR" })
-                    .region(if number % 2 == 0 { "Berlin" } else { "Ile-de-France" })
+                    .region(if number % 2 == 0 { "DE" } else { "FR" })
+                    .subdivision(if number % 2 == 0 { "Berlin" } else { "Ile-de-France" })
                     .city(if number % 2 == 0 { "Berlin" } else { "Paris" })
                     .utm_source("twitter")
                     .utm_medium("social")
@@ -188,11 +188,11 @@ fn the_two_engines_answer_the_same() {
         ("the browsers", Dimension::Browser),
         ("the systems", Dimension::Os),
         ("the devices", Dimension::Device),
-        ("the countries", Dimension::Country),
+        ("the regions", Dimension::Region),
         ("the languages", Dimension::Language),
         ("the screens", Dimension::Screen),
         ("the channels", Dimension::Channel),
-        ("the regions", Dimension::Region),
+        ("the subdivisions", Dimension::Subdivision),
         ("the cities", Dimension::City),
         ("the hosts", Dimension::Host),
         ("the tags", Dimension::Tag),

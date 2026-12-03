@@ -315,7 +315,12 @@ impl Cold {
     ///
     /// The `part` column is the hive partition DuckDB finds in the
     /// directory names; it is dropped here, so the shard's columns are the
-    /// table's columns, in the table's order.
+    /// table's columns.
+    ///
+    /// **A shard written before a column was added does not have that
+    /// column** — the shards are frozen when they are written. The union with
+    /// the hot table is therefore **by name**: the column that the shard does
+    /// not have is NULL in its rows, and the read goes on.
     pub fn read_expr(&self, site: &str, table: &str) -> Option<String> {
         if !self.has_shards(site) {
             return None;

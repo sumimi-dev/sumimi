@@ -37,7 +37,7 @@ fn hit(
     website: &str,
     url: &str,
     referrer: &str,
-    country: &str,
+    region: &str,
     city: &str,
     hostname: &str,
     tag: &str,
@@ -58,8 +58,8 @@ fn hit(
         .referrer(referrer)
         .hostname(hostname)
         .channel(channel)
-        .country(country)
-        .region(country)
+        .region(region)
+        .subdivision(region)
         .city(city)
         .tag(tag)
         .build()
@@ -105,14 +105,14 @@ fn the_channels_come_out_of_the_referrer() {
     assert_eq!(search.value, 2);
 }
 
-/// The region, the city and the host are what was stored.
+/// The subdivision, the city and the host are what was stored.
 #[test]
 fn the_place_and_the_host_are_what_was_stored() {
     let (db, website) = database("places");
 
-    let regions = db.breakdown(&query(&website), Dimension::Region).unwrap();
-    assert_eq!(regions.len(), 2);
-    assert!(regions.iter().any(|row| row.name == "DE"));
+    let subdivisions = db.breakdown(&query(&website), Dimension::Subdivision).unwrap();
+    assert_eq!(subdivisions.len(), 2);
+    assert!(subdivisions.iter().any(|row| row.name == "DE"));
 
     let cities = db.breakdown(&query(&website), Dimension::City).unwrap();
     assert!(cities.iter().any(|row| row.name == "Berlin"));

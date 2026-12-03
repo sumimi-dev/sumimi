@@ -369,7 +369,7 @@ pub fn seed(storage: &dyn Storage, options: &SeedOptions) -> Result<(String, u64
             let browser = rng.weighted(BROWSERS);
             let os = rng.weighted(SYSTEMS);
             let device = rng.weighted(DEVICES);
-            let country = rng.weighted(COUNTRIES);
+            let region = rng.weighted(COUNTRIES);
             let language = rng.weighted(LANGUAGES);
             let screen = rng.weighted(SCREENS);
             let source = rng.weighted(SOURCES);
@@ -435,8 +435,8 @@ pub fn seed(storage: &dyn Storage, options: &SeedOptions) -> Result<(String, u64
                     device: Some(device.to_string()),
                     screen: Some(screen.to_string()),
                     language: Some(language.to_string()),
-                    country: Some(country.to_string()),
-                    region: None,
+                    region: Some(region.to_string()),
+                    subdivision: None,
                     city: None,
                     latitude: None,
                     longitude: None,
@@ -495,8 +495,8 @@ pub fn seed(storage: &dyn Storage, options: &SeedOptions) -> Result<(String, u64
                     device: Some(device.to_string()),
                     screen: Some(screen.to_string()),
                     language: Some(language.to_string()),
-                    country: Some(country.to_string()),
-                    region: None,
+                    region: Some(region.to_string()),
+                    subdivision: None,
                     city: None,
                     latitude: None,
                     longitude: None,

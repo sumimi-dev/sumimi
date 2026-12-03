@@ -159,8 +159,8 @@ fn build(path: &PathBuf, rows: i64, shape: &Shape, full: bool) -> anyhow::Result
                      created_at TIMESTAMP, url VARCHAR, url_query VARCHAR, title VARCHAR,
                      referrer VARCHAR, referrer_path VARCHAR, hostname VARCHAR, channel VARCHAR,
                      browser VARCHAR, browser_version VARCHAR, os VARCHAR, os_version VARCHAR,
-                     device VARCHAR, screen VARCHAR, language VARCHAR, country VARCHAR,
-                     region VARCHAR, city VARCHAR, latitude DOUBLE, longitude DOUBLE,
+                     device VARCHAR, screen VARCHAR, language VARCHAR, region VARCHAR,
+                     subdivision VARCHAR, city VARCHAR, latitude DOUBLE, longitude DOUBLE,
                      event_type VARCHAR);",
                 ddl = shape.ddl
             ))?;

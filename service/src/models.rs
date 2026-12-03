@@ -38,7 +38,7 @@ pub struct Hit {
     /// The visitor's IP address, the raw one.
     ///
     /// It is stored, not hashed away: the site's owner wants the full set of
-    /// dimensions, and the address is what the country, the region and the city
+    /// dimensions, and the address is what the region, the subdivision and the city
     /// are worked out of.
     pub ip: String,
     /// The coarse prefix of the address — a /24 for IPv4, a /64 for IPv6.
@@ -105,10 +105,10 @@ pub struct Hit {
     pub screen: Option<String>,
     /// The interface language.
     pub language: Option<String>,
-    /// The country.
-    pub country: Option<String>,
     /// The region.
     pub region: Option<String>,
+    /// The subdivision.
+    pub subdivision: Option<String>,
     /// The city.
     pub city: Option<String>,
     /// The latitude of the visitor.
@@ -383,9 +383,9 @@ pub struct Payload {
     /// The viewport size.
     #[serde(default, deserialize_with = "optional_text")]
     pub screen: Option<String>,
-    /// The region of the visitor.
+    /// The subdivision of the visitor.
     #[serde(default, deserialize_with = "optional_text")]
-    pub region: Option<String>,
+    pub subdivision: Option<String>,
     /// The city of the visitor.
     #[serde(default, deserialize_with = "optional_text")]
     pub city: Option<String>,
@@ -632,7 +632,7 @@ pub struct Website {
     pub created_at: chrono::NaiveDateTime,
     pub updated_at: chrono::NaiveDateTime,
     pub retention_days: i32,
-    pub country_header: Option<String>,
+    pub region_header: Option<String>,
     /// **The site's own switches** — see [`crate::settings`].
     ///
     /// An object; a switch that is not in it inherits the instance's default.
@@ -663,7 +663,7 @@ pub struct UpdateWebsite {
     #[serde(default)]
     pub retention_days: Option<i32>,
     #[serde(default)]
-    pub country_header: Option<String>,
+    pub region_header: Option<String>,
     /// **The site's own switches** — the whole object replaces the old one.
     ///
     /// `null` (or an empty object) puts every switch back to the instance's
@@ -762,10 +762,10 @@ pub struct SessionRow {
     pub os: Option<String>,
     /// The device class.
     pub device: Option<String>,
-    /// The country.
-    pub country: Option<String>,
     /// The region.
     pub region: Option<String>,
+    /// The subdivision.
+    pub subdivision: Option<String>,
     /// The city.
     pub city: Option<String>,
     /// The interface language.
@@ -808,8 +808,8 @@ pub struct EventRow {
     pub referrer_path: Option<String>,
     /// The referrer query.
     pub referrer_query: Option<String>,
-    /// The country.
-    pub country: Option<String>,
+    /// The region.
+    pub region: Option<String>,
     /// The city.
     pub city: Option<String>,
     /// The browser family.
@@ -911,7 +911,7 @@ pub struct StatsQuery {
     #[serde(default)]
     pub device: Option<String>,
     #[serde(default)]
-    pub country: Option<String>,
+    pub region: Option<String>,
     #[serde(default)]
     pub event: Option<String>,
     #[serde(default)]
@@ -950,8 +950,8 @@ pub enum ReportKind {
     Os,
     /// The device breakdown.
     Devices,
-    /// The country breakdown.
-    Countries,
+    /// The region breakdown.
+    Regions,
     /// The language breakdown.
     Languages,
     /// The screen size breakdown.
@@ -960,8 +960,8 @@ pub enum ReportKind {
     Events,
     /// The traffic channels.
     Channels,
-    /// The regions of the visitors.
-    Regions,
+    /// The subdivisions of the visitors.
+    Subdivisions,
     /// The cities of the visitors.
     Cities,
     /// The hostnames of the sites.
@@ -987,8 +987,8 @@ impl ReportKind {
             ReportKind::Browsers,
             ReportKind::Os,
             ReportKind::Devices,
-            ReportKind::Countries,
             ReportKind::Regions,
+            ReportKind::Subdivisions,
             ReportKind::Cities,
             ReportKind::Languages,
             ReportKind::Screens,

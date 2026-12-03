@@ -33,7 +33,7 @@ fn hit(website: &str, session: &str, visitor: &str, url: &str, days_ago: i64) ->
         .browser("Chrome")
         .os("macOS")
         .device("desktop")
-        .country("DE")
+        .region("DE")
         .language("en-US")
         .screen("1920x1080")
         .build()
@@ -199,8 +199,8 @@ fn the_dimension_is_read_from_the_question() {
         Some(Dimension::Device)
     );
     assert_eq!(
-        analyst::parse("which countries", now).dimension,
-        Some(Dimension::Country)
+        analyst::parse("which regions", now).dimension,
+        Some(Dimension::Region)
     );
 }
 
@@ -514,7 +514,7 @@ fn the_chinese_dimension_is_read_from_the_question() {
     );
     assert_eq!(
         analyst::parse("哪些国家", now).dimension,
-        Some(Dimension::Country)
+        Some(Dimension::Region)
     );
     assert_eq!(
         analyst::parse("哪些城市", now).dimension,

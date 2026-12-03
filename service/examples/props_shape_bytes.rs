@@ -81,7 +81,7 @@ fn path_of(name: &str) -> String {
 /// **A value for one column of the event table**, given the row number `g`.
 ///
 /// The values vary the way traffic varies: the paths repeat (fifty of them),
-/// the countries repeat (thirty), the ids are all different. A column that
+/// the regions repeat (thirty), the ids are all different. A column that
 /// never repeats would measure the dictionary, not the shape.
 fn value_for(column: &sumimi_service::schema::Column, g: &str) -> String {
     use sumimi_service::schema::Kind;

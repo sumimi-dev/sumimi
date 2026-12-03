@@ -147,7 +147,7 @@ fn columns() -> Vec<(String, String, String)> {
             "'A reasonably long article title number ' || (i % 1000)".to_string(),
         ),
         (
-            "country".to_string(),
+            "region".to_string(),
             "VARCHAR".to_string(),
             format!(
                 "CASE {v} % 8 WHEN 0 THEN 'DE' WHEN 1 THEN 'US' WHEN 2 THEN 'FR' WHEN 3 THEN 'GB' \

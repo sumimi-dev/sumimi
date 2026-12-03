@@ -64,13 +64,13 @@ struct Cli {
 enum GeoipCommand {
     /// Download the geolocation database into the instance directory.
     Download {
-        /// The small one: the country only.
+        /// The small one: the region only.
         ///
-        /// The country database is a tenth of the size, and it is what a small
-        /// box can hold in memory. The city one adds the region, the city and
+        /// The region database is a tenth of the size, and it is what a small
+        /// box can hold in memory. The city one adds the subdivision, the city and
         /// the coordinates.
         #[arg(long)]
-        country: bool,
+        region: bool,
     },
 }
 
@@ -105,8 +105,8 @@ enum Command {
     Os(WindowArgs),
     /// Show the device breakdown.
     Devices(WindowArgs),
-    /// Show the country breakdown.
-    Countries(WindowArgs),
+    /// Show the region breakdown.
+    Regions(WindowArgs),
     /// Show the language breakdown.
     Languages(WindowArgs),
     /// Show the screen size breakdown.
@@ -115,8 +115,8 @@ enum Command {
     Events(WindowArgs),
     /// Show the traffic channels.
     Channels(WindowArgs),
-    /// Show the regions of the visitors.
-    Regions(WindowArgs),
+    /// Show the subdivisions of the visitors.
+    Subdivisions(WindowArgs),
     /// Show the cities of the visitors.
     Cities(WindowArgs),
     /// Show the hostnames of the sites.
@@ -430,9 +430,9 @@ pub fn run() -> Result<()> {
             cmd_seed(&cli, options)
         }
         Command::Geoip { command } => match command {
-            GeoipCommand::Download { country } => {
-                let kind = if *country {
-                    geoip::Kind::Country
+            GeoipCommand::Download { region } => {
+                let kind = if *region {
+                    geoip::Kind::Region
                 } else {
                     geoip::Kind::City
                 };
@@ -1075,12 +1075,12 @@ fn report_request(command: &Command) -> Result<ReportRequest> {
         Command::Browsers(args) => ReportRequest::windowed(Report::Browsers, args)?,
         Command::Os(args) => ReportRequest::windowed(Report::Os, args)?,
         Command::Devices(args) => ReportRequest::windowed(Report::Devices, args)?,
-        Command::Countries(args) => ReportRequest::windowed(Report::Countries, args)?,
+        Command::Regions(args) => ReportRequest::windowed(Report::Regions, args)?,
         Command::Languages(args) => ReportRequest::windowed(Report::Languages, args)?,
         Command::Screens(args) => ReportRequest::windowed(Report::Screens, args)?,
         Command::Events(args) => ReportRequest::windowed(Report::Events, args)?,
         Command::Channels(args) => ReportRequest::windowed(Report::Channels, args)?,
-        Command::Regions(args) => ReportRequest::windowed(Report::Regions, args)?,
+        Command::Subdivisions(args) => ReportRequest::windowed(Report::Subdivisions, args)?,
         Command::Cities(args) => ReportRequest::windowed(Report::Cities, args)?,
         Command::Hosts(args) => ReportRequest::windowed(Report::Hosts, args)?,
         Command::Tags(args) => ReportRequest::windowed(Report::Tags, args)?,
@@ -1297,7 +1297,7 @@ fn print_report(report: Report, value: &Value) {
                                 output::cell(item.get("url").unwrap_or(&Value::Null)),
                                 output::cell(item.get("referrer").unwrap_or(&Value::Null)),
                                 output::cell(item.get("browser").unwrap_or(&Value::Null)),
-                                output::cell(item.get("country").unwrap_or(&Value::Null)),
+                                output::cell(item.get("region").unwrap_or(&Value::Null)),
                                 output::number(
                                     item.get("views").and_then(|v| v.as_i64()).unwrap_or(0),
                                 ),

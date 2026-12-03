@@ -51,7 +51,7 @@ fn alias(website_id: &str) -> String {
 fn register(db: &Db, website_id: &str) {
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES (?1, ?1, ?1, now(), now(), 0, NULL)",
             [website_id],
         )?;

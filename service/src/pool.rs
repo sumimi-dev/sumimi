@@ -504,6 +504,22 @@ impl Db {
                     path.display()
                 );
                 crate::db::write_version(&conn, None)?;
+            } else if version == 16 {
+                // **v16 → v17**: the geography's columns are renamed.
+                //
+                // **The rows are carried over** — the header the proxy sends
+                // is the header it sent; only its name in our vocabulary
+                // changes. The site's own file is migrated when it is
+                // attached (see [`crate::db::migrate_site_geo`]).
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the geography's columns \
+                    are renamed — the rows are carried over",
+                    path.display()
+                );
+                conn.execute_batch(
+                    "ALTER TABLE website RENAME COLUMN country_header TO region_header;",
+                )?;
+                crate::db::write_version(&conn, None)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \

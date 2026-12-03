@@ -454,7 +454,7 @@ fn traffic(
          (event_id, website_id, visit_id, session_id, ip, ip_prefix, user_agent, user_id,
           created_at, url_path, url_query, page_title, referrer_domain, referrer_path,
           referrer_query, referrer_name, hostname, channel, browser, browser_version, os,
-          os_version, device, screen, language, country, region, city, latitude, longitude,
+          os_version, device, screen, language, region, subdivision, city, latitude, longitude,
           utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid,
           msclkid, ttclid, li_fat_id, twclid, lcp, inp, cls, fcp, ttfb, event_type,
           event_name, tag, data)
@@ -489,7 +489,7 @@ fn traffic(
             '10.15.7' AS os_version,
             CASE ({visitors_expr_outer}) % 4 WHEN 0 THEN 'desktop' WHEN 1 THEN 'desktop'
                  WHEN 2 THEN 'mobile' ELSE 'tablet' END AS device,
-            '1920x1080' AS screen, 'en-US' AS language, 'DE' AS country, 'Berlin' AS region,
+            '1920x1080' AS screen, 'en-US' AS language, 'DE' AS region, 'Berlin' AS subdivision,
             'Berlin' AS city, 52.52 AS latitude, 13.405 AS longitude,
             '' AS utm_source, '' AS utm_medium, '' AS utm_campaign, '' AS utm_content, '' AS utm_term,
             '' AS gclid, '' AS fbclid, '' AS msclkid, '' AS ttclid, '' AS li_fat_id, '' AS twclid,
@@ -598,7 +598,7 @@ fn queries(days: i64, table: &str) -> Vec<(&'static str, String)> {
             "event_log",
             format!(
                 "SELECT event_id AS event_id, website_id, visit_id, session_id, created_at, event_name, url_path, hostname, channel, data,
-                        referrer_domain, referrer_path, referrer_query, country, city, browser, os,
+                        referrer_domain, referrer_path, referrer_query, region, city, browser, os,
                         utm_source, utm_medium, utm_campaign, lcp, inp, cls, device
                  FROM {t} WHERE {window}
                  ORDER BY created_at DESC, event_id DESC LIMIT 50 OFFSET 0"

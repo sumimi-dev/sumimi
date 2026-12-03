@@ -22,7 +22,7 @@ fn build(path: &PathBuf, rows: i64) -> anyhow::Result<()> {
     conn.execute_batch(
         "CREATE TABLE probe (
              id BIGINT, website_id VARCHAR, visit_id BIGINT, session_id BIGINT, distinct_id VARCHAR,
-             created_at TIMESTAMP, url VARCHAR, title VARCHAR, browser VARCHAR, country VARCHAR);",
+             created_at TIMESTAMP, url VARCHAR, title VARCHAR, browser VARCHAR, region VARCHAR);",
     )?;
     conn.execute_batch(&format!(
         "INSERT INTO probe

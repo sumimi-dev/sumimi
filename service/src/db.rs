@@ -91,7 +91,7 @@ use duckdb::Connection;
 ///   old values are dropped (a hash cannot be turned back into the id), and
 ///   the collection endpoint takes Umami's `distinctId` as well as our `id`
 ///   (see [`migrate_site_distinct_id`]).
-pub const SCHEMA_VERSION: i64 = 16;
+pub const SCHEMA_VERSION: i64 = 17;
 
 /// How DuckDB spells the kinds.
 pub struct Duck;
@@ -176,6 +176,10 @@ const RENAMED: &[(&str, &str)] = &[
     ("li_fat_id", "lifatid"),
     // **v16**: the site owner's own id was `user_id`.
     ("distinct_id", "user_id"),
+    // **v17**: the geography's columns — the code was `country`, the
+    // subdivision's name was `region`.
+    ("region", "country"),
+    ("subdivision", "region"),
 ];
 
 /// The name a column had before v12.
@@ -386,7 +390,28 @@ pub fn init_main_schema_at(conn: &Connection, catalog: Option<&str>) -> Result<(
     for (table, columns) in MAIN_TABLES {
         create_table(conn, catalog, table, columns)?;
     }
+    // **The header's column is renamed** — an old file has the old name, and
+    // the rename happens here so that it does not matter which version the
+    // file was written by.
+    migrate_website_header(conn, catalog)?;
     write_version(conn, catalog)?;
+    Ok(())
+}
+
+/// **The header's column is renamed.**
+///
+/// **v17**: the column that names the header a proxy sends the region in was
+/// `country_header` and is `region_header` now. **The value does not change**
+/// — it is the header's name.
+fn migrate_website_header(conn: &Connection, catalog: Option<&str>) -> Result<()> {
+    let catalog_name = catalog.unwrap_or("main");
+    if !column_exists_at(conn, catalog_name, "website", "country_header") {
+        return Ok(());
+    }
+    let website = table_name(catalog, "website");
+    conn.execute_batch(&format!(
+        "ALTER TABLE {website} RENAME COLUMN country_header TO region_header"
+    ))?;
     Ok(())
 }
 
@@ -516,6 +541,9 @@ pub fn attach_site(conn: &Connection, path: &Path, website_id: &str) -> Result<S
         // **And the site owner's own id is renamed** (see
         // [`migrate_site_distinct_id`]).
         migrate_site_distinct_id(conn, &alias)?;
+        // **And the geography's columns are renamed** (see
+        // [`migrate_site_geo`]).
+        migrate_site_geo(conn, &alias)?;
     }
     Ok(alias)
 }
@@ -545,6 +573,32 @@ pub fn migrate_site_distinct_id(conn: &Connection, alias: &str) -> Result<()> {
     ))?;
     conn.execute_batch(&format!(
         "UPDATE {events} SET distinct_id = NULL WHERE distinct_id IS NOT NULL"
+    ))?;
+    Ok(())
+}
+
+/// **The geography's columns are renamed, and the subdivision holds a code.**
+///
+/// **v16 → v17**: the column that held the two-letter code was `country` and
+/// is `region` now; the column that held the subdivision's *name* was `region`
+/// and is `subdivision` now, and it holds the subdivision's **code**.
+///
+/// **The columns keep their places** ⇒ ⇒ the field ids of the columns after
+/// them do not move (the Parquet files and the Iceberg schema keep their ids).
+///
+/// **The old values are dropped**: they are names (`Guangdong`), and the
+/// column holds codes (`CN-GD`) now — a name is not a code.
+pub fn migrate_site_geo(conn: &Connection, alias: &str) -> Result<()> {
+    let events = format!("{alias}.website_event");
+    if !column_exists_at(conn, alias, "website_event", "country") {
+        return Ok(());
+    }
+    // **The middle column is renamed first** — the name `region` is taken
+    // until the old `region` has let go of it.
+    conn.execute_batch(&format!("ALTER TABLE {events} RENAME COLUMN region TO subdivision"))?;
+    conn.execute_batch(&format!("ALTER TABLE {events} RENAME COLUMN country TO region"))?;
+    conn.execute_batch(&format!(
+        "UPDATE {events} SET subdivision = NULL WHERE subdivision IS NOT NULL"
     ))?;
     Ok(())
 }
@@ -815,15 +869,37 @@ pub fn split_into_sites(path: &Path, conn: &Connection, instance: u128) -> Resul
     conn.execute_batch(&format!("ATTACH '{escaped}' AS new"))?;
     init_main_schema_at(conn, Some("new"))?;
     // **The columns are named** — the old table has one less than the new one
-    // (the settings column came later), and `SELECT *` would not fit.
+    // (the settings column came later), and `SELECT *` would not fit. The
+    // header's column was renamed in v17, so the old name is on the right.
+    let old_header = if column_exists(conn, "website", "country_header") {
+        "country_header"
+    } else {
+        "region_header"
+    };
     let carried = crate::schema::names(crate::schema::WEBSITE)
         .iter()
         .filter(|name| **name != "settings")
-        .map(|name| format!("\"{name}\""))
+        .map(|name| {
+            let old = if *name == "region_header" {
+                old_header
+            } else {
+                *name
+            };
+            (format!("\"{name}\""), format!("\"{old}\""))
+        })
+        .collect::<Vec<(String, String)>>();
+    let new_columns = carried
+        .iter()
+        .map(|(new, _)| new.clone())
+        .collect::<Vec<String>>()
+        .join(", ");
+    let old_columns = carried
+        .iter()
+        .map(|(_, old)| old.clone())
         .collect::<Vec<String>>()
         .join(", ");
     conn.execute(
-        &format!("INSERT INTO new.website ({carried}) SELECT {carried} FROM main.website"),
+        &format!("INSERT INTO new.website ({new_columns}) SELECT {old_columns} FROM main.website"),
         [],
     )?;
     // **The half the migration used is the instance's half** — so the rows
@@ -877,6 +953,10 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
                     // **The old table has no `ver`** — the column was added
                     // in v0.6, so an old file cannot have it ⇒ ⇒ the rows that
                     // are carried over do not know which version served them.
+                    "NULL".to_string()
+                } else if *new == "subdivision" {
+                    // **The old column held the subdivision's name** — and the
+                    // column holds its code now ⇒ ⇒ a name is not a code.
                     "NULL".to_string()
                 } else if *new == crate::props::FLAG {
                     // **The properties are not in the old table** — they are
@@ -1222,8 +1302,8 @@ pub fn event_row<'a>(
         &hit.device,
         &hit.screen,
         &hit.language,
-        &hit.country,
         &hit.region,
+        &hit.subdivision,
         &hit.city,
         &hit.latitude,
         &hit.longitude,

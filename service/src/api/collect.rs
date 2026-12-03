@@ -608,32 +608,32 @@ pub fn build_hit(
     // The display name of the referrer ("Hacker News"), when it has one.
     let referrer_name = crate::channels::referrer_name(referrer.as_deref());
 
-    // The country: the header first — a proxy in front of the server knows it
+    // The region: the header first — a proxy in front of the server knows it
     // exactly — and the resolver second.
-    let country_header = meta
-        .country_header
+    let region_header = meta
+        .region_header
         .clone()
-        .or_else(|| state.config.country_header.clone());
-    let mut country = country_header
+        .or_else(|| state.config.region_header.clone());
+    let mut region = region_header
         .as_ref()
         .and_then(|header| headers.get(header.as_str()))
         .and_then(|v| v.to_str().ok())
-        .and_then(crate::geo::country_from_header);
-    let mut region = raw.region;
+        .and_then(crate::geo::region_from_header);
+    let mut subdivision = raw.subdivision;
     let mut city = raw.city;
     let mut latitude = None;
     let mut longitude = None;
 
-    if country.is_none() {
+    if region.is_none() {
         let location = state.geo.as_ref().and_then(|resolver| {
             ip.parse::<std::net::IpAddr>()
                 .ok()
                 .and_then(|address| resolver.lookup(address))
         });
         if let Some(location) = location {
-            country = location.country;
-            if region.is_none() {
-                region = location.region;
+            region = location.region;
+            if subdivision.is_none() {
+                subdivision = location.subdivision;
             }
             if city.is_none() {
                 city = location.city;
@@ -703,7 +703,7 @@ pub fn build_hit(
         },
         // **The raw address and the raw agent are not stored by default.**
         //
-        // What is stored is the *reading* of them — the country, the region,
+        // What is stored is the *reading* of them — the region, the subdivision,
         // the city, the browser, the operating system, the device — and the
         // visitor's id, which is the hash of the address and the agent. The
         // raw strings are not needed for any of that.
@@ -739,11 +739,11 @@ pub fn build_hit(
         // Plausible does not have ⇒ ⇒ they are switches.
         screen: if switch("store_screen") { raw.screen } else { None },
         language: if switch("store_language") { raw.language } else { None },
-        country,
         region,
+        subdivision,
         city,
         // **The coordinates**: nothing reads them ⇒ ⇒ they are off unless
-        // the site asks for them (the country, the region and the city are
+        // the site asks for them (the region, the subdivision and the city are
         // what the reports group by).
         latitude: if switch("store_coordinates") { latitude } else { None },
         longitude: if switch("store_coordinates") { longitude } else { None },

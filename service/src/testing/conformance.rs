@@ -176,7 +176,7 @@ fn check_window(storage: &dyn Storage, expected: &WindowExpectation, failures: &
         ("browser", Dimension::Browser),
         ("os", Dimension::Os),
         ("device", Dimension::Device),
-        ("country", Dimension::Country),
+        ("region", Dimension::Region),
         ("language", Dimension::Language),
         ("screen", Dimension::Screen),
     ] {

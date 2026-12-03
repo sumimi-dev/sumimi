@@ -65,7 +65,7 @@ pub struct WebsiteMeta {
     pub id: String,
     pub domain: Option<String>,
     pub retention_days: i32,
-    pub country_header: Option<String>,
+    pub region_header: Option<String>,
     /// **The site's own switches** — see [`crate::settings`].
     ///
     /// A switch that is not in it inherits the instance's default.
@@ -95,7 +95,7 @@ pub struct AppState {
     cache_stamp: Arc<AtomicU64>,
     /// The geolocation resolver: where an IP address is.
     ///
-    /// The open-source build has none — it uses the country header a proxy
+    /// The open-source build has none — it uses the region header a proxy
     /// sends. The private edition adds one.
     pub geo: Option<Arc<dyn crate::geo::Resolver>>,
     /// The admission gate: what may be in flight on the collection path, and how
@@ -194,7 +194,7 @@ impl AppState {
                 id: website.id,
                 domain: website.domain,
                 retention_days: website.retention_days,
-                country_header: website.country_header,
+                region_header: website.region_header,
                 settings: website.settings,
             })
             .collect::<Vec<_>>();
@@ -321,8 +321,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/websites/{id}/stats/os", get(stats::os))
         .route("/api/websites/{id}/stats/devices", get(stats::devices))
         .route(
-            "/api/websites/{id}/stats/countries",
-            get(stats::countries),
+            "/api/websites/{id}/stats/regions",
+            get(stats::regions),
         )
         .route(
             "/api/websites/{id}/stats/languages",
@@ -331,7 +331,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/websites/{id}/stats/screens", get(stats::screens))
         .route("/api/websites/{id}/stats/events", get(stats::events))
         .route("/api/websites/{id}/stats/channels", get(stats::channels))
-        .route("/api/websites/{id}/stats/regions", get(stats::regions))
+        .route("/api/websites/{id}/stats/subdivisions", get(stats::subdivisions))
         .route("/api/websites/{id}/stats/cities", get(stats::cities))
         .route("/api/websites/{id}/stats/hosts", get(stats::hosts))
         .route("/api/websites/{id}/stats/tags", get(stats::tags))

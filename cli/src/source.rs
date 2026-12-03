@@ -90,8 +90,8 @@ pub enum Report {
     Os,
     /// The device breakdown.
     Devices,
-    /// The country breakdown.
-    Countries,
+    /// The region breakdown.
+    Regions,
     /// The language breakdown.
     Languages,
     /// The screen size breakdown.
@@ -100,8 +100,8 @@ pub enum Report {
     Events,
     /// The traffic channels.
     Channels,
-    /// The regions of the visitors.
-    Regions,
+    /// The subdivisions of the visitors.
+    Subdivisions,
     /// The cities of the visitors.
     Cities,
     /// The hostnames of the sites.
@@ -472,12 +472,12 @@ fn remote_report(
                 Report::Browsers => "/stats/browsers",
                 Report::Os => "/stats/os",
                 Report::Devices => "/stats/devices",
-                Report::Countries => "/stats/countries",
+                Report::Regions => "/stats/regions",
                 Report::Languages => "/stats/languages",
                 Report::Screens => "/stats/screens",
                 Report::Events => "/stats/events",
                 Report::Channels => "/stats/channels",
-                Report::Regions => "/stats/regions",
+                Report::Subdivisions => "/stats/subdivisions",
                 Report::Cities => "/stats/cities",
                 Report::Hosts => "/stats/hosts",
                 Report::Tags => "/stats/tags",
@@ -545,14 +545,14 @@ fn local_report(
         Report::Browsers => serde_json::to_value(storage.breakdown(&query, Dimension::Browser)?)?,
         Report::Os => serde_json::to_value(storage.breakdown(&query, Dimension::Os)?)?,
         Report::Devices => serde_json::to_value(storage.breakdown(&query, Dimension::Device)?)?,
-        Report::Countries => serde_json::to_value(storage.breakdown(&query, Dimension::Country)?)?,
+        Report::Regions => serde_json::to_value(storage.breakdown(&query, Dimension::Region)?)?,
         Report::Languages => {
             serde_json::to_value(storage.breakdown(&query, Dimension::Language)?)?
         }
         Report::Screens => serde_json::to_value(storage.breakdown(&query, Dimension::Screen)?)?,
         Report::Events => serde_json::to_value(storage.events(&query)?)?,
         Report::Channels => serde_json::to_value(storage.breakdown(&query, Dimension::Channel)?)?,
-        Report::Regions => serde_json::to_value(storage.breakdown(&query, Dimension::Region)?)?,
+        Report::Subdivisions => serde_json::to_value(storage.breakdown(&query, Dimension::Subdivision)?)?,
         Report::Cities => serde_json::to_value(storage.breakdown(&query, Dimension::City)?)?,
         Report::Hosts => serde_json::to_value(storage.breakdown(&query, Dimension::Host)?)?,
         Report::Tags => serde_json::to_value(storage.breakdown(&query, Dimension::Tag)?)?,

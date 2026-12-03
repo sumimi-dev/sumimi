@@ -11,12 +11,12 @@
 //!
 //! | file | what it gives | how big |
 //! | --- | --- | ---: |
-//! | `DBIP-Lite.mmdb` | the country, the region, the city, the coordinates | ~60 MB |
-//! | `DBIP-Lite-Country.mmdb` | the country only | ~4 MB |
+//! | `DBIP-Lite.mmdb` | the region, the subdivision, the city, the coordinates | ~60 MB |
+//! | `DBIP-Lite-Country.mmdb` | the region only | ~4 MB |
 //!
 //! The **city** one is the default: it is the one that fills the five columns
-//! the schema has. The country one is for a box that cannot hold the other in
-//! memory — the country is what the dashboard shows most of the time.
+//! the schema has. The region one is for a box that cannot hold the other in
+//! memory — the region is what the dashboard shows most of the time.
 //!
 //! # Where it goes
 //!
@@ -28,7 +28,7 @@
 //! ```
 //!
 //! The server looks there at startup. **No database is not an error**: the
-//! country then comes from the header a proxy sends, exactly as before.
+//! region then comes from the header a proxy sends, exactly as before.
 //!
 //! # The licence
 //!
@@ -51,10 +51,10 @@ under the Creative Commons BY 4.0 licence.";
 /// Which database to fetch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// The country, the region, the city and the coordinates.
+    /// The region, the subdivision, the city and the coordinates.
     City,
-    /// The country only.
-    Country,
+    /// The region only.
+    Region,
 }
 
 impl Kind {
@@ -62,7 +62,7 @@ impl Kind {
     fn slug(self) -> &'static str {
         match self {
             Kind::City => "city",
-            Kind::Country => "country",
+            Kind::Region => "region",
         }
     }
 
@@ -70,7 +70,7 @@ impl Kind {
     pub fn file_name(self) -> &'static str {
         match self {
             Kind::City => sumimi_service::geo::CITY_FILE,
-            Kind::Country => sumimi_service::geo::COUNTRY_FILE,
+            Kind::Region => sumimi_service::geo::REGION_FILE,
         }
     }
 }
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn the_file_names_are_the_ones_the_server_looks_for() {
         assert_eq!(Kind::City.file_name(), sumimi_service::geo::CITY_FILE);
-        assert_eq!(Kind::Country.file_name(), sumimi_service::geo::COUNTRY_FILE);
-        assert_ne!(Kind::City.file_name(), Kind::Country.file_name());
+        assert_eq!(Kind::Region.file_name(), sumimi_service::geo::REGION_FILE);
+        assert_ne!(Kind::City.file_name(), Kind::Region.file_name());
     }
 }

@@ -76,8 +76,8 @@ fn hit(
     os: &str,
     device: &str,
     language: &str,
-    country: &str,
     region: &str,
+    subdivision: &str,
     city: &str,
     hostname: &str,
     query: &str,
@@ -125,8 +125,8 @@ fn hit(
         .device(device)
         .screen("1920x1080")
         .language(language)
-        .country(country)
         .region(region)
+        .subdivision(subdivision)
         .city(city)
         .latitude(52.52)
         .longitude(13.405)
@@ -277,11 +277,11 @@ fn the_devices_are_counted_by_visitor() {
     );
 }
 
-/// The countries.
+/// The regions.
 #[test]
-fn the_countries_are_counted_by_visitor() {
-    let (db, website) = database("countries");
-    let rows = db.breakdown(&query(&website), Dimension::Country).unwrap();
+fn the_regions_are_counted_by_visitor() {
+    let (db, website) = database("regions");
+    let rows = db.breakdown(&query(&website), Dimension::Region).unwrap();
 
     assert_eq!(rows.iter().find(|row| row.name == "DE").unwrap().value, 1);
     assert_eq!(rows.iter().find(|row| row.name == "FR").unwrap().value, 1);
@@ -332,11 +332,11 @@ fn the_channels_are_the_reference_implementations_buckets() {
     );
 }
 
-/// The regions.
+/// The subdivisions.
 #[test]
-fn the_regions_are_where_the_visitors_are() {
-    let (db, website) = database("regions");
-    let rows = db.breakdown(&query(&website), Dimension::Region).unwrap();
+fn the_subdivisions_are_where_the_visitors_are() {
+    let (db, website) = database("subdivisions");
+    let rows = db.breakdown(&query(&website), Dimension::Subdivision).unwrap();
 
     assert_eq!(rows.len(), 2, "{rows:?}");
     assert_eq!(

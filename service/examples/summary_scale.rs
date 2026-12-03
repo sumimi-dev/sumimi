@@ -78,8 +78,8 @@ fn build(engine: &str, rows: i64, shape: &str) -> anyhow::Result<(PathBuf, f64)>
                      created_at TIMESTAMP, url VARCHAR, url_query VARCHAR, title VARCHAR,
                      referrer VARCHAR, referrer_path VARCHAR, hostname VARCHAR, channel VARCHAR,
                      browser VARCHAR, browser_version VARCHAR, os VARCHAR, os_version VARCHAR,
-                     device VARCHAR, screen VARCHAR, language VARCHAR, country VARCHAR,
-                     region VARCHAR, city VARCHAR, latitude DOUBLE, longitude DOUBLE,
+                     device VARCHAR, screen VARCHAR, language VARCHAR, region VARCHAR,
+                     subdivision VARCHAR, city VARCHAR, latitude DOUBLE, longitude DOUBLE,
                      event_type VARCHAR);",
                 match shape { "fixed" => "BIGINT", "wide" => "UUID", _ => "BLOB" },
             ))?;
@@ -109,8 +109,8 @@ fn build(engine: &str, rows: i64, shape: &str) -> anyhow::Result<(PathBuf, f64)>
                  created_at TIMESTAMP, url TEXT, url_query TEXT, title TEXT,
                  referrer TEXT, referrer_path TEXT, hostname TEXT, channel TEXT,
                  browser TEXT, browser_version TEXT, os TEXT, os_version TEXT,
-                 device TEXT, screen TEXT, language TEXT, country TEXT,
-                 region TEXT, city TEXT, latitude DOUBLE, longitude DOUBLE,
+                 device TEXT, screen TEXT, language TEXT, region TEXT,
+                 subdivision TEXT, city TEXT, latitude DOUBLE, longitude DOUBLE,
                  event_type TEXT);",
             match shape { "fixed" => "INTEGER", "wide" => "TEXT", _ => "BLOB" },
         ))?;
@@ -189,7 +189,7 @@ fn traffic(engine: &str, rows: i64, shape: &str) -> String {
             CASE (i % {VISITORS}) % 4 WHEN 0 THEN 'Chrome' WHEN 1 THEN 'Safari'
                  WHEN 2 THEN 'Firefox' ELSE 'Edge' END AS browser,
             '120' AS browser_version, 'macOS' AS os, '10' AS os_version, 'desktop' AS device,
-            '1920x1080' AS screen, 'en-US' AS language, 'DE' AS country, 'Berlin' AS region,
+            '1920x1080' AS screen, 'en-US' AS language, 'DE' AS region, 'Berlin' AS subdivision,
             'Berlin' AS city, 52.52 AS latitude, 13.405 AS longitude, 'pageview' AS event_type
          {rows_sql}"
     )

@@ -78,7 +78,7 @@ The defaults are chosen for the deployment target, not for a workstation:
 | `SUMIMI_STORE_REFERRER_QUERY` | **off** | Whether to store the referrer's query — the part that can carry a person's data. Plausible drops it too. |
 | `SUMIMI_KEEP_QUERY` | **off** | Whether to store the raw query string. The marketing parameters are parsed out of it either way. Umami keeps it; Plausible drops it. |
 | `SUMIMI_STORE_CLICK_IDS` | **off** | Whether to store the ad click ids' **values** (`gclid` and the rest). The value's only use is to tell a paid search from an organic one at the moment of collection — after that it is a person's identifier. Plausible keeps only the parameter's name. |
-| `SUMIMI_STORE_COORDINATES` | **off** | Whether to store the coordinates of the visit. Nothing reads them: the country, the region and the city are what the reports group by. Plausible stores a city id, never coordinates. |
+| `SUMIMI_STORE_COORDINATES` | **off** | Whether to store the coordinates of the visit. Nothing reads them: the region, the subdivision and the city are what the reports group by. Plausible stores a city id, never coordinates. |
 | `SUMIMI_STORE_WEB_VITALS` | **off** | Whether to store the web vitals (LCP, INP, CLS, FCP, TTFB). They are the site's own performance, and **the largest thing stored per row** — measured on the full traffic (2,767,665 rows): 41.7 MB of a 134 MB table, a third of it. Only a site that looks at them needs them ⇒ ⇒ the site turns them on (`{"store_web_vitals": true}`) and the instance does not pay for them. Plausible has no such thing at all. |
 | `SUMIMI_STORE_SESSION_START` | **on** | Whether to store the session's start on every row. It is what the visit's length is measured from; without it the reports measure it from the visit's first row. |
 | `SUMIMI_STORE_LANGUAGE` | **on** | Whether to store the visitor's language. It is a dimension the dashboard breaks the traffic down by; Plausible does not store it at all. |
@@ -280,7 +280,7 @@ and event rows carry.
 | Page | `url_path`, `url_query`, `page_title` |
 | Referrer | `referrer_domain` (host), `referrer_path`, `referrer_query`, `referrer_name` (the display name) |
 | Site | `hostname` |
-| Environment | `browser`, `browser_version`, `os`, `os_version`, `device`, `screen`, `language`, `country`, `region`, `city`, `latitude`, `longitude` |
+| Environment | `browser`, `browser_version`, `os`, `os_version`, `device`, `screen`, `language`, `region`, `subdivision`, `city`, `latitude`, `longitude` |
 | Identity | `session_id` (the visitor — Umami's name for it), `visit_id` (the session), `distinct_id` (the visitor as the site owner knows them — Umami's name, stored as it was sent), `session_start` (when the session began) |
 | Marketing | `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` |
 | Ad click ids | `gclid`, `fbclid`, `msclkid`, `ttclid`, `li_fat_id`, `twclid` |
@@ -300,8 +300,8 @@ and event rows carry.
 * the visitor's address **in the logs** — there is no per-request log at all, and the
   administrator's log records no addresses
 
-**What we do collect, and why** — the **readings**, not the raw strings: the country, the
-region, the city, the browser, the system, the device. The **raw IP address and the raw user
+**What we do collect, and why** — the **readings**, not the raw strings: the region, the
+subdivision, the city, the browser, the system, the device. The **raw IP address and the raw user
 agent are not stored by default** (`SUMIMI_STORE_RAW=1` turns them on): the visitor
 identifier is already a hash of the two, so nothing is lost by not keeping the originals —
 and the default is the clean one, with the switch in the site owner's hands (D-041).
@@ -312,7 +312,7 @@ because the privacy extensions rotate everything after it.
 
 **The geolocation database is the site owner's business.** The server ships no data file and
 makes no outbound request; the owner downloads one with `sumimi geoip download` and it is
-read from the instance directory at startup. Until then, the country comes from an edge
+read from the instance directory at startup. Until then, the region comes from an edge
 header — and nothing is looked up.
 
 ### 2.1a The customer is a site owner
@@ -544,7 +544,7 @@ Implemented in v1 (target for the `sumimi-dev/sumimi` client used by the dashboa
 | GET    | `/api/websites/:id/stats`              | summary metrics                          |
 | GET    | `/api/websites/:id/stats/metrics`      | metric breakdown                         |
 | GET    | `/api/websites/:id/stats/timeseries`   | time series                              |
-| GET    | `/api/websites/:id/stats/{pages,referrers,browsers,os,devices,countries,languages,screens,events,urls}` | breakdowns |
+| GET    | `/api/websites/:id/stats/{pages,referrers,browsers,os,devices,regions,languages,screens,events,urls}` | breakdowns |
 | GET    | `/api/websites/:id/sessions`           | session list                             |
 | GET    | `/api/websites/:id/events`             | custom event list                        |
 | POST   | `/api/login`, `POST /api/auth/refresh`, `GET /api/me` | auth            |
@@ -604,7 +604,7 @@ website_event(
     channel,                                     -- direct, Search, Social, email, paidAds, …
 
     browser, browser_version, os, os_version, device, screen, language,
-    country, region, city,
+    region, subdivision, city,
     latitude, longitude,                         -- the coordinates (schema v6)
 
     utm_source, utm_medium, utm_campaign, utm_content, utm_term,
@@ -673,7 +673,7 @@ cost at report time.
 
 ⇒ ⇒ **The raw address and the raw user agent are not stored by default**
 (`SUMIMI_STORE_RAW=1` turns them on) ⇒ ⇒ the visitor id is already a hash of them, so
-the readings (country, region, city, browser, system, device) are all that the reports
+the readings (region, subdivision, city, browser, system, device) are all that the reports
 need. ⇒ ⇒ The default is the clean one and the switch is the site owner's.
 
 **The session id is sixteen bytes** (schema v10): `SHA-256(session_id ‖ the second the
@@ -807,7 +807,7 @@ Every way the traffic can be broken down is a **dimension** (`storage::Dimension
 | dimension | column | counts |
 | --- | --- | --- |
 | pages, referrers, hosts, tags | `url_path`, `referrer_domain`, `hostname`, `tag` | views |
-| browsers, os, devices, countries, regions, cities, languages, screens, channels | the column of the same name | unique visitors |
+| browsers, os, devices, regions, subdivisions, cities, languages, screens, channels | the column of the same name | unique visitors |
 
 **The channel** is worked out **once**, when the event is collected (`channels::channel`),
 and stored with it: a visit from a search engine is a search visit, and the report does
@@ -849,16 +849,16 @@ logs.
 
 **Where the visitor is** comes from one of three places, tried in this order:
 
-1. **The header.** A proxy in front of the server knows the country exactly — it is the
+1. **The header.** A proxy in front of the server knows the region exactly — it is the
    one that terminated the connection — and puts it in a header (`CF-IPCountry` and
-   friends). `SUMIMI_COUNTRY_HEADER` says which header. This is what the open-source
+   friends). `SUMIMI_REGION_HEADER` says which header. This is what the open-source
    build uses: no data files, no database, nothing to keep up to date.
 2. **The resolver** (`geo::Resolver`). The private edition has one: a MaxMind GeoLite2
-   file, read into memory and asked on the collection path. It adds the region and the
+   file, read into memory and asked on the collection path. It adds the subdivision and the
    city.
-3. **Nothing.** The country stays empty and the report says "unknown".
+3. **Nothing.** The region stays empty and the report says "unknown".
 
-**The IP address itself is never stored** — only the country code, the region and the
+**The IP address itself is never stored** — only the region code, the subdivision and the
 city come out of the lookup.
 
 ### 4.3e The field set: whatever the reference implementation has, we have
@@ -870,7 +870,7 @@ unimportant** ✗ ✗ ✓.
 
 Two things follow from it ✓:
 
-- **A field is a capability, not a byte** ✓ — `browser` ✓, `country` ✓,
+- **A field is a capability, not a byte** ✓ — `browser` ✓, `region` ✓,
   `channel` ✓, `referrer_name` ✓: each one is a report the owner can run ✓ ✓.
   Merging two of them to save a dictionary index ✗ destroys a report ✓ ✗ —
   **the disk is managed by the retention policy, not by squeezing the row** ✓ ✓.
@@ -980,7 +980,7 @@ sumimi websites                     # list websites
 sumimi summary   --website <id>     # pageviews, visitors, views, bounces, duration
 sumimi pages     --website <id>     # top paths
 sumimi referrers --website <id>     # traffic sources
-sumimi browsers  --website <id>     # browser / OS / device / country breakdowns
+sumimi browsers  --website <id>     # browser / OS / device / region breakdowns
 sumimi events    --website <id>     # custom events
 sumimi sessions  --website <id>     # session log
 sumimi timeseries --website <id>    # hourly/daily series
@@ -1108,7 +1108,7 @@ A 20 GB disk plus a 90-day hot window plus daily roll-ups covers ten years of hi
 ### 4.5b Demo data (`sumimi seed`)
 
 `sumimi seed --db <file> --days 30 --visitors 140` fills a database with **synthetic**
-traffic: a weighted page/referrer/country/browser distribution, returning visitors within
+traffic: a weighted page/referrer/region/browser distribution, returning visitors within
 a day, weekend dips, and custom events. It exists so the dashboard can be evaluated and
 demoed without pointing a real site at it.
 

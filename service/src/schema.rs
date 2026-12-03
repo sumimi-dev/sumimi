@@ -323,8 +323,8 @@ pub const EVENT: &[Column] = &[
     Column::new("device", Kind::Text),
     Column::new("screen", Kind::Text),
     Column::new("language", Kind::Text),
-    Column::new("country", Kind::Text),
     Column::new("region", Kind::Text),
+    Column::new("subdivision", Kind::Text),
     Column::new("city", Kind::Text),
     Column::new("latitude", Kind::Real),
     Column::new("longitude", Kind::Real),
@@ -434,7 +434,7 @@ pub const WEBSITE: &[Column] = &[
     Column::required("created_at", Kind::Time),
     Column::required("updated_at", Kind::Time),
     Column::with_default("retention_days", Kind::Small, "0"),
-    Column::new("country_header", Kind::Text),
+    Column::new("region_header", Kind::Text),
     // **The site's own switches** — a JSON object (see [`crate::settings`]).
     // Nothing in it means "inherit the instance's default".
     Column::new("settings", Kind::Text),

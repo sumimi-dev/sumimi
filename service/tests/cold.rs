@@ -45,7 +45,7 @@ fn old_hits(website_id: &str) -> Vec<sumimi_service::models::Hit> {
                 &format!("visitor-{}", index % 4),
             )
             .url(if index % 2 == 0 { "/a" } else { "/b" })
-            .country("DE")
+            .region("DE")
             .at(now - chrono::Duration::days(3 + index % 3))
             .build()
         })
@@ -203,7 +203,7 @@ fn the_cold_read_names_its_table() {
         .map(|index| {
             HitBuilder::new(&site.id, &format!("s{index}"), &format!("v{index}"))
                 .url("/a")
-                .country("DE")
+                .region("DE")
                 .at(now - chrono::Duration::days(3))
                 .properties([sumimi_service::models::Property {
                     key: "plan".to_string(),

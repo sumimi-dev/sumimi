@@ -443,7 +443,7 @@ pub fn event_log(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
     let filters = Filters::logs(query, dialect);
     let sql = format!(
         "SELECT {event_id} AS event_id, website_id, visit_id, session_id, created_at, event_name, url_path, hostname, channel,
-                referrer_domain, referrer_path, referrer_query, country, city, browser, os,
+                referrer_domain, referrer_path, referrer_query, region, city, browser, os,
                 utm_source, utm_medium, utm_campaign, lcp, inp, cls, device,
                 props_string, props_number, props_date
          FROM {table} WHERE {where_clause}
@@ -467,7 +467,7 @@ pub fn recent_events(query: &ReportQuery, limit: i64, dialect: &dyn Dialect) -> 
     let filters = Filters::logs(query, dialect);
     let sql = format!(
         "SELECT {event_id} AS event_id, visit_id, session_start, created_at, url_path, page_title, referrer_domain, referrer_path,
-                hostname, channel, browser, os, device, country, region, city, language, screen,
+                hostname, channel, browser, os, device, region, subdivision, city, language, screen,
                 ip_prefix, user_agent
          FROM {table} WHERE {where_clause}
          ORDER BY created_at DESC, event_id DESC

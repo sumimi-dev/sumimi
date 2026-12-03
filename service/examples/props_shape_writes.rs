@@ -53,7 +53,7 @@ fn hits(start: usize) -> Vec<Hit> {
                 created_at: base + chrono::Duration::seconds(g as i64),
                 url: Some(format!("/p-{}", g % 50)),
                 name: Some(format!("event-{}", g % 50)),
-                country: Some(format!("c-{}", g % 30)),
+                region: Some(format!("c-{}", g % 30)),
                 lcp: Some(((g % 10000) as f64) / 100.0),
                 ..Hit::default()
             };

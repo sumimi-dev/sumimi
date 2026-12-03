@@ -74,8 +74,8 @@ pub const REPORTS: [(&str, &str); 19] = [
         "The device breakdown: desktop, mobile, tablet.",
     ),
     (
-        "countries",
-        "The country breakdown.",
+        "regions",
+        "The region breakdown.",
     ),
     (
         "languages",
@@ -94,8 +94,8 @@ pub const REPORTS: [(&str, &str); 19] = [
         "The traffic channels: direct, Search, Social, email, paidAds, referral, affiliate, sms, llm, Shopping, Video.",
     ),
     (
-        "regions",
-        "The regions of the visitors.",
+        "subdivisions",
+        "The subdivisions of the visitors.",
     ),
     (
         "cities",
@@ -350,9 +350,9 @@ impl Server {
                                 "type": "string",
                                 "description": "The interface language, e.g. en-US.",
                             },
-                            "country": {
+                            "region": {
                                 "type": "string",
-                                "description": "The two-letter country code, e.g. DE.",
+                                "description": "The two-letter region code, e.g. DE.",
                             },
                         },
                     },
@@ -459,7 +459,7 @@ impl Server {
         let title = field("title");
         let screen = field("screen");
         let language = field("language");
-        let country = field("country");
+        let region = field("region");
         let value = field("value");
 
         match &self.source {
@@ -474,7 +474,7 @@ impl Server {
                     ("title", &title),
                     ("screen", &screen),
                     ("language", &language),
-                    ("country", &country),
+                    ("region", &region),
                     ("name", &name),
                     ("value", &value),
                 ] {
@@ -532,7 +532,7 @@ impl Server {
                     hostname: hostname.clone(),
                     screen: screen.clone(),
                     language: language.clone(),
-                    country: country.clone(),
+                    region: region.clone(),
                     name: name.clone(),
                     properties: value
                         .as_ref()
@@ -767,7 +767,7 @@ fn parse_report(name: &str) -> Result<Report> {
         "browsers" => Report::Browsers,
         "os" => Report::Os,
         "devices" => Report::Devices,
-        "countries" => Report::Countries,
+        "regions" => Report::Regions,
         "languages" => Report::Languages,
         "screens" => Report::Screens,
         "events" => Report::Events,

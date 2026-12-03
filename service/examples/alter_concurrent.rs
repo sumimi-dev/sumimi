@@ -24,7 +24,7 @@ fn build(path: &PathBuf, rows: i64) -> anyhow::Result<()> {
     conn.execute_batch(
         "CREATE TABLE probe (
              id BIGINT, website_id VARCHAR, visit_id BIGINT, session_id BIGINT, distinct_id VARCHAR,
-             created_at TIMESTAMP, url VARCHAR, title VARCHAR, browser VARCHAR, country VARCHAR);",
+             created_at TIMESTAMP, url VARCHAR, title VARCHAR, browser VARCHAR, region VARCHAR);",
     )?;
     conn.execute_batch(&format!(
         "INSERT INTO probe
@@ -73,10 +73,10 @@ fn round(path: &PathBuf, rows: i64, offset_ms: u64, route: &'static str, label: 
             let conn = Connection::open(&path)?;
             let started = Instant::now();
             let outcome = conn.execute_batch(if form == "values" {
-                "INSERT INTO probe (id, website_id, visit_id, session_id, distinct_id, created_at, url, title, browser, country) \
+                "INSERT INTO probe (id, website_id, visit_id, session_id, distinct_id, created_at, url, title, browser, region) \
                  VALUES (999999999, 'w1', 1, 1, NULL, now(), '/x', 'x', 'Chrome', 'DE')"
             } else {
-                "INSERT INTO probe (id, website_id, visit_id, session_id, distinct_id, created_at, url, title, browser, country) \
+                "INSERT INTO probe (id, website_id, visit_id, session_id, distinct_id, created_at, url, title, browser, region) \
                  SELECT 999999999, 'w1', 1, 1, NULL, now(), '/x', 'x', 'Chrome', 'DE'"
             });
             let ms = started.elapsed().as_secs_f64() * 1000.0;

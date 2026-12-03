@@ -89,7 +89,7 @@ fn main() -> anyhow::Result<()> {
             "INSERT INTO website_event\n             (event_id, website_id, visit_id, session_id, session_start, created_at,
              url_path, url_query, page_title, referrer_domain, referrer_path, referrer_query,
              referrer_name, hostname, channel, browser, browser_version, os, os_version,
-             device, screen, language, country, region, city, latitude, longitude,
+             device, screen, language, region, subdivision, city, latitude, longitude,
              utm_source, utm_medium, utm_campaign, utm_content, utm_term,
              gclid, fbclid, msclkid, ttclid, li_fat_id, twclid,
              lcp, inp, cls, fcp, ttfb, event_type, event_name, tag, data)\n             SELECT
@@ -166,7 +166,7 @@ fn main() -> anyhow::Result<()> {
                 "INSERT INTO website_event\n                 (event_id, website_id, visit_id, session_id, session_start, created_at,
                  url_path, url_query, page_title, referrer_domain, referrer_path, referrer_query,
                  referrer_name, hostname, channel, browser, browser_version, os, os_version,
-                 device, screen, language, country, region, city, latitude, longitude,
+                 device, screen, language, region, subdivision, city, latitude, longitude,
                  utm_source, utm_medium, utm_campaign, utm_content, utm_term,
                  gclid, fbclid, msclkid, ttclid, li_fat_id, twclid,
                  lcp, inp, cls, fcp, ttfb, event_type, event_name, tag, data)\n                 SELECT\n                   i,\n                   'w1',\n                   CAST(uuid_of('session-' || (i / 3)::VARCHAR) AS UUID),\n                   CAST(uuid_of('visitor-' || (i % 300000)::VARCHAR) AS UUID),\n                   NULL,\n                   TIMESTAMP '2024-01-01' + to_seconds((i * 7919) % 31536000),\n                   '/blog/post-1', 'utm_source=twitter&utm_medium=cpc&utm_campaign=spring&utm_content=cta&utm_term=term',\n                   'A title', 'news.ycombinator.com', '/item', '?q=search', NULL, 'example.com', NULL,\n                   'Chrome', '120', 'macOS', '10', 'desktop', '1920x1080', 'en-US', 'US',\n                   NULL, NULL, NULL, NULL, 'twitter', 'social', 'spring', NULL, NULL,\n                   NULL, NULL, NULL, NULL, NULL, NULL,\n                   1200.0, 80.0, 0.02, 700.0, 90.0, 'pageview', NULL, NULL, NULL\n                 FROM generate_series({from}, {to}) t(i);"
@@ -201,7 +201,7 @@ fn main() -> anyhow::Result<()> {
             "INSERT INTO website_event\n             (event_id, website_id, visit_id, session_id, session_start, created_at,
              url_path, url_query, page_title, referrer_domain, referrer_path, referrer_query,
              referrer_name, hostname, channel, browser, browser_version, os, os_version,
-             device, screen, language, country, region, city, latitude, longitude,
+             device, screen, language, region, subdivision, city, latitude, longitude,
              utm_source, utm_medium, utm_campaign, utm_content, utm_term,
              gclid, fbclid, msclkid, ttclid, li_fat_id, twclid,
              lcp, inp, cls, fcp, ttfb, event_type, event_name, tag, data)\n             SELECT

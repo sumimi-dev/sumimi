@@ -46,7 +46,7 @@ fn main() -> anyhow::Result<()> {
         ("browsers", Dimension::Browser),
         ("os", Dimension::Os),
         ("devices", Dimension::Device),
-        ("countries", Dimension::Country),
+        ("regions", Dimension::Region),
         ("languages", Dimension::Language),
         ("screens", Dimension::Screen),
         ("urls", Dimension::Url),
@@ -170,7 +170,7 @@ CREATE OR REPLACE MACRO uuid_of(s) AS CAST(
 INSERT INTO website_event (
     event_id, website_id, visit_id, session_id, session_start, created_at,
     url_path, url_query, page_title, referrer_domain, referrer_path, hostname,
-    browser, browser_version, os, os_version, device, screen, language, country,
+    browser, browser_version, os, os_version, device, screen, language, region,
     utm_source, utm_medium, utm_campaign,
     lcp, inp, cls, fcp, ttfb,
     event_type

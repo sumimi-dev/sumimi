@@ -270,7 +270,7 @@
     "createdAt": "2026-01-15T03:30:00",
     "updatedAt": "2026-01-15T03:30:00",
     "retentionDays": 365,
-    "countryHeader": null
+    "regionHeader": null
   }
 ]</code></pre>
       </div>
@@ -286,7 +286,7 @@
         <p>
           <code>name</code> is required and must not be empty. <code>domain</code> is optional
           and must be unique; a new website inherits the server's default retention window and
-          country-header setting.
+          region-header setting.
         </p>
         <pre class="shell"><code>201 Created
 {
@@ -319,10 +319,10 @@
         <pre class="shell"><code>curl -X PUT https://analytics.example.com/api/websites/3f2a1b4c-... \
   -H 'content-type: application/json' \
   -H "authorization: Bearer $TOKEN" \
-  -d '{"name":"My Blog","domain":"blog.example.com","retentionDays":90,"countryHeader":"CF-IPCountry"}'</code></pre>
+  -d '{"name":"My Blog","domain":"blog.example.com","retentionDays":90,"regionHeader":"CF-IPCountry"}'</code></pre>
         <p>
-          <code>retentionDays</code> is <code>0</code> for "keep forever". <code>countryHeader</code>
-          names the request header that carries the country code; omit it to keep the current
+          <code>retentionDays</code> is <code>0</code> for "keep forever". <code>regionHeader</code>
+          names the request header that carries the region code; omit it to keep the current
           setting. A <code>null</code> value does not clear it — the header stays as it was.
         </p>
       </div>
@@ -353,7 +353,7 @@
         <tbody>
           <tr><td><code>startAt</code></td><td>unix milliseconds</td><td>Start of the window, inclusive. Defaults to 7 days ago.</td></tr>
           <tr><td><code>endAt</code></td><td>unix milliseconds</td><td>End of the window, exclusive. Defaults to now.</td></tr>
-          <tr><td><code>url</code>, <code>referrer</code>, <code>browser</code>, <code>os</code>, <code>device</code>, <code>country</code></td><td>string</td><td>Dimension filters. An empty value is ignored.</td></tr>
+          <tr><td><code>url</code>, <code>referrer</code>, <code>browser</code>, <code>os</code>, <code>device</code>, <code>region</code></td><td>string</td><td>Dimension filters. An empty value is ignored.</td></tr>
           <tr><td><code>limit</code></td><td>integer</td><td>Maximum rows for breakdown and list endpoints. Default 50, capped at 1000.</td></tr>
           <tr><td><code>offset</code></td><td>integer</td><td>Rows to skip, for pagination.</td></tr>
           <tr><td><code>event</code></td><td>string</td><td>Filter by event name. Accepted by the events breakdown and the events list.</td></tr>
@@ -432,7 +432,7 @@
         <p>
           The breakdown endpoints are
           <code>pages</code>, <code>referrers</code>, <code>browsers</code>, <code>os</code>,
-          <code>devices</code>, <code>countries</code>, <code>regions</code>,
+          <code>devices</code>, <code>regions</code>, <code>subdivisions</code>,
           <code>cities</code>, <code>languages</code>, <code>screens</code>,
           <code>channels</code>, <code>hosts</code>, <code>events</code>,
           <code>tags</code>, <code>query-parameters</code> and <code>urls</code>.
@@ -480,8 +480,8 @@
     "browser": "Chrome",
     "os": "Linux",
     "device": "Desktop",
-    "country": "DE",
-    "region": null,
+    "region": "DE",
+    "subdivision": null,
     "city": null,
     "language": "en-GB",
     "screen": "1920x1080",
@@ -618,7 +618,7 @@
         <p>
           <code>report</code> is one of <code>summary</code>, <code>timeseries</code>,
           <code>pages</code>, <code>referrers</code>, <code>browsers</code>,
-          <code>os</code>, <code>devices</code>, <code>countries</code>,
+          <code>os</code>, <code>devices</code>, <code>regions</code>,
           <code>languages</code>, <code>screens</code>, <code>events</code>,
           <code>sessions</code> or <code>eventLog</code>.
         </p>
@@ -679,7 +679,7 @@
           The questions it understands are the ones a site owner asks: how many visitors
           or page views, over which window (<code>last 30 days</code>, <code>this week</code>,
           <code>最近 30 天</code>), broken down by pages, referrers, browsers, devices or
-          countries, and compared with the period before. Questions in Chinese are answered
+          regions, and compared with the period before. Questions in Chinese are answered
           in Chinese.
         </p>
       </div>

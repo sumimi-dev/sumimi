@@ -95,7 +95,7 @@ fn main() -> anyhow::Result<()> {
 INSERT INTO website_event (
     event_id, website_id, visit_id, session_id, created_at,
     url_path, page_title, referrer_domain, referrer_path, hostname,
-    browser, browser_version, os, os_version, device, screen, language, country,
+    browser, browser_version, os, os_version, device, screen, language, region,
     utm_source, utm_medium, utm_campaign,
     lcp, inp, cls, fcp, ttfb,
     event_type

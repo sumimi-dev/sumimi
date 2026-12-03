@@ -34,7 +34,7 @@ pub async fn create(
         name,
         domain.as_deref(),
         state.config.retention_days,
-        state.config.country_header.as_deref(),
+        state.config.region_header.as_deref(),
     )?;
     // **The switches may be set right away** — a site that is born with them
     // does not have to be born and then changed.
@@ -98,7 +98,7 @@ pub async fn update(
         name: request.name.clone(),
         domain: request.domain.clone(),
         retention_days: request.retention_days,
-        country_header: request.country_header.clone(),
+        region_header: request.region_header.clone(),
         settings: request.settings.clone(),
     };
     Ok(Json(state.storage.update_website(&id, &patch)?))

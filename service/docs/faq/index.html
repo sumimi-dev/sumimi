@@ -199,7 +199,7 @@
     <p>
       Yes, without any extra configuration. Create one website per site in the dashboard and
       give each its own tracker snippet. Each website has its own retention window and its own
-      country-header setting.
+      region-header setting.
     </p>
     <p>
       Each site also gets <strong>a file of its own</strong> for its events, so a query for
@@ -318,7 +318,7 @@ sumimi service status --dir ~/sumimi</code></pre>
     <h3>How do I try it without a website?</h3>
     <p>
       Use <code>sumimi seed</code>. It fills a database with <strong>synthetic</strong> demo
-      traffic — invented pages, referrers, countries and browsers, returning visitors, weekend
+      traffic — invented pages, referrers, regions and browsers, returning visitors, weekend
       dips and a few custom events — so you can evaluate the dashboard without pointing a real
       site at it.
     </p>
@@ -527,11 +527,11 @@ sumimi serve --db ./demo.duckdb --port 3000</code></pre>
       persists in the visitor's browser.
     </p>
 
-    <h3>Why is there no country data?</h3>
+    <h3>Why is there no region data?</h3>
     <p>
-      Because Sumimi has no geo-IP database and never looks one up. A country is recorded only
+      Because Sumimi has no geo-IP database and never looks one up. A region is recorded only
       if a proxy in front of the server sets a header containing it — <code>CF-IPCountry</code>,
-      for example — and you name that header in <code>SUMIMI_COUNTRY_HEADER</code>. Without
+      for example — and you name that header in <code>SUMIMI_REGION_HEADER</code>. Without
       that, no geography is recorded at all.
     </p>
 

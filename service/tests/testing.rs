@@ -18,7 +18,7 @@ fn a_builder_names_only_what_the_caller_cares_about() {
     // Everything else keeps the defaults it has everywhere else.
     assert_eq!(hit.title, None);
     assert_eq!(hit.referrer, None);
-    assert_eq!(hit.country, None);
+    assert_eq!(hit.region, None);
     assert_eq!(hit.distinct_id, None);
     assert_eq!(hit.retention_days, 0);
     assert_eq!(hit.kind, HitKind::Pageview);

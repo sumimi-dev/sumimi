@@ -43,14 +43,14 @@ pub struct Paths {
     /// The file the signing secret is kept in.
     pub secret: PathBuf,
     /// The geolocation database: the **city** one, the one that answers the
-    /// country, the region, the city and the coordinates.
+    /// region, the subdivision, the city and the coordinates.
     ///
     /// It is not there until the site owner downloads it
     /// (`sumimi geoip download`) — the server runs without it.
     pub geoip: PathBuf,
-    /// The geolocation database: the **country** one. The small one, for a box
+    /// The geolocation database: the **region** one. The small one, for a box
     /// that cannot hold the city database in memory.
-    pub geoip_country: PathBuf,
+    pub geoip_region: PathBuf,
 }
 
 impl Paths {
@@ -93,9 +93,9 @@ impl Paths {
             geoip: dir
                 .join(crate::geo::GEOIP_DIR)
                 .join(crate::geo::CITY_FILE),
-            geoip_country: dir
+            geoip_region: dir
                 .join(crate::geo::GEOIP_DIR)
-                .join(crate::geo::COUNTRY_FILE),
+                .join(crate::geo::REGION_FILE),
             dir,
             data,
         }
@@ -289,8 +289,8 @@ pub struct Config {
     /// quiet for longer than the timeout, so their next event starts a new
     /// session anyway. This is a ceiling on the memory, not on the traffic.
     pub session_capacity: usize,
-    /// Header used to derive the country code (e.g. `CF-IPCountry`).
-    pub country_header: Option<String>,
+    /// Header used to derive the region code (e.g. `CF-IPCountry`).
+    pub region_header: Option<String>,
     /// Keep the query string of collected URLs.
     ///
     /// **Off by default** — the way Plausible has it: the marketing parameters
@@ -301,7 +301,7 @@ pub struct Config {
     /// Store the **raw** address and the **raw** user agent with every hit.
     ///
     /// **Off by default.** What is stored by default is the *reading* of them:
-    /// the country, the region, the city, the browser, the operating system,
+    /// the region, the subdivision, the city, the browser, the operating system,
     /// the device — and the visitor's id, which is the hash of the address and
     /// the agent. The raw strings are not needed for any of that.
     ///
@@ -354,7 +354,7 @@ pub struct Config {
     pub store_click_ids: bool,
     /// Store the **coordinates** of the visit.
     ///
-    /// **Off by default**: nothing reads them. The country, the region and
+    /// **Off by default**: nothing reads them. The region, the subdivision and
     /// the city are stored instead — and they are what the reports group by.
     pub store_coordinates: bool,
     /// Store the **web vitals** (LCP, INP, CLS, FCP, TTFB).
@@ -416,7 +416,7 @@ impl Config {
         port: Option<u16>,
         jwt_secret: Option<String>,
         retention_days: Option<i32>,
-        country_header: Option<String>,
+        region_header: Option<String>,
         docs_dir: Option<PathBuf>,
     ) -> anyhow::Result<Self> {
         let host = host
@@ -556,7 +556,7 @@ impl Config {
             .unwrap_or(crate::session::DEFAULT_CAPACITY)
             .max(1);
 
-        let country_header = country_header.or_else(|| env_any("SUMIMI_COUNTRY_HEADER"));
+        let region_header = region_header.or_else(|| env_any("SUMIMI_REGION_HEADER"));
 
         // These three keep everything by default — that is what Umami stores, and
         // it is the baseline we promised. Turning one off is a per-site policy
@@ -595,8 +595,8 @@ impl Config {
         // to tell a paid search from an organic one, at the moment of
         // collection ⇒ ⇒ and after that it is a person's identifier.
         let store_click_ids = env_flag("SUMIMI_STORE_CLICK_IDS", false);
-        // **The coordinates are off**: nothing reads them — the country, the
-        // region and the city are what the reports group by.
+        // **The coordinates are off**: nothing reads them — the region, the
+        // subdivision and the city are what the reports group by.
         let store_coordinates = env_flag("SUMIMI_STORE_COORDINATES", false);
         // **The web vitals are off**: they are the largest thing we store per
         // row (measured, 2026-11-28: 41.7 MB of a 134 MB table on the full
@@ -710,7 +710,7 @@ impl Config {
             retention_days,
             session_timeout_seconds,
             session_capacity,
-            country_header,
+            region_header,
             keep_query,
             store_raw,
             store_bots,

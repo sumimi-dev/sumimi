@@ -369,7 +369,7 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
           <tr><td><code>--port &lt;port&gt;</code></td><td><code>SUMIMI_PORT</code></td><td><code>3000</code></td><td>Port to listen on.</td></tr>
           <tr><td><code>--jwt-secret &lt;secret&gt;</code></td><td><code>SUMIMI_JWT_SECRET</code></td><td>generated</td><td>Secret used to sign tokens. A random one is generated and stored in the instance directory on first run if unset.</td></tr>
           <tr><td><code>--retention-days &lt;n&gt;</code></td><td><code>SUMIMI_RETENTION_DAYS</code></td><td><code>0</code></td><td>Default retention window in days. <code>0</code> means keep forever.</td></tr>
-          <tr><td><code>--country-header &lt;name&gt;</code></td><td><code>SUMIMI_COUNTRY_HEADER</code></td><td>none</td><td>Header carrying the country code, e.g. <code>CF-IPCountry</code>.</td></tr>
+          <tr><td><code>--region-header &lt;name&gt;</code></td><td><code>SUMIMI_REGION_HEADER</code></td><td>none</td><td>Header carrying the region code, e.g. <code>CF-IPCountry</code>.</td></tr>
           <tr><td><code>--js-dir &lt;path&gt;</code></td><td><code>SUMIMI_JS_DIR</code></td><td><code>js</code></td><td>Directory holding the dashboard frontend files. Only used when <code>SUMIMI_APP_URL=/app</code> makes the backend serve the frontend itself.</td></tr>
           <tr><td><code>--docs-dir &lt;path&gt;</code></td><td><code>SUMIMI_DOCS_DIR</code></td><td><code>docs</code></td><td>Directory holding the documentation site served at <code>/docs</code>.</td></tr>
           <tr><td><code>--ssl &lt;domain&gt;</code></td><td><code>SUMIMI_SSL_DOMAIN</code></td><td>none</td><td>Serve HTTPS with a certificate obtained and renewed automatically over ACME. <code>--ssl-domain</code> is accepted as an alias.</td></tr>
@@ -387,7 +387,7 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
       <li><code>SUMIMI_STORE_RAW</code> — whether to store the visitor's
         <strong>raw address and raw user agent</strong>. It is <strong>off</strong> by
         default: what is kept is a one-way hash of the two (the visitor identifier) and the
-        readings — country, region, city, browser, system, device. Set it to <code>1</code> to
+        readings — region, subdivision, city, browser, system, device. Set it to <code>1</code> to
         keep the raw address and the raw user agent as well; then the visitor identifier can be
         worked out again from the row, which is a privacy trade the site owner makes on
         purpose.</li>
@@ -423,7 +423,7 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         moment of collection, and after that it is a person's identifier. Set it to
         <code>1</code> to keep the values.</li>
       <li><code>SUMIMI_STORE_COORDINATES</code> — whether to store the coordinates of the
-        visit. It is <strong>off</strong> by default; the country, the region and the city
+        visit. It is <strong>off</strong> by default; the region, the subdivision and the city
         are stored instead, and they are what the reports group by.</li>
       <li><code>SUMIMI_STORE_WEB_VITALS</code> — whether to store the web vitals (LCP,
         INP, CLS, FCP, TTFB). It is <strong>on</strong> by default — they are the site's

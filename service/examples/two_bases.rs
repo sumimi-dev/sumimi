@@ -52,8 +52,8 @@ fn build(rows: i64, logged_in_share: i64) -> anyhow::Result<PathBuf> {
                  id BIGINT, website_id VARCHAR, visit_id BIGINT, session_id BIGINT,
                  distinct_id VARCHAR, created_at TIMESTAMP, url VARCHAR, title VARCHAR,
                  browser VARCHAR, browser_version VARCHAR, os VARCHAR, os_version VARCHAR,
-                 device VARCHAR, screen VARCHAR, language VARCHAR, country VARCHAR,
-                 region VARCHAR, city VARCHAR, latitude DOUBLE, longitude DOUBLE,
+                 device VARCHAR, screen VARCHAR, language VARCHAR, region VARCHAR,
+                 subdivision VARCHAR, city VARCHAR, latitude DOUBLE, longitude DOUBLE,
                  event_type VARCHAR);",
         )?;
         Ok::<_, anyhow::Error>(())
@@ -75,7 +75,7 @@ fn build(rows: i64, logged_in_share: i64) -> anyhow::Result<PathBuf> {
                 CASE (i % {VISITORS}) % 4 WHEN 0 THEN 'Chrome' WHEN 1 THEN 'Safari'
                      WHEN 2 THEN 'Firefox' ELSE 'Edge' END AS browser,
                 '120' AS browser_version, 'macOS' AS os, '10' AS os_version, 'desktop' AS device,
-                '1920x1080' AS screen, 'en-US' AS language, 'DE' AS country, 'Berlin' AS region,
+                '1920x1080' AS screen, 'en-US' AS language, 'DE' AS region, 'Berlin' AS subdivision,
                 'Berlin' AS city, 52.52 AS latitude, 13.405 AS longitude, 'pageview' AS event_type
              FROM generate_series(1, {rows}) t(i)"
         ))?;

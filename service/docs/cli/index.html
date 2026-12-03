@@ -96,7 +96,7 @@
           <tr><td>Manage the admin account</td><td><code>sumimi admin --username admin</code></td></tr>
           <tr><td>Print the resolved configuration</td><td><code>sumimi config</code></td></tr>
           <tr><td>Analyse a database</td><td><code>sumimi summary &lt;website-id&gt; --from 7d</code></td></tr>
-          <tr><td>Break the traffic down</td><td><code>sumimi pages</code>, <code>sumimi referrers</code>, <code>sumimi browsers</code>, <code>sumimi os</code>, <code>sumimi devices</code>, <code>sumimi countries</code>, <code>sumimi languages</code>, <code>sumimi screens</code></td></tr>
+          <tr><td>Break the traffic down</td><td><code>sumimi pages</code>, <code>sumimi referrers</code>, <code>sumimi browsers</code>, <code>sumimi os</code>, <code>sumimi devices</code>, <code>sumimi regions</code>, <code>sumimi languages</code>, <code>sumimi screens</code></td></tr>
           <tr><td>Look at the raw records</td><td><code>sumimi events</code>, <code>sumimi sessions</code>, <code>sumimi timeseries</code></td></tr>
           <tr><td>Export a report</td><td><code>sumimi export &lt;website-id&gt; pages --format csv</code></td></tr>
           <tr><td>Fill a database with demo traffic</td><td><code>sumimi seed --db ./sumimi.duckdb</code></td></tr>
@@ -235,15 +235,15 @@ https://duckduckgo.com/          104</code></pre>
 
     <h3><code>browsers</code></h3>
     <p>
-      The browser breakdown. The operating system, device, country, language and screen
+      The browser breakdown. The operating system, device, region, language and screen
       breakdowns each have their own subcommand: <code>os</code>, <code>devices</code>,
-      <code>countries</code>, <code>languages</code> and <code>screens</code>. They take the
+      <code>regions</code>, <code>languages</code> and <code>screens</code>. They take the
       same arguments and print the same shape of table.
     </p>
     <pre class="shell"><code>sumimi browsers  --db ./sumimi.duckdb 3f2a...
 sumimi os       --db ./sumimi.duckdb 3f2a...
 sumimi devices  --db ./sumimi.duckdb 3f2a...
-sumimi countries --db ./sumimi.duckdb 3f2a...</code></pre>
+sumimi regions --db ./sumimi.duckdb 3f2a...</code></pre>
 
     <h3><code>events</code></h3>
     <p>
@@ -329,7 +329,7 @@ start the server and open the dashboard to see it</code></pre>
       </table>
     </div>
     <p>
-      The generated traffic is not uniform noise: pages, referrers, countries and browsers
+      The generated traffic is not uniform noise: pages, referrers, regions and browsers
       follow weighted distributions, some visitors come back during the same day, weekends dip
       below weekdays, and a handful of custom events are recorded along the way.
     </p>
@@ -347,7 +347,7 @@ start the server and open the dashboard to see it</code></pre>
     <h3><code>geoip download</code></h3>
     <p>
       Download the <strong>geolocation database</strong>, so the server can work out where a
-      visitor is: the country, the region, the city and the coordinates.
+      visitor is: the region, the subdivision, the city and the coordinates.
     </p>
     <pre class="shell"><code>sumimi geoip download</code></pre>
     <pre class="shell"><code>[sumimi] downloading https://download.db-ip.com/free/dbip-city-lite-2026-11.mmdb.gz
@@ -362,7 +362,7 @@ start the server and open the dashboard to see it</code></pre>
           <tr><th>Flag</th><th>Default</th><th>Meaning</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>--country</code></td><td>off</td><td>The small database: the country only. A tenth of the size, and it is what a small box can hold in memory.</td></tr>
+          <tr><td><code>--region</code></td><td>off</td><td>The small database: the region only. A tenth of the size, and it is what a small box can hold in memory.</td></tr>
           <tr><td><code>--dir &lt;path&gt;</code></td><td><code>./sumimi</code></td><td>The instance directory. The database lands in <code>&lt;path&gt;/geoip/</code>.</td></tr>
         </tbody>
       </table>
@@ -374,7 +374,7 @@ start the server and open the dashboard to see it</code></pre>
     </p>
     <p>
       The server reads it at startup, from the instance directory. <strong>Without it,
-      nothing is looked up</strong> — the country then comes from the edge header
+      nothing is looked up</strong> — the region then comes from the edge header
       (<code>CF-IPCountry</code> and friends), exactly as before. Restart the server after the
       download.
     </p>
@@ -415,14 +415,14 @@ sumimi prune --db /var/lib/sumimi/sumimi.duckdb 3f2a...</code></pre>
       <code>DELETE /api/websites/:id</code> against the API instead.
     </p>
 
-    <h3><code>channels</code>, <code>regions</code>, <code>cities</code>, <code>hosts</code>, <code>tags</code></h3>
+    <h3><code>channels</code>, <code>subdivisions</code>, <code>cities</code>, <code>hosts</code>, <code>tags</code></h3>
     <p>
       The other breakdowns: the traffic channel (direct, Search, Social, email, paidAds, referral, affiliate, sms, llm, Shopping, Video), the
-      region and the city of the visitor, the hostname of the site and the tag of a custom
+      subdivision and the city of the visitor, the hostname of the site and the tag of a custom
       event. They take the same arguments as the other reports.
     </p>
     <pre class="shell"><code>sumimi channels --db ./sumimi.duckdb 3f2a...
-sumimi regions  --db ./sumimi.duckdb 3f2a...
+sumimi subdivisions  --db ./sumimi.duckdb 3f2a...
 sumimi cities   --db ./sumimi.duckdb 3f2a...
 sumimi hosts    --db ./sumimi.duckdb 3f2a...
 sumimi tags     --db ./sumimi.duckdb 3f2a...</code></pre>

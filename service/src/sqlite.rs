@@ -128,6 +128,10 @@ const RENAMED: &[(&str, &str)] = &[
     ("li_fat_id", "lifatid"),
     // **v16**: the site owner's own id was `user_id`.
     ("distinct_id", "user_id"),
+    // **v17**: the geography's columns — the code was `country`, the
+    // subdivision's name was `region`.
+    ("region", "country"),
+    ("subdivision", "region"),
 ];
 
 /// The name a column had before v12.
@@ -455,6 +459,22 @@ impl SqliteBackend {
                     path.display()
                 );
                 write_schema_version(&conn)?;
+            } else if version == 16 {
+                // **v16 → v17**: the geography's columns are renamed.
+                //
+                // **The rows are carried over** — the header the proxy sends
+                // is the header it sent; only its name in our vocabulary
+                // changes. The site's own file is migrated when it is
+                // attached (see [`migrate_site_geo`]).
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the geography's columns \
+                    are renamed — the rows are carried over",
+                    path.display()
+                );
+                conn.execute_batch(
+                    "ALTER TABLE website RENAME COLUMN country_header TO region_header;",
+                )?;
+                write_schema_version(&conn)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \
@@ -653,6 +673,10 @@ impl SqliteBackend {
             ddl.push('\n');
         }
         conn.execute_batch(&ddl)?;
+        // **The header's column is renamed** — an old file has the old name,
+        // and the rename happens here so that it does not matter which
+        // version the file was written by.
+        migrate_website_header(&conn)?;
         write_schema_version(&conn)?;
         Ok(())
     }
@@ -713,6 +737,9 @@ impl SqliteBackend {
             // **And the site owner's own id is renamed** (see
             // [`migrate_site_distinct_id`]).
             migrate_site_distinct_id(&conn, &alias)?;
+            // **And the geography's columns are renamed** (see
+            // [`migrate_site_geo`]).
+            migrate_site_geo(&conn, &alias)?;
         }
 
         let mut sites = self.sites.lock().unwrap_or_else(|e| e.into_inner());
@@ -1187,6 +1214,33 @@ pub fn migrate_site_distinct_id(conn: &Connection, alias: &str) -> Result<()> {
     Ok(())
 }
 
+/// **The geography's columns are renamed, and the subdivision holds a code.**
+///
+/// **v16 → v17**: the column that held the two-letter code was `country` and
+/// is `region` now; the column that held the subdivision's *name* was `region`
+/// and is `subdivision` now, and it holds the subdivision's **code**.
+///
+/// **The columns keep their places** ⇒ ⇒ the field ids do not move. **The old
+/// values are dropped**: they are names, and the column holds codes now.
+pub fn migrate_site_geo(conn: &Connection, alias: &str) -> Result<()> {
+    let events = format!("{alias}.website_event");
+    if !column_exists_at(conn, alias, "website_event", "country") {
+        return Ok(());
+    }
+    // **The middle column is renamed first** — the name `region` is taken
+    // until the old `region` has let go of it.
+    conn.execute_batch(&format!(
+        "ALTER TABLE {events} RENAME COLUMN region TO subdivision"
+    ))?;
+    conn.execute_batch(&format!(
+        "ALTER TABLE {events} RENAME COLUMN country TO region"
+    ))?;
+    conn.execute_batch(&format!(
+        "UPDATE {events} SET subdivision = NULL WHERE subdivision IS NOT NULL"
+    ))?;
+    Ok(())
+}
+
 pub fn migrate_site_props(conn: &Connection, alias: &str) -> Result<()> {
     let events = format!("{alias}.website_event");
 
@@ -1317,6 +1371,19 @@ fn column_exists_at(conn: &Connection, alias: &str, table: &str, column: &str) -
     .unwrap_or(false)
 }
 
+/// **The header's column is renamed.**
+///
+/// **v17**: the column that names the header a proxy sends the region in was
+/// `country_header` and is `region_header` now. **The value does not change**
+/// — it is the header's name.
+fn migrate_website_header(conn: &Connection) -> Result<()> {
+    if !column_exists(conn, "website", "country_header") {
+        return Ok(());
+    }
+    conn.execute_batch("ALTER TABLE website RENAME COLUMN country_header TO region_header")?;
+    Ok(())
+}
+
 /// Take away the log and the index that belong to a file.
 ///
 /// They are the old file's own — a `-wal` left behind would be replayed into
@@ -1392,10 +1459,19 @@ fn split_into_sites(path: &Path, conn: &Connection, instance: u128) -> Result<Pa
 
         // The registrations are read out of the **old** file — the new one is
         // empty, and it is the new one that ends up in place.
-        let mut stmt = conn.prepare("SELECT id, name, domain, created_at, updated_at, retention_days, country_header FROM website")?;
+        // **The header's column was renamed in v17** — an old file has the
+        // old name.
+        let header_column = if column_exists(conn, "website", "country_header") {
+            "country_header"
+        } else {
+            "region_header"
+        };
+        let mut stmt = conn.prepare(&format!(
+            "SELECT id, name, domain, created_at, updated_at, retention_days, {header_column} FROM website"
+        ))?;
         let mut rows = stmt.query([])?;
         let mut insert = fresh.prepare(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         )?;
         while let Some(row) = rows.next()? {
@@ -1516,6 +1592,8 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
         migrate_site_props(conn, alias)?;
         // And the site owner's own id is renamed.
         migrate_site_distinct_id(conn, alias)?;
+        // And the geography's columns are renamed.
+        migrate_site_geo(conn, alias)?;
     }
 
     if table_exists(conn, "revenue") {
@@ -1592,7 +1670,7 @@ impl Storage for SqliteBackend {
     fn websites(&self) -> Result<Vec<Website>> {
         self.with_reader(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT id, name, domain, created_at, updated_at, retention_days, country_header, settings
+                "SELECT id, name, domain, created_at, updated_at, retention_days, region_header, settings
                  FROM website ORDER BY created_at DESC",
             )?;
             let mut rows = stmt.query([])?;
@@ -1605,7 +1683,7 @@ impl Storage for SqliteBackend {
                     created_at: from_ts(row.get(3)?),
                     updated_at: from_ts(row.get(4)?),
                     retention_days: row.get(5)?,
-                    country_header: row.get(6)?,
+                    region_header: row.get(6)?,
                     settings: crate::settings::parse(row.get::<usize, Option<String>>(7)?.as_deref()),
                 });
             }
@@ -1617,7 +1695,7 @@ impl Storage for SqliteBackend {
         self.with_reader(|conn| {
             Ok(conn
                 .query_row(
-                    "SELECT id, name, domain, created_at, updated_at, retention_days, country_header, settings
+                    "SELECT id, name, domain, created_at, updated_at, retention_days, region_header, settings
                      FROM website WHERE id = ?1",
                     params![id],
                     |row| {
@@ -1628,7 +1706,7 @@ impl Storage for SqliteBackend {
                             created_at: from_ts(row.get(3)?),
                             updated_at: from_ts(row.get(4)?),
                             retention_days: row.get(5)?,
-                            country_header: row.get(6)?,
+                            region_header: row.get(6)?,
                             settings: crate::settings::parse(
                                 row.get::<usize, Option<String>>(7)?.as_deref(),
                             ),
@@ -1644,7 +1722,7 @@ impl Storage for SqliteBackend {
         name: &str,
         domain: Option<&str>,
         retention_days: i32,
-        country_header: Option<&str>,
+        region_header: Option<&str>,
     ) -> Result<Website> {
         let now = crate_now();
         let website = Website {
@@ -1654,14 +1732,14 @@ impl Storage for SqliteBackend {
             created_at: now,
             updated_at: now,
             retention_days,
-            country_header: country_header.map(|c| c.to_string()),
+            region_header: region_header.map(|c| c.to_string()),
             // **A new site says nothing** ⇒ ⇒ every switch inherits the
             // instance's default.
             settings: serde_json::Value::Object(serde_json::Map::new()),
         };
         self.with(|conn| {
             conn.execute(
-                "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header, settings)
+                "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header, settings)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 params![
                     website.id,
@@ -1670,7 +1748,7 @@ impl Storage for SqliteBackend {
                     ts(website.created_at),
                     ts(website.updated_at),
                     website.retention_days,
-                    website.country_header,
+                    website.region_header,
                     // Nothing in the column ⇒ ⇒ the instance's default stands.
                     Option::<String>::None
                 ],
@@ -1687,7 +1765,7 @@ impl Storage for SqliteBackend {
         self.with(|conn| {
             let mut website = conn
                 .query_row(
-                    "SELECT id, name, domain, created_at, updated_at, retention_days, country_header, settings
+                    "SELECT id, name, domain, created_at, updated_at, retention_days, region_header, settings
                      FROM website WHERE id = ?1",
                     params![id],
                     |row| {
@@ -1698,7 +1776,7 @@ impl Storage for SqliteBackend {
                             created_at: from_ts(row.get(3)?),
                             updated_at: from_ts(row.get(4)?),
                             retention_days: row.get(5)?,
-                            country_header: row.get(6)?,
+                            region_header: row.get(6)?,
                             settings: crate::settings::parse(
                                 row.get::<usize, Option<String>>(7)?.as_deref(),
                             ),
@@ -1721,8 +1799,8 @@ impl Storage for SqliteBackend {
             if let Some(retention_days) = patch.retention_days {
                 website.retention_days = retention_days;
             }
-            if let Some(country_header) = patch.country_header.as_ref() {
-                website.country_header = Some(country_header.clone());
+            if let Some(region_header) = patch.region_header.as_ref() {
+                website.region_header = Some(region_header.clone());
             }
             // **The switches**: the patch replaces the whole object ⇒ ⇒ an
             // empty object puts every switch back to the instance's default.
@@ -1734,7 +1812,7 @@ impl Storage for SqliteBackend {
 
             conn.execute(
                 "UPDATE website SET name = ?2, domain = ?3, updated_at = ?4,
-                        retention_days = ?5, country_header = ?6, settings = ?7
+                        retention_days = ?5, region_header = ?6, settings = ?7
                  WHERE id = ?1",
                 params![
                     website.id,
@@ -1742,7 +1820,7 @@ impl Storage for SqliteBackend {
                     website.domain,
                     ts(website.updated_at),
                     website.retention_days,
-                    website.country_header,
+                    website.region_header,
                     settings_text
                 ],
             )?;
@@ -1894,7 +1972,7 @@ INSERT INTO {table} (
     url_path, url_query, page_title,
     referrer_domain, referrer_path, referrer_query, referrer_name, hostname, channel,
     browser, browser_version, os, os_version, device, screen, language,
-    country, region, city, latitude, longitude,
+    region, subdivision, city, latitude, longitude,
     utm_source, utm_medium, utm_campaign, utm_content, utm_term,
     gclid, fbclid, msclkid, ttclid, li_fat_id, twclid,
     lcp, inp, cls, fcp, ttfb,
@@ -1947,8 +2025,8 @@ INSERT INTO {table} (
                         hit.device,
                         hit.screen,
                         hit.language,
-                        hit.country,
                         hit.region,
+                        hit.subdivision,
                         hit.city,
                         hit.latitude,
                         hit.longitude,

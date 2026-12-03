@@ -84,7 +84,7 @@
         No cookies. No <code>localStorage</code>. No fingerprinting. The visitor's IP address
         and user agent are <strong>not</strong> stored — what is kept is a one-way hash of the
         two, and that hash <em>is</em> the visitor's identifier; what else is kept are the
-        readings (country, city, browser, system, device). Set <code>SUMIMI_STORE_RAW=1</code>
+        readings (region, city, browser, system, device). Set <code>SUMIMI_STORE_RAW=1</code>
         to keep the raw address and the raw user agent as well. Query strings are kept by
         default, because the marketing parameters live in them — set
         <code>SUMIMI_KEEP_QUERY=0</code> to drop them. Do Not Track and Global Privacy Control
@@ -164,7 +164,7 @@ Retention is a
             <td><strong>Not stored raw.</strong> What is kept is its reading (browser family and version, system, device) and its part in the visitor's hash. Set <code>SUMIMI_STORE_RAW=1</code> to keep the raw string as well — then the versions and the bots we do not know are in there too.</td>
           </tr>
           <tr>
-            <td>Country, region, city</td>
+            <td>Region, subdivision, city</td>
             <td>An edge header, or a geolocation database</td>
             <td>From a header such as <code>CF-IPCountry</code> when you configure one, and from the database you download with <code>sumimi geoip download</code> when you have one. <strong>Nothing is looked up without one of the two.</strong></td>
           </tr>
@@ -268,7 +268,7 @@ Retention is a
       who knows a visitor's address and user agent can compute their identifier.
     </p>
     <p>
-      The country, the region and the city are worked out of the address before it is
+      The region, the subdivision and the city are worked out of the address before it is
       hashed, and what is kept are those readings. Set <code>SUMIMI_STORE_RAW=1</code> and the
       raw address and the raw user agent are kept as well — that is a site owner's choice, and
       it is the only way to get them back. No log line records the address.
@@ -372,24 +372,24 @@ utm_source = newsletter</code></pre>
     <ol>
       <li>
         <strong>An edge header.</strong> A reverse proxy in front of Sumimi sets a header
-        containing the country code — typically <code>CF-IPCountry</code> from a CDN, or your
-        own — and you name that header in <code>SUMIMI_COUNTRY_HEADER</code>, or per website in
-        <code>countryHeader</code>. It is the most accurate answer, and it costs nothing.
+        containing the region code — typically <code>CF-IPCountry</code> from a CDN, or your
+        own — and you name that header in <code>SUMIMI_REGION_HEADER</code>, or per website in
+        <code>regionHeader</code>. It is the most accurate answer, and it costs nothing.
       </li>
       <li>
         <strong>A geolocation database.</strong> You download one yourself, with
         <code>sumimi geoip download</code>, and it is read from the instance directory at
-        startup. The lookup then gives the country, the region, the city and the coordinates
+        startup. The lookup then gives the region, the subdivision, the city and the coordinates
         of the visitor's address.
       </li>
     </ol>
     <p>
-      Without either of them, no geographic information is recorded at all — not a country, not
-      a region, not a city. There is no fallback path that geolocates an address, and the
+      Without either of them, no geographic information is recorded at all — not a region, not
+      a subdivision, not a city. There is no fallback path that geolocates an address, and the
       server never downloads a database on its own.
     </p>
     <p>
-      The header wins when both are there: a proxy knows the country exactly, because it is
+      The header wins when both are there: a proxy knows the region exactly, because it is
       the one that terminated the connection.
     </p>
     <p>

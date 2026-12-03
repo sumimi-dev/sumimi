@@ -37,6 +37,8 @@ fn temp_path(name: &str) -> PathBuf {
 fn event_columns_v15() -> String {
     sumimi_service::schema::columns_ddl(sumimi_service::schema::EVENT, &sumimi_service::db::Duck)
         .replace("distinct_id VARCHAR", "user_id UUID")
+        .replace("region VARCHAR", "country VARCHAR")
+        .replace("subdivision VARCHAR", "region VARCHAR")
 }
 
 /// The columns of a table, as DuckDB spells them.
@@ -66,7 +68,8 @@ fn the_old_column_is_renamed_and_its_values_are_dropped() {
         let website = sumimi_service::schema::columns_ddl(
             sumimi_service::schema::WEBSITE,
             &sumimi_service::db::Duck,
-        );
+        )
+        .replace("region_header VARCHAR", "country_header VARCHAR");
         let meta =
             sumimi_service::schema::columns_ddl(sumimi_service::schema::META, &sumimi_service::db::Duck);
         conn.execute_batch(&format!(

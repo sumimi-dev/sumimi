@@ -11,7 +11,7 @@
 //! let hit = HitBuilder::new("w1", "s1", "v1")
 //!     .url("/one")
 //!     .referrer("news.ycombinator.com")
-//!     .country("DE")
+//!     .region("DE")
 //!     .build();
 //!
 //! assert_eq!(hit.url.as_deref(), Some("/one"));
@@ -285,8 +285,8 @@ impl HitBuilder {
         device,
         screen,
         language,
-        country,
         region,
+        subdivision,
         city,
         utm_source,
         utm_medium,
@@ -324,7 +324,7 @@ impl HitBuilder {
 /// The traffic the probes and the benchmarks write.
 ///
 /// A site with five pages, five referrers (one of them empty — that is direct
-/// traffic), four browsers, four systems and five countries. Three views per
+/// traffic), four browsers, four systems and five regions. Three views per
 /// session, and the sessions spread over thirty days.
 ///
 /// Every field a page view carries is filled, so the rows on disk are the size
@@ -423,8 +423,8 @@ pub fn traffic(views: i64) -> Vec<Hit> {
             .device(if number % 3 == 0 { "mobile" } else { "desktop" })
             .screen("1920x1080")
             .language("en-US")
-            .country(COUNTRIES[index % COUNTRIES.len()])
-            .region("California")
+            .region(COUNTRIES[index % COUNTRIES.len()])
+            .subdivision("California")
             .city("San Francisco")
             .utm_source("twitter")
             .utm_medium("cpc")

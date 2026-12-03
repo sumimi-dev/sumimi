@@ -163,10 +163,10 @@ impl Storage for FlakyStorage {
         name: &str,
         domain: Option<&str>,
         retention_days: i32,
-        country_header: Option<&str>,
+        region_header: Option<&str>,
     ) -> Result<Website> {
         self.inner
-            .create_website(name, domain, retention_days, country_header)
+            .create_website(name, domain, retention_days, region_header)
     }
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {
         self.inner.update_website(id, patch)

@@ -224,7 +224,7 @@ fn probe_row(session_id: &str, visitor_id: &str) -> String {
                 CASE (i % 120000) % 4 WHEN 0 THEN 'Chrome' WHEN 1 THEN 'Safari'
                      WHEN 2 THEN 'Firefox' ELSE 'Edge' END AS browser,
                 '120' AS browser_version, 'macOS' AS os, '10' AS os_version, 'desktop' AS device,
-                '1920x1080' AS screen, 'en-US' AS language, 'DE' AS country, 'Berlin' AS region,
+                '1920x1080' AS screen, 'en-US' AS language, 'DE' AS region, 'Berlin' AS subdivision,
                 'Berlin' AS city, 52.52 AS latitude, 13.405 AS longitude, 'pageview' AS event_type,
                 '' AS ip, '' AS ip_prefix, '' AS user_agent, NULL AS user_id, NULL AS session_start,
                 NULL AS visit_id, NULL AS event_name, NULL AS tag, NULL AS data,

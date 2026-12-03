@@ -22,7 +22,7 @@ const VISITORS: i64 = 120_000;
 /// The columns every design shares.
 const COMMON: &str = "website_id VARCHAR, visit_id BIGINT, event_type VARCHAR, \
      browser VARCHAR, browser_version VARCHAR, os VARCHAR, os_version VARCHAR, \
-     device VARCHAR, screen VARCHAR, language VARCHAR, country VARCHAR, region VARCHAR, \
+     device VARCHAR, screen VARCHAR, language VARCHAR, region VARCHAR, subdivision VARCHAR, \
      city VARCHAR, latitude DOUBLE, longitude DOUBLE, url_path VARCHAR, url_query VARCHAR, page_title VARCHAR";
 
 const SUMMARY: &str = "SELECT COUNT(*) FILTER (WHERE event_type NOT IN ('event', 'identify')),

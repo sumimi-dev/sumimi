@@ -55,13 +55,13 @@ fn rows_without() -> String {
 /// has to look like it.
 const COLUMNS: &str = "event_id INTEGER, website_id TEXT, session_id TEXT, ip TEXT, ip_prefix TEXT, \
      user_agent TEXT, browser TEXT, browser_version TEXT, os TEXT, os_version TEXT, \
-     device TEXT, screen TEXT, language TEXT, country TEXT, region TEXT, city TEXT, \
+     device TEXT, screen TEXT, language TEXT, region TEXT, subdivision TEXT, city TEXT, \
      latitude DOUBLE, longitude DOUBLE, url_path TEXT, url_query TEXT, page_title TEXT";
 
 /// The same table without the three columns at all.
 const COLUMNS_WITHOUT: &str = "event_id INTEGER, website_id TEXT, session_id TEXT, \
      browser TEXT, browser_version TEXT, os TEXT, os_version TEXT, \
-     device TEXT, screen TEXT, language TEXT, country TEXT, region TEXT, city TEXT, \
+     device TEXT, screen TEXT, language TEXT, region TEXT, subdivision TEXT, city TEXT, \
      latitude DOUBLE, longitude DOUBLE, url_path TEXT, url_query TEXT, page_title TEXT";
 
 fn main() -> anyhow::Result<()> {

@@ -37,7 +37,7 @@ impl Drop for WriterGuard {
 fn register(db: &Db, website_id: &str) {
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES (?1, ?1, ?1, now(), now(), 0, NULL)",
             [website_id],
         )?;
@@ -76,7 +76,7 @@ fn hit(website_id: &str, url: &str) -> Hit {
         .device("desktop")
         .screen("1920x1080")
         .language("en-US")
-        .country("DE")
+        .region("DE")
         .utm_source("twitter")
         .utm_medium("social")
         .utm_campaign("spring")
@@ -129,7 +129,7 @@ async fn writer_flushes_queued_hits() {
             let mut stmt = conn.prepare(
                 &facts(
                     "SELECT url_path, url_query, page_title, referrer_domain, referrer_path, referrer_query, hostname,
-                        browser, os, device, screen, language, country,
+                        browser, os, device, screen, language, region,
                         utm_source, utm_medium, utm_campaign, gclid,
                         lcp, inp, cls, fcp, ttfb, visit_id, ip_prefix, user_agent
                  FROM website_event WHERE url_path = '/one'",
@@ -270,7 +270,7 @@ async fn api_matches_the_shared_report_layer() {
     db.ensure_site(website_id).unwrap();
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;
@@ -476,7 +476,7 @@ async fn the_sqlite_dashboard_sees_what_the_writer_wrote() {
     backend
         .with_connection(|conn| {
             conn.execute(
-                "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+                "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
                  VALUES ('website-1', 'Example', 'example.com', 1700000000000000, 1700000000000000, 0, NULL)",
                 [],
             )?;
@@ -533,7 +533,7 @@ async fn the_collector_says_when_it_is_shedding() {
     let db = std::sync::Arc::new(Db::open(&path, "256MB").unwrap());
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;

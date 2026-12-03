@@ -55,7 +55,7 @@ const QUERIES: &[(&str, &str)] = &[
     (
         "event log",
         "SELECT event_id, website_id, visit_id, session_id, created_at, url_path, page_title,
-                referrer_domain, referrer_path, hostname, browser, os, device, country, city,
+                referrer_domain, referrer_path, hostname, browser, os, device, region, city,
                 lcp, inp, cls
          FROM website_event WHERE website_id = ?1 ORDER BY created_at DESC, event_id DESC LIMIT 50",
     ),
@@ -263,7 +263,7 @@ fn build_mixed(path: &std::path::Path, rows_per_site: usize) -> Result<()> {
         "INSERT INTO website_event (event_id, website_id, visit_id, session_id, session_start, created_at,
                             url_path, url_query, page_title, referrer_domain, referrer_path, referrer_name,
                             hostname, browser, browser_version, os, os_version, device, screen,
-                            language, country, region, city, ip_prefix, user_agent, channel,
+                            language, region, subdivision, city, ip_prefix, user_agent, channel,
                             utm_source, utm_medium, utm_campaign, gclid, lcp, inp, cls, fcp, ttfb,
                             event_type, event_name)
          SELECT i, 'w' || (i % {SITES})::VARCHAR, uuid(), uuid(),
@@ -309,7 +309,7 @@ fn build_split(dir: &std::path::Path, rows_per_site: usize) -> Result<()> {
             "INSERT INTO website_event (event_id, website_id, visit_id, session_id, session_start, created_at,
                                 url_path, url_query, page_title, referrer_domain, referrer_path, referrer_name,
                                 hostname, browser, browser_version, os, os_version, device, screen,
-                                language, country, region, city, ip_prefix, user_agent, channel,
+                                language, region, subdivision, city, ip_prefix, user_agent, channel,
                                 utm_source, utm_medium, utm_campaign, gclid, lcp, inp, cls, fcp, ttfb,
                                 event_type, event_name)
              SELECT i, 'w{site}', uuid(), uuid(),

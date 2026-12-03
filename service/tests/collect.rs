@@ -51,7 +51,7 @@ fn app_with(
     let db = std::sync::Arc::new(Db::open(&path, "256MB").unwrap());
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;

@@ -22,7 +22,7 @@ fn build(path: &PathBuf, rows: i64) -> anyhow::Result<()> {
             "CREATE TABLE probe (
                  id BIGINT, website_id VARCHAR, visit_id BIGINT, session_id BIGINT,
                  user_id VARCHAR, created_at TIMESTAMP, url VARCHAR, title VARCHAR,
-                 browser VARCHAR, country VARCHAR);",
+                 browser VARCHAR, region VARCHAR);",
         )?;
         Ok::<_, anyhow::Error>(())
     })?;

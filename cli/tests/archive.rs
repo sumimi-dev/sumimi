@@ -30,7 +30,7 @@ fn the_archive_answers_the_same_as_the_database() {
     let alias = db.ensure_site("w1").unwrap();
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('w1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;
@@ -59,7 +59,7 @@ INSERT INTO {alias}.website_event (
     event_id, website_id, visit_id, session_id, ip, ip_prefix, user_agent, created_at, url_path, url_query, page_title,
     referrer_domain, referrer_path, referrer_query, hostname,
     browser, browser_version, os, os_version, device, screen, language,
-    country, region, city,
+    region, subdivision, city,
     utm_source, utm_medium, utm_campaign, utm_content, utm_term,
     gclid, fbclid, msclkid, ttclid, li_fat_id, twclid,
     lcp, inp, cls, fcp, ttfb,

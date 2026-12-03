@@ -102,7 +102,7 @@ pub fn event_log_row(row: &dyn Row) -> Result<EventRow> {
         referrer: row.text("referrer_domain")?,
         referrer_path: row.text("referrer_path")?,
         referrer_query: row.text("referrer_query")?,
-        country: row.text("country")?,
+        region: row.text("region")?,
         city: row.text("city")?,
         browser: row.text("browser")?,
         os: row.text("os")?,
@@ -136,8 +136,8 @@ pub fn session_event_row(row: &dyn Row) -> Result<SessionEvent> {
         browser: row.text("browser")?,
         os: row.text("os")?,
         device: row.text("device")?,
-        country: row.text("country")?,
         region: row.text("region")?,
+        subdivision: row.text("subdivision")?,
         city: row.text("city")?,
         language: row.text("language")?,
         screen: row.text("screen")?,
@@ -189,7 +189,7 @@ pub const EVENT_COLUMNS: &str = "event_id, website_id, visit_id, session_id, ses
      url_path, url_query, page_title, \
      referrer_domain, referrer_path, referrer_query, referrer_name, hostname, channel, \
      browser, browser_version, os, os_version, device, screen, language, \
-     country, region, city, latitude, longitude, \
+     region, subdivision, city, latitude, longitude, \
      utm_source, utm_medium, utm_campaign, utm_content, utm_term, \
      gclid, fbclid, msclkid, ttclid, li_fat_id, twclid, \
      lcp, inp, cls, fcp, ttfb, \
@@ -254,8 +254,8 @@ pub fn hit_row(row: &dyn Row) -> Result<Hit> {
         device: row.text("device")?,
         screen: row.text("screen")?,
         language: row.text("language")?,
-        country: row.text("country")?,
         region: row.text("region")?,
+        subdivision: row.text("subdivision")?,
         city: row.text("city")?,
         latitude: row.float("latitude")?,
         longitude: row.float("longitude")?,

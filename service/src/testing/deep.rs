@@ -94,8 +94,8 @@ pub fn diff(a: &Hit, b: &Hit) -> Vec<String> {
     check!("device", &a.device, &b.device);
     check!("screen", &a.screen, &b.screen);
     check!("language", &a.language, &b.language);
-    check!("country", &a.country, &b.country);
     check!("region", &a.region, &b.region);
+    check!("subdivision", &a.subdivision, &b.subdivision);
     check!("city", &a.city, &b.city);
     check!("utm_source", &a.utm_source, &b.utm_source);
     check!("utm_medium", &a.utm_medium, &b.utm_medium);

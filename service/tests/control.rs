@@ -51,7 +51,7 @@ async fn app_with(
     let alias = sumimi_service::db::site_alias("w1");
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('w1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;

@@ -78,9 +78,9 @@ fn main() -> anyhow::Result<()> {
             time(|| sqlite.breakdown(&query, Dimension::Browser)),
         ),
         (
-            "countries",
-            time(|| duck.breakdown(&query, Dimension::Country)),
-            time(|| sqlite.breakdown(&query, Dimension::Country)),
+            "regions",
+            time(|| duck.breakdown(&query, Dimension::Region)),
+            time(|| sqlite.breakdown(&query, Dimension::Region)),
         ),
         (
             "sessions (50)",

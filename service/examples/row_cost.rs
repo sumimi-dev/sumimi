@@ -158,10 +158,10 @@ fn standard_row() -> Row {
             "(ARRAY['en-US','zh-CN','de-DE'])[1 + (i % 3)]".to_string(),
         ),
         (
-            "country",
+            "region",
             "(ARRAY['US','CN','DE','JP'])[1 + (i % 4)]".to_string(),
         ),
-        ("region", "NULL".to_string()),
+        ("subdivision", "NULL".to_string()),
         ("city", "NULL".to_string()),
         ("latitude", "NULL".to_string()),
         ("longitude", "NULL".to_string()),

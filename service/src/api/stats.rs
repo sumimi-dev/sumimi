@@ -57,7 +57,7 @@ pub(crate) fn report_query(id: &str, query: &crate::models::StatsQuery) -> Repor
         browser: query.browser.clone(),
         os: query.os.clone(),
         device: query.device.clone(),
-        country: query.country.clone(),
+        region: query.region.clone(),
     };
     // The marked traffic is not part of the numbers unless the dashboard asks
     // for its kinds.
@@ -102,8 +102,8 @@ pub fn run_report(
         ReportKind::Devices => {
             serde_json::to_value(storage.breakdown(&query, Dimension::Device)?)?
         }
-        ReportKind::Countries => {
-            serde_json::to_value(storage.breakdown(&query, Dimension::Country)?)?
+        ReportKind::Regions => {
+            serde_json::to_value(storage.breakdown(&query, Dimension::Region)?)?
         }
         ReportKind::Languages => {
             serde_json::to_value(storage.breakdown(&query, Dimension::Language)?)?
@@ -114,8 +114,8 @@ pub fn run_report(
         ReportKind::Channels => {
             serde_json::to_value(storage.breakdown(&query, Dimension::Channel)?)?
         }
-        ReportKind::Regions => {
-            serde_json::to_value(storage.breakdown(&query, Dimension::Region)?)?
+        ReportKind::Subdivisions => {
+            serde_json::to_value(storage.breakdown(&query, Dimension::Subdivision)?)?
         }
         ReportKind::Cities => {
             serde_json::to_value(storage.breakdown(&query, Dimension::City)?)?
@@ -151,7 +151,7 @@ fn cache_key(spec: &ReportSpec) -> String {
         spec.query.browser,
         spec.query.os,
         spec.query.device,
-        spec.query.country,
+        spec.query.region,
         spec.query.event,
         spec.query.query,
         spec.query.limit,
@@ -344,13 +344,13 @@ pub async fn devices(
     breakdown(state, id, query, ReportKind::Devices).await
 }
 
-/// `GET /api/websites/{id}/stats/countries`
-pub async fn countries(
+/// `GET /api/websites/{id}/stats/regions`
+pub async fn regions(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(query): Query<crate::models::StatsQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    breakdown(state, id, query, ReportKind::Countries).await
+    breakdown(state, id, query, ReportKind::Regions).await
 }
 
 /// `GET /api/websites/{id}/stats/languages`
@@ -398,13 +398,13 @@ pub async fn channels(
     breakdown(state, id, query, ReportKind::Channels).await
 }
 
-/// `GET /api/websites/{id}/stats/regions` — the regions of the visitors.
-pub async fn regions(
+/// `GET /api/websites/{id}/stats/subdivisions` — the subdivisions of the visitors.
+pub async fn subdivisions(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(query): Query<crate::models::StatsQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    breakdown(state, id, query, ReportKind::Regions).await
+    breakdown(state, id, query, ReportKind::Subdivisions).await
 }
 
 /// `GET /api/websites/{id}/stats/cities` — the cities of the visitors.
@@ -478,7 +478,7 @@ mod tests {
                 browser: None,
                 os: None,
                 device: None,
-                country: None,
+                region: None,
                 event: None,
                 query: None,
                 markers: None,

@@ -60,8 +60,8 @@ pub struct Dimensions {
     pub os: Option<String>,
     /// Only this device class.
     pub device: Option<String>,
-    /// Only this country.
-    pub country: Option<String>,
+    /// Only this region.
+    pub region: Option<String>,
 }
 
 impl Dimensions {
@@ -80,7 +80,7 @@ impl Dimensions {
             ("browser", &self.browser),
             ("os", &self.os),
             ("device", &self.device),
-            ("country", &self.country),
+            ("region", &self.region),
         ]
     }
 }
@@ -310,16 +310,16 @@ pub enum Dimension {
     Os,
     /// The device class.
     Device,
-    /// The country.
-    Country,
+    /// The region.
+    Region,
     /// The interface language.
     Language,
     /// The viewport size.
     Screen,
     /// The traffic channel: direct, Search, Social, email, paidAds, …
     Channel,
-    /// The region of the visitor.
-    Region,
+    /// The subdivision of the visitor.
+    Subdivision,
     /// The city of the visitor.
     City,
     /// The hostname of the site the visit was on.
@@ -337,11 +337,11 @@ impl Dimension {
             Dimension::Browser => "browser",
             Dimension::Os => "os",
             Dimension::Device => "device",
-            Dimension::Country => "country",
+            Dimension::Region => "region",
             Dimension::Language => "language",
             Dimension::Screen => "screen",
             Dimension::Channel => "channel",
-            Dimension::Region => "region",
+            Dimension::Subdivision => "subdivision",
             Dimension::City => "city",
             Dimension::Host => "hostname",
             Dimension::Tag => "tag",
@@ -351,7 +351,7 @@ impl Dimension {
     /// How the rows of a breakdown are counted.
     ///
     /// Content dimensions (pages, referrers, hosts, tags) count views; audience
-    /// dimensions (browser, OS, device, country, region, city, language, screen,
+    /// dimensions (browser, OS, device, region, subdivision, city, language, screen,
     /// channel) count unique visitors.
     pub fn aggregate(self) -> &'static str {
         match self {
@@ -368,11 +368,11 @@ impl Dimension {
             Dimension::Browser,
             Dimension::Os,
             Dimension::Device,
-            Dimension::Country,
+            Dimension::Region,
             Dimension::Language,
             Dimension::Screen,
             Dimension::Channel,
-            Dimension::Region,
+            Dimension::Subdivision,
             Dimension::City,
             Dimension::Host,
             Dimension::Tag,
@@ -471,8 +471,8 @@ pub struct WebsitePatch {
     pub domain: Option<String>,
     /// A new retention window, in days.
     pub retention_days: Option<i32>,
-    /// A new country header.
-    pub country_header: Option<String>,
+    /// A new region header.
+    pub region_header: Option<String>,
     /// **The site's own switches** — the whole object replaces the old one.
     ///
     /// `None` leaves them alone.
@@ -514,10 +514,10 @@ pub struct SessionEvent {
     pub os: Option<String>,
     /// The device class.
     pub device: Option<String>,
-    /// The country.
-    pub country: Option<String>,
     /// The region.
     pub region: Option<String>,
+    /// The subdivision.
+    pub subdivision: Option<String>,
     /// The city.
     pub city: Option<String>,
     /// The interface language.
@@ -548,7 +548,7 @@ pub fn session_scan_limit(limit: i64) -> i64 {
 ///   * the **last** page of the session is the `url` and the `title`;
 ///   * the **first** page is the `entry_url`;
 ///   * the referrer is the one the session **started** with;
-///   * the visitor's environment (browser, country, screen, …) is the one of the
+///   * the visitor's environment (browser, region, screen, …) is the one of the
 ///     **newest** event that carries it — those do not change within a session;
 ///   * a session that is only half in the scan is reported with the views it has
 ///     in the scan, which is the price of a bounded scan.
@@ -605,8 +605,8 @@ pub fn group_sessions(
                 browser: newest_with(|event| event.browser.as_ref()),
                 os: newest_with(|event| event.os.as_ref()),
                 device: newest_with(|event| event.device.as_ref()),
-                country: newest_with(|event| event.country.as_ref()),
                 region: newest_with(|event| event.region.as_ref()),
+                subdivision: newest_with(|event| event.subdivision.as_ref()),
                 city: newest_with(|event| event.city.as_ref()),
                 language: newest_with(|event| event.language.as_ref()),
                 screen: newest_with(|event| event.screen.as_ref()),
@@ -659,7 +659,7 @@ pub trait Storage: Send + Sync {
         name: &str,
         domain: Option<&str>,
         retention_days: i32,
-        country_header: Option<&str>,
+        region_header: Option<&str>,
     ) -> Result<Website>;
 
     /// Update a website.

@@ -52,9 +52,9 @@ pub struct ConfigArgs {
     /// Default retention window in days (0 = keep forever).
     #[arg(long, env = "SUMIMI_RETENTION_DAYS")]
     retention_days: Option<i32>,
-    /// Header carrying the country code (e.g. `CF-IPCountry`).
-    #[arg(long, env = "SUMIMI_COUNTRY_HEADER")]
-    country_header: Option<String>,
+    /// Header carrying the region code (e.g. `CF-IPCountry`).
+    #[arg(long, env = "SUMIMI_REGION_HEADER")]
+    region_header: Option<String>,
     /// Directory holding the documentation site.
     #[arg(long, env = "SUMIMI_DOCS_DIR")]
     docs_dir: Option<std::path::PathBuf>,
@@ -117,9 +117,9 @@ pub struct ServeArgs {
     /// Default retention window in days (0 = keep forever).
     #[arg(long, env = "SUMIMI_RETENTION_DAYS")]
     retention_days: Option<i32>,
-    /// Header carrying the country code (e.g. `CF-IPCountry`).
-    #[arg(long, env = "SUMIMI_COUNTRY_HEADER")]
-    country_header: Option<String>,
+    /// Header carrying the region code (e.g. `CF-IPCountry`).
+    #[arg(long, env = "SUMIMI_REGION_HEADER")]
+    region_header: Option<String>,
     /// Directory holding the frontend files.
     #[arg(long, env = "SUMIMI_JS_DIR")]
     js_dir: Option<std::path::PathBuf>,
@@ -184,7 +184,7 @@ pub async fn run() -> Result<()> {
                 args.port,
                 args.jwt_secret,
                 args.retention_days,
-                args.country_header,
+                args.region_header,
                 args.docs_dir,
             )?;
             println!("{config:#?}");
@@ -276,7 +276,7 @@ fn config_from(args: &ServeArgs) -> Result<Config> {
         args.port,
         args.jwt_secret.clone(),
         args.retention_days,
-        args.country_header.clone(),
+        args.region_header.clone(),
         args.docs_dir.clone(),
     )?;
     Ok(config)
@@ -343,11 +343,11 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     // The geolocation database, if the site owner downloaded one.
     //
     // The environment variable wins (it points at a file whatever its name);
-    // then the city database in the instance directory; then the country one.
-    // **No database is not an error**: the country comes from the header then.
+    // then the city database in the instance directory; then the region one.
+    // **No database is not an error**: the region comes from the header then.
     let geo = crate::geo::from_env()
         .or_else(|| crate::geo::open_if_present(&config.paths.geoip))
-        .or_else(|| crate::geo::open_if_present(&config.paths.geoip_country))
+        .or_else(|| crate::geo::open_if_present(&config.paths.geoip_region))
         .map(|resolver| Arc::new(resolver) as Arc<dyn crate::geo::Resolver>);
 
     serve_with_geo(Arc::new(config), storage, instance, geo).await
@@ -367,7 +367,7 @@ pub async fn serve_with(
 
 /// Serve, with a geolocation resolver.
 ///
-/// The open-source build has none: it uses the country header a proxy sends.
+/// The open-source build has none: it uses the region header a proxy sends.
 /// The private edition passes one — a MaxMind database, read in memory.
 pub async fn serve_with_geo(
     config: Arc<Config>,

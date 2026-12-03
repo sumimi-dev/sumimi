@@ -199,7 +199,7 @@ async fn the_price_of_a_push() {
     let db = Arc::new(Db::open(&path, "256MB").unwrap());
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;
@@ -298,7 +298,7 @@ async fn the_price_with_a_backlog() {
     let db = Arc::new(Db::open(&path, "256MB").unwrap());
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;
@@ -417,7 +417,7 @@ fn the_price_of_building_the_hit() {
     let db = Arc::new(Db::open(&path, "256MB").unwrap());
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;
@@ -634,7 +634,7 @@ async fn the_price_of_one_request_end_to_end() {
     let db = Arc::new(Db::open(&path, "256MB").unwrap());
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;
@@ -730,7 +730,7 @@ async fn the_price_without_the_write_path() {
     let db = Arc::new(Db::open(&path, "256MB").unwrap());
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;
@@ -846,7 +846,7 @@ async fn the_price_of_writing_a_row() {
     let db = Arc::new(Db::open(&path, "256MB").unwrap());
     db.with_write(|conn| {
         conn.execute(
-            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, country_header)
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
              VALUES ('website-1', 'Example', 'example.com', now(), now(), 0, NULL)",
             [],
         )?;

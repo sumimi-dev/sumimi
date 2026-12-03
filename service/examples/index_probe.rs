@@ -130,7 +130,7 @@ fn build(path: &std::path::PathBuf, pk: bool) -> anyhow::Result<Probe> {
             browser        VARCHAR,
             os             VARCHAR,
             device         VARCHAR,
-            country        VARCHAR,
+            region        VARCHAR,
             utm_source     VARCHAR,
             utm_medium     VARCHAR,
             lcp            DOUBLE,

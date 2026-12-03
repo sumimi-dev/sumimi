@@ -24,7 +24,7 @@ const ROWS: i64 = 2_000_000;
 
 /// The columns every variant shares.
 const COMMON: &str = "browser VARCHAR, browser_version VARCHAR, os VARCHAR, os_version VARCHAR, \
-     device VARCHAR, screen VARCHAR, language VARCHAR, country VARCHAR, region VARCHAR, \
+     device VARCHAR, screen VARCHAR, language VARCHAR, region VARCHAR, subdivision VARCHAR, \
      city VARCHAR, latitude DOUBLE, longitude DOUBLE, url VARCHAR, url_query VARCHAR, title VARCHAR";
 
 /// The identity columns of each variant.
