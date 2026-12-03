@@ -21,6 +21,21 @@
 //!   the shards in a part are how the merge finds them: it groups them by
 //!   the range they carry, not by their file name.
 //!
+//! ## The second layout: the Iceberg tables
+//!
+//! ```text
+//! data.duckdb.cold/<site>/iceberg/website_event/data/01a23c8f-....parquet
+//! ```
+//!
+//! **The rows that come from outside** — an import — land in a **standard
+//! Iceberg table** instead of in shards: DuckDB writes the metadata (the
+//! manifest, the manifest list, the schema) and the data files are plain
+//! Parquet ⇒ ⇒ any Iceberg reader reads them (`iceberg_scan`, Spark,
+//! Snowflake) ⇒ ⇒ the imported rows are not locked in our own layout.
+//!
+//! **The two layouts sit beside each other** — the reports read both, and
+//! they do not know which is which (see [`Cold::read_expr`]).
+//!
 //! ## The rules
 //!
 //! 1. **A shard is written once.** It is never rewritten. (The merge replaces
@@ -197,6 +212,12 @@ const PENDING: &str = ".pending";
 /// The name of the manifest — the list of a site's shards.
 const MANIFEST: &str = "manifest.json";
 
+/// The directory the Iceberg tables live in, under a site's directory.
+///
+/// **It is one level down** ⇒ ⇒ the shards' glob (`part=*`) does not see it,
+/// and the tables' glob does not see the shards.
+const ICEBERG: &str = "iceberg";
+
 /// The cold tier of one instance.
 #[derive(Debug, Clone)]
 pub struct Cold {
@@ -257,6 +278,27 @@ impl Cold {
         self.site_dir(site).join(format!("part={part}"))
     }
 
+    /// The directory of a site's Iceberg tables.
+    pub fn iceberg_dir(&self, site: &str) -> PathBuf {
+        self.site_dir(site).join(ICEBERG)
+    }
+
+    /// The directory of one table's Iceberg table.
+    pub fn iceberg_table_dir(&self, site: &str, table: &str) -> PathBuf {
+        self.iceberg_dir(site).join(table)
+    }
+
+    /// The data files of one table's Iceberg table.
+    ///
+    /// **The layout is DuckDB's** — `data/*.parquet` beside `metadata/` ⇒ ⇒
+    /// the glob is the one the Iceberg readers use, and the reports read the
+    /// same files without knowing that they are an Iceberg table.
+    pub fn iceberg_data_glob(&self, site: &str, table: &str) -> PathBuf {
+        self.iceberg_table_dir(site, table)
+            .join("data")
+            .join("*.parquet")
+    }
+
     /// The name of a shard: the table, the range it holds, the format.
     pub fn shard_name(table: &str, start: NaiveDateTime, end: NaiveDateTime) -> String {
         format!(
@@ -310,36 +352,244 @@ impl Cold {
 
     /// The rows of a table, as the reports read them.
     ///
-    /// `None` when the site has no shard — the reports then read the hot
+    /// `None` when the site has no cold rows — the reports then read the hot
     /// table alone, which is what they did before the cold tier existed.
+    ///
+    /// **The two layouts are read as one** — the shards (one part per week)
+    /// and the Iceberg tables (the rows that came from an import) ⇒ ⇒ the
+    /// reports do not know which is which.
     ///
     /// The `part` column is the hive partition DuckDB finds in the
     /// directory names; it is dropped here, so the shard's columns are the
-    /// table's columns.
+    /// table's columns. **The Iceberg tables have no such column** — their
+    /// data files are the table's columns and nothing else ⇒ ⇒ only the
+    /// shards are stripped.
     ///
     /// **A shard written before a column was added does not have that
     /// column** — the shards are frozen when they are written. The union with
     /// the hot table is therefore **by name**: the column that the shard does
     /// not have is NULL in its rows, and the read goes on.
     pub fn read_expr(&self, site: &str, table: &str) -> Option<String> {
-        if !self.has_shards(site) {
-            return None;
-        }
+        let mut parts: Vec<String> = Vec::new();
+
         // **The table is named in the glob** — a day holds three tables (the
         // events, their properties, the revenue) and their shards live in
         // the same directory ⇒ ⇒ a glob that did not name the table would
         // read them all as one ⇒ ⇒ the union with the hot table would not
         // even line up.
-        let glob = self
-            .site_dir(site)
-            .join("part=*")
-            .join(format!("{table}.sumimi.*.parquet"))
-            .to_string_lossy()
-            .replace('\'', "''");
-        Some(format!(
-            "SELECT * EXCLUDE (part) FROM read_parquet('{glob}')"
-        ))
+        if self.has_shards_of(site, table) {
+            let glob = self
+                .site_dir(site)
+                .join("part=*")
+                .join(format!("{table}.sumimi.*.parquet"))
+                .to_string_lossy()
+                .replace('\'', "''");
+            parts.push(format!(
+                "SELECT * EXCLUDE (part) FROM read_parquet('{glob}')"
+            ));
+        }
+
+        if self.has_iceberg(site, table) {
+            let glob = self
+                .iceberg_data_glob(site, table)
+                .to_string_lossy()
+                .replace('\'', "''");
+            parts.push(format!("SELECT * FROM read_parquet('{glob}')"));
+        }
+
+        if parts.is_empty() {
+            return None;
+        }
+        Some(parts.join(" UNION ALL BY NAME "))
     }
+
+    /// Whether the site has shards of that table.
+    ///
+    /// **The check is per table** — a site holds three tables, and a day
+    /// without revenue leaves no revenue shard ⇒ ⇒ a glob that matched
+    /// nothing would make the read fail.
+    fn has_shards_of(&self, site: &str, table: &str) -> bool {
+        let prefix = format!("{table}.sumimi.");
+        let Ok(parts) = std::fs::read_dir(self.site_dir(site)) else {
+            return false;
+        };
+        for part in parts.flatten() {
+            let path = part.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let Ok(files) = std::fs::read_dir(&path) else {
+                continue;
+            };
+            let found = files
+                .flatten()
+                .any(|file| file.file_name().to_string_lossy().starts_with(&prefix));
+            if found {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Whether the site has an Iceberg table of that table.
+    pub fn has_iceberg(&self, site: &str, table: &str) -> bool {
+        let data = self.iceberg_table_dir(site, table).join("data");
+        let Ok(files) = std::fs::read_dir(&data) else {
+            return false;
+        };
+        files.flatten().any(|file| {
+            file.path()
+                .extension()
+                .and_then(|extension| extension.to_str())
+                == Some("parquet")
+        })
+    }
+
+    /// Say that the site has cold rows.
+    ///
+    /// **The marker is written after the rows are there** ⇒ ⇒ its presence
+    /// means there is something to read. (The check is one `stat`; walking
+    /// the tree would cost more than the query it is guarding.)
+    pub fn mark(&self, site: &str) -> Result<()> {
+        let marker = self.site_dir(site).join(MARKER);
+        if marker.is_file() {
+            return Ok(());
+        }
+        std::fs::create_dir_all(self.site_dir(site))?;
+        std::fs::write(&marker, b"")?;
+        Ok(())
+    }
+}
+
+/// Write a table's rows into an Iceberg table of the cold tier.
+///
+/// **The table is a standard Iceberg table** — DuckDB writes the metadata
+/// (the manifest, the manifest list, the schema) and the data files are plain
+/// Parquet ⇒ ⇒ any Iceberg reader reads it (`iceberg_scan`, Spark,
+/// Snowflake) ⇒ ⇒ the rows are not locked in our own layout.
+///
+/// **The rows get our shape** — the table's own columns, in its own order,
+/// and the moments as the moments of our schema: a timestamp without a zone,
+/// holding the UTC wall-clock (what the product stores, so a window means
+/// the same thing in the hot tier and in the table) ⇒ ⇒ a file that carries
+/// timestamps with a zone is brought into our shape instead of shifting the
+/// window.
+///
+/// **The rows are written in time order** — the same rule the shards follow:
+/// the statistics of the row groups are worth something only then.
+///
+/// **The write needs the iceberg extension.** DuckDB has to write the
+/// metadata, and only DuckDB knows how. (The *read* does not need it — the
+/// reports read the data files as Parquet.)
+pub fn write_iceberg(
+    conn: &Connection,
+    cold: &Cold,
+    site: &str,
+    table: &str,
+    source: &str,
+) -> Result<i64> {
+    load_iceberg(conn)?;
+    let directory = cold.iceberg_table_dir(site, table);
+    // **A table that is there is replaced** — an import writes the whole
+    // table of the site, so a second run must not leave two tables behind.
+    if directory.exists() {
+        std::fs::remove_dir_all(&directory)
+            .with_context(|| format!("removing the old table {}", directory.display()))?;
+    }
+    std::fs::create_dir_all(&directory)
+        .with_context(|| format!("creating {}", directory.display()))?;
+    let path = directory.to_string_lossy().replace('\'', "''");
+    conn.execute_batch(&format!(
+        "COPY (SELECT {columns} FROM ({source}) ORDER BY created_at) \
+         TO '{path}' (FORMAT ICEBERG)",
+        columns = projection(table)?
+    ))
+    .with_context(|| format!("writing the Iceberg table of {table} for {site}"))?;
+    let rows: i64 = conn.query_row(
+        &format!("SELECT count(*) FROM read_parquet('{path}/data/*.parquet')"),
+        [],
+        |row| row.get(0),
+    )?;
+    cold.mark(site)?;
+    Ok(rows)
+}
+
+/// **The columns of a table, in our shape** — the list the COPY writes.
+///
+/// **The moments are the one thing:** our schema has a timestamp without a
+/// zone, holding the UTC wall-clock (what the product stores) ⇒ ⇒ a moment
+/// that arrives with a zone is read as the instant it is and kept as the
+/// wall-clock ⇒ ⇒ the window means the same thing as it does in the hot tier.
+///
+/// **The expression does not depend on the session's timezone** — the epoch
+/// is the instant and the wall-clock is made from it — so a box in another
+/// timezone writes the same table.
+fn projection(table: &str) -> Result<String> {
+    let columns = columns_of(table);
+    if columns.is_empty() {
+        anyhow::bail!("there is no table called {table}");
+    }
+    let types = crate::db::Duck;
+    let entries: Vec<String> = columns
+        .iter()
+        .map(|column| {
+            let name = column.name;
+            match column.kind {
+                crate::schema::Kind::Time => {
+                    format!("make_timestamp(epoch_us(\"{name}\")) AS \"{name}\"")
+                }
+                _ => format!(
+                    "CAST(\"{name}\" AS {kind}) AS \"{name}\"",
+                    kind = cast_type(column, &types)
+                ),
+            }
+        })
+        .collect();
+    Ok(entries.join(", "))
+}
+
+/// The type a column is cast to — our shape's type for that column.
+fn cast_type(column: &crate::schema::Column, types: &dyn crate::schema::Types) -> String {
+    use crate::schema::Kind;
+    let kind = match column.kind {
+        Kind::RowId => types.row_id(),
+        Kind::Text => types.text(),
+        Kind::Uuid => types.uuid(),
+        Kind::Blob => types.blob(),
+        Kind::EventId => types.event_id(),
+        Kind::Int => types.int(),
+        Kind::Small => types.small(),
+        Kind::Real => types.real(),
+        Kind::Time => types.time(),
+        Kind::Bool => types.bool(),
+        Kind::Map(value) => types.map(value),
+    };
+    // **A declaration is not a type** — the row id's declaration carries
+    // "NOT NULL", and a cast target is a type.
+    kind.replace(" NOT NULL", "")
+}
+
+/// Make sure DuckDB's iceberg extension is there.
+///
+/// **Only the write needs it** — the reports read the data files as Parquet,
+/// so an instance without the extension still reads its cold rows.
+///
+/// **The extension that ships with the product is used first** — a box
+/// without internet can still write the tables.
+fn load_iceberg(conn: &Connection) -> Result<()> {
+    if let Some(path) = crate::pool::extension("iceberg") {
+        let path = path.to_string_lossy().replace('\'', "''");
+        if conn.execute_batch(&format!("LOAD '{path}'")).is_ok() {
+            return Ok(());
+        }
+    }
+    conn.execute_batch("LOAD iceberg")
+        .or_else(|_| conn.execute_batch("INSTALL iceberg; LOAD iceberg"))
+        .with_context(|| {
+            "the Iceberg tables need DuckDB's iceberg extension \
+             (it is downloaded the first time it is needed)"
+        })?;
+    Ok(())
 }
 
 /// The cold tier in an object store.
@@ -720,11 +970,7 @@ pub fn publish(cold: &Cold, site: &str, shards: &[Shard]) -> Result<()> {
     }
     if published {
         // The site has shards now — say so, so the reports read them.
-        let marker = cold.site_dir(site).join(MARKER);
-        if !marker.is_file() {
-            std::fs::create_dir_all(cold.site_dir(site))?;
-            std::fs::write(&marker, b"")?;
-        }
+        cold.mark(site)?;
     }
     Ok(())
 }

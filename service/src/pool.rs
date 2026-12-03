@@ -195,7 +195,7 @@ pub struct Db {
 /// **Next to the executable** (in `extensions/`) or where
 /// `SUMIMI_EXTENSIONS_DIR` says ⇒ ⇒ the product does not need the network to
 /// read a remote cold tier.
-fn extension(name: &str) -> Option<std::path::PathBuf> {
+pub(crate) fn extension(name: &str) -> Option<std::path::PathBuf> {
     let mut roots: Vec<std::path::PathBuf> = Vec::new();
     if let Ok(directory) = std::env::var("SUMIMI_EXTENSIONS_DIR") {
         roots.push(std::path::PathBuf::from(directory));
