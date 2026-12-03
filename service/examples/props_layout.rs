@@ -95,6 +95,7 @@ fn ddl(layout: &str) -> String {
         "bool_int_full" => "CREATE TABLE t (has_props BOOLEAN, props_level INTEGER)".to_string(),
         "int_only" => "CREATE TABLE t (props_level INTEGER)".to_string(),
         "int01" => "CREATE TABLE t (props_level INTEGER)".to_string(),
+        "int01_int" => "CREATE TABLE t (props_level INTEGER, props_mask INTEGER)".to_string(),
         "int_int" => "CREATE TABLE t (props_level INTEGER, props_flags INTEGER)".to_string(),
         "packed" => "CREATE TABLE t (props_packed INTEGER)".to_string(),
         other => panic!("unknown layout: {other}"),
@@ -113,7 +114,7 @@ fn insert(layout: &str) -> String {
         "bool_int_full" => format!("CASE WHEN {has} THEN 1 + (g % 3) ELSE 0 END"),
         // **Only two values**: no session-level and no visit-level properties
         // ever — the column is a boolean stored as an integer.
-        "int01" => format!("CASE WHEN {has} THEN 1 ELSE 0 END"),
+        "int01" | "int01_int" => format!("CASE WHEN {has} THEN 1 ELSE 0 END"),
         // The int layouts: 0 = none, 1 = event, 2 = session, 3 = visit.
         _ => format!("CASE WHEN {has} THEN 1 + (g % 3) ELSE 0 END"),
     };
@@ -123,6 +124,7 @@ fn insert(layout: &str) -> String {
         "bool_int" | "bool_int_full" => format!("{has}, {level}"),
         "int_only" => level.clone(),
         "int01" => level.clone(),
+        "int01_int" => format!("{level}, 0"),
         "int_int" => format!("{level}, 0"),
         "packed" => level.clone(),
         other => panic!("unknown layout: {other}"),
@@ -158,6 +160,7 @@ fn filters(layout: &str) -> Vec<(&'static str, String)> {
             ("both", "props_level = 2".to_string()),
         ],
         "int01" => vec![("has", "props_level > 0".to_string())],
+        "int01_int" => vec![("has", "props_level > 0".to_string())],
         "packed" => vec![
             ("has", "props_packed > 0".to_string()),
             ("level", "(props_packed & 3) = 2".to_string()),
