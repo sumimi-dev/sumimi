@@ -185,7 +185,7 @@ pub fn properties_json(properties: &[Property]) -> Option<String> {
 /// list is here so that the three engines ask for the same columns in the
 /// same order.
 pub const EVENT_COLUMNS: &str = "event_id, website_id, visit_id, session_id, session_start, \
-     ip, ip_prefix, user_agent, user_id, created_at, \
+     ip, ip_prefix, user_agent, distinct_id, created_at, \
      url_path, url_query, page_title, \
      referrer_domain, referrer_path, referrer_query, referrer_name, hostname, channel, \
      browser, browser_version, os, os_version, device, screen, language, \
@@ -227,7 +227,7 @@ pub fn hit_row(row: &dyn Row) -> Result<Hit> {
         ip: row.text("ip")?.unwrap_or_default(),
         ip_prefix: row.text("ip_prefix")?.unwrap_or_default(),
         user_agent: row.text("user_agent")?.unwrap_or_default(),
-        user_id: row.uuid("user_id")?,
+        distinct_id: row.text("distinct_id")?,
         retention_days: 0,
         kind: match event_type.as_deref() {
             Some("event") => HitKind::Event,

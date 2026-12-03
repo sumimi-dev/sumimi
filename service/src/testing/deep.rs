@@ -61,9 +61,9 @@ pub fn diff(a: &Hit, b: &Hit) -> Vec<String> {
         ))),
     );
     check!(
-        "user_id",
-        &a.user_id.map(|id| id.to_string()),
-        &b.user_id.map(|id| id.to_string()),
+        "distinct_id",
+        &a.distinct_id,
+        &b.distinct_id,
     );
     if a.session_start != b.session_start {
         out.push(format!(

@@ -85,7 +85,13 @@ use duckdb::Connection;
 ///   `event_data` table is not made any more; the rows of an old file are
 ///   carried into the maps and the table is dropped (see
 ///   [`migrate_site_props`]).
-pub const SCHEMA_VERSION: i64 = 15;
+/// * v16 — **the site owner's own id is `distinct_id`, and it is stored as it
+///   was sent** (it was `user_id`, and it held a hash of what the client
+///   sent). ⇒ ⇒ The column keeps its place (the field ids do not move), the
+///   old values are dropped (a hash cannot be turned back into the id), and
+///   the collection endpoint takes Umami's `distinctId` as well as our `id`
+///   (see [`migrate_site_distinct_id`]).
+pub const SCHEMA_VERSION: i64 = 16;
 
 /// How DuckDB spells the kinds.
 pub struct Duck;
@@ -168,6 +174,8 @@ const RENAMED: &[(&str, &str)] = &[
     ("page_title", "title"),
     ("referrer_domain", "referrer"),
     ("li_fat_id", "lifatid"),
+    // **v16**: the site owner's own id was `user_id`.
+    ("distinct_id", "user_id"),
 ];
 
 /// The name a column had before v12.
@@ -505,8 +513,40 @@ pub fn attach_site(conn: &Connection, path: &Path, website_id: &str) -> Result<S
         // **An old file's properties move into the maps** (see
         // [`migrate_site_props`]).
         migrate_site_props(conn, &alias)?;
+        // **And the site owner's own id is renamed** (see
+        // [`migrate_site_distinct_id`]).
+        migrate_site_distinct_id(conn, &alias)?;
     }
     Ok(alias)
+}
+
+/// **The site owner's own id is renamed, and it stops being a hash.**
+///
+/// **v15 → v16**: the column that holds the identity the site owner knows the
+/// visitor by was `user_id` and held a **hash** of what the client sent; it is
+/// `distinct_id` now and holds **what the client sent** (Umami's name, and
+/// Umami's value).
+///
+/// **The column keeps its place** ⇒ ⇒ the field ids of the columns after it
+/// do not move (the Parquet files and the Iceberg schema keep their ids).
+///
+/// **The old values are dropped**: they are hashes, and the raw id cannot be
+/// recovered from a hash ⇒ ⇒ the rows written before this version lose their
+/// link to the identified visitor, and the column afterwards holds exactly
+/// what the column says it holds.
+pub fn migrate_site_distinct_id(conn: &Connection, alias: &str) -> Result<()> {
+    let events = format!("{alias}.website_event");
+    if !column_exists_at(conn, alias, "website_event", "user_id") {
+        return Ok(());
+    }
+    conn.execute_batch(&format!("ALTER TABLE {events} RENAME COLUMN user_id TO distinct_id"))?;
+    conn.execute_batch(&format!(
+        "ALTER TABLE {events} ALTER COLUMN distinct_id TYPE VARCHAR"
+    ))?;
+    conn.execute_batch(&format!(
+        "UPDATE {events} SET distinct_id = NULL WHERE distinct_id IS NOT NULL"
+    ))?;
+    Ok(())
 }
 
 /// **Move the properties of an old file into the maps.**
@@ -828,6 +868,11 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
             .map(|(new, old)| {
                 if *new == "event_id" {
                     "m.new_id".to_string()
+                } else if *new == "distinct_id" {
+                    // **The old column held a hash** — and the raw id cannot
+                    // be recovered from a hash ⇒ ⇒ the rows that are carried
+                    // over do not know the visitor by the site owner's id.
+                    "NULL".to_string()
                 } else if *new == "ver" {
                     // **The old table has no `ver`** — the column was added
                     // in v0.6, so an old file cannot have it ⇒ ⇒ the rows that
@@ -1159,7 +1204,7 @@ pub fn event_row<'a>(
         &hit.ip,
         &hit.ip_prefix,
         &hit.user_agent,
-        &hit.user_id,
+        &hit.distinct_id,
         &hit.created_at,
         &hit.url,
         &hit.url_query,

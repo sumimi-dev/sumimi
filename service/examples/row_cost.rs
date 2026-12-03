@@ -123,7 +123,7 @@ fn standard_row() -> Row {
         ("ip", "''".to_string()),
         ("ip_prefix", "''".to_string()),
         ("user_agent", "''".to_string()),
-        ("user_id", "NULL".to_string()),
+        ("distinct_id", "NULL".to_string()),
         (
             "created_at",
             "now()::TIMESTAMP - INTERVAL (i % 30000000) MINUTE".to_string(),

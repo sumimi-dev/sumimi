@@ -19,7 +19,7 @@ fn a_builder_names_only_what_the_caller_cares_about() {
     assert_eq!(hit.title, None);
     assert_eq!(hit.referrer, None);
     assert_eq!(hit.country, None);
-    assert_eq!(hit.user_id, None);
+    assert_eq!(hit.distinct_id, None);
     assert_eq!(hit.retention_days, 0);
     assert_eq!(hit.kind, HitKind::Pageview);
 }
@@ -88,10 +88,10 @@ fn the_kind_is_the_one_that_was_asked_for() {
 #[test]
 fn the_user_is_named() {
     let hit = HitBuilder::new("w1", "s1", "v1").user("user-1").build();
-    assert!(hit.user_id.is_some());
+    assert!(hit.distinct_id.is_some());
 
     let same = HitBuilder::new("w1", "s1", "v1").user("user-1").build();
-    assert_eq!(hit.user_id, same.user_id);
+    assert_eq!(hit.distinct_id, same.distinct_id);
 }
 
 /// The numbers are numbers.

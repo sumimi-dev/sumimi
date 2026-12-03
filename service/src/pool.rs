@@ -490,6 +490,20 @@ impl Db {
                     path.display()
                 );
                 crate::db::write_version(&conn, None)?;
+            } else if version == 15 {
+                // **v15 → v16**: the site owner's own id is renamed, and it
+                // stops being a hash.
+                //
+                // **The rows are carried over** — the main file holds the
+                // sites and the bookkeeping, and neither changes; the site's
+                // own file is migrated when it is attached (see
+                // [`crate::db::migrate_site_distinct_id`]).
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the site owner's own id \
+                    is renamed and stored as it was sent — the rows are carried over",
+                    path.display()
+                );
+                crate::db::write_version(&conn, None)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \

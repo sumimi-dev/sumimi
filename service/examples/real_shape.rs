@@ -98,7 +98,7 @@ fn traffic(visitor: &str, save_all: bool) -> String {
     };
     format!(
         "INSERT INTO website_event
-         (event_id, website_id, visit_id, session_id, ip, ip_prefix, user_agent, user_id,
+         (event_id, website_id, visit_id, session_id, ip, ip_prefix, user_agent, distinct_id,
           created_at, url_path, url_query, page_title, referrer_domain, referrer_path,
           referrer_query, referrer_name, hostname, channel, browser, browser_version, os,
           os_version, device, screen, language, country, region, city, latitude, longitude,
@@ -112,7 +112,7 @@ fn traffic(visitor: &str, save_all: bool) -> String {
             {ip} AS ip,
             '203.0.' || CAST(i % 256 AS VARCHAR) || '.0' AS ip_prefix,
             {ua} AS user_agent,
-            CASE WHEN i % 3 = 0 THEN NULL ELSE uuid() END AS user_id,
+            CASE WHEN i % 3 = 0 THEN NULL ELSE uuid() END AS distinct_id,
             TIMESTAMP '2026-01-01 00:00:00' + INTERVAL (i * 4) SECOND AS created_at,
             '/blog/post-' || (i % 5000) AS url_path,
             CASE WHEN i % 7 = 0 THEN 'utm_source=twitter&utm_campaign=spring' ELSE '' END AS url_query,

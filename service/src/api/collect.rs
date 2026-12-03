@@ -507,13 +507,17 @@ pub fn build_hit(
     );
 
     // The identity the site owner knows the visitor by — their own user id, a
-    // tenant id, a device id (Umami's `distinct_id` column). The client sends it
-    // as `id`; we hash it, so the raw token never reaches the disk.
+    // tenant id, a device id (Umami's `distinct_id` column). The client sends
+    // it as `id` (ours) or as `distinctId` (Umami's) ⇒ ⇒ **it is stored as it
+    // was sent**: it is the site owner's own id, and theirs to give.
+    //
+    // The visitor's side is hashed instead (see [`crate::session`]) ⇒ ⇒ this
+    // column is the one identity the server is *given*.
     //
     // Mixing it into the visitor id (so an identified visitor is not merged with
     // the anonymous ones) is the next step — see sumimi#39.
-    let user_id = match raw.id.as_deref() {
-        Some(client_id) if is_safe_client_id(client_id) => Some(ua::uuid_from_text(client_id)),
+    let distinct_id = match raw.id.as_deref() {
+        Some(client_id) if is_safe_client_id(client_id) => Some(client_id.to_string()),
         _ => None,
     };
 
@@ -709,7 +713,7 @@ pub fn build_hit(
         ip: if switch("store_raw") { ip } else { String::new() },
         ip_prefix: if switch("store_raw") { ip_prefix } else { String::new() },
         user_agent: if switch("store_raw") { user_agent } else { String::new() },
-        user_id,
+        distinct_id,
         retention_days: meta.retention_days,
         kind,
         created_at,
@@ -950,12 +954,22 @@ fn client_ip(headers: &HeaderMap, peer: Option<&ConnectInfo<SocketAddr>>) -> Str
 }
 
 /// Accept only ids that look like a UUID or a simple token (never user input verbatim).
+/// **Is this an id the server is willing to store?**
+///
+/// **The site owner's own id is theirs** — an email, a tenant name, a device
+/// id ⇒ ⇒ Umami's `distinctId` (whatever they send) has to fit ⇒ ⇒ the
+/// characters an identity plausibly has are allowed (`-_.@:/` and the
+/// alphanumerics).
+///
+/// **The rest is refused**: spaces, quotes, semicolons — an id that reads like
+/// a statement is not an id. **The length is bounded** (a hundred and
+/// twenty-eight characters), so a row cannot carry a paragraph.
 fn is_safe_client_id(id: &str) -> bool {
     !id.is_empty()
-        && id.len() <= 64
+        && id.chars().count() <= 128
         && id
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@' | ':' | '/'))
 }
 
 /// Decode standard base64 (no external dependency).

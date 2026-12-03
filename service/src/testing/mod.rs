@@ -258,13 +258,13 @@ impl HitBuilder {
 
     /// The identity the site owner knows the visitor by, by name.
     pub fn user(mut self, user: &str) -> Self {
-        self.hit.user_id = Some(uuid_from_text(user));
+        self.hit.distinct_id = Some(user.to_string());
         self
     }
 
     /// The identity the site owner knows the visitor by, by id.
-    pub fn user_id(mut self, id: Uuid) -> Self {
-        self.hit.user_id = Some(id);
+    pub fn distinct_id(mut self, id: &str) -> Self {
+        self.hit.distinct_id = Some(id.to_string());
         self
     }
 

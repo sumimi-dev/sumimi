@@ -305,7 +305,7 @@ pub const EVENT: &[Column] = &[
     Column::with_default("ip", Kind::Text, "''"),
     Column::with_default("ip_prefix", Kind::Text, "''"),
     Column::with_default("user_agent", Kind::Text, "''"),
-    Column::new("user_id", Kind::Uuid),
+    Column::new("distinct_id", Kind::Text),
     Column::required("created_at", Kind::Time),
     Column::new("url_path", Kind::Text),
     Column::new("url_query", Kind::Text),

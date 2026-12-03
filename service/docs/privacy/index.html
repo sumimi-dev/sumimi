@@ -215,7 +215,7 @@ Retention is a
       It will not be implemented quietly.
     </p>
 
-    <h2>The visitor identifier</h2>
+    <h2 id="visitor-identifier">The visitor identifier</h2>
     <p>
       Analytics needs some way to say "this is the same person as yesterday". Sumimi does
       that with <strong>one one-way hash</strong>, and — by default — with a
@@ -273,6 +273,25 @@ Retention is a
       raw address and the raw user agent are kept as well — that is a site owner's choice, and
       it is the only way to get them back. No log line records the address.
     </p>
+
+    <h2>The identity you give the visitor</h2>
+    <p>
+      A site owner can tell the server who a visitor is — their own user id, a tenant
+      id, a device id. We call it <code>distinct_id</code> (it is Umami's name, and Umami's
+      name is accepted on the wire too).
+    </p>
+    <ul>
+      <li>
+        <strong>It is stored as it was sent.</strong> It is the one identity the server is
+        <em>given</em>, and it is yours to give: the visitor's side is hashed instead (see
+        <a href="#visitor-identifier">the visitor identifier</a>). It is never sent anywhere
+        by Sumimi, and it is not part of any count of visitors.
+      </li>
+      <li>
+        <strong>Nothing is collected unless you send it.</strong> A site that never sends
+        one has none — the column is empty for every row.
+      </li>
+    </ul>
 
     <h2>Cookies, storage and fingerprinting</h2>
     <ul>

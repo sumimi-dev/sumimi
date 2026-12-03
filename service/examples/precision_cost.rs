@@ -165,7 +165,7 @@ fn real(path: &Path) -> Result<()> {
         .filter(|c| names.iter().any(|n| n == c))
         .collect();
     // The visitor's id is `session_id`; the session's is `visit_id`.
-    let ids: Vec<&str> = ["session_id", "visit_id", "user_id"]
+    let ids: Vec<&str> = ["session_id", "visit_id", "distinct_id"]
         .into_iter()
         .filter(|c| names.iter().any(|n| n == c))
         .collect();
@@ -258,7 +258,7 @@ fn variants(path: &Path) -> Result<()> {
     // Which columns does this file actually have? The scratch dataset is older
     // than the current schema: it still has the v6 `session_id` (the session)
     // next to the v6 `visit_id` (an hour-long window inside it), and it has no
-    // `user_id`. So the column the session id lives in is worked out here
+    // `distinct_id`. So the column the session id lives in is worked out here
     // instead of being assumed.
     let mut stmt = src.prepare(
         "SELECT column_name FROM information_schema.columns

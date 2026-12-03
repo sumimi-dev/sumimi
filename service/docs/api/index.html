@@ -176,8 +176,8 @@
               <tr><td><code>type</code></td><td><code>event</code>, <code>screenview</code> or <code>identify</code>.</td></tr>
               <tr><td><code>url</code>, <code>referrer</code>, <code>hostname</code>, <code>title</code>, <code>language</code>, <code>screen</code></td><td>The usual payload fields.</td></tr>
               <tr><td><code>name</code></td><td>Custom event name.</td></tr>
-              <tr><td><code>sessionId</code></td><td>A client-supplied session id. Only accepted if it looks like a UUID or a simple token — never arbitrary user input.</td></tr>
-              <tr><td><code>id</code></td><td>The identity <em>you</em> know the visitor by — your own user id, a tenant id, a device id (Umami calls it <code>distinct_id</code>). Stored hashed; never stored verbatim. It does not replace the visitor id: the visitor id stays server-derived, and the two are kept apart.</td></tr>
+              <tr><td><code>sessionId</code></td><td>A client-supplied session id. Only accepted if it looks like an id — letters, digits and <code>-_.@:/</code> — never arbitrary user input.</td></tr>
+              <tr><td><code>id</code></td><td>The identity <em>you</em> know the visitor by — your own user id, a tenant id, a device id (Umami calls it <code>distinct_id</code>, and its name is accepted here too). <strong>Stored as it was sent</strong>: it is your own id, not the visitor's — the visitor's side is hashed instead (the visitor id stays server-derived, and the two are kept apart).</td></tr>
               <tr><td><code>data</code></td><td>Base64-encoded JSON. Decoded and stored as-is.</td></tr>
             </tbody>
           </table>
@@ -372,7 +372,7 @@
       <dt>pageviews</dt>
       <dd>Total page views.</dd>
       <dt>visitors</dt>
-      <dd>Unique visitors, counted with a non-reversible id that is <strong>stable across days</strong> (Umami's <code>distinct_id</code>). "Unique" means unique within the requested window; the same visitor on two different days is counted once per window they appear in. A visitor whose only event was a custom event is <strong>not</strong> counted — the rule is Umami's, and it is the same on both sides.</dd>
+      <dd>Unique visitors, counted with a non-reversible id that is <strong>stable across days</strong> (Umami's <code>session_id</code>). "Unique" means unique within the requested window; the same visitor on two different days is counted once per window they appear in. A visitor whose only event was a custom event is <strong>not</strong> counted — the rule is Umami's, and it is the same on both sides.</dd>
       <dt>views</dt>
       <dd>The number of sessions (visits). A visit that saw no page view is <strong>not</strong> counted, for the same reason.</dd>
       <dt>bounces</dt>

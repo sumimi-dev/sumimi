@@ -1,9 +1,9 @@
 //! Two counting bases: what does splitting the count cost?
 //!
 //! When a site turns the mode on, anonymous visitors write `ANA-<baseurl>`
-//! into `user_id` and logged-in visitors write their own id. The visitor count
-//! then has to come from two places: the anonymous ones counted by
-//! `session_id` (the visitor's id), the logged-in ones counted by `user_id`.
+//! into `distinct_id` and logged-in visitors write their own id. The visitor
+//! count then has to come from two places: the anonymous ones counted by
+//! `session_id` (the visitor's id), the logged-in ones counted by `distinct_id`.
 //!
 //! This measures that against counting everything by `session_id` alone —
 //! one query with two aggregates, and two separate queries.
@@ -22,17 +22,17 @@ const VISITORS: i64 = 120_000;
 /// One query, two bases: the anonymous counted by the visitor id, the
 /// logged-in by their own id.
 const TWO_BASES: &str = "
-    SELECT CAST(count(DISTINCT session_id) FILTER (WHERE user_id LIKE 'ANA-%') AS VARCHAR)
+    SELECT CAST(count(DISTINCT session_id) FILTER (WHERE distinct_id LIKE 'ANA-%') AS VARCHAR)
         || ' / ' ||
-        CAST(count(DISTINCT user_id) FILTER (WHERE user_id NOT LIKE 'ANA-%' AND user_id IS NOT NULL) AS VARCHAR)
+        CAST(count(DISTINCT distinct_id) FILTER (WHERE distinct_id NOT LIKE 'ANA-%' AND distinct_id IS NOT NULL) AS VARCHAR)
     FROM probe";
 
 /// The same, as two queries.
 const ANON_ONLY: &str =
-    "SELECT CAST(count(DISTINCT session_id) AS VARCHAR) FROM probe WHERE user_id LIKE 'ANA-%'";
+    "SELECT CAST(count(DISTINCT session_id) AS VARCHAR) FROM probe WHERE distinct_id LIKE 'ANA-%'";
 const LOGGED_ONLY: &str =
-    "SELECT CAST(count(DISTINCT user_id) AS VARCHAR) FROM probe \
-     WHERE user_id IS NOT NULL AND user_id NOT LIKE 'ANA-%'";
+    "SELECT CAST(count(DISTINCT distinct_id) AS VARCHAR) FROM probe \
+     WHERE distinct_id IS NOT NULL AND distinct_id NOT LIKE 'ANA-%'";
 
 /// One basis: everything by the visitor id.
 const ONE_BASIS: &str = "SELECT CAST(count(DISTINCT session_id) AS VARCHAR) FROM probe";
@@ -50,7 +50,7 @@ fn build(rows: i64, logged_in_share: i64) -> anyhow::Result<PathBuf> {
         conn.execute_batch(
             "CREATE TABLE probe (
                  id BIGINT, website_id VARCHAR, visit_id BIGINT, session_id BIGINT,
-                 user_id VARCHAR, created_at TIMESTAMP, url VARCHAR, title VARCHAR,
+                 distinct_id VARCHAR, created_at TIMESTAMP, url VARCHAR, title VARCHAR,
                  browser VARCHAR, browser_version VARCHAR, os VARCHAR, os_version VARCHAR,
                  device VARCHAR, screen VARCHAR, language VARCHAR, country VARCHAR,
                  region VARCHAR, city VARCHAR, latitude DOUBLE, longitude DOUBLE,
@@ -68,7 +68,7 @@ fn build(rows: i64, logged_in_share: i64) -> anyhow::Result<PathBuf> {
                     WHEN (i % 100) < {logged_in_share} THEN 'user-' || (i % {VISITORS})
                     WHEN (i % 100) < {logged_in_share} + 20 THEN 'ANA-example.com'
                     ELSE NULL
-                END AS user_id,
+                END AS distinct_id,
                 TIMESTAMP '2026-01-01 00:00:00' + INTERVAL (i * 4) SECOND AS created_at,
                 '/blog/post-' || (i % 5000) AS url,
                 'A reasonably long article title number ' || (i % 1000) AS title,

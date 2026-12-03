@@ -19,7 +19,7 @@ fn build(path: &PathBuf, rows: i64) -> anyhow::Result<()> {
         conn.execute_batch(
             "CREATE TABLE probe (
                  id BIGINT, website_id VARCHAR, visit_id BIGINT, session_id BIGINT,
-                 user_id VARCHAR, created_at TIMESTAMP, url VARCHAR);",
+                 distinct_id VARCHAR, created_at TIMESTAMP, url VARCHAR);",
         )?;
         Ok::<_, anyhow::Error>(())
     })?;
@@ -94,7 +94,7 @@ fn main() -> anyhow::Result<()> {
         db.with_read(|conn| {
             conn.execute_batch("INSTALL parquet; LOAD parquet;")?;
             conn.execute_batch(&format!(
-                "COPY (SELECT id, website_id, visit_id, session_id, user_id, created_at, url FROM probe) \
+                "COPY (SELECT id, website_id, visit_id, session_id, distinct_id, created_at, url FROM probe) \
                  TO '{p}' (FORMAT PARQUET)",
                 p = parquet.display()
             ))?;

@@ -631,7 +631,7 @@ pub fn build(visitors_per_day: i64, website_ids: &[String]) -> Dataset {
                         tag: None,
                         properties: Vec::new(),
                         ver: None,
-    user_id: None,
+    distinct_id: None,
     });
                 }
 
@@ -710,7 +710,7 @@ pub fn build(visitors_per_day: i64, website_ids: &[String]) -> Dataset {
                             },
                         ],
                         ver: None,
-    user_id: None,
+    distinct_id: None,
     });
                 }
 
@@ -1078,7 +1078,7 @@ fn edge_cases(
         tag: None,
         properties: Vec::new(),
         ver: None,
-    user_id: None,
+    distinct_id: None,
     });
 
     // A very long URL and a very long title.
@@ -1134,7 +1134,7 @@ fn edge_cases(
         tag: None,
         properties: Vec::new(),
         ver: None,
-    user_id: None,
+    distinct_id: None,
     });
 
     // A session that runs past midnight: two hits, 23:59:30 and 00:00:30.
@@ -1191,7 +1191,7 @@ fn edge_cases(
             tag: None,
             properties: Vec::new(),
         ver: None,
-    user_id: None,
+    distinct_id: None,
     });
     }
 
@@ -1248,7 +1248,7 @@ fn edge_cases(
         tag: None,
         properties: Vec::new(),
         ver: None,
-    user_id: None,
+    distinct_id: None,
     });
 
     // A revenue record with a currency other than USD.

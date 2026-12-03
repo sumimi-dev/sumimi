@@ -126,6 +126,8 @@ const RENAMED: &[(&str, &str)] = &[
     ("page_title", "title"),
     ("referrer_domain", "referrer"),
     ("li_fat_id", "lifatid"),
+    // **v16**: the site owner's own id was `user_id`.
+    ("distinct_id", "user_id"),
 ];
 
 /// The name a column had before v12.
@@ -439,6 +441,20 @@ impl SqliteBackend {
                     path.display()
                 );
                 write_schema_version(&conn)?;
+            } else if version == 15 {
+                // **v15 → v16**: the site owner's own id is renamed, and it
+                // stops being a hash.
+                //
+                // **The rows are carried over** — the main file holds the
+                // sites and the bookkeeping, and neither changes; the site's
+                // own file is migrated when it is attached (see
+                // [`migrate_site_distinct_id`]).
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the site owner's own id \
+                    is renamed and stored as it was sent — the rows are carried over",
+                    path.display()
+                );
+                write_schema_version(&conn)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \
@@ -694,6 +710,9 @@ impl SqliteBackend {
             // **An old file's properties move into the maps** (see
             // [`migrate_site_props`]).
             migrate_site_props(&conn, &alias)?;
+            // **And the site owner's own id is renamed** (see
+            // [`migrate_site_distinct_id`]).
+            migrate_site_distinct_id(&conn, &alias)?;
         }
 
         let mut sites = self.sites.lock().unwrap_or_else(|e| e.into_inner());
@@ -912,7 +931,18 @@ fn ts(value: chrono::NaiveDateTime) -> i64 {
 ///   page is `url_path`, its title is `page_title`, the referrer's host is
 ///   `referrer_domain`, and the click id is `li_fat_id`. ⇒ ⇒ The main file
 ///   holds the sites and the bookkeeping; each site's file holds its facts.
-const SCHEMA_VERSION: i64 = 15;
+/// * v13 — the site's own switches get a column.
+/// * v14 — the properties move into the event row (three map columns).
+/// * v15 — the site's file per site; the names are Umami's.
+/// * v16 — **the site owner's own id is `distinct_id`, and it is stored as it
+///   was sent** (it was `user_id`, and it held a hash of what the client
+///   sent) ⇒ ⇒ the column keeps its place (the field ids do not move) and the
+///   old values are dropped (a hash cannot be turned back into the id).
+///
+/// **The version is the one the DuckDB backend uses** — the two file formats
+/// hold the same shape ⇒ ⇒ a second copy of the number is a second chance to
+/// forget to change it.
+use crate::db::SCHEMA_VERSION;
 
 /// The schema version the database was written with (`0` for a fresh file).
 fn read_schema_version(conn: &Connection) -> Result<i64> {
@@ -1133,6 +1163,30 @@ fn init_site_schema(conn: &Connection, alias: &str) -> Result<()> {
 ///
 /// **The table is dropped only after the maps are read back and compared** —
 /// a property that is lost on the way is a property that is gone.
+/// **The site owner's own id is renamed, and it stops being a hash.**
+///
+/// **v15 → v16**: the column that holds the identity the site owner knows the
+/// visitor by was `user_id` and held a **hash** of what the client sent; it is
+/// `distinct_id` now and holds **what the client sent** (Umami's name, and
+/// Umami's value).
+///
+/// **The column keeps its place** ⇒ ⇒ the field ids do not move. **The old
+/// values are dropped**: they are hashes, and the raw id cannot be recovered
+/// from a hash.
+pub fn migrate_site_distinct_id(conn: &Connection, alias: &str) -> Result<()> {
+    let events = format!("{alias}.website_event");
+    if !column_exists_at(conn, alias, "website_event", "user_id") {
+        return Ok(());
+    }
+    conn.execute_batch(&format!(
+        "ALTER TABLE {events} RENAME COLUMN user_id TO distinct_id"
+    ))?;
+    conn.execute_batch(&format!(
+        "UPDATE {events} SET distinct_id = NULL WHERE distinct_id IS NOT NULL"
+    ))?;
+    Ok(())
+}
+
 pub fn migrate_site_props(conn: &Connection, alias: &str) -> Result<()> {
     let events = format!("{alias}.website_event");
 
@@ -1391,6 +1445,11 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
             .map(|(new, old)| {
                 if *new == "event_id" {
                     "m.new_id".to_string()
+                } else if *new == "distinct_id" {
+                    // **The old column held a hash** — and the raw id cannot
+                    // be recovered from a hash ⇒ ⇒ the rows that are carried
+                    // over do not know the visitor by the site owner's id.
+                    "NULL".to_string()
                 } else if *new == "ver" {
                     // **The old table has no `ver`** — the column was added
                     // in v0.6, so an old file cannot have it ⇒ ⇒ the rows that
@@ -1455,6 +1514,8 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
         // The properties move into the maps of their events — and the old
         // table goes with them.
         migrate_site_props(conn, alias)?;
+        // And the site owner's own id is renamed.
+        migrate_site_distinct_id(conn, alias)?;
     }
 
     if table_exists(conn, "revenue") {
@@ -1829,7 +1890,7 @@ impl Storage for SqliteBackend {
                 let mut insert = tx.prepare(&format!(
                     r#"
 INSERT INTO {table} (
-    event_id, website_id, visit_id, session_id, session_start, ip, ip_prefix, user_agent, user_id, created_at,
+    event_id, website_id, visit_id, session_id, session_start, ip, ip_prefix, user_agent, distinct_id, created_at,
     url_path, url_query, page_title,
     referrer_domain, referrer_path, referrer_query, referrer_name, hostname, channel,
     browser, browser_version, os, os_version, device, screen, language,
@@ -1868,7 +1929,7 @@ INSERT INTO {table} (
                         hit.ip,
                         hit.ip_prefix,
                         hit.user_agent,
-                        hit.user_id.map(|id| id.to_string()),
+                        hit.distinct_id.clone(),
                         ts(hit.created_at),
                         hit.url,
                         hit.url_query,

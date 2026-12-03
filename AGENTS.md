@@ -281,7 +281,7 @@ and event rows carry.
 | Referrer | `referrer_domain` (host), `referrer_path`, `referrer_query`, `referrer_name` (the display name) |
 | Site | `hostname` |
 | Environment | `browser`, `browser_version`, `os`, `os_version`, `device`, `screen`, `language`, `country`, `region`, `city`, `latitude`, `longitude` |
-| Identity | `session_id` (the visitor — Umami's name for it), `visit_id` (the session), `user_id` (the visitor as the site owner knows them), `session_start` (when the session began) |
+| Identity | `session_id` (the visitor — Umami's name for it), `visit_id` (the session), `distinct_id` (the visitor as the site owner knows them — Umami's name, stored as it was sent), `session_start` (when the session began) |
 | Marketing | `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` |
 | Ad click ids | `gclid`, `fbclid`, `msclkid`, `ttclid`, `li_fat_id`, `twclid` |
 | Performance | `lcp`, `inp`, `cls`, `fcp`, `ttfb` (Core Web Vitals) |
@@ -590,7 +590,7 @@ website_event(
 
     session_id UUID,         -- the visitor: 16 bytes (schema v10; named in v11)
     visit_id UUID,           -- the session: 16 bytes (schema v10)
-    user_id UUID,            -- the visitor as the site owner knows them (nullable)
+    distinct_id VARCHAR,     -- the visitor as the site owner knows them (nullable; as it was sent)
     session_start TIMESTAMP, -- when the session began: a fact, stored (schema v10)
 
     ip              VARCHAR,         -- the raw address (empty unless SUMIMI_STORE_RAW=1)

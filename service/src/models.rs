@@ -55,7 +55,12 @@ pub struct Hit {
     /// The identity the site owner knows the visitor by (Umami's `distinct_id`
     /// column): their own user id, a tenant id, a device id — whatever the
     /// client sends. Empty when the client sends none.
-    pub user_id: Option<Uuid>,
+    ///
+    /// **It is stored as it was sent** — the site owner's own id, which is
+    /// theirs to give and theirs to keep. The visitor's side is hashed
+    /// instead (see [`crate::session`]): this column is the one identity the
+    /// server is *given*.
+    pub distinct_id: Option<String>,
     /// Retention window of the website in days (`0` = keep forever).
     pub retention_days: i32,
     /// What kind of hit this is.
@@ -390,7 +395,16 @@ pub struct Payload {
     pub session_id: Option<String>,
     /// The identity the site owner knows the visitor by (Umami's `distinct_id`):
     /// their own user id, a tenant id, a device id — whatever they send.
-    #[serde(default, deserialize_with = "optional_text", rename = "id")]
+    ///
+    /// **Both names are accepted**: `id` is ours, `distinctId` is Umami's —
+    /// and Umami's client sends that one ⇒ ⇒ so an Umami dashboard's identify
+    /// lands here too.
+    #[serde(
+        default,
+        deserialize_with = "optional_text",
+        rename = "id",
+        alias = "distinctId"
+    )]
     pub id: Option<String>,
     /// The address the client says the visitor came from.
     ///
