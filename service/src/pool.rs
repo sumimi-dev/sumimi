@@ -520,6 +520,20 @@ impl Db {
                     "ALTER TABLE website RENAME COLUMN country_header TO region_header;",
                 )?;
                 crate::db::write_version(&conn, None)?;
+            } else if version == 17 {
+                // **v17 → v18**: the flag becomes a level, and the mask column
+                // appears.
+                //
+                // **The rows are carried over** — the main file holds the
+                // sites and the bookkeeping, and neither changes; the site's
+                // own file is migrated when it is attached (see
+                // [`crate::db::migrate_site_flag`]).
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the flag becomes a level \
+                    and the mask column appears — the rows are carried over",
+                    path.display()
+                );
+                crate::db::write_version(&conn, None)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \

@@ -44,8 +44,41 @@ pub const NUMBER: &str = "props_number";
 /// **The column of the date properties.**
 pub const DATE: &str = "props_date";
 
-/// **The column of the flag** — does the row have properties at all?
+/// **The column of the flag** — the row's properties: which level they are at.
+///
+/// **The values**: [`LEVEL_NONE`] · [`LEVEL_EVENT`] · [`LEVEL_SESSION`] ·
+/// [`LEVEL_VISIT`].
+///
+/// **The name is still true**: a row has properties exactly when the value is
+/// not zero — and the level is only known after that.
+///
+/// **Why a number and not a flag**: one small column answers two questions
+/// ("does this row have properties" and "at which level"), and a filter on a
+/// small domain can skip the row groups that cannot match. Packing the level
+/// into the bits of another column instead would turn the filter into a bit
+/// test — 38% slower, and the row groups could not be skipped (measured:
+/// mneme#261).
 pub const FLAG: &str = "has_props";
+
+/// **The column of the mask** — the site's own acceleration bits.
+///
+/// **It is empty for now** (0 on every row). **It is here from the start**:
+/// a column added later is NULL in the shards that are already written, and
+/// `NULL & 8` is NULL, not 0 — the bit test would drop the old rows from the
+/// answer.
+pub const MASK: &str = "props_mask";
+
+/// **The row has no properties.**
+pub const LEVEL_NONE: i64 = 0;
+
+/// **The row's properties are the event's.**
+pub const LEVEL_EVENT: i64 = 1;
+
+/// **The row's properties are the session's.**
+pub const LEVEL_SESSION: i64 = 2;
+
+/// **The row's properties are the visit's.**
+pub const LEVEL_VISIT: i64 = 3;
 
 /// **The three maps of one event** — the properties, split by the type of
 /// their value.

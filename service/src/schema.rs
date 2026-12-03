@@ -360,11 +360,17 @@ pub const EVENT: &[Column] = &[
     Column::new(crate::props::STRING, Kind::Map(MapValue::Text)),
     Column::new(crate::props::NUMBER, Kind::Map(MapValue::Real)),
     Column::new(crate::props::DATE, Kind::Map(MapValue::Time)),
-    // **The flag: does this row have properties at all?**
+    // **The flag: the row's properties, and the level they are at.**
     //
-    // It is one bit, and it lets a report skip the rows that have none
-    // before it looks at a map (measured: 76% of the rows are skipped).
-    Column::with_default(crate::props::FLAG, Kind::Bool, "FALSE"),
+    // **The values**: 0 none · 1 event · 2 session · 3 visit (see
+    // [`crate::props`]). A row has properties exactly when the value is not
+    // zero.
+    //
+    // It is a small number, and it lets a report skip the rows that have
+    // none before it looks at a map (measured: 76% of the rows are skipped).
+    Column::with_default(crate::props::FLAG, Kind::Small, "0"),
+    // **The mask: the site's own acceleration bits.** Empty for now.
+    Column::with_default(crate::props::MASK, Kind::Small, "0"),
 ];
 
 /// The columns of the `event_data` table — **the old shape**.

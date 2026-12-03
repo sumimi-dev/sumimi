@@ -91,7 +91,7 @@ use duckdb::Connection;
 ///   old values are dropped (a hash cannot be turned back into the id), and
 ///   the collection endpoint takes Umami's `distinctId` as well as our `id`
 ///   (see [`migrate_site_distinct_id`]).
-pub const SCHEMA_VERSION: i64 = 17;
+pub const SCHEMA_VERSION: i64 = 18;
 
 /// How DuckDB spells the kinds.
 pub struct Duck;
@@ -544,6 +544,9 @@ pub fn attach_site(conn: &Connection, path: &Path, website_id: &str) -> Result<S
         // **And the geography's columns are renamed** (see
         // [`migrate_site_geo`]).
         migrate_site_geo(conn, &alias)?;
+        // **And the flag becomes a level, and the mask appears** (see
+        // [`migrate_site_flag`]).
+        migrate_site_flag(conn, &alias)?;
     }
     Ok(alias)
 }
@@ -574,6 +577,56 @@ pub fn migrate_site_distinct_id(conn: &Connection, alias: &str) -> Result<()> {
     conn.execute_batch(&format!(
         "UPDATE {events} SET distinct_id = NULL WHERE distinct_id IS NOT NULL"
     ))?;
+    Ok(())
+}
+
+/// **The flag becomes a level, and the mask column appears.**
+///
+/// **v17 → v18**: `has_props` was a boolean — "does the row have properties"
+/// — and is a **small integer** now: the **level** the properties are at
+/// (0 none · 1 event · 2 session · 3 visit). **The values carry over**: TRUE
+/// was the event level, and is 1 now.
+///
+/// **The mask column is added** — the site's own acceleration bits. It is
+/// empty (0) for now, and it is here from the start: a column added later is
+/// NULL in the shards that are already written, and `NULL & 8` is NULL, not 0.
+pub fn migrate_site_flag(conn: &Connection, alias: &str) -> Result<()> {
+    let events = format!("{alias}.website_event");
+    if !column_exists_at(conn, alias, "website_event", crate::props::FLAG) {
+        conn.execute_batch(&format!(
+            "ALTER TABLE {events} ADD COLUMN {} INTEGER NOT NULL DEFAULT 0",
+            crate::props::FLAG
+        ))?;
+    } else {
+        // **The old column is a boolean** — and its values are carried over
+        // (TRUE was the event level).
+        let kind: Option<String> = conn
+            .query_row(
+                "SELECT data_type FROM information_schema.columns                  WHERE table_name = ? AND column_name = ?                    AND (table_catalog = ? OR table_schema = ?)",
+                [
+                    "website_event",
+                    crate::props::FLAG,
+                    alias,
+                    alias,
+                ],
+                |row| row.get(0),
+            )
+            .ok();
+        if kind.as_deref() == Some("BOOLEAN") {
+            conn.execute_batch(&format!(
+                "ALTER TABLE {events} ALTER COLUMN {} TYPE INTEGER                  USING CAST({} AS INTEGER)",
+                crate::props::FLAG,
+                crate::props::FLAG
+            ))?;
+        }
+    }
+    // **The mask**: the site's own acceleration bits. Empty for now.
+    if !column_exists_at(conn, alias, "website_event", crate::props::MASK) {
+        conn.execute_batch(&format!(
+            "ALTER TABLE {events} ADD COLUMN {} INTEGER NOT NULL DEFAULT 0",
+            crate::props::MASK
+        ))?;
+    }
     Ok(())
 }
 
@@ -962,7 +1015,10 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
                     // **The properties are not in the old table** — they are
                     // in its `data` column, and they are put in the maps
                     // below.
-                    "FALSE".to_string()
+                    "0".to_string()
+                } else if *new == crate::props::MASK {
+                    // **The old table has no mask** — the bits are empty.
+                    "0".to_string()
                 } else if new.starts_with("props_") {
                     "NULL".to_string()
                 } else {
@@ -1327,11 +1383,12 @@ pub fn event_row<'a>(
         &hit.name,
         &hit.tag,
         &hit.ver,
-        // The three maps and the flag.
+        // The three maps, the flag and the mask.
         &props.string,
         &props.number,
         &props.date,
         &props.flag,
+        &props.mask,
     ]
 }
 
@@ -1347,8 +1404,11 @@ pub struct MapValues {
     pub number: duckdb::types::Value,
     /// The date map.
     pub date: duckdb::types::Value,
-    /// The flag: does the row have properties at all?
-    pub flag: bool,
+    /// The flag: the level the row's properties are at (see
+    /// [`crate::props`]).
+    pub flag: i64,
+    /// The mask: the site's own acceleration bits. Empty for now.
+    pub mask: i64,
 }
 
 impl MapValues {
@@ -1373,7 +1433,12 @@ impl MapValues {
                     timestamp(*value),
                 )
             })),
-            flag: !props.is_empty(),
+            flag: if props.is_empty() {
+                crate::props::LEVEL_NONE
+            } else {
+                crate::props::LEVEL_EVENT
+            },
+            mask: 0,
         }
     }
 
@@ -1383,7 +1448,8 @@ impl MapValues {
             string: duckdb::types::Value::Null,
             number: duckdb::types::Value::Null,
             date: duckdb::types::Value::Null,
-            flag: false,
+            flag: crate::props::LEVEL_NONE,
+            mask: 0,
         }
     }
 }

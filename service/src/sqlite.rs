@@ -475,6 +475,20 @@ impl SqliteBackend {
                     "ALTER TABLE website RENAME COLUMN country_header TO region_header;",
                 )?;
                 write_schema_version(&conn)?;
+            } else if version == 17 {
+                // **v17 → v18**: the flag becomes a level, and the mask column
+                // appears.
+                //
+                // **The rows are carried over** — the main file holds the
+                // sites and the bookkeeping, and neither changes; the site's
+                // own file is migrated when it is attached (see
+                // [`migrate_site_flag`]).
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the flag becomes a level \
+                    and the mask column appears — the rows are carried over",
+                    path.display()
+                );
+                write_schema_version(&conn)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \
@@ -740,6 +754,9 @@ impl SqliteBackend {
             // **And the geography's columns are renamed** (see
             // [`migrate_site_geo`]).
             migrate_site_geo(&conn, &alias)?;
+            // **And the flag becomes a level, and the mask appears** (see
+            // [`migrate_site_flag`]).
+            migrate_site_flag(&conn, &alias)?;
         }
 
         let mut sites = self.sites.lock().unwrap_or_else(|e| e.into_inner());
@@ -1214,6 +1231,45 @@ pub fn migrate_site_distinct_id(conn: &Connection, alias: &str) -> Result<()> {
     Ok(())
 }
 
+/// **The flag becomes a level, and the mask column appears.**
+///
+/// **v17 → v18**: `has_props` was a boolean — "does the row have properties"
+/// — and is a **small integer** now: the **level** the properties are at
+/// (0 none · 1 event · 2 session · 3 visit). **The values carry over**: TRUE
+/// was the event level, and is 1 now.
+///
+/// **The mask column is added** — the site's own acceleration bits. It is
+/// empty (0) for now, and it is here from the start: a column added later is
+/// NULL in the shards that are already written, and `NULL & 8` is NULL, not 0.
+pub fn migrate_site_flag(conn: &Connection, alias: &str) -> Result<()> {
+    let events = format!("{alias}.website_event");
+    if !column_exists_at(conn, alias, "website_event", crate::props::FLAG) {
+        conn.execute_batch(&format!(
+            "ALTER TABLE {events} ADD COLUMN {} INTEGER NOT NULL DEFAULT 0",
+            crate::props::FLAG
+        ))?;
+    } else {
+        // **The old column is a boolean** — and its values are carried over
+        // (TRUE was the event level).
+        //
+        // **SQLite has no way to change a column's type**, and it does not
+        // need one: the column holds numbers either way (the declared type
+        // decides the affinity, and both keep whole numbers as they are).
+        conn.execute_batch(&format!(
+            "UPDATE {events} SET {flag} = CASE WHEN {flag} THEN 1 ELSE 0 END              WHERE {flag} IS NOT NULL",
+            flag = crate::props::FLAG
+        ))?;
+    }
+    // **The mask**: the site's own acceleration bits. Empty for now.
+    if !column_exists_at(conn, alias, "website_event", crate::props::MASK) {
+        conn.execute_batch(&format!(
+            "ALTER TABLE {events} ADD COLUMN {} INTEGER NOT NULL DEFAULT 0",
+            crate::props::MASK
+        ))?;
+    }
+    Ok(())
+}
+
 /// **The geography's columns are renamed, and the subdivision holds a code.**
 ///
 /// **v16 → v17**: the column that held the two-letter code was `country` and
@@ -1531,6 +1587,9 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
                     // in v0.6, so an old file cannot have it ⇒ ⇒ the rows that
                     // are carried over do not know which version served them.
                     "NULL".to_string()
+                } else if *new == crate::props::MASK {
+                    // **The old table has no mask** — the bits are empty.
+                    "0".to_string()
                 } else if *new == crate::props::FLAG {
                     // **The properties are not in the old table** — they are
                     // in its `data` column, and they are put in the maps
@@ -1594,6 +1653,8 @@ fn copy_site_rows(conn: &Connection, alias: &str, website_id: &str) -> Result<()
         migrate_site_distinct_id(conn, alias)?;
         // And the geography's columns are renamed.
         migrate_site_geo(conn, alias)?;
+        // And the flag becomes a level, and the mask appears.
+        migrate_site_flag(conn, alias)?;
     }
 
     if table_exists(conn, "revenue") {
@@ -1977,7 +2038,7 @@ INSERT INTO {table} (
     gclid, fbclid, msclkid, ttclid, li_fat_id, twclid,
     lcp, inp, cls, fcp, ttfb,
     event_type, event_name, tag, ver,
-    props_string, props_number, props_date, has_props
+    props_string, props_number, props_date, has_props, props_mask
 ) VALUES (
     ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11,
     ?12, ?13, ?14,
@@ -1988,7 +2049,7 @@ INSERT INTO {table} (
     ?39, ?40, ?41, ?42, ?43,
     ?44, ?45, ?46, ?47, ?48, ?49,
     ?50, ?51,
-    ?52, ?53, ?54, ?55
+    ?52, ?53, ?54, ?55, ?56
 )"#
                 ))?;
                 for hit in hits {
@@ -2051,11 +2112,17 @@ INSERT INTO {table} (
                         hit.tag,
                         hit.ver,
                         // The three maps — **an empty map is not written**
-                        // (the column is NULL) — and the flag.
+                        // (the column is NULL) — the flag (the level the
+                        // properties are at) and the mask.
                         props.string_json(),
                         props.number_json(),
                         props.date_json(),
-                        !props.is_empty(),
+                        if props.is_empty() {
+                            crate::props::LEVEL_NONE
+                        } else {
+                            crate::props::LEVEL_EVENT
+                        },
+                        0,
                     ])?;
                 }
                 drop(insert);
