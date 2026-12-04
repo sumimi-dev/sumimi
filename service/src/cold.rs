@@ -40,9 +40,11 @@
 //!
 //! 1. **A shard is written once.** It is never rewritten. (The merge replaces
 //!    a part's shards with one; that is the only thing that removes them.)
-//! 2. **The rows are written in time order** — so the statistics of the row
-//!    groups are worth something (a query skips the groups that cannot
-//!    match).
+//! 2. **The rows are written in [D-079](https://github.com/sumimi-dev/mneme/blob/main/DECISIONS.md)'s
+//!    shape** — **the day, then the visit, then the event** — so that the
+//!    rows of one visit sit next to each other (they compress) and the day is
+//!    the first thing the statistics can skip. A file of one day does not
+//!    carry the day in its key: it is in the path.
 //! 3. **The hot rows go only after the shard has been read back** — a shard
 //!    that was not verified is not a backup, and the hot rows are still
 //!    there.
@@ -224,6 +226,31 @@ const ICEBERG: &str = "iceberg";
 /// (20.4 against 22.0 bytes a row) and the write of 2.9 million rows costs
 /// 0.15 s more. Level 22 buys 0.4% more for five times the time.
 const ICEBERG_ZSTD_LEVEL: i64 = 9;
+
+/// **The key of a file that spans days** —— [D-079](https://github.com/sumimi-dev/mneme/blob/main/DECISIONS.md)'s
+/// shape: **the day, then the visit, then the event**.
+///
+/// - **The day first** —— a day is fixed (86 400 seconds) ⇒ ⇒ Parquet's
+///   partitioning and its aggregation are happy with it ⇒ ⇒ and a filter on
+///   the day still skips the row groups it should;
+/// - **then the visit** —— the rows of one visit sit next to each other ⇒ ⇒
+///   the columns that are constant inside a visit (`session_start`) or
+///   repeated inside it (`visit_id` · `session_id` · the address) compress;
+/// - **then the event** —— inside the visit the rows keep their order ⇒ ⇒ the
+///   ids stay dense.
+///
+/// **Measured (2026-12-05 · the scoreboard's tier · 2,767,665 rows)**: the shards
+/// are **8.7% smaller** (19.1 → 17.5 bytes a row) and **the visits sit in one
+/// piece 99.9% of the time** (against 24.0% when the key is the arrival order)
+/// ⇒ ⇒ our DuckDB + cold tier (50.5 MB) is smaller than our ClickHouse
+/// (50.9 MB).
+const KEY_SPANS_DAYS: &str = "date_trunc('day', created_at), visit_id, event_id";
+
+/// **The key of a file of one day** —— **the visit, then the event**.
+///
+/// **The day is in the path** ⇒ ⇒ the day filter does not lose anything ⇒ ⇒
+/// the key does not have to carry it.
+const KEY_ONE_DAY: &str = "visit_id, event_id";
 
 /// The cold tier of one instance.
 #[derive(Debug, Clone)]
@@ -511,12 +538,13 @@ pub fn write_iceberg(
     // quoted) and maps them to the Parquet writer ⇒ ⇒ without them it writes
     // Snappy, which is a third bigger than ZSTD on the same rows.
     conn.execute_batch(&format!(
-        "COPY (SELECT {columns} FROM ({source}) ORDER BY created_at) \
+        "COPY (SELECT {columns} FROM ({source}) ORDER BY {key}) \
          TO '{path}' (FORMAT ICEBERG, \
          \"write.parquet.compression-codec\" 'zstd', \
          \"write.parquet.compression-level\" {level})",
         columns = projection(table)?,
-        level = ICEBERG_ZSTD_LEVEL
+        level = ICEBERG_ZSTD_LEVEL,
+        key = KEY_SPANS_DAYS
     ))
     .with_context(|| format!("writing the Iceberg table of {table} for {site}"))?;
     // **A table with no rows has no data file** — the copy wrote the
@@ -947,10 +975,11 @@ pub fn seal_day(
         conn.execute_batch(&format!(
             "COPY (SELECT * FROM {catalog}.{table} \
                WHERE created_at >= TIMESTAMP '{start}' AND created_at < TIMESTAMP '{end}' \
-               ORDER BY created_at) \
+               ORDER BY {key}) \
              TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}})",
             temporary.to_string_lossy().replace('\'', "''"),
-            ids = field_ids(table)
+            ids = field_ids(table),
+            key = KEY_ONE_DAY
         ))
         .with_context(|| format!("writing the shard of {table} for {day}"))?;
         std::fs::rename(&temporary, &waiting).with_context(|| {
@@ -1103,10 +1132,11 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
             file.file_name().unwrap().to_string_lossy()
         ));
         conn.execute_batch(&format!(
-            "COPY (SELECT * FROM read_parquet([{list}]) ORDER BY created_at) \
+            "COPY (SELECT * FROM read_parquet([{list}]) ORDER BY {key}) \
              TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}})",
             temporary.to_string_lossy().replace('\'', "''"),
-            ids = field_ids(&table)
+            ids = field_ids(&table),
+            key = KEY_SPANS_DAYS
         ))
         .with_context(|| format!("merging the shards of {table} for the part of {part}"))?;
         std::fs::rename(&temporary, &file)

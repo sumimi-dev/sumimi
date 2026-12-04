@@ -353,3 +353,93 @@ fn the_shards_carry_the_field_ids() {
         "the shards should have map columns (their nested fields have no id)"
     );
 }
+
+/// **The visits sit in one piece** —— the shard's key groups them.
+///
+/// **The traffic is interleaved on purpose**: the rows of two visits arrive
+/// alternating ⇒ ⇒ the arrival order scatters them ⇒ ⇒ only the key can
+/// bring them together ⇒ ⇒ this is the promise of [D-079]'s shape
+/// (the day, then the visit, then the event).
+#[test]
+fn the_shards_group_the_visits() {
+    let directory = Temp::new("cold-group");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None).unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let day = now - chrono::Duration::days(3);
+    let mut hits = Vec::new();
+    for index in 0..4i64 {
+        // **Two visits, alternating** —— four rows each, one after the other.
+        for (name, counter) in [("a", 1u64), ("b", 2)] {
+            hits.push(
+                HitBuilder::new(
+                    &site.id,
+                    &format!("session-{name}"),
+                    &format!("visitor-{name}"),
+                )
+                .visit_id(sumimi_service::event_id::compose_version(
+                    sumimi_service::event_id::VISIT_VERSION,
+                    1,
+                    counter,
+                ))
+                .url("/a")
+                .region("DE")
+                .at(day + chrono::Duration::seconds(index * 2 + counter as i64 - 1))
+                .build(),
+            );
+        }
+    }
+    db.write_batch(&hits).unwrap();
+
+    // **The day is due** —— it is sealed and the hot rows go.
+    let sealed = db.seal_cold(0).unwrap();
+    for (site_id, day) in &sealed.days {
+        db.finish_cold(site_id, *day, &sealed.shards).unwrap();
+    }
+
+    // **The shards** — the rows in the order the files hold them.
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(db.cold().site_dir(&site.id)).unwrap() {
+        let part = entry.unwrap().path();
+        if !part.is_dir() {
+            continue;
+        }
+        for shard in std::fs::read_dir(&part).unwrap() {
+            let path = shard.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) == Some("parquet") {
+                files.push(format!("'{}'", path.to_string_lossy().replace('\'', "''")));
+            }
+        }
+    }
+    assert!(!files.is_empty(), "there should be shards to look at");
+    let list = format!("[{}]", files.join(", "));
+
+    let visits: Vec<String> = db
+        .with_read(|conn| {
+            let mut stmt =
+                conn.prepare(&format!("SELECT visit_id::VARCHAR FROM read_parquet({list})"))?;
+            let mut rows = stmt.query([])?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push(row.get(0)?);
+            }
+            Ok(out)
+        })
+        .unwrap();
+
+    assert_eq!(visits.len(), 8, "the shard should hold the eight rows");
+    // **How many pieces the file holds** — one per change of visit.
+    let mut pieces = 0;
+    let mut current = "";
+    for visit in &visits {
+        if visit != current {
+            pieces += 1;
+            current = visit;
+        }
+    }
+    assert_eq!(
+        pieces, 2,
+        "the two visits should sit in one piece each — the file holds {visits:?}"
+    );
+}
