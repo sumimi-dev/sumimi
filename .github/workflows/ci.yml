@@ -40,13 +40,37 @@ jobs:
   test:
     name: The functional tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The room: the build compiles DuckDB from source, and the link of a test
+    # binary (DuckDB is in every one of them) is the slow part.
+    timeout-minutes: 60
+    env:
+      # **No debug info** — every test binary links DuckDB statically, so the
+      # debug info is the bigger half of it ⇒ ⇒ ⇒ and CI does not debug ⇒ ⇒ ⇒
+      # so it is off there ⇒ ⇒ ⇒ (the binary gets smaller, the link gets
+      # faster, the disk lasts ✓).
+      CARGO_PROFILE_DEV_DEBUG: 0
+      # **No incremental** — the incremental directory is several gigabytes on
+      # a workspace this size, and it buys nothing in a job that builds once
+      # ⇒ ⇒ ⇒ so it is off ✓.
+      CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@v4
 
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+
+      # **The disk** — a runner that runs out of room dies in the linker with
+      # "ld terminated with signal 7 [Bus error]" ⇒ ⇒ ⇒ which says nothing
+      # about the code ⇒ ⇒ ⇒ so the space the image does not need is given
+      # back before the build ✓ ⇒ ⇒ ⇒ and the room that is left is printed,
+      # so the next failure is diagnosable ✓.
+      - name: The disk
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/share/powershell \
+            /usr/local/lib/android /opt/ghc /usr/local/share/boost
+          df -h /
 
       # DuckDB is compiled from source, so the build is the slow part. The
       # cache is what keeps a pull request's tests down to minutes.
