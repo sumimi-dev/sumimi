@@ -51,8 +51,13 @@ jobs:
     services:
       # **The version is pinned** ⇒ ⇒ ⇒ the numbers depend on it ⇒ ⇒ ⇒ and a
       # moving pin would move the numbers under the reader's feet ⇒ ⇒ ⇒.
+      #
+      # **It has to be a version that knows our codecs** — the shape puts
+      # `ALP` on the vitals, and that codec arrived in 26.x ⇒ ⇒ ⇒ an older
+      # server refuses the table ("Unknown codec family: ALP") ⇒ ⇒ ⇒ the run
+      # says so, and the ledger keeps the record of the failure ✓.
       clickhouse:
-        image: clickhouse/clickhouse-server:25.3
+        image: clickhouse/clickhouse-server:26.12
         env:
           # The measurement creates its own database ⇒ ⇒ ⇒ the default user
           # has to be allowed to.
@@ -79,6 +84,14 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-${{ hashFiles('**/Cargo.toml') }}
           restore-keys: |
             cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-
+
+      # **The version the server says it is** — not the one the workflow
+      # pins ⇒ ⇒ ⇒ (they are the same, but the record should carry what the
+      # server answered ✓).
+      - name: The engine's version
+        run: |
+          set -euo pipefail
+          echo "CH_VERSION=$(curl -s 'http://127.0.0.1:8123/?query=SELECT%20version()')" >> "$GITHUB_ENV"
 
       # **The measurement** — one million visits (the tier every round uses),
       # the cold tier sealed and merged, the same rows into ClickHouse, and
@@ -131,7 +144,7 @@ jobs:
             echo "| --- | --- |"
             echo "| the commit | \`${{ github.sha }}\` |"
             echo "| the runner | ${{ runner.os }} |"
-            echo "| the engine | DuckDB (the crate's own) · ClickHouse 25.3 |"
+            echo "| the engine | DuckDB (the crate's own) · ClickHouse ${CH_VERSION:-?} |"
             echo "| the tier | **full** (every column filled) — not the scoreboard's \`default\` tier |"
             echo "| the run | ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} |"
             echo
