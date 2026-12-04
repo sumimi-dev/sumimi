@@ -89,6 +89,29 @@ fn projection() -> String {
         .join(", ")
 }
 
+
+/// **The rows, with the ids as they are** — or with **random** ones.
+///
+/// **The random ones** are what isolates the order: the event id is a fresh
+/// random one per row, the visit id a fresh random one per visit (the same
+/// for every row of that visit) ⇒ ⇒ the ids carry no order of their own ⇒ ⇒
+/// whatever the file saves is the order's doing.
+fn rows_with_ids(rows: &str, random: bool) -> String {
+    if !random {
+        return rows.to_string();
+    }
+    let columns = EVENT
+        .iter()
+        .map(|column| match column.name {
+            "event_id" => "uuid() AS event_id".to_string(),
+            "visit_id" => "min(uuid()) OVER (PARTITION BY visit_id) AS visit_id".to_string(),
+            other => other.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("(SELECT {columns} FROM {rows})")
+}
+
 /// **The Parquet files, one per ordering** — and the reads on them.
 fn measure(conn: &Connection, from: &str, rows: i64, root: &std::path::Path) -> anyhow::Result<()> {
     let ids = field_ids(EVENT);
@@ -149,15 +172,24 @@ fn measure(conn: &Connection, from: &str, rows: i64, root: &std::path::Path) -> 
     Ok(())
 }
 
+
 fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let mut count: i64 = 1_000_000;
     let mut source: Option<String> = None;
+    let mut random = false;
     while let Some(arg) = args.next() {
-        if arg == "--source" {
-            source = args.next();
-        } else if let Ok(value) = arg.parse() {
-            count = value;
+        match arg.as_str() {
+            "--source" => source = args.next(),
+            "--ids" => {
+                let value = args.next().unwrap_or_default();
+                random = value == "random";
+            }
+            other => {
+                if let Ok(value) = other.parse() {
+                    count = value;
+                }
+            }
         }
     }
 
@@ -175,8 +207,11 @@ fn main() -> anyhow::Result<()> {
                 |row| row.get(0),
             )?;
             println!("rows          {rows}");
+            println!("ids           {}", if random { "random" } else { "as they are" });
             println!();
-            measure(&conn, &format!("read_parquet('{path}')"), rows, &root)?;
+            let from = rows_with_ids(&format!("read_parquet('{path}')"), random);
+            measure(&conn, &from, rows, &root)?;
+
         }
         None => {
             // **Our own rows** — the product's write path, into a site of its own.
