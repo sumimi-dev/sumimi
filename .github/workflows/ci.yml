@@ -47,7 +47,7 @@ jobs:
       # **No debug info** — every test binary links DuckDB statically, so the
       # debug info is the bigger half of it ⇒ ⇒ ⇒ and CI does not debug ⇒ ⇒ ⇒
       # so it is off there ⇒ ⇒ ⇒ (the binary gets smaller, the link gets
-      # faster, the disk lasts ✓).
+      # faster ✓ ⇒ ⇒ ⇒ and that is what the failure was).
       CARGO_PROFILE_DEV_DEBUG: 0
       # **No incremental** — the incremental directory is several gigabytes on
       # a workspace this size, and it buys nothing in a job that builds once
@@ -60,12 +60,19 @@ jobs:
         with:
           deno-version: v2.x
 
-      # **The disk** — a runner that runs out of room dies in the linker with
-      # "ld terminated with signal 7 [Bus error]" ⇒ ⇒ ⇒ which says nothing
-      # about the code ⇒ ⇒ ⇒ so the space the image does not need is given
-      # back before the build ✓ ⇒ ⇒ ⇒ and the room that is left is printed,
-      # so the next failure is diagnosable ✓.
-      - name: The disk
+      # **The room** — this job used to die in the linker with "ld terminated
+      # with signal 7 [Bus error]" ⇒ ⇒ ⇒ which says nothing about the code.
+      #
+      # **The disk was not the reason** — the runner had 109 G free (this step
+      # prints it, so the next failure can be read) ⇒ ⇒ ⇒ and the failure came
+      # and went with the same commit ⇒ ⇒ ⇒ so it was the **link itself**: a
+      # test binary with DuckDB and its debug info in it took seven minutes to
+      # link ⇒ ⇒ ⇒ and the debug info is off now ✓ ⇒ ⇒ ⇒ (the link is small
+      # and quick ✓ ⇒ ⇒ ⇒ and the job has been green since ✓).
+      #
+      # The space the image does not need is given back as well — it is
+      # nothing to do with the linker, but the room is worth having.
+      - name: The room
         run: |
           set -euo pipefail
           sudo rm -rf /usr/share/dotnet /usr/local/share/powershell \
