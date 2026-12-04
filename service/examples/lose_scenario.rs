@@ -1,5 +1,10 @@
 //! **输的那一行** —— 我们的 DuckDB + Parquet 冷层 对 我们的 ClickHouse。
 //!
+//! **这一份量的是 `full` 档** —— **每一列都填满**（原始地址 · 原始 agent · 五项 vitals
+//! 都在）⇒ ⇒ **它的数是记分牌那一档（`default` 档 · 地址与 agent 哈希 · vitals 关）的
+//! 两倍** ⇒ ⇒ **两边的数不可互比** ⇒ ⇒ 记分牌那一档的同一个量在私有仓
+//! （`sumimi-pro` 的 `lose_scenario` 例程 · `SUMIMI_PRIVACY=default`）。
+//!
 //! 同一批数据（[`sumimi_service::testing::dataset`] 造的那批：三个站 · 45 天 · 一百万
 //! 次访问），两个引擎，一样的口径：
 //!
