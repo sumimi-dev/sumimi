@@ -893,7 +893,7 @@ pub async fn write_batched(pool: &Pool, hits: &[Hit], batch: usize) -> Result<()
     let client = pool.get().await?;
     let mut client = client;
     let transaction = client.transaction().await?;
-    let sessions = write_sessions(&transaction, hits).await?;
+    write_sessions(&transaction, hits).await?;
 
     for chunk in hits.chunks(batch) {
         let mut values = Vec::new();

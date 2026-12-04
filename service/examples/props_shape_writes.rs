@@ -26,7 +26,7 @@
 
 use std::time::Instant;
 
-use duckdb::types::{OrderedMap, TimeUnit, Value};
+use duckdb::types::{TimeUnit, Value};
 use duckdb::Connection;
 use sumimi_service::models::{Hit, HitKind, Property, PropertyValue};
 
@@ -85,42 +85,6 @@ fn hits(start: usize) -> Vec<Hit> {
 /// The three maps of one hit — the properties, grouped by the type of the
 /// value.
 ///
-/// **One key, one value**: a key that comes twice keeps the last one (the
-/// DuckDB map refuses duplicates).
-fn maps_of(hit: &Hit) -> (Value, Value, Value) {
-    let mut strings: Vec<(Value, Value)> = Vec::new();
-    let mut numbers: Vec<(Value, Value)> = Vec::new();
-    let mut dates: Vec<(Value, Value)> = Vec::new();
-    for property in &hit.properties {
-        let key = Value::Text(property.key.clone());
-        let value = match &property.value {
-            PropertyValue::Text(text) => {
-                strings.push((key, Value::Text(text.clone())));
-                continue;
-            }
-            PropertyValue::Number(number) => Value::Double(*number),
-            PropertyValue::Date(date) => Value::Timestamp(TimeUnit::Microsecond, date.and_utc().timestamp_micros()),
-        };
-        match &property.value {
-            PropertyValue::Number(_) => numbers.push((key, value)),
-            _ => dates.push((key, value)),
-        }
-    }
-    (
-        Value::Map(OrderedMap::from(strings)),
-        Value::Map(OrderedMap::from(numbers)),
-        Value::Map(OrderedMap::from(dates)),
-    )
-}
-
-/// Is the map empty?
-fn is_empty(map: &Value) -> bool {
-    match map {
-        Value::Map(entries) => entries.iter().next().is_none(),
-        _ => true,
-    }
-}
-
 /// The six lists of the parallel-array shape (`PROPS_SHAPE=arrays`).
 ///
 /// The keys and the values in two parallel lists.

@@ -4,7 +4,7 @@
 //!
 //! **The rows move; the answers do not** — the same promise the shards make.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use sumimi_service::pool::Db;
 use sumimi_service::storage::{Dimension, ReportQuery, Storage, TimeRange};
@@ -63,7 +63,7 @@ fn hits(website_id: &str) -> Vec<sumimi_service::models::Hit> {
 fn the_imported_rows_are_read_by_the_reports() {
     // **The child's turn** — the write, and nothing else.
     if let Ok(path) = std::env::var("SUMIMI_ICEBERG_PATH") {
-        child(&PathBuf::from(path));
+        child(Path::new(&path));
     }
 
     let directory = Temp::new("iceberg");
@@ -109,7 +109,7 @@ fn the_imported_rows_are_read_by_the_reports() {
 
 /// **The child's half**: the rows go into the cold tier, and the hot rows go
 /// away — the same move a migration makes.
-fn child(path: &PathBuf) -> ! {
+fn child(path: &Path) -> ! {
     let db = Db::open(path, "128MB").unwrap();
     let site = db.create_website("Example", None, 0, None).unwrap();
     db.write_batch(&hits(&site.id)).unwrap();

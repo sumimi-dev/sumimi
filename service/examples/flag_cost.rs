@@ -113,7 +113,7 @@ fn main() -> anyhow::Result<()> {
     let path = dir.join("sumimi.duckdb");
 
     let db = Db::open(&path, "256MB")?;
-    let website = db
+    let _website = db
         .create_website("Example", Some("example.com"), 0, None)?
         .id;
 

@@ -295,7 +295,7 @@ mod tests {
             property("seats", PropertyValue::Number(3.0)),
             property(
                 "signed",
-                PropertyValue::Date(NaiveDateTime::from_timestamp_opt(1_700_000_000, 0).unwrap()),
+                PropertyValue::Date(chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap().naive_utc()),
             ),
         ]);
         assert_eq!(props.string, vec![("plan".to_string(), "pro".to_string())]);
@@ -353,7 +353,7 @@ mod tests {
 
     #[test]
     fn a_date_survives_the_json() {
-        let moment = NaiveDateTime::from_timestamp_opt(1_700_000_000, 0).unwrap();
+        let moment = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap().naive_utc();
         let props = Props::of(&[property("when", PropertyValue::Date(moment))]);
         let text = props.date_json().unwrap();
         assert_eq!(json_date(&text), vec![("when".to_string(), moment)]);

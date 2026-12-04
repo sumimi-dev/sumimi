@@ -1224,7 +1224,7 @@ impl Storage for ClickHouseBackend {
                 continue;
             }
             let id = text_of(&row, "id").unwrap_or_default();
-            let cutoff = now - chrono::Duration::days(days as i64);
+            let cutoff = now - chrono::Duration::days(days);
             let (removed_events, removed_revenue) = self.delete_before_rows(&id, cutoff)?;
             events += removed_events;
             revenue += removed_revenue;

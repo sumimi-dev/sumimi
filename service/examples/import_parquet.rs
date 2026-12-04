@@ -31,10 +31,9 @@ fn instance() -> PathBuf {
 
 /// The Parquet file.
 fn file() -> PathBuf {
-    let path = std::env::var("IMPORT_FILE")
+    std::env::var("IMPORT_FILE")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("/tmp/umami-parquet/website_event-shape.parquet"));
-    path
+        .unwrap_or_else(|_| PathBuf::from("/tmp/umami-parquet/website_event-shape.parquet"))
 }
 
 fn main() -> anyhow::Result<()> {

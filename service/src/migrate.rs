@@ -151,8 +151,15 @@ pub fn umami(db: &Db, source: &str) -> Result<Report> {
         ))
         .context("shaping Umami's rows")?;
 
+        let run = Run {
+            conn,
+            db,
+            half: &half,
+            work: &work,
+            shaped: shaped.clone(),
+        };
         for (id, name, domain) in sites? {
-            let site = cut_site(conn, db, &id, &name, domain, &shaped, &half, &work)?;
+            let site = cut_site(&run, &id, &name, domain)?;
             report.events += site.events;
             report.visits += site.visits;
             report.revenue += site.revenue;
@@ -244,17 +251,15 @@ pub fn plausible(
         ))
         .context("shaping Plausible's rows")?;
 
+        let run = Run {
+            conn,
+            db,
+            half: &half,
+            work: &work,
+            shaped: shaped.clone(),
+        };
         for (_id, domain) in site_list? {
-            let site = cut_site(
-                conn,
-                db,
-                &domain,
-                &domain,
-                Some(domain.clone()),
-                &shaped,
-                &half,
-                &work,
-            )?;
+            let site = cut_site(&run, &domain, &domain, Some(domain.clone()))?;
             report.events += site.events;
             report.visits += site.visits;
             report.revenue += site.revenue;
@@ -274,32 +279,26 @@ pub fn plausible(
 
 /// **Cut one site's rows out of the shaped file** — the events and the
 /// revenue — and write them as the site's Iceberg tables.
-fn cut_site(
-    conn: &Connection,
-    db: &Db,
-    id: &str,
-    name: &str,
-    domain: Option<String>,
-    shaped: &str,
-    half: &Half,
-    work: &Work,
-) -> Result<Site> {
+fn cut_site(run: &Run, id: &str, name: &str, domain: Option<String>) -> Result<Site> {
     let escaped = id.replace('\'', "''");
+    let shaped = run.shaped();
     let events = crate::cold::write_iceberg(
-        conn,
-        db.cold(),
+        run.conn,
+        run.db.cold(),
         id,
         "website_event",
         &format!("SELECT * FROM read_parquet('{shaped}') WHERE website_id = '{escaped}'"),
     )?;
 
     // **The visits** — how many the site's rows hold.
-    let glob = db
+    let glob = run
+        .db
         .cold()
         .iceberg_data_glob(id, "website_event")
         .to_string_lossy()
         .replace('\'', "''");
-    let visits: i64 = conn
+    let visits: i64 = run
+        .conn
         .query_row(
             &format!("SELECT count(DISTINCT visit_id) FROM read_parquet('{glob}')"),
             [],
@@ -308,10 +307,10 @@ fn cut_site(
         .unwrap_or(0);
 
     // **The revenue** — the rows that earn something.
-    let revenue_source = revenue_source(work, id, half);
+    let revenue_source = revenue_source(run.work, id, run.half);
     let revenue = crate::cold::write_iceberg(
-        conn,
-        db.cold(),
+        run.conn,
+        run.db.cold(),
         id,
         "revenue",
         &format!("SELECT * FROM ({revenue_source}) WHERE website_id = '{escaped}'"),
@@ -326,6 +325,28 @@ fn cut_site(
         revenue,
         bytes: 0,
     })
+}
+
+/// **The migration's own state** — the connection, the instance, the ids and
+/// the working directory.
+struct Run<'a> {
+    /// The connection the whole migration runs on.
+    conn: &'a Connection,
+    /// The instance the rows go into.
+    db: &'a Db,
+    /// The instance's halves and the counters.
+    half: &'a Half,
+    /// The working directory.
+    work: &'a Work,
+    /// The shaped file — the rows, in our shape.
+    shaped: String,
+}
+
+impl Run<'_> {
+    /// **The shaped file**, quoted for the SQL.
+    fn shaped(&self) -> &str {
+        &self.shaped
+    }
 }
 
 /// **The revenue rows of one site** — the source's own revenue table, with
