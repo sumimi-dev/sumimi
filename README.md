@@ -13,7 +13,7 @@ binary, one directory, no external database, no cloud account, no telemetry.
 - **Two memory budgets** — it runs on a 512 MB box (the whole process stays under
   256 MB) and it is comfortable on a 1 GB one (under 512 MB). Both budgets are
   asserted on every CI run.
-- **DuckDB 2.0.0** embedded — columnar analytics in a file you can copy around, and
+- **DuckDB 2.0.1** embedded — columnar analytics in a file you can copy around, and
   since v0.5.4 **one file per site**, so a query for one site reads that site's rows
   and not everybody's. SQLite is there too, for the teams that want an ordinary
   database file.

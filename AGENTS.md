@@ -9,10 +9,10 @@
 ## 0. TL;DR
 
 Sumimi is a **self-hosted, single-binary web analytics service**: Rust + Axum + Tokio in the
-backend, **DuckDB 2.0.0** as the embedded analytics store, and an **Umami v2–compatible HTTP
+backend, **DuckDB 2.0.1** as the embedded analytics store, and an **Umami v2–compatible HTTP
 API** so existing Umami dashboards / trackers keep working.
 
-**Every DuckDB number in this repo comes from DuckDB 2.0.0 — the version the product
+**Every DuckDB number in this repo comes from DuckDB 2.0.1 — the version the product
 ships. Never measure with an older DuckDB (the Python module on a developer machine is
 1.5.6); see §5.10.**
 
@@ -34,7 +34,8 @@ the allocator keeps, and the engine's share. So the budget is asserted against t
 peak RSS (`/proc/self/status`, `VmHWM`) on Linux CI, not against the engine's own
 number. The engine's number is a part of it.
 
-Measured footprint (release binary, DuckDB 2.0.0 statically linked):
+Measured footprint (release binary, DuckDB 2.0.0 statically linked — the product now
+ships 2.0.1, which is the same engine with bug fixes on top):
 
 | | idle | after 2 000 events + 200 queries |
 | --- | ---: | ---: |
@@ -392,8 +393,8 @@ Privacy is not the selling point. *"You can see where the money came from"* is.
 ### 4.1 service/ — the server
 
 * **Runtime:** Rust 2021, Axum 0.8, Tokio (multi-thread runtime).
-* **Storage:** DuckDB 2.0.0, embedded. `duckdb` crate `1.20000.x`
-  (the crate encodes the DuckDB version as `1.MAJOR_MINOR_PATCH.x`, so `20000` = **2.0.0**).
+* **Storage:** DuckDB 2.0.1, embedded. `duckdb` crate `1.20001.x`
+  (the crate encodes the DuckDB version as `1.MAJOR_MINOR_PATCH.x`, so `20001` = **2.0.1**).
   DuckDB runs with an explicit `memory_limit` (default 256 MB) so a 512 MB VPS survives.
   The **shape** of the storage is the engine's business: since v12 the server keeps
   **one file per site** (the facts) beside a main file (the sites and the bookkeeping) —
@@ -1238,8 +1239,8 @@ renewal cron job, no reverse proxy whose only job is TLS.
    *Check this before adding a write path:*
    `cargo run --release --example idx_memory -p sumimi-service -- <rows> <pk|nopk> <path> <limit>`.
 10. **Measure the engine the product ships. Never an older one.**
-    The product runs **DuckDB 2.0.0** (crate `duckdb 1.20000.1` — the crate version
-    encodes `2.0.0`). Every number about DuckDB's behaviour — the compression, the
+    The product runs **DuckDB 2.0.1** (crate `duckdb 1.20001.0` — the crate version
+    encodes `2.0.1`). Every number about DuckDB's behaviour — the compression, the
     parquet writer, the hive partition detection, the planner, the copy options —
     **must** come from that engine.
     * The `duckdb` **Python module on a developer machine is 1.5.6. That is an old

@@ -359,16 +359,19 @@ impl Db {
             // **The extension is shipped with the product** ⇒ ⇒ a box without
             // internet can still read a remote cold tier. The install is the
             // fallback — it needs the network.
-            match extension("httpfs") {
-                Some(path) => {
-                    let path = path.to_string_lossy().replace('\'', "''");
-                    conn.execute_batch(&format!("LOAD '{path}'"))?;
-                }
-                None => {
-                    conn.execute_batch("LOAD httpfs").or_else(|_| {
-                        conn.execute_batch("INSTALL httpfs; LOAD httpfs")
-                    })?;
-                }
+            //
+            // **A shipped extension that does not load is not the end** — it is
+            // built for one DuckDB version and refuses another ⇒ ⇒ an
+            // installation that kept the old file falls back to the one that
+            // matches the engine.
+            let shipped = extension("httpfs").filter(|path| {
+                let path = path.to_string_lossy().replace('\'', "''");
+                conn.execute_batch(&format!("LOAD '{path}'")).is_ok()
+            });
+            if shipped.is_none() {
+                conn.execute_batch("LOAD httpfs").or_else(|_| {
+                    conn.execute_batch("INSTALL httpfs; LOAD httpfs")
+                })?;
             }
             for (name, value) in remote.settings() {
                 conn.execute_batch(&format!(

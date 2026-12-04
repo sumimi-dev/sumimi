@@ -118,6 +118,23 @@ jobs:
       #
       # The bundle is built **outside** `dist/`, so that `dist/` holds the
       # archives and nothing else — the upload takes the whole directory.
+      # **The extension has to match the engine** — an extension built for one
+      # DuckDB version refuses to load in another ⇒ ⇒ the version is read from
+      # the lockfile instead of being written here (where it would go stale).
+      - name: The DuckDB version
+        id: duckdb
+        shell: bash
+        run: |
+          set -euo pipefail
+          CRATE=$(awk '/^name = "libduckdb-sys"/{getline; print $3}' Cargo.lock | tr -d '"')
+          # **The crate's version encodes the engine's** — 1.20001.0 is DuckDB
+          # 2.0.1 (the middle digits are the minor and the patch).
+          CODE=${CRATE#1.}
+          CODE=${CODE%%.*}
+          VERSION="$((10#${CODE:0:1})).$((10#${CODE:1:2})).$((10#${CODE:3:2}))"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "DuckDB $VERSION (crate $CRATE)"
+
       - name: The bundle
         if: runner.os != 'Windows'
         shell: bash
@@ -137,7 +154,7 @@ jobs:
           # tier (the install is the fallback, and it needs the network).
           mkdir -p bundle/extensions
           curl -fsSL -o bundle/extensions/httpfs.duckdb_extension.gz \
-            "https://extensions.duckdb.org/v2.0.0/${{ matrix.extension }}/httpfs.duckdb_extension.gz"
+            "https://extensions.duckdb.org/v${{ steps.duckdb.outputs.version }}/${{ matrix.extension }}/httpfs.duckdb_extension.gz"
           ls -la bundle bundle/extensions
 
       - name: The bundle (Windows)
@@ -155,7 +172,7 @@ jobs:
           # itself ⇒ ⇒ a box without internet can still read a remote cold
           # tier (the install is the fallback, and it needs the network).
           New-Item -ItemType Directory -Force bundle/extensions | Out-Null
-          Invoke-WebRequest -Uri "https://extensions.duckdb.org/v2.0.0/${{ matrix.extension }}/httpfs.duckdb_extension.gz" -OutFile "bundle/extensions/httpfs.duckdb_extension.gz"
+          Invoke-WebRequest -Uri "https://extensions.duckdb.org/v${{ steps.duckdb.outputs.version }}/${{ matrix.extension }}/httpfs.duckdb_extension.gz" -OutFile "bundle/extensions/httpfs.duckdb_extension.gz"
           Get-ChildItem bundle, bundle/extensions
 
       - name: The archive
