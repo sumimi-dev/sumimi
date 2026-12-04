@@ -246,8 +246,9 @@ the facade both of them are published through.
 
 **The private edition depends on this one.** `sumimi-dev/sumimi-pro` does not copy these
 crates — it depends on them (a git dependency, patched to the sibling checkout
-locally) and adds the PostgreSQL backend, the object-storage archive and the jobs. So
-there is exactly one implementation of the schema, the metrics and the reports.
+locally) and adds the control plane in PostgreSQL, the object-storage archive and the
+jobs. So there is exactly one implementation of the schema, the metrics and the
+reports.
 
 ### Two-repository split (important)
 
@@ -483,8 +484,9 @@ implements it once — for DuckDB, in `service/src/reports.rs`.
 
 The trait defines the **semantics**, not the SQL: timestamps, date bucketing, distinct
 counting and upsert syntax differ between engines, so each backend writes its own
-dialect against the same contract. The private `sumimi-pro` repository adds SQLite and
-PostgreSQL backends against this trait; the open-source build ships **only DuckDB**.
+dialect against the same contract. This repository ships **four** backends against the
+trait — DuckDB, SQLite, PostgreSQL and ClickHouse — and the numbers are the same on
+all four.
 
 Consequences for this repository:
 
@@ -659,9 +661,9 @@ Measured (`cargo run --release --example site_split -p sumimi-service`, 10 sites
 per site** ⇒ ⇒ ⇒ one instance with every site attached is as fast as one instance
 per site — **and it keeps one buffer manager**.
 
-**PostgreSQL (the private edition) does not split.** It has an index on
-`(website_id, created_at)`, so a database per site would buy almost nothing — and
-one database holding every site is exactly Umami's shape.
+**PostgreSQL does not split.** It has an index on `(website_id, created_at)`, so a
+database per site would buy almost nothing — and one database holding every site is
+exactly Umami's shape.
 
 **The visitor id is stored** (schema v10). It is `SHA-256(address ‖ user_agent ‖
 website_id)`, first sixteen bytes — a pure function of the visitor's address, their
@@ -917,8 +919,8 @@ eleven tables: the accounts, the teams, the sign-in attempts, the log, the Searc
 Console import, the report cache, the saved reports and the assistant's
 conversations.
 
-**It is a trait** (`service/src/instance.rs`): `Instance` has 22 methods, and the private
-edition implements the same trait in PostgreSQL (`sumimi-pro`'s
+**It is a trait** (`service/src/instance.rs`): `Instance` has 22 methods, and the
+private edition implements the same trait in PostgreSQL (`sumimi-pro`'s
 `instance::PostgresInstance`). The API layer does not know which one it is talking
 to, and `pro/tests/instance.rs` checks that both keep the same numbers.
 
@@ -1270,7 +1272,7 @@ renewal cron job, no reverse proxy whose only job is TLS.
 | layer | what it checks | where |
 | --- | --- | --- |
 | **basic** | the functions: every endpoint, every report, the collection path, the write path, the migrations | **this repository** |
-| **feature** | the private edition's behaviour: PostgreSQL, object storage, the jobs, MCP | `sumimi-dev/sumimi-pro` |
+| **feature** | the private edition's behaviour: the control plane in PostgreSQL, object storage, the jobs, MCP | `sumimi-dev/sumimi-pro` |
 | **scale** | the invariants that break a customer's small box: the memory budget, the missing primary key, the useless index | `sumimi-dev/sumimi-pro` |
 | **comparison** | against other implementations (Umami and the like) | `sumimi-dev/sumimi-pro` |
 
