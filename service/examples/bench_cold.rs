@@ -13,8 +13,6 @@
 //! cargo run --release --example bench_cold -p sumimi-service -- 1000000
 //! ```
 
-use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::Instant;
 
 use sumimi_service::models::Hit;
