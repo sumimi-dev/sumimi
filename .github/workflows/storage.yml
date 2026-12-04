@@ -57,7 +57,7 @@ jobs:
       # server refuses the table ("Unknown codec family: ALP") ⇒ ⇒ ⇒ the run
       # says so, and the ledger keeps the record of the failure ✓.
       clickhouse:
-        image: clickhouse/clickhouse-server:26.12
+        image: clickhouse/clickhouse-server:26.11
         env:
           # The measurement creates its own database ⇒ ⇒ ⇒ the default user
           # has to be allowed to.
