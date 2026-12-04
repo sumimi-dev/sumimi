@@ -258,7 +258,7 @@ fn main() -> anyhow::Result<()> {
             let (today, all) = visits_together(conn, &source)?;
             together_today += today;
             visits_all += all;
-            for order in 0..ORDERS.len() {
+            for (order, _) in ORDERS.iter().enumerate() {
                 let file = root.join(format!("order-{order}")).join(format!("{index}.parquet"));
                 let (new, _) = visits_together(
                     conn,
