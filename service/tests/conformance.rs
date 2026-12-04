@@ -12,7 +12,9 @@
 
 use std::path::PathBuf;
 
+use sumimi_service::clickhouse::ClickHouseBackend;
 use sumimi_service::pool::Db;
+use sumimi_service::postgres::PostgresBackend;
 use sumimi_service::sqlite::SqliteBackend;
 use sumimi_service::testing;
 
@@ -33,6 +35,47 @@ fn duckdb_conforms() {
 fn sqlite_conforms() {
     let path = temp_path("sqlite");
     let backend = SqliteBackend::open(&path).unwrap();
+
+    testing::run_all(&backend, Some(&backend), VISITORS_PER_DAY).unwrap();
+}
+
+/// The PostgreSQL backend.
+///
+/// The connection comes from `SUMIMI_TEST_PG` (`postgres://user:pass@host:port/db`);
+/// without it the test says so and passes — a missing server is not a failure, but
+/// it is never silent.
+#[test]
+fn postgres_conforms() {
+    let Ok(url) = std::env::var("SUMIMI_TEST_PG") else {
+        eprintln!("skipped: SUMIMI_TEST_PG is not set");
+        return;
+    };
+
+    let backend = PostgresBackend::connect(&url).unwrap();
+    // The test owns the database: wipe it first.
+    backend.reset().unwrap();
+
+    testing::run_all(&backend, Some(&backend), VISITORS_PER_DAY).unwrap();
+}
+
+/// The ClickHouse backend.
+///
+/// The server comes from `SUMIMI_TEST_CLICKHOUSE` (its HTTP interface);
+/// without it the test says so and passes — a missing server is not a
+/// failure, but it is never silent.
+#[test]
+fn clickhouse_conforms() {
+    let Ok(url) = std::env::var("SUMIMI_TEST_CLICKHOUSE") else {
+        eprintln!("skipped: SUMIMI_TEST_CLICKHOUSE is not set");
+        return;
+    };
+
+    let dir = std::env::temp_dir().join(format!("sumimi-conformance-ch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let backend = ClickHouseBackend::connect(&url, "sumimi_conformance", &dir, None, None).unwrap();
+    // The test owns the database: wipe it first.
+    backend.reset().unwrap();
 
     testing::run_all(&backend, Some(&backend), VISITORS_PER_DAY).unwrap();
 }

@@ -38,6 +38,7 @@ pub mod dataset;
 pub mod deep;
 pub mod deep_duckdb;
 pub mod deep_sqlite;
+pub mod umami;
 
 pub use conformance::{run, run_deep, write_rows, Failures};
 pub use dataset::{

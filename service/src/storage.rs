@@ -5,8 +5,8 @@
 //! in the backend, because SQL is not portable across engines (timestamps, date
 //! bucketing, distinct counting and upsert syntax all differ).
 //!
-//! The DuckDB backend is in [`crate::reports`]. The SQLite and PostgreSQL backends
-//! live in the private `sumimi-pro` repository, under `pro/storage/`.
+//! The DuckDB backend is in [`crate::reports`], the SQLite one in [`crate::sqlite`]
+//! and the PostgreSQL one in [`crate::postgres`].
 //!
 //! A backend must produce **exactly** the same numbers as the others — that invariant
 //! is what the cross-backend tests assert.

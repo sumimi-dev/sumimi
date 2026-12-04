@@ -505,6 +505,18 @@ pub fn write_iceberg(
         columns = projection(table)?
     ))
     .with_context(|| format!("writing the Iceberg table of {table} for {site}"))?;
+    // **A table with no rows has no data file** — the copy wrote the
+    // metadata and nothing else ⇒ ⇒ the count is asked of the files, and a
+    // table without files has no rows (and no error).
+    let files: i64 = conn.query_row(
+        &format!("SELECT count(*) FROM glob('{path}/data/*.parquet')"),
+        [],
+        |row| row.get(0),
+    )?;
+    if files == 0 {
+        cold.mark(site)?;
+        return Ok(0);
+    }
     let rows: i64 = conn.query_row(
         &format!("SELECT count(*) FROM read_parquet('{path}/data/*.parquet')"),
         [],

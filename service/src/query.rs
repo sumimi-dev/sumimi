@@ -282,9 +282,9 @@ impl Statement {
 pub fn summary(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
     let filters = Filters::new(query, dialect);
     let sql = format!(
-        "SELECT COUNT(*) FILTER (WHERE {pageviews}),
-                COUNT(DISTINCT CASE WHEN {pageviews} THEN session_id END),
-                COUNT(DISTINCT CASE WHEN {pageviews} THEN visit_id END)
+        "SELECT COUNT(*) FILTER (WHERE {pageviews}) AS pageviews,
+                COUNT(DISTINCT CASE WHEN {pageviews} THEN session_id END) AS visitors,
+                COUNT(DISTINCT CASE WHEN {pageviews} THEN visit_id END) AS visits
          FROM {table} WHERE {filters}",
         pageviews = PAGEVIEWS,
         table = dialect.event_table(&query.website_id),
@@ -317,8 +317,8 @@ pub fn summary_sessions(query: &ReportQuery, dialect: &dyn Dialect) -> Statement
         "{last} - CASE WHEN MIN(session_start) IS NULL THEN {first} ELSE {start} END"
     );
     let sql = format!(
-        "SELECT COUNT(*) FILTER (WHERE n = 1 AND custom = 0),
-                {average}
+        "SELECT COUNT(*) FILTER (WHERE n = 1 AND custom = 0) AS bounces,
+                {average} AS average_duration
          FROM (
              SELECT visit_id,
                     COUNT(*) FILTER (WHERE {pageviews}) AS n,

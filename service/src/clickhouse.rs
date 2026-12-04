@@ -1,0 +1,1434 @@
+//! The ClickHouse backend.
+//!
+//! ClickHouse is a column store built for the **big** tables: the rows are
+//! stored in parts, sorted by a key, and compressed by a codec per column. It
+//! is the engine a site with tens of millions of page views wants — and it is
+//! the engine a small box does not want, because a part is a file and a merge
+//! is work.
+//!
+//! **The numbers are the same as everywhere else.** The statements are the
+//! shared ones (see [`crate::query`]), and ClickHouse runs them: it knows
+//! `FILTER (WHERE …)` and `count(DISTINCT …)`, so the 口径 does not change.
+//!
+//! # The four things that are ClickHouse's own
+//!
+//! 1. **The tables are MergeTrees.** A table is a set of parts, sorted by a
+//!    key ⇒ ⇒ the **order by** key is part of the shape, and it is chosen the
+//!    way ClickHouse is used: the site and the moment, which are what every
+//!    report filters by.
+//! 2. **The visitor's id is a number.** ClickHouse has no blob type, so the
+//!    eight bytes go in as a `UInt64` — the same sixty-four bits.
+//! 3. **The moments are milliseconds.** `DateTime64(3)`, where the other
+//!    engines keep microseconds. The reports count in microseconds, so the
+//!    dialect converts — and the *session's length* is therefore measured in
+//!    milliseconds too, which is the resolution the number has anyway.
+//! 4. **The rows are written over HTTP**, in ClickHouse's own JSON format —
+//!    the way a client that has no driver writes. The product already has an
+//!    HTTP client in the tree, so there is nothing to install.
+//!
+//! ⇒ ⇒ Everything else — the columns, the values, the questions — is ours.
+
+use std::path::Path;
+use std::sync::Mutex;
+
+use anyhow::{Context, Result};
+use chrono::NaiveDateTime;
+use serde_json::{Map, Value};
+use uuid::Uuid;
+
+use crate::models::{
+    BreakdownRow, EventRow, Hit, MetricsSummary, MetricValue, Revenue, SessionRow, Website,
+};
+use crate::query::{Dialect, Granularity, Param, Statement};
+use crate::storage::{
+    group_sessions, session_scan_limit, Dimension, ReportQuery, SessionEvent, Storage,
+    StorageStats, SummaryMetrics, WebsitePatch,
+};
+
+/// How ClickHouse spells the kinds.
+pub struct Ch;
+
+impl crate::schema::Types for Ch {
+    fn row_id(&self) -> String {
+        "UInt64".to_string()
+    }
+    fn text(&self) -> String {
+        "String".to_string()
+    }
+    fn uuid(&self) -> String {
+        "UUID".to_string()
+    }
+    /// **The visitor's id is eight bytes** ⇒ **a UInt64 holds them exactly**.
+    fn blob(&self) -> String {
+        "UInt64".to_string()
+    }
+    fn event_id(&self) -> String {
+        "UUID".to_string()
+    }
+    fn int(&self) -> String {
+        "Int64".to_string()
+    }
+    fn small(&self) -> String {
+        "UInt16".to_string()
+    }
+    fn real(&self) -> String {
+        "Float64".to_string()
+    }
+    /// **Milliseconds** — the resolution ClickHouse's `DateTime64` is given.
+    fn time(&self) -> String {
+        "DateTime64(3)".to_string()
+    }
+    fn bool(&self) -> String {
+        "Bool".to_string()
+    }
+    /// **The type is written without a space** (`Map(String,String)`) — the
+    /// declarations are split on `", "` to put the codecs on, and a space
+    /// inside the type would split it in the wrong place.
+    fn map(&self, value: crate::schema::MapValue) -> String {
+        match value {
+            crate::schema::MapValue::Text => "Map(String,String)".to_string(),
+            crate::schema::MapValue::Real => "Map(String,Float64)".to_string(),
+            crate::schema::MapValue::Time => "Map(String,DateTime64(3))".to_string(),
+        }
+    }
+
+    /// **ClickHouse says "may be null" in the type** — `Nullable(String)`.
+    ///
+    /// ⇒ ⇒ **A map is the exception**: "Nested type Map cannot be inside
+    /// Nullable type" ⇒ ⇒ the map is a map, and an empty one is what "no
+    /// property of this kind" means — the same thing the other engines say
+    /// with a null.
+    fn nullable(&self, type_name: &str) -> String {
+        if type_name.starts_with("Map(") {
+            return type_name.to_string();
+        }
+        format!("Nullable({type_name})")
+    }
+}
+
+/// How ClickHouse spells the things that differ.
+///
+/// Everything else — the columns, the conditions, the counts — is in the
+/// shared queries (see [`crate::query`]).
+pub struct ChDialect;
+
+impl Dialect for ChDialect {
+    /// **The marker of a placeholder.** The engine that runs the statement
+    /// knows what every value is — a text, a moment, a number — and puts it
+    /// in (see [`bind`]).
+    fn placeholder(&self, n: usize) -> String {
+        format!("{{p{n}}}")
+    }
+
+    /// **The moments are milliseconds here**, so they have to be counted.
+    fn epoch_us(&self, expr: &str) -> String {
+        format!("toUnixTimestamp64Micro({expr})")
+    }
+
+    fn greatest(&self, a: &str, b: &str) -> String {
+        format!("greatest({a}, {b})")
+    }
+
+    fn cast_double(&self, expr: &str) -> String {
+        format!("toFloat64({expr})")
+    }
+
+    /// **The bucket is a text**, and it is the text the other engines write:
+    /// `2026-06-01T13:00:00Z`.
+    ///
+    /// ⇒ ⇒ `%i` is the minute in ClickHouse's own format — `%M` is the **name**
+    /// of the month.
+    fn bucket(&self, granularity: Granularity, expr: &str) -> String {
+        let (function, format) = match granularity {
+            Granularity::Hour => ("toStartOfHour", "%Y-%m-%dT%H:%i:%SZ"),
+            Granularity::Day => ("toStartOfDay", "%Y-%m-%dT%H:%i:%SZ"),
+        };
+        format!("formatDateTime({function}({expr}), '{format}')")
+    }
+
+    /// **ClickHouse keeps every site in one table**, so the fact table is
+    /// reached without a qualifier — the row's own `website_id` says which
+    /// site it belongs to.
+    fn event_table(&self, _website_id: &str) -> String {
+        "website_event".to_string()
+    }
+
+    fn revenue_table(&self, _website_id: &str) -> String {
+        "revenue".to_string()
+    }
+
+    /// **ClickHouse prints a uuid in the standard form** — the same string
+    /// DuckDB prints for its uuid column.
+    fn event_id_text(&self, expr: &str) -> String {
+        format!("toString({expr})")
+    }
+}
+
+/// The columns whose values are **few** — the browser, the region, the
+/// screen: ClickHouse keeps a dictionary for them (`LowCardinality`), and
+/// **the dictionary is compressed too**.
+pub const LOW_CARDINALITY: &[&str] = &[
+    "browser",
+    "browser_version",
+    "os",
+    "os_version",
+    "device",
+    "screen",
+    "language",
+    "region",
+    "subdivision",
+    "city",
+    "channel",
+    "referrer_name",
+    "referrer_domain",
+    "hostname",
+    "event_type",
+    "event_name",
+    "tag",
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_content",
+    "utm_term",
+];
+
+/// The columns that hold a **number with a fraction** — the coordinates and
+/// the web vitals.
+///
+/// **They do not want the same codec** (measured on our own data, 2026-11-28,
+/// 2,767,665 rows):
+///
+/// | codec | the five vitals | the two coordinates |
+/// | --- | ---: | ---: |
+/// | none (the default, `LZ4`) | 41.7 MB | 8.8 MB |
+/// | `ALP` | **16.9 MB** | 13.9 MB |
+/// | `ZSTD(1)` | 29.0 MB | **3.3 MB** |
+/// | `Gorilla` | 65.2 MB | 14.0 MB |
+/// | `DoubleDelta, ZSTD(1)` | 57.8 MB | 10.1 MB |
+///
+/// ⇒ ⇒ **The vitals are round numbers** (milliseconds, and a score in a
+/// thousandth) ⇒ ⇒ `ALP` — the codec that stores a float as an integer plus
+/// an exponent — squeezes them to a third.
+/// ⇒ ⇒ **The coordinates have many decimals** ⇒ ⇒ `ALP` loses on them, and
+/// `ZSTD(1)` wins instead.
+const VITALS: &[&str] = &["lcp", "inp", "cls", "fcp", "ttfb"];
+
+/// The two coordinates — `ZSTD(1)`, not `ALP` (see [`VITALS`]).
+const COORDINATES: &[&str] = &["latitude", "longitude"];
+
+/// The moments — the two columns the reports filter and group by.
+///
+/// **`Delta` before `ZSTD(1)`**: the rows of a part are ordered by the key,
+/// and the key starts with the moment ⇒ ⇒ so the moments **rise** through the
+/// part ⇒ ⇒ and the difference between two neighbours is small ⇒ ⇒ `Delta`
+/// turns a millisecond into a byte before `ZSTD` sees it.
+const MOMENTS: &[&str] = &["created_at", "session_start"];
+
+/// **The order by key of the event table** — ours.
+///
+/// The site, the day, the session's start, the visit id.
+/// ⇒ ⇒ **Every column of the key has one job.**
+/// ⇒ ⇒ The **day** is `toDate(created_at)` — the column the reports filter on
+/// ⇒ ⇒ so the index skips the blocks it does not need.
+/// ⇒ ⇒ The **session's start** is constant within a visit ⇒ ⇒ so the rows of
+/// a visit come together, and the time's neighbourhood is kept.
+/// ⇒ ⇒ The **visit id** at the end is what keeps them apart: it is **unique**,
+/// so the rows of a visit sit next to each other **whatever the data looks
+/// like**.
+///
+/// ⇒ ⇒ **The session's start is there as `ifNull(…)`** — a sorting key may
+/// not hold a nullable column ("allow_nullable_key is disabled"), and the
+/// rows without a start (a session the client named itself) sort with the
+/// ones that start at the epoch.
+pub const EVENT_KEY: &str =
+    "(website_id, toDate(created_at), ifNull(session_start, toDateTime64(0, 3)), visit_id)";
+
+/// **The codecs** — one rule, measured on our own data (2026-11-28).
+///
+/// * the strings ⇒ `ZSTD(3)`;
+/// * the few values ⇒ a dictionary (`LowCardinality`) **and** `ZSTD(3)` on it;
+/// * the ids (`UUID` · `UInt64`) ⇒ `ZSTD(3)` as well;
+/// * the moments ⇒ `Delta, ZSTD(1)` (see [`MOMENTS`]);
+/// * the web vitals ⇒ `ALP` (see [`VITALS`]);
+/// * the coordinates ⇒ `ZSTD(1)` (see [`VITALS`]).
+///
+/// ⇒ ⇒ Together: the event table went from **16.94 MB to 10.65 MB** on the
+/// same 562,943 rows, with the same query times.
+pub fn codecs(declaration: &str) -> String {
+    declaration
+        .split(", ")
+        .map(|column| {
+            let Some((name, kind)) = column.split_once(' ') else {
+                return column.to_string();
+            };
+            if LOW_CARDINALITY.contains(&name) {
+                // **The dictionary has to be inside the type** ⇒ ⇒ the type is
+                // rewritten, not the codec. **The nullability stays**: the
+                // dictionary holds the values that are there, and the ones
+                // that are not are still not there.
+                let inner = match kind.strip_prefix("Nullable(").and_then(|r| r.strip_suffix(')')) {
+                    Some(rest) => format!("Nullable({rest})"),
+                    None => kind.to_string(),
+                };
+                return format!("{name} LowCardinality({inner}) CODEC(ZSTD(3))");
+            }
+            if VITALS.contains(&name) {
+                return format!("{name} {kind} CODEC(ALP)");
+            }
+            if COORDINATES.contains(&name) {
+                return format!("{name} {kind} CODEC(ZSTD(1))");
+            }
+            if MOMENTS.contains(&name) {
+                return format!("{name} {kind} CODEC(Delta, ZSTD(1))");
+            }
+            format!("{name} {kind} CODEC(ZSTD(3))")
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The tables of the schema, as ClickHouse spells them.
+///
+/// **One statement per table** — ClickHouse does not take several statements
+/// in one request.
+pub fn ddl() -> Vec<String> {
+    vec![
+        format!(
+            "CREATE TABLE IF NOT EXISTS website_event (\n  {}\n)\n\
+             ENGINE = MergeTree\n\
+             PARTITION BY toYYYYMM(created_at)\n\
+             ORDER BY {EVENT_KEY}\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::EVENT, &Ch))
+        ),
+        format!(
+            "CREATE TABLE IF NOT EXISTS revenue (\n  {}\n)\n\
+             ENGINE = MergeTree\n\
+             ORDER BY (website_id, created_at)\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::REVENUE, &Ch))
+        ),
+        // **The sites are small and they change** ⇒ ⇒ a ReplacingMergeTree
+        // keeps the newest row of each site, and the version is the moment it
+        // was changed.
+        format!(
+            "CREATE TABLE IF NOT EXISTS website (\n  {}\n)\n\
+             ENGINE = ReplacingMergeTree(updated_at)\n\
+             ORDER BY id\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::WEBSITE, &Ch))
+        ),
+    ]
+}
+
+/// A ClickHouse backend.
+pub struct ClickHouseBackend {
+    /// The HTTP interface, without a trailing slash.
+    url: String,
+    /// The database the tables live in.
+    database: String,
+    /// The user (ClickHouse's default has no user).
+    user: Option<String>,
+    /// The password.
+    password: Option<String>,
+    /// The instance half of the ids (see [`crate::event_id`]).
+    instance: u128,
+    /// The counter behind the event ids.
+    events: Mutex<u64>,
+    /// The counter behind the visit ids.
+    visits: Mutex<u64>,
+}
+
+impl ClickHouseBackend {
+    /// Connect to a server and make sure the schema exists.
+    ///
+    /// The address is the HTTP interface (`http://host:8123`), the database is
+    /// created when it is not there. The instance's own directory holds the
+    /// **instance half** — the bits that say which instance minted an id —
+    /// because there is no file of our own to keep it in.
+    pub fn connect(
+        url: &str,
+        database: &str,
+        instance_dir: &Path,
+        user: Option<&str>,
+        password: Option<&str>,
+    ) -> Result<Self> {
+        let url = url.trim_end_matches('/').to_string();
+        let backend = ClickHouseBackend {
+            url,
+            database: database.to_string(),
+            user: user.map(|value| value.to_string()),
+            password: password.map(|value| value.to_string()),
+            instance: 0,
+            events: Mutex::new(0),
+            visits: Mutex::new(0),
+        };
+
+        // The database first — the tables live in it. **The statement that
+        // makes it cannot name it**: a database that is not there yet is what
+        // the server answers "not found" about.
+        backend.send(None, &format!("CREATE DATABASE IF NOT EXISTS {database}"))?;
+        for statement in ddl() {
+            backend.execute(&statement)?;
+        }
+
+        let instance = instance_half(instance_dir)?;
+        let backend = ClickHouseBackend {
+            instance,
+            ..backend
+        };
+        // **The counters start above the ones that are in the table** — a
+        // restart must not hand out an id that is already there.
+        let events = backend.largest_counter(crate::event_id::VERSION)?;
+        let visits = backend.largest_counter(crate::event_id::VISIT_VERSION)?;
+        Ok(ClickHouseBackend {
+            events: Mutex::new(events),
+            visits: Mutex::new(visits),
+            ..backend
+        })
+    }
+
+    /// The instance half of the ids — drawn once and kept in the instance's
+    /// own directory.
+    ///
+    /// **It is a file, not a row in the database**: ClickHouse is a *shared*
+    /// store, and two instances writing to the same database must not mint
+    /// the same id ⇒ ⇒ the half is per instance, and the file is what says
+    /// which instance this is.
+    fn largest_counter(&self, version: u8) -> Result<u64> {
+        let low = crate::event_id::compose_version(version, self.instance, 0);
+        let high = crate::event_id::compose_version(version, self.instance, crate::event_id::COUNTER_MAX);
+        let column = if version == crate::event_id::VERSION {
+            "event_id"
+        } else {
+            "visit_id"
+        };
+        let rows = self.rows(&format!(
+            "SELECT max({column}) AS largest FROM website_event \
+             WHERE {column} >= toUUID('{low}') AND {column} <= toUUID('{high}')"
+        ))?;
+        let Some(row) = rows.first() else {
+            return Ok(0);
+        };
+        let Some(text) = row.get("largest").and_then(|value| value.as_str()) else {
+            return Ok(0);
+        };
+        let Ok(id) = Uuid::parse_str(text) else {
+            return Ok(0);
+        };
+        Ok(crate::event_id::counter_of(&id))
+    }
+
+    /// The next event id.
+    fn next_event_id(&self) -> Uuid {
+        let counter = {
+            let mut state = self.events.lock().unwrap_or_else(|e| e.into_inner());
+            let counter = *state;
+            *state += 1;
+            counter
+        };
+        crate::event_id::compose_version(crate::event_id::VERSION, self.instance, counter)
+    }
+
+    /// The next visit id.
+    fn next_visit_id_minted(&self) -> Uuid {
+        let counter = {
+            let mut state = self.visits.lock().unwrap_or_else(|e| e.into_inner());
+            let counter = *state;
+            *state += 1;
+            counter
+        };
+        crate::event_id::compose_version(crate::event_id::VISIT_VERSION, self.instance, counter)
+    }
+
+    /// Send a statement and hand back the body of the answer.
+    ///
+    /// **The database is in the address** — and a statement that makes the
+    /// database cannot name it, because a database that is not there yet is
+    /// what the server answers "not found" about.
+    fn post(&self, body: &str) -> Result<String> {
+        self.send(Some(&self.database), body)
+    }
+
+    /// **Send a statement, with or without a database.**
+    fn send(&self, database: Option<&str>, body: &str) -> Result<String> {
+        // **The timezone is UTC, and it is said on every request.**
+        //
+        // ⇒ ⇒ Our moments are the UTC wall-clock (see [`crate::schema`]), and
+        // ClickHouse reads a moment and prints one in the **server's** timezone
+        // ⇒ ⇒ a server in Asia/Shanghai would shift every moment by eight
+        // hours ⇒ ⇒ the window would be the wrong eight hours, and the hour
+        // of the time series would be the wrong hour.
+        // ⇒ ⇒ **A delete that is not materialized yet must still be seen** —
+        // ClickHouse's delete is a mutation, and a mutation is applied to the
+        // parts at the next merge ⇒ ⇒ a report that ran in between would count
+        // the rows that were just deleted ⇒ ⇒ `apply_mutations_on_fly` makes
+        // the reader apply it right away.
+        let mut url = format!(
+            "{}/?output_format_json_quote_64bit_integers=0&session_timezone=UTC\
+             &apply_mutations_on_fly=1",
+            self.url
+        );
+        if let Some(database) = database {
+            url.push_str(&format!("&database={database}"));
+        }
+        let mut request = self
+            .agent()
+            .post(&url)
+            .header("Content-Type", "text/plain; charset=utf-8");
+        if let Some(user) = &self.user {
+            let token = base64_encode(format!("{user}:{}", self.password.as_deref().unwrap_or("")));
+            request = request.header("Authorization", format!("Basic {token}"));
+        }
+        let mut answer = request
+            .send(body)
+            .with_context(|| format!("asking ClickHouse at {}", self.url))?;
+        let status = answer.status().as_u16();
+        let text = answer
+            .body_mut()
+            .read_to_string()
+            .with_context(|| "reading ClickHouse's answer")?;
+        // **The server's own words** — a statement it refused says why, and
+        // the reason is in the body.
+        if !(200..300).contains(&status) {
+            anyhow::bail!("ClickHouse said: {}", text.trim());
+        }
+        Ok(text)
+    }
+
+    /// **The agent** — a status code that is not 2xx is an answer, not an
+    /// error: the body says what the server refused and why.
+    fn agent(&self) -> ureq::Agent {
+        ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .build()
+            .new_agent()
+    }
+
+    /// Run a statement that gives nothing back.
+    fn execute(&self, statement: &str) -> Result<()> {
+        if std::env::var("SUMIMI_CH_DEBUG").is_ok() {
+            eprintln!("[ch] {statement}");
+        }
+        self.post(statement).map(|_| ())
+    }
+
+    /// Run a statement and read the rows back, as JSON.
+    fn rows(&self, statement: &str) -> Result<Vec<Value>> {
+        if std::env::var("SUMIMI_CH_DEBUG").is_ok() {
+            eprintln!("[ch] {statement}");
+        }
+        let body = format!("{statement}\nFORMAT JSONEachRow");
+        let text = self.post(&body)?;
+        let mut out = Vec::new();
+        for line in text.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            out.push(
+                serde_json::from_str(line)
+                    .with_context(|| format!("reading ClickHouse's row: {line}"))?,
+            );
+        }
+        Ok(out)
+    }
+
+    /// Run a statement of the shared layer and read the rows back.
+    fn query(&self, statement: &Statement) -> Result<Vec<Value>> {
+        self.rows(&bind(&statement.sql, &statement.values))
+    }
+
+    /// Write a batch of rows into a table, in ClickHouse's JSON format.
+    fn insert(&self, table: &str, rows: &[String]) -> Result<()> {
+        if rows.is_empty() {
+            return Ok(());
+        }
+        // **The statement and the rows go in the body** — the same request.
+        let body = format!("INSERT INTO {table} FORMAT JSONEachRow\n{}", rows.join("\n"));
+        self.post(&body).map(|_| ())
+    }
+
+    /// How many bytes the tables take on disk.
+    ///
+    /// ClickHouse counts the **parts** that are on the disk — the rows that
+    /// have been merged and the ones that have not. It is the same measure as
+    /// the file on disk of the other engines.
+    pub fn size_bytes(&self) -> Result<u64> {
+        let rows = self.rows(
+            "SELECT sum(bytes_on_disk) AS bytes FROM system.parts \
+             WHERE active AND database = currentDatabase()",
+        )?;
+        Ok(rows
+            .first()
+            .and_then(|row| row.get("bytes"))
+            .and_then(|value| value.as_u64())
+            .unwrap_or(0))
+    }
+
+    /// **Empty the tables** — the test owns the database, and a test that
+    /// runs twice must not see the first run's rows.
+    ///
+    /// **The tables are dropped and made again**, not truncated: a truncate
+    /// leaves the parts of the old rows behind, and a delete that follows
+    /// then merges them away under the reader's feet.
+    pub fn reset(&self) -> Result<()> {
+        for table in ["website_event", "revenue", "website"] {
+            self.execute(&format!("DROP TABLE IF EXISTS {table}"))?;
+        }
+        for statement in ddl() {
+            self.execute(&statement)?;
+        }
+        Ok(())
+    }
+}
+
+/// **The instance half, in a file of the instance's own directory.**
+///
+/// The file holds the half's twenty hex characters. It is drawn once and
+/// never changes: the ids of this instance carry it, and the rows of another
+/// instance carry that one's.
+fn instance_half(dir: &Path) -> Result<u128> {
+    let path = dir.join("event-id-instance");
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        if let Some(half) = crate::event_id::instance_from_hex(text.trim()) {
+            return Ok(half);
+        }
+    }
+    let half = crate::event_id::pick_instance(&[]);
+    std::fs::create_dir_all(dir)
+        .with_context(|| format!("creating {}", dir.display()))?;
+    std::fs::write(&path, crate::event_id::instance_hex(half))
+        .with_context(|| format!("writing {}", path.display()))?;
+    Ok(half)
+}
+
+/// **Put the values into the statement.**
+///
+/// The shared statements number their placeholders; the engine that runs them
+/// knows what each value is — a text, a moment, a number — so the marker is
+/// replaced by the value, spelled the way ClickHouse reads it.
+fn bind(sql: &str, values: &[Param]) -> String {
+    let mut out = sql.to_string();
+    for (index, value) in values.iter().enumerate() {
+        out = out.replace(&format!("{{p{}}}", index + 1), &literal(value));
+    }
+    out
+}
+
+/// One value, as ClickHouse reads it.
+fn literal(value: &Param) -> String {
+    match value {
+        Param::Text(text) => quote(text),
+        Param::Int(number) => number.to_string(),
+        Param::Float(number) => {
+            let text = number.to_string();
+            if text.contains('.') {
+                text
+            } else {
+                format!("{text}.0")
+            }
+        }
+        Param::Uuid(id) => format!("toUUID('{id}')"),
+        Param::EventId(id) => format!("toUUID('{id}')"),
+        Param::Time(moment) => format!(
+            "toDateTime64('{}', 3)",
+            moment.format("%Y-%m-%d %H:%M:%S%.3f")
+        ),
+        Param::Null => "NULL".to_string(),
+    }
+}
+
+/// **A text, as ClickHouse reads it.**
+///
+/// **The backslash is an escape character in ClickHouse**, so it is doubled;
+/// the quote is doubled as well.
+fn quote(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('\'');
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\'' => out.push_str("''"),
+            _ => out.push(ch),
+        }
+    }
+    out.push('\'');
+    out
+}
+
+/// A row of ClickHouse, read by the name of its column.
+pub struct ChRow<'a>(pub &'a Value);
+
+impl crate::row::Row for ChRow<'_> {
+    fn text(&self, name: &str) -> Result<Option<String>> {
+        Ok(self.0.get(name).and_then(|value| match value {
+            Value::String(text) => Some(text.clone()),
+            Value::Number(number) => Some(number.to_string()),
+            _ => None,
+        }))
+    }
+    fn int(&self, name: &str) -> Result<Option<i64>> {
+        Ok(self.0.get(name).and_then(|value| match value {
+            Value::Number(number) => number.as_i64(),
+            Value::String(text) => text.parse().ok(),
+            _ => None,
+        }))
+    }
+    fn float(&self, name: &str) -> Result<Option<f64>> {
+        Ok(self.0.get(name).and_then(|value| match value {
+            Value::Number(number) => number.as_f64(),
+            Value::String(text) => text.parse().ok(),
+            _ => None,
+        }))
+    }
+    fn uuid(&self, name: &str) -> Result<Option<Uuid>> {
+        Ok(self
+            .0
+            .get(name)
+            .and_then(|value| value.as_str())
+            .and_then(|text| Uuid::parse_str(text).ok()))
+    }
+    /// **The visitor's id — the eight bytes it is made of.**
+    ///
+    /// ClickHouse holds them as a number, so they go back the way they came:
+    /// eight bytes, little-endian.
+    fn blob(&self, name: &str) -> Result<Option<Vec<u8>>> {
+        let Some(value) = self.0.get(name).and_then(|value| value.as_u64()) else {
+            return Ok(None);
+        };
+        Ok(Some(value.to_le_bytes().to_vec()))
+    }
+    fn event_id(&self, name: &str) -> Result<Option<Uuid>> {
+        self.uuid(name)
+    }
+    /// **A moment** — ClickHouse writes it as `2026-06-01 13:45:22.123`.
+    fn time(&self, name: &str) -> Result<Option<NaiveDateTime>> {
+        let Some(text) = self.0.get(name).and_then(|value| value.as_str()) else {
+            return Ok(None);
+        };
+        Ok(parse_moment(text))
+    }
+    fn bool(&self, name: &str) -> Result<Option<bool>> {
+        Ok(self.0.get(name).and_then(|value| value.as_bool()))
+    }
+    fn map_text(&self, name: &str) -> Result<Option<Vec<(String, String)>>> {
+        Ok(self
+            .0
+            .get(name)
+            .and_then(|value| value.as_object())
+            .map(|entries| {
+                entries
+                    .iter()
+                    .map(|(key, value)| {
+                        (
+                            key.clone(),
+                            match value {
+                                Value::String(text) => text.clone(),
+                                other => other.to_string(),
+                            },
+                        )
+                    })
+                    .collect()
+            }))
+    }
+    fn map_number(&self, name: &str) -> Result<Option<Vec<(String, f64)>>> {
+        Ok(self
+            .0
+            .get(name)
+            .and_then(|value| value.as_object())
+            .map(|entries| {
+                entries
+                    .iter()
+                    .filter_map(|(key, value)| {
+                        value.as_f64().map(|number| (key.clone(), number))
+                    })
+                    .collect()
+            }))
+    }
+    fn map_time(&self, name: &str) -> Result<Option<Vec<(String, NaiveDateTime)>>> {
+        Ok(self
+            .0
+            .get(name)
+            .and_then(|value| value.as_object())
+            .map(|entries| {
+                entries
+                    .iter()
+                    .filter_map(|(key, value)| {
+                        value
+                            .as_str()
+                            .and_then(parse_moment)
+                            .map(|moment| (key.clone(), moment))
+                    })
+                    .collect()
+            }))
+    }
+}
+
+/// **A moment, as ClickHouse writes it.**
+fn parse_moment(text: &str) -> Option<NaiveDateTime> {
+    NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S%.f")
+        .ok()
+        .or_else(|| NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").ok())
+}
+
+/// **A number, as JSON** — a whole one stays whole.
+fn number(value: Option<f64>) -> Value {
+    match value {
+        Some(value) => serde_json::Number::from_f64(value)
+            .map(Value::Number)
+            .unwrap_or(Value::Null),
+        None => Value::Null,
+    }
+}
+
+/// **A text, as JSON** — a missing one is null.
+fn optional(value: &Option<String>) -> Value {
+    match value {
+        Some(value) => Value::String(value.clone()),
+        None => Value::Null,
+    }
+}
+
+/// **A moment, as JSON** — ClickHouse reads a `DateTime64` from a number (the
+/// seconds with the fraction).
+fn moment(value: Option<NaiveDateTime>) -> Value {
+    match value {
+        Some(value) => {
+            let seconds = value.and_utc().timestamp_micros() as f64 / 1_000_000.0;
+            serde_json::Number::from_f64(seconds)
+                .map(Value::Number)
+                .unwrap_or(Value::Null)
+        }
+        None => Value::Null,
+    }
+}
+
+/// **The visitor's id, as the number ClickHouse holds it in.**
+///
+/// **The eight bytes, little-endian** ⇒ ⇒ the same sixty-four bits.
+fn visitor_number(bytes: &[u8]) -> u64 {
+    let mut raw = [0u8; 8];
+    let take = bytes.len().min(8);
+    raw[..take].copy_from_slice(&bytes[..take]);
+    u64::from_le_bytes(raw)
+}
+
+/// **The text map, as a JSON object** — ClickHouse reads a `Map` from one.
+fn map_json(entries: &[(String, String)]) -> Value {
+    let mut map = Map::new();
+    for (key, value) in entries {
+        map.insert(key.clone(), Value::String(value.clone()));
+    }
+    Value::Object(map)
+}
+
+/// **The number map, as a JSON object.**
+fn map_number_json(entries: &[(String, f64)]) -> Value {
+    let mut map = Map::new();
+    for (key, value) in entries {
+        map.insert(key.clone(), number(Some(*value)));
+    }
+    Value::Object(map)
+}
+
+/// **The date map, as a JSON object.**
+fn map_date_json(entries: &[(String, NaiveDateTime)]) -> Value {
+    let mut map = Map::new();
+    for (key, value) in entries {
+        map.insert(key.clone(), moment(Some(*value)));
+    }
+    Value::Object(map)
+}
+
+/// **The rows of the event table, in ClickHouse's JSON format.**
+fn event_rows(hits: &[Hit], event_ids: &[Uuid]) -> Vec<String> {
+    let mut out = Vec::with_capacity(hits.len());
+    for (hit, event_id) in hits.iter().zip(event_ids) {
+        let visitor = crate::ua::visitor_bytes(&hit.visitor_id);
+        let props = crate::props::Props::of(&hit.properties);
+        // **The row is built by hand** — there are sixty columns, and the
+        // macro that writes them out runs out of stack.
+        let mut row = Map::new();
+        row.insert("event_id".into(), Value::String(event_id.to_string()));
+        row.insert("website_id".into(), Value::String(hit.website_id.clone()));
+        row.insert("visit_id".into(), Value::String(hit.visit_id.to_string()));
+        row.insert("session_id".into(), Value::from(visitor_number(&visitor)));
+        row.insert("session_start".into(), moment(hit.session_start));
+        row.insert("ip".into(), Value::String(hit.ip.clone()));
+        row.insert("ip_prefix".into(), Value::String(hit.ip_prefix.clone()));
+        row.insert("user_agent".into(), Value::String(hit.user_agent.clone()));
+        row.insert("distinct_id".into(), optional(&hit.distinct_id));
+        row.insert("created_at".into(), moment(Some(hit.created_at)));
+        row.insert("url_path".into(), optional(&hit.url));
+        row.insert("url_query".into(), optional(&hit.url_query));
+        row.insert("page_title".into(), optional(&hit.title));
+        row.insert("referrer_domain".into(), optional(&hit.referrer));
+        row.insert("referrer_path".into(), optional(&hit.referrer_path));
+        row.insert("referrer_query".into(), optional(&hit.referrer_query));
+        row.insert("referrer_name".into(), optional(&hit.referrer_name));
+        row.insert("hostname".into(), optional(&hit.hostname));
+        row.insert("channel".into(), optional(&hit.channel));
+        row.insert("browser".into(), optional(&hit.browser));
+        row.insert("browser_version".into(), optional(&hit.browser_version));
+        row.insert("os".into(), optional(&hit.os));
+        row.insert("os_version".into(), optional(&hit.os_version));
+        row.insert("device".into(), optional(&hit.device));
+        row.insert("screen".into(), optional(&hit.screen));
+        row.insert("language".into(), optional(&hit.language));
+        row.insert("region".into(), optional(&hit.region));
+        row.insert("subdivision".into(), optional(&hit.subdivision));
+        row.insert("city".into(), optional(&hit.city));
+        row.insert("latitude".into(), number(hit.latitude));
+        row.insert("longitude".into(), number(hit.longitude));
+        row.insert("utm_source".into(), optional(&hit.utm_source));
+        row.insert("utm_medium".into(), optional(&hit.utm_medium));
+        row.insert("utm_campaign".into(), optional(&hit.utm_campaign));
+        row.insert("utm_content".into(), optional(&hit.utm_content));
+        row.insert("utm_term".into(), optional(&hit.utm_term));
+        row.insert("gclid".into(), optional(&hit.gclid));
+        row.insert("fbclid".into(), optional(&hit.fbclid));
+        row.insert("msclkid".into(), optional(&hit.msclkid));
+        row.insert("ttclid".into(), optional(&hit.ttclid));
+        row.insert("li_fat_id".into(), optional(&hit.lifatid));
+        row.insert("twclid".into(), optional(&hit.twclid));
+        row.insert("lcp".into(), number(hit.lcp));
+        row.insert("inp".into(), number(hit.inp));
+        row.insert("cls".into(), number(hit.cls));
+        row.insert("fcp".into(), number(hit.fcp));
+        row.insert("ttfb".into(), number(hit.ttfb));
+        row.insert("event_type".into(), Value::String(hit.kind.as_str().to_string()));
+        row.insert("event_name".into(), optional(&hit.name));
+        row.insert("tag".into(), optional(&hit.tag));
+        row.insert("ver".into(), optional(&hit.ver));
+        row.insert("props_string".into(), map_json(&props.string));
+        row.insert("props_number".into(), map_number_json(&props.number));
+        row.insert("props_date".into(), map_date_json(&props.date));
+        row.insert(
+            "has_props".into(),
+            Value::from(if props.is_empty() {
+                crate::props::LEVEL_NONE
+            } else {
+                crate::props::LEVEL_EVENT
+            }),
+        );
+        row.insert("props_mask".into(), Value::from(0));
+        out.push(Value::Object(row).to_string());
+    }
+    out
+}
+
+/// **The rows of the revenue table, in ClickHouse's JSON format.**
+fn revenue_rows(records: &[Revenue]) -> Vec<String> {
+    let mut out = Vec::with_capacity(records.len());
+    for (index, record) in records.iter().enumerate() {
+        let row = serde_json::json!({
+            "id": index as u64 + 1,
+            "website_id": record.website_id,
+            "visit_id": record.visit_id.map(|id| id.to_string()),
+            "event_id": record.event_id,
+            "event_name": record.event_name,
+            "currency": record.currency,
+            "revenue": record.revenue,
+            "created_at": moment(Some(record.created_at)),
+        });
+        out.push(row.to_string());
+    }
+    out
+}
+
+/// **The number of a row's column.**
+fn int_of(row: &Value, name: &str) -> i64 {
+    row.get(name)
+        .and_then(|value| match value {
+            Value::Number(number) => number.as_i64(),
+            Value::String(text) => text.parse().ok(),
+            _ => None,
+        })
+        .unwrap_or(0)
+}
+
+/// **The number of a row's column, with a fraction.**
+fn float_of(row: &Value, name: &str) -> f64 {
+    row.get(name)
+        .and_then(|value| match value {
+            Value::Number(number) => number.as_f64(),
+            Value::String(text) => text.parse().ok(),
+            _ => None,
+        })
+        .unwrap_or(0.0)
+}
+
+/// **The text of a row's column.**
+fn text_of(row: &Value, name: &str) -> Option<String> {
+    row.get(name).and_then(|value| match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    })
+}
+
+impl Storage for ClickHouseBackend {
+    fn backend(&self) -> &'static str {
+        "clickhouse"
+    }
+
+    fn websites(&self) -> Result<Vec<Website>> {
+        let rows = self.rows(
+            "SELECT id, name, domain, created_at, updated_at, retention_days, region_header, settings \
+             FROM website FINAL ORDER BY created_at DESC",
+        )?;
+        rows.iter().map(website_of).collect()
+    }
+
+    fn website(&self, id: &str) -> Result<Option<Website>> {
+        let rows = self.rows(&format!(
+            "SELECT id, name, domain, created_at, updated_at, retention_days, region_header, settings \
+             FROM website FINAL WHERE id = {}",
+            quote(id)
+        ))?;
+        rows.first().map(website_of).transpose()
+    }
+
+    fn create_website(
+        &self,
+        name: &str,
+        domain: Option<&str>,
+        retention_days: i32,
+        region_header: Option<&str>,
+    ) -> Result<Website> {
+        let now = crate::db::now();
+        let website = Website {
+            id: Uuid::new_v4().to_string(),
+            name: name.to_string(),
+            domain: domain.map(|value| value.to_string()),
+            created_at: now,
+            updated_at: now,
+            retention_days,
+            region_header: region_header.map(|value| value.to_string()),
+            settings: serde_json::Value::Null,
+        };
+        self.write_website(&website)?;
+        Ok(website)
+    }
+
+    fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {
+        let Some(mut website) = self.website(id)? else {
+            anyhow::bail!("there is no website with the id {id}");
+        };
+        if let Some(name) = &patch.name {
+            website.name = name.clone();
+        }
+        if let Some(domain) = &patch.domain {
+            // **The domain is trimmed and lowercased** — the same rule the
+            // other engines keep, so the site is found by the same name
+            // everywhere.
+            let value = domain.trim().to_lowercase();
+            website.domain = if value.is_empty() { None } else { Some(value) };
+        }
+        if let Some(days) = patch.retention_days {
+            website.retention_days = days;
+        }
+        if let Some(header) = &patch.region_header {
+            website.region_header = Some(header.clone());
+        }
+        if let Some(settings) = &patch.settings {
+            website.settings = settings.clone();
+        }
+        website.updated_at = crate::db::now();
+        self.write_website(&website)?;
+        Ok(website)
+    }
+
+    fn delete_website(&self, id: &str) -> Result<bool> {
+        let existed = self.website(id)?.is_some();
+        if existed {
+            self.execute(&format!(
+                "ALTER TABLE website DELETE WHERE id = {}",
+                quote(id)
+            ))?;
+        }
+        Ok(existed)
+    }
+
+    fn summary(&self, query: &ReportQuery) -> Result<SummaryMetrics> {
+        let rows = self.query(&crate::query::summary(query, &ChDialect))?;
+        let (pageviews, visitors, visits) = match rows.first() {
+            Some(row) => (
+                int_of(row, "pageviews"),
+                int_of(row, "visitors"),
+                int_of(row, "visits"),
+            ),
+            None => (0, 0, 0),
+        };
+        let rows = self.query(&crate::query::summary_sessions(query, &ChDialect))?;
+        let (bounces, visit_duration) = match rows.first() {
+            Some(row) => (int_of(row, "bounces"), float_of(row, "average_duration")),
+            None => (0, 0.0),
+        };
+        Ok(SummaryMetrics {
+            pageviews,
+            visitors,
+            views: visits,
+            bounces,
+            visit_duration,
+        })
+    }
+
+    fn summary_with_change(&self, query: &ReportQuery) -> Result<MetricsSummary> {
+        let current = self.summary(query)?;
+        let mut previous_query = query.clone();
+        previous_query.range = query.range.previous();
+        let previous = self.summary(&previous_query)?;
+        Ok(MetricsSummary {
+            pageviews: metric(current.pageviews, previous.pageviews as f64),
+            visitors: metric(current.visitors, previous.visitors as f64),
+            views: metric(current.views, previous.views as f64),
+            bounces: metric(current.bounces, previous.bounces as f64),
+            visit_duration: metric(current.visit_duration as i64, previous.visit_duration),
+        })
+    }
+
+    fn breakdown(&self, query: &ReportQuery, dimension: Dimension) -> Result<Vec<BreakdownRow>> {
+        let rows = self.query(&crate::query::breakdown(query, dimension, &ChDialect))?;
+        Ok(rows
+            .iter()
+            .map(|row| BreakdownRow {
+                name: text_of(row, "name").unwrap_or_default(),
+                value: int_of(row, "value"),
+                url: None,
+                date: None,
+            })
+            .collect())
+    }
+
+    fn timeseries(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
+        let rows = self.query(&crate::query::timeseries(query, &ChDialect))?;
+        Ok(rows
+            .iter()
+            .map(|row| BreakdownRow {
+                name: text_of(row, "bucket").unwrap_or_default(),
+                value: int_of(row, "value"),
+                url: None,
+                date: None,
+            })
+            .collect())
+    }
+
+    fn events(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
+        let rows = self.query(&crate::query::events(query, &ChDialect))?;
+        Ok(rows
+            .iter()
+            .map(|row| BreakdownRow {
+                name: text_of(row, "name").unwrap_or_default(),
+                value: int_of(row, "value"),
+                url: None,
+                date: None,
+            })
+            .collect())
+    }
+
+    fn query_strings(&self, query: &ReportQuery) -> Result<Vec<(String, i64)>> {
+        let rows = self.query(&crate::query::query_strings(query, &ChDialect))?;
+        Ok(rows
+            .iter()
+            .map(|row| {
+                (
+                    text_of(row, "url_query").unwrap_or_default(),
+                    int_of(row, "value"),
+                )
+            })
+            .collect())
+    }
+
+    fn event_log(&self, query: &ReportQuery) -> Result<Vec<EventRow>> {
+        let rows = self.query(&crate::query::event_log(query, &ChDialect))?;
+        rows.iter()
+            .map(|row| crate::row::event_log_row(&ChRow(row)))
+            .collect()
+    }
+
+    fn sessions(&self, query: &ReportQuery) -> Result<Vec<SessionRow>> {
+        let events = self.recent_events(query, session_scan_limit(query.limit))?;
+        Ok(group_sessions(
+            &query.website_id,
+            &events,
+            query.limit.clamp(1, 1000),
+            query.offset,
+        ))
+    }
+
+    fn recent_events(&self, query: &ReportQuery, limit: i64) -> Result<Vec<SessionEvent>> {
+        let rows = self.query(&crate::query::recent_events(query, limit, &ChDialect))?;
+        rows.iter()
+            .map(|row| crate::row::session_event_row(&ChRow(row)))
+            .collect()
+    }
+
+    fn write_batch(&self, hits: &[Hit]) -> Result<()> {
+        if hits.is_empty() {
+            return Ok(());
+        }
+        let event_ids: Vec<Uuid> = hits.iter().map(|_| self.next_event_id()).collect();
+        let rows = event_rows(hits, &event_ids);
+        self.insert("website_event", &rows)
+    }
+
+    fn next_visit_id(&self) -> Uuid {
+        self.next_visit_id_minted()
+    }
+
+    fn write_revenue(&self, records: &[Revenue]) -> Result<()> {
+        if records.is_empty() {
+            return Ok(());
+        }
+        let rows = revenue_rows(records);
+        self.insert("revenue", &rows)
+    }
+
+    fn revenue(&self, query: &ReportQuery) -> Result<Vec<Revenue>> {
+        let rows = self.query(&crate::query::revenue(query, &ChDialect))?;
+        rows.iter()
+            .map(|row| {
+                Ok(Revenue {
+                    website_id: text_of(row, "website_id").unwrap_or_default(),
+                    visit_id: text_of(row, "visit_id")
+                        .and_then(|text| Uuid::parse_str(&text).ok()),
+                    event_id: text_of(row, "event_id"),
+                    event_name: text_of(row, "event_name"),
+                    currency: text_of(row, "currency").unwrap_or_default(),
+                    revenue: float_of(row, "revenue"),
+                    created_at: row
+                        .get("created_at")
+                        .and_then(|value| value.as_str())
+                        .and_then(parse_moment)
+                        .unwrap_or_default(),
+                })
+            })
+            .collect()
+    }
+
+    fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
+        let now = crate::db::now();
+        let rows = self.rows(&format!(
+            "SELECT id, retention_days FROM website FINAL{}",
+            match website {
+                Some(id) => format!(" WHERE id = {}", quote(id)),
+                None => String::new(),
+            }
+        ))?;
+        let mut events = 0u64;
+        let mut revenue = 0u64;
+        for row in rows {
+            let days = int_of(&row, "retention_days");
+            if days <= 0 {
+                continue;
+            }
+            let id = text_of(&row, "id").unwrap_or_default();
+            let cutoff = now - chrono::Duration::days(days as i64);
+            let (removed_events, removed_revenue) = self.delete_before_rows(&id, cutoff)?;
+            events += removed_events;
+            revenue += removed_revenue;
+        }
+        Ok((events, revenue))
+    }
+
+    fn delete_before(
+        &self,
+        before: NaiveDateTime,
+        website: Option<&str>,
+    ) -> Result<(u64, u64)> {
+        match website {
+            Some(id) => self.delete_before_rows(id, before),
+            None => {
+                let rows = self.rows("SELECT id FROM website FINAL")?;
+                let mut events = 0u64;
+                let mut revenue = 0u64;
+                for row in rows {
+                    let id = text_of(&row, "id").unwrap_or_default();
+                    let (e, r) = self.delete_before_rows(&id, before)?;
+                    events += e;
+                    revenue += r;
+                }
+                Ok((events, revenue))
+            }
+        }
+    }
+
+    fn erase(&self, id: &str) -> Result<u64> {
+        if self.website(id)?.is_none() {
+            return Ok(0);
+        }
+        let events = self.count(&format!("website_event WHERE website_id = {}", quote(id)))?;
+        let revenue = self.count(&format!("revenue WHERE website_id = {}", quote(id)))?;
+        self.execute(&format!(
+            "ALTER TABLE website_event DELETE WHERE website_id = {}",
+            quote(id)
+        ))?;
+        self.execute(&format!(
+            "ALTER TABLE revenue DELETE WHERE website_id = {}",
+            quote(id)
+        ))?;
+        self.execute(&format!("ALTER TABLE website DELETE WHERE id = {}", quote(id)))?;
+        // **The site's own row counts too** — the same number the other
+        // engines give: the events, the revenue and the site.
+        Ok(events + revenue + 1)
+    }
+
+    fn stats(&self) -> Result<StorageStats> {
+        let rows = self.rows("SELECT count() AS websites FROM website FINAL")?;
+        let websites = rows.first().map(|row| int_of(row, "websites")).unwrap_or(0);
+        Ok(StorageStats {
+            backend: "clickhouse".to_string(),
+            // **The server holds the memory, not the process** — the number
+            // that says how much is in use is the server's own.
+            memory_bytes: 0,
+            memory_limit: "the server's own".to_string(),
+            threads: 0,
+            size_bytes: self.size_bytes()? as i64,
+            websites,
+        })
+    }
+}
+
+impl crate::testing::DeepRead for ClickHouseBackend {
+    /// Every row of a website, in insertion order.
+    fn rows(&self, website_id: &str) -> Result<Vec<crate::testing::StoredRow>> {
+        let statement = crate::query::event_rows(website_id, &ChDialect);
+        let rows = self.query(&statement)?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let id = text_of(row, "event_id").unwrap_or_default();
+            // **The properties are in the row** — the three map columns
+            // beside it.
+            let hit = crate::row::hit_row(&ChRow(row))?;
+            out.push(crate::testing::StoredRow { id, hit });
+        }
+        Ok(out)
+    }
+}
+
+impl ClickHouseBackend {
+    /// **Write the site's row** — a ReplacingMergeTree keeps the newest one.
+    fn write_website(&self, website: &Website) -> Result<()> {
+        let row = serde_json::json!({
+            "id": website.id,
+            "name": website.name,
+            "domain": website.domain,
+            "created_at": moment(Some(website.created_at)),
+            "updated_at": moment(Some(website.updated_at)),
+            "retention_days": website.retention_days,
+            "region_header": website.region_header,
+            "settings": crate::settings::to_text(&website.settings),
+        });
+        self.insert("website", &[row.to_string()])
+    }
+
+    /// **How many rows a condition holds.**
+    fn count(&self, condition: &str) -> Result<u64> {
+        let rows = self.rows(&format!("SELECT count() AS n FROM {condition}"))?;
+        Ok(rows
+            .first()
+            .map(|row| int_of(row, "n"))
+            .unwrap_or(0)
+            .max(0) as u64)
+    }
+
+    /// **Delete the rows of a site that are older than a moment** — and say
+    /// how many were removed.
+    fn delete_before_rows(&self, id: &str, before: NaiveDateTime) -> Result<(u64, u64)> {
+        let cutoff = moment(Some(before));
+        let events = self.count(&format!(
+            "website_event WHERE website_id = {} AND created_at < {cutoff}",
+            quote(id)
+        ))?;
+        let revenue = self.count(&format!(
+            "revenue WHERE website_id = {} AND created_at < {cutoff}",
+            quote(id)
+        ))?;
+        if events > 0 {
+            self.execute(&format!(
+                "ALTER TABLE website_event DELETE WHERE website_id = {} AND created_at < {cutoff} \
+                 SETTINGS lightweight_deletes_sync = 2",
+                quote(id)
+            ))?;
+        }
+        if revenue > 0 {
+            self.execute(&format!(
+                "ALTER TABLE revenue DELETE WHERE website_id = {} AND created_at < {cutoff}",
+                quote(id)
+            ))?;
+        }
+        Ok((events, revenue))
+    }
+}
+
+/// **The site's row, as a site.**
+fn website_of(row: &Value) -> Result<Website> {
+    Ok(Website {
+        id: text_of(row, "id").unwrap_or_default(),
+        name: text_of(row, "name").unwrap_or_default(),
+        domain: text_of(row, "domain"),
+        created_at: row
+            .get("created_at")
+            .and_then(|value| value.as_str())
+            .and_then(parse_moment)
+            .unwrap_or_default(),
+        updated_at: row
+            .get("updated_at")
+            .and_then(|value| value.as_str())
+            .and_then(parse_moment)
+            .unwrap_or_default(),
+        retention_days: int_of(row, "retention_days") as i32,
+        region_header: text_of(row, "region_header"),
+        settings: crate::settings::parse(text_of(row, "settings").as_deref()),
+    })
+}
+
+/// **The change between two numbers**, as a percentage.
+fn change(value: f64, previous: f64) -> f64 {
+    if previous == 0.0 {
+        if value == 0.0 {
+            0.0
+        } else {
+            100.0
+        }
+    } else {
+        ((value - previous) / previous) * 100.0
+    }
+}
+
+/// **A metric with its period-over-period change.**
+fn metric(value: i64, previous: f64) -> MetricValue {
+    MetricValue {
+        value,
+        change: change(value as f64, previous),
+    }
+}
+
+/// **Standard base64** — the header of the basic authentication.
+///
+/// **No external dependency**: the tree already has a decoder of its own (see
+/// `crate::api::collect`), and this is its other half.
+fn base64_encode(input: String) -> String {
+    const ALPHABET: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bytes = input.as_bytes();
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let triple = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
+        out.push(ALPHABET[(triple >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(triple >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            ALPHABET[(triple >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            ALPHABET[triple as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}

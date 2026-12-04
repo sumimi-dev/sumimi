@@ -291,6 +291,28 @@ pub struct Config {
     pub session_capacity: usize,
     /// Header used to derive the region code (e.g. `CF-IPCountry`).
     pub region_header: Option<String>,
+    /// **The PostgreSQL database**, when that is the engine.
+    ///
+    /// The usual `postgres://user:password@host/dbname` (or `postgresql://`).
+    /// The server creates the schema if it is missing, so the database has to
+    /// exist and the user has to be able to create tables in it — but nothing
+    /// else has to be set up by hand.
+    ///
+    /// ⇒ ⇒ The engine is chosen with `SUMIMI_BACKEND=postgres`; this is
+    /// **where** it is, not which one it is.
+    pub postgres_url: Option<String>,
+    /// **The ClickHouse server**, when that is the engine.
+    ///
+    /// Its HTTP interface (`http://host:8123`) — the one the application
+    /// itself uses, so there is no port to publish and no client to install.
+    pub clickhouse_url: Option<String>,
+    /// **The ClickHouse database** the tables live in. Created when it is
+    /// not there.
+    pub clickhouse_database: String,
+    /// The ClickHouse user (its default has no user).
+    pub clickhouse_user: Option<String>,
+    /// The ClickHouse password.
+    pub clickhouse_password: Option<String>,
     /// Keep the query string of collected URLs.
     ///
     /// **Off by default** — the way Plausible has it: the marketing parameters
@@ -680,6 +702,18 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(443);
 
+        // **Where PostgreSQL is** — only asked for when that is the engine,
+        // but read either way, so `sumimi config` shows it.
+        let postgres_url = env_any("SUMIMI_POSTGRES_URL");
+
+        // **Where ClickHouse is** — the same shape: the engine is chosen with
+        // `SUMIMI_BACKEND`, this says which server.
+        let clickhouse_url = env_any("SUMIMI_CLICKHOUSE_URL");
+        let clickhouse_database =
+            env_any("SUMIMI_CLICKHOUSE_DATABASE").unwrap_or_else(|| "sumimi".to_string());
+        let clickhouse_user = env_any("SUMIMI_CLICKHOUSE_USER");
+        let clickhouse_password = env_any("SUMIMI_CLICKHOUSE_PASSWORD");
+
         Ok(Config {
             paths,
             host,
@@ -711,6 +745,11 @@ impl Config {
             session_timeout_seconds,
             session_capacity,
             region_header,
+            postgres_url,
+            clickhouse_url,
+            clickhouse_database,
+            clickhouse_user,
+            clickhouse_password,
             keep_query,
             store_raw,
             store_bots,

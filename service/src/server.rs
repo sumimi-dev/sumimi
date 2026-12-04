@@ -64,7 +64,7 @@ pub struct ConfigArgs {
     /// The data file, when it should not be the default one.
     #[arg(long, env = "SUMIMI_DB")]
     db: Option<std::path::PathBuf>,
-    /// The data engine: `duckdb` (the default) or `sqlite`.
+    /// The data engine: `duckdb` (the default), `sqlite`, `postgres` or `clickhouse`.
     #[arg(long, env = "SUMIMI_BACKEND", default_value = "duckdb")]
     backend: String,
 }
@@ -78,14 +78,18 @@ pub struct ServeArgs {
     /// directory — for keeping the events on a bigger disk than the rest.
     #[arg(long, env = "SUMIMI_DB")]
     db: Option<std::path::PathBuf>,
-    /// The data engine: `duckdb` (the default) or `sqlite`.
+    /// The data engine: `duckdb` (the default), `sqlite` or `postgres`.
     ///
-    /// Both store the same tables and answer the same reports; they differ in
+    /// All three store the same tables and answer the same reports; they differ in
     /// everything else. DuckDB is a column store: it stores the events in far fewer
     /// bytes and aggregates them faster. SQLite is a row store in a single ordinary
     /// file: it takes more space and is slower on the heavy aggregations, but it
     /// allows many readers next to one writer and it is what most other tools
     /// already know how to open.
+    ///
+    /// PostgreSQL is the **shared** one: several instances write to the same
+    /// database, so it is the natural choice for a team that already runs one.
+    /// Where it is comes from `SUMIMI_POSTGRES_URL`.
     ///
     /// The trade has four axes, and they were measured on the same machine: the
     /// same three-year history (6.2 million page views) seeded into both, and the
@@ -154,7 +158,7 @@ pub struct AdminArgs {
     /// The data file, when it should not be the default one.
     #[arg(long, env = "SUMIMI_DB")]
     db: Option<std::path::PathBuf>,
-    /// The data engine: `duckdb` (the default) or `sqlite`.
+    /// The data engine: `duckdb` (the default), `sqlite`, `postgres` or `clickhouse`.
     #[arg(long, env = "SUMIMI_BACKEND", default_value = "duckdb")]
     backend: String,
 }
@@ -200,8 +204,8 @@ pub async fn serve_on_runtime(args: ServeArgs) -> Result<()> {
 
 /// Open the storage backend the configuration asks for.
 ///
-/// The open-source build has DuckDB and SQLite. The private `sumimi-pro` build adds
-/// PostgreSQL; see `pro/backend.rs`.
+/// The build has DuckDB, SQLite and PostgreSQL. They store the same tables and
+/// answer the same reports — the numbers are the same on all three.
 fn open_storage(config: &Config, backend: &str) -> Result<Arc<dyn Storage>> {
     let storage: Arc<dyn Storage> = match backend.to_ascii_lowercase().as_str() {
         "duckdb" => {
@@ -248,7 +252,35 @@ fn open_storage(config: &Config, backend: &str) -> Result<Arc<dyn Storage>> {
             Arc::new(db)
         }
         "sqlite" => Arc::new(crate::sqlite::SqliteBackend::open(&config.paths.data)?),
-        other => anyhow::bail!("unknown backend '{other}' (duckdb, sqlite)"),
+        "postgres" => {
+            // **Where the database is** — the engine is chosen with
+            // `SUMIMI_BACKEND`, this says which database.
+            let url = config.postgres_url.clone().ok_or_else(|| {
+                anyhow::anyhow!(
+                    "the backend is postgres, but there is no database to use \
+                     (set SUMIMI_POSTGRES_URL)"
+                )
+            })?;
+            Arc::new(crate::postgres::PostgresBackend::connect(&url)?)
+        }
+        "clickhouse" => {
+            // **The same shape** — the engine is chosen with `SUMIMI_BACKEND`,
+            // this says which server.
+            let url = config.clickhouse_url.clone().ok_or_else(|| {
+                anyhow::anyhow!(
+                    "the backend is clickhouse, but there is no server to use \
+                     (set SUMIMI_CLICKHOUSE_URL)"
+                )
+            })?;
+            Arc::new(crate::clickhouse::ClickHouseBackend::connect(
+                &url,
+                &config.clickhouse_database,
+                &config.paths.dir,
+                config.clickhouse_user.as_deref(),
+                config.clickhouse_password.as_deref(),
+            )?)
+        }
+        other => anyhow::bail!("unknown backend '{other}' (duckdb, sqlite, postgres, clickhouse)"),
     };
     Ok(storage)
 }

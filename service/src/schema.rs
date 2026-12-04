@@ -185,6 +185,18 @@ pub trait Types {
     /// kinds are: DuckDB has a `MAP`, ClickHouse has a `Map`, and the two
     /// that have neither keep it as text.
     fn map(&self, value: MapValue) -> String;
+
+    /// **The spelling of a column that may be null.**
+    ///
+    /// Most engines say it in the declaration — a column that may not be null
+    /// carries `NOT NULL`, and one that may carries nothing. ClickHouse says
+    /// it in the **type**: `Nullable(String)`.
+    ///
+    /// ⇒ ⇒ The default is the type as it is, so the engines that say it in
+    /// the declaration need nothing here.
+    fn nullable(&self, type_name: &str) -> String {
+        type_name.to_string()
+    }
 }
 
 /// One column, in the engine's spelling.
@@ -208,6 +220,13 @@ pub fn column_ddl(column: &Column, types: &dyn Types) -> String {
         Kind::Time => types.time(),
         Kind::Bool => types.bool(),
         Kind::Map(value) => types.map(value),
+    };
+    // **A column that may be null says so in the engine's own way** — for
+    // most engines that is nothing at all, and for ClickHouse it is the type.
+    let type_name = if column.nullable {
+        types.nullable(&type_name)
+    } else {
+        type_name
     };
     out.push_str(&type_name);
 

@@ -290,6 +290,15 @@ impl Generator {
     pub fn next_at(&self, counter: u64) -> Id {
         compose_version(self.version, self.instance, counter)
     }
+
+    /// **Raise the counter** — the ids that are already in use go up to it.
+    ///
+    /// The migration writes rows with the ids of this instance, and the rows
+    /// that come after them must not repeat them ⇒ ⇒ so the counter is raised
+    /// to the last one the migration used.
+    pub fn raise_to(&self, counter: u64) {
+        self.counter.fetch_max(counter & COUNTER_MAX, Ordering::AcqRel);
+    }
 }
 
 #[cfg(test)]
