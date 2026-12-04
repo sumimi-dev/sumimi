@@ -1,0 +1,180 @@
+# The storage ledger.
+#
+# **How big the data is** — measured here, on a runner, so that anybody can
+# reproduce the numbers and so that a change which makes the files bigger
+# shows up as an issue rather than as a surprise a year later.
+#
+# The tool is the public one (`service/examples/lose_scenario.rs` ✓) ⇒ ⇒ ⇒ it
+# writes the cold tier, writes **the same rows** into ClickHouse, and prints
+# **the bytes of every column** ✓ ⇒ ⇒ ⇒ (Parquet's `parquet_metadata` against
+# ClickHouse's `system.parts_columns` ✓ ⇒ ⇒ ⇒ so the two engines are compared
+# column by column, on one dataset, in one run ✓).
+#
+# **Every run opens an issue** ✓ ⇒ ⇒ ⇒ the numbers are a ledger ✓ ⇒ ⇒ ⇒ and
+# the **bytes** are the part that is reproducible ✓ ⇒ ⇒ ⇒ (a runner's speed
+# changes the times, not the bytes on the disk ✓ ⇒ ⇒ ⇒ so the times are in
+# the record, but the bytes are what to compare ✓).
+#
+# **The tier** — this measures the **`full` tier** (every column filled: the
+# raw address, the raw agent, the five vitals) ⇒ ⇒ ⇒ **it is not the
+# scoreboard's tier** (`default` ⇒ the address and the agent hashed, the
+# vitals off ⇒ ⇒ ⇒ that one is the private edition's) ⇒ ⇒ ⇒ **the two tiers
+# are not comparable** ⇒ ⇒ ⇒ and the issue says so, every time ✓ ✓.
+#
+# The dispatch runs it by hand ✓ ⇒ ⇒ ⇒ it is not part of every push ✓ ⇒ ⇒ ⇒
+# ⇒ it does not cost the project anything when it is not needed ✓ ✓.
+name: The storage ledger
+
+on:
+  schedule:
+    # A little after the hour, so the weekly run does not pile up with
+    # everyone else's jobs.
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      visits:
+        description: 'How many visits to write'
+        required: false
+        default: '1000000'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  ledger:
+    name: The storage ledger
+    runs-on: ubuntu-latest
+    # DuckDB is compiled from source (the slow part), and the measurement
+    # follows it.
+    timeout-minutes: 60
+    services:
+      # **The version is pinned** ⇒ ⇒ ⇒ the numbers depend on it ⇒ ⇒ ⇒ and a
+      # moving pin would move the numbers under the reader's feet ⇒ ⇒ ⇒.
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.3
+        env:
+          # The measurement creates its own database ⇒ ⇒ ⇒ the default user
+          # has to be allowed to.
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: '1'
+        ports:
+          - 8123:8123
+        options: >-
+          --health-cmd "wget -qO- localhost:8123/ping || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      SUMIMI_TEST_CLICKHOUSE: http://127.0.0.1:8123
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-${{ hashFiles('**/Cargo.toml') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-
+
+      # **The measurement** — one million visits (the tier every round uses),
+      # the cold tier sealed and merged, the same rows into ClickHouse, and
+      # the bytes of every column on both sides.
+      - name: The measurement
+        run: |
+          set -euo pipefail
+          cargo run --release --example lose_scenario -p sumimi-service -- \
+            '${{ inputs.visits || '1000000' }}' | tee ledger.txt
+
+      - name: The numbers
+        run: |
+          {
+            echo "### The storage ledger"
+            echo
+            echo '```'
+            cat ledger.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The ledger: **one issue per run** — the numbers, and the commit they
+      # belong to.
+      #
+      # A measurement is only worth something if somebody can find it again
+      # **with the version it belongs to** ⇒ ⇒ ⇒ so every run leaves a record:
+      # an issue, carrying the report and the commit ✓ ⇒ ⇒ ⇒ the labels are
+      # what make it findable ✓.
+      #
+      # `always()` — a run that failed is also a record, and a gap in the
+      # ledger is worse than a failed entry ✓ ⇒ ⇒ ⇒ (the same rule as the
+      # axes' audit in `ci.yml` ✓).
+      - name: The ledger
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh label create storage --color 1d76db \
+            --description "The storage ledger — the bytes of every column, one run one issue" || true
+          gh label create audit --color 0e8a16 \
+            --description "A measurement: the numbers, and the versions that produced them" || true
+          # **The two numbers the title carries** — the cold tier's bytes a
+          # row, and the whole instance's bytes on the disk.
+          COLD=$(grep -m1 '^cold tier' ledger.txt | sed -E 's/.*\(([0-9.]+) B\/row\).*/\1/' || true)
+          TOTAL=$(grep -m1 '^duckdb \+ cold' ledger.txt | sed -E 's/^duckdb \+ cold +([0-9]+) B.*/\1/' || true)
+          {
+            echo "## The storage ledger — the audit of \`${{ github.sha }}\`"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| the commit | \`${{ github.sha }}\` |"
+            echo "| the runner | ${{ runner.os }} |"
+            echo "| the engine | DuckDB (the crate's own) · ClickHouse 25.3 |"
+            echo "| the tier | **full** (every column filled) — not the scoreboard's \`default\` tier |"
+            echo "| the run | ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} |"
+            echo
+            echo "**This issue is the record of one run.** The numbers below were measured"
+            echo "by the public tool on the runner above: the cold tier was sealed and"
+            echo "merged, the same rows were written into ClickHouse, and the bytes of"
+            echo "every column were read back on both sides."
+            echo
+            echo "**The bytes are what to compare** — a runner's speed changes the times,"
+            echo "not the bytes on the disk. **The tier matters**: this is the \`full\` tier"
+            echo "(every column filled), which is about twice the size of the scoreboard's"
+            echo "\`default\` tier ⇒ ⇒ ⇒ the two are not comparable."
+            echo
+            echo "---"
+            echo
+            echo "### The numbers"
+            echo
+            echo '```'
+            grep -E '^(visits|rows|cold tier|shards|their bytes|访问成串| +the (new key|key of clickhouse)|clickhouse|duckdb \+ cold)' ledger.txt || true
+            echo '```'
+            echo
+            echo "### Every column (bytes a row)"
+            echo
+            echo '```'
+            awk '/^=== every column/{flag=1} flag{print} /^the columns/{flag=0}' ledger.txt || true
+            echo '```'
+            echo
+            echo "### Everything the tool said"
+            echo
+            echo '```'
+            cat ledger.txt
+            echo '```'
+          } > ledger.md
+          TITLE="The storage ledger — ${COLD:-?} B/row in the cold tier — $(date -u +%Y-%m-%d) · ${GITHUB_SHA::7}"
+          if [ ! -s ledger.md ]; then
+            TITLE="The storage ledger — the measurement did not finish — $(date -u +%Y-%m-%d) · ${GITHUB_SHA::7}"
+          fi
+          gh issue create \
+            --title "$TITLE" \
+            --body-file ledger.md \
+            --label storage --label audit
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: the-ledger
+          path: ledger.*

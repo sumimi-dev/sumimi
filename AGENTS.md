@@ -1313,6 +1313,24 @@ run there.
 See [issue #4](https://github.com/sumimi-dev/sumimi/issues/4) for the full
 statement and the remaining work.
 
+### The storage ledger
+
+`.github/workflows/storage.yml` — **the bytes on the disk**, measured on a
+runner, **one issue per run** (the same ledger the axes' audit keeps, for the
+memory):
+
+| | |
+| --- | --- |
+| **when** | **weekly** and by hand (it is not part of every push) |
+| **what it runs** | `service/examples/lose_scenario.rs`: the cold tier sealed and merged, **the same rows** into ClickHouse, and **the bytes of every column** read back on both sides (Parquet's `parquet_metadata` against ClickHouse's `system.parts_columns`) |
+| **what it leaves** | an issue labelled `storage` and `audit`, carrying the numbers and the commit they belong to |
+
+**The bytes are what to compare** — a runner's speed changes the times, not the
+bytes on the disk. **The tier matters**: this measures the **`full` tier**
+(every column filled), which is about twice the size of the scoreboard's
+`default` tier ⇒ ⇒ ⇒ **the two tiers are not comparable**, and the issue says
+so every time.
+
 ```bash
 make build            # debug build
 make release          # release build (static DuckDB: self-contained binaries)
