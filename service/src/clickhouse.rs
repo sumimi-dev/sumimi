@@ -840,8 +840,14 @@ fn map_date_json(entries: &[(String, NaiveDateTime)]) -> Value {
     Value::Object(map)
 }
 
-/// **The rows of the event table, in ClickHouse's JSON format.**
-fn event_rows(hits: &[Hit], event_ids: &[Uuid]) -> Vec<String> {
+/// **The rows of the event table, in ClickHouse's JSON format**.
+///
+/// **It is public because the measurement uses it** — the private edition's
+/// benchmark writes the same rows into the same table ⇒ ⇒ ⇒ and a copy of
+/// this function there would be a copy that drifts ⇒ ⇒ ⇒ (it did: it wrote
+/// the empty string where this writes null ⇒ ⇒ ⇒ and the two shapes cost
+/// different amounts ⇒ ⇒ ⇒ see the storage's ledger) ✓.
+pub fn event_rows(hits: &[Hit], event_ids: &[Uuid]) -> Vec<String> {
     let mut out = Vec::with_capacity(hits.len());
     for (hit, event_id) in hits.iter().zip(event_ids) {
         let visitor = crate::ua::visitor_bytes(&hit.visitor_id);
