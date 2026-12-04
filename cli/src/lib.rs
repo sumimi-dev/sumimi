@@ -15,6 +15,7 @@ pub mod service;
 pub mod source;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
 use clap::{Parser, Subcommand};
@@ -48,7 +49,7 @@ struct Cli {
     /// Print raw JSON instead of a table.
     #[arg(long, global = true)]
     json: bool,
-    /// The data engine: `duckdb` (the default) or `sqlite`.
+    /// The data engine: `duckdb` (the default), `sqlite`, `postgres` or `clickhouse`.
     #[arg(long, global = true, env = "SUMIMI_BACKEND", default_value = "duckdb")]
     backend: String,
     /// The instance directory: the accounts, the log, the imports and the cache
@@ -266,6 +267,49 @@ enum Command {
         #[command(subcommand)]
         command: ServiceCommand,
     },
+    /// Bring another system's data into this instance.
+    ///
+    /// **The rows land in the cold tier**, as standard Iceberg tables — so
+    /// the reports read them and any Iceberg reader reads them too.
+    ///
+    /// **Nothing is downloaded and nothing else is installed**: the product's
+    /// own engine asks the source database directly (PostgreSQL through
+    /// DuckDB's extension, ClickHouse over its HTTP interface).
+    Migrate {
+        #[command(subcommand)]
+        command: MigrateCommand,
+    },
+}
+
+/// The migration commands.
+#[derive(Debug, Clone, Subcommand)]
+enum MigrateCommand {
+    /// Umami's PostgreSQL becomes this instance's data.
+    Umami {
+        /// The database's URL (`postgresql://user:password@host/dbname`).
+        ///
+        /// The database has to be reachable from this machine.
+        #[arg(long)]
+        pg: String,
+    },
+    /// Plausible's ClickHouse (and its PostgreSQL) become this instance's data.
+    Plausible {
+        /// ClickHouse's HTTP interface (`http://host:8123`).
+        #[arg(long, default_value = "http://localhost:8123")]
+        clickhouse: String,
+        /// The database the events live in.
+        #[arg(long, default_value = "plausible_events")]
+        database: String,
+        /// The PostgreSQL URL of the sites (`postgresql://user:password@host/dbname`).
+        #[arg(long)]
+        pg: String,
+        /// ClickHouse's user.
+        #[arg(long)]
+        user: Option<String>,
+        /// ClickHouse's password.
+        #[arg(long)]
+        password: Option<String>,
+    },
 }
 
 /// The service commands.
@@ -463,6 +507,7 @@ pub fn run() -> Result<()> {
         Command::Erase { website, yes } => cmd_erase(&cli, website, *yes),
         Command::Compact { website, force } => cmd_compact(&cli, website.as_deref(), *force),
         Command::Ping => cmd_ping(&cli),
+        Command::Migrate { command } => cmd_migrate(&cli, command),
         Command::Service { command } => match command {
             ServiceCommand::Start(args) => {
                 service::start(&cli.dir, cli.db.as_deref(), &cli.backend, args)
@@ -675,8 +720,44 @@ fn cmd_seed(cli: &Cli, options: seed::SeedOptions) -> Result<()> {
                 sumimi_service::sqlite::SqliteBackend::open(&paths.data)
                     .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?,
             ),
+            "postgres" => {
+                // **Where the database is** — the engine is chosen with
+                // `--backend`, this says which database.
+                let url = std::env::var("SUMIMI_POSTGRES_URL")
+                    .ok()
+                    .filter(|value| !value.is_empty())
+                    .ok_or_else(|| {
+                        anyhow!(
+                            "the backend is postgres, but there is no database to use \
+                             (set SUMIMI_POSTGRES_URL)"
+                        )
+                    })?;
+                Box::new(sumimi_service::postgres::PostgresBackend::connect(&url)?)
+            }
+            "clickhouse" => {
+                let url = std::env::var("SUMIMI_CLICKHOUSE_URL")
+                    .ok()
+                    .filter(|value| !value.is_empty())
+                    .ok_or_else(|| {
+                        anyhow!(
+                            "the backend is clickhouse, but there is no server to use \
+                             (set SUMIMI_CLICKHOUSE_URL)"
+                        )
+                    })?;
+                let database =
+                    std::env::var("SUMIMI_CLICKHOUSE_DATABASE").unwrap_or_else(|_| "sumimi".to_string());
+                Box::new(sumimi_service::clickhouse::ClickHouseBackend::connect(
+                    &url,
+                    &database,
+                    &paths.dir,
+                    None,
+                    None,
+                )?)
+            }
             other => {
-                return Err(anyhow!("unknown backend '{other}' (duckdb, sqlite)"));
+                return Err(anyhow!(
+                    "unknown backend '{other}' (duckdb, sqlite, postgres, clickhouse)"
+                ));
             }
         };
 
@@ -1173,6 +1254,59 @@ fn open_source(cli: &Cli, writable: bool) -> Result<Source> {
         );
     }
 
+    // **PostgreSQL is not a file.** The address comes from the environment, or
+    // from `--db` when that is a URL.
+    if cli.backend.eq_ignore_ascii_case("postgres") {
+        // `--db` is a path everywhere else, so the address is recognised by
+        // its shape: a URL is not a path.
+        let given = cli.db.as_ref().map(|path| path.to_string_lossy().to_string());
+        let url = match given {
+            Some(value) if value.starts_with("postgres://") || value.starts_with("postgresql://") => {
+                value
+            }
+            _ => std::env::var("SUMIMI_POSTGRES_URL")
+                .ok()
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    anyhow!(
+                        "the backend is postgres, but there is no database to use \
+                         (set SUMIMI_POSTGRES_URL)"
+                    )
+                })?,
+        };
+        let storage = sumimi_service::postgres::PostgresBackend::connect(&url)?;
+        return Ok(Source::Local {
+            storage: Arc::new(storage),
+            path: std::path::PathBuf::from(url),
+        });
+    }
+
+    // **ClickHouse is not a file either** — it is an address and a database.
+    if cli.backend.eq_ignore_ascii_case("clickhouse") {
+        let url = std::env::var("SUMIMI_CLICKHOUSE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| {
+                anyhow!(
+                    "the backend is clickhouse, but there is no server to use \
+                     (set SUMIMI_CLICKHOUSE_URL)"
+                )
+            })?;
+        let database =
+            std::env::var("SUMIMI_CLICKHOUSE_DATABASE").unwrap_or_else(|_| "sumimi".to_string());
+        let storage = sumimi_service::clickhouse::ClickHouseBackend::connect(
+            &url,
+            &database,
+            &cli.dir,
+            None,
+            None,
+        )?;
+        return Ok(Source::Local {
+            storage: Arc::new(storage),
+            path: std::path::PathBuf::from(url),
+        });
+    }
+
     // The data file lives **inside the instance directory** — the same place
     // the seed writes it and the server reads it. (Using the default path here
     // meant `--dir` was ignored on the read path: the CLI seeded one directory
@@ -1189,6 +1323,61 @@ fn open_source(cli: &Cli, writable: bool) -> Result<Source> {
     } else {
         Source::local(&path)
     }
+}
+
+/// **Bring another system's data into this instance.**
+fn cmd_migrate(cli: &Cli, command: &MigrateCommand) -> Result<()> {
+    // **The instance** — the data file and the cold tier beside it.
+    let paths = sumimi_service::config::Paths::new(
+        Some(cli.dir.clone()),
+        cli.db.clone(),
+        "duckdb",
+    );
+    paths.prepare()?;
+    let db = sumimi_service::pool::Db::open(&paths.data, "4GB")
+        .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
+
+    let report = match command {
+        MigrateCommand::Umami { pg } => sumimi_service::migrate::umami(&db, pg)?,
+        MigrateCommand::Plausible {
+            clickhouse,
+            database,
+            pg,
+            user,
+            password,
+        } => sumimi_service::migrate::plausible(
+            &db,
+            clickhouse,
+            database,
+            pg,
+            user.as_deref(),
+            password.as_deref(),
+        )?,
+    };
+
+    println!("--- the sites ---");
+    for site in &report.sites {
+        println!(
+            "  {:<40} {:>10} events   {:>10} visits   {:>10} B",
+            site.id, site.events, site.visits, site.bytes
+        );
+    }
+    println!("--- the whole migration ---");
+    println!("  events          {}", report.events);
+    println!("  visits          {}", report.visits);
+    println!("  revenue         {}", report.revenue);
+    println!("  cold tier       {} B", report.bytes);
+    println!("  instance        {}", paths.data.display());
+
+    // **The process leaves here.**
+    //
+    // ⇒ ⇒ DuckDB's iceberg writer leaves an allocation behind in a **debug**
+    // build, and the allocator's own check trips when the connection is
+    // dropped ⇒ ⇒ the process that wrote leaves before the connection does.
+    // (The release build — the one that ships — is not affected.)
+    use std::io::Write as _;
+    let _ = std::io::stdout().flush();
+    std::process::exit(0);
 }
 
 /// Parse the moment the history is as of.
