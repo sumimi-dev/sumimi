@@ -43,6 +43,12 @@ const ORDERS: &[(&str, &str)] = &[
         "website_id, date_trunc('day', created_at), \
          ifNull(session_start, TIMESTAMP '1970-01-01'), visit_id, created_at",
     ),
+    // **The owner's shape** —— the day first (the compromise), then the visit
+    // (the grouping), then the event (the order inside the visit ⇒ the ids
+    // stay dense ⇒ the columns compress).
+    ("day, visit_id, event_id", "date_trunc('day', created_at), visit_id, event_id"),
+    ("visit_id, event_id", "visit_id, event_id"),
+    ("day, visit_id, event_id, session_start", "date_trunc('day', created_at), visit_id, event_id, session_start"),
 ];
 
 /// **The hits** — `count` of them, spread over ninety days.
@@ -112,6 +118,36 @@ fn rows_with_ids(rows: &str, random: bool) -> String {
     format!("(SELECT {columns} FROM {rows})")
 }
 
+
+/// **A burst** —— 很多访问在同一个短窗口里进来 ⇒ ⇒ 它们的行互相交错。
+///
+/// **The rows are the real ones**, re-timed into a burst and **given their
+/// ids again** (the counters, in the new arrival order) ⇒ ⇒ the invariant
+/// holds (the ids are ordered by arrival) ⇒ ⇒ what is left is the order of
+/// the rows themselves.
+///
+/// **The burst is the worst case** for a pure-time order: the visits of the
+/// same moment are interleaved ⇒ ⇒ a visit's rows are scattered across the
+/// whole window.
+fn burst(rows: &str) -> String {
+    let columns = EVENT
+        .iter()
+        .map(|column| match column.name {
+            "event_id" => "CAST(unhex('00000000000000000001' || lpad(hex(n.arr), 12, '0')) AS UUID) AS event_id"
+                .to_string(),
+            "visit_id" => "CAST(unhex('00000000000000000002' || lpad(hex(n.visit_no), 12, '0')) AS UUID) AS visit_id"
+                .to_string(),
+            "created_at" => "n.burst_at AS created_at".to_string(),
+            "session_start" => "n.first_at AS session_start".to_string(),
+            other => format!("n.{other}"),
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql = "(WITH base AS (SELECT *, row_number() OVER (PARTITION BY visit_id ORDER BY created_at, event_id) AS seq_in_visit FROM {rows}), timed AS (SELECT *, TIMESTAMP '2026-06-01 00:00:00' + to_seconds(seq_in_visit * 30 + (hash(visit_id) % 30)) AS burst_at FROM base), visits AS (SELECT visit_id, min(burst_at) AS first_at FROM timed GROUP BY visit_id), numbered AS (SELECT t.*, v.first_at AS first_at, row_number() OVER (ORDER BY t.burst_at, t.seq_in_visit, t.visit_id) AS arr, dense_rank() OVER (ORDER BY v.first_at, v.visit_id) AS visit_no FROM timed t JOIN visits v ON v.visit_id = t.visit_id) SELECT {columns} FROM numbered n)";
+    sql.replace("{rows}", rows).replace("{columns}", &columns)
+
+}
+
 /// **The Parquet files, one per ordering** — and the reads on them.
 fn measure(conn: &Connection, from: &str, rows: i64, root: &std::path::Path) -> anyhow::Result<()> {
     let ids = field_ids(EVENT);
@@ -178,9 +214,11 @@ fn main() -> anyhow::Result<()> {
     let mut count: i64 = 1_000_000;
     let mut source: Option<String> = None;
     let mut random = false;
+    let mut burst_mode = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--source" => source = args.next(),
+            "--burst" => burst_mode = true,
             "--ids" => {
                 let value = args.next().unwrap_or_default();
                 random = value == "random";
@@ -209,7 +247,15 @@ fn main() -> anyhow::Result<()> {
             println!("rows          {rows}");
             println!("ids           {}", if random { "random" } else { "as they are" });
             println!();
-            let from = rows_with_ids(&format!("read_parquet('{path}')"), random);
+            let rows_sql = format!("read_parquet('{path}')");
+            let from = if burst_mode {
+                burst(&rows_sql)
+            } else {
+                rows_with_ids(&rows_sql, random)
+            };
+            if burst_mode {
+                println!("burst         the rows re-timed, the ids given again");
+            }
             measure(&conn, &from, rows, &root)?;
 
         }
