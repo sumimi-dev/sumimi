@@ -68,6 +68,62 @@
         </p>
       </li>
       <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>6 min read</span></p>
+        <h2><a href="the-retrospective/">Retrospective — this pile of articles and the thread through them</a></h2>
+        <p>
+          This is a pile of separate articles, each one a key detail — essentially a design and experiment report. This page is the map: it links to every one of them and says what thread runs through them.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>9 min read</span></p>
+        <h2><a href="duckdb-compression/">DuckDB's compression knobs — 51 columns, and the engine won every one</a></h2>
+        <p>
+          DuckDB 2.0 lets you write a per-column compression method. We tried it on all 51 columns we could measure: the engine's own choice won every one of them. The lever is not the codec — it is the unit of your timestamps.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>9 min read</span></p>
+        <h2><a href="duckdb-vs-postgresql/">DuckDB against PostgreSQL — 22 times smaller than our own</a></h2>
+        <p>
+          The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times — and 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>11 min read</span></p>
+        <h2><a href="version-by-version/">Version by version — what each release moved, and what it cost</a></h2>
+        <p>
+          Every release moved one thing about the shape of the data, and every one of them was measured before it was made. v0.5 to v0.8, with the numbers: the ids, the properties, the key — including the one that lost.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>9 min read</span></p>
+        <h2><a href="after-the-migration/">After the migration — what umami's data weighs once it is in ours</a></h2>
+        <p>
+          Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami's own tables.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>13 min read</span></p>
+        <h2><a href="where-the-properties-live/">Where the properties live — four stories about one decision</a></h2>
+        <p>
+          The EAV table, the wide table, the three types of map and the has-props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the map is 97% smaller.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>10 min read</span></p>
+        <h2><a href="why-four-backends/">Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite</a></h2>
+        <p>
+          Four backends is not a menu: two lines that matter and two that exist because of where you already are. DuckDB to ClickHouse without a rewrite; 21.9× the storage for PostgreSQL; 15× slower reads for SQLite.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>10 min read</span></p>
+        <h2><a href="sumimi-lite/">SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan</a></h2>
+        <p>
+          We built the experiment anyway: SQLite for the hot days, Parquet for the history, DuckDB over both. The numbers were good and we did not ship it. The report: three numbers, the mechanism, the two reasons it was dropped, and what it was worth.
+        </p>
+      </li>
+      <li class="post-item">
         <p class="post-meta"><time datetime="2026-11-05">5 November 2026</time><span>7 min read</span></p>
         <h2><a href="leaving-umami/">Leaving Umami: one small VPS, two problems</a></h2>
         <p>

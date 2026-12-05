@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan</title>
+<meta name="description" content="SQLite writes three times faster than DuckDB and holds six times less memory. We built the experiment anyway: SQLite for the hot days, Parquet for the history, DuckDB over both. The numbers were good and we did not ship it.">
+<link rel="canonical" href="https://sumimi.dev/blog/sumimi-lite/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan">
+<meta property="og:description" content="SQLite writes three times faster than DuckDB and holds six times less memory. We built the experiment anyway: SQLite for the hot days, Parquet for the history, DuckDB over both. The numbers were good and we did not ship it.">
+<meta property="og:url" content="https://sumimi.dev/blog/sumimi-lite/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="article:published_time" content="2026-12-05">
+<meta property="article:author" content="Sumimi 数咪咪">
+<meta property="article:publisher" content="Sumimi 数咪咪">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan">
+<meta name="twitter:description" content="SQLite writes three times faster than DuckDB and holds six times less memory. We built the experiment anyway: SQLite for the hot days, Parquet for the history, DuckDB over both. The numbers were good and we did not ship it.">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan", "description": "SQLite writes three times faster than DuckDB and holds six times less memory. We built the experiment anyway: SQLite for the hot days, Parquet for the history, DuckDB over both. The numbers were good and we did not ship it.", "url": "https://sumimi.dev/blog/sumimi-lite/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/sumimi-lite/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan", "item": "https://sumimi.dev/blog/sumimi-lite/"}]}</script>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../../">Home</a></li>
+        <li><a href="../../docs/">Docs</a></li>
+        <li><a href="../" aria-current="page">Blog</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+
+    <div class="post-head">
+      <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>10 min read</span></p>
+      <h1 class="page-title">SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan</h1>
+      <p class="page-lede">
+        This is the report of an experiment. **The numbers were good. We did not ship
+it.** And the reason it was worth running is not the mode — it is the sentence
+it gave us: <strong>the storage problem can be solved by Parquet-ifying it.</strong>
+      </p>
+    </div>
+
+    <article class="post-body">
+      <h2>What the mode is</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>who</th><th>what it looks like</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>write</strong></td><td><strong>SQLite</strong></td><td>the hot days live in SQLite (a row store: fast writes, cheap transactions)</td></tr>
+            <tr><td><strong>export</strong></td><td>a batch job</td><td>the old days leave as <strong>Parquet shards</strong> (a column store: compresses hard, reads fast, standard)</td></tr>
+            <tr><td><strong>query</strong></td><td><strong>DuckDB</strong></td><td>one query reads both: SQLite's hot file (<code>sqlite_scan</code>) + the Parquet history (<code>read_parquet</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>The direction is the reverse of the obvious one.</strong>. It is <strong>not</strong> "a row engine reading a columnar file" (that road — a SQLite virtual table over Parquet — we measured and dropped). it is <strong>a columnar engine reading a row store's file</strong>
+      </p>
+      <p>
+        And the reason it could work at all: <strong>DuckDB's SQLite extension is already in our binary.</strong> <code>sqlite_scanner</code> is one of DuckDB 2.0's core extensions. <strong>nothing to install, nothing to ship, and the join is one DuckDB query</strong>
+      </p>
+      <h2>Three things we measured</h2>
+      <h3>① SQLite is the fastest writer of the four</h3>
+      <p>
+        The same data, the same machine (the aligned tier):
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>engine</th><th>the bulk load</th><th>100 small batches</th><th>together</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>SQLite</strong></td><td><strong>4,634 ms</strong></td><td><strong>24,747 ms</strong></td><td><strong>29,381 ms</strong></td></tr>
+            <tr><td>PostgreSQL</td><td>10,966 ms</td><td>57,480 ms</td><td>68,446 ms</td></tr>
+            <tr><td>DuckDB</td><td>19,352 ms</td><td>78,837 ms</td><td>98,189 ms</td></tr>
+            <tr><td>ClickHouse</td><td>30,858 ms</td><td>914,723 ms</td><td>945,581 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>SQLite writes 3.2–4.2× faster than DuckDB</strong> (4.2× on the bulk load, 3.2× on the small batches). and it holds <strong>six times less memory</strong> under load (33 MB against DuckDB's 214 MB, three years of history at 20,000/s). <strong>"push the write down as far as it goes" — SQLite already had that half</strong>
+      </p>
+      <h3>② The history half is the cheapest we have</h3>
+      <p>
+        The same 2,767,665 rows, as Parquet, read by DuckDB:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>on the disk</th><th>the read</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>DuckDB · <code>read_parquet</code></strong></td><td><strong>52.9 MB</strong></td><td><strong>0.03 s</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>Columnar for the history, vectorized for the reads</strong> — that half was never in doubt
+      </p>
+      <h3>③ The mechanism: <strong>the export <em>is</em> the checkpoint</strong></h3>
+      <p>
+        This is the part worth reading twice.
+      </p>
+      <p>
+        <strong>Today</strong>: DuckDB is both the hot store and the query engine, so every batch pays part of a checkpoint (the WAL reaches 16 MB, checkpoint, compress the row groups), so <strong>14–30 µs a row.</strong>
+      </p>
+      <p>
+        <strong>In the mode</strong>: SQLite is the hot store — the write is a WAL append, <strong>no row groups are compressed</strong>, so <strong>5.7 µs a row</strong> — and <strong>exporting to Parquet <em>is</em> the checkpoint</strong> (the rows are compressed into columnar, append-only shards). <strong>and it is a batch job, not on the write path</strong>. <strong>so the write path never pays the checkpoint's cost at all.</strong>
+      </p>
+      <p>
+        <strong>The two accounts line up</strong>: the write path <strong>30 µs/row → 5.7 µs/row</strong>; the checkpoint moves into a batch job at <strong>3.8 µs/row</strong> (measured: sealing 2,767,665 rows into the cold tier took 10.4 s). <strong>both roads together are cheaper than today's 30 µs/row</strong>
+      </p>
+      <p>
+        And there is a second consequence, which is the deeper one: <strong>the shards are Parquet</strong> — real storage, 52.9 MB for 2.77M rows. <strong>so the hot copy is temporary</strong>. <strong>which is what "Parquet as the core storage" means: the space the hot data takes is temporary, so the write can compress less</strong>
+      </p>
+      <p>
+        And the reads have <strong>one</strong> path: DuckDB reads both sides in one query. <strong>the reports run on one engine from end to end</strong>
+      </p>
+      <h3>And the knobs on DuckDB's side</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>µs/row</th><th>what else</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>DuckDB today</strong></td><td>19.6</td><td>every batch pays part of a checkpoint</td></tr>
+            <tr><td><strong>DuckDB with the WAL's knobs turned</strong></td><td><strong>14.4</strong></td><td><strong>27% faster, and 8% smaller on the disk</strong></td></tr>
+            <tr><td><strong>DuckDB with compression off</strong></td><td>19.4</td><td><strong>the write time does not change at all — and the file is 7.6× bigger</strong></td></tr>
+            <tr><td><strong>SQLite</strong></td><td>5.3</td><td>the write is just a WAL append</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>Compression is not that account</strong>. <strong>and the knobs only buy 27%</strong>. <strong>SQLite is still 2.7× faster</strong>. <strong>to get faster you have to move the checkpoint off the write path</strong> — which is exactly what the export is
+      </p>
+      <h2>Why we gave it up</h2>
+      <p>
+        <strong>The owner's own words (2026-12-02)</strong>:
+      </p>
+      <p>
+        &gt; <em>「<strong>写 duckdb 的优势是，可以实时联查，而且热数据对磁盘写入量小。</strong>」</em> &gt; &gt; <em>「<strong>写 sqlite 也可以付出不少代价做实时联查；应该写文件是一个量级。</strong>」</em> &gt; &gt; <em>「<strong>写内存是快，但是不可能 hold 太多，hold 少了放 parquet， parquet 碎片化。</strong>」</em>
+      </p>
+      <p>
+        <strong>DuckDB today is a good balance — not necessarily the best one</strong>, and there may be a better scenario for something else. <strong>writing to SQLite is the only option that competes</strong>, but the engineering, and the constant exporting to Parquet that it needs, are not small — and in a multi-tenant deployment it may not be the right shape. <strong>and the timings are built on "a lot of data arriving in a short time"</strong>, which the real data flow may not look like. <strong>so the hybrid mode is not what we ship</strong>
+      </p>
+      <p>
+        <strong>And the six questions that had to be answered before starting it</strong>:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>question</th><th>why it matters</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>①</td><td><strong>how long does the hot copy stay?</strong></td><td>the smaller it is, the faster DuckDB scans it — but the more often the export runs</td></tr>
+            <tr><td>②</td><td><strong>how does the export job run?</strong> (how often · which days · is it the same sealing we already have)</td><td>the export <em>is</em> "turn the old days into Parquet" — the same job as the cold tier's, only the output differs</td></tr>
+            <tr><td>③</td><td><strong>how do the two sides join?</strong> (the boundary in time)</td><td>the reports must not have a seam between the newest in SQLite and the oldest in Parquet</td></tr>
+            <tr><td>④</td><td><strong>how much does <code>sqlite_scan</code> push down?</strong></td><td>it decides the cost of the join: a full scan of the hot file, or only the columns we need</td></tr>
+            <tr><td>⑤</td><td><strong>does the write side need another engine?</strong></td><td>SQLite writes fast but it is a single writer — fine for one collector, not for many</td></tr>
+            <tr><td>⑥</td><td><strong>what is this to what we have now?</strong></td><td>it replaces "one DuckDB hot file + the cold tier's Parquet" with "SQLite hot + Parquet history", so <strong>DuckDB steps down from being the storage to being the query engine</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>And the two problems that decided it</strong> (the owner, 2026-12-05):
+      </p>
+      <ol>
+        <li><strong>The checkpoint choice matters a lot.</strong>. Every knob on DuckDB's side</li>
+      </ol>
+      <p>
+        buys 27% at most. and the export frequency, the hot copy's size and the sealing's cost all have to line up. <strong>it is a design with several dials, and each one is a decision</strong>
+      </p>
+      <ol>
+        <li>**SQLite's shortcomings are too obvious for hot data and for custom</li>
+      </ol>
+      <p>
+        queries.<strong>. Its reads are </strong>15× slower<strong> (a summary: 1,714 ms against DuckDB's 114 ms). </strong>and that is not fixable with a knob<strong>: indexes cover the </strong>regular<strong> queries, but </strong>a custom query is very hard to accelerate with indexes<strong>. </strong>and reports <em>are</em> custom queries<strong> (any combination of filters and groupings). </strong>which is the bill for the assumption that we cannot know what people will ask**
+      </p>
+      <h2>What it was worth, then</h2>
+      <p>
+        <strong>The mode did not ship. The idea did.</strong>
+      </p>
+      <p>
+        The experiment is where the sentence came from: <strong>the storage problem can be solved by Parquet-ifying it</strong>. <strong>the hot copy is temporary, the history is Parquet, and the queries run in the columnar engine</strong>. <strong>that is the cold tier</strong>. <strong>the hybrid was the road to it</strong>
+      </p>
+      <p>
+        And the SQLite line stayed in the product for the thing it was actually good at: <strong>our management metadata</strong>. plus the observation that it is the <strong>fastest writer we have</strong> — which is a fact worth knowing, whatever we build on it
+      </p>
+      <h2>Caveats</h2>
+      <p>
+        The write numbers are one round on one machine (the aligned tier); the memory numbers are another (three years of history, 20,000/s); the export cost is a third (sealing 2,767,665 rows in 10.4 s). <strong>Each comparison is inside its own round.</strong>
+      </p>
+      <p>
+        The measuring tools are private; every number here was measured on the machine above, and the method is written down in the post itself.
+      </p>
+</article>
+
+    <p class="footnote">
+      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
+      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
+      Apache-2.0 licence. Third-party names are referenced nominatively.
+    </p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 licensed. Self-hosted, cookieless, no telemetry.</p>
+    <ul>
+      <li><a href="../../">Home</a></li>
+      <li><a href="../../docs/">Docs</a></li>
+      <li><a href="../">Blog</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

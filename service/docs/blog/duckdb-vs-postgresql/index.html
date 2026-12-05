@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own</title>
+<meta name="description" content="The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times. And 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.">
+<link rel="canonical" href="https://sumimi.dev/blog/duckdb-vs-postgresql/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own">
+<meta property="og:description" content="The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times. And 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.">
+<meta property="og:url" content="https://sumimi.dev/blog/duckdb-vs-postgresql/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="article:published_time" content="2026-12-05">
+<meta property="article:author" content="Sumimi 数咪咪">
+<meta property="article:publisher" content="Sumimi 数咪咪">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own">
+<meta name="twitter:description" content="The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times. And 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own", "description": "The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times. And 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.", "url": "https://sumimi.dev/blog/duckdb-vs-postgresql/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-vs-postgresql/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own", "item": "https://sumimi.dev/blog/duckdb-vs-postgresql/"}]}</script>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../../">Home</a></li>
+        <li><a href="../../docs/">Docs</a></li>
+        <li><a href="../" aria-current="page">Blog</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+
+    <div class="post-head">
+      <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>9 min read</span></p>
+      <h1 class="page-title">DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own</h1>
+      <p class="page-lede">
+        **Our v0.8.0 stores the same traffic in 50.8 MB. Umami — the product whose
+feature list we follow — needs 3,406 MB for it: 67 times more.** And against
+<strong>our own PostgreSQL backend</strong> the gap is <strong>22 times</strong>.
+      </p>
+    </div>
+
+    <article class="post-body">
+      <p>
+        This is the story of what the storage engine buys, measured on the same rows, on the same machine, in one round.
+      </p>
+      <h2>The setup</h2>
+      <p>
+        One dataset: <strong>three sites, 45 days, 1,000,000 visits, 2,767,665 event rows, 56 columns</strong>. Four engines, the same rows, the same machine, one round:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>on the disk</th><th>per view</th><th>bulk write</th><th>100 small batches</th><th>summary</th><th>top pages</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>our DuckDB + Parquet cold tier</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
+            <tr><td>our ClickHouse</td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td>20 ms</td><td>19 ms</td></tr>
+            <tr><td>our DuckDB (hot tier only)</td><td>121.4 MB</td><td>50 B</td><td>20.6 s</td><td>98.2 s</td><td>87 ms</td><td>10 ms</td></tr>
+            <tr><td>plausible CE (ClickHouse)</td><td>92.3 MB</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td>17 ms</td><td>17 ms</td></tr>
+            <tr><td>our SQLite</td><td>1,072.0 MB</td><td>439 B</td><td>4.9 s</td><td>23.7 s</td><td>1,714 ms</td><td>470 ms</td></tr>
+            <tr><td><strong>our PostgreSQL</strong></td><td><strong>1,110.6 MB</strong></td><td><strong>455 B</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
+            <tr><td><strong>umami v3 (PostgreSQL)</strong></td><td><strong>3,406.0 MB</strong></td><td><strong>1,396 B</strong></td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        All four engines answer the same questions with the same numbers: <strong>846,147 page views, 284,908 visitors, 347,013 visits.</strong> That is the part that makes the sizes comparable — same rows, same answers, so only the storage differs.
+      </p>
+      <h2>The two numbers that matter</h2>
+      <p>
+        <strong>Against umami: 67 times smaller.</strong> 3,406.0 MB against 50.8 MB.
+      </p>
+      <p>
+        <strong>Against our own PostgreSQL backend: 22 times smaller.</strong> 1,110.6 MB against 50.8 MB — and our PostgreSQL backend is <em>our</em> code, on <em>our</em> schema, with the same reports.
+      </p>
+      <p>
+        <strong>The 22× is the more interesting one.</strong> umami is somebody else's product; we are not going to out-engineer them. But our own PostgreSQL backend — the same rows, the same schema, the same report code — is <strong>22× bigger</strong> than our DuckDB. That gap is not about the market. <strong>It is about the engine, and it is ours to close.</strong>
+      </p>
+      <h2>Why PostgreSQL is 455 bytes a row</h2>
+      <p>
+        Because PostgreSQL is a <strong>row store that we are using as a column store</strong> — and it stores rows the way rows are stored, one heap page at a time.
+      </p>
+      <p>
+        Three things follow, and all three show up in the numbers:
+      </p>
+      <ol>
+        <li><strong>Every row carries its own overhead.</strong> A tuple has a header, a null bitmap</li>
+      </ol>
+      <p>
+        and an alignment; there is no per-column dictionary and no per-column compression. The same value repeated in a column is stored again and again.
+      </p>
+      <ol>
+        <li><strong>The wide columns are stored as they are.</strong> Our event row has a page</li>
+      </ol>
+      <p>
+        title, a referrer path, a user agent, three map columns for the properties. In a row store those are inline, and the page fills with them.
+      </p>
+      <ol>
+        <li><strong>Nothing groups the rows.</strong> There is no column segment that can hold</li>
+      </ol>
+      <p>
+        "the same string, forty thousand times" — there is a heap page that holds "one row, in order".
+      </p>
+      <p>
+        The number that shows it best is the same one the release notes quote for our own id columns: <strong>a UUID is 16 bytes and does not compress; a counter is 1 byte and does.</strong> In DuckDB the counter was 0.39 bytes a row. In PostgreSQL the id is 16 bytes of UUID in a heap tuple — a thousand times the bytes for the same information.
+      </p>
+      <h2>What each side is good at</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>bulk write</th><th>small batches</th><th>summary</th><th>top pages</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>our PostgreSQL</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
+            <tr><td><strong>our SQLite</strong></td><td><strong>4.9 s</strong></td><td><strong>23.7 s</strong></td><td>1,714 ms</td><td>470 ms</td></tr>
+            <tr><td><strong>our DuckDB + cold tier</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
+            <tr><td><strong>umami v3</strong></td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>PostgreSQL writes faster than DuckDB</strong> (11.0 s against 20.6 s for the bulk load — the 35.1 s is that plus sealing the cold tier). because it is a server with a write-ahead log and DuckDB is an embedded engine that rewrites its file. <strong>and it reads 16× slower</strong> (1,860 ms against 114 ms for the summary). because those numbers are scans over a row store.
+      </p>
+      <p>
+        <strong>That is the trade in one line: a row store writes your rows and reads them one at a time; a column store reads them in columns and writes them in batches.</strong>. For an analytics product — where the write is small and rare, and the read is wide and often — <strong>the second one wins</strong>
+      </p>
+      <h2>Where umami's extra 3× goes</h2>
+      <p>
+        Our PostgreSQL backend is 1,110.6 MB; umami's is 3,406.0 MB. Three times the same rows, in the same kind of database. The difference is in the shape:
+      </p>
+      <ul>
+        <li>umami keeps the properties in <strong>their own table</strong> (one row per property, with the key and the value in columns) — v0.6 of ours did that too, and v0.7 moved them into the event row as three map columns;</li>
+        <li>umami keeps the sessions in <strong>their own table</strong>, with the session's own fields, and the events point at it;</li>
+        <li>ours keeps <strong>one row per event</strong> and derives the sessions from it.</li>
+      </ul>
+      <p>
+        . The properties are the big one: in v0.6 our own property table measured <strong>13.9 MB against 375 KB</strong> for the same properties in three map columns (−97.3%). <strong>Umami's shape is the expensive one, and we already know the way out of it</strong>
+      </p>
+      <h2>What we take away</h2>
+      <ol>
+        <li><strong>The engine is worth more than the tuning.</strong> The same product, the same</li>
+      </ol>
+      <p>
+        rows, the same reports: 22× on the disk between our own PostgreSQL backend and our own DuckDB one.
+      </p>
+      <ol>
+        <li><strong>A row store used as a column store pays for it twice</strong> — once in the</li>
+      </ol>
+      <p>
+        per-row overhead, once in the scans.
+      </p>
+      <ol>
+        <li><strong>The shape of the data matters more than the shape of the engine.</strong> Umami</li>
+      </ol>
+      <p>
+        is 3× bigger than our PostgreSQL backend <em>in PostgreSQL</em>, and the reason is the property table — which we have already learned to do differently.
+      </p>
+      <ol>
+        <li><strong>PostgreSQL's write advantage is real</strong> (11.0 s against 35.1 s) **and it is</li>
+      </ol>
+      <p>
+        the wrong advantage for this product**: 16× slower reads is what a dashboard feels.
+      </p>
+      <h2>Caveats</h2>
+      <p>
+        Our numbers, one round, one machine (macOS/arm64): 1,000,000 visits, 2,767,665 rows, 56 columns. The DuckDB figure includes the Parquet cold tier; without it the hot tier alone is 121.4 MB (50 B per view) — still 9× smaller than our PostgreSQL backend. The measuring tools are private; every number here was measured on the machine above.
+      </p>
+</article>
+
+    <p class="footnote">
+      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
+      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
+      Apache-2.0 licence. Third-party names are referenced nominatively.
+    </p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 licensed. Self-hosted, cookieless, no telemetry.</p>
+    <ul>
+      <li><a href="../../">Home</a></li>
+      <li><a href="../../docs/">Docs</a></li>
+      <li><a href="../">Blog</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>
