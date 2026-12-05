@@ -25,6 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB 对 PostgreSQL —— 比 umami 小 67 倍，比我们自己的 PG 小 22 倍", "description": "**v0.8.0 把同一份流量装进 50.8 M** ⇒ ⇒ **umami（那个我们功能面跟着走的同类）要 3,406 M** ⇒ ⇒ ⇒ **67 倍** ✓ ⇒ ⇒ **对我们自己的 PostgreSQL 后端，是 22 倍** ✓", "url": "https://sumimi.dev/blog/duckdb-vs-postgresql/zh/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-vs-postgresql/zh/"}, "datePublished": "2026-11-26", "dateModified": "2026-11-26", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB 对 PostgreSQL —— 比 umami 小 67 倍，比我们自己的 PG 小 22 倍", "item": "https://sumimi.dev/blog/duckdb-vs-postgresql/zh/"}]}</script>
+
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-vs-postgresql/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/blog/duckdb-vs-postgresql/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-vs-postgresql/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -66,11 +67,11 @@
 
     <article class="post-body">
       <p>
-        这一篇是「存储引擎值多少」的故事 —— <strong>同一批行 · 同一台机器 · 一轮</strong>
+        这一篇是「存储引擎值多少」的故事 —— <strong>同一批行 · 同一台机器 · 一轮</strong> ✓
       </p>
       <h2>一 · 场面</h2>
       <p>
-        <strong>三个站 · 45 天 · 一百万次访问 · 2,767,665 行 · 56 列</strong>. 四个引擎，同一批行、 同一台机器、一轮：
+        <strong>三个站 · 45 天 · 一百万次访问 · 2,767,665 行 · 56 列</strong> ⇒ ⇒ ⇒ 四个引擎，同一批行、 同一台机器、一轮：
       </p>
       <div class="table-wrap">
         <table>
@@ -89,45 +90,45 @@
         </table>
       </div>
       <p>
-        , so 四个引擎<strong>答出来的数一样</strong>（846,147 次浏览 · 284,908 位访客 · 347,013 次访问）. <strong>那才是这些体积可比的前提</strong> —— 同样的行 · 同样的答案，差的只有存储
+        ⇒ ⇒ 四个引擎<strong>答出来的数一样</strong>（846,147 次浏览 · 284,908 位访客 · 347,013 次访问）✓ ⇒ ⇒ ⇒ <strong>那才是这些体积可比的前提</strong> —— 同样的行 · 同样的答案，差的只有存储 ✓
       </p>
       <h2>二 · 那两个数</h2>
       <p>
-        <strong>对 umami：67 倍</strong>（3,406.0 M 对 50.8 M）
+        <strong>对 umami：67 倍</strong>（3,406.0 M 对 50.8 M）✓
       </p>
       <p>
-        <strong>对我们自己的 PostgreSQL 后端：22 倍</strong>（1,110.6 M 对 50.8 M）. 而那个 PostgreSQL 后端是<strong>我们的代码 · 我们的表 · 同一套报表</strong>
+        <strong>对我们自己的 PostgreSQL 后端：22 倍</strong>（1,110.6 M 对 50.8 M）⇒ ⇒ ⇒ 而那个 PostgreSQL 后端是<strong>我们的代码 · 我们的表 · 同一套报表</strong> ✓
       </p>
       <p>
-        <strong>22 倍那个更有意思</strong>. umami 是别人的产品，我们超不过他们不奇怪. <strong>但我们自己的 PostgreSQL 后端比自己的 DuckDB 后端大 22 倍</strong>. <strong>那个差不是市场的差，是引擎的差，而且是我们自己该补的</strong>
+        ⇒ ⇒ <strong>22 倍那个更有意思</strong> ⇒ ⇒ ⇒ umami 是别人的产品，我们超不过他们不奇怪 ⇒ ⇒ ⇒ <strong>但我们自己的 PostgreSQL 后端比自己的 DuckDB 后端大 22 倍</strong> ⇒ ⇒ ⇒ <strong>那个差不是市场的差，是引擎的差，而且是我们自己该补的</strong> ✓
       </p>
       <h2>三 · 为什么 PostgreSQL 是 455 字节一行</h2>
       <p>
-        因为<strong>PostgreSQL 是行存，而我们把它当列存用</strong>. 而它按行的方式存行 —— 一页堆一页
+        因为<strong>PostgreSQL 是行存，而我们把它当列存用</strong> ⇒ ⇒ ⇒ 而它按行的方式存行 —— 一页堆一页 ✓
       </p>
       <p>
-        三件事跟着来，三件都在数上看得见
+        三件事跟着来，三件都在数上看得见 ✓
       </p>
       <ol>
         <li><strong>每一行都带自己的开销</strong> ⇒ ⇒ ⇒ 一个 tuple 有头部、有空值位图、有对齐 ⇒ ⇒ ⇒</li>
       </ol>
       <p>
-        没有按列的字典，也没有按列的压缩. 同一列里重复的值，就再存一遍
+        没有按列的字典，也没有按列的压缩 ⇒ ⇒ ⇒ 同一列里重复的值，就再存一遍 ✓
       </p>
       <ol>
         <li><strong>宽列就按原样存</strong> ⇒ ⇒ ⇒ 我们那一行有页面标题 · referrer 路径 · agent ·</li>
       </ol>
       <p>
-        三个属性 map. 在行存里它们是内联的，页面就被它们填满了
+        三个属性 map ⇒ ⇒ ⇒ 在行存里它们是内联的，页面就被它们填满了 ✓
       </p>
       <ol>
         <li><strong>行不被聚起来</strong> ⇒ ⇒ ⇒ 没有「同一个字符串，四万次」那样的列段 ⇒ ⇒ ⇒</li>
       </ol>
       <p>
-        只有「一行，按顺序」那样的堆页
+        只有「一行，按顺序」那样的堆页 ✓
       </p>
       <p>
-        最能说明问题的那个数，是我们自己的发布说明里那个：<strong>UUID 是 16 字节且压不动， 计数器是 1 字节且压得动</strong>. 在 DuckDB 里那个计数器是 <strong>0.39 B/行</strong>. <strong>在 PostgreSQL 里那个 id 是堆 tuple 里的 16 字节 UUID</strong> —— <strong>同样的信息，一千倍的字节</strong>
+        最能说明问题的那个数，是我们自己的发布说明里那个：<strong>UUID 是 16 字节且压不动， 计数器是 1 字节且压得动</strong> ⇒ ⇒ ⇒ 在 DuckDB 里那个计数器是 <strong>0.39 B/行</strong> ⇒ ⇒ ⇒ <strong>在 PostgreSQL 里那个 id 是堆 tuple 里的 16 字节 UUID</strong> —— <strong>同样的信息，一千倍的字节</strong> ✓
       </p>
       <h2>四 · 各自强在哪</h2>
       <div class="table-wrap">
@@ -144,14 +145,14 @@
         </table>
       </div>
       <p>
-        <strong>PostgreSQL 写得比 DuckDB 快</strong>（11.0 s 对 20.6 s —— 那 35.1 s 是它加上封口 冷层的时间）. 因为它是一个带 WAL 的服务器，而 DuckDB 是一个会把文件重写的 嵌入式引擎. <strong>而它读得慢 16 倍</strong>（summary 1,860 ms 对 114 ms）. 因为那些数是行存上的扫描
+        ⇒ ⇒ <strong>PostgreSQL 写得比 DuckDB 快</strong>（11.0 s 对 20.6 s —— 那 35.1 s 是它加上封口 冷层的时间）⇒ ⇒ ⇒ 因为它是一个带 WAL 的服务器，而 DuckDB 是一个会把文件重写的 嵌入式引擎 ⇒ ⇒ ⇒ <strong>而它读得慢 16 倍</strong>（summary 1,860 ms 对 114 ms）⇒ ⇒ ⇒ 因为那些数是行存上的扫描 ✓
       </p>
       <p>
-        <strong>一句话说完那笔取舍：行存把你的行写下去，然后一行一行地读；列存按列读， 成批地写</strong>. 对一个分析产品（<strong>写少而小 · 读宽而频繁</strong>）. <strong>第二个赢</strong>
+        ⇒ ⇒ <strong>一句话说完那笔取舍：行存把你的行写下去，然后一行一行地读；列存按列读， 成批地写</strong> ⇒ ⇒ ⇒ 对一个分析产品（<strong>写少而小 · 读宽而频繁</strong>）⇒ ⇒ ⇒ <strong>第二个赢</strong> ✓
       </p>
       <h2>五 · umami 那多出来的 3 倍在哪儿</h2>
       <p>
-        我们的 PostgreSQL 后端 1,110.6 M，umami 的是 3,406.0 M. 同一批行、同一种数据库， <strong>三倍</strong>. 差在形状上
+        我们的 PostgreSQL 后端 1,110.6 M，umami 的是 3,406.0 M ⇒ ⇒ ⇒ 同一批行、同一种数据库， <strong>三倍</strong> ⇒ ⇒ ⇒ 差在形状上 ✓
       </p>
       <ul>
         <li>umami 把属性放在<strong>它们自己的一张表</strong>里（一行一个属性，键与值各占列）⇒ ⇒ ⇒ 我们的 v0.6 也是那样，<strong>v0.7 把它们搬回事件行，做成三个 map 列</strong> ✓</li>
@@ -163,24 +164,24 @@
         <li><strong>引擎比调优值钱</strong> ⇒ ⇒ ⇒ 同一个产品 · 同一批行 · 同一套报表 ⇒ ⇒ ⇒</li>
       </ol>
       <p>
-        我们自己的两个后端之间，盘上差 <strong>22 倍</strong>
+        我们自己的两个后端之间，盘上差 <strong>22 倍</strong> ✓
       </p>
       <ol>
         <li><strong>把行存当列存用，两头都付钱</strong> ⇒ ⇒ ⇒ 一次是每行的开销，一次是扫描 ✓</li>
         <li><strong>数据的形状比引擎的形状更值钱</strong> ⇒ ⇒ ⇒ umami 在 PostgreSQL 里比我们的后端大 3 倍，</li>
       </ol>
       <p>
-        原因是那张属性表. <strong>而那件事我们已经学过怎么做得不一样</strong>
+        原因是那张属性表 ⇒ ⇒ ⇒ <strong>而那件事我们已经学过怎么做得不一样</strong> ✓
       </p>
       <ol>
         <li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 20.6 s）<strong>而那是错的优势</strong> ⇒ ⇒ ⇒</li>
       </ol>
       <p>
-        对一个仪表盘来说，<strong>慢 16 倍的读才是手感</strong>
+        对一个仪表盘来说，<strong>慢 16 倍的读才是手感</strong> ✓
       </p>
       <h2>七 · 这些数的边界</h2>
       <p>
-        我们的数 · 一轮 · 一台机器（macOS / arm64）：100 万次访问 · 2,767,665 行 · 56 列. DuckDB 那一格<strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 M（50 B/浏览）， <strong>仍然比我们的 PostgreSQL 后端小 9 倍</strong>. 记分牌在 #247，工具在私有仓
+        我们的数 · 一轮 · 一台机器（macOS / arm64）：100 万次访问 · 2,767,665 行 · 56 列 ✓ ⇒ ⇒ ⇒ DuckDB 那一格<strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 M（50 B/浏览）， <strong>仍然比我们的 PostgreSQL 后端小 9 倍</strong> ✓ ⇒ ⇒ ⇒ 记分牌在 #247，工具在私有仓 ✓
       </p>
 </article>
 

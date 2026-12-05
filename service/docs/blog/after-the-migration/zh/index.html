@@ -25,6 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "迁移之后 —— umami 的数据搬进来之后，盘上到底多大", "description": "我们的功能面跟着 umami ⇒ ⇒ ⇒ 于是大家问的那句就是这个：**「我能不能把 umami 的库直接搬过来？ 搬过来之后占多少盘？」** ⇒ ⇒ ⇒ 这一篇是那个答案的实测 —— **真的 umami，不是造出来的样本** ✓", "url": "https://sumimi.dev/blog/after-the-migration/zh/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/after-the-migration/zh/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "迁移之后 —— umami 的数据搬进来之后，盘上到底多大", "item": "https://sumimi.dev/blog/after-the-migration/zh/"}]}</script>
+
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/after-the-migration/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/blog/after-the-migration/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/after-the-migration/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -85,7 +86,7 @@
       </div>
       <h2>二 · 三个杠杆，按这个顺序</h2>
       <p>
-        下面全是<strong>同一批 7,344,377 行</strong>，导成 Parquet（zstd）
+        下面全是<strong>同一批 7,344,377 行</strong>，导成 Parquet（zstd）✓
       </p>
       <div class="table-wrap">
         <table>
@@ -102,14 +103,14 @@
       </div>
       <h3>杠杆一 · 形状让它变大</h3>
       <p>
-        <strong>A → B 是 +22.2 B/行（+165 M，+43%）</strong>. <strong>那不是错，那是我们形状的价钱</strong>
+        <strong>A → B 是 +22.2 B/行（+165 M，+43%）</strong> ⇒ ⇒ ⇒ <strong>那不是错，那是我们形状的价钱</strong> ✓
       </p>
       <ul>
         <li>umami 把访客的维度<strong>只存一次</strong>（session 表 2.2 M 行）⇒ ⇒ ⇒ <strong>我们把它带在每一个事件行上</strong> （7.3 M 行）✓</li>
         <li>外加多一列（<code>session_start</code>）✓</li>
       </ul>
       <p>
-        <strong>我们的形状更大是故意的</strong> —— 报表<strong>永远不用去够第二张表</strong>. <strong>那笔价钱要赚两倍回来，而它赚回来了</strong>
+        ⇒ ⇒ <strong>我们的形状更大是故意的</strong> —— 报表<strong>永远不用去够第二张表</strong> ⇒ ⇒ ⇒ <strong>那笔价钱要赚两倍回来，而它赚回来了</strong> ✓
       </p>
       <h3>杠杆二 · id 是省的那一笔</h3>
       <div class="table-wrap">
@@ -126,21 +127,21 @@
         </table>
       </div>
       <p>
-        <strong>我们的 id 不是随机 uuid</strong>. <code>event_id</code> 与 <code>visit_id</code> 是「<strong>实例的随机半 + 只增的稠密计数器</strong>」的 v8 uuid. <strong>随机半每行都一样</strong>（字典吃得下）. <strong>计数器是稠密的</strong>（引擎的差分码吃得下）. umami 那三个是随机 uuid. <strong>随机 uuid 压不动</strong>
+        ⇒ ⇒ <strong>我们的 id 不是随机 uuid</strong> ⇒ ⇒ ⇒ <code>event_id</code> 与 <code>visit_id</code> 是「<strong>实例的随机半 + 只增的稠密计数器</strong>」的 v8 uuid ⇒ ⇒ ⇒ <strong>随机半每行都一样</strong>（字典吃得下）⇒ ⇒ ⇒ <strong>计数器是稠密的</strong>（引擎的差分码吃得下）⇒ ⇒ ⇒ umami 那三个是随机 uuid ⇒ ⇒ ⇒ <strong>随机 uuid 压不动</strong> ✓
       </p>
       <h3>杠杆三 · 行序是白得的</h3>
       <p>
-        同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−8.5 B/行（−130 M，−24%）</strong>
+        同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−8.5 B/行（−130 M，−24%）</strong> ✓
       </p>
       <p>
-        <strong>一列就解释了大半</strong>：<code>page_title</code> 那一列自己就差 8.5 B/行. <strong>同样的标题挨在一起，才是 ZSTD 压得动的东西</strong>. <strong>而那个套用在我们的冷层分片上一样成立</strong>
+        ⇒ ⇒ <strong>一列就解释了大半</strong>：<code>page_title</code> 那一列自己就差 8.5 B/行 ⇒ ⇒ ⇒ <strong>同样的标题挨在一起，才是 ZSTD 压得动的东西</strong> ⇒ ⇒ ⇒ ⇒ <strong>而那个套用在我们的冷层分片上一样成立</strong> ✓
       </p>
       <h3>净结果</h3>
       <p>
-        <strong>225.6 M 对 umami 的 397.6 M —— 小 43%</strong>，而我们那一份是 <strong>51 列</strong>（umami 26 列）
+        <strong>225.6 M 对 umami 的 397.6 M —— 小 43%</strong>，而我们那一份是 <strong>51 列</strong>（umami 26 列）✓
       </p>
       <p>
-        <strong>我们出发时要的那个答案</strong>：<strong>id rewrite 能低成本做，而且它比整形省下的多得多</strong> —— <strong>整形多花 165 M，rewrite 少花 217 M，再加上行序那 130 M</strong>
+        ⇒ ⇒ <strong>我们出发时要的那个答案</strong>：<strong>id rewrite 能低成本做，而且它比整形省下的多得多</strong> —— <strong>整形多花 165 M，rewrite 少花 217 M，再加上行序那 130 M</strong> ✓
       </p>
       <h2>三 · 那件事有多高效</h2>
       <p>
@@ -148,11 +149,11 @@
       </p>
       <pre><code>7,344,377 行 · 8.4 秒</code></pre>
       <p>
-        <strong>那个「贵」的变换其实是便宜的那个</strong>. <strong>贵的是形状</strong> —— 而那个我们买得心甘情愿， 因为报表永远不用去够第二张表
+        ⇒ ⇒ <strong>那个「贵」的变换其实是便宜的那个</strong> ⇒ ⇒ ⇒ <strong>贵的是形状</strong> —— 而那个我们买得心甘情愿， 因为报表永远不用去够第二张表 ✓
       </p>
       <h2>四 · 整条链（端到端）</h2>
       <p>
-        然后是导入本身：那些行落在<strong>冷层</strong>，落成<strong>标准的 Iceberg 表</strong> —— 不是私有格式， 带着 Iceberg 要的字段 id
+        然后是导入本身：那些行落在<strong>冷层</strong>，落成<strong>标准的 Iceberg 表</strong> —— 不是私有格式， 带着 Iceberg 要的字段 id ✓
       </p>
       <div class="table-wrap">
         <table>
@@ -167,16 +168,16 @@
         </table>
       </div>
       <p>
-        <strong>那 37.5% 是引擎的写器，不是我们的设计</strong> —— DuckDB 的 Iceberg 写器只给 Snappy， 而我们自己的写器写 zstd. <strong>等引擎的写器能被人吩咐了再修</strong>
+        ⇒ ⇒ <strong>那 37.5% 是引擎的写器，不是我们的设计</strong> —— DuckDB 的 Iceberg 写器只给 Snappy， 而我们自己的写器写 zstd ⇒ ⇒ ⇒ <strong>等引擎的写器能被人吩咐了再修</strong> ✓
       </p>
       <p>
-        <strong>数字逐项相同</strong>：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒 —— <strong>与 umami 相同</strong>
+        <strong>数字逐项相同</strong>：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒 —— <strong>与 umami 相同</strong> ✓
       </p>
       <p>
-        <strong>四种读法都读得动</strong>：我们自己的报表（命令行也读得到： <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code>  — 2,878,342）· DuckDB · pyiceberg · 任何说 Iceberg 的东西
+        ⇒ ⇒ <strong>四种读法都读得动</strong>：我们自己的报表（命令行也读得到： <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> ⇒ 2,878,342）· DuckDB · pyiceberg · 任何说 Iceberg 的东西 ✓
       </p>
       <p>
-        , so 而<strong>产品路径里没有「把 Parquet 转成 DuckDB 文件」这一步</strong>. <strong>导入的行落在老行本来去的地方（冷层），热库那个文件里没有它们</strong>
+        ⇒ ⇒ 而<strong>产品路径里没有「把 Parquet 转成 DuckDB 文件」这一步</strong> ⇒ ⇒ ⇒ <strong>导入的行落在老行本来去的地方（冷层），热库那个文件里没有它们</strong> ✓
       </p>
       <h2>五 · rewrite 的代价，说清楚</h2>
       <ul>
@@ -189,20 +190,20 @@
         <li><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 · id · 行序 ⇒ ⇒ ⇒ 我们的数：</li>
       </ol>
       <p>
-        <strong>+165 M · −217 M · −130 M</strong>
+        <strong>+165 M · −217 M · −130 M</strong> ✓
       </p>
       <ol>
         <li><strong>形状是贵的那个，而它是故意买贵的</strong> —— 报表永远不用去够第二张表 ✓</li>
         <li><strong>rewrite 便宜</strong>（7.3 M 行 8.4 秒）⇒ ⇒ ⇒ 所以要问的从来不是「rewrite 划不划算」，</li>
       </ol>
       <p>
-        而是「形状本来该不该是那样」
+        而是「形状本来该不该是那样」✓
       </p>
       <ol>
         <li><strong>行序是白得的</strong> ⇒ ⇒ ⇒ 那个给我们的 Parquet 分片省下 8.5% 的道理，</li>
       </ol>
       <p>
-        <strong>给搬过来的库省下 24%</strong>
+        <strong>给搬过来的库省下 24%</strong> ✓
       </p>
       <h2>七 · 这些数的边界</h2>
       <ul>

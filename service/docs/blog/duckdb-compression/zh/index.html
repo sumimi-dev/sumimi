@@ -25,6 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB 的压缩旋钮 —— 51 列，一次都没赢", "description": "**DuckDB 2.0 让你写 `CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)`** ⇒ ⇒ 我们在我们那 56 列上每一列都试了 ⇒ ⇒ ⇒ **引擎自己的选择，51 列全部赢过我们** ✓ ⇒ ⇒ 然后我们找到了那把真正管用的钥匙 ⇒ ⇒ ⇒ **它不是压法，是时间列的「单位」** ✓", "url": "https://sumimi.dev/blog/duckdb-compression/zh/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/zh/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB 的压缩旋钮 —— 51 列，一次都没赢", "item": "https://sumimi.dev/blog/duckdb-compression/zh/"}]}</script>
+
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-compression/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/blog/duckdb-compression/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-compression/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -66,11 +67,11 @@
     <article class="post-body">
       <h2>一 · 我们想做什么</h2>
       <p>
-        我们的事件表有 56 列：字符串（路径 · 标题 · referrer）· UUID · 时间戳 · 几个 double · 还有几个 map. <strong>我们想把它压小</strong>，而 DuckDB 2.0 有一个逐列的语法，看起来正是那把 工具
+        我们的事件表有 56 列：字符串（路径 · 标题 · referrer）· UUID · 时间戳 · 几个 double · 还有几个 map ⇒ ⇒ ⇒ <strong>我们想把它压小</strong>，而 DuckDB 2.0 有一个逐列的语法，看起来正是那把 工具 ✓
       </p>
       <h2>二 · 引擎到底肯写什么</h2>
       <p>
-        语法在，可写的那张表很短
+        语法在，可写的那张表很短 ✓
       </p>
       <div class="table-wrap">
         <table>
@@ -85,14 +86,14 @@
         </table>
       </div>
       <p>
-        <code>dictionary</code> / <code>fsst</code> / <code>chimp</code> / <code>patas</code> <strong>被拒</strong>：<em>「deprecated and only has decompress support」</em> —— <strong>只读不写</strong>
+        <code>dictionary</code> / <code>fsst</code> / <code>chimp</code> / <code>patas</code> <strong>被拒</strong>：<em>「deprecated and only has decompress support」</em> —— <strong>只读不写</strong> ✓
       </p>
       <p>
-        <strong>文档里那个自动选择（<code>DICT_FSST</code>）是写不出来的</strong>. <strong>那是引擎自己挑的， 你要求不来</strong>
+        ⇒ ⇒ <strong>文档里那个自动选择（<code>DICT_FSST</code>）是写不出来的</strong> ⇒ ⇒ ⇒ <strong>那是引擎自己挑的， 你要求不来</strong> ✓
       </p>
       <h2>三 · 51 列，51 次输</h2>
       <p>
-        每一列单独落一个文件，每种能写的压法落一次，量出来
+        每一列单独落一个文件，每种能写的压法落一次，量出来 ✓
       </p>
       <div class="table-wrap">
         <table>
@@ -112,14 +113,14 @@
         </table>
       </div>
       <p>
-        <strong>显式指定的压法一次都没赢</strong>. （<code>zstd_min_string_length</code> 改成 0 与不改， <strong>一个字节都不差</strong> —— 逐列强制 zstd 的时候那个门槛根本不被看）
+        ⇒ ⇒ <strong>显式指定的压法一次都没赢</strong> ✓ ⇒ ⇒ ⇒（<code>zstd_min_string_length</code> 改成 0 与不改， <strong>一个字节都不差</strong> —— 逐列强制 zstd 的时候那个门槛根本不被看 ✓）✓
       </p>
       <p>
-        <strong>逐列的压缩旋钮不是旋钮</strong>. 它只能把事情弄坏，或者什么都不做. <strong>选择权在引擎手里，而它选得好</strong>：字符串那一列，它的自动选择比<strong>你唯一能写的那个</strong> 小 <strong>8 倍</strong>
+        ⇒ ⇒ <strong>逐列的压缩旋钮不是旋钮</strong> ⇒ ⇒ ⇒ 它只能把事情弄坏，或者什么都不做 ⇒ ⇒ ⇒ <strong>选择权在引擎手里，而它选得好</strong>：字符串那一列，它的自动选择比<strong>你唯一能写的那个</strong> 小 <strong>8 倍</strong> ✓
       </p>
       <h2>四 · 管用的那把钥匙：单位</h2>
       <p>
-        DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>那一段里最大最小之差</strong>, so <strong>单位是杠杆</strong>（不是压法，也不是值的精度）
+        DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>那一段里最大最小之差</strong> ⇒ ⇒ <strong>单位是杠杆</strong>（不是压法，也不是值的精度）✓
       </p>
       <p>
         2,767,665 行：
@@ -142,10 +143,10 @@
         </table>
       </div>
       <p>
-        <strong>把值截短，一个字节都不省</strong>（截到毫秒不省，截到秒也不省）. <strong>位宽看的是 区间，不是抖动</strong>. <strong>只有换了单位才省</strong>. 而且省的是<strong>整整十位</strong> （微秒 → 毫秒）. 因为那是小一千倍的区间
+        ⇒ ⇒ <strong>把值截短，一个字节都不省</strong>（截到毫秒不省，截到秒也不省）⇒ ⇒ ⇒ <strong>位宽看的是 区间，不是抖动</strong> ⇒ ⇒ ⇒ <strong>只有换了单位才省</strong> ⇒ ⇒ ⇒ 而且省的是<strong>整整十位</strong> （微秒 → 毫秒）⇒ ⇒ ⇒ 因为那是小一千倍的区间 ✓
       </p>
       <p>
-        <code>TIMESTAMP_S</code> 更省（9.1 位）. <strong>但它把毫秒丢了</strong>. 产品决定保留毫秒. <strong><code>TIMESTAMP_MS</code> 是与那个决定相容的那一档</strong>
+        ⇒ ⇒ <code>TIMESTAMP_S</code> 更省（9.1 位）⇒ ⇒ ⇒ <strong>但它把毫秒丢了</strong> ⇒ ⇒ ⇒ 产品决定保留毫秒 ⇒ ⇒ ⇒ <strong><code>TIMESTAMP_MS</code> 是与那个决定相容的那一档</strong> ✓
       </p>
       <h2>五 · 整个实例（同一份流量 · 同一个写路径）</h2>
       <div class="table-wrap">
@@ -160,43 +161,43 @@
         </table>
       </div>
       <p>
-        <strong>盘上少 11.0 MB（−9.2%）</strong>. <strong>查询没有变慢</strong>（summary 67/70 ms 对 66/62 ms · pages 7/7 对 7/6 · sessions 25/24 对 24/22, so 噪声之内）
+        ⇒ ⇒ <strong>盘上少 11.0 MB（−9.2%）</strong> ⇒ ⇒ ⇒ <strong>查询没有变慢</strong>（summary 67/70 ms 对 66/62 ms · pages 7/7 对 7/6 · sessions 25/24 对 24/22 ⇒ ⇒ 噪声之内 ✓）✓
       </p>
       <h2>六 · 更正一句</h2>
       <p>
-        我们曾经写下：<em>「DuckDB 的时间列是定宽 8 字节, so 截到秒不改变宽度」</em>
+        我们曾经写下：<em>「DuckDB 的时间列是定宽 8 字节 ⇒ ⇒ 截到秒不改变宽度」</em> ✓
       </p>
       <p>
-        <strong>这一句对 DuckDB 不成立</strong>. 它是位打包的，位宽是<strong>区间</strong>. <strong>单位才是杠杆</strong>. 而 PostgreSQL 与 SQLite 确实是定宽. 那一半是对的
+        <strong>这一句对 DuckDB 不成立</strong> ⇒ ⇒ ⇒ 它是位打包的，位宽是<strong>区间</strong> ⇒ ⇒ ⇒ <strong>单位才是杠杆</strong> ⇒ ⇒ ⇒ 而 PostgreSQL 与 SQLite 确实是定宽 ⇒ ⇒ ⇒ 那一半是对的 ✓
       </p>
       <p>
-        <strong>保留毫秒那个决定不受影响</strong> —— <code>TIMESTAMP_MS</code> 保留的就是毫秒. 变的是<strong>怎么存</strong>，不是<strong>承诺的精度</strong>. 顺带与 ClickHouse 的 <code>DateTime64(3)</code> （毫秒）对齐了
+        ⇒ ⇒ <strong>保留毫秒那个决定不受影响</strong> —— <code>TIMESTAMP_MS</code> 保留的就是毫秒 ⇒ ⇒ ⇒ 变的是<strong>怎么存</strong>，不是<strong>承诺的精度</strong> ✓ ⇒ ⇒ ⇒ 顺带与 ClickHouse 的 <code>DateTime64(3)</code> （毫秒）对齐了 ✓
       </p>
       <h2>七 · 我们带走的三句话</h2>
       <ol>
         <li><strong>别跟引擎的压缩选择打</strong> ⇒ ⇒ ⇒ 51 列全部是它赢，字符串那一列它比**你唯一能写的</li>
       </ol>
       <p>
-        那个**小 8 倍
+        那个**小 8 倍 ✓
       </p>
       <ol>
         <li><strong>时间列要小，就改单位，不要改值</strong> ⇒ ⇒ ⇒ 截短值一个字节都不省，<code>TIMESTAMP_MS</code> 对</li>
       </ol>
       <p>
-        <code>TIMESTAMP</code> 省掉那列的三分之一
+        <code>TIMESTAMP</code> 省掉那列的三分之一 ✓
       </p>
       <ol>
         <li><strong>设计之前先看引擎到底肯写什么</strong> ⇒ ⇒ ⇒ 2.0 里 <code>dictionary</code> · <code>fsst</code> · <code>chimp</code> ·</li>
       </ol>
       <p>
-        <code>patas</code> 是只读的
+        <code>patas</code> 是只读的 ✓
       </p>
       <h2>八 · 这些数的边界</h2>
       <p>
-        我们的数据（2,767,665 行 · 56 列）· DuckDB 2.0.1（macOS / arm64）· 一台机器. 我们只量了<strong>能写的</strong>那几种. 那几个只读的没有量（写不出来）
+        我们的数据（2,767,665 行 · 56 列）· DuckDB 2.0.1（macOS / arm64）· 一台机器 ⇒ ⇒ ⇒ 我们只量了<strong>能写的</strong>那几种 ⇒ ⇒ ⇒ 那几个只读的没有量（写不出来）✓
       </p>
       <p>
-        数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 工具在私有仓
+        数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a>✓ 工具在私有仓 ✓
       </p>
 </article>
 

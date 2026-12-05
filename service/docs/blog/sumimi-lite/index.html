@@ -162,9 +162,15 @@ it gave us: <strong>the storage problem can be solved by Parquet-ifying it.</str
       <p>
         <strong>The owner's own words (2026-12-02)</strong>:
       </p>
-      <p>
-        &gt; <em>「<strong>写 duckdb 的优势是，可以实时联查，而且热数据对磁盘写入量小。</strong>」</em> &gt; &gt; <em>「<strong>写 sqlite 也可以付出不少代价做实时联查；应该写文件是一个量级。</strong>」</em> &gt; &gt; <em>「<strong>写内存是快，但是不可能 hold 太多，hold 少了放 parquet， parquet 碎片化。</strong>」</em>
-      </p>
+      <div class="callout warn">
+        <p class="callout-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+          <em>「<strong>写 duckdb 的优势是，可以实时联查，而且热数据对磁盘写入量小。</strong>」</em>
+        </p>
+        <p>
+          <em>「<strong>写 sqlite 也可以付出不少代价做实时联查；应该写文件是一个量级。</strong>」</em> <em>「<strong>写内存是快，但是不可能 hold 太多，hold 少了放 parquet， parquet 碎片化。</strong>」</em>
+        </p>
+      </div>
       <p>
         <strong>DuckDB today is a good balance — not necessarily the best one</strong>, and there may be a better scenario for something else. <strong>writing to SQLite is the only option that competes</strong>, but the engineering, and the constant exporting to Parquet that it needs, are not small — and in a multi-tenant deployment it may not be the right shape. <strong>and the timings are built on "a lot of data arriving in a short time"</strong>, which the real data flow may not look like. <strong>so the hybrid mode is not what we ship</strong>
       </p>

@@ -192,18 +192,24 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
       <p>
         The cold tier is a trade we made on purpose: <strong>about half the storage for queries that are two and a half times slower.</strong> The storage side is won; the query side is not.
       </p>
-      <p>
-        &gt; <em>「查询时间的优化 我们将在 v0.9 重点 用 索引提升」</em> — the owner, 2026-12-05.
-      </p>
+      <div class="callout warn">
+        <p class="callout-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+          <em>「查询时间的优化 我们将在 v0.9 重点 用 索引提升」</em> — the owner, 2026-12-05.
+        </p>
+      </div>
       <p>
         . So the next version is about the <strong>reads</strong>, and the tool is <strong>indexes</strong>
       </p>
       <p>
         <strong>And why indexes, and not something else</strong> (the owner, 2026-12-05):
       </p>
-      <p>
-        &gt; <em>「because <strong>the analysis demands diverge</strong>」</em>
-      </p>
+      <div class="callout warn">
+        <p class="callout-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+          <em>「because <strong>the analysis demands diverge</strong>」</em>
+        </p>
+      </div>
       <p>
         . <strong>Diverging</strong> means <strong>we cannot guess them in advance</strong>. and <strong>the storage must not be designed for one particular analysis</strong> — that would be freezing one query into the data. <strong>so the demands are served by indexes</strong>. <strong>an index sits beside the data; it does not change the data</strong>. <strong>the storage stays what it is, and every new way of asking gets an index</strong>
       </p>

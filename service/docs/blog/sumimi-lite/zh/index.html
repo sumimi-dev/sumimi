@@ -25,6 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案", "description": "这是一个实验的报告 ⇒ ⇒ ⇒ **数是好的，我们没有发货** ⇒ ⇒ ⇒ 而它值得做的理由不是那个 模式，是它给我们的那句话：**存储的问题可以用 Parquet 化解决** ✓", "url": "https://sumimi.dev/blog/sumimi-lite/zh/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/sumimi-lite/zh/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案", "item": "https://sumimi.dev/blog/sumimi-lite/zh/"}]}</script>
+
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/sumimi-lite/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/blog/sumimi-lite/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/sumimi-lite/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -79,10 +80,10 @@
         </table>
       </div>
       <p>
-        <strong>方向是反的</strong>. <strong>那不是「让行式引擎去读列式文件」</strong>（那条路我们量过并放弃了 —— SQLite 读 Parquet 的虚表）. <strong>而是「让列式引擎去读行式引擎的库」</strong>
+        ⇒ ⇒ <strong>方向是反的</strong> ⇒ ⇒ ⇒ <strong>那不是「让行式引擎去读列式文件」</strong>（那条路我们量过并放弃了 —— SQLite 读 Parquet 的虚表）⇒ ⇒ ⇒ ⇒ <strong>而是「让列式引擎去读行式引擎的库」</strong> ✓
       </p>
       <p>
-        , so 而它能走通，靠的是：<strong>DuckDB 的 SQLite 扩展已经在我们的二进制里</strong> —— <code>sqlite_scanner</code> 是 DuckDB 2.0 的核心扩展之一. <strong>不用装什么，不用发什么， 而联查是一次 DuckDB 查询</strong>
+        ⇒ ⇒ 而它能走通，靠的是：<strong>DuckDB 的 SQLite 扩展已经在我们的二进制里</strong> —— <code>sqlite_scanner</code> 是 DuckDB 2.0 的核心扩展之一 ⇒ ⇒ ⇒ <strong>不用装什么，不用发什么， 而联查是一次 DuckDB 查询</strong> ✓
       </p>
       <h2>二 · 量到的三件事</h2>
       <h3>① SQLite 是四个引擎里最快的写者</h3>
@@ -103,7 +104,7 @@
         </table>
       </div>
       <p>
-        <strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍）. 而它负载下<strong>内存少六倍</strong>（三年历史 · 20,000/s：33 MB 对 DuckDB 的 214 MB）. <strong>「把写压到极低」这件事，SQLite 那一半已经有了</strong>
+        ⇒ ⇒ <strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍）⇒ ⇒ ⇒ 而它负载下<strong>内存少六倍</strong>（三年历史 · 20,000/s：33 MB 对 DuckDB 的 214 MB）⇒ ⇒ ⇒ ⇒ <strong>「把写压到极低」这件事，SQLite 那一半已经有了</strong> ✓
       </p>
       <h3>② 历史那一半是最省的一组</h3>
       <p>
@@ -120,26 +121,26 @@
         </table>
       </div>
       <p>
-        <strong>历史用列存 · 读用向量化</strong> —— 那一半从来不是问题
+        ⇒ ⇒ <strong>历史用列存 · 读用向量化</strong> —— 那一半从来不是问题 ✓
       </p>
       <h3>③ 关键的机制：<strong>导出就是 checkpoint</strong></h3>
       <p>
-        这一段值得读两遍
+        这一段值得读两遍 ✓
       </p>
       <p>
-        <strong>今天</strong>：DuckDB 既是热库也是查询引擎, so <strong>每批写都要付 checkpoint 的一部分</strong> （WAL 到 16 MB 就 checkpoint，把行组压一遍）, so <strong>14~30 µs/行</strong>
+        <strong>今天</strong>：DuckDB 既是热库也是查询引擎 ⇒ ⇒ <strong>每批写都要付 checkpoint 的一部分</strong> （WAL 到 16 MB 就 checkpoint，把行组压一遍）⇒ ⇒ <strong>14~30 µs/行</strong> ✓
       </p>
       <p>
-        <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong>, so <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列存的、只追加的分片）. <strong>而它是批作业，不在写路径上</strong>. <strong>所以写路径一次都不付 checkpoint 的钱</strong>
+        <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong> ⇒ ⇒ <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列存的、只追加的分片）⇒ ⇒ ⇒ ⇒ <strong>而它是批作业，不在写路径上</strong> ⇒ ⇒ ⇒ ⇒ ⇒ <strong>所以写路径一次都不付 checkpoint 的钱</strong> ✓
       </p>
       <p>
-        <strong>两笔账正好对上</strong>：写路径 <strong>30 µs/行 → 5.7 µs/行</strong>；checkpoint 挪进批作业， <strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）. <strong>两条路加起来比今天的 30 µs/行还少</strong>
+        ⇒ ⇒ <strong>两笔账正好对上</strong>：写路径 <strong>30 µs/行 → 5.7 µs/行</strong>；checkpoint 挪进批作业， <strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）⇒ ⇒ ⇒ ⇒ <strong>两条路加起来比今天的 30 µs/行还少</strong> ✓
       </p>
       <p>
-        , so 还有第二层意思，比上面那层更深：<strong>分片是 Parquet</strong> —— 那是真正的存储 （2.77 M 行 52.9 M）. <strong>所以热的那一份是临时的</strong>. <strong>而这就是「以 Parquet 为核心存储」那句话的意思：热数据占的空间是临时的. 所以写的时候可以少压一点</strong>
+        ⇒ ⇒ 还有第二层意思，比上面那层更深：<strong>分片是 Parquet</strong> —— 那是真正的存储 （2.77 M 行 52.9 M）⇒ ⇒ ⇒ <strong>所以热的那一份是临时的</strong> ⇒ ⇒ ⇒ ⇒ ⇒ <strong>而这就是「以 Parquet 为核心存储」那句话的意思：热数据占的空间是临时的 ⇒ ⇒ ⇒ 所以写的时候可以少压一点</strong> ✓
       </p>
       <p>
-        , so 而读<strong>只有一条路</strong>：DuckDB 一次查询读两边. <strong>报表从头到尾只跑在一个引擎上</strong>
+        ⇒ ⇒ 而读<strong>只有一条路</strong>：DuckDB 一次查询读两边 ⇒ ⇒ ⇒ <strong>报表从头到尾只跑在一个引擎上</strong> ✓
       </p>
       <h3>顺带：DuckDB 那一侧的旋钮</h3>
       <div class="table-wrap">
@@ -156,17 +157,23 @@
         </table>
       </div>
       <p>
-        <strong>压缩不是那笔账</strong>. <strong>而旋钮最多买 27%</strong>. <strong>SQLite 还是快 2.7 倍</strong>. <strong>要再快，就得把 checkpoint 挪出写路径</strong> —— <strong>而导出正是它</strong>
+        ⇒ ⇒ <strong>压缩不是那笔账</strong> ⇒ ⇒ ⇒ ⇒ <strong>而旋钮最多买 27%</strong> ⇒ ⇒ ⇒ ⇒ ⇒ <strong>SQLite 还是快 2.7 倍</strong> ⇒ ⇒ ⇒ ⇒ ⇒ <strong>要再快，就得把 checkpoint 挪出写路径</strong> —— <strong>而导出正是它</strong> ✓
       </p>
       <h2>三 · 为何还是放弃了</h2>
       <p>
         <strong>所有者自己的话（2026-12-02）</strong>：
       </p>
+      <div class="callout warn">
+        <p class="callout-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+          <em>「<strong>写 duckdb 的优势是，可以实时联查，而且热数据对磁盘写入量小。</strong>」</em>
+        </p>
+        <p>
+          <em>「<strong>写 sqlite 也可以付出不少代价做实时联查；应该写文件是一个量级。</strong>」</em> <em>「<strong>写内存是快，但是不可能 hold 太多，hold 少了放 parquet， parquet 碎片化。</strong>」</em>
+        </p>
+      </div>
       <p>
-        &gt; <em>「<strong>写 duckdb 的优势是，可以实时联查，而且热数据对磁盘写入量小。</strong>」</em> &gt; &gt; <em>「<strong>写 sqlite 也可以付出不少代价做实时联查；应该写文件是一个量级。</strong>」</em> &gt; &gt; <em>「<strong>写内存是快，但是不可能 hold 太多，hold 少了放 parquet， parquet 碎片化。</strong>」</em>
-      </p>
-      <p>
-        <strong>今天的 DuckDB 是平衡不错（不一定最好）的方案</strong>，而可能存在更好的场景给别的东西. <strong>写 SQLite 是唯一能竞争的方案</strong>，但工程性（以及它需要的不停导出 Parquet）不小， 多网站托管时也未必是最好的形状. <strong>而那些时间是建立在「短时间大量数据进来」上的</strong> —— 真实的数据流可能不是这样. <strong>所以那个混合模式不是我们发货的东西</strong>
+        ⇒ ⇒ <strong>今天的 DuckDB 是平衡不错（不一定最好）的方案</strong>，而可能存在更好的场景给别的东西 ⇒ ⇒ ⇒ <strong>写 SQLite 是唯一能竞争的方案</strong>，但工程性（以及它需要的不停导出 Parquet）不小， 多网站托管时也未必是最好的形状 ⇒ ⇒ ⇒ ⇒ <strong>而那些时间是建立在「短时间大量数据进来」上的</strong> —— 真实的数据流可能不是这样 ⇒ ⇒ ⇒ ⇒ ⇒ <strong>所以那个混合模式不是我们发货的东西</strong> ✓
       </p>
       <p>
         <strong>动手之前要答的六个问题</strong>：
@@ -193,30 +200,30 @@
         <li><strong>checkpoint 的选择很要紧</strong> ⇒ ⇒ ⇒ DuckDB 那一侧的旋钮最多买 27% ⇒ ⇒ ⇒ ⇒</li>
       </ol>
       <p>
-        而导出的频率 · 热库的大小 · 封口的代价都得对上. <strong>那是一个有好几个旋钮的设计，而每一个旋钮都是一个决定</strong>
+        而导出的频率 · 热库的大小 · 封口的代价都得对上 ⇒ ⇒ ⇒ ⇒ ⇒ <strong>那是一个有好几个旋钮的设计，而每一个旋钮都是一个决定</strong> ✓
       </p>
       <ol>
         <li><strong>热数据查询与自定义查询，SQLite 的短板太明显</strong> ⇒ ⇒ ⇒ 它的读<strong>慢 15 倍</strong></li>
       </ol>
       <p>
-        （summary 1,714 ms 对 DuckDB 的 114 ms）. <strong>而那不是一个旋钮能修的</strong>： <strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong>. <strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）. <strong>那是「我们无法知道数据分析的需求」这句话的价钱</strong>
+        （summary 1,714 ms 对 DuckDB 的 114 ms）⇒ ⇒ ⇒ ⇒ <strong>而那不是一个旋钮能修的</strong>： <strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong> ⇒ ⇒ ⇒ ⇒ ⇒ <strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）⇒ ⇒ ⇒ ⇒ ⇒ ⇒ <strong>那是「我们无法知道数据分析的需求」这句话的价钱</strong> ✓
       </p>
       <h2>四 · 那它值在哪</h2>
       <p>
-        <strong>模式没有发货。想法发了。</strong>
+        <strong>模式没有发货。想法发了。</strong> ✓
       </p>
       <p>
-        , so 那个实验是这句话的来处：<strong>存储的问题可以用 Parquet 化解决</strong>. <strong>热的那一份是临时的 · 历史是 Parquet · 查询跑在列式引擎里</strong>. <strong>那就是冷层</strong>. <strong>混合模式是通往它的那条路</strong>
+        ⇒ ⇒ 那个实验是这句话的来处：<strong>存储的问题可以用 Parquet 化解决</strong> ⇒ ⇒ ⇒ ⇒ <strong>热的那一份是临时的 · 历史是 Parquet · 查询跑在列式引擎里</strong> ⇒ ⇒ ⇒ ⇒ ⇒ <strong>那就是冷层</strong> ✓ ⇒ ⇒ ⇒ ⇒ ⇒ <strong>混合模式是通往它的那条路</strong> ✓
       </p>
       <p>
-        , so 而 SQLite 那条线留在产品里做它真正擅长的事：<strong>我们的管理元数据</strong>. 外加一个事实：<strong>它是我们最快的写者</strong> —— <strong>那是一个值得知道的数，不管我们拿它做什么</strong>
+        ⇒ ⇒ 而 SQLite 那条线留在产品里做它真正擅长的事：<strong>我们的管理元数据</strong> ⇒ ⇒ ⇒ ⇒ 外加一个事实：<strong>它是我们最快的写者</strong> —— <strong>那是一个值得知道的数，不管我们拿它做什么</strong> ✓
       </p>
       <h2>五 · 这些数的边界</h2>
       <p>
-        写的那些数是<strong>一轮 · 一台机器</strong>（aligned 档）. 内存那两个数是另一轮（三年历史 · 20,000/s）. 导出的代价是第三轮（封口 2,767,665 行 10.4 s）. <strong>每个比法都在它自己那一轮里</strong>
+        写的那些数是<strong>一轮 · 一台机器</strong>（aligned 档）⇒ ⇒ ⇒ 内存那两个数是另一轮（三年历史 · 20,000/s）⇒ ⇒ ⇒ 导出的代价是第三轮（封口 2,767,665 行 10.4 s）⇒ ⇒ ⇒ <strong>每个比法都在它自己那一轮里</strong> ✓
       </p>
       <p>
-        工具在私有仓；记录在 #237（那个模式与那六问）· #239（所有者的定性）· #241（写的旋钮）· #238（为何放弃那条虚表的路）· D-075
+        工具在私有仓；记录在 #237（那个模式与那六问）· #239（所有者的定性）· #241（写的旋钮）· #238（为何放弃那条虚表的路）· D-075 ✓
       </p>
 </article>
 

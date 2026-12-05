@@ -25,6 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "回顾 —— 这一堆文章与它们的那条线", "description": "**这是**一堆**独立的文章**（每一篇一页 · 中英各一份）⇒ ⇒ ⇒ **不是一篇长文章** ⇒ ⇒ ⇒ **这一篇是那张地图**：它链到每一篇，并说明它们共同的那条线 ⇒ ⇒ ⇒ **以后还会有别的回顾文章**（例如发 v0.10.0 或 v1.0.0 的时候）⇒ ⇒ ⇒ **引用这里列出的那些设计理念** ✓", "url": "https://sumimi.dev/blog/the-retrospective/zh/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-retrospective/zh/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "回顾 —— 这一堆文章与它们的那条线", "item": "https://sumimi.dev/blog/the-retrospective/zh/"}]}</script>
+
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-retrospective/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/blog/the-retrospective/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-retrospective/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -65,10 +66,10 @@
 
     <article class="post-body">
       <p>
-        <strong>每一篇是什么</strong>：<strong>一个关键细节 · 本质是一份「设计与实验报告」</strong>. <strong>一个决定 · 它的机制 · 量出来的数 · 那一处亏的</strong>
+        <strong>每一篇是什么</strong>：<strong>一个关键细节 · 本质是一份「设计与实验报告」</strong> ⇒ ⇒ ⇒ <strong>一个决定 · 它的机制 · 量出来的数 · 那一处亏的</strong> ✓
       </p>
       <p>
-        <strong>而分工是这样</strong>（所有者 2026-12-05）. <strong>博客放的是实验报告</strong>（就是这一堆）. <strong>原理介绍在 <code>docs/</code> 里面</strong>（后面写）. <strong>所以下面第四节那六条设计理念， 就是交给 <code>docs/</code> 的那一份</strong> —— <strong>回顾文章引用它们，原理介绍展开它们</strong>
+        <strong>而分工是这样</strong>（所有者 2026-12-05）⇒ ⇒ ⇒ <strong>博客放的是实验报告</strong>（就是这一堆）⇒ ⇒ ⇒ <strong>原理介绍在 <code>docs/</code> 里面</strong>（后面写）⇒ ⇒ ⇒ ⇒ ⇒ <strong>所以下面第四节那六条设计理念， 就是交给 <code>docs/</code> 的那一份</strong> —— <strong>回顾文章引用它们，原理介绍展开它们</strong> ✓
       </p>
       <h2>一 · 那条线：三个目标，四个优先级</h2>
       <p>
@@ -80,10 +81,10 @@
         <li><strong>省心</strong> —— 数据备份与 rotate 管理 ✓</li>
       </ol>
       <p>
-        <strong>四个方向是「设计与衡量的优先级」</strong>（所有者 2026-12-05 的更正：<strong>不是一张优劣表</strong>）. <strong>存储极致 → 内存不爆 → 写入速度 → 查询快</strong>
+        <strong>四个方向是「设计与衡量的优先级」</strong>（所有者 2026-12-05 的更正：<strong>不是一张优劣表</strong>）⇒ ⇒ ⇒ <strong>存储极致 → 内存不爆 → 写入速度 → 查询快</strong> ✓
       </p>
       <p>
-        <strong>以这三个目标为轴，从 0.1.0 一路优化</strong>. 最后在<strong>同一个数据集 · 同等收集 等级</strong>下：<strong>对 umami 是多少 · 对 plausible / ClickHouse 达到多少</strong>
+        ⇒ ⇒ <strong>以这三个目标为轴，从 0.1.0 一路优化</strong> ⇒ ⇒ ⇒ 最后在<strong>同一个数据集 · 同等收集 等级</strong>下：<strong>对 umami 是多少 · 对 plausible / ClickHouse 达到多少</strong> ✓
       </p>
       <h2>二 · 这些文章</h2>
       <div class="table-wrap">
@@ -104,7 +105,7 @@
         </table>
       </div>
       <p>
-        <strong>还没写的</strong>（目录在 mneme#288）： <strong>写入速度</strong>（批量提交 · 把排序后置）· <strong>查询加速</strong>（v0.9.0 的关键：外部索引）· <strong>里程 · 集大成</strong>（v0.9.x 成熟时的那一篇）· <strong>收集器与分析器分离</strong>（预留的那个可能）
+        <strong>还没写的</strong>（目录在 mneme#288）： <strong>写入速度</strong>（批量提交 · 把排序后置）· <strong>查询加速</strong>（v0.9.0 的关键：外部索引）· <strong>里程 · 集大成</strong>（v0.9.x 成熟时的那一篇）· <strong>收集器与分析器分离</strong>（预留的那个可能）✓
       </p>
       <h2>三 · 这些文章共同遵守的规矩</h2>
       <ol>
@@ -112,7 +113,7 @@
         <li><strong>亏的也写进去</strong> ⇒ ⇒ ⇒ v0.7 的属性过滤（0.6 → 6.5 ms）· 冷层那一笔（存储换查询）⇒ ⇒ ⇒</li>
       </ol>
       <p>
-        <strong>只报赚的那一半的不是量测</strong>
+        <strong>只报赚的那一半的不是量测</strong> ✓
       </p>
       <ol>
         <li><strong>跨版本的体积不可比</strong> ⇒ ⇒ ⇒ 每一版只在自己的那一轮里比改前改后 ✓</li>
@@ -120,7 +121,7 @@
         <li><strong>发表之前，把事实重新对一遍</strong> ⇒ ⇒ ⇒ **代码现在是什么样子 · issue 里的数 · 有漂移</li>
       </ol>
       <p>
-        就标出来<strong>. </strong>我们做的东西太多，有时候会漂<strong>. </strong>这些文章是把认知钉住的那一层<strong> —— </strong>不是宣传**
+        就标出来<strong> ⇒ ⇒ ⇒ ⇒ ⇒ </strong>我们做的东西太多，有时候会漂<strong> ⇒ ⇒ ⇒ ⇒ ⇒ </strong>这些文章是把认知钉住的那一层<strong> —— </strong>不是宣传** ✓
       </p>
       <h2>四 · 它们共同的那几条设计理念（给以后的回顾文章引用）</h2>
       <div class="table-wrap">
@@ -139,7 +140,7 @@
         </table>
       </div>
       <p>
-        <strong>这六条就是这一堆文章共同的主张</strong>. <strong>以后写回顾文章时，引用它们，而不是重讲 一遍每个故事</strong>. <strong>而它们就是 <code>docs/</code> 里那几篇原理介绍的骨架</strong>
+        ⇒ ⇒ <strong>这六条就是这一堆文章共同的主张</strong> ⇒ ⇒ ⇒ <strong>以后写回顾文章时，引用它们，而不是重讲 一遍每个故事</strong> ✓ ⇒ ⇒ ⇒ ⇒ ⇒ <strong>而它们就是 <code>docs/</code> 里那几篇原理介绍的骨架</strong> ✓
       </p>
       <h2>五 · 这些数的规矩（每一篇都适用）</h2>
       <ul>
