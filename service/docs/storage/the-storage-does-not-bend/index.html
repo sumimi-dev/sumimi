@@ -83,6 +83,13 @@
         how the data is stored. So the demands are served with indexes, and the
         storage stays what it is.
       </p>
+      <h2>The words on this page</h2>
+      <p>
+        <strong>A property</strong> is a custom key and value you attach to an
+        event — the plan a visitor is on, the price of the thing they looked
+        at, where they came from. <strong>A map</strong> is a column that
+        holds key-value pairs inside one field, rather than a column per key.
+      </p>
       <h2>The number</h2>
       <p>
         Two ways to hold the same properties, measured on the same rows. The
@@ -108,20 +115,104 @@
         future question is the one that pays on every query that touches one
         property.
       </p>
+      <h2>How big that is, in absolute terms</h2>
+      <p>
+        The table was measured on <strong>1,000,000 events carrying 690,000
+        property rows</strong>, on DuckDB 2.0 with a 128 MB limit and two
+        threads, taking the median of fifteen runs. So these are not small
+        numbers about a small dataset:
+      </p>
+      <ul>
+        <li>
+          <strong>13,880,845 B</strong> is about <strong>13.2 MB</strong> — the
+          property table for a million events, one row per property.
+        </li>
+        <li>
+          <strong>375,063 B</strong> is about <strong>366 KB</strong> — the
+          same properties as three map columns inside the event rows
+          themselves.
+        </li>
+        <li>
+          The difference is about <strong>12.9 MB per million events</strong>,
+          which is what you get back on the disk for every million events you
+          keep.
+        </li>
+      </ul>
+      <p>
+        And the two timings are the same kind of number as the panel queries on
+        the <a href="../../">home page</a>: <strong>0.6 ms and 6.5 ms are both
+        far below what a person notices</strong>. A person cannot feel 6.5 ms;
+        they start feeling it somewhere around 100 ms, which is where a request
+        that has to travel to a server and back usually lands. So the honest
+        reading of the table is: <strong>on a site small enough that a million
+        events is months of traffic, the ten times is a trade you will never
+        feel</strong>, and you should take the 97.3%.
+      </p>
+      <p>
+        On a site large enough that a million events is a week, the property
+        filter starts to matter — and then the answer is not to change the
+        shape but to add an index on it, which is the rule this page is about.
+      </p>
       <h2>Where it lands in the product</h2>
       <p>
         A fixed shape cannot answer every question. Our <code>has_props</code>
         column and the three typed property maps are the compromise: a report
         that filters by a property value reads the map column of the fact table
         (6.5 ms) instead of two columns of a narrow table (0.6 ms). <strong>The
-        loss is on the record</strong>, and the second layer — a wide table plus
-        light aggregate views — is where it is meant to be paid back.
+        loss is on the record</strong>.
+      </p>
+      <p>
+        <code>has_props</code> is a single integer column on the event row: it
+        says whether that row carries any properties at all. It lets a report
+        skip the rows that carry none, and the property reports are built on
+        it.
+      </p>
+      <p>
+        <strong>The second layer</strong> is what this trade is meant to be paid
+        back on. It is not in the product today. It is the plan for a
+        <strong>wide table as the base</strong> — one column per property
+        value that is actually queried — with <strong>light aggregate
+        views</strong> on top of it, so the reports that need to be fast read
+        the narrow table and everything else reads the event rows. When it
+        exists, you will be able to turn it on; until then, <strong>you do not
+        need to know about it</strong>, and the shape you have is the right
+        one for a site of your size.
       </p>
       <p>
         The same rule is why the columns keep their types. A number is a number
         and a date is a date, so a report can compare them without turning them
         into text first — and an index on a typed column is a real index.
       </p>
+      <h2>What this means for you</h2>
+      <p>
+        <strong>Which case you are in</strong>: a site whose whole traffic is
+        under a million events is in the first case, and the property filter
+        costs you nothing you can feel. Past that, the property filters are the
+        ones that get slow.
+      </p>
+      <ul>
+        <li>
+          <strong>To look:</strong> the properties your site sends are the
+          custom keys you attach to an event in your own tracker code — and
+          <code>sumimi events --db &lt;path&gt; &lt;site&gt;</code> shows the raw
+          records with them.
+        </li>
+        <li>
+          <strong>To check the size:</strong> the file on disk is the whole
+          story — <code>PRAGMA database_size</code> in any DuckDB client, or
+          <code>ls -l</code> on the site file. The three property columns are
+          the 97.3% that the event rows otherwise pay.
+        </li>
+        <li>
+          <strong>To decide:</strong> do not change the shape of your data for
+          a report you want. Add an index, or use the reports the
+          <code>sumimi</code> CLI already has, and let the storage stay as it
+          is. If your site only ever uses one or two property keys, you are
+          already paying the smallest possible price — the three map columns
+          are three columns whether you fill one of them or all three, and the
+          empty ones cost almost nothing.
+        </li>
+      </ul>
       <h2>Where the full experiment is</h2>
       <p>
         The four stories behind the choice, with the numbers that made it, are

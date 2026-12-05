@@ -71,6 +71,13 @@
       <p>
         下面讲该怎么办、代价是什么，以及为什么那两个症状本来就是一个问题而不是两个。
       </p>
+      <p>
+        <strong>先说那条决定你能不能换的事实：Sumimi 实现了 Umami v2 的 HTTP API。</strong>
+        官方的 Umami 面板和官方的 Umami 埋点脚本，对着它<strong>不用改就能用</strong> ——
+        前端和埋点你原样留着，换掉的只是背后的东西。已有的数据也有迁移命令
+        （<code>sumimi migrate umami</code>），不用重写。下面讲的是存储引擎换掉之后，
+        同样的活会变成什么样。
+      </p>
 
       <h2>事情发生的那台机器</h2>
       <p>
@@ -82,6 +89,12 @@
       <p>
         Umami 是好软件，这一点值得说清楚，因为后面要说的不是它不好。这里说的是：
         换一个<em>存储引擎</em>，同样的活会变成什么样。
+      </p>
+      <p>
+        <strong>装它要什么，好让这个比较公平：</strong>Umami 要 <strong>PostgreSQL 和 Redis</strong> ——
+        一个数据库服务器、一个缓存，加上它们之间的队列，每一样都要装、加固、备份、升级。
+        Sumimi 要的是<strong>一个二进制加一个目录</strong>：没有数据库服务器，没有缓存，没有队列，
+        没有对象存储，没有容器编排。把一个文件拷到机器上，跑一个 systemd unit，就完事了。
       </p>
 
       <h2>症状一：盘一直写满，而且不把空间还回来</h2>
@@ -111,11 +124,17 @@
 
       <h2>为什么行式存储是这种数据不该有的形状</h2>
       <p>
-        想通这件事只用了一句话。行式存储把一整条记录放在一起，因为记录总是整条被读的，而分析记录不是整条
-        被读的 —— 一个面板读的是几百上百万行里的<em>一列</em>，其余的一概不看。只追加的数据，
-        恰恰也是重复度最高的那种数据：同样的 referrer，同样的浏览器，同样的 URL，同样的标题。
-        <strong>列式存储读的是那一列，并且让引擎去认出列里的重复。</strong> 机制那一篇在
-        <a href="../why-duckdb/">为什么该用列式引擎</a>；这里要紧的是它换回了什么。
+        两句话就够了 —— 你不需要机制才能做这个决定。行式存储把一整条记录放在一起，因为记录总是整条
+        被读的，而分析记录不是整条被读的：一个面板读的是几百上百万行里的<em>一列</em>，其余的一概不看。
+        而且它每一行都带着自己的开销（表头、空值位图、对齐），外加<strong>三十个索引</strong> ——
+        列存一样都不需要。
+      </p>
+      <p>
+        <strong>空间到底浪费在哪儿：</strong>不是平均摊开的，而是集中在三个地方。
+        <strong>索引</strong>占了三分之二的空间。<strong>会话属性</strong>（referrer、浏览器、屏幕、
+        国家）放在<strong>另一张键值表</strong>里 —— 每个会话的每个属性一行，那是一张由大量重复短字符串
+        组成的表。而<strong>URL 和标题</strong>是每一行都原样存一遍，同一个页面路径被写了又写。
+        空间就是这么走的；背后的机制在<a href="../why-duckdb/">为什么该用列式引擎</a>那一篇。
       </p>
       <p>
         于是问题不再是「我该用哪个分析工具」，而是「我该用哪个存储引擎」。如果同样一块 20 GB 的盘
@@ -132,7 +151,59 @@
           <strong>50–85 倍</strong>，取决于你的 URL 和标题重复到什么程度 —— 而且涉及的那几个站还落在
           这个区间里保守的一头。关键不是那个倍数；关键是盘不再是你要操心的事了。
         </p>
+        <p>
+          <strong>这个区间是怎么来的：</strong>85 倍是去掉固定开销之后<em>多写一行</em>的边际成本，
+          50 倍还带着一部分固定开销。另一个决定这个数的东西是数据的重复度 —— 合成数据（5 000 个
+          URL）是每次浏览 36.8 字节，现实数据（50 000 个长 URL）是 81.4 字节，而最坏情况下
+          （每个值都不一样）是 204.6 字节。<strong>决定你在哪一端的是 URL 和标题。</strong>
+          下面那一节告诉你怎么大致判断自己的站在哪儿。
+        </p>
       </div>
+
+      <h2>怎么自己判断能省多少</h2>
+      <p>
+        一个粗糙但能用的方法，三步，用的都是你手头已经有的东西。它不会把 50 倍算到小数点后两位，
+        但它能告诉你自己在保守的一头还是激进的一头，也能告诉你真正在意的那个数：换完之后你的盘
+        长什么样。
+      </p>
+      <ol>
+        <li>
+          <strong>查你的 PostgreSQL 有多少是索引。</strong>这部分整个消失，而每台机器上都是同样的
+          三分之二：
+          <pre class="shell"><code>psql -c "SELECT relname,
+       pg_size_pretty(pg_total_relation_size(relid)) AS total,
+       pg_size_pretty(pg_indexes_size(relid)) AS indexes
+FROM pg_stat_user_tables
+ORDER BY pg_total_relation_size(relid) DESC;"</code></pre>
+          <p>
+            <strong>那个总数里有三分之二，是列存不需要的。</strong>把它记下来 —— 第二步要拿它做除数。
+          </p>
+        </li>
+        <li>
+          <strong>数一数你的浏览量和页面数。</strong>能省多少，取决于你的 URL 和标题重复到什么程度：
+          <pre class="shell"><code>psql -c "SELECT count(*) AS events FROM website_event;"
+psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</code></pre>
+          <p>
+            <strong>如果不同的 URL 只占浏览量的一小部分，你在保守的那一头</strong> —— 同一批 URL 被
+            写了又写，压得很好。如果几乎每次浏览都带自己的 URL（带 query string、带着唯一标识），
+            你在激进的那一头，省得也就少一些。
+          </p>
+        </li>
+        <li>
+          <strong>算一下，粗糙地算。</strong>把第一步的总数除以 <strong>50 到 85</strong> ——
+          这是量出来的区间：重复度高的按 50，边际成本按 85。这就是同一批历史在这儿大概的重量。
+          <p>
+            <strong>具体一点：如果你的 PostgreSQL 占了 14 GB，攒了六个月的历史，同一批历史落到
+            大约 170 MB 到 280 MB 之间</strong> —— 一块原来只装得下十五个月的 20 GB 盘，现在装得下
+            好几年。关键不是那个确切的数；关键的是那件剪数据的杂活没了，盘不再是你要操心的事。
+          </p>
+        </li>
+      </ol>
+      <p>
+        要是你根本不想算这个账：<strong>搬一份过去看看。</strong>
+        <code>sumimi migrate umami</code> 读你现有的库，不会改它，而
+        <a href="../after-the-migration/">别人的库搬进来之后有多重</a>那一篇有实测。
+      </p>
 
       <h2>换了引擎之后变了什么：把 DuckDB 编译进二进制</h2>
       <p>
@@ -151,15 +222,17 @@
         </li>
         <li>
           <strong>面板变快了。</strong> 同样那些要花四分之一秒的查询现在是毫秒级，因为引擎只读它
-          需要的那一列，别的都不碰。卡顿本来就是个存储问题，它跟盘的问题一起消失了。
+          需要的那一列，别的都不碰。<strong>这里要公平一点说清楚：多少是引擎的功劳，多少是数据量
+          的功劳</strong> —— 卡顿主要是<em>在聚合半年的行</em>，所以更大的那一半收益来自你现在
+          要聚合的是两星期的行而不是六个月的，引擎换掉是另一部分。
         </li>
         <li>
           <strong>历史变得值得留了。</strong> 有了保留窗口和滚动删除策略（<code>sumimi prune</code>），
           旧数据自己会走，数据永远长不失控。
         </li>
         <li>
-          <strong>备份变得很简单。</strong> 一个实例就是一个目录。<code>sumimi backup</code> 把它
-          拷一份；一个每晚的 cron 加上一份机器外的副本，容灾这件事就做完了。
+          <strong>备份变得很简单。</strong> 一个实例就是一个目录，所以备份就是拷一次这个目录；
+          一个每晚的 cron 加上一份机器外的副本，容灾这件事就做完了。
         </li>
       </ul>
 
@@ -179,14 +252,80 @@
           那件杂活也跟着没了。
         </li>
         <li>
-          <strong>卡顿。</strong> 没有了，理由一样：面板读的是一列，不再是在行式存储上聚合，
-          所以毫秒级就答出来了。
+          <strong>卡顿。</strong> 没有了，理由有两个：面板读的是一列，不再是在行式存储上聚合；
+          而且要聚合的历史只剩下原来的一小部分。
         </li>
       </ul>
       <p>
         一件可以记住的事：<strong>数据只会变大的时候，该选的是存储模型，不是工具</strong> ——
           这里那两个症状本来就是一个问题。
       </p>
+
+      <h2>换过去之后你要做的三件事</h2>
+      <p>
+        这份清单，按最能免掉意外的顺序排。
+      </p>
+      <ol>
+        <li>
+          <strong>把已有的历史搬过去。</strong>你不用从零开始：<code>sumimi migrate umami</code>
+          读旧的 PostgreSQL 库并写进我们这边，而
+          <a href="../after-the-migration/">别人的库搬进来之后有多重</a>那一篇有实测。
+          <em>在</em>你把旧的东西停掉<em>之前</em>做这一步，而且旧库一直留着，直到新的跑上了几天。
+        </li>
+        <li>
+          <strong>把保留窗口设好。</strong>这是你每周都会想一次的设置，所以值得明明白白设一次，
+          而不是留着默认值。环境文件里的 <code>SUMIMI_RETENTION_DAYS</code> 给新站设默认
+          （<code>0</code> 的意思是永远留着），每个站可以用自己的 <code>retentionDays</code> 覆盖。
+          然后由 <code>sumimi prune</code> 去执行它 —— 旧数据自己会走。
+          <strong>没有 cron、也不剪数据的话，历史照样只增不减</strong>，你只是换了一个慢慢变满的盘。
+        </li>
+        <li>
+          <strong>把 cron 改掉。</strong>两件事，这就是备份的全部：
+          <pre class="shell"><code><span class="cmt"># prune：执行保留窗口</span>
+<span class="cmt"># 先停服务 —— CLI 不能打开服务器正开着的那个文件</span>
+15 3 * * *  sumimi service stop --dir /var/lib/sumimi &amp;&amp; \
+             sumimi prune --db /var/lib/sumimi/data.duckdb &amp;&amp; \
+             sumimi service start --dir /var/lib/sumimi
+
+<span class="cmt"># backup：停服务、拷实例目录、再启动</span>
+30 3 * * *  /usr/local/bin/sumimi-backup</code></pre>
+          <p>
+            一个实例就是一个目录，所以备份就是把它拷一份 —— 而<strong>拷在同一台机器上不叫备份</strong>。
+            <strong>拷之前要先停服务</strong>：DuckDB 的预写日志会让一个不停机时拷出来的文件不完整；
+            <code>prune</code> 也是一样，它直接作用在文件上，绝不能作用在服务器正开着的文件上。
+            <a href="../../self-host/">自托管那篇</a>里有完整的脚本，也就十行。留一份在机器外面，
+            旧库就留到你不需要那段历史为止。
+          </p>
+        </li>
+      </ol>
+      <p>
+        而有一件事你<em>不用</em>做：<strong>改你的前端或者埋点脚本</strong>。Umami v2 的 HTTP API
+        是实现了的，所以官方面板和官方埋点脚本对着它不用改就能用。
+      </p>
+
+      <h2>你可以自己查什么</h2>
+      <p>
+        决定之前，三件事。
+      </p>
+      <ol>
+        <li>
+          <strong>你的 PostgreSQL 有多少是索引</strong> —— 上面那两条查询。那是整个消失掉的部分，
+          也是账单上最大的一行。
+        </li>
+        <li>
+          <strong>你的 URL 有多重复</strong> —— 第二条查询。它决定你落在 50 倍那一头还是 85 倍
+          那一头。
+        </li>
+        <li>
+          <strong>你的盘现在到底装着什么</strong>：
+          <pre class="shell"><code>du -sh /var/lib/postgresql/
+df -h /</code></pre>
+          <p>
+            这个数就是要拿去除以 50 或 85 的那个数。而如果答案是「其实我的盘还好」，
+            那你换过去的理由就是另一个症状：点开面板会停的那一下。
+          </p>
+        </li>
+      </ol>
 
       <p class="post-foot">
         那个数背后的实测在<a href="../why-duckdb/">为什么该用列式引擎</a>；那台机器到底能吃下

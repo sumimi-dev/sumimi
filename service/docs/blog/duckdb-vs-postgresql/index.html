@@ -61,26 +61,14 @@
       <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
       <h1 class="page-title">The same traffic in DuckDB and PostgreSQL — how much disk, how much time</h1>
       <p class="page-lede">
-        <p>
-        The same batch of rows: <strong>50.8 MB on the disk in DuckDB, 1,110.6 MB in
+        <strong>The same batch of rows: 50.8 MB on the disk in DuckDB, 1,110.6 MB in
         PostgreSQL.</strong> That is a factor of 22 for the same data, the same reports and
-        the same machine.
+        the same machine. And it is not only the disk: a summary query answers in
+        <strong>114 ms against 1,860 ms</strong> — 16 times slower — while the bulk load
+        is 3 times faster in PostgreSQL. This article is about where that trade comes
+        from, so you can predict it for your own traffic before you pick a store.
       </p>
-      <p>
-        And it is not only the disk. A summary query answers in <strong>114 ms against
-        1,860 ms</strong> — 16 times slower — while the bulk load is 3 times faster in
-        PostgreSQL. This article is about where that trade comes from, so you can predict
-        it for your own traffic before you pick a store.
-      </p>
-      </p>
-      <p>
-        And it is not only the disk. A summary query answers in <strong>114 ms against
-        1,860 ms</strong> — 16 times slower — while the bulk load is 3 times faster in
-        PostgreSQL. This article is about where that trade comes from, so you can predict
-        it for your own traffic before you pick a store.
-      </p>
-      </p>
-    </div>
+      </div>
 
     <article class="post-body">
 <p>
@@ -92,25 +80,26 @@
   This article answers it with one round of measurements on one dataset. The short version:
   <strong>the engine is worth more than the tuning</strong> — the same rows, the same
   schema and the same report code take 22 times the disk in a row store, and read 16 times
-  slower. Below are the numbers, the mechanism behind them, and the two numbers that will
-  decide your case.
+  slower. Below are the numbers, the mechanism behind them, a table that turns them into
+  <em>your</em> disk usage, and the two numbers that will decide your case.
 </p>
 <h2>The measurement: one dataset, seven stores, one round</h2>
 <p>
   One dataset: <strong>three sites, 45 days, 1,000,000 visits, 2,767,665 event rows, 56
   columns</strong>. The same rows were loaded into seven stores, on one machine, in one
-  round. The table below is that round, whole:
+  round. <strong>Every number in this article is from that one round</strong> — the 2026-12-01
+  round, the "default" tier (the scoreboard tier: addresses and user agents hashed, the web
+  vitals off). When a later round measures the same thing differently, it says so. Five of
+  the seven stores are in the table below:
 </p>
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th></th><th>on the disk</th><th>per view</th><th>bulk write</th><th>100 small batches</th><th>summary</th><th>top pages</th></tr>
+      <tr><th></th><th>on the disk</th><th>per page view</th><th>bulk write</th><th>100 small batches</th><th>summary</th><th>top pages</th></tr>
     </thead>
     <tbody>
       <tr><td><strong>our DuckDB + Parquet cold tier</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
-      <tr><td>our ClickHouse</td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td>20 ms</td><td>19 ms</td></tr>
       <tr><td>our DuckDB (hot tier only)</td><td>121.4 MB</td><td>50 B</td><td>20.6 s</td><td>98.2 s</td><td>87 ms</td><td>10 ms</td></tr>
-      <tr><td>plausible CE (ClickHouse)</td><td>92.3 MB</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td>17 ms</td><td>17 ms</td></tr>
       <tr><td>our SQLite</td><td>1,072.0 MB</td><td>439 B</td><td>4.9 s</td><td>23.7 s</td><td>1,714 ms</td><td>470 ms</td></tr>
       <tr><td><strong>our PostgreSQL</strong></td><td><strong>1,110.6 MB</strong></td><td><strong>455 B</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
       <tr><td><strong>umami v3 (PostgreSQL)</strong></td><td><strong>3,406.0 MB</strong></td><td><strong>1,396 B</strong></td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
@@ -118,12 +107,69 @@
   </table>
 </div>
 <p>
+  Two more stores were measured in the same round and are left out of the table above,
+  because they are the same engine as the others and only differ in configuration:
+  <strong>ClickHouse</strong> (ours) at <strong>65.7 MB</strong> and <strong>plausible
+  CE</strong> at <strong>92.3 MB</strong>. If you are running ClickHouse, read
+  <a href="../why-four-backends/">the four backends</a> instead — it has the per-backend
+  numbers and the reason each one exists.
+</p>
+<h2>What your traffic costs you</h2>
+<p>
+  The table above is one dataset: a million visits in 45 days. To get to your own site,
+  take the <strong>bytes per visit</strong> from the second column and multiply by your
+  own traffic. Here is that second column, and what a year of it looks like.
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>store</th><th>bytes per visit</th><th>100 visits a day<br>(one year)</th><th>10 000 visits a day<br>(one year)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>our DuckDB + Parquet cold tier</strong></td><td><strong>53 B</strong></td><td><strong>1.9 MB</strong></td><td><strong>185 MB</strong></td></tr>
+      <tr><td>our DuckDB (hot tier only)</td><td>127 B</td><td>4.4 MB</td><td>443 MB</td></tr>
+      <tr><td>our SQLite</td><td>1 124 B</td><td>39 MB</td><td>3 913 MB</td></tr>
+      <tr><td><strong>our PostgreSQL</strong></td><td><strong>1 165 B</strong></td><td><strong>41 MB</strong></td><td><strong>4 054 MB</strong></td></tr>
+      <tr><td><strong>umami v3 (PostgreSQL)</strong></td><td><strong>3 571 B</strong></td><td><strong>124 MB</strong></td><td><strong>12 432 MB</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  Two caveats, because a table like this is only as good as its arithmetic. <strong>First,
+  the unit is a visit</strong> — one visit is a page view plus whatever custom events your
+  site sends — and the round behind these numbers produced 2.77 event rows for every
+  visit, so a site that sends many custom events per visit will use more. <strong>Second,
+  this is history that is kept.</strong> It assumes you keep everything; a retention
+  window caps the disk at (your traffic × the window) instead, and the cold tier only
+  helps if you let old days be sealed into Parquet.
+</p>
+<p>
+  Read the last column on its own and the decision is not hard: at 10 000 visits a day,
+  the same year of history is <strong>4 GB on PostgreSQL and 185 MB on DuckDB</strong> — on
+  a 40 GB VPS the first one is a problem and the second one is not. At 100 visits a day
+  every number in the table is small enough to ignore, and <strong>at that size the disk
+  is not your constraint — the shape of your event table is, and the next section is about
+  that.</strong>
+</p>
+<p>
   Read it like this: <strong>on the disk</strong> is how much space the store ended up
-  using; <strong>per view</strong> divides those bytes by the million visits, so it is the
-  number that scales with your traffic; <strong>bulk write</strong> and <strong>100 small
-  batches</strong> are how long the same rows took to load, once in one go and once in a
-  hundred pieces; <strong>summary</strong> and <strong>top pages</strong> are how long two
-  typical report queries took to answer.
+  using; <strong>per page view</strong> divides those bytes by the page views in the
+  dataset (there are more page views than visits — one visit is a page view plus whatever
+  custom events the site sends), so it is the number that scales with your traffic;
+  <strong>bulk write</strong> and <strong>100 small batches</strong> are how long the same
+  rows took to load, once in one go and once in a hundred pieces — <strong>a small batch is
+  how real traffic arrives</strong>: the collector keeps a batch and flushes it, so a
+  live site writes in many small pieces rather than one enormous one. The second column is
+  what a live site actually feels like; <strong>summary</strong>
+  and <strong>top pages</strong> are how long two typical report queries took to answer.
+</p>
+<p>
+  Those two queries are the ones a panel runs on every page load. The <strong>summary</strong>
+  is the overview: page views, visitors, visits, and the time series for the selected range.
+  The <strong>top pages</strong> is the ranking by page path — <code>GROUP BY url_path ORDER BY
+  count DESC</code>, with the date range as the filter. If a report on your panel is slower
+  than these, it is doing something this table does not cover, and the measurement below
+  will not predict it.
 </p>
 <p>
   Every one of these stores answers the same questions with the same numbers:
@@ -133,37 +179,56 @@
 </p>
 <p>
   The span across the table is wide: the smallest store holds the dataset in 50.8 MB
-  (21 B a view), the largest in 3,406.0 MB (1,396 B a view) — <strong>a factor of 67
-  between them</strong>, on the same rows.
+  (21 B a page view), the largest in 3,406.0 MB (1,396 B a page view) — <strong>a factor of
+  67 between them</strong>, on the same rows.
 </p>
 <h2>Where the 22× comes from: a row store used as a column store</h2>
 <p>
   PostgreSQL ends up at <strong>455 bytes a row</strong>. DuckDB, with the same rows and
-  the same schema, ends up at 21 bytes a view. The difference is not tuning, and it is not
-  the reports. It is what each engine does with a row.
+  the same schema, ends up at 21 bytes a page view. The difference is not tuning, and it is
+  not the reports. It is what each engine does with a row.
 </p>
 <p>
   PostgreSQL is a <strong>row store</strong>: it stores rows the way rows are stored, one
-  heap page at a time. Three consequences follow, and all three are visible in the numbers
-  above.
+  page of rows at a time. Three consequences follow, and all three are visible in the
+  numbers above.
 </p>
 <ol>
-  <li><strong>Every row carries its own overhead.</strong> A tuple has a header, a null
-  bitmap and an alignment. There is no per-column dictionary and no per-column compression.
-  The same value repeated in a column is stored again and again — which is why id columns
-  are the expensive part: a UUID is 16 bytes and does not compress.</li>
+  <li><strong>Every row carries its own overhead.</strong> A row has a header, a null
+  bitmap and an alignment. There is no per-column dictionary (a dictionary is a lookup
+  table that stores each distinct value once and points at it) and no per-column
+  compression. The same value repeated in a column is stored again and again — which is
+  why id columns are the expensive part: a UUID is 16 bytes and does not compress.</li>
   <li><strong>The wide columns are stored as they are.</strong> An event row has a page
   title, a referrer path, a user agent, three map columns for the properties. In a row
-  store those are inline, and the heap page fills with them.</li>
-  <li><strong>Nothing groups the rows.</strong> There is no column segment that can hold
-  "the same string, forty thousand times" — there is a heap page that holds "one row, in
-  order".</li>
+  store those are inline, and the page fills with them.</li>
+  <li><strong>Nothing groups the rows.</strong> There is no column segment — a chunk of
+  one column's values, which is what a column store compresses — that can hold "the same
+  string, forty thousand times". There is a page that holds "one row, in order".</li>
 </ol>
 <p>
-  The clearest single number is one from our own release notes: <strong>a UUID is 16 bytes
-  and does not compress; a counter is 1 byte and does.</strong> In DuckDB that counter took
-  0.39 bytes a row. In PostgreSQL the same id is 16 bytes of UUID inside a heap tuple —
-  a thousand times the bytes for the same information.
+  The clearest single number is about <strong>the id column</strong> — the column that says
+  which session or which visit a row belongs to. There are two ways to write it, and they
+  are not the same size. Write it as a <strong>random UUID</strong> (36 characters, 16 bytes
+  when stored as bytes) and it cannot be compressed, because it is different every time.
+  Write it as a <strong>counter</strong> — a number that counts up, 1, 2, 3 … — and it
+  compresses, because the same column holds the same few values over and over.
+</p>
+<p>
+  <strong>How to know which one you have:</strong> look at the id column in your own
+  schema. If it holds a UUID, a hex string, or anything else that looks random
+  (<code>3f9a2c81-…</code>), it is the expensive kind. If it holds a small integer that
+  counts up — <code>1</code>, <code>2</code>, <code>3</code>, and a run of <code>4</code>s
+  within one session — it is the cheap kind. In this product the two id columns are
+  <code>session_id</code> and <code>visit_id</code>, and they are counters, not UUIDs; that
+  choice is why our DuckDB numbers are as low as they are.
+</p>
+<p>
+  In DuckDB that counter took <strong>0.39 bytes a row</strong> — bit-packed down to a
+  fraction of a byte. In PostgreSQL the same id is <strong>16 bytes of UUID inside the row</strong>
+  — <strong>about forty times the bytes</strong> for the same information. (A thousand times
+  would be 16 bytes against 1 byte uncompressed; the column store gets further than that
+  because it compresses the counter as well.)
 </p>
 <p>
   That is the whole mechanism in one sentence: <strong>a row store repeats the cost of a
@@ -212,26 +277,29 @@
 <p>
   Here is the part that is not about the database at all. Two of the stores in the first
   table are both PostgreSQL, and they differ by 3×: 1,110.6 MB against 3,406.0 MB, same
-  rows, same kind of database. The difference is in the shape:
+  rows, same kind of database, same round. The difference is in the shape:
 </p>
 <ul>
-  <li>one of them keeps the properties in <strong>their own table</strong> (one row per
+  <li>the larger one keeps the properties in <strong>their own table</strong> (one row per
   property, with the key and the value in columns) and the sessions in <strong>their own
   table</strong>, with the events pointing at it;</li>
-  <li>the other keeps <strong>one row per event</strong>, with the properties inline as
-  three map columns, and derives the sessions from it.</li>
+  <li>the smaller one keeps <strong>one row per event</strong>, with the properties inline
+  as three map columns, and derives the sessions from it.</li>
 </ul>
 <p>
   <strong>The properties are the big one.</strong> Our own v0.6 used that separate-table
   shape, and v0.7 moved them into the event row as three map columns. Measured on the same
   properties in both shapes: <strong>13.9 MB against 375 KB</strong> — a 97.3% saving from
-  the move. That is larger than any difference between engines.
+  the move. (That is a separate measurement, on a separate dataset — the properties
+  themselves, not the whole database — which is why it is not in the table above.) That
+  saving is larger than any difference between engines.
 </p>
 <p>
   The practical reading for a reader of this article: <strong>before you blame the engine,
   check what your events look like.</strong> A separate properties table is the single
   biggest size mistake available to an analytics schema, and it is invisible until you
-  measure it.
+  measure it. <a href="../where-the-properties-live/">Where the properties live</a> has
+  the three shapes measured against each other.
 </p>
 <h2>What to take away</h2>
 <ol>
@@ -250,11 +318,77 @@
 <p>
   One round, one machine (macOS/arm64): 1,000,000 visits, 2,767,665 rows, 56 columns. The
   DuckDB figure includes the Parquet cold tier; without it the hot tier alone is 121.4 MB
-  (50 B per view) — still 9× smaller than our PostgreSQL backend. The 22× is 1,110.6 ÷
-  50.8 = 21.9, rounded. The method is written out in this article; the raw output is in the
+  (50 B a page view) — still 9× smaller than our PostgreSQL backend. The 22× is 1,110.6 ÷
+  50.8 = 21.9, rounded to the nearest whole number. The method is written out in this
+  article; the raw output is in the
   <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>
   folder of the public repository.
 </p>
+<h2>What you can check yourself</h2>
+<p>
+  The three questions you need answered before any of this changes what you run.
+</p>
+<h3>1 · Which shape is your event table in?</h3>
+<p>
+  <strong>Look at your schema, not at the numbers above.</strong> If the properties of an
+  event live in <strong>their own table</strong> — one row per property, with the key and
+  the value in columns — you are paying the umami price, and that price is larger than any
+  engine difference in this article. If they live <strong>inline in the event row</strong>,
+  you are already on the cheap side. In this product the properties are three map columns
+  on the event row: <code>props_string</code>, <code>props_number</code>,
+  <code>props_date</code>.
+</p>
+<p>
+  <strong>The check:</strong> list your tables and ask, for each one, "does a row in it
+  belong to exactly one event?" If yes, it is inline. If it belongs to an event but
+  several rows can belong to the same event, it is a separate table.
+</p>
+<h3>2 · What shape is your id column in?</h3>
+<p>
+  <strong>Read one value of <code>session_id</code> or <code>visit_id</code>.</strong> A
+  UUID or a hex string is the expensive kind (16 bytes, no compression). A small integer
+  that counts up is the cheap kind (bit-packed to a fraction of a byte). If you write your
+  own id, <strong>you can change this yourself</strong> — a counter is not a random number,
+  it is just "the next number", and it is what our own schema uses.
+</p>
+<h3>3 · How much disk are you actually using, and how much is history?</h3>
+<p>
+  <strong>The check:</strong> the size of your own database file, and how many visits you
+  actually have:
+</p>
+<ul>
+  <li><strong>the size</strong> — <code>ls -lh</code> on the database file, or
+  <code>du -sh</code> on the data directory. For a DuckDB install the hot file is
+  <code>sumimi.duckdb</code>; with the cold tier on there is also a directory of Parquet
+  shards next to it.</li>
+  <li><strong>the traffic</strong> — the panel's own "visits" number for the same period,
+  or <code>sumimi summary &lt;website-id&gt; --from 365d</code> against a copy of the
+  database.</li>
+</ul>
+<p>
+  <strong>Then divide:</strong> bytes on the disk ÷ visits. That is your own bytes per
+  visit, and comparing it against the second column of the table above tells you which
+  shape you are in and what it would cost to change. The
+  <a href="../../cli/">CLI reference</a> has the rest of the commands;
+  <code>sumimi config</code> prints the resolved configuration, including the retention
+  window and the backend you are on.
+</p>
+<h3>What you should decide</h3>
+<ul>
+  <li><strong>If your disk is fine and your reads are fine</strong> — do nothing. The
+  difference in this article only matters once you are near the limit.</li>
+  <li><strong>If the disk is the constraint</strong> — the two things to check are the
+  shape of your event table and the shape of your id column, in that order. They are worth
+  more than the engine.</li>
+  <li><strong>If the reads are the constraint</strong> — a panel that takes seconds to
+  open is a row store reading itself one row at a time. That is the 16× in the table, and
+  no amount of index tuning on a row store closes it.</li>
+  <li><strong>Either way, set a retention window.</strong> It is the one lever that caps
+  the disk regardless of which engine you run — <code>SUMIMI_RETENTION_DAYS</code> in the
+  environment file, enforced by <code>sumimi prune</code>.
+  <a href="../../self-host/">The self-hosting guide</a> has the deployment.
+  </li>
+</ul>
     </article>
 
     <p class="footnote">

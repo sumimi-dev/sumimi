@@ -74,6 +74,17 @@
         Here is how the numbers were taken, what each one is worth, and the two traps that
         made them wrong the first time round.
       </p>
+      <p>
+        <strong>Two words first, because the tables below use them everywhere.</strong> A
+        <strong>tier</strong> is the memory budget the server sizes itself to, and there are
+        only two: <strong>minimum</strong> (a 1 vCPU / 512 MB box, the process stays under
+        256 MB) and <strong>recommended</strong> (a 1 vCPU / 1 GB box, under 512 MB). The
+        server picks the tier from the memory it can see, so <strong>if you have not set
+        anything, you are on the tier your box's RAM puts you on</strong> — and you can
+        override it. The <strong>gate</strong> is the rate limit in front of the collector: the
+        server admits that many requests a second and refuses the rest with a
+        <code>503</code>.
+      </p>
 
       <h2>The question, in numbers you can use</h2>
       <p>
@@ -116,8 +127,88 @@
         </li>
       </ul>
 
-      <h2>The rule this replaced: 68 MB plus 7.8 MB per 1 000 requests a second</h2>
+      <h2>How the curve got flattened: the table a deployment is sized from</h2>
       <p>
+        Here is the rule first, because it is the one you size a deployment from:
+        <strong>the peak stops climbing with the traffic rate</strong>. The table below was
+        measured on a <strong>2 vCPU Linux machine</strong>, with the peak taken from
+        <code>/proc/self/status</code> (<code>VmHWM</code>), and <strong>every row is a
+        brand-new server</strong> — so each row is that point's own peak, not a running
+        average. Read the second column for the cost and the last column for what it fits.
+        <strong>The section after this one is where the rule came from</strong> — what it
+        used to be, and the five fixes that changed it.
+      </p>
+      <p>
+        The third column, "the engine holds", is <strong>DuckDB's own share of the
+        memory</strong> — the buffer it is holding, not the whole process. On a small box
+        most of the peak is not the engine at all: it is the collector's queue and the pages
+        the allocator kept.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>The rate offered</th><th>The peak RSS</th><th>The engine holds</th><th>What it fits</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>the minimum tier, with 146 MB to spare</td></tr>
+            <tr><td><strong>10 000 /s</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>the minimum tier, with 141 MB to spare</td></tr>
+            <tr><td><strong>20 000 /s</strong> (the tier's default)</td><td><strong>182 MB</strong></td><td>3 MB</td><td>the minimum tier, with <strong>74 MB to spare</strong></td></tr>
+            <tr><td>40 000 /s</td><td>182 MB</td><td>3 MB</td><td>the minimum tier — and the box is at its ceiling</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        In plain words: the minimum tier's 256 MB promise is met at every rate on this table,
+        and at the tier's default rate of 20 000/s there are still 74 MB to spare.
+      </p>
+      <div class="callout tip">
+        <p class="callout-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+          The curve is flat
+        </p>
+        <p>
+          110 MB at 5 000 a second, 115 MB at 10 000, and <strong>182 MB whether you offer
+          20 000 or 40 000</strong>. The growth over that range is one megabyte per 1 000
+          requests a second — <strong>seven times flatter</strong> than the rule it replaced,
+          and it stops at the ceiling.
+        </p>
+        <p>
+          So the old rule was not a law that got more accurate. <strong>It was a description
+          of a bug</strong>: the peak grew with the traffic because the allocator kept every
+          request's pages, and because the queue moved itself every time it grew. Fix those
+          and the growth goes away.
+        </p>
+      </div>
+      <p>
+        <strong>And a word about the other tables in this post, because they do not agree
+        with this one.</strong> There are three tables of peaks, and they were measured under
+        three different conditions, so <strong>they are not comparable side by side</strong>:
+      </p>
+      <ul>
+        <li>
+          <strong>This table</strong> is the current release, with the allocator's line set,
+          on a 2 vCPU Linux box. It is the one to size from.
+        </li>
+        <li>
+          <strong>The two-machine table</strong> is the same release <em>without</em> the
+          allocator's line — which is why its 5 000/s row reads 138 MB against this table's
+          110 MB.
+        </li>
+        <li>
+          <strong>The refusals table</strong> is from <strong>v0.4.0</strong>, before the five
+          fixes, so its peaks are the old ones. Its point is the refusals, not the peaks.
+        </li>
+      </ul>
+      <p>
+        Each table says its own conditions at the top. If you are comparing two numbers, check
+        that they come from the same table first.
+      </p>
+
+      <h2>How it got there: the rule this replaced</h2>
+      <p>
+        This is the history, not the rule you should plan with — the rule is the table above.
+        <strong>If you only want the conclusion, it is this: the memory stopped growing with
+        the traffic, five fixes did it, and the biggest fix was not where anyone expected.</strong>
         The first machine gave a clean line: <strong>the peak &asymp; 68 MB + 7.8 MB per 1 000
         requests a second</strong>. The engine was only 2–12 MB of it. The rest was the
         collection path and the allocator.
@@ -161,51 +252,6 @@
           <strong>The allocator kept the pages it took</strong> instead of giving them back.
         </li>
       </ul>
-
-      <h2>How the curve got flattened: the table a deployment is sized from</h2>
-      <p>
-        After those five fixes the peak stopped climbing with the traffic rate. The table
-        below is the one you size a deployment from. It was measured on a <strong>2 vCPU
-        Linux machine</strong>, with the peak taken from <code>/proc/self/status</code>
-        (<code>VmHWM</code>), and <strong>every row is a brand-new server</strong> — so each
-        row is that point's own peak, not a running average. Read the second column for the
-        cost and the last column for what it fits.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>The rate offered</th><th>The peak RSS</th><th>The engine holds</th><th>What it fits</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>the minimum tier, with 146 MB to spare</td></tr>
-            <tr><td><strong>10 000 /s</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>the minimum tier, with 141 MB to spare</td></tr>
-            <tr><td><strong>20 000 /s</strong> (the tier's default)</td><td><strong>182 MB</strong></td><td>3 MB</td><td>the minimum tier, with <strong>74 MB to spare</strong></td></tr>
-            <tr><td>40 000 /s</td><td>182 MB</td><td>3 MB</td><td>the minimum tier — and the box is at its ceiling</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        In plain words: the minimum tier's 256 MB promise is met at every rate on this table,
-        and at the tier's default rate of 20 000/s there are still 74 MB to spare.
-      </p>
-      <div class="callout tip">
-        <p class="callout-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-          The curve is flat
-        </p>
-        <p>
-          110 MB at 5 000 a second, 115 MB at 10 000, and <strong>182 MB whether you offer
-          20 000 or 40 000</strong>. The growth over that range is one megabyte per 1 000
-          requests a second — <strong>seven times flatter</strong> than the rule it replaced,
-          and it stops at the ceiling.
-        </p>
-        <p>
-          So the old rule was not a law that got more accurate. <strong>It was a description
-          of a bug</strong>: the peak grew with the traffic because the allocator kept every
-          request's pages, and because the queue moved itself every time it grew. Fix those
-          and the growth goes away.
-        </p>
-      </div>
 
       <h2>What one line of the environment file buys</h2>
       <p>
@@ -281,6 +327,18 @@
         20 000 requests a second, so it did less work, and its peak is lower because it
         finished less — not because it was more frugal.
       </p>
+      <p>
+        <strong>And what about one core — the machine most people buy?</strong> We did not
+        measure a single-core box directly, so here is the honest derivation: the ceiling is
+        set by how fast the CPU can parse requests, and the two measured ceilings are
+        <strong>about 19 700/s on two cores</strong> and <strong>more than 40 000/s on ten
+        cores</strong> — which is 19 700/s for two cores and about 4 000/s per core, with
+        the ten-core box reaching its own limit before the CPU does. <strong>One core is
+        therefore about 10 000 requests a second</strong>, and over a real network, where
+        the memory costs about a fifth more, <strong>about 8 000/s</strong>. Treat that as a
+        number to plan with, not a measured one: the way to find your own is to set the gate
+        below it and read the refusals.
+      </p>
 
       <h2>What the network costs: about a fifth of the memory</h2>
       <p>
@@ -301,9 +359,12 @@
         </table>
       </div>
       <p>
-        <strong>The network costs about 20% of the memory.</strong> The requests arrive in
-        batches — they wait for each other on the wire — so the server parses a batch at a
-        time and the peak is higher. The tail follows: at 5 000/s over the internet
+        <strong>The network costs about 20% of the memory.</strong> The mechanism is the
+        latency, not the traffic: over a wire with 39 ms of round trip, a request that
+        arrives is answered 39 ms later, and in those 39 ms the other requests keep
+        arriving. So the server is holding a whole batch of them in memory at once, where
+        over loopback it was holding one. More in memory at the same instant is a higher
+        peak. The tail follows: at 5 000/s over the internet
         <strong>0.7% of the requests timed out</strong> (529 of 75 000), against zero over
         loopback.
       </p>
@@ -320,6 +381,24 @@
         minimum tier's 128 MB engine. The columns are: the rate offered, the peak, how many
         requests were refused, and the queue depth at the end. Read the third column — that
         is the point of the table.
+      </p>
+      <p>
+        <strong>The variable that sets it is <code>SUMIMI_MAX_ADMIT_RPS</code></strong>, and it
+        is on by default: the server works it out from the memory it has, at
+        <strong>20 000 requests a second for every 128 MB of the database's budget</strong>.
+        So a 512 MB box gets 20 000/s and a 1 GB box gets 40 000/s without you doing
+        anything. <strong>On a 512 MB box, set it to 15 000</strong> — that is the number
+        that holds over a real network, and it is the one number in this post worth setting
+        yourself:
+      </p>
+      <pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env</span>
+SUMIMI_MAX_ADMIT_RPS=15000
+MALLOC_MMAP_THRESHOLD_=65536</code></pre>
+      <p>
+        Setting it to <code>0</code> turns the gate off, which is a bad idea on a small box:
+        a server that never says no is a server that runs out of memory. If the traffic
+        spikes, the gate is what keeps the memory where it is instead of taking the box with
+        it.
       </p>
       <div class="table-wrap">
         <table>
@@ -373,6 +452,98 @@
         <code>/api/heartbeat</code>, and that is the number to believe.
       </p>
 
+      <h2>What you can check yourself</h2>
+      <p>
+        Three commands, on your own box, that tell you whether the numbers above apply to
+        you. None of them needs anything installed.
+      </p>
+      <ol>
+        <li>
+          <strong>The server's own peak, in one line.</strong> The peak is the number to
+          believe, and the server keeps it in its own <code>/proc</code> entry:
+          <pre class="shell"><code>cat /proc/$(pidof sumimi | awk '{print $1}')/status | grep VmHWM</code></pre>
+          <p>
+            <code>VmHWM</code> is the high-water mark — the most memory the process has ever
+            held. On the minimum tier it should sit <strong>under 256 MB</strong>; on the
+            recommended tier, under 512 MB. If it is above that, something on the box is
+            yours, not the server's. <strong>Do not read this number with <code>ps</code> or
+            <code>top</code></strong> — that is the trap above, and it will give you a
+            parent's number.
+          </p>
+        </li>
+        <li>
+          <strong>The same number, over HTTP, without touching the process.</strong> The
+          server publishes its own counters, and the queue depth is the one to watch:
+          <pre class="shell"><code>curl -s https://your-analytics.example.com/api/heartbeat</code></pre>
+          <p>
+            It returns <code>ok</code>, <code>version</code>, <code>uptimeSeconds</code>,
+            <code>queued</code>, <code>dropped</code> and <code>websites</code>. The
+            <strong><code>queued</code> counter should sit near zero</strong> — that is the
+            events waiting to be written. The
+            <strong><code>dropped</code> counter should be zero</strong>: a non-zero number
+            means the queue overflowed and the server shed the oldest buffered events, which
+            means it was overloaded. If <code>dropped</code> is climbing, lower
+            <code>SUMIMI_MAX_ADMIT_RPS</code>.
+          </p>
+        </li>
+        <li>
+          <strong>Whether you are near the ceiling, without measuring anything.</strong> The
+          server refuses what is over the gate with a <code>503</code> and a
+          <code>Retry-After</code>:
+          <pre class="shell"><code>journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
+          <p>
+            <strong>Refusals are not a fault</strong> — they are the gate doing its job. If
+            you see them, your traffic is above what you told the server to expect: either
+            raise <code>SUMIMI_MAX_ADMIT_RPS</code> if the machine has room, or leave it and
+            accept the refusals.
+          </p>
+        </li>
+      </ol>
+      <p>
+        And if you want the memory the server reports rather than the one the kernel sees,
+        the <code>duckdbMemoryBytes</code> field in the same heartbeat response is the
+        engine's own share. It is <strong>not</strong> the whole process — it is the part of
+        the footprint the engine is holding, and the difference between the two is DuckDB's
+        own working memory.
+      </p>
+
+      <h2>From requests a second to your own traffic</h2>
+      <p>
+        "Fifteen thousand requests a second" is not a thing you can picture. Here is the
+        translation, and it is worth doing before you buy a bigger box.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Your site</th><th>What that is in requests a second</th><th>Against the 15 000/s ceiling</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>100 visits a day</td><td>0.0012 /s</td><td>about a thirteen-millionth</td></tr>
+            <tr><td>500 visits a day</td><td>0.0058 /s</td><td>about a two-and-a-half-millionth</td></tr>
+            <tr><td>5 000 visits a day</td><td>0.058 /s</td><td>about a quarter of a millionth</td></tr>
+            <tr><td>100 000 visits a day</td><td>1.16 /s</td><td>about a thirteen-thousandth</td></tr>
+            <tr><td>a busy hour: 10 000 visits in an hour</td><td>2.8 /s</td><td>about a five-thousandth</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>An ordinary small site is nowhere near the ceiling.</strong> A personal blog
+        with 500 views a day asks for 0.006 requests a second, spread across twenty-four
+        hours; even if every one of them arrived in the same second, the server would be
+        using a rounding error of its budget. The 15 000/s number is not a target you are
+        failing to reach — it is the point at which the machine starts refusing, and the
+        distance between your site and that point is four to six orders of magnitude.
+      </p>
+      <p>
+        What is <em>not</em> far away is the disk. At 500 visits a day the rows are 9 MB a
+        year with the cold tier on and 22 MB a year without it (the arithmetic is in
+        <a href="../the-retrospective/">the six claims</a>), so a small site will not fill
+        a disk either. The two things that do fill a small box are a crawler hitting you
+        thousands of times an hour, and a bot loop — and both of those show up in the
+        <code>queued</code> and <code>dropped</code> counters before they show up on the
+        disk.
+      </p>
+
       <h2>What you can take away from this</h2>
       <p>
         Here is the whole thing, with the caveats attached:
@@ -390,12 +561,24 @@
         <li>
           <strong>The CPU is the limit, not the memory.</strong> A 2 vCPU EPYC box served
           about 19 700 requests a second and refused everything above it; the 10-core M5
-          served more than 40 000. One core lands in between — and the gate has to be set
+          served more than 40 000. <strong>One core — the machine most people buy — works out
+          at about 10 000/s, and about 8 000/s over a real network</strong> (derived from
+          the two measured ceilings, not measured directly). The gate has to be set
           <em>below</em> the machine's ceiling, not above it.
         </li>
         <li>
-          <strong>The disk fills first.</strong> 15 000 page views a second is 1.3 million a
-          day, which is about 50 GB a year of rows. Keep the history you want, let the
+          <strong>Your own site is far below all of these.</strong> 500 views a day is
+          0.006 requests a second — a two-and-a-half-millionth of the ceiling. The distance
+          between an ordinary site and the point where the machine starts refusing is four
+          to six orders of magnitude.
+        </li>
+        <li>
+          <strong>The disk fills first.</strong> 15 000 page views a second is 1.3 <strong>billion</strong> a
+          day — at the 50 bytes a view our DuckDB tier needs (the measured figure from the
+          round where the history was still in DuckDB's own file; with the cold tier folding
+          it into Parquet, a view costs 23 bytes and the same traffic is 30 GB a day), that is
+          <strong>about 65 GB a
+          day</strong> of rows, or 24 TB a year. Keep the history you want, let the
           retention window and <code>sumimi prune</code> do the rest, and keep a backup.
         </li>
       </ul>

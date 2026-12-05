@@ -64,101 +64,169 @@
   data.
 </p>
 
+<h2>Where to start</h2>
+<p>
+  Twelve posts, arranged newest first. If you want to be walked through it, read
+  them in this order instead — and the order is by <strong>the question you
+  have</strong>, not by the date.
+</p>
+<div class="callout tip">
+  <p class="callout-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+    First three, if you are deciding whether to switch
+  </p>
+  <p>
+    <strong>1 · <a href="leaving-umami/">Why you would leave Umami</a></strong> — the
+    problem in two symptoms: a disk that fills up and never gives the space back, and
+    panels that stutter. Read this one first because it is the shortest and it names
+    what the other eleven are about.
+  </p>
+  <p>
+    <strong>2 · <a href="duckdb-vs-postgresql/">The same rows in 50.8 MB against
+    1,110.6 MB</a></strong> — the headline number, with all seven stores on the same
+    rows and the mechanism behind the gap. <strong>This is the post to read if you
+    only read one</strong>: it carries the dataset, the read times, and the write
+    times where PostgreSQL wins.
+  </p>
+  <p>
+    <strong>3 · <a href="why-four-backends/">Four storage backends — when to use
+    which</a></strong> — what each engine is for and what it costs, so the switching
+    decision is not a guess.
+  </p>
+  <p>
+    Then, <strong>if you are moving your data</strong>: <a href="after-the-migration/">Moving a
+    umami database across</a> — measured on a real three-and-a-half-year umami instance.
+    And <strong>if you want the reasoning behind the numbers</strong>:
+    <a href="the-retrospective/">The six principles behind our storage</a> — the short
+    version, with a link from each principle to the experiment that measured it.
+  </p>
+</div>
+<div class="callout">
+  <p class="callout-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v.01M12 13.5c0-1.5 2-2 2-3.5a2 2 0 1 0-4 0"/></svg>
+    Then three more, if you are sizing a machine or tuning your own data
+  </p>
+  <p>
+    <strong>4 · <a href="how-much-traffic/">How much traffic can a 512 MB / 1 vCPU
+    server take?</a></strong> — the measured ceiling, the memory knob, and the two
+    traps that made the first answer wrong.
+  </p>
+  <p>
+    <strong>5 · <a href="duckdb-compression/">Can you pick the compression per
+    column?</a></strong> — the answer is no, on all 51 columns; and the knob that
+    does work is the unit of your timestamps. This one is the most directly applicable
+    to your own data.
+  </p>
+  <p>
+    <strong>6 · <a href="the-sort-key/">The sort key is worth 8.5% in Parquet and
+    1.6% in DuckDB</a></strong> — the cheapest change available, and how to tell
+    which of the two numbers applies to you.
+  </p>
+  <p>
+    The rest are the long tail: <a href="why-duckdb/">why a column store</a>,
+    <a href="where-the-properties-live/">where event properties live</a>,
+    <a href="version-by-version/">how the storage changed version by version</a>,
+    <a href="sumimi-lite/">the SQLite mode we measured and did not ship</a>.
+  </p>
+</div>
+
+<h2>All twelve posts</h2>
 <ul class="post-list">
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>6 min read</span></p>
     <h2><a href="the-retrospective/">The six principles behind our storage</a></h2>
     <p>
-      What we believe about the shape of analytics data, why each belief is true, and the
-      number that shows it — the short version of the six principles, with the experiment
-      behind each one.
+      <strong>After reading it you will know</strong> what we believe about the shape of
+      analytics data and which number holds up each belief — and be able to check any
+      one of them against the experiment behind it.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span></p>
     <h2><a href="the-sort-key/">The sort key is worth 8.5% in Parquet and 1.6% in DuckDB — here is how to tell which one you have</a></h2>
     <p>
-      The order you write your rows in decides how well the file compresses. On the same
-      rows it is worth 8.5% of a Parquet shard and 1.6% of a DuckDB file — and that
-      difference decides where your history should live.
+      <strong>After reading it you will know</strong> whether the order your rows are
+      written in is worth changing where your history lives, and how to find out which
+      of the two numbers is yours.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span></p>
     <h2><a href="where-the-properties-live/">Where event properties live — three ways to store them, and what each one costs</a></h2>
     <p>
-      Where you put the event properties decides three things at once: 97% of the space on
-      the disk, 33% of the write time, and whether a read has to join. This is that
-      decision, told as four stories.
+      <strong>After reading it you will know</strong> what putting your event properties
+      in the event row costs and buys — 97% of the space, 33% of the write time, and
+      whether a read has to join.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
     <h2><a href="after-the-migration/">Moving a umami database across — yes, and here is what it weighs</a></h2>
     <p>
-      You can bring your umami database across. Measured on a real three-and-a-half-year
-      umami instance, not a fixture: what it weighs before, after each step, and at the
-      end.
+      <strong>After reading it you will know</strong> what your umami database weighs
+      before you move it, after each step, and at the end — and which three levers
+      decide the number.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
     <h2><a href="version-by-version/">How the storage changed version by version — what each change saved on disk, and what it cost</a></h2>
     <p>
-      Each release changed one thing about the shape of the data, and each one was
-      measured before it was made. Here is v0.5 through v0.8, each version's own
-      before-and-after.
+      <strong>After reading it you will know</strong> what the current shape of your data
+      is, and what each of the six changes that got it there bought and gave up.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
     <h2><a href="why-four-backends/">We provide four storage backends — when to use which</a></h2>
     <p>
-      DuckDB, ClickHouse, PostgreSQL and SQLite, measured on the same rows. What each one
-      is for, what it costs you, and when it is worth switching.
+      <strong>After reading it you will know</strong> what each of DuckDB, ClickHouse,
+      PostgreSQL and SQLite is for, what it costs you, and whether switching is worth
+      it.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
     <h2><a href="sumimi-lite/">We tried "SQLite hot writes plus Parquet history" — it was faster, and we did not ship it</a></h2>
     <p>
-      SQLite writes 3.2–4.2× faster than DuckDB and holds six times less memory, and the
-      history read in 0.03 s. Two reasons we dropped it anyway — and the idea we kept from
-      it.
+      <strong>After reading it you will know</strong> that writing 3.2–4.2× faster than
+      DuckDB is possible, why it is not what Sumimi does, and which idea we kept from
+      it anyway.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
     <h2><a href="duckdb-compression/">Can you pick the compression per column? On all 51 of ours, the engine won</a></h2>
     <p>
-      DuckDB 2.0 lets you write <code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)</code>.
-      We tried it on every column we have; the engine's own choice beat us on all 51. The
-      knob that does work is not a codec.
+      <strong>After reading it you will know</strong> that the per-column compression
+      knob is not worth turning, and that the lever that works is the unit of your
+      timestamps.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
     <h2><a href="duckdb-vs-postgresql/">The same rows in 50.8 MB against 1,110.6 MB — what the storage engine buys</a></h2>
     <p>
-      Four engines, the same 2,767,665 event rows, one machine, one round. The size gap,
-      the query times, and the one axis where PostgreSQL wins.
+      <strong>After reading it you will know</strong> the headline number and the
+      mechanism behind it: four engines, the same 2,767,665 event rows, one machine,
+      one round — and the one axis where PostgreSQL wins.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-05">5 November 2026</time><span>7 min read</span></p>
     <h2><a href="leaving-umami/">Why you would leave Umami: the disk fills up, and the panels stutter</a></h2>
     <p>
-      A 1 GB box, a 20 GB disk and a handful of small sites. The disk kept filling up and
-      the dashboard kept stuttering — why the fix was a storage engine rather than another
-      analytics tool.
+      <strong>After reading it you will know</strong> which two symptoms come from the
+      same cause, and why the fix was a storage engine rather than another analytics
+      tool.
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-06">6 November 2026</time><span>9 min read</span></p>
     <h2><a href="why-duckdb/">Why a website analytics database should be columnar, not a general-purpose one</a></h2>
     <p>
-      The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on
-      DuckDB. Where the difference actually comes from — and why the answer is not "the
+      <strong>After reading it you will know</strong> where the size difference between
+      the two engines actually comes from — and that the answer is not "the
       compression", but "no indexes on a table that is only ever appended to".
     </p>
   </li>
@@ -166,10 +234,42 @@
     <p class="post-meta"><time datetime="2026-11-09">9 November 2026</time><span>9 min read</span></p>
     <h2><a href="how-much-traffic/">How much traffic can a 512 MB / 1 vCPU server take?</a></h2>
     <p>
-      The rule used to be 68 MB plus 7.8 MB per 1 000 requests a second. After seven fixes
-      the curve is flat, the memory promise holds with room to spare, and the CPU is what
-      limits a small box — with the method, the traps and the numbers written down.
+      <strong>After reading it you will know</strong> the rate a small box actually
+      serves, why the memory promise holds with room to spare, and that the CPU is
+      what limits you — with the method and the two traps written down.
     </p>
+  </li>
+</ul>
+
+<h2>How some of these fit together</h2>
+<ul>
+  <li>
+    <strong><a href="why-duckdb/">Why a columnar database</a> and
+    <a href="duckdb-vs-postgresql/">the same rows in 50.8 MB</a> are the same
+    argument at two lengths.</strong> The first is the mechanism — why a row store
+    spends 68% of its space on indexes. The second is the measurement of that
+    mechanism, on one dataset, with every store on it. Read the second for the
+    numbers, the first for why they came out that way.
+  </li>
+  <li>
+    <strong><a href="leaving-umami/">Why you would leave Umami</a> is the problem;
+    <a href="why-duckdb/">why a columnar database</a> is the answer.</strong> The
+    first is about a disk that fills up and panels that stutter. The second is about
+    the storage decision that fixes both. Read them in that order.
+  </li>
+  <li>
+    <strong><a href="the-retrospective/">The six principles</a> is the index of the
+    other six measurement posts.</strong> Each principle links to the experiment
+    behind it: the sort key, the properties, the shape, the append-only rule, the
+    tiering, the timestamp unit. Read the short version first if you want the map
+    before the territory.
+  </li>
+  <li>
+    <strong><a href="sumimi-lite/">The SQLite mode we did not ship</a> and
+    <a href="../storage/parquet-ifies-the-storage/">the cold tier</a> are the same idea at two
+    stages.</strong> The experiment was faster and was dropped; the idea it left
+    behind became the cold tier, which shipped. The blog post is the experiment; the
+    principle page is what survived it.
   </li>
 </ul>
 

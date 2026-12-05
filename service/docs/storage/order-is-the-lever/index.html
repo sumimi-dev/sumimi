@@ -69,8 +69,26 @@
       <h2>The principle</h2>
       <p>
         A column store compresses a column by looking at the values it holds.
-        A dictionary, a bit-packing and a run-length encoding all reward
-        <strong>values that are alike sitting close together</strong>.
+        Three of the ways it does that are worth naming, because the whole page
+        turns on which of them you are talking about:
+      </p>
+      <ul>
+        <li>
+          <strong>A dictionary</strong> — the column's distinct values are listed
+          once, and every row then holds a small number instead of the value.
+        </li>
+        <li>
+          <strong>Bit-packing</strong> — the values are stored as bits, using only
+          as many bits as the range of the values needs.
+        </li>
+        <li>
+          <strong>A run-length encoding</strong> — a stretch of identical values
+          is stored as "this value, this many times".
+        </li>
+      </ul>
+      <p>
+        All three reward <strong>values that are alike sitting close
+        together</strong>.
       </p>
       <p>
         So the order the rows are written in is part of the data's shape — and
@@ -79,9 +97,15 @@
       </p>
       <h2>The number</h2>
       <p>
-        Our Parquet shards, same rows, same columns, only the key changed:
+        The same rows in the same columns, only the key changed:
         <strong>19.1 → 17.5 bytes a row</strong> (−8.5%), and the visits went
         from 24.0% to <strong>99.9%</strong> sitting in one piece.
+      </p>
+      <p>
+        <strong>A visit in one piece</strong> means this: the rows belonging to
+        one visit sit next to each other in the file, so reading one visit reads
+        one contiguous stretch. It is a property of the file's layout, not of
+        the data — and it is the number that moved.
       </p>
       <p>
         The same order, applied to DuckDB's <em>own</em> storage, is worth
@@ -90,7 +114,20 @@
         is format-specific: <strong>in Parquet the sort key is worth about 8%;
         in DuckDB's native files it is worth about 1.6%</strong>.
       </p>
+      <p>
+        Read that last sentence first if you are skimming: <strong>the same lever
+        is worth five times as much in one file format as in the other</strong>,
+        and the format is the thing you can check.
+      </p>
       <h2>Where it lands in the product</h2>
+      <p>
+        A <strong>Parquet shard</strong> is one Parquet file in the
+        <strong>cold tier</strong> — the older days, written out beside your
+        DuckDB file, one shard per day, written once and never rewritten. On
+        your machine it is a file under <code>&lt;your database
+        path&gt;.cold/</code>; Parquet is a standard columnar file format, so
+        DuckDB, Spark, Polars or pandas can all read it.
+      </p>
       <p>
         The cold tier's shards are written by <code>(day, visit_id, event_id)</code>:
         the day first (it is a fixed number of seconds, so partitions and
@@ -103,6 +140,35 @@
         If it lives in a column store's own files, the same key buys you a
         fraction of that.
       </p>
+      <h2>What this means for you</h2>
+      <p>
+        <strong>Which of the two you have</strong> is one question: does your
+        history live in Parquet files, or in the engine's own files? The
+        <strong>hot tier</strong> is the recent days in one DuckDB file per
+        site — that is the engine's own storage, where the lever is worth 1.6%.
+        The <strong>cold tier</strong> is the Parquet shards, where it is worth
+        8.5%.
+      </p>
+      <ul>
+        <li>
+          <strong>To look:</strong> list your instance directory — the DuckDB
+          files are the ones ending in <code>.duckdb</code>, and the cold tier
+          is the directory beside them with <code>.cold</code> on the end. If
+          that directory exists and is not empty, your history is in Parquet.
+        </li>
+        <li>
+          <strong>To check the order of a shard:</strong> open it with any
+          Parquet reader and look at the first columns' values — if the day
+          column is already sorted, the shard is already written in the order
+          that pays.
+        </li>
+        <li>
+          <strong>To decide:</strong> if your history is in Parquet and you write
+          it yourself, add the sort key to the write — it is the cheapest
+          change available and it is worth about 8%. If your history is in a
+          DuckDB file, do not bother: the same key is worth 1.6%.
+        </li>
+      </ul>
       <h2>Where the full experiment is</h2>
       <p>
         The complete measurement is in

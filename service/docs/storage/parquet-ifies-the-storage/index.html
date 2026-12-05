@@ -70,8 +70,16 @@
       <p>
         A row store writes fast and reads slowly; a column store writes slowly
         and reads fast. But <strong>the space the hot data takes is
-        temporary</strong> — the hot tier only holds the last few days before
-        they are sealed away.
+        temporary</strong> — the <strong>hot tier</strong> only holds the last
+        few days before they are moved away.
+      </p>
+      <p>
+        <strong>The hot tier</strong> is the recent days, in one DuckDB file per
+        site — the first place a query looks. <strong>The cold tier</strong> is
+        the older days, written out as <strong>Parquet shards</strong> beside
+        it: one Parquet file per day, written once and never rewritten.
+        Parquet is a standard columnar file format, so DuckDB, Spark, Polars
+        and pandas can all open a shard.
       </p>
       <p>
         So the two can be combined: <strong>the hot days in a row store</strong>
@@ -99,13 +107,50 @@
         carefully, and SQLite's shortcomings are too obvious for hot data and
         for custom queries — indexes cover the regular queries, but a custom
         query is very hard to accelerate with indexes, and its reads are 15×
-        slower (a summary: 1,714 ms against DuckDB's 114 ms).
+        slower (the overview panel — the one that shows page views, visitors
+        and the time series: 1,714 ms against DuckDB's 114 ms).
       </p>
       <p>
         What we kept from it was the idea: <strong>the storage can be
-        Parquet-ified</strong>. That became the cold tier — the same Parquet
-        shards, written by the product itself, and read in place.
+        Parquet-ified</strong> — which just means <strong>the history is kept
+        as Parquet files instead of as rows inside the engine's own
+        format</strong>. That became the cold tier: the same Parquet shards,
+        written by the product itself and read in place.
       </p>
+      <p>
+        <strong>The cold tier is off by default.</strong> It is a background
+        job, switched on by setting <code>SUMIMI_COLD_INTERVAL_SECS</code> to
+        an interval in seconds — <code>0</code>, the default, means it never
+        runs, and the rows stay in the hot tier. The rows it moves are the ones
+        older than <code>SUMIMI_COLD_GRACE_DAYS</code> days (default 2).
+      </p>
+      <h2>What this means for you</h2>
+      <p>
+        <strong>Which one you are on</strong> is one question: does your instance
+        directory hold a <code>.cold</code> directory? If it does not, your
+        history is all in the hot tier and you are paying 50 B a view; if it
+        does, the days older than the grace period are in Parquet.
+      </p>
+      <ul>
+        <li>
+          <strong>To look:</strong> list your instance directory. The
+          <code>.duckdb</code> files are the hot tier; the directory beside
+          them with <code>.cold</code> on the end holds the shards, one
+          <code>part=&lt;day&gt;</code> directory per day.
+        </li>
+        <li>
+          <strong>To open a shard yourself:</strong> yes — a shard is an
+          ordinary Parquet file, and <code>duckdb</code> reads it directly, as
+          does any other tool that reads Parquet.
+        </li>
+        <li>
+          <strong>To decide:</strong> turn the cold tier on when the disk, not
+          the CPU, is what limits you. The cost is that the reports read two
+          places at once: the overview panel went from 55 ms to 80 ms in the
+          measurement on the <a href="../../">home page</a>. If your history is
+          small enough to fit, leave it off and keep the simpler shape.
+        </li>
+      </ul>
       <h2>Where the full experiment is</h2>
       <p>
         The three numbers, the mechanism and the two reasons it was dropped are

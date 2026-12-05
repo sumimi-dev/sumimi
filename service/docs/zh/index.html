@@ -135,6 +135,116 @@
   但盘不再是你要操心的事。
 </p>
 
+<h2>按我自己的流量算盘</h2>
+<p>
+  下面那些表量的是一个数据集。这里是同样那笔账，按<strong>你自己</strong>的流量算出来 ——
+  装之前就知道盘要多大
+</p>
+<p>
+  那个单位是<strong>一次浏览</strong> —— 一次请求看一个页面。一次访问是一次浏览加上你这个站发的自定义事件，
+  所以它至少是一次浏览，通常还多一点点
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>你的流量</th><th>一年多少次浏览</th><th>一年占多少盘</th><th>十年</th><th>一块 40 GB 的盘能撑</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>每天 100 次浏览</strong></td><td>36 500</td><td><strong>1.8 MB</strong></td><td>18 MB</td><td>比这块盘活得久</td></tr>
+      <tr><td><strong>每天 10 000 次浏览</strong></td><td>3 650 000</td><td><strong>183 MB</strong></td><td>1.8 GB</td><td>大约 220 年</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  那是<strong>只有热层</strong>的数 —— 最近几天的数据，一个站一个 DuckDB 文件，<strong>每次浏览 50 字节</strong>。
+  <strong>冷层</strong>是老的那几天，写成放在那个文件旁边的 <strong>Parquet 分片</strong>，<strong>每次浏览 23 字节</strong>：
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>你的流量</th><th>一年占多少盘</th><th>十年</th><th>一块 40 GB 的盘能撑</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>每天 100 次浏览</strong></td><td><strong>0.77 MB</strong></td><td>7.7 MB</td><td>比这块盘活得久</td></tr>
+      <tr><td><strong>每天 10 000 次浏览</strong></td><td><strong>77 MB</strong></td><td>0.77 GB</td><td>大约 520 年</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  <strong>这两层用的词：</strong><strong>热层</strong>是最近几天的数据 —— 查询第一个找的就是它，一个站一个 DuckDB 文件。
+  <strong>冷层</strong>是老的那几天，存成 <strong>Parquet 分片</strong>：一天一个 Parquet 文件，写一次就再也不改，
+  放在你 DuckDB 文件旁边的一个目录里。Parquet 是个标准的列式格式，DuckDB · Spark · Polars · pandas 都打得开一个分片。
+  <strong>冷层默认是关的</strong> —— 它是一个后台作业，靠设 <code>SUMIMI_COLD_INTERVAL_SECS</code> 打开，
+  默认的 <code>0</code> 意思是它从不运行
+</p>
+<p>
+  上面那些字节数与这页下面那些表是同一轮量的：<strong>100 万次访问、一台机器、v0.7.0</strong>。
+  你自己的 URL 与标题有多重复会移动这个数 —— 500 个长 URL 的站比 5 万个的站重复得多，也就压得更狠
+</p>
+
+<h2>留多久，在哪改</h2>
+<p>
+  保留窗口就是<strong>Sumimi 保留多少天历史</strong>。它按部署设置，而
+  <code>sumimi prune</code> 用它决定删什么
+</p>
+<ul>
+  <li>
+    <strong>在哪改</strong>：环境变量 <code>SUMIMI_RETENTION_DAYS</code>，或者服务器上的
+    <code>--retention-days &lt;n&gt;</code> 这个参数
+  </li>
+  <li>
+    <strong>默认多久</strong>：<strong>0 —— 永远留着</strong>。不设数字，就什么都不删
+  </li>
+  <li>
+    <strong>怎么生效</strong>：<code>sumimi prune</code> 删掉比窗口更老的行。
+    那是一条你手动跑的命令，不是自己跑起来的作业 —— 所以你不问，它就不删
+  </li>
+</ul>
+<p>
+  小盘上多数人想要的是 <strong>365</strong>：留一年，更老的都不要。
+  <strong>在需要之前就设好</strong> —— 盘满了会把服务一起带下去，而靠手工清盘是杂活，不是计划
+</p>
+
+<h2>多站要备份哪些文件</h2>
+<p>
+  一个实例是<strong>一个目录</strong>，备份就是把它拷一份。完整的做法 —— 那个脚本、那条 cron 与还原 ——
+  在<a href="self-host/">自托管那一页</a>。短一点的版本，回答「我有几个站，要备份几个文件」：
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>是什么</th><th>在哪</th><th>N 个站要几个</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>事件 —— 一个站一个文件</td>
+        <td><code>&lt;db&gt;.sites/</code></td>
+        <td><strong>N 个文件</strong>，在一个目录里</td>
+      </tr>
+      <tr>
+        <td>冷层 —— 那些 Parquet 分片</td>
+        <td><code>&lt;db&gt;.cold/</code></td>
+        <td><strong>一个目录</strong>，一个站一个子目录</td>
+      </tr>
+      <tr>
+        <td>站、账号与日志</td>
+        <td><code>&lt;db&gt;</code> 与 <code>instance.sqlite</code></td>
+        <td>各一个文件</td>
+      </tr>
+      <tr>
+        <td>签名密钥</td>
+        <td><code>jwt-secret</code></td>
+        <td>一个文件</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  所以「要备份什么」的答案是<strong>一个目录</strong> —— 那个实例目录。
+  里面的文件数跟着站数长，要记住的事情数不长。拷之前先把服务停掉，拷贝才是一致的；
+  没有什么库要备份 —— 那个可执行文件是自包含的
+</p>
+
 <h2>它变成了什么</h2>
 <p>
   一个既是服务器又是分析 CLI 的可执行文件。它讲 <strong>Umami v2 的 HTTP API</strong>，
@@ -147,7 +257,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
       <h3>数据都在一个目录里</h3>
     </div>
-    <p>所有东西都在一个 <code>.duckdb</code> 文件目录里，你可以拷走、备份或删掉 —— 一个站一个文件，所以一次查询只读一个站的行，不是所有人的。不用装、加固或升级任何数据库服务器。</p>
+    <p>所有东西都在一个 <code>.duckdb</code> 文件目录里，你可以拷走、备份或删掉 —— 一个站一个文件，所以一次查询只读一个站的行，不是所有人的。备份就是拷一个目录。不用装、加固或升级任何数据库服务器。</p>
   </li>
   <li>
     <div class="card-title">
@@ -310,7 +420,7 @@
 <p>
   两个诚实的提醒。<strong>核心比内存先到极限</strong> —— 超过机器能解析的量，
   服务器会拒掉而不是排队，内存不动。而且<strong>盘比两者都先满</strong>：
-  每秒 15 000 次浏览是一天 130 万次浏览，大约是一年 50 GB 的行。
+  每秒 15 000 次浏览是一天 <strong>13 亿次</strong> —— 按 DuckDB 那一档每浏览 50 字节算，是<strong>一天大约 65 GB</strong> 的行，一年 24 TB。
   留你想留的历史，剩下的交给 <code>sumimi prune</code> 与保留窗口。
 </p>
 <p>
@@ -329,7 +439,7 @@
         <th>量的是什么</th>
         <th>Umami v3<br>PostgreSQL</th>
         <th>Sumimi<br>DuckDB</th>
-        <th>Sumimi + 归档<br>DuckDB</th>
+        <th>Sumimi + 冷层<br>DuckDB</th>
       </tr>
     </thead>
     <tbody>
@@ -344,7 +454,7 @@
 </div>
 <p>
   整个库<strong>小 28 倍</strong> —— 而面板跟着存储走：在 PostgreSQL 上要一秒的查询在这里是毫秒。
-  第三列开着<strong>归档作业</strong>：它把比几天更老的那几天搬进 Parquet 分片并从热文件里删掉，
+  第三列开着<strong>冷层</strong>：它把比几天更老的那几天搬进 Parquet 分片并从热文件里删掉，
   报表把分片与热行一起读。它今天是默认关的。
 </p>
 <p>

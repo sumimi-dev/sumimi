@@ -60,102 +60,185 @@
   每个数都带着量法与量的时候踩到的坑，所以你可以查，也可以在自己的数据上重做一遍。
 </p>
 
+<h2>从哪儿开始读</h2>
+<p>
+  十二篇，按时间倒排。如果你想被人领着读，就按下面的顺序读 ——
+  而这个顺序是按<strong>你手上那个问题</strong>排的，不是按日期
+</p>
+<div class="callout tip">
+  <p class="callout-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+    正在决定要不要换 —— 先读这三篇
+  </p>
+  <p>
+    <strong>一 · <a href="leaving-umami/">《为什么要离开 Umami》</a></strong> ——
+    问题长成两个症状：盘一直写满又不把空间还回来，面板一直卡顿。
+    先读这一篇，因为它最短，而且它点了另外十一篇都在讲什么
+  </p>
+  <p>
+    <strong>二 · <a href="duckdb-vs-postgresql/">《同一批行，50.8 MB 对 1,110.6 MB》</a></strong> ——
+    那个头条数，七种存法在同一批行上量出来，还有那个差背后的机制。
+    <strong>只读一篇的话就读这篇</strong>：数据集、读的时间，以及 PostgreSQL 赢的那一栏（写）都在里面
+  </p>
+  <p>
+    <strong>三 · <a href="why-four-backends/">《我们提供四个存储后端 —— 什么时候用哪个》</a></strong> ——
+    每个引擎干什么用、要你付什么，于是「要不要换」这个决定不是猜的
+  </p>
+  <p>
+    然后，<strong>你要搬数据</strong>就读<a href="after-the-migration/">《把 umami 的库搬过来》</a> ——
+    在一个真的、跑了三年半的 umami 实例上量的。
+    <strong>你想知道那些数背后的道理</strong>就读<a href="the-retrospective/">《我们存储里的六条原则》</a> ——
+    短版，每一条都链到量它的那个实验
+  </p>
+</div>
+<div class="callout">
+  <p class="callout-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v.01M12 13.5c0-1.5 2-2 2-3.5a2 2 0 1 0-4 0"/></svg>
+    再读三篇 —— 你在配机器，或者在调自己的数据
+  </p>
+  <p>
+    <strong>四 · <a href="how-much-traffic/">《一台 512 MB / 1 vCPU 的服务器能接多少流量？》</a></strong> ——
+    量出来的天花板、那个内存旋钮，以及让第一个答案错掉的两��坑
+  </p>
+  <p>
+    <strong>五 · <a href="duckdb-compression/">《压缩能不能逐列指定？在我们 51 列上，引擎全赢》</a></strong> ——
+    答案是不能，51 列全不能；而管用的那把钥匙是时间戳的单位。
+    这一篇是六篇里最能直接用到你自己数据上的
+  </p>
+  <p>
+    <strong>六 · <a href="the-sort-key/">《排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6%》</a></strong> ——
+    最便宜的一个改动，以及怎么判断这两个数里哪个是你的
+  </p>
+  <p>
+    剩下的是长尾：<a href="why-duckdb/">为什么是列式的</a>、
+    <a href="where-the-properties-live/">属性放哪</a>、
+    <a href="version-by-version/">存储是怎么一版一版变的</a>、
+    <a href="sumimi-lite/">我们试过但没有发的那个 SQLite 模式</a>
+  </p>
+</div>
+
+<h2>全部十二篇</h2>
 <ul class="post-list">
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
     <h2><a href="the-retrospective/">我们存储里的六条原则</a></h2>
     <p>
-      我们关于分析数据的形状信什么、每一条为什么是真的、哪个数证明它 ——
-      六条原则的短版，每一条都链到量它的那个实验。
+      <strong>读完你会知道</strong>我们关于分析数据的形状信什么、哪个数证明每一条，
+      以及能拿哪一条去对着量它的那个实验查。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-04">2026年12月4日</time><span>约 12 分钟</span></p>
     <h2><a href="the-sort-key/">排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6% —— 怎么判断你是哪一种</a></h2>
     <p>
-      行写下去的顺序决定文件压得多小。同一批行，它在 Parquet 分片上值 8.5%，
-      在 DuckDB 自己的文件上只值 1.6% —— 而这个差决定你的历史该放在哪一边。
+      <strong>读完你会知道</strong>行写下去的顺序值不值得改，以及怎么查出来你的历史该对着哪个数。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 13 分钟</span></p>
     <h2><a href="where-the-properties-live/">事件属性放哪 —— 三种存法与各自的代价</a></h2>
     <p>
-      属性放在哪儿，一次定三件事：盘上小 97%、写快 33%，以及读的时候要不要 join。
-      这就是那个决定，用四个故事讲出来。
+      <strong>读完你会知道</strong>把事件属性放进事件行要付什么、要买到什么 ——
+      盘上小 97%、写快 33%，以及读的时候要不要 join。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 9 分钟</span></p>
     <h2><a href="after-the-migration/">把 umami 的库搬过来 —— 搬得动，搬完有多重</a></h2>
     <p>
-      你的 umami 库可以搬过来。在一个真的、跑了三年半的 umami 实例上量的，不是造出来的样本：
-      搬之前多重、每一步之后多重、最后多重。
+      <strong>读完你会知道</strong>你的 umami 库在搬之前多重、每一步之后多重、最后多重，
+      以及是哪三个杠杆定下了那个数。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 11 分钟</span></p>
     <h2><a href="version-by-version/">存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么</a></h2>
     <p>
-      每一版只改数据形状里的一件事，而每一件都在动手之前量过。
-      这是 v0.5 到 v0.8，每一版自己的「改前对改后」。
+      <strong>读完你会知道</strong>你现在的数据长什么样，以及走到这个形状的六次改动各自买到了什么、放弃了什么。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
     <h2><a href="why-four-backends/">我们提供四个存储后端 —— 什么时候用哪个</a></h2>
     <p>
-      DuckDB · ClickHouse · PostgreSQL · SQLite，同一批行量出来。
-      每个后端干什么用、要你付什么、以及什么时候值得换。
+      <strong>读完你会知道</strong>DuckDB · ClickHouse · PostgreSQL · SQLite 各自是干什么用的、
+      要你付什么，以及换过去值不值。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
     <h2><a href="sumimi-lite/">我们试过「SQLite 热写 + Parquet 历史」—— 更快，但我们没有用它</a></h2>
     <p>
-      SQLite 写得比 DuckDB 快 3.2–4.2 倍、内存少六倍，历史在 0.03 s 内读完。
-      我们还是没发它的两个理由 —— 以及我们从它那里留下的那个想法。
+      <strong>读完你会知道</strong>写得比 DuckDB 快 3.2–4.2 倍是可以做到的、
+      我们为什么没有那样做，以及我们最后还是留下了那个想法。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
     <h2><a href="duckdb-compression/">压缩能不能逐列指定？在我们 51 列上，引擎全赢</a></h2>
     <p>
-      DuckDB 2.0 让你写 <code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)</code>。
-      每一列我们都试了，引擎自己的选择 51 列全赢。管用的那把钥匙不是压法。
+      <strong>读完你会知道</strong>逐列的压缩旋钮不值得动，
+      而真正管用的是你时间戳的单位。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
     <h2><a href="duckdb-vs-postgresql/">同一批行，50.8 MB 对 1,110.6 MB —— 存储引擎买到了什么</a></h2>
     <p>
-      四个引擎、同样那 2,767,665 个事件行、一台机器、一轮量出来。
-      体积的差、查询的时间，以及 PostgreSQL 赢的那一栏。
+      <strong>读完你会知道</strong>那个头条数与它背后的机制：
+      四个引擎、同样那 2,767,665 个事件行、一台机器、一轮量出来，以及 PostgreSQL 赢的那一栏。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-05">2026年11月5日</time><span>约 7 分钟</span></p>
     <h2><a href="leaving-umami/">为什么要离开 Umami：盘一直写满，面板一直卡</a></h2>
     <p>
-      1 GB 内存、20 GB 盘、几个小站。盘一直写满，面板一直卡顿 ——
-      为什么解法是一个存储引擎，而不是又一个分析工具。
+      <strong>读完你会知道</strong>那两个症状为什么同源，
+      以及为什么解法是一个存储引擎，而不是又一个分析工具。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
     <h2><a href="why-duckdb/">网站分析的数据库，为什么该是列式的而不是通用型的</a></h2>
     <p>
-      同一批行，两个引擎：PostgreSQL 上每次浏览 4 750 字节，DuckDB 上 55.6 字节。
-      这个差到底从哪来 —— 为什么答案不是「压缩」，而是「在一张只追加的表上不留索引」。
+      <strong>读完你会知道</strong>两个引擎之间那个体积差到底从哪来 ——
+      而答案不是「压缩」，而是「在一张只追加的表上不留索引」。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-09">2026年11月9日</time><span>约 9 分钟</span></p>
     <h2><a href="how-much-traffic/">一台 512 MB / 1 vCPU 的服务器能接多少流量？</a></h2>
     <p>
-      很长时间的规矩是 68 MB 加上每秒 1 000 个请求 7.8 MB。改过七处之后曲线是平的，
-      内存的承诺还余着余量，瓶颈变成了 CPU —— 方法、坑与数都写下来了。
+      <strong>读完你会知道</strong>一台小机器实际能服务多少流量、
+      为什么内存的承诺还余着余量，以及瓶颈是 CPU —— 方法与那两个坑都写下来了。
     </p>
+  </li>
+</ul>
+
+<h2>几篇之间是什么关系</h2>
+<ul>
+  <li>
+    <strong><a href="why-duckdb/">《为什么是列式的》</a>与
+    <a href="duckdb-vs-postgresql/">《同一批行，50.8 MB 对 1,110.6 MB》</a>是同一个论证的两种长度。</strong>
+    前者是机制 —— 为什么行式存储把 68% 的空间花在索引上；
+    后者是那个机制在一个数据集上的量法，七种存法都在上面。
+    要数看后者，要「为什么会这样」看前者
+  </li>
+  <li>
+    <strong><a href="leaving-umami/">《为什么要离开 Umami》</a>是问题，
+    <a href="why-duckdb/">《为什么是列式的》</a>是答案。</strong>
+    前者是盘写满与面板卡顿，后者是那个同时解决两者的存储决定。按这个顺序读
+  </li>
+  <li>
+    <strong><a href="the-retrospective/">《我们存储里的六条原则》</a>是另外六篇实测文章的目录。</strong>
+    每一条原则都链到量它的那个实验：排序键 · 属性 · 形状 · 只追加 · 分层 · 时间戳的单位。
+    想先看地图再看地形，就先读短版
+  </li>
+  <li>
+    <strong><a href="sumimi-lite/">《我们试过但没有发的那个 SQLite 模式》</a>与
+    <a href="../../storage/parquet-ifies-the-storage/">《存储的问题可以用 Parquet 化解决》</a>是同一个想法的两个阶段。</strong>
+    那个实验更快，被丢掉了；它留下的想法变成了冷层，发了货。
+    博客那篇是实验，原理页是活下来的那一半
   </li>
 </ul>
 

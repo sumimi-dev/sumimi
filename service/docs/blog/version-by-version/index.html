@@ -79,6 +79,14 @@
         looked like a product change.
       </p>
       <p>
+        <strong>What "tier" means here</strong>: <strong>a tier is which configuration and dataset a
+        measurement was taken with</strong>. The <code>full</code> tier fills every column, the
+        <code>default</code> tier is the scoreboard's default setup, and the <code>aligned</code> tier
+        gives several systems the same set of fields. <strong>The three use different datasets and
+        configurations, so their absolute sizes cannot be compared with each other</strong> — only the
+        before-and-after pair inside one tier can.
+      </p>
+      <p>
         There is a second reason each release can be checked on its own. Since v0.6 the event row carries
         the version string of the deployment that wrote it — <strong><code>ver</code></strong>, exactly as
         the client reports it — so a number that moved can be read next to the version that moved it.
@@ -91,32 +99,18 @@
 
       <h2>v0.5 — the engine, and the four axes it trades</h2>
       <p>
-        The first decision was which engine holds the facts. The comparison is DuckDB against SQLite on
-        the same three years of history — <strong>6,227,088 page views and 1,026,291 events</strong> —
-        seeded into both on the same machine, with the same load. The table reads across: disk, latency,
-        memory.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>axis</th><th><strong>DuckDB</strong></th><th><strong>SQLite</strong></th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>the data on disk</strong></td><td><strong>372 MB</strong></td><td>3,086 MB</td></tr>
-            <tr><td><strong>the summary of the last year</strong></td><td><strong>145 ms</strong></td><td>17,452 ms</td></tr>
-            <tr><td><strong>the summary of the last three years</strong></td><td><strong>186 ms</strong></td><td>24,162 ms</td></tr>
-            <tr><td>the peak memory under load (20,000/s)</td><td>214 MB</td><td><strong>33 MB</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>DuckDB wins the disk (8×) and the latency (95–238×), and loses the memory (6.6×).</strong>
-        The trade is not "one engine is better": it is disk and latency against memory — and the memory
-        is the one a small VPS is short of.
+        The first release decided which engine holds the facts: DuckDB against SQLite, on the same three
+        years of history (<strong>6,227,088 page views and 1,026,291 events</strong>), seeded into both
+        on the same machine, with the same load. <strong>DuckDB wins the disk (8×) and the latency
+        (95–238×), and loses the memory (6.6×).</strong> The trade is not "one engine is better": it is
+        disk and latency against memory — and the memory is the one a small VPS is short of.
+        <strong>Those four numbers and the full comparison of the four backends</strong> are covered in
+        more detail in <a href="/blog/why-four-backends/">the four storage backends</a> (which also has
+        SQLite, PostgreSQL and ClickHouse), so they are not repeated here.
       </p>
       <p>
-        Which is why every later version is about holding both the disk <em>and</em> the memory down at
-        once.
+        One thing to carry away: <strong>because the memory has to be held down too, everything after
+        this changes the shape of the data.</strong>
       </p>
 
       <h2>v0.5.4 — one file per site</h2>
@@ -132,20 +126,33 @@
           <tbody>
             <tr><td>summary</td><td>27.7 ms</td><td><strong>14.4 ms</strong></td></tr>
             <tr><td>breakdown</td><td>4.8 ms</td><td><strong>0.6 ms</strong></td></tr>
-            <tr><td>the buffer manager holds</td><td>211 MB</td><td><strong>39 MB</strong></td></tr>
+            <tr><td>how much the database caches</td><td>211 MB</td><td><strong>39 MB</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>The speed comes from the table being per site, not from the instance being per site.</strong>
-        One instance carrying every site is as fast as a dedicated instance, <strong>and it keeps a single
-        buffer manager</strong> — which is where the 211 → 39 MB comes from.
+        <strong>The third row is a cache, not a speed.</strong> The "buffer manager" is the part of the
+        database that manages its cache — it keeps data it has read in memory so the next read of the
+        same data does not go to the disk. <strong>Here is where the 211 → 39 MB comes from</strong>: with
+        one file for all the sites, that cache ends up holding <strong>every site's rows</strong> (asking
+        about one site reads the others in too); with one file per site, <strong>each site's cache holds
+        only that site's rows</strong>, and each site is a lot smaller — so the total falls to 39 MB.
+        <strong>If you only run one site, this release barely affects you</strong>: it saves memory for
+        the people who run many sites in one instance.
+      </p>
+      <p>
+        <strong>And the speed comes from the table being per site, not from the instance being per
+        site</strong>: one instance carrying every site is as fast as a dedicated instance — so "one file
+        per site" is not "one process per site", it is still <strong>one process</strong>.
       </p>
 
       <h2>v0.6 — the id layout, and the row that shrank to a third</h2>
       <p>
         Two columns were the reason, and both were ids. The last column is the mechanism: why the smaller
-        number is the smaller number.
+        number is the smaller number. <strong>That column needs two words</strong>: <strong>a
+        dictionary</strong> is the way to store a repeated value once and keep the index of it for
+        everything else; <strong>a difference code</strong> is the way to store only the difference
+        between two neighbouring rows.
       </p>
       <div class="table-wrap">
         <table>
@@ -239,26 +246,30 @@
         <a href="/blog/the-sort-key/">the sort key article</a>.
       </p>
 
-      <h2>v0.9 — the reads, and why they will be served by indexes</h2>
+      <h2>v0.9 — the reads: not released yet, but the direction is set</h2>
       <p>
         The cold tier is a trade made on purpose: <strong>about half the storage for queries that are two
         and a half times slower.</strong> The storage side is won; the query side is not.
       </p>
-      <div class="callout warn">
-        <p class="callout-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-          <em>「查询时间的优化 我们将在 v0.9 重点 用 索引提升」</em>
-        </p>
-      </div>
       <p>
-        So the next version is about the <strong>reads</strong>, and the tool is <strong>indexes</strong>.
-        The reason, in one line: <strong>the analysis demands diverge</strong>.
+        <strong>v0.9 is about the reads, and it has not been released</strong> (as of today the latest
+        release is v0.8.0). The tool it will use is <strong>indexes</strong> — an index is a structure
+        kept <em>beside</em> the data that lets one kind of question be answered without scanning the
+        whole table, <strong>and it does not change the data by a single byte</strong>.
       </p>
       <p>
-        <strong>Diverging means we cannot guess the demands in advance</strong>, and the storage must not
-        be designed for one particular analysis — that would be freezing one query into the data. So the
-        demands are served by indexes: <strong>an index sits beside the data; it does not change the
-        data.</strong> The storage stays what it is, and every new way of asking gets an index.
+        <strong>Why indexes and not something else, in one line: the analysis demands diverge.</strong>
+        You cannot guess in advance what you will ask, so the data cannot be designed for one particular
+        question (that would freeze a single query into the data), and every new way of asking gets its
+        own index. <strong>How the data is stored stays how it is stored.</strong>
+      </p>
+      <p>
+        <strong>What that means for you:</strong> the panel getting faster has a direction and a plan, but
+        <strong>there is no timetable and no measured speed-up yet</strong>. <strong>The numbers you can
+        count on today are still the ones in the table on this page</strong> — do not take any single
+        version's pair and extrapolate v0.9 from it. <strong>If the reads are too slow right now</strong>,
+        the thing you can do today is switch to ClickHouse (reads 5–6× faster, writes 12× slower) — see
+        <a href="/blog/why-four-backends/">the four storage backends</a>.
       </p>
 
       <h2>The running total, one line per version</h2>
@@ -273,11 +284,11 @@
           </thead>
           <tbody>
             <tr><td><strong>v0.5</strong></td><td>the engine, measured</td><td>the disk 8×, the latency 95–238×, the memory 6.6× the other way</td></tr>
-            <tr><td><strong>v0.5.4</strong></td><td>a file per site</td><td>the breakdown query 4.8 → 0.6 ms, the buffer manager 211 → 39 MB</td></tr>
+            <tr><td><strong>v0.5.4</strong></td><td>a file per site</td><td>the breakdown query 4.8 → 0.6 ms, the cache 211 → 39 MB</td></tr>
             <tr><td><strong>v0.6</strong></td><td>the id layout</td><td>the row 44.44 → 16.26 bytes (<strong>−63%</strong>)</td></tr>
             <tr><td><strong>v0.7</strong></td><td>the properties into the row</td><td>the properties −97.3%, the write 9.43 → 8.81 s, the property filter 0.6 → 6.5 ms (<strong>the loss</strong>)</td></tr>
             <tr><td><strong>v0.8</strong></td><td>the vocabulary, then the key</td><td>the cold tier −8.5%, the instance 55.6 → 50.8 MB</td></tr>
-            <tr><td><strong>v0.9</strong></td><td>the reads</td><td><strong>open</strong></td></tr>
+            <tr><td><strong>v0.9</strong></td><td>the reads (indexes)</td><td><strong>not released yet</strong></td></tr>
           </tbody>
         </table>
       </div>
@@ -298,8 +309,58 @@
       <p>
         And one thing to carry away from the whole list: <strong>the wins on disk came from the shape of
         the data, not from the engine.</strong> The ids were 63%, the properties were 97.3%, the key was
-        8.5%. Those are all decisions you can make in your own database too.
+        8.5%. <strong>Swapping the database engine will not save you any of that — it is what the data
+        looks like that saves it.</strong>
       </p>
+
+      <h2>What you can check yourself</h2>
+      <p>
+        This page is about the past, but you can use it for three things today: <strong>measure your own
+        database, work out which shape your data is in, and decide whether to wait.</strong>
+      </p>
+      <h3>One · how heavy my disk really is</h3>
+      <ul>
+        <li><strong>Look at the files</strong>: the data file is in the instance directory,
+          <code>./sumimi.duckdb</code> by default, and the events themselves sit beside it in
+          <code>./sumimi.duckdb.sites/</code> (one file per site).
+          <code>du -sh &lt;instance directory&gt;/sumimi.duckdb.sites/</code> is your row storage.</li>
+        <li><strong>Turn it into "bytes per view"</strong>: <code>sumimi summary &lt;site&gt; --from 365d</code>
+          gives you a year of page views (<code>sumimi websites</code> lists the site ids first).
+          <strong>Disk ÷ page views = your own "per view".</strong> The default DuckDB with the cold
+          tier on should land near <strong>21 bytes</strong>; <strong>with the cold tier off</strong> it
+          is near <strong>50 bytes</strong> — <strong>and the difference is the cold tier not being
+          on</strong>.</li>
+        <li><strong>Compare it with the numbers on this page</strong>: in the v0.8 shape,
+          <strong>a million visits is about 50.8 MB</strong> (the last row of the table above).
+          <strong>If yours is much bigger, it is usually because the cold tier is off, or because old
+          rows of an older shape are still in there.</strong></li>
+      </ul>
+      <h3>Two · which shape my data is in</h3>
+      <ul>
+        <li><strong>The event row carries a <code>ver</code> column</strong> — since v0.6 it holds the
+          version string of the deployment that wrote the row. <strong>To know which shape your data grew
+          into, read that column.</strong></li>
+        <li><strong>A tier is a choice you make when you measure, not a switch in the product</strong> —
+          there is no "I am in the full tier" inside your instance. <strong>What you can see is
+          <code>ver</code>, which is when your rows were written.</strong></li>
+      </ul>
+      <h3>Three · what I should decide</h3>
+      <ul>
+        <li><strong>A tight disk: turn the cold tier on first</strong> (58% off the row storage); see
+          "How to turn the cold tier on" in <a href="/blog/why-four-backends/">the four storage
+          backends</a>. <strong>That is almost always a better trade than changing the engine.</strong></li>
+        <li><strong>If you intend to filter by a property: remember v0.7's one loss</strong>: the
+          property filter goes from 0.6 ms to 6.5 ms (the properties now live in a column of the fact
+          table). <strong>If you are not going to filter by properties, this does not affect you.</strong></li>
+        <li><strong>If the reads are too slow, do not wait for v0.9</strong>: it is not released and
+          there is no measured speed-up. <strong>What you can do today is switch to ClickHouse</strong>
+          (reads 5–6× faster, writes 12× slower), or turn the cold tier on and accept slower reads
+          — <strong>both are trades with the price on them.</strong></li>
+        <li><strong>If you want to know what each release still owes</strong>: every release note
+          carries its own numbers, in the
+          <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a> of the public
+          repository.</li>
+      </ul>
     </article>
 
     <p class="footnote">

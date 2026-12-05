@@ -62,16 +62,11 @@
       <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 13 分钟</span></p>
       <h1 class="page-title">事件属性放哪 —— 三种存法与各自的代价</h1>
       <p class="page-lede">
-        <p>
         属性放在哪儿，一次定三件事：<strong>盘上小 97%、写快 33%，以及读的时候要不要
-        join。</strong>
+        join。</strong>值得比较的有三种形状 —— <strong>EAV 表</strong>、<strong>map
+        列</strong>、<strong>平行数组</strong> —— 下面是各自的代价，都是量出来的。
       </p>
-      <p>
-        值得比较的有三种形状：<strong>EAV 表</strong> · <strong>map 列</strong> ·
-        <strong>平行数组</strong>。下面是各自的代价，都是量出来的。
-      </p>
-      </p>
-    </div>
+      </div>
 
     <article class="post-body">
 <p>
@@ -97,11 +92,28 @@
   <li><strong>查询时不会内存爆，或者不定溢写导致慢查询。</strong></li>
   <li><strong>写的时候不能慢</strong> —— 收集器其实是以写为主。</li>
   <li><strong>磁盘不能大</strong> —— 热层没关系，<strong>冷层很重要</strong>（那是成本）。</li>
-  <li><strong>将来要被筛的那个标志，必须是自己一列、域名要小。</strong></li>
+  <li><strong>将来要被筛的那个标志，必须是自己一列、取值范围要小。</strong>（「一列能取哪些值」——
+  三个可能值的标志列取值范围就小；能取任意字符串的就不是。）</li>
 </ol>
 <p>
-  <strong>读不参与这个决定。</strong> 读的可能性实在太多了，设计不过来 —— 那是第二层的事：
-  <strong>宽表打底，上面加派生视图</strong>。下面每一条都是照 1、2、3 量的。
+  <strong>读不参与这个决定</strong> —— 而下面那张读数表与这句话并不矛盾。它不是矛盾：把那张表
+  读成<em>我们知道什么</em>，而不是<em>什么定了这个决定</em>。
+</p>
+<p>
+  这里把推理写开。<strong>没有人能列出一个产品会被问到的所有报表。</strong> 用户会点哪些
+  过滤、会要哪些分组、会想按哪些属性切片 —— 那个清单没法预先知道；而为一个特定的报表去设计
+  存储形状，等于把那个报表冻进数据里，下一个报表依然无处可去。所以我们没有为任何一个读来
+  设计形状，而是<strong>把存储固定下来</strong> —— 一张宽表，属性内联在里面 —— 把读放到
+  <strong>第二层</strong>：上面挂派生视图，以后要加就加，不必改数据是怎么存的。
+</p>
+<p>
+  <strong>所以你要问的不是「哪种形状读得最快」，而是「你实际会问哪五个问题」。</strong>
+  把它写下来：面板跑得最多的五个报表、你真正用的五个过滤、你真正会切的五个属性。那个清单
+  是有限的，而且是你自己的 —— 那就是你的第二层要伺候的那些读。下面那张表告诉你基座形状对
+  每一类读要付多少，所以你看得出这个差距在你的量级上重不重要。
+</p>
+<p>
+  下面每一条都是照 1、2、3 量的。
 </p>
 <h2>EAV 表赢下每一个读，输掉其余一切</h2>
 <p>
@@ -169,7 +181,23 @@
   这三行是各候选的属性那部分。数组与 map 在盘上一样，而两者都比 EAV 表<strong>小 97%</strong>。
 </p>
 <p>
-  <strong>写</strong>（产品的 appender 路径 · 100 万事件 + 45 万属性）：
+  <strong>「我只有一两个属性值，一个月也就几百个事件，这样值得吗？」</strong> 短答：
+  <strong>在你那个量级上，省盘不是重点，形状才是。</strong> 按上面那些数，EAV 表与 map 列
+  之间的全部差别是 <strong>13.9 MB 对 375 KB</strong> —— 放在几百个事件上就是几 KB，
+  无关紧要。
+</p>
+<p>
+  在你的量级上仍然要紧的是下面那张语义表的<strong>第三行</strong>：单独一张属性表意味着
+  <strong>每次读都要 join</strong>，而 join 就是内存爆掉的地方。哪怕只有几百行，那个 join
+  也是你每次写报表都要想一遍的东西 —— 而避开它的形状（属性内联在事件行里）恰好也是省盘
+  那个形状。<strong>所以：把属性内联，别建第二张表，然后这件事就不要再花时间了。</strong>
+  唯一要定的是类型有几种：如果你的属性今天全是字符串，一个字符串 map 就够；等你写出
+  「价格与某个数比一比」那种报表时，再加数字 map。
+</p>
+<p>
+  <strong>写</strong>（产品的写路径 · 100 万事件 + 45 万属性）。<strong>appender</strong>
+  是 DuckDB 的写入通道：打开一个，把行推进去，然后关掉。两个 appender 就是同时开着两个
+  通道，也就是同时写两批行，而不是一批：
 </p>
 <div class="table-wrap">
   <table>
@@ -192,7 +220,8 @@
   <li><strong>空 map 每行都要付。</strong> 三个空列一百万行要 6.31 s，而 EAV 表只为 24% 的事件写
   属性行。</li>
   <li><strong>用 NULL 代替空 map 快 33%</strong>（13.17 → 8.82 s）。</li>
-  <li><strong>一个 appender 而不是两个</strong>（ClickHouse 那边每批 119 → 61 ms）。</li>
+  <li><strong>一个 appender 而不是两个</strong> —— 一个写入通道而不是两个（ClickHouse 那边每批
+  119 → 61 ms）。</li>
   <li><strong>六个列而不是三个列</strong>，这就是数组比 map 慢的原因（10.98 s 对 8.82 s），也比
   EAV 慢 —— 每个列表各自带偏移与有效性。</li>
 </ol>
@@ -249,6 +278,15 @@
   Plausible 那个选择是人写 SQL 的时候做的。</li>
 </ul>
 <p>
+  <strong>如果你自己手写 SQL，这条理由才是决定性的：</strong> 存成数字的数才能与数字比。
+  <code>props_number['price'] &gt; 100</code> 是一次真的比较 —— 它会把价格写成
+  <code>"100,00"</code> 或 <code>"100 USD"</code> 的那些行排除掉，而字符串比较根本做不到这件事。
+  用一个装字符串的 map 时，<code>props_string['price'] &gt; '100'</code> 比的是<em>文本</em>，
+  而且会把 <code>"9"</code> 和 <code>"1000"</code> 一起算进来，以一种你没想到的方式。
+  <strong>保住类型就是这么个道理 —— 不管那个查询是人写的还是 agent 写的。
+  agent 是一个理由，「类型比较」是那个在读者是你的时候仍然站得住的理由。</strong>
+</p>
+<p>
   <strong>我们的取舍是类型</strong>：我们保住类型，所以 SQL 用户得知道类型，因为主要消费者是
   agent。<strong>他们的取舍是值</strong>：他们的值是字符串，所以 SQL 用户不用知道 —— 而 agent
   拿到的是字符串。
@@ -256,14 +294,34 @@
 <p>
   <strong>而引擎之间对缺键并不一致。</strong> ClickHouse 返回 <strong>0</strong> 而不是 NULL，于是
   过滤必须加 <code>mapContains</code>，否则那些没有这个 key 的行被当成 0 算进来（那个有测试守着）。
-  而 PostgreSQL 的 <code>JSONB</code> <strong>丢掉类型</strong>，GIN 索引只帮 containment，
-  <strong>帮不了值的比较</strong> —— 那是 PG 的价钱。
 </p>
-<h2>一个整数答两个问题，而域是 0–4</h2>
 <p>
-  事实表有一列说<strong>这一行有没有属性</strong>。它是一个整数，而且它说<strong>在哪一层</strong>：
-  <strong>0 没有 · 1 事件 · 2 会话 · 3 访问</strong>。外加一列 <strong><code>props_mask</code></strong>，
-  <strong>现在恒为 0</strong> —— <strong>那是站自己的加速位，而它是故意空着的</strong>。
+  <strong>为什么只有 ClickHouse：</strong> 它的 <code>Map</code> 列每一列的值类型是定死的，而
+  map 在 key 不存在时总得<em>返回点什么</em>，而且得是那个类型的。一个数字列没有「什么都没有」
+  可返回，于是它返回那个类型的零 —— <code>0</code>，或者字符串 map 的 <code>''</code>。
+  另外三个都有办法说「没有」：DuckDB 的 <code>MAP</code> 与 SQLite 的 <code>TEXT</code>
+  返回 NULL，PostgreSQL 的 <code>JSONB</code> 返回 JSON 的 <code>null</code>。ClickHouse 的
+  map 取值接口没有这个选项。<strong>实际后果：</strong>在 ClickHouse 上，
+  <code>props_number['price'] &gt; 100</code> 这样一个过滤本身是不够的 —— 缺
+  <code>price</code> 这个 key 的行会回来成 <code>0</code>，被比较正确地排除掉；但因为别的原因
+  缺 key 的行就漏了，所以过滤得先写 <code>mapContains(props_number, 'price')</code>。那个有
+  测试守着，所以它不会悄悄地坏掉。
+</p>
+<p>
+  而 PostgreSQL 的 <code>JSONB</code> <strong>丢掉类型</strong>，GIN 索引只帮 containment，
+  <strong>帮不了值的比较</strong> —— 那是 PG 的价钱，也是「把属性存成一份 JSON 文档、而不是
+  三个带类型的列」这一件事的价钱。
+</p>
+<h2>一个整数答两个问题，而取值范围是 0–4</h2>
+<p>
+  <strong>如果你还没有第二层，这一节可以跳过。</strong> 它讲的是一列说<strong>这一行有没有
+  属性</strong>的列，外加一列<strong>现在恒为 0</strong>的列。这两列的存在是为了让一个
+  <em>派生出来的</em>视图跑得快 —— 而如果你还没有派生视图，它们两个都不划算。
+</p>
+<p>
+  事实表那一列是一个整数，而且它说<strong>在哪一层</strong>：
+  <strong>0 没有 · 1 事件 · 2 会话 · 3 访问</strong>。另一列 <strong><code>props_mask</code></strong>
+  是<strong>站自己的加速位</strong> —— 每个想要跑得快的派生视图上的那个属性占一位。
 </p>
 <p>
   <strong>为什么一个整数而不是 boolean 加一个整数</strong>（734 万行 · 5% 的行有属性 · 属性散着撒）：
@@ -284,10 +342,10 @@
   中间那一行在两个体积与两个过滤上都赢。<strong>一个整数答两个问题</strong>（「有没有属性」=
   <code>&gt; 0</code>，「哪一层」= <code>= 2</code>）—— <strong>属性散着的时候，那比两条过滤快
   35%</strong>（一条过滤对两条过滤）。（聚着的时候两者持平。）代价：<code>has_props</code> 不再是
-  布尔，文档要写死 0-4 这个域。
+  布尔，文档要写死 0-4 这个取值范围。
 </p>
 <p>
-  <strong>还有一条机制定了那个布局</strong>：<strong>被筛的那一维必须自己一列、域名要小</strong>。
+  <strong>还有一条机制定了那个布局</strong>：<strong>被筛的那一维必须自己一列、取值范围要小</strong>。
   把它打包进别的列的位里，过滤就退化成<strong>位测试</strong>，而行组跳不掉：<code>(x &amp; 3) = 2</code>
   要 2.20 ms，<code>x = 2</code> 要 1.71 ms —— <strong>慢 29%</strong>。
 </p>
@@ -295,13 +353,14 @@
   <strong>而 <code>props_mask</code> 为什么现在就加（它还空着）</strong>：以后加的列在旧分片上是
   <strong>NULL</strong>，而 <strong><code>NULL &amp; 8</code> 是 NULL 不是 0</strong>，所以<strong>那个
   加速的位测试会把历史行悄悄漏掉</strong>。所以现在就加，不是等它有话说的时候才加。
+  <strong>这个理由只在你已经有第二层时才适用</strong> —— 一个派生视图，或者一个你会重建的
+  聚合 —— 因为那些位就是为它准备的。一个单文件、没有派生视图的站，没有任何东西要加速。
 </p>
 <p>
-  <strong>还有一句关于那个域</strong>：它有一阵子停在 {0, 1} —— boolean 在盘上赢（热层 0.109 对
-  0.216 B/行），而整数只在筛选上赢（1.11 对 1.50 ms，差在噪声的边缘）。所以<strong>判据不是「域有
-  多大」，是「以后会不会长大」</strong>，而迁移是<strong>无损的</strong>（TRUE → 1，FALSE → 0），
-  所以类型那件事什么时候改都来得及。现在该做的是加 <code>props_mask</code> 那一列，而它的理由
-  （NULL）与域无关。
+  <strong>还有一句关于那个取值范围</strong>：它有一阵子停在 {0, 1} —— boolean 在盘上赢（热层 0.109 对
+  0.216 B/行），而整数只在筛选上赢（1.11 对 1.50 ms，差在噪声的边缘）。所以<strong>判据不是「它能取
+  多少个值」，是「以后会不会长大」</strong>，而迁移是<strong>无损的</strong>（TRUE → 1，FALSE → 0），
+  所以类型那件事什么时候改都来得及。
 </p>
 <h2>能带走的东西</h2>
 <ol>
@@ -310,10 +369,12 @@
   <li><strong>三个 map 打赢六个数组</strong> —— 盘上一样、写更快、整页读更快 —— 而在 ClickHouse 上
   配对了 codec 它们<strong>小 1.7 倍</strong>。<strong>数组就是 Plausible 的形状</strong>，所以我
   们是量了它，不是猜它。</li>
-  <li><strong>类型带来的那份麻烦</strong> —— 因为报表不该为了比较而把数变成文本，也因为这里的主要
-  消费者是 agent。<strong>Plausible 选字符串，是另一个时期、为另一个消费者。</strong></li>
-  <li><strong>将来要被筛的标志，必须是自己一列、域名要小</strong>，而将来要装位的那一列，<strong>必须
-  在那些位之前就存在</strong> —— 否则 <code>NULL &amp; 8</code> 会悄悄把你的历史弄丢。</li>
+  <li><strong>类型带来的那份麻烦</strong> —— 因为报表不该为了比较而把数变成文本，而
+  <code>'9' &gt; '100'</code> 比的是文本、不是数。<strong>Plausible 选字符串，是另一个时期、为另
+  一个消费者。</strong></li>
+  <li><strong>将来要被筛的标志，必须是自己一列、取值范围要小</strong>，而将来要装位的那一列，<strong>必须
+  在那些位之前就存在</strong> —— 否则 <code>NULL &amp; 8</code> 会悄悄把你的历史弄丢。<strong>这两条
+  都只有在你已经有第二层要加速时才划算。</strong></li>
 </ol>
 <h2>这些数的边界</h2>
 <p>
@@ -330,6 +391,55 @@
   方法写在这一篇里；原始输出在公开仓的
   <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>
   目录里。
+</p>
+<h2>你可以自己查什么</h2>
+<p>
+  三个问题，每一个背后都有一条命令。
+</p>
+<h3>1 · 你的属性表是哪种形状？</h3>
+<p>
+  <strong>怎么查：</strong> 看你的表结构。如果有一张表的行是<em>属性</em>而不是<em>事件</em>
+  —— 一行一个属性，键占一列、值占一列 —— 那就是 EAV 形状，而每次读一个事件都得 join 它。
+  如果属性是事件行上的列（一个 map 列，或者一个键数组挨着一个值数组），你就在两种内联形状
+  之中。
+</p>
+<p>
+  <strong>为什么它要紧，一句话：</strong> EAV 形状读得最快、也最占盘，内联的两种正好相反。
+  你挑哪一个，属性表要么是一张你要查的表，要么是一张你不再查的表。
+</p>
+<h3>2 · 你的属性是什么形状，要几种类型？</h3>
+<p>
+  <strong>怎么查：</strong> 挑一个属性，看它的值：
+</p>
+<ul>
+  <li><strong>一个数</strong>（<code>19.99</code>）—— 该放进带类型的列，那样 <code>&gt; 20</code>
+  才是一次数与数的比较。</li>
+  <li><strong>一个日期</strong>（<code>2026-11-26</code>）—— 日期列，于是范围过滤比的是日期。</li>
+  <li><strong>别的</strong>（<code>pro</code>、<code>/pricing</code>）—— 字符串列。</li>
+</ul>
+<p>
+  <strong>你需要几种类型，取决于你的属性实际有几种值</strong> —— 不是取决于属性有几个。一个
+  有时是数、有时是字符串的属性就是两种值：定下哪一种算数，另一种当文本存。
+</p>
+<h3>3 · 你的盘上有多少是属性？</h3>
+<p>
+  <strong>怎么查：</strong> DuckDB 那一份，对数据库文件 <code>ls -lh</code>、对数据目录
+  <code>du -sh</code>。然后在它里面看某一列的体积：
+</p>
+<ul>
+  <li><strong>我们那种形状</strong> —— 三个属性列是事件行上的
+  <code>props_string</code>、<code>props_number</code>、<code>props_date</code>。在报表里，
+  <code>sum(props_string)</code> 或者 <code>approx_count_distinct(props_string['plan'])</code>
+  就够看出这一列的体积。</li>
+  <li><strong>EAV 形状</strong> —— 属性是它们自己的一张表；行数就是你的属性条数，每一条在分开的
+  列里带着一个键与一个值。</li>
+</ul>
+<p>
+  <strong>要做的决定：</strong> 如果你已经是 EAV 形状，而盘不是你的约束，
+  <strong>那就别动它</strong> —— 它是最快的读法，那是真的资产。当下面任何一条成立时，把属性
+  搬回内联：盘紧了；join 的内存是把你查询弄爆的那件事；或者同一个事件行你要写不止一次。
+  命令在 <a href="../../../cli/">CLI 那一份参考</a>里；<code>sumimi events</code> 看原始行，
+  <code>sumimi config</code> 打印表结构与你所在的后端。
 </p>
     </article>
 

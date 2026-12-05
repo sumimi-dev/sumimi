@@ -142,6 +142,138 @@
   thing you have to think about.
 </p>
 
+<h2>What your own traffic costs</h2>
+<p>
+  The tables below measure one dataset. Here is the same thing computed for
+  <strong>your</strong> traffic, so you can size your disk before you install
+  anything.
+</p>
+<p>
+  The unit is <strong>a page view</strong> — one request for one page. A visit
+  is a page view plus whatever custom events your site sends, so it is at least
+  one page view and usually a little more.
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Your traffic</th><th>Page views a year</th><th>On the disk a year</th><th>Ten years</th><th>A 40 GB disk lasts</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>100 page views a day</strong></td><td>36 500</td><td><strong>1.8 MB</strong></td><td>18 MB</td><td>longer than the disk exists</td></tr>
+      <tr><td><strong>10 000 page views a day</strong></td><td>3 650 000</td><td><strong>183 MB</strong></td><td>1.8 GB</td><td>about 220 years</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  That is the <strong>hot tier</strong> on its own — the recent days, in one
+  DuckDB file per site, at <strong>50 bytes a page view</strong>. The
+  <strong>cold tier</strong> is the older days, written out as
+  <strong>Parquet shards</strong> beside that file, at <strong>23 bytes a
+  page view</strong>:
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Your traffic</th><th>On the disk a year</th><th>Ten years</th><th>A 40 GB disk lasts</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>100 page views a day</strong></td><td><strong>0.77 MB</strong></td><td>7.7 MB</td><td>longer than the disk exists</td></tr>
+      <tr><td><strong>10 000 page views a day</strong></td><td><strong>77 MB</strong></td><td>0.77 GB</td><td>about 520 years</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  <strong>The words those two layers use:</strong> the <strong>hot tier</strong>
+  is the recent days — the first place a query looks, one DuckDB file per
+  site. The <strong>cold tier</strong> is the older days, kept as
+  <strong>Parquet shards</strong>: one Parquet file per day, written once and
+  never rewritten, sitting in a directory beside your DuckDB file. Parquet is
+  a standard columnar format, so DuckDB, Spark, Polars and pandas can all
+  open a shard. <strong>The cold tier is off by default</strong> — it is a
+  background job you switch on with
+  <code>SUMIMI_COLD_INTERVAL_SECS</code>, and <code>0</code> (the default)
+  means it never runs.
+</p>
+<p>
+  The bytes above are from the same round as the tables further down this
+  page: <strong>1,000,000 visits, one machine, v0.7.0</strong>. How much your
+  own URLs and titles repeat moves the number — a site with 500 long URLs
+  repeats more, and compresses better, than a site with 50 000 of them.
+</p>
+
+<h2>How long you keep it, and where you change that</h2>
+<p>
+  The retention window is <strong>the number of days of history Sumimi
+  keeps</strong>. It is set per deployment, and it is what
+  <code>sumimi prune</code> uses to decide what to delete.
+</p>
+<ul>
+  <li>
+    <strong>Where you set it:</strong> the environment variable
+    <code>SUMIMI_RETENTION_DAYS</code>, or the flag
+    <code>--retention-days &lt;n&gt;</code> on the server.
+  </li>
+  <li>
+    <strong>What it defaults to:</strong> <strong>0 — keep everything</strong>.
+    Nothing is deleted until you set a number.
+  </li>
+  <li>
+    <strong>How it is applied:</strong> <code>sumimi prune</code> deletes the
+    rows older than the window. It is a command you run, not a job that runs
+    by itself — so nothing disappears without you asking.
+  </li>
+</ul>
+<p>
+  A window of 365 is the setting most people want on a small disk: a year of
+  history, and everything older goes. <strong>Set it before you need it</strong>
+  — a disk that fills up takes the service down with it, and a disk you pruned
+  by hand is a chore, not a plan.
+</p>
+
+<h2>What to back up</h2>
+<p>
+  An instance is <strong>a directory</strong>, and a backup is a copy of it.
+  The full recipe — the script, the cron entry and the restore — is on the
+  <a href="self-host/">self-hosting page</a>. The short version, for the
+  question "how many files, if I have several sites":
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>What</th><th>Where</th><th>How many, with N sites</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>the events — one file per site</td>
+        <td><code>&lt;db&gt;.sites/</code></td>
+        <td><strong>N files</strong>, in one directory</td>
+      </tr>
+      <tr>
+        <td>the cold tier — the Parquet shards</td>
+        <td><code>&lt;db&gt;.cold/</code></td>
+        <td><strong>one directory</strong>, one subdirectory per site</td>
+      </tr>
+      <tr>
+        <td>the sites, the accounts, the log</td>
+        <td><code>&lt;db&gt;</code> and <code>instance.sqlite</code></td>
+        <td>one file each</td>
+      </tr>
+      <tr>
+        <td>the signing secret</td>
+        <td><code>jwt-secret</code></td>
+        <td>one file</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  So the answer to "what do I back up" is <strong>one directory</strong> — the
+  instance directory — and the number of files inside it grows with the
+  number of sites, but the number of things you have to remember does not.
+  Stop the service first, so the copy is consistent; there is no library to
+  back up, because the executable is self-contained.
+</p>
+
 <h2>What it turned into</h2>
 <p>
   A single executable that is both the server and the analysis CLI. It speaks the
@@ -155,7 +287,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
       <h3>One directory of data</h3>
     </div>
-    <p>Everything lives in one directory of <code>.duckdb</code> files you can copy, back up or delete — a file per site, so a query reads one site's rows and not everybody's. No database server to install, secure or upgrade.</p>
+    <p>Everything lives in one directory of <code>.duckdb</code> files you can copy, back up or delete — a file per site, so a query reads one site's rows and not everybody's. Backing it up is copying one directory. No database server to install, secure or upgrade.</p>
   </li>
   <li>
     <div class="card-title">
@@ -332,7 +464,8 @@
   Two honest caveats. <strong>The core is the limit before the memory is</strong> — past
   what a box can parse, the server refuses the traffic rather than queueing it, and the
   memory stays where it is. And <strong>the disk fills before either</strong>: 15 000 page
-  views a second is 1.3 million views a day, which is about 50 GB a year of rows. Keep
+  views a second is 1.3 <strong>billion</strong> views a day — at the 50 bytes a view
+  our DuckDB tier needs, that is <strong>about 65 GB a day</strong> of rows, or 24 TB a year. Keep
   the history you want, and let <code>sumimi prune</code> and the retention window do
   the rest.
 </p>
@@ -354,7 +487,7 @@
         <th>the measurement</th>
         <th>Umami v3<br>PostgreSQL</th>
         <th>Sumimi<br>DuckDB</th>
-        <th>Sumimi + archive<br>DuckDB</th>
+        <th>Sumimi + cold tier<br>DuckDB</th>
       </tr>
     </thead>
     <tbody>
@@ -370,7 +503,7 @@
 <p>
   That is <strong>28× less space</strong> for the whole database — and the panels follow the
   storage: a query that took a second on PostgreSQL takes milliseconds here. The third
-  column is with the <strong>archive job</strong> on: it moves the days that are older than
+  column is with the <strong>cold tier</strong> on: it moves the days that are older than
   a couple of days into Parquet shards and drops them from the hot file, and the reports
   read the shards and the hot rows together. It is off by default today.
 </p>

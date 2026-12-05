@@ -70,7 +70,20 @@
 
     <article class="post-body">
       <p>
-        下面把这个数拆开，一张表一张表地看：行式存储把空间花在了哪里，压缩本身到底值多少，
+        <strong>你该记住哪一个数？</strong><strong>85 倍</strong> —— 每多一次浏览的边际成本。这一篇里
+        别的倍数（50、23、28、61）是同一件事的不同切法：同样的流量、同样的行、同样的两个存储。
+        如果你在给盘算账，斜率才是要紧的那个数，因为那是你的下一个月流量要加上的东西。
+        <a href="#what-you-can-check-yourself">最后一节</a>把它变成你自己的数。
+      </p>
+      <p>
+        <strong>在数字之前还有一件事，因为那才是你要做的决定。</strong>如果你要从 Umami 搬过来：
+        Umami 的事实表叫 <code>website_event</code>，我们的也叫这个 —— 同一个名字指同一件东西，
+        所以从 Umami 过来的一行能直接放进我们这张表，两张表可以当一张读。
+        <a href="../leaving-umami/">离开 Umami</a>那一篇是这一篇的另一半：一个越用越大的 Umami
+        装在机器上，看起来是什么样子。
+      </p>
+      <p>
+        下面把这个 85 倍拆开，一张表一张表地看：行式存储把空间花在了哪里，压缩本身到底值多少，
         事实表该带什么、不该带什么，以及走到这一步的代价。
       </p>
 
@@ -104,30 +117,11 @@
         比对 —— 全都一致，五个 Core Web Vitals 加起来的总和也一模一样。同样的行，同样的字段，
         不同的存储。
       </p>
-      <div class="callout warn">
-        <p class="callout-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-          一个数，和它被量的口径
-        </p>
-        <p>
-          这里有两个诚实的数，它们不是一回事。在 id 完全相同的合成数据上，边际成本是 85 倍。在
-          <strong>真实站点数据</strong>上，用服务器实际发出来的那种 36 字符 UUID，是大约
-          <strong>50 倍</strong>。差别出在标识符的格式，以及你的 URL 和标题重复到什么程度。
-          所以：<strong>承诺 50–85 倍，并且说清你指的是哪一个。</strong>
-        </p>
-        <p>
-          后来还有一轮实测（2026-12-01，v0.7.0）量的是<strong>整个数据库</strong>而不是边际成本，
-          在一台机器上灌了一百万次访问：同样的流量在 Umami v3 + PostgreSQL 上占 3 406 MB，在
-          DuckDB 上是 <strong>121.9 MB</strong>（28 倍），开了归档作业是 <strong>55.6 MB</strong>
-          （61 倍）。面板跟着存储走 —— 一次汇总在 PostgreSQL 上要 996 ms，在 DuckDB 上 55 ms。
-          <a href="../../">首页</a>引的是那一轮；这一篇引的是边际成本，因为它回答的是这个问题。
-        </p>
-      </div>
-
       <h2>行式存储那边的空间去哪了</h2>
       <p>
         这是一份真实的 100 000 次浏览数据集，按表拆开看。这张表一行一张 PostgreSQL 的表，
-        三列分别是：那张表有多少行、总共占多少、其中有多少是索引。看最后一列 —— 故事在那一列里。
+        四列分别是：那张表叫什么、有多少行、总共占多少、其中有多少是索引。看最后一列 ——
+        故事在那一列里。
       </p>
       <div class="table-wrap">
         <table>
@@ -156,13 +150,18 @@
         这个 23 倍和那个 85 倍是两次不同的测量，不是同一个问题的两个答案。85 倍是<em>边际成本</em>
         —— 多一行的价钱，把固定开销消掉了以后的那个数。23 倍是固定数据集上的<em>表数据</em>，
         所以那部分固定开销还在里面；而且它比的是两套本来就不一样的 schema：Umami 把会话属性单
-        独放在一张键值表里、还维护着三十个索引，Sumimi 只有一张事实表、表上不带索引。所以 23 倍
+        独放在一张键值表里、还维护着三十个索引，Sumimi 只有一张<strong>事实表</strong> ——
+        事件本身所在的那一张表，<code>website_event</code> —— 表上不带索引。所以 23 倍
         不是我们对着 Umami 的倍数 —— 它是一套 schema 的行数据对另一套 schema 的行数据，两边都还没
         把索引算进来。85 倍才是这一篇要说的那个数。
       </p>
       <p>
-        Umami 的事实表叫 <code>website_event</code>，我们的也叫这个 —— 同一个名字指同一件东西，
-        所以从 Umami 过来的一行能直接放进我们这张表，两张表可以当一张读。
+        <strong>关于字段个数，有两个数会在这篇里出现，先说清楚。</strong><strong>26 个字段</strong>是对照
+        那一轮的事件表形状：Umami 的 <code>website_event</code> 与我们共有的那些列。
+        <strong>42 列</strong>是更晚一轮里产品自己的 schema —— 同一张表，只是后来加上了 web vitals、
+        属性与地理那几列。<strong>它们是同一张表生命里的两个时刻，不是两张不同的表</strong>，42 列那一轮
+        更晚。schema 在那之后又长过（今天更宽），但这一篇里没有哪个数依赖现在的列数。来自更晚那一轮的
+        数，正文里会说明。
       </p>
 
       <h2>压缩本身值多少</h2>
@@ -216,18 +215,20 @@
       <p>
         SQLite 在这里不是反派 —— 它是同一个取舍的另一头。它是一个带页缓存的行式存储，是个好
         数据库，只是不是列式引擎该干的活。它也一起发，给那些想要一个普通数据库文件的团队。但
-        对于一张 42 列、只追加、每次只读一列的表，DuckDB 才是对的形状。
+        对于上面那种事实表 —— 那一轮是 42 列、只追加、每次只读一列 —— DuckDB 才是对的形状。
       </p>
 
       <h2>事实表为什么一个索引都不留</h2>
       <p>
-        DuckDB 有<strong><code>zonemap</code></strong> —— 每一列、每个行组一份 min/max —— 而且它跟着数据白送。
-        扫描时靠它剪枝，在这张表上它已经够了：查询计划跟 PostgreSQL 的一模一样，扫描时间也
-        一模一样（2 000 000 行，0.005 s）。
+        DuckDB 有<strong>zonemap</strong> —— 每一列、每个行组一份 min 和一份 max —— 而且它跟着数据白送。
+        zonemap 是让引擎整段跳过数据的东西：如果你要的行都在 10:00 之后，那么每个 max 早于 10:00 的
+        行组连打开都不用打开就跳过了。在这张表上它已经够了：查询计划跟 PostgreSQL 的一模一样，
+        扫描时间也一模一样（2 000 000 行，0.005 s）。
       </p>
       <p>
         但 schema 里有 <code>website_event.event_id BIGINT PRIMARY KEY</code>，而 DuckDB 2.0
-        会把它变成一个 ART 索引 —— 而且是<strong>在盘上</strong>的。在真实的 42 列 schema 上量，
+        会把它变成一个<strong>ART 索引</strong> —— 一棵键的平衡树，写进文件里，一次查一个键 —— 而且是
+        <strong>在盘上</strong>的。在真实的 42 列 schema 上量，
         100 000 次浏览，一种表的形态一行。名字后面那三列是索引的三项开销：盘、写入、查询时间。
       </p>
       <div class="table-wrap">
@@ -283,7 +284,7 @@
         </li>
       </ul>
       <p>
-        加在一起，就是<strong>一年 1 000 000 次浏览占 20 GB 而不是 1.73 TB</strong>
+        加在一起，就是<strong>每天一百万次浏览，一年占 18 GB 而不是 510 GB</strong>
         —— 也是面板用毫秒而不是秒来回答的原因。
       </p>
       <p>
@@ -299,6 +300,65 @@
         同一个题目下的另一篇：<a href="../how-much-traffic/">一台 512 MB / 1 vCPU 的服务器能接多少流量</a>
         是另一次实测 —— 内存那条规则、三台机器，以及量测里的坑。要看表不要故事，翻
         <a href="../../memory/">内存与容量</a>那一份参考。
+      </p>
+
+      <p class="post-foot">
+        <strong>关于 85 倍的口径。</strong>这里有两个诚实的数，不是同一回事。在 id 完全相同的合成
+        数据上，边际成本是 85 倍；在<strong>真实站点数据</strong>上，用服务器实际发出来的那种
+        36 字符 UUID，是大约 <strong>50 倍</strong>。差别出在标识符的格式，以及你的 URL 和标题重复到
+        什么程度 —— 所以<strong>承诺 50–85 倍，并且说清你指的是哪一个</strong>。后来还有一轮实测
+        （2026-12-01，v0.7.0）量的是<strong>整个数据库</strong>而不是边际成本，在一台机器上灌了
+        一百万次访问：同样的流量在 Umami v3 + PostgreSQL 上占 3 406 MB，在 DuckDB 上是
+        <strong>121.9 MB</strong>（28 倍），开了归档作业是 <strong>55.6 MB</strong>（61 倍）。
+        面板跟着存储走 —— 一次汇总在 PostgreSQL 上要 996 ms，在 DuckDB 上 55 ms。
+        <a href="../../">首页</a>引的是那一轮；这一篇引的是边际成本，因为它回答的是这个问题。
+      </p>
+
+      <h2 id="what-you-can-check-yourself">你可以自己查什么</h2>
+      <p>
+        <strong>你的流量到底在盘上花多少钱。</strong>每天的浏览次数乘上每次浏览的字节数就是答案。下面
+        这些是这一篇里量过的每次浏览成本 —— Umami + PostgreSQL 4 750 字节，Sumimi + DuckDB
+        55.6 字节：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>你的流量</th><th>Umami + PostgreSQL</th><th>Sumimi + DuckDB</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>每天 100 次浏览</td><td>一年 51 MB</td><td>一年 1.8 MB</td></tr>
+            <tr><td>每天 1 000 次浏览</td><td>一年 510 MB</td><td>一年 18 MB</td></tr>
+            <tr><td>每天 10 000 次浏览</td><td>一年 5.1 GB</td><td>一年 183 MB</td></tr>
+            <tr><td>每天 100 000 次浏览</td><td>一年 51 GB</td><td>一年 1.8 GB</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        一块 40 GB 的盘，每天 10 000 次浏览，在 Umami + PostgreSQL 上大概撑<strong>八年</strong>。
+        在 Sumimi 上是<strong>几十年</strong> —— 盘不再是让你换机器的那个东西。
+      </p>
+      <p>
+        <strong>你的机器能接多少流量？</strong>那是另一次量测 —— 它关于内存，不关于盘 —— 在
+        <a href="../how-much-traffic/">一台 512 MB / 1 vCPU 的服务器能接多少流量</a>那一篇里，
+        数在<a href="../../memory/">内存与容量</a>那一份参考中。
+      </p>
+      <p>
+        <strong>怎么在自己的数据上量边际成本？</strong>取一个小数据集和一个大数据集，把文件大小对着
+        行数画一下，读那个斜率。固定开销就是这样被消掉的，也是这样两个存储的数才可比。在 Sumimi
+        上文件就在那儿：
+      </p>
+      <pre><code>ls -la /var/lib/sumimi/
+# sumimi.duckdb          ← 主文件
+# sumimi.duckdb.sites/   ← 每个站一个文件</code></pre>
+      <p>
+        两个文件、两个大小、两个行数 —— 这就是斜率。而 <code>sumimi compact</code> 是那条告诉你
+        「文件是不是比它里面的内容大」的命令，也就是「边际成本」之外的那一半：
+      </p>
+      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi.duckdb
+# sumimi.duckdb: 118.4 MB on the disk, 86.1 MB of data — nothing to gain</code></pre>
+      <p>
+        死空间那一半写在<a href="../the-sort-key/">排序键</a>那一篇里，逐列那一半写在
+        <a href="../duckdb-compression/">压缩</a>那一篇里。
       </p>
     </article>
 

@@ -66,6 +66,21 @@
   Each page states the rule, says why it is true, and gives the measurement. The six can be
   read in order — each one follows from the one before it.
 </p>
+<p>
+  <strong>What these six are, and what they are not.</strong> They are <strong>the
+  product's rules</strong> — the decisions we made about how Sumimi stores data, each one
+  backed by a measurement. They are <strong>not</strong> a configuration guide: nothing here
+  tells you to change your instance. What they give you is the reasoning, so that when you
+  look at your own data you know which question to ask. Where a rule <em>is</em> something
+  you can apply to your own data, each page says so at the end, under
+  <strong>What this means for you</strong>.
+</p>
+<p>
+  Three of the six are about parts of the product you will never touch — the shape shared
+  by four engines, the tiering, the internal write path. One of them, the unit of a
+  timestamp, is something you can act on today if you write your own data. Read the
+  summaries: each one ends with what it means for the person running the thing.
+</p>
 <ul class="post-list">
   <li class="post-item">
     <h3><a href="/storage/order-is-the-lever/">Order is the lever on compression</a></h3>
@@ -74,6 +89,9 @@
       write your rows in is part of the data's shape. On the same rows a different key was
       worth <strong>8.5%</strong> of a Parquet shard — and only 1.6% of a DuckDB file,
       because its dictionaries and bit-packing do not reward adjacency.
+      <br><strong>As a user:</strong> if your history is in Parquet, the sort key is the
+      first thing to try; if it is in a DuckDB file, it is worth 1.6% and you should leave
+      it alone.
     </p>
   </li>
   <li class="post-item">
@@ -83,6 +101,9 @@
       fixed shape and the demands are served by indexes, which sit beside the data and
       change nothing about how it is stored. The price of that choice: the shape that is
       97.3% smaller on disk filters about ten times slower.
+      <br><strong>As a user:</strong> do not change the shape of your data for a report you
+      want — add an index instead. And below a million events the ten times is smaller than
+      you can feel.
     </p>
   </li>
   <li class="post-item">
@@ -93,6 +114,9 @@
       write path and the read path are written once, and each engine contributes only one
       line: how that engine spells a column. Switching backend is then a change of engine,
       not a rewrite.
+      <br><strong>As a user:</strong> if you run the default backend, this one is not for
+      you — except for its last paragraph: moving to another backend can keep the numbers
+      and lose a query capability.
     </p>
   </li>
   <li class="post-item">
@@ -102,6 +126,9 @@
       column store compresses that repetition instead. The advantage only exists for data
       that is never updated or deleted — which is exactly what an event table is. Same
       rows, one round: 50.8 MB on DuckDB, 1,110.6 MB on PostgreSQL.
+      <br><strong>As a user:</strong> the test is one question — does your data ever get
+      rewritten? If not, take the saving; if part of it does, keep that part out of the
+      event rows.
     </p>
   </li>
   <li class="post-item">
@@ -111,6 +138,9 @@
       fast. The hot tier only holds the last few days, so the two can be combined: the
       recent days in a row store, the history in Parquet, and the queries in the columnar
       engine over both.
+      <br><strong>As a user:</strong> the cold tier is off by default and it is worth
+      turning on when the disk, not the CPU, is what limits you. You can open its shards
+      yourself — they are ordinary Parquet files.
     </p>
   </li>
   <li class="post-item">
@@ -119,6 +149,9 @@
       Truncating a timestamp to milliseconds saves not one byte. Changing its unit to
       milliseconds takes ten whole bits off the packed width and saves a third of the
       column — on the whole instance, 9.2% of the disk, with the query times unchanged.
+      <br><strong>As a user:</strong> this is the one you can act on today if you write
+      your own data. Pick the unit that matches the precision you promised, and stop
+      truncating values inside a microsecond column — it buys nothing.
     </p>
   </li>
 </ul>
@@ -126,6 +159,8 @@
 <p>
   The measurements behind each rule are in the <a href="../blog/">blog</a> — one experiment
   per rule, with the method, the traps and the numbers that did not come out as expected.
+  The <a href="../blog/the-retrospective/">six principles in one page</a> is the short
+  version, if you would rather read the arguments in one sitting.
 </p>
   </div>
 </main>

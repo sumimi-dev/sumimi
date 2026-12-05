@@ -77,6 +77,12 @@
         另一轮是 <code>default</code> 档，两者的差看着像产品变了。
       </p>
       <p>
+        <strong>「档」在这里是什么意思</strong>：<strong>档 = 量测时用哪一套配置与数据集</strong>。
+        <code>full</code> 档是每一列都填满，<code>default</code> 档是记分牌那一套默认设置，
+        <code>aligned</code> 档是几个系统用同一套字段。<strong>三档的数据集与配置不同，
+        所以三档的绝对体积不能互相比</strong> —— 只有同一档里「改前对改后」那一对能比。
+      </p>
+      <p>
         每一版能单独核对的第二个理由在数据里：从 v0.6 起，事件行带着写下它的那一版的版本号 ——
         <strong><code>ver</code></strong>，客户端报什么就是什么 —— 于是哪个数动了，可以就着动了它的那个版本去读。
       </p>
@@ -87,29 +93,16 @@
 
       <h2>v0.5 —— 引擎，以及它要换的四条轴</h2>
       <p>
-        第一个决定是事实数据由哪个引擎来存。这份比较是 DuckDB 对 SQLite，同一份三年历史 ——
-        <strong>6,227,088 次浏览与 1,026,291 个事件</strong> —— 同一台机器上各装一遍，同样的负载。
-        这张表横着读：盘上、延迟、内存。
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>轴</th><th><strong>DuckDB</strong></th><th><strong>SQLite</strong></th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>盘上</strong></td><td><strong>372 MB</strong></td><td>3,086 MB</td></tr>
-            <tr><td><strong>最近一年的 summary</strong></td><td><strong>145 ms</strong></td><td>17,452 ms</td></tr>
-            <tr><td><strong>最近三年的 summary</strong></td><td><strong>186 ms</strong></td><td>24,162 ms</td></tr>
-            <tr><td>负载下的内存峰值（20,000/s）</td><td>214 MB</td><td><strong>33 MB</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong>。那笔取舍不是「哪个引擎更好」，
-        而是盘上与延迟换内存 —— 而<strong>内存正是小机器最缺的那一样</strong>。
+        第一版决定的是事实数据由哪个引擎来存：DuckDB 对 SQLite，同一份三年历史
+        （<strong>6,227,088 次浏览与 1,026,291 个事件</strong>），同一台机器各装一遍，同样的负载。
+        <strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong> ——
+        那笔取舍不是「哪个引擎更好」，而是盘上与延迟换内存，而内存正是小机器最缺的那一样。
+        <strong>这一节的四个数与完整的四个后端对照</strong>，
+        在<a href="/zh/blog/why-four-backends/">四个存储后端</a>那一篇里讲得更细（那里还有 SQLite、PostgreSQL、ClickHouse），
+        这一页不再重复。
       </p>
       <p>
-        所以接下来几版要同时管住盘上<strong>与</strong>内存。
+        要记下的只有一件：<strong>因为内存要一起管住，接下来几版动的都是数据的形状。</strong>
       </p>
 
       <h2>v0.5.4 —— 一个站一个文件</h2>
@@ -125,18 +118,30 @@
           <tbody>
             <tr><td>summary</td><td>27.7 ms</td><td><strong>14.4 ms</strong></td></tr>
             <tr><td>breakdown</td><td>4.8 ms</td><td><strong>0.6 ms</strong></td></tr>
-            <tr><td>buffer manager 端着</td><td>211 MB</td><td><strong>39 MB</strong></td></tr>
+            <tr><td>数据库自己缓存着多少数据</td><td>211 MB</td><td><strong>39 MB</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>那个速度来自「表是按站的」，不是「实例是按站的」</strong>。<strong>一个实例把所有站都挂着，
-        与一个站一个实例一样快</strong>，<strong>而它只留一个 buffer manager</strong> —— 211 → 39 MB 就是从这儿来的。
+        <strong>第三行是缓存，不是速度。</strong> 「buffer manager」是数据库自己管缓存的那部分 ——
+        它把读过的数据留在内存里，下一次同一段数据就不用再从盘上读。
+        <strong>那个 211 → 39 MB 是这么来的</strong>：一个文件装所有站的时候，那份缓存里会攒下
+        <strong>所有站的行</strong>（查一个站也把别的站读进来了）；一个站一个文件之后，
+        <strong>每个站的缓存只装它自己那个站</strong>，而每个站的数据量小得多 ——
+        所以缓存总量掉到 39 MB。<strong>你只跑一个站的话，这一版对你几乎没有影响</strong>；
+        它是给「一个实例管很多站」的人省内存的。
+      </p>
+      <p>
+        <strong>而那个速度来自「表是按站的」，不是「实例是按站的」</strong>：<strong>一个实例把所有站都挂着，
+        与一个站一个实例一样快</strong> —— 所以「每个站一个文件」不是一个站一个进程，仍然是<strong>一个进程</strong>。
       </p>
 
       <h2>v0.6 —— id 的布局，以及小到三分之一的那一行</h2>
       <p>
         两列是原因，而<strong>两列都是 id</strong>。最后一列是机制：小的那个数为什么小。
+        <strong>那一列只需要认两个词</strong>：
+        <strong>字典</strong>是「值重复的时候，只存一份、其余的记下编号」的办法；
+        <strong>差分码</strong>是「只存相邻两行之差」的办法。
       </p>
       <div class="table-wrap">
         <table>
@@ -220,25 +225,26 @@
         存储里只值 1.6%</strong>）在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里。
       </p>
 
-      <h2>v0.9 —— 读，以及为什么用索引去服务它</h2>
+      <h2>v0.9 —— 读：还没发布，方向已经定了</h2>
       <p>
         冷层是我们故意做的一笔取舍：<strong>存储少一半，换查询慢两倍半</strong>。
         <strong>存储那一侧赢下来了，查询那一侧还没有</strong>。
       </p>
-      <div class="callout warn">
-        <p class="callout-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-          <em>「查询时间的优化我们将在 v0.9 重点用索引提升」</em>
-        </p>
-      </div>
       <p>
-        所以下一版是关于<strong>读</strong>的，而那把工具是<strong>索引</strong>。原因一句话就是：
-        <strong>分析需求是发散的</strong>。
+        <strong>v0.9 是关于读的，但它还没有发布</strong>（写到今天，最新的一版是 v0.8.0）。
+        它要用的那把工具是<strong>索引</strong> —— 索引是加在数据旁边的一份额外的结构，让某一类问法
+        不用扫全表就能回答，<strong>而数据本身一个字节都不改</strong>。
       </p>
       <p>
-        <strong>发散意味着事先猜不出来</strong>，而<strong>存储不能为某一个分析需求设计</strong>
-        （那是把它固化成一个查询）。所以分析需求要用索引去满足：<strong>索引是加在数据旁边的，不改数据本身</strong>。
-        <strong>数据该怎么存还是怎么存，而想要什么问法，就加什么索引</strong>。
+        <strong>为什么是索引而不是别的办法，一句话：分析需求是发散的。</strong>
+        你事先猜不出自己要问什么，所以不能把数据按某一种问法设计好（那是把一个查询固化进数据），
+        于是每多一种问法就多配一个索引。<strong>数据该怎么存还是怎么存</strong>。
+      </p>
+      <p>
+        <strong>对你意味着什么：</strong> 面板变快这件事有方向、有计划，但<strong>还没有时间表，也没有可测的加速倍数</strong>。
+        <strong>今天能拿到的数仍然是这一页表里的那些</strong> —— 别拿某一版单独的那一对去推 v0.9 会是什么样。
+        <strong>如果你现在就嫌读慢</strong>，能立刻做的是换 ClickHouse（读快 5~6 倍，代价是写入慢 12 倍），
+        见<a href="/zh/blog/why-four-backends/">四个存储后端</a>那一篇。
       </p>
 
       <h2>累计的那笔账，一版一行</h2>
@@ -252,11 +258,11 @@
           </thead>
           <tbody>
             <tr><td><strong>v0.5</strong></td><td>引擎，量过一次</td><td>盘上 8 倍 · 延迟 95~238 倍 · 内存反过来 6.6 倍</td></tr>
-            <tr><td><strong>v0.5.4</strong></td><td>一个站一个文件</td><td>breakdown 4.8 → 0.6 ms · buffer manager 211 → 39 MB</td></tr>
+            <tr><td><strong>v0.5.4</strong></td><td>一个站一个文件</td><td>breakdown 4.8 → 0.6 ms · 缓存 211 → 39 MB</td></tr>
             <tr><td><strong>v0.6</strong></td><td>id 的布局</td><td>那一行 44.44 → 16.26 字节（<strong>−63%</strong>）</td></tr>
             <tr><td><strong>v0.7</strong></td><td>属性搬回行里</td><td>属性 −97.3% · 写 9.43 → 8.81 s · 属性过滤 0.6 → 6.5 ms（<strong>那一处是亏的</strong>）</td></tr>
             <tr><td><strong>v0.8</strong></td><td>词汇，然后是键</td><td>冷层 −8.5% · 实例 55.6 → 50.8 MB</td></tr>
-            <tr><td><strong>v0.9</strong></td><td>读</td><td><strong>开着</strong></td></tr>
+            <tr><td><strong>v0.9</strong></td><td>读（索引）</td><td><strong>还没发布</strong></td></tr>
           </tbody>
         </table>
       </div>
@@ -275,8 +281,46 @@
       </p>
       <p>
         而整张表有一句话值得带走：<strong>盘上那些赢，来自数据的形状，不是来自引擎。</strong>
-        id 是 63%，属性是 97.3%，键是 8.5% —— <strong>这些决定你自己的数据库里也能做</strong>。
+        id 是 63%，属性是 97.3%，键是 8.5% —— <strong>换成另一个数据库引擎不会让你省下这些；
+        是数据长什么样省下来的。</strong>
       </p>
+
+      <h2>你可以自己查什么</h2>
+      <p>
+        这一篇讲的是过去，但你现在可以拿它做三件事：<strong>量一遍自己的库、确认自己处在哪一档、
+        决定要不要等。</strong>
+      </p>
+      <h3>一 · 我的盘到底有多重</h3>
+      <ul>
+        <li><strong>看文件</strong>：数据文件在实例目录里，默认 <code>./sumimi.duckdb</code>，
+          事件本身在旁边的 <code>./sumimi.duckdb.sites/</code>（一个站一个文件）。
+          <code>du -sh &lt;实例目录&gt;/sumimi.duckdb.sites/</code> 就是你的行存储有多重。</li>
+        <li><strong>把它换算成「每浏览多少字节」</strong>：<code>sumimi summary &lt;site&gt; --from 365d</code>
+          给你一年的浏览数（<code>sumimi websites</code> 先列站 id）。<strong>盘 ÷ 浏览数 = 你自己的「每浏览」。</strong>
+          默认的 DuckDB + 冷层应该在 <strong>21 字节</strong>附近；<strong>不开冷层</strong>的话是
+          <strong>50 字节</strong>附近 —— <strong>差的那一半就是冷层还没开</strong>。</li>
+        <li><strong>对照这一页的数</strong>：v0.8 的形状下，<strong>一百万次访问约 50.8 MB</strong>
+          （就是上面那张表的最后一行）。<strong>你的数如果比它大很多，多半是冷层没开或者历史里还有旧形状的行。</strong></li>
+      </ul>
+      <h3>二 · 我怎么知道我处在哪一档</h3>
+      <ul>
+        <li><strong>事件行里有一列 <code>ver</code></strong> —— 从 v0.6 起，它带着写下这一行的那个版本的版本号。
+          <strong>你要知道自己的数据是哪个形状长成的，看这一列就知道。</strong></li>
+        <li><strong>档（tier）是你量测时的选择，不是产品里的一个开关</strong> —— 你在产品里看不到「我在 full 档」。
+          <strong>你能看到的是 <code>ver</code>，也就是你的行是什么时候写的。</strong></li>
+      </ul>
+      <h3>三 · 我该做什么决定</h3>
+      <ul>
+        <li><strong>盘紧：先开冷层</strong>（省 58% 的行存储），见<a href="/zh/blog/why-four-backends/">四个存储后端</a>
+          那一篇的「怎么把冷层打开」。<strong>那通常比换引擎划算得多。</strong></li>
+        <li><strong>要做按属性的筛选：记住 v0.7 那一处亏的</strong>：属性过滤从 0.6 ms 变成 6.5 ms
+          （因为属性现在住在事实表那一列里）。<strong>不打算按属性筛的话，这一处对你没有影响。</strong></li>
+        <li><strong>嫌读慢，就别等 v0.9</strong>：它还没发布，也没有可测的加速倍数。
+          <strong>今天能立刻做的是换 ClickHouse</strong>（读快 5~6 倍，写入慢 12 倍），
+          或者开冷层但接受读变慢 —— <strong>两件都是明码标价的交易。</strong></li>
+        <li><strong>想知道每一版还欠什么</strong>：每一版的发布说明里都带着它自己的数，
+          在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a> 里。</li>
+      </ul>
     </article>
 
     <p class="footnote">

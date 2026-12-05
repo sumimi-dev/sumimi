@@ -97,9 +97,10 @@
       <h2>Three levers, in the order they apply</h2>
       <p>
         Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD. The four rows
-        are four states of the same data, and the letters are how the three levers are counted
-        below: <strong>A → B</strong> is lever one (the shape), <strong>B → B'</strong> is lever
-        three (the row order), and <strong>B' → C</strong> is lever two (the ids).
+        are four states of the same data, in three steps: <strong>step one, the shape</strong>
+        (swap in our table structure), <strong>step two, the row order</strong> (sort by time),
+        <strong>step three, the ids</strong> (swap in our kind of id). The numbering of the three
+        steps is the numbering of the three sections below.
       </p>
       <div class="table-wrap">
         <table>
@@ -107,10 +108,10 @@
             <tr><th>state</th><th>size</th><th>per row</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>A</strong> · umami's own tables (26 columns, its uuids)</td><td>397.6 MB</td><td>54.1 B</td></tr>
-            <tr><td><strong>B</strong> · our shape (51 columns) + <strong>their</strong> ids</td><td>560.7 MB</td><td>76.3 B</td></tr>
-            <tr><td><strong>B'</strong> · the same + their ids + <strong>sorted by time</strong></td><td>427.7 MB</td><td>58.2 B</td></tr>
-            <tr><td><strong>C</strong> · our shape + <strong>our</strong> ids</td><td><strong>225.6 MB</strong></td><td><strong>30.7 B</strong></td></tr>
+            <tr><td><strong>the starting point</strong> · umami's own tables (26 columns, its uuids)</td><td>397.6 MB</td><td>54.1 B</td></tr>
+            <tr><td><strong>after step one</strong> · our shape (51 columns) + <strong>their</strong> ids</td><td>560.7 MB</td><td>76.3 B</td></tr>
+            <tr><td><strong>after step two</strong> · the same + their ids + <strong>sorted by time</strong></td><td>427.7 MB</td><td>58.2 B</td></tr>
+            <tr><td><strong>after step three</strong> · our shape + <strong>our</strong> ids</td><td><strong>225.6 MB</strong></td><td><strong>30.7 B</strong></td></tr>
           </tbody>
         </table>
       </div>
@@ -119,20 +120,23 @@
         <strong>takes back</strong> 130 MB of that, and the id rewrite <strong>takes back more
         than the reshape cost</strong> — 217 MB. The three numbers are the article.
       </p>
-      <h3>Lever one, A → B: the shape makes it bigger</h3>
+      <h3>Step one, the shape: it makes the database bigger</h3>
       <p>
-        <strong>A → B is +22.2 bytes a row (+165 MB, +43%).</strong> That is not a mistake — it
+        <strong>Step one is +22.2 bytes a row (+165 MB, +43%).</strong> That is not a mistake — it
         is the price of our shape:
       </p>
       <ul>
         <li>umami stores the visitor's dimensions <strong>once</strong>, in a session table of 2.2M rows; <strong>we carry them on every event row</strong> — 7.3M of them;</li>
-        <li>and we carry one more column (<code>session_start</code>).</li>
+        <li>and we carry one more column, <code>session_start</code> — <strong>the moment the visit
+        started</strong>. Its job is <strong>to anchor the visit's duration</strong>: the id of a
+        visit has no room for that time, so it is stored beside it and the reports use it as the
+        start of the visit.</li>
       </ul>
       <p>
         <strong>Our shape is bigger on purpose</strong>: a report never has to reach for a second
         table. The price has to be paid back twice over, and it is.
       </p>
-      <h3>Lever three, B → B': the row order is free</h3>
+      <h3>Step two, the row order: it is free</h3>
       <p>
         Same data, same columns, same ids — <strong>sorted by time</strong>:
         <strong>−8.5 bytes a row (−130 MB, −24%)</strong>. Nothing was removed and nothing was
@@ -145,7 +149,7 @@
         values that repeat sit next to each other. <strong>And the same trick works on our cold
         tier's shards.</strong>
       </p>
-      <h3>Lever two, B' → C: the ids are the saving</h3>
+      <h3>Step three, the ids: the saving</h3>
       <p>
         The same three id columns, before and after: how many bytes each one takes on a row, and
         what the difference is.
@@ -179,8 +183,11 @@
       </p>
       <h2>The id rewrite is cheap; the shape is what costs</h2>
       <p>
-        The rewrite that produces the 217 MB saving is <strong>two <code>row_number()</code>s
-        and the first 8 bytes of an md5</strong>:
+        <strong>The rewrite that produces the 217 MB saving takes 8.4 seconds</strong> for
+        7,344,377 rows — the implementation is two <code>row_number()</code>s and the first 8
+        bytes of an md5.
+        <strong>All you need to know if you are the one doing the migration: it does not get in the
+        way, and it is not your downtime.</strong>
       </p>
       <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
       <p>
@@ -191,11 +198,20 @@
       </p>
       <h2>Where the imported rows land, and what that weighs</h2>
       <p>
-        The import puts the rows in the <strong>cold tier</strong>, as a <strong>standard Iceberg
-        table</strong> — not a private format, with the field ids Iceberg asks for. The three rows
-        below are <strong>three byte counts of the same 7,344,377 rows, and they measure different
-        things</strong>: the cold tier on the disk, umami's live PostgreSQL database, and the same
-        data as a ZSTD Parquet file.
+        Two words first: <strong>the hot tier</strong> is the recent days (living in one DuckDB
+        file), and <strong>the cold tier</strong> is the older history (stored as Parquet shards, a
+        Parquet shard being one file in the Parquet format). <strong>The imported rows land in the
+        cold tier</strong> — they are not pushed into that hot file, they sit where the old rows
+        sit. <strong>Iceberg is a standard for the table format</strong> (in the way Parquet is a
+        format for the data files, Iceberg says what a <em>table</em> looks like: which columns it
+        has and what each column's field id is); landing as a standard Iceberg table means
+        <strong>it is not our private format</strong> and other tools can read it.
+      </p>
+      <p>
+        The three rows below are <strong>three byte counts of the same 7,344,377 rows, and they
+        measure different things</strong>: the cold tier on the disk, umami's live PostgreSQL
+        database, and the same data as a ZSTD Parquet file. <strong>Both multipliers are against
+        the second row</strong> (umami's live database, 12.96 GB).
       </p>
       <div class="table-wrap">
         <table>
@@ -204,15 +220,19 @@
           </thead>
           <tbody>
             <tr><td><strong>on disk (the cold tier)</strong></td><td><strong>310,253,706 B</strong> (42.2 B/row)</td><td>the imported table as it sits in our cold tier</td></tr>
-            <tr><td><strong>umami's live PostgreSQL database</strong></td><td>12,963,655,015 B → <strong>41.8× smaller</strong></td><td>a live database, with its indexes, its materialized summaries and its dead space</td></tr>
-            <tr><td><strong>the same data as ZSTD Parquet</strong></td><td>225,579,945 B → 57.5×</td><td>the same rows as a file, with nothing else in it</td></tr>
+            <tr><td><strong>umami's live PostgreSQL database</strong></td><td>12,963,655,015 B</td><td>a live database, with its indexes, its materialized summaries and its dead space</td></tr>
+            <tr><td><strong>the same data as ZSTD Parquet</strong></td><td>225,579,945 B</td><td>the same rows as a file, with nothing else in it</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>That 37.5% gap is the engine's writer, not our design</strong>: DuckDB's Iceberg
-        writer only offers Snappy, and our own writer writes ZSTD. The Snappy copy is 37.5% bigger
-        than the ZSTD one, and it will be fixed when the engine's writer can be told what to do.
+        <strong>The same data, against umami's live database:</strong> the copy in the cold tier is
+        <strong>41.8× smaller</strong> (12.96 GB against 310 MB), and the Parquet file of the raw
+        rows is <strong>57.5× smaller</strong> (12.96 GB against 225.6 MB). <strong>Neither
+        multiplier is apples to apples</strong> — umami's number carries its indexes, its
+        materialized summaries and its dead space, while ours do not; <strong>the only equal
+        comparison is the 43%</strong> (table against table, both sides the same rows as Parquet
+        files).
       </p>
       <p>
         <strong>The numbers come out identical, item by item</strong>: 2,878,342 page views ·
@@ -227,14 +247,53 @@
       <p>
         And <strong>the product's path has no "convert the Parquet into a DuckDB file" step</strong>:
         the imported rows go where old rows go — the cold tier — and the hot tier's file does not
-        hold them.
+        hold them. <strong>What that means for you: your reports read across two places</strong> (the
+        hot tier and the cold tier), so a read is slower than it would be with everything in the hot
+        tier — <strong>the reads of the cold tier measure slower</strong> (a summary goes from 87 ms
+          to 114 ms).
+      </p>
+      <h2>How big you should expect it to be</h2>
+      <p>
+        <strong>What you get will be 37.5% bigger than the number above.</strong> The cold tier
+        row's 310 MB is computed with ZSTD; on the import path, DuckDB's Iceberg writer only
+        offers Snappy — <strong>and the Snappy copy is 37.5% bigger than the ZSTD one</strong> (so
+        about 427 MB, not 310 MB). <strong>That is a limit of the engine's writer, not of our
+        design</strong>: the cold tier shards we write ourselves use ZSTD, and this path will shrink
+        when the engine's writer can be told what to do.
       </p>
       <h2>What the rewrite costs, said plainly</h2>
       <ul>
         <li><strong>The rewritten ids no longer correspond one-to-one with umami's.</strong> To reconcile the books you need the mapping: 2,307,917 visitors + 4,600,970 sessions → <strong>two small tables</strong>, optionally exported.</li>
         <li><strong>The rewritten <code>event_id</code> / <code>visit_id</code> belong to <em>this</em> instance</strong>, so they are only meaningful here — which is what our ids are defined to be.</li>
-        <li><strong><code>session_id</code> is the first 8 bytes of an md5</strong>, not our own hash, so <strong>the same visitor must still line up before and after the migration</strong>, and <strong>the mapping table is the only thing that can do that</strong>.</li>
+        <li><strong><code>session_id</code> becomes a different value, but not a random one</strong> —
+          the implementation detail is that <strong>it is the first 8 bytes of the md5 of umami's
+          session id</strong> (not our own kind of hash). <strong>What that means for you: the same
+          visitor still lines up before and after the migration</strong> (because it is computed from
+          the same original value, not freshly made up), <strong>but it is not one-to-one with
+          umami's own value</strong> — to reconcile against umami's books, the mapping table is
+          still the only thing that works.</li>
       </ul>
+      <h2>How to do the move</h2>
+      <p>
+        <strong>One command, nothing to download, no second database to install on the machine</strong> —
+        the product's own engine asks your source database directly (PostgreSQL through DuckDB's
+        PostgreSQL extension, ClickHouse over its HTTP interface), reads it, computes the shape and
+        writes it into the instance's cold tier:
+      </p>
+      <pre><code>sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
+      <p>
+        <strong>How long is the downtime?</strong> The database we measured was <strong>eight sites ·
+        7.3M rows · 55 seconds</strong> from start to finish (reading the source, computing the
+        shape, writing the Iceberg tables). <strong>Your database's size decides the time</strong> —
+        a few million rows is <strong>tens of seconds to a minute</strong>, not hours.
+        <strong>Umami can keep serving during it</strong>; if you want a completely still snapshot,
+        stop umami yourself first.
+      </p>
+      <p>
+        <strong>The move is one-way</strong>: the ids are rewritten, so <strong>there is no "undo"
+        step</strong> — the way back is <strong>umami's own snapshot</strong> (take a backup before
+        you start). <strong>To reconcile against umami, export those two mapping tables.</strong>
+      </p>
       <h2>What to take away</h2>
       <ol>
         <li><strong>A migrated database's size is decided by three levers</strong>: the shape, the ids, and the row order. Ours: <strong>+165 MB, −217 MB, −130 MB</strong>.</li>
@@ -242,11 +301,66 @@
         <li><strong>The rewrite is cheap</strong> (8.4 seconds for 7.3M rows), so the question is never "can we afford to rewrite the ids" but "should the shape have been different".</li>
         <li><strong>The order is free</strong>: the same reasoning that took 8.5% off our Parquet shards takes 24% off a migrated database.</li>
       </ol>
+      <h2>What you can check yourself</h2>
+      <p>
+        This post is for people about to do it, so here are three things: <strong>how to tell which
+        case you are in, what to verify afterwards, and what decision to make.</strong>
+      </p>
+      <h3>One · where my database will land</h3>
+      <ul>
+        <li><strong>The imported rows land in the cold tier</strong>, as a standard Iceberg table;
+          <strong>the hot tier's file does not hold them</strong>. So <strong>your reports read
+          across two places</strong>.</li>
+        <li><strong>Whether your cold tier is on</strong> — look at
+          <code>SUMIMI_COLD_INTERVAL_SECS</code> (default <code>0</code>, i.e. off).
+          <strong>The migration path does not depend on it</strong>: the imported rows go into the
+          cold tier regardless of the sealing job.</li>
+        <li><strong>How many rows you have</strong> — the row counts of your umami
+          <code>session</code> and <code>website_event</code> tables are what it will weigh.</li>
+      </ul>
+      <h3>Two · what to verify afterwards</h3>
+      <ul>
+        <li><strong>The numbers must match item by item</strong>: the page views, visitors, visits,
+          bounces and average duration from
+          <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> must be
+          <strong>the same</strong> as on umami's panel. The database we measured: 2,878,342 page
+          views · 642,990 visitors · 1,350,876 visits · 990,269 bounces · 53.58 s average.</li>
+        <li><strong>Spot-check every site</strong>: <code>sumimi websites</code> lists the site ids,
+          and <strong>each of them should match umami</strong> (the eight sites of the database we
+          measured matched one by one).</li>
+        <li><strong>Look at the disk</strong>: <code>du -sh</code> the cold tier directory in your
+          instance directory, <strong>and add the 37.5%</strong> (the engine's writer only offers
+          Snappy for now).</li>
+        <li><strong>Check the properties yourself</strong>: <strong>this part was not measured</strong>
+          (that umami database had zero rows in <code>event_data</code>).
+          <strong>If your database has properties, verify them after the move</strong> — it is the
+          one thing most worth checking yourself.</li>
+      </ul>
+      <h3>Three · what to decide</h3>
+      <ul>
+        <li><strong>Back up umami first</strong> — the move is one-way, and the way back is that
+          snapshot.</li>
+        <li><strong>Wanting to reconcile: export those two mapping tables</strong> (2,307,917
+          visitors + 4,600,970 sessions). <strong>Without them the ids before and after the move
+          can never be matched again</strong>; and <code>event_id</code> and <code>visit_id</code>
+          only mean something inside this instance — <strong>migrate a second time and the mapping
+          table is worthless.</strong></li>
+        <li><strong>Worried about the disk: remember the imported rows are in the cold tier</strong>,
+          and <strong>cold tier reads are slower</strong>. Whether your
+          panel gets slower depends on how much of the range you query falls in the cold tier —
+          measure the time of <code>sumimi summary</code> after the move.</li>
+        <li><strong>A different umami version</strong> — this post was measured on
+          <strong>umami v2.20.2 with PostgreSQL 15.20</strong>. <strong>Umami's own tables have
+          changed between its major versions</strong>, and <strong>we have measured exactly that
+          one version</strong>; for another one, run it against a copy first and check it with the
+          three items under "what to verify afterwards".</li>
+      </ul>
       <h2>What these numbers do and do not cover</h2>
       <ul>
-        <li><strong>Two different comparisons, and they are not the same one.</strong> 397.6 MB against 225.6 MB is <strong>table against table</strong> (both as Parquet) → 43% smaller. The 12.96 GB against 310 MB is <strong>database against database</strong> (umami's live PostgreSQL, with its indexes, its materialized summaries and its dead space, against our cold tier) → 41.8× smaller. Only the first one is apples to apples.</li>
+        <li><strong>Three different comparisons, and they are not the same one.</strong> 397.6 MB against 225.6 MB is <strong>table against table</strong> (both as Parquet) → 43% smaller. The 12.96 GB against 310 MB is <strong>database against database</strong> (umami's live PostgreSQL, with its indexes, its materialized summaries and its dead space, against our cold tier) → 41.8× smaller. The 12.96 GB against 225.6 MB is <strong>the live database against the raw rows as a file</strong> → 57.5× smaller. Only the first one is apples to apples.</li>
         <li><strong>The properties were not on this data</strong> (umami's <code>event_data</code> had zero rows), so the property mapping needs another sample.</li>
         <li><strong>2.6% of the visitors have no session row</strong>, so their dimensions are empty after the import (in an older snapshot it was 15% — the newer data is much better).</li>
+        <li><strong>The cold tier row is computed with ZSTD</strong>; the import path only writes Snappy today, so <strong>expect 37.5% more than that number</strong>.</li>
         <li>The method is written up in <a href="/blog/version-by-version/">version by version</a>; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.</li>
       </ul>
     </article>

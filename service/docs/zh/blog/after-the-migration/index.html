@@ -95,8 +95,9 @@
       <h2>三个杠杆，按它们起作用的顺序</h2>
       <p>
         下面全是<strong>同一批 7,344,377 行</strong>，导成 Parquet（ZSTD）。四行是同一份数据的四种状态，
-        字母是下面三个杠杆的编号：<strong>A → B</strong> 是杠杆一（形状），<strong>B → B'</strong> 是杠杆三（行序），
-        <strong>B' → C</strong> 是杠杆二（id）。
+        依次是<strong>三步改造</strong>：<strong>第一步：形状</strong>（换成我们的表结构）、
+        <strong>第二步：行序</strong>（按时间排序）、<strong>第三步：id</strong>（换成我们那种 id）。
+        每一步的号数就是下面三节的号数。
       </p>
       <div class="table-wrap">
         <table>
@@ -104,10 +105,10 @@
             <tr><th>状态</th><th>大小</th><th>每行</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>A</strong> · umami 自己的表（26 列 · 它的 uuid）</td><td>397.6 MB</td><td>54.1 B</td></tr>
-            <tr><td><strong>B</strong> · 我们的形状（51 列）+ <strong>它的 id</strong></td><td>560.7 MB</td><td>76.3 B</td></tr>
-            <tr><td><strong>B'</strong> · 同样的 + 它的 id + <strong>按时间排序</strong></td><td>427.7 MB</td><td>58.2 B</td></tr>
-            <tr><td><strong>C</strong> · 我们的形状 + <strong>我们的 id</strong></td><td><strong>225.6 MB</strong></td><td><strong>30.7 B</strong></td></tr>
+            <tr><td><strong>起点</strong> · umami 自己的表（26 列 · 它的 uuid）</td><td>397.6 MB</td><td>54.1 B</td></tr>
+            <tr><td><strong>第一步之后</strong> · 我们的形状（51 列）+ <strong>它的 id</strong></td><td>560.7 MB</td><td>76.3 B</td></tr>
+            <tr><td><strong>第二步之后</strong> · 同样的 + 它的 id + <strong>按时间排序</strong></td><td>427.7 MB</td><td>58.2 B</td></tr>
+            <tr><td><strong>第三步之后</strong> · 我们的形状 + <strong>我们的 id</strong></td><td><strong>225.6 MB</strong></td><td><strong>30.7 B</strong></td></tr>
           </tbody>
         </table>
       </div>
@@ -115,18 +116,20 @@
         这张表当预算看：<strong>改形状多花 165 MB，行序把它拿回 130 MB，而 id rewrite 拿回的比形状花掉的多</strong> ——
         217 MB。这三个数就是这一篇。
       </p>
-      <h3>杠杆一，A → B：形状让它变大</h3>
+      <h3>第一步 · 形状：它让库变大</h3>
       <p>
-        <strong>A → B 是 +22.2 B/行（+165 MB，+43%）</strong>。那不是错，那是我们形状的价钱：
+        <strong>第一步是 +22.2 B/行（+165 MB，+43%）</strong>。那不是错，那是我们形状的价钱：
       </p>
       <ul>
         <li>umami 把访客的维度<strong>只存一次</strong>（session 表 2.2M 行），<strong>我们把它带在每一个事件行上</strong>（7.3M 行）；</li>
-        <li>外加多一列（<code>session_start</code>）。</li>
+        <li>外加多一列：<code>session_start</code> —— <strong>这一次访问开始的时间</strong>。
+          它的用处是<strong>算访问时长</strong>：一次访问的 id 里放不下这个时间，所以它单独存在旁边，
+          报表拿它当那次访问的起点。</li>
       </ul>
       <p>
         <strong>我们的形状更大是故意的</strong> —— 报表<strong>永远不用去够第二张表</strong>。<strong>那笔价钱要赚两倍回来，而它赚回来了</strong>。
       </p>
-      <h3>杠杆三，B → B'：行序是白得的</h3>
+      <h3>第二步 · 行序：它是白得的</h3>
       <p>
         同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−8.5 B/行（−130 MB，−24%）</strong>。
         什么都没删，什么都没加，<strong>只是把行换了个顺序摆</strong>。
@@ -135,7 +138,7 @@
         <strong>一列就解释了大半</strong>：<code>page_title</code> 那一列自己就差 8.5 B/行。<strong>同样的标题挨在一起，才是 ZSTD 压得动的东西</strong> ——
         一个高基数的文本列，只有那些会重复的值挨在一起时才压得动。<strong>而那个套用在我们的冷层分片上一样成立</strong>。
       </p>
-      <h3>杠杆二，B' → C：id 是省的那一笔</h3>
+      <h3>第三步 · id：省下的那一笔</h3>
       <p>
         同样那三列 id，改之前与改之后：每一列一行占多少字节，差在哪里。
       </p>
@@ -164,7 +167,9 @@
       </p>
       <h2>id rewrite 便宜，贵的是形状</h2>
       <p>
-        省下那 217 MB 的 rewrite，是<strong>两个 <code>row_number()</code> 加一个 md5 的前 8 字节</strong>：
+        <strong>省下那 217 MB 的 rewrite 只要 8.4 秒</strong>（7,344,377 行）—— 实现上是两个
+        <code>row_number()</code> 加一个 md5 的前 8 字节。
+        <strong>对要迁移的你来说，只需要知道这一句：它不构成阻碍，不构成停机时间。</strong>
       </p>
       <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
       <p>
@@ -173,9 +178,18 @@
       </p>
       <h2>导进来的行落在哪，落在那儿有多重</h2>
       <p>
-        导入把那些行放进<strong>冷层</strong>，落成<strong>标准的 Iceberg 表</strong> —— 不是私有格式，带着 Iceberg 要的字段 id。
-        下面三行是<strong>同一批 7,344,377 行的三种字节数，而它们量的是不同的东西</strong>：盘上的冷层、umami 那个活的 PostgreSQL 库、
-        以及同一份数据的 ZSTD Parquet 文件。
+        先认两个词：<strong>热层</strong>是最近几天的数据（住在一个 DuckDB 文件里），
+        <strong>冷层</strong>是历史数据（单独存成 Parquet 分片，就是 Parquet 格式的一个文件）。
+        <strong>导入的行落在冷层里</strong> —— 它们不是被塞进那个热层文件的，
+        而是跟老行放在同一个地方。
+        <strong>Iceberg 是一种表格式的标准</strong>（像 Parquet 之于数据文件那样，它规定的是「表」长什么样：
+        有哪些列、每列的字段 id 是多少）；落成标准的 Iceberg 表意味着<strong>不是我们的私有格式</strong>，
+        别的工具也读得动。
+      </p>
+      <p>
+        下面三行是<strong>同一批 7,344,377 行的三种字节数，而它们量的是不同的东西</strong>：
+        盘上的冷层、umami 那个活的 PostgreSQL 库、以及同一份数据的 ZSTD Parquet 文件。
+        <strong>每一行的倍数都是跟第二行比</strong>（umami 那个活的库，12.96 GB）。
       </p>
       <div class="table-wrap">
         <table>
@@ -184,14 +198,16 @@
           </thead>
           <tbody>
             <tr><td><strong>盘上（冷层）</strong></td><td><strong>310,253,706 B</strong>（42.2 B/行）</td><td>导入之后落在我们冷层里的那张表</td></tr>
-            <tr><td><strong>umami 那个活的 PostgreSQL 库</strong></td><td>12,963,655,015 B → <strong>小 41.8 倍</strong></td><td>一个活的库，带着它的索引、它的物化汇总与它的死空间</td></tr>
-            <tr><td><strong>同一份数据的 ZSTD Parquet</strong></td><td>225,579,945 B → 57.5 倍</td><td>同一批行作为文件，里面没有别的东西</td></tr>
+            <tr><td><strong>umami 那个活的 PostgreSQL 库</strong></td><td>12,963,655,015 B</td><td>一个活的库，带着它的索引、它的物化汇总与它的死空间</td></tr>
+            <tr><td><strong>同一份数据的 ZSTD Parquet</strong></td><td>225,579,945 B</td><td>同一批行作为文件，里面没有别的东西</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>那 37.5% 是引擎的写器，不是我们的设计</strong> —— DuckDB 的 Iceberg 写器只给 Snappy，而我们自己的写器写 ZSTD。
-        <strong>Snappy 那份比 ZSTD 那份大 37.5%</strong>，<strong>等引擎的写器能被人指定压缩算法了再修</strong>。
+        <strong>同样这批数据，跟 umami 那个活的库比：</strong>冷层里的那份<strong>小 41.8 倍</strong>
+        （12.96 GB 对 310 MB），纯数据的 Parquet 那份<strong>小 57.5 倍</strong>（12.96 GB 对 225.6 MB）。
+        <strong>这两个倍数都不是对等的比法</strong> —— umami 那个数带着索引、物化汇总与死空间，
+        我们这两个数不带；<strong>唯一对等的是「表对表」的 43%</strong>（两边都是同一批行的 Parquet 文件）。
       </p>
       <p>
         <strong>数字逐项相同</strong>：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒 ——
@@ -203,27 +219,99 @@
       </p>
       <p>
         而<strong>产品路径里没有「把 Parquet 转成 DuckDB 文件」这一步</strong> —— <strong>导入的行落在老行本来去的地方（冷层），热层那个文件里没有它们</strong>。
+        <strong>对读者的意思是：你的报表要跨两个地方读</strong>（热层 + 冷层），所以读会比全在热层时慢一些 ——
+        冷层那一层的读，别的文章量到的是<strong>变慢一截</strong>（summary 从 87 ms 变成 114 ms）。
+      </p>
+      <h2>我现在该预期多大</h2>
+      <p>
+        <strong>你拿到的会比上面那个数大 37.5%。</strong>
+        上面冷层那一行的 310 MB 是按 ZSTD 算的；而导入这条路上，DuckDB 的 Iceberg 写器只会用 Snappy ——
+        <strong>Snappy 那份比 ZSTD 那份大 37.5%</strong>（也就是说大约 427 MB，而不是 310 MB）。
+        <strong>那是引擎的写器限制，不是我们的设计</strong>：我们自己写的那些冷层分片用的就是 ZSTD，
+        等引擎的写器能被人指定压缩算法了，这条路会跟着变小。
       </p>
       <h2>rewrite 的代价，说清楚</h2>
       <ul>
         <li><strong>重写后的 id 与 umami 的不再一一对应</strong>。要对上账就得留映射：2,307,917 访客 + 4,600,970 会话 → <strong>两张小表</strong>（可以导出）。</li>
         <li><strong>重写后的 <code>event_id</code> / <code>visit_id</code> 是「这个实例的」</strong>，只在这个实例里有意义 —— 而那本来就是我们 id 的定义。</li>
-        <li><strong><code>session_id</code> 是 md5 的前 8 字节</strong>，不是我们自己的哈希，所以<strong>同一个访客在迁移前后必须能对上</strong>，而<strong>能对上的只有那张映射表</strong>。</li>
+        <li><strong><code>session_id</code> 被换成了另一个值，但不是随机的</strong> ——
+          实现细节是：<strong>它是 umami 那个 session id 的 md5 的前 8 个字节</strong>（不是我们自己的哈希办法）。
+          <strong>对你的意义是：同一个访客在迁移前后仍然是对得上的</strong>（因为它是从同一个原值算出来的，
+          不是新编的），<strong>但它跟 umami 那个值本身不是一一对应的</strong> ——
+          要跟 umami 的账对上，唯一能用的还是那张映射表。</li>
       </ul>
+      <h2>怎么搬</h2>
+      <p>
+        <strong>一条命令，不需要下载任何东西，也不需要在机器上装第二个数据库</strong> ——
+        产品自己的引擎直接去问你的源库（PostgreSQL 走 DuckDB 的 PostgreSQL 扩展，ClickHouse 走它的 HTTP 接口），
+        读出来、算好形状、写进实例的冷层：
+      </p>
+      <pre><code>sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
+      <p>
+        <strong>要停多久？</strong> 我们量过的这份库是<strong>七个站 · 730 万行 · 55 秒</strong>搬完
+        （读源库、算形状、写 Iceberg 表，全都在这 55 秒里）。<strong>你的库多大，时间就按那个量级走</strong> ——
+        百万行那个量级是<strong>十几秒到一分钟</strong>，不是几小时。
+        <strong>umami 的服务在这段时间里可以继续跑</strong>；要拿一份完全静止的快照，就先自己停一下 umami。
+      </p>
+      <p>
+        <strong>迁移是单向的</strong>：id 被重写了，所以<strong>没有「退回去」这一步</strong> ——
+        退路是<strong>umami 自己那份快照</strong>（迁移前先备份）。<strong>要跟 umami 对账，就导出那两张映射表</strong>。
+      </p>
       <h2>能带走什么</h2>
       <ol>
         <li><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 · id · 行序。我们的数：<strong>+165 MB、−217 MB、−130 MB</strong>。</li>
         <li><strong>形状是贵的那个，而它是故意买贵的</strong> —— 报表永远不用去够第二张表。</li>
-        <li><strong>rewrite 便宜</strong>（7.3M 行 8.4 秒），所以要问的从来不是「rewrite 划不划算」，而是「形状本来该不该是那样」。</li>
+        <li><strong>rewrite 便宜</strong>（7.3M 行 8.4 秒），所以要问的从来不是「rewrite 划不划算」，而是「形状本来该怎么长」。</li>
         <li><strong>行序是白得的</strong>：那个给我们的 Parquet 分片省下 8.5% 的道理，<strong>给搬过来的库省下 24%</strong>。</li>
       </ol>
+      <h2>你可以自己查什么</h2>
+      <p>
+        这一篇是给你动手用的，所以最后给三样：<strong>怎么知道你属于哪一种、搬完拿什么验、然后该做什么决定。</strong>
+      </p>
+      <h3>一 · 我怎么知道我的库会落在哪</h3>
+      <ul>
+        <li><strong>导入的行落在冷层</strong>，是一张标准的 Iceberg 表；<strong>热层那个文件里没有它们</strong>。
+          所以<strong>你的报表要跨两个地方读</strong>。</li>
+        <li><strong>你的冷层开着没有</strong> —— 看 <code>SUMIMI_COLD_INTERVAL_SECS</code>（默认 <code>0</code>，也就是关）。
+          <strong>不过迁移这条路不受它管</strong>：导进来的行落在冷层里，与封口作业无关。</li>
+        <li><strong>你有多少行</strong> —— 你的 umami 库里 <code>session</code> 表与 <code>website_event</code> 表的行数，
+          乘一下就是它会变成多大。</li>
+      </ul>
+      <h3>二 · 搬完拿什么验</h3>
+      <ul>
+        <li><strong>数要逐项相同</strong>：<code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code>
+          给出的浏览数、访客数、访问数、跳出数、平均时长，要与 umami 面板上的<strong>一样</strong>。
+          我们量过的那一份：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒。</li>
+        <li><strong>抽查一个站</strong>：<code>sumimi websites</code> 列出所有站 id，
+          <strong>每一个站都该与 umami 那边对得上</strong>（我们量过的那份是八个站逐项相同）。</li>
+        <li><strong>看盘</strong>：<code>du -sh</code> 一下实例目录里的冷层目录，
+          <strong>并按上面那个 37.5% 打个大数</strong>（引擎的写器现在只给 Snappy）。</li>
+        <li><strong>属性要自己验</strong>：<strong>这一块我们没有测过</strong>（那份 umami 库的 <code>event_data</code> 是 0 行）。
+          <strong>你的库如果有属性，搬完自己核一遍</strong> —— 这是你最该自己检查的一项。</li>
+      </ul>
+      <h3>三 · 该做什么决定</h3>
+      <ul>
+        <li><strong>先备份 umami</strong> —— 迁移是单向的，退路是那份快照。</li>
+        <li><strong>想对账：导出那两张映射表</strong>（2,307,917 访客 + 4,600,970 会话）。
+          <strong>不导出的话，迁移前后的 id 就再也对不上了</strong>；而且
+          <code>event_id</code> 与 <code>visit_id</code> 只在这个实例里有意义 ——
+          <strong>以后再迁一次，这张映射表就废了。</strong></li>
+        <li><strong>担心盘：别忘了导入的行在冷层</strong>，而<strong>冷层的读比热层慢一截</strong>。
+          面板会不会因此变慢，取决于你查的时间范围有多少落在冷层里 —— 迁完自己量一次
+          <code>sumimi summary</code> 的耗时。</li>
+        <li><strong>umami 版本不一样怎么办</strong> —— 这一篇量的是 <strong>umami v2.20.2 + PostgreSQL 15.20</strong>。
+          <strong>大版本之间 umami 自己的表结构变过</strong>，而<strong>我们测过的只有上面这一个版本</strong>；
+          别的版本请先在测试库上跑一遍，用上面「搬完拿什么验」那三条对一遍。</li>
+      </ul>
       <h2>这些数的边界</h2>
       <ul>
-        <li><strong>两个比法，不是一个</strong>。397.6 MB 对 225.6 MB 是<strong>表对表</strong>（两边都是 Parquet）→ <strong>小 43%</strong>；
-          12.96 GB 对 310 MB 是<strong>库对库</strong>（umami 那个活的 PostgreSQL，带着它的索引、它的物化汇总与它的死空间，对我们的冷层）→ <strong>小 41.8 倍</strong>。
-          <strong>只有前一个是对等的</strong>。</li>
+        <li><strong>三个比法，不是一个</strong>。397.6 MB 对 225.6 MB 是<strong>表对表</strong>（两边都是 Parquet）→ <strong>小 43%</strong>；
+          12.96 GB 对 310 MB 是<strong>库对库</strong>（umami 那个活的 PostgreSQL，带着它的索引、它的物化汇总与它的死空间，对我们的冷层）→ <strong>小 41.8 倍</strong>；
+          12.96 GB 对 225.6 MB 是<strong>活的库对纯数据的文件</strong> → <strong>小 57.5 倍</strong>。
+          <strong>只有第一个是对等的</strong>。</li>
         <li><strong>这份数据里没有属性</strong>（umami 的 <code>event_data</code> 是 0 行），所以属性的映射要另找样本。</li>
         <li><strong>2.6% 的访客没有 session 行</strong>，所以导入后那些维度是空的（旧快照是 15% —— 新数据好得多）。</li>
+        <li><strong>冷层那一行是按 ZSTD 算的</strong>；导入这条路现在只会写 Snappy，所以<strong>你要预期大 37.5%</strong>。</li>
         <li>方法写在<a href="/zh/blog/version-by-version/">按版本走那一篇</a>里；原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里。</li>
       </ul>
     </article>

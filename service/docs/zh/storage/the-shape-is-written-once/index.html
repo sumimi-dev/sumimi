@@ -66,9 +66,25 @@
     </div>
 
     <article class="post-body">
+      <h2>这一页是写给谁的</h2>
+      <p>
+        <strong>如果你跑的是默认后端 —— DuckDB —— 这一页大半是与你无关的。</strong>
+        唯一值得你读的是<a href="#where-it-lands">它在产品里落在哪</a>那一节，它讲的是换成别的引擎会变什么。
+        其余的部分在你要挑后端、或者你要读代码的时候才有用
+      </p>
       <h2>那条原理</h2>
       <p>
         schema、写路径、读路径、迁移、冷层，都写在<strong>一处</strong>（开源那一版）。每个引擎只贡献一样东西：<strong>那一列在它那里怎么拼</strong>
+      </p>
+      <h2>那三个属性列</h2>
+      <p>
+        把它讲具体的东西是属性列。<strong>属性</strong>是事件上的自定义键值 —— 访客在哪个套餐上、他看的那件东西多少钱。
+        这个形状保留<strong>三个列</strong>，一种值的类型一个：<code>props_string</code> 放文本，<code>props_number</code> 放数字，<code>props_date</code> 放日期。
+        每一个都是一个 <strong>map</strong> —— 键值对装在一个列里
+      </p>
+      <p>
+        所以「一个形状、四种写法」的意思是：这三个列在每个引擎上都是三个列，而每个引擎用它自己的写法写它们。
+        不是三个列乘四个引擎 —— 是三个列、四种写法
       </p>
       <h2>那个数</h2>
       <p>
@@ -91,12 +107,35 @@
         一列，每个引擎一行。四个引擎上的类型是同一件事 —— <code>MAP</code>、<code>TEXT</code>、<code>JSONB</code> 与 <code>Map(String, …)</code> 是同一个形状的四种写法
       </p>
       <p>
-        <strong>四个引擎的数是一样的</strong>。conformance 测试逐行证明它。而因为形状是共用的，<strong>把客户从 DuckDB 换到 ClickHouse 是换个后端，不是重写</strong>：同一套 schema，同一套报表，同一套数
+        其中两种写法各要一句话。<strong>SQLite 的 <code>TEXT</code></strong> 把那个 map 存成一个写成文本的 JSON 对象，因为 SQLite 没有 map 这种类型。
+        <strong>ClickHouse 的 <code>CODEC(ZSTD(3))</code></strong> 是那一列的压缩编码：<strong>ZSTD</strong> 是压法，<strong>那个 3 是级别</strong> —— 级别从 1 到 9，越高压得越狠，也越费 CPU。
+        它不是类型的一部分，是那一列的压缩设置。它在这一列的体积上也值 4.2 倍：用 ClickHouse 默认的编码，同一列要 2,355,659 B，而不是 559,022 B
       </p>
-      <h2>它在产品里落在哪</h2>
+      <p>
+        <strong>四个引擎的数是一样的</strong>。<strong>一致性测试</strong>（conformance 测试：拿同一批数据在四个后端上跑同一套报表，把答案逐行对着比，必须一样）逐行证明它。
+        而因为形状是共用的，<strong>把客户从 DuckDB 换到 ClickHouse 是换个后端，不是重写</strong>：同一套 schema，同一套报表，同一套数
+      </p>
+      <h2 id="where-it-lands">它在产品里落在哪</h2>
       <p>
         一个形状要伺候四个引擎。所以它不能是其中任何一个能有的最丰富的形状。PostgreSQL 的属性列是 <code>JSONB</code>，而 <strong>JSONB 丢掉值的类型，用它的索引也没法比较值</strong>。<strong>那是 PG 的价钱</strong>。它写在账上，不是藏起来
       </p>
+      <h2>作为使用者，这条对你意味着什么</h2>
+      <p>
+        如果你跑的是默认后端，你要记住的就上面那一句：<strong>同一个产品换个后端，报表的数可以一样，而查询的能力会少掉一块</strong>。数不变，变的是你能问什么
+      </p>
+      <ul>
+        <li>
+          <strong>怎么看</strong>：<code>sumimi config</code> 打印解析出来的配置，包括你在哪个后端上。默认是 <code>duckdb</code>
+        </li>
+        <li>
+          <strong>该做什么决定</strong>：没有理由就别离开 DuckDB。PostgreSQL 是共享的那一个 —— 几个实例写进同一个库；
+          ClickHouse 是几千万行以上那一个；SQLite 是一个普通文件，好几个读的人可以同时打开。对照在
+          <a href="../../blog/why-four-backends/">《四个存储后端 —— 什么时候用哪个》</a>那一篇
+        </li>
+        <li>
+          <strong>换之前该查什么</strong>：你依赖的报表里有没有按属性值筛的。如果有，那就是 PostgreSQL 那个 <code>JSONB</code> 处理得更差的那类查询
+        </li>
+      </ul>
       <h2>想看完整实验</h2>
       <p>
         四个后端并排，与各自付什么，在

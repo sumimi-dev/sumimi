@@ -61,17 +61,13 @@
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span></p>
       <h1 class="page-title">Where event properties live — three ways to store them, and what each one costs</h1>
       <p class="page-lede">
-        <p>
         Where you put the properties decides three things at once: <strong>97% of the space
-        on the disk, 33% of the write time, and whether a read has to join.</strong>
+        on the disk, 33% of the write time, and whether a read has to join.</strong> Three
+        shapes are worth knowing — <strong>an EAV table</strong>, <strong>map
+        columns</strong>, <strong>parallel arrays</strong> — and here is what each one
+        costs, measured.
       </p>
-      <p>
-        Three shapes are worth knowing: <strong>an EAV table</strong> · <strong>map
-        columns</strong> · <strong>parallel arrays</strong>. Here is what each one costs,
-        measured.
-      </p>
-      </p>
-    </div>
+      </div>
 
     <article class="post-body">
 <p>
@@ -104,12 +100,34 @@
   <li><strong>The disk must not be big.</strong> The hot tier does not matter much;
   <strong>the cold tier does</strong> — that is the cost.</li>
   <li><strong>A flag that will be filtered on must be its own column, with a small
-  domain.</strong></li>
+  range of values.</strong> ("The range of values a column can take" — a flag column with
+  three possible values has a small range; one that can be any string does not.)</li>
 </ol>
 <p>
-  <strong>Reading does not take part in this decision.</strong> There are far too many
-  possible readings to design for, and that is what the second layer is for: a wide table
-  as the base, with derived views on top. Everything below is measured against 1, 2 and 3.
+  <strong>Reading does not take part in this decision — and the table below is not a
+  contradiction of that.</strong> It is not: read the table as <em>what we know</em>, not as
+  <em>what decided it</em>.
+</p>
+<p>
+  Here is the reasoning, spelled out. <strong>Nobody can enumerate the reports a product
+  will be asked for.</strong> The filters a user clicks, the groupings they ask for, the
+  properties they will want to slice by — that list is not knowable in advance, and a
+  storage shape designed for one particular report freezes that report into the data while
+  the next one still has nowhere to go. So we did not design the shape for any read. What
+  we did instead is keep the storage fixed — a wide table with the properties inline — and
+  put the reads in a <strong>second layer</strong>: views derived on top, which can be
+  added later without touching how the data is stored.
+</p>
+<p>
+  <strong>So the question for you is not "which shape reads fastest" — it is "which five
+  questions do you actually ask".</strong> Go and write them down: the five reports your
+  panel runs most, the five filters you actually use, the five properties you slice by.
+  That list is finite, and it is yours. Those are the reads your second layer has to
+  serve. The measurement below tells you what the base shape costs for each kind of read,
+  so you can see whether the gap matters at your scale.
+</p>
+<p>
+  Everything below is measured against 1, 2 and 3.
 </p>
 <h2>The EAV table wins every read and loses everything else</h2>
 <p>
@@ -183,8 +201,28 @@
   the same on the disk, and both are <strong>97% smaller than the EAV table</strong>.
 </p>
 <p>
-  <strong>On the write</strong> (the product's appender path, 1,000,000 events + 450,000
-  properties):
+  <strong>"I only have one or two property values, and a few hundred events a month — is
+  this worth designing for?"</strong> Short answer: <strong>the size saving is not the
+  point at your scale; the shape is.</strong> On the numbers above, the whole difference
+  between the EAV table and the map columns is <strong>13.9 MB against 375 KB</strong> — on
+  a few hundred events that is a few kilobytes, and it does not matter.
+</p>
+<p>
+  What still matters at your scale is the <strong>third row of the semantics table
+  further down</strong>: a separate properties table means a <strong>join</strong> on every
+  read, and a join is where the memory goes. Even with a few hundred rows, the join is
+  something you have to think about every time you write a report — and the shape that
+  avoids it (the properties inline in the event row) is the shape that also happens to be
+  the cheap one. <strong>So: inline the properties, do not build the second table, and do
+  not spend any more time on it than that.</strong> The one thing to decide is how many
+  types: if your properties are all strings today, one string map is fine; add the number
+  map the day you write a report that compares a price against a number.
+</p>
+<p>
+  <strong>On the write</strong> (the product's write path, 1,000,000 events + 450,000
+  properties). An <strong>appender</strong> is DuckDB's write channel: you open one, push
+  rows into it, and close it. Two appenders means two channels open at once, which means
+  two sets of rows being written rather than one:
 </p>
 <div class="table-wrap">
   <table>
@@ -207,8 +245,8 @@
   <li><strong>An empty map costs every row.</strong> Three empty columns take 6.31 s for a
   million rows, while the EAV table only writes a property row for 24% of the events.</li>
   <li><strong>NULL instead of an empty map is 33% faster</strong> (13.17 → 8.82 s).</li>
-  <li><strong>One appender instead of two</strong> (on ClickHouse: 119 → 61 ms per
-  batch).</li>
+  <li><strong>One appender instead of two</strong> — one write channel instead of two
+  (on ClickHouse: 119 → 61 ms per batch).</li>
   <li><strong>Six columns instead of three</strong> is why the arrays are slower than the
   map (10.98 s against 8.82 s) and slower than the EAV's as well — each list carries its
   own offsets and validity.</li>
@@ -273,6 +311,17 @@
   consumer was a human writing SQL.</li>
 </ul>
 <p>
+  <strong>The reason that should decide it for you, if you write SQL by hand:</strong> a
+  number stored as a number compares against a number. <code>props_number['price'] &gt; 100</code>
+  is a real comparison — it excludes the rows where the price was <code>"100,00"</code> or
+  <code>"100 USD"</code>, which a string comparison cannot do at all. With one string map,
+  <code>props_string['price'] &gt; '100'</code> is a comparison of <em>text</em>, and it will
+  happily include <code>"9"</code> and <code>"1000"</code> in ways you did not mean. That is
+  the whole argument for keeping the types, and it applies whether the query is written by a
+  person or by an agent. <strong>The agent is one reason; the type comparison is
+  the reason that survives when the reader is you.</strong>
+</p>
+<p>
   <strong>Our trade is the types</strong>: we keep them, so the SQL user has to know them,
   because the main consumer is an agent. <strong>Their trade is the values</strong>: they are
   strings, so the SQL user does not have to know — and the agent gets the strings.
@@ -280,17 +329,40 @@
 <p>
   <strong>And the engines do not agree about a missing key.</strong> ClickHouse returns
   <strong>0</strong>, not NULL, so a filter must add <code>mapContains</code>, or the rows
-  without that key are counted as zero (there is a test for it). And PostgreSQL's
-  <code>JSONB</code> <strong>drops the type</strong> and its GIN index only helps
-  containment, <strong>not comparisons of values</strong> — that is PostgreSQL's price.
+  without that key are counted as zero (there is a test for it).
 </p>
-<h2>One integer answers two questions, and the domain is 0–4</h2>
 <p>
-  The fact table has a column that says <strong>whether a row has properties</strong>. It is
-  an integer, and it says <strong>which level</strong>: <strong>0 none · 1 event · 2
-  session · 3 visit</strong>. There is a second column, <code>props_mask</code>, which is
-  <strong>always 0 for now</strong> — <strong>it is the site's own acceleration bits, and
-  it is empty on purpose</strong>.
+  <strong>Why only ClickHouse:</strong> its <code>Map</code> columns have a fixed value type
+  per column, and a map has to return <em>something</em> of that type when the key is not
+  there. A number column has no "nothing" to return, so it returns the type's zero —
+  <code>0</code>, or <code>''</code> for a string map. The other three have a way to say
+  "absent": DuckDB's <code>MAP</code> and SQLite's <code>TEXT</code> return NULL, and
+  PostgreSQL's <code>JSONB</code> returns JSON <code>null</code>. ClickHouse's map lookup
+  API does not have that option. <strong>The practical consequence:</strong> on ClickHouse
+  a filter like <code>props_number['price'] &gt; 100</code> alone is not enough — the rows
+  that have no <code>price</code> key come back as <code>0</code> and are correctly
+  excluded by the comparison, but rows whose key is missing for other reasons would not be,
+  so the filter has to say <code>mapContains(props_number, 'price')</code> first. There is a
+  test that checks this, so it cannot rot silently.
+</p>
+<p>
+  And PostgreSQL's <code>JSONB</code> <strong>drops the type</strong> and its GIN index only
+  helps containment, <strong>not comparisons of values</strong> — that is PostgreSQL's
+  price, and it is the price of the one backend that stores the properties as a single
+  JSON document rather than as three typed columns.
+</p>
+<h2>One integer answers two questions, and the range of values is 0–4</h2>
+<p>
+  <strong>If you have no second layer yet, skip this section.</strong> It is about a column
+  that says <strong>whether a row has properties</strong>, and a second column that is
+  <strong>always 0 for now</strong>. Both of them exist to make a <em>derived</em> view fast
+  — and if you have no derived views, neither of them earns its keep.
+</p>
+<p>
+  The fact table's column is an integer, and it says <strong>which level</strong>:
+  <strong>0 none · 1 event · 2 session · 3 visit</strong>. The second column,
+  <code>props_mask</code>, is <strong>the site's own acceleration bits</strong> — one bit per
+  property that a derived view wants to be fast on.
 </p>
 <p>
   <strong>Why one integer instead of a boolean plus an integer</strong> (7.34M rows, 5% with
@@ -314,28 +386,30 @@
   <code>= 2</code> — and <strong>that is 35% faster than two filters</strong> (one filter
   against two) when the properties are scattered. (When they are clustered, the two are
   equal.) The price: <code>has_props</code> is no longer a boolean, and the docs have to
-  fix the 0-4 domain.
+  fix the 0-4 range of values.
 </p>
 <p>
   <strong>And one mechanism that decided the layout</strong>: the dimension being filtered
-  must be <strong>its own column, with a small domain</strong>. Pack it into another
-  column's bits and the filter degrades into a <strong>bit test</strong>, which the row
-  groups cannot skip: <code>(x &amp; 3) = 2</code> took 2.20 ms against
+  must be <strong>its own column, with a small range of values</strong>. Pack it into
+  another column's bits and the filter degrades into a <strong>bit test</strong>, which the
+  row groups cannot skip: <code>(x &amp; 3) = 2</code> took 2.20 ms against
   <code>x = 2</code>'s 1.71 ms — <strong>29% slower</strong>.
 </p>
 <p>
   <strong>And why <code>props_mask</code> is added now, while it is still empty</strong>: a
   column added later is <strong>NULL</strong> on the old shards, and <code>NULL &amp; 8</code>
   is NULL, not 0, so <strong>the acceleration's bit test would silently drop the historical
-  rows</strong>. So it is added now, not when it has something to say.
+  rows</strong>. So it is added now, not when it has something to say. <strong>That reason
+  applies to you only if you already have a second layer</strong> — one derived view, or an
+  aggregate you rebuild — because that is what the bits are for. A single-file site with no
+  derived views has nothing to accelerate.
 </p>
 <p>
-  <strong>And a note on the domain</strong>: it stopped at {0, 1} for a while — boolean wins
-  on the disk (0.109 against 0.216 B/row in the hot tier) and the integer only wins on the
-  filter (1.11 against 1.50 ms, at the edge of the noise). So <strong>the criterion is not
-  "how big is the domain", it is "will it grow"</strong>, and the migration is lossless
-  (TRUE → 1, FALSE → 0), so the type can change whenever. What should be done now is the
-  <code>props_mask</code> column, and its reason (NULL) has nothing to do with the domain.
+  <strong>And a note on the range of values</strong>: it stopped at {0, 1} for a while —
+  boolean wins on the disk (0.109 against 0.216 B/row in the hot tier) and the integer only
+  wins on the filter (1.11 against 1.50 ms, at the edge of the noise). So <strong>the
+  criterion is not "how many values can it take", it is "will it grow"</strong>, and the
+  migration is lossless (TRUE → 1, FALSE → 0), so the type can change whenever.
 </p>
 <h2>What to take away</h2>
 <ol>
@@ -345,12 +419,14 @@
   faster for a full-page read — and on ClickHouse they win <strong>1.7×</strong> once the
   codec is right. <strong>The arrays are Plausible's shape</strong>, which is why we
   measured them rather than guessing.</li>
-  <li><strong>The types are worth their friction</strong> — because a report should not
-  turn a number into text to compare it, and because the main consumer here is an agent.
-  <strong>Plausible chose strings, in a different period, for a different consumer.</strong></li>
-  <li><strong>A flag that will be filtered on must be its own column with a small
-  domain</strong>, and the column that will hold bits <strong>must exist before the bits
-  do</strong> — otherwise <code>NULL &amp; 8</code> quietly loses your history.</li>
+  <li><strong>The types are worth their friction</strong> — a report should not have to turn
+  a number into text to compare it, and <code>'9' &gt; '100'</code> is a comparison of text,
+  not of numbers. <strong>Plausible chose strings, in a different period, for a different
+  consumer.</strong></li>
+  <li><strong>A flag that will be filtered on must be its own column with a small range of
+  values</strong>, and the column that will hold bits <strong>must exist before the bits
+  do</strong> — otherwise <code>NULL &amp; 8</code> quietly loses your history. <strong>Both
+  of those only pay off once you have a second layer to accelerate.</strong></li>
 </ol>
 <h2>Caveats</h2>
 <p>
@@ -370,6 +446,64 @@
   The method is written out in this article; the raw output is in the
   <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>
   folder of the public repository.
+</p>
+<h2>What you can check yourself</h2>
+<p>
+  Three questions, and each one has a command behind it.
+</p>
+<h3>1 · Which shape is your properties table in?</h3>
+<p>
+  <strong>The check:</strong> look at your schema. If there is a table whose rows are
+  <em>properties</em> rather than <em>events</em> — one row per property, with a key column
+  and a value column — you have the EAV shape, and every read of an event has to join to
+  it. If the properties are columns on the event row — a map column, or a key array and a
+  value array — you are on one of the two inline shapes.
+</p>
+<p>
+  <strong>Why it matters, in one sentence:</strong> the EAV shape is the fastest to read and
+  the biggest to store, and the inline shapes are the opposite. Whichever you pick, the
+  properties table is either a table you query or a table you stopped querying.
+</p>
+<h3>2 · What shape are your properties in, and how many types do you need?</h3>
+<p>
+  <strong>The check:</strong> one property, one value. Look at it:
+</p>
+<ul>
+  <li><strong>a number</strong> (<code>19.99</code>) — it belongs in a typed column, because
+  then <code>&gt; 20</code> is a comparison of numbers.</li>
+  <li><strong>a date</strong> (<code>2026-11-26</code>) — a date column, so a range filter
+  compares dates.</li>
+  <li><strong>anything else</strong> (<code>pro</code>, <code>/pricing</code>) — a string
+  column.</li>
+</ul>
+<p>
+  <strong>How many types you need is the number of kinds of value your properties actually
+  have</strong> — not the number of properties. One property that is sometimes a number and
+  sometimes a string is two kinds; decide which one wins, and keep the other as text.
+</p>
+<h3>3 · How much of your disk is the properties?</h3>
+<p>
+  <strong>The check:</strong> for a DuckDB install, <code>ls -lh</code> on the database file
+  and <code>du -sh</code> on the data directory. Then look at one column's cost inside it:
+</p>
+<ul>
+  <li><strong>our shape</strong> — the three property columns are
+  <code>props_string</code>, <code>props_number</code> and <code>props_date</code> on the
+  event row. In a report, <code>sum(props_string)</code> or
+  <code>approx_count_distinct(props_string['plan'])</code> is enough to see the size of the
+  column.</li>
+  <li><strong>the EAV shape</strong> — the properties are their own table; the row count is
+  the number of properties you have, and each one carries a key and a value in separate
+  columns.</li>
+</ul>
+<p>
+  <strong>And the decision to make:</strong> if you are on the EAV shape and the disk is not
+  your constraint, <strong>leave it alone</strong> — it is the fastest shape to read, and
+  that is a real asset. Move the properties inline when one of these becomes true:
+  the disk is tight; the join's memory is the thing that blows up your queries; or you
+  need to write the same event row more than once. <a href="../../cli/">The CLI
+  reference</a> has the commands; <code>sumimi events</code> shows the raw rows, and
+  <code>sumimi config</code> prints the schema and the backend you are on.
 </p>
     </article>
 

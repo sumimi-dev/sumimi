@@ -68,9 +68,23 @@
     <article class="post-body">
       <h2>The principle</h2>
       <p>
-        DuckDB's timestamps are <strong>bit-packed</strong>, and the width of a
-        segment is <strong>the range inside it</strong> — not the jitter, and
-        not the precision of the values.
+        DuckDB's timestamps are <strong>bit-packed</strong> — stored as bits,
+        using only as many bits as the values need — and the width of a
+        <strong>segment</strong> is <strong>the range inside it</strong>. A
+        segment is the block of rows the engine compresses at once: a few
+        thousand values of one column, packed together.
+      </p>
+      <p>
+        The range is the span from the smallest value in the segment to the
+        largest. The <strong>jitter</strong> is how much neighbouring values
+        wobble up and down. They are different things, and only the first one
+        decides the width. A concrete pair: the values 1 700 000 000 000 and
+        1 710 000 000 000 (milliseconds) have a range of ten billion, so the
+        engine needs about 34 bits to hold them; the same two values as
+        microseconds have a range of ten million billion and need about 44.
+        Meanwhile two neighbouring values that differ by one millisecond but
+        sit either side of a large base — jitter without range — cost the
+        same as the range says and no more.
       </p>
       <p>
         So truncating the values buys nothing: a value that is already
@@ -80,10 +94,16 @@
       </p>
       <h2>The number</h2>
       <p>
-        The same two timestamp columns, measured three ways. The third column
-        is the bytes a row costs; the fourth is the width of one packed
-        segment in bits. The second and third rows are the point of the whole
-        page: they differ in the truncation, not in the unit.
+        Two timestamp columns, measured in five shapes: <code>created_at</code>
+        in three and <code>session_start</code> in two. The third column is the
+        bytes a row costs; the fourth is the width of one packed segment in
+        bits. The second and third rows are the point of the whole page: they
+        differ in the truncation, not in the unit.
+      </p>
+      <p>
+        The two columns are <code>created_at</code> — the time the event
+        happened — and <code>session_start</code> — the time the session
+        began.
       </p>
       <div class="table-wrap">
         <table>
@@ -122,12 +142,33 @@
         promise — <strong>seconds are smaller still, but they throw the
         milliseconds away</strong>.
       </p>
+      <h2>What this means for you</h2>
       <p>
-        The per-column compression knobs are <strong>not</strong> a lever: we
-        tried them on all 51 columns we could measure, and the engine's own
-        choice won every one of them — on a string column it was 8× smaller
-        than the only alternative we were allowed to write.
+        This is the one of the six that you can apply to your own data in an
+        afternoon, and it needs no migration: it is a decision about the type
+        you write.
       </p>
+      <ul>
+        <li>
+          <strong>To look:</strong> the type of your own timestamp column. In
+          DuckDB, <code>DESCRIBE my_table</code> prints the type of every
+          column; <code>TIMESTAMP</code> means microseconds,
+          <code>TIMESTAMP_MS</code> means milliseconds.
+        </li>
+        <li>
+          <strong>To check the cost:</strong> the bytes a column costs are
+          visible in the file — <code>PRAGMA storage_info('my_table')</code>
+          gives the compressed size of each column, and
+          <code>PRAGMA database_size</code> gives the whole file.
+        </li>
+        <li>
+          <strong>To decide:</strong> pick the unit that matches the precision
+          you promised. Seconds if you report by the minute, milliseconds if
+          you report by the second, microseconds only if you truly need them.
+          And do not bother truncating values inside a microsecond column — it
+          saves nothing at all, as the third row of the table shows.
+        </li>
+      </ul>
       <h2>Where the full experiment is</h2>
       <p>
         The whole table, including the methods the engine refuses to write, is

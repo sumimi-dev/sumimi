@@ -72,6 +72,14 @@
       <p>
         下面是这些数怎么量的、每个数各值多少，以及第一次把数弄错的那两个坑。
       </p>
+      <p>
+        <strong>先说两个词，下面每张表都在用它们。</strong><strong>档</strong>是服务器给自己定的内存
+        预算，只有两档：<strong>最小档</strong>（1 vCPU / 512 MB 的机器，整个进程待在 256 MB 以内）和
+        <strong>推荐档</strong>（1 vCPU / 1 GB 的机器，待在 512 MB 以内）。服务器按自己看得见的内存
+        选档，所以<strong>如果你什么都没设，你落在的就是这台机器的内存对应的那一档</strong> ——
+        而你可以改掉它。<strong>闸门</strong>是采集口前那道速率限制：每秒放行那么多请求，其余的用一个
+        <code>503</code> 打回去。
+      </p>
 
       <h2>那个问题，换成你用得上的数</h2>
       <p>
@@ -109,8 +117,79 @@
         </li>
       </ul>
 
-      <h2>它取代的那条规则：68 MB 加上每秒 1 000 个请求 7.8 MB</h2>
+      <h2>曲线是怎么被压平的：部署时照着估的那张表</h2>
       <p>
+        先给结论，因为这就是你部署时要照着估的那一条：<strong>峰值不再跟着流量速率往上爬了</strong>。
+        下面这张表量于一台 <strong>2 vCPU 的 Linux 机器</strong>，峰值取自
+        <code>/proc/self/status</code>（<code>VmHWM</code>），而且<strong>每一行都是一台全新的
+        服务器</strong> —— 所以每一行都是那个点自己的峰值，不是跑出来的平均值。看第二列是开销，
+        最后一列是它装得下什么。<strong>下一节讲这条规则是怎么来的</strong> —— 它原来是什么样子，
+        以及改了哪五处。
+      </p>
+      <p>
+        第三列「引擎占着」是 <strong>DuckDB 自己占的那部分内存</strong> —— 它手里握着的缓冲，不是
+        整个进程。在小机器上，峰值的大部分根本不是引擎：是采集口的队列，和分配器留下的那些页。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>给进去的速率</th><th>峰值 RSS</th><th>引擎占着</th><th>装得下什么</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>最小档，还剩 146 MB</td></tr>
+            <tr><td><strong>10 000 /s</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>最小档，还剩 141 MB</td></tr>
+            <tr><td><strong>20 000 /s</strong>（这一档的默认值）</td><td><strong>182 MB</strong></td><td>3 MB</td><td>最小档，还剩 <strong>74 MB</strong></td></tr>
+            <tr><td>40 000 /s</td><td>182 MB</td><td>3 MB</td><td>最小档 —— 而这台机器已经到顶了</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        说成人话：最小档承诺的那 256 MB，在这张表的每一个速率上都够；而在这一档的默认值每秒
+        20 000 请求上，还剩下 74 MB 余量。
+      </p>
+      <div class="callout tip">
+        <p class="callout-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+          曲线是平的
+        </p>
+        <p>
+          每秒 5 000 时 110 MB，每秒 10 000 时 115 MB，而<strong>不管你给 20 000 还是 40 000，都是
+          182 MB</strong>。这一段里，速率每多给 1 000 请求每秒，峰值只涨 1 MB —— 比它取代的那条规则
+          <strong>平了七倍</strong>，而且到顶就停。
+        </p>
+        <p>
+          所以那条老规则不是一条变得更准的规律。<strong>它是一个 bug 的描述</strong>：峰值随着流量
+          涨，是因为分配器把每个请求的页都留着，也是因为队列每次一涨就整个搬一遍。把这两处修掉，
+          增长就没有了。
+        </p>
+      </div>
+      <p>
+        <strong>还有一句关于本文其它几张表的话，因为它们跟这张表对不上。</strong>这里有三张峰值的表，
+        而它们是在三种不同条件下量的，所以<strong>不能横着比</strong>：
+      </p>
+      <ul>
+        <li>
+          <strong>这张表</strong>是当前的版本，设上了分配器那一行，量于一台 2 vCPU 的 Linux 机器。
+          部署要照着估的是它。
+        </li>
+        <li>
+          <strong>那台两台机器的对照表</strong>是同一个版本，但<em>没有</em>设分配器那一行 ——
+          所以它的每秒 5 000 那一行是 138 MB，而这张表是 110 MB。
+        </li>
+        <li>
+          <strong>那张拒绝的表</strong>来自 <strong>v0.4.0</strong>，在五处修复之前，所以峰值是老的那批。
+          那张表要看的是拒绝，不是峰值。
+        </li>
+      </ul>
+      <p>
+        每张表开头都写着自己的条件。要比两个数，先确认它们来自同一张表。
+      </p>
+
+      <h2>它是怎么来的：那条被取代的规则</h2>
+      <p>
+        这一节是来龙去脉，不是你要照着估的规则 —— 规则是上面那张表。
+        <strong>如果你只想要结论，就是这句：内存不再跟着流量涨了，五处修复做到的，最大的一处不在
+        任何人会猜的地方。</strong>
         第一台机器给出的是一条干净的直线：<strong>峰值 &asymp; 68 MB + 每秒 1 000 个请求 7.8 MB</strong>。
         引擎只占其中 2–12 MB。剩下的是采集路径和分配器。
       </p>
@@ -147,47 +226,6 @@
           <strong>分配器把拿到的页留下了</strong>，没还给系统。
         </li>
       </ul>
-
-      <h2>曲线是怎么被压平的：部署时照着估的那张表</h2>
-      <p>
-        修完那五处以后，峰值就不再跟着流量速率往上爬了。下面这张表就是部署时照着估的那一张。
-        它量于一台 <strong>2 vCPU 的 Linux 机器</strong>，峰值取自 <code>/proc/self/status</code>
-        （<code>VmHWM</code>），而且<strong>每一行都是一台全新的服务器</strong> —— 所以每一行都是
-        那个点自己的峰值，不是跑出来的平均值。看第二列是开销，最后一列是它装得下什么。
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>给进去的速率</th><th>峰值 RSS</th><th>引擎占着</th><th>装得下什么</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>最小档，还剩 146 MB</td></tr>
-            <tr><td><strong>10 000 /s</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>最小档，还剩 141 MB</td></tr>
-            <tr><td><strong>20 000 /s</strong>（这一档的默认值）</td><td><strong>182 MB</strong></td><td>3 MB</td><td>最小档，还剩 <strong>74 MB</strong></td></tr>
-            <tr><td>40 000 /s</td><td>182 MB</td><td>3 MB</td><td>最小档 —— 而这台机器已经到顶了</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        说成人话：最小档承诺的那 256 MB，在这张表的每一个速率上都够；而在这一档的默认值每秒
-        20 000 请求上，还剩下 74 MB 余量。
-      </p>
-      <div class="callout tip">
-        <p class="callout-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-          曲线是平的
-        </p>
-        <p>
-          每秒 5 000 时 110 MB，每秒 10 000 时 115 MB，而<strong>不管你给 20 000 还是 40 000，都是
-          182 MB</strong>。这一段里，速率每多给 1 000 请求每秒，峰值只涨 1 MB —— 比它取代的那条规则
-          <strong>平了七倍</strong>，而且到顶就停。
-        </p>
-        <p>
-          所以那条老规则不是一条变得更准的规律。<strong>它是一个 bug 的描述</strong>：峰值随着流量
-          涨，是因为分配器把每个请求的页都留着，也是因为队列每次一涨就整个搬一遍。把这两处修掉，
-          增长就没有了。
-        </p>
-      </div>
 
       <h2>环境文件里的一行能换回多少</h2>
       <p>
@@ -255,6 +293,15 @@
         超过小机器的天花板之后，两列就没法比了：它从来没跑到过每秒 20 000 请求，所以干的活更少，
         峰值更低是因为它做得更少 —— 不是因为它更省。
       </p>
+      <p>
+        <strong>那么单核呢 —— 那正是大多数人买的机器？</strong>我们没有直接量过单核的机器，所以这里
+        只能老实推：天花板是 CPU 解析请求的速度定下来的，而量到的两个天花板是
+        <strong>两核上大约 19 700/s</strong> 和 <strong>十核上多于 40 000/s</strong> ——
+        两核是 19 700/s，也就是每核大约 4 000/s，而十核那台在自己的天花板之前还没把 CPU 用满。
+        <strong>所以单核大约是每秒 10 000 个请求</strong>；走真实网络（内存要多花大约五分之一），
+        <strong>大约 8 000/s</strong>。这个数拿来做规划可以，别当成量出来的数：想知道自己机器的
+        那个数，就把闸门设在它下面，然后数拒绝。
+      </p>
 
       <h2>网络要吃掉多少：大约五分之一的内存</h2>
       <p>
@@ -273,9 +320,10 @@
         </table>
       </div>
       <p>
-        <strong>网络大概要吃掉 20% 的内存。</strong> 请求是一批一批到的 —— 它们在链路上互相等着 ——
-        所以服务器一次解析一批，峰值就更高。尾巴也跟着来：通过公网、每秒 5 000 时，
-        <strong>0.7% 的请求超时</strong>（75 000 个里的 529 个），走回环则是零。
+        <strong>网络大概要吃掉 20% 的内存。</strong> 机制是延迟，不是流量：在往返 39 ms 的链路上，
+        一个请求到了以后，39 ms 之后才得到答复，而在这 39 ms 里别的请求还在陆续到。所以服务器
+        同一时刻手里握着一整批，而不是一个 —— 同一时刻握的东西更多，峰值就更高。尾巴也跟着来：
+        通过公网、每秒 5 000 时，<strong>0.7% 的请求超时</strong>（75 000 个里的 529 个），走回环则是零。
       </p>
       <p>
         这就是为什么真正该跑的数是<strong>最小档 15 000/s、推荐档 30 000/s</strong>：内存那些数是
@@ -287,6 +335,20 @@
         服务器只接一个固定速率，其余的用一个 <code>503</code> 加一个 <code>Retry-After</code> 打
         回去。在容器里量的，用的是发布出来的二进制和最小档那 128 MB 的引擎。四列分别是：给进去的
         速率、峰值、被拒掉的请求数、最后的队列深度。看第三列 —— 这张表要说的就是它。
+      </p>
+      <p>
+        <strong>设它的那份环境变量是 <code>SUMIMI_MAX_ADMIT_RPS</code></strong>，而且默认就是开的：
+        服务器按自己看得见的内存算出来，<strong>每 128 MB 的数据库预算对应每秒 20 000 个请求</strong>。
+        所以 512 MB 的机器什么都不用设就是 20 000/s，1 GB 的是 40 000/s。
+        <strong>512 MB 的机器，请设成 15 000</strong> —— 那是走真实网络还站得住的数，也是这一篇里
+        最值得你自己动手设的一个数：
+      </p>
+      <pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env</span>
+SUMIMI_MAX_ADMIT_RPS=15000
+MALLOC_MMAP_THRESHOLD_=65536</code></pre>
+      <p>
+        设成 <code>0</code> 是把闸门关掉，在小机器上这不是好主意：一个从不说不的服务器就是一个会把
+        内存用光的服务器。流量冲高的时候，正是这道闸门让内存停在原地，而不是把机器一起拖走。
       </p>
       <div class="table-wrap">
         <table>
@@ -336,6 +398,83 @@
         <code>/api/heartbeat</code> 里，那个数才是该信的。
       </p>
 
+      <h2>你可以自己查什么</h2>
+      <p>
+        三条命令，在你自己的机器上跑，告诉你上面的数适不适用于你。什么都不用装。
+      </p>
+      <ol>
+        <li>
+          <strong>服务器自己的峰值，一行命令。</strong> 峰值才是该信的数，而服务器把它记在自己的
+          <code>/proc</code> 条目里：
+          <pre class="shell"><code>cat /proc/$(pidof sumimi | awk '{print $1}')/status | grep VmHWM</code></pre>
+          <p>
+            <code>VmHWM</code> 是最高水位线 —— 这个进程占过的最大内存。最小档上它应该
+            <strong>低于 256 MB</strong>，推荐档低于 512 MB。如果比这高，多出来的那部分是你机器上的
+            别的东西，不是服务器的。<strong>不要用 <code>ps</code> 或 <code>top</code> 读这个数</strong> ——
+            那正是上面那个坑，它会给你一个父进程的数。
+          </p>
+        </li>
+        <li>
+          <strong>同一个数，走 HTTP 拿，不用碰进程。</strong> 服务器会把自己的计数器发出来，
+          而队列深度是要盯的那个：
+          <pre class="shell"><code>curl -s https://你的域名/api/heartbeat</code></pre>
+          <p>
+            回来的字段是 <code>ok</code>、<code>version</code>、<code>uptimeSeconds</code>、
+            <code>queued</code>、<code>dropped</code> 和 <code>websites</code>。
+            <strong><code>queued</code> 那个计数器应该贴近零</strong> —— 它是等着被写的事件数。
+            <strong><code>dropped</code> 那个应该是零</strong>：不是零就意味着队列满了，服务器把
+            最老的那些缓冲事件扔了，也就是说它被压垮了。如果 <code>dropped</code> 在往上走，就把
+            <code>SUMIMI_MAX_ADMIT_RPS</code> 调小。
+          </p>
+        </li>
+        <li>
+          <strong>你是不是已经贴着天花板了 —— 不用量什么。</strong> 超过闸门的请求，服务器用一个
+          <code>503</code> 加一个 <code>Retry-After</code> 打回去：
+          <pre class="shell"><code>journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
+          <p>
+            <strong>拒绝不是故障</strong> —— 那是闸门在干活。如果你看到了拒绝，说明流量超过了你告诉
+            服务器预期的数：机器还有余量就把 <code>SUMIMI_MAX_ADMIT_RPS</code> 调高，否则就留着，
+            接受这些拒绝。
+          </p>
+        </li>
+      </ol>
+      <p>
+        如果你想要的是服务器报出来的内存，而不是内核看到的，同一个 heartbeat 返回里的
+        <code>duckdbMemoryBytes</code> 字段就是引擎自己占的那一份。它<strong>不是</strong>整个进程 ——
+        它是引擎正握着的那部分，而它跟进程峰值之间的差就是 DuckDB 自己的工作内存。
+      </p>
+
+      <h2>从每秒请求数，换到你自己站的流量</h2>
+      <p>
+        「每秒 15 000 个请求」不是一个你能想得出来的数。这里是换算，趁你买机器之前先看一遍。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>你的站</th><th>换成每秒多少请求</th><th>对照 15 000/s 的天花板</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>每天 100 次访问</td><td>0.0012 /s</td><td>大约千万分之一</td></tr>
+            <tr><td>每天 500 次访问</td><td>0.0058 /s</td><td>大约二百五十万分之一</td></tr>
+            <tr><td>每天 5 000 次访问</td><td>0.058 /s</td><td>大约二十五万分之一</td></tr>
+            <tr><td>每天 10 万次访问</td><td>1.16 /s</td><td>大约一万三千分之一</td></tr>
+            <tr><td>忙的时候：一小时 10 000 次访问</td><td>2.8 /s</td><td>大约五千分之一</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>一个普通的小站离天花板远得很。</strong>一个每天 500 次浏览的个人博客要的是每秒
+        0.006 个请求，摊在二十四小时里；就算它们全部挤在同一秒到，服务器也只用掉预算的一个
+        四舍五入误差。15 000/s 这个数不是你够不着的目标 —— 它是机器开始拒绝的那一点，而你的站和
+        那一点之间隔着四到六个数量级。
+      </p>
+      <p>
+        <em>不</em>远的是盘。每天 500 次访问的行，开着冷层是一年 9 MB，不开是一年 22 MB（这个算术在
+        <a href="../the-retrospective/">那六条主张</a>里），所以小站也不会把盘撑满。真正会把小机器
+        撑满的是爬虫和机器人循环 —— 而这两样在盘满之前，先在 <code>queued</code> 和
+        <code>dropped</code> 这两个计数器上露出来。
+      </p>
+
       <h2>这一篇你能带走什么</h2>
       <p>
         完整答案，连着所有的注意事项：
@@ -352,11 +491,16 @@
         </li>
         <li>
           <strong>限制是 CPU，不是内存。</strong> 一台 2 vCPU 的 EPYC 大约跑到 19 700 请求每秒
-          就把上面的都拒了；10 核的 M5 跑过了 40 000。单核落在中间 —— 而闸门必须设在这台机器天花板
-          <em>下面</em>，不是上面。
+          就把上面的都拒了；10 核的 M5 跑过了 40 000。<strong>单核 —— 那正是大多数人买的机器 ——
+          算出来大约 10 000/s，走真实网络大约 8 000/s</strong>（从那两个量到的天花板推出来的，
+          不是直接量到的）。而闸门必须设在这台机器天花板<em>下面</em>，不是上面。
         </li>
         <li>
-          <strong>先满的是盘。</strong> 每秒 15 000 次浏览是一天 1 300 000 次，也就是一年大约 50 GB 的行。
+          <strong>你自己的站离这些数远得很。</strong> 每天 500 次访问是每秒 0.006 个请求 ——
+          天花板的二百五十万分之一。一个普通站点和「机器开始拒绝」那一点之间，隔着四到六个数量级。
+        </li>
+        <li>
+          <strong>先满的是盘。</strong> 每秒 15 000 次浏览是一天 <strong>13 亿次</strong> —— 按 DuckDB 那一档每浏览 50 字节算（这是历史还在 DuckDB 自己文件里那一轮的数；开了冷层把历史折进 Parquet 之后，每次浏览是 23 字节，同样的流量是一天 30 GB），那是<strong>一天大约 65 GB</strong> 的行，一年 24 TB。
           想留的历史留着，剩下的交给保留窗口和 <code>sumimi prune</code>，另外记得做备份。
         </li>
       </ul>

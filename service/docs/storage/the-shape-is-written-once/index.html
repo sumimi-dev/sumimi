@@ -66,12 +66,35 @@
     </div>
 
     <article class="post-body">
+      <h2>Who this page is for</h2>
+      <p>
+        <strong>If you run the default backend — DuckDB — this page is mostly
+        not for you.</strong> The one part that is worth your time is
+        <a href="#where-it-lands">Where it lands in the product</a>, which
+        explains what changes if you ever move to another engine. The rest
+        matters if you are choosing a backend, or if you are reading the code.
+      </p>
       <h2>The principle</h2>
       <p>
         The schema, the write path, the read path, the migration and the cold
         tier are written <strong>once</strong>, in the open-source edition. Each
         engine contributes one thing: <strong>how that engine spells a
         column</strong>.
+      </p>
+      <h2>The three property columns</h2>
+      <p>
+        The example that makes this concrete is the property columns.
+        <strong>A property</strong> is a custom key and value on an event —
+        the plan a visitor is on, the price of the thing they looked at. The
+        shape keeps <strong>three columns</strong>, one per kind of value:
+        <code>props_string</code> for text, <code>props_number</code> for
+        numbers, <code>props_date</code> for dates. Each one is a
+        <strong>map</strong> — key-value pairs inside a single column.
+      </p>
+      <p>
+        So "one shape, four spellings" means: these three columns are three
+        columns on every engine, and each engine writes them its own way. Not
+        three columns times four engines — three columns, four spellings.
       </p>
       <h2>The number</h2>
       <p>
@@ -98,13 +121,26 @@
         <code>Map(String, …)</code> are four spellings of one shape.
       </p>
       <p>
-        <strong>The numbers are the same on all four engines</strong> — the
-        conformance tests prove it, row by row. And because the shape is
-        shared, <strong>moving a customer from DuckDB to ClickHouse is a change
-        of backend, not a rewrite</strong>: the same schema, the same reports,
-        the same numbers.
+        Two of those spellings need a word each. <strong><code>TEXT</code></strong>
+        in SQLite holds the map as a JSON object written out as text, because
+        SQLite has no map type. <strong><code>CODEC(ZSTD(3))</code></strong> in
+        ClickHouse is the compression codec for that column: <strong>ZSTD</strong>
+        is the compression, and <strong>the 3 is its level</strong> — a level
+        from 1 to 9, where a higher level compresses harder and costs more CPU.
+        It is not part of the type; it is that column's compression setting.
+        It is also worth 4.2× on that column's size: with ClickHouse's default
+        codec the same column takes 2,355,659 B instead of 559,022 B.
       </p>
-      <h2>Where it lands in the product</h2>
+      <p>
+        <strong>The numbers are the same on all four engines</strong> — the
+        <strong>conformance tests</strong> prove it, row by row. A conformance
+        test here means one suite of reports run against all four backends with
+        the same data, and the answers compared line by line; they have to
+        match. And because the shape is shared, <strong>moving a customer from
+        DuckDB to ClickHouse is a change of backend, not a rewrite</strong>:
+        the same schema, the same reports, the same numbers.
+      </p>
+      <h2 id="where-it-lands">Where it lands in the product</h2>
       <p>
         One shape has to serve four engines, so it cannot be the richest shape
         any of them could hold. PostgreSQL's property columns are
@@ -112,6 +148,33 @@
         cannot use its index to compare values — <strong>that is PostgreSQL's
         price</strong>, and it is written down rather than hidden.
       </p>
+      <h2>What this means for you</h2>
+      <p>
+        If you run the default backend, the one thing to remember is that
+        sentence above: <strong>the same product on a different backend can
+        give the same numbers and still lose a query capability.</strong> The
+        numbers do not change; what changes is what you can ask.
+      </p>
+      <ul>
+        <li>
+          <strong>To look:</strong> <code>sumimi config</code> prints the
+          resolved configuration, including the backend you are on. The default
+          is <code>duckdb</code>.
+        </li>
+        <li>
+          <strong>To decide:</strong> stay on DuckDB unless you have a reason.
+          PostgreSQL is the shared one — several instances writing into the
+          same database — and ClickHouse is the one for tens of millions of
+          rows. SQLite is an ordinary file that many readers can open at once.
+          The comparison is in
+          <a href="../../blog/why-four-backends/">Four storage backends — when to use which</a>.
+        </li>
+        <li>
+          <strong>What you would check before moving:</strong> whether any
+          report you rely on filters by a property value. If one does, that is
+          the query PostgreSQL's <code>JSONB</code> handles worse.
+        </li>
+      </ul>
       <h2>Where the full experiment is</h2>
       <p>
         The four backends side by side, with what each one costs, are in

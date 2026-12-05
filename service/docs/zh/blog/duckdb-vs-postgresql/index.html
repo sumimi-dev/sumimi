@@ -62,23 +62,12 @@
       <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">同一份流量装进 DuckDB 与 PostgreSQL —— 要多少盘、要多少时间</h1>
       <p class="page-lede">
-        <p>
-        同一批行：<strong>装进 DuckDB 是盘上 50.8 MB，装进 PostgreSQL 是 1,110.6 MB。</strong>
-        同样的数据、同样的报表、同一台机器，那是 22 倍。
+        <strong>同一批行：装进 DuckDB 是盘上 50.8 MB，装进 PostgreSQL 是 1,110.6 MB。</strong>
+        同样的数据、同样的报表、同一台机器，那是 22 倍。而且不只是盘：一个 summary 查询在一边是
+        <strong>114 ms，在另一边是 1,860 ms</strong> —— 慢 16 倍；而批量写则是 PostgreSQL 快
+        3 倍。这一篇讲那笔取舍从哪儿来，好让你在选存储之前，先能按自己的流量估出它。
       </p>
-      <p>
-        而且不只是盘。一个 summary 查询在一边是 <strong>114 ms，在另一边是 1,860 ms</strong>
-        —— 慢 16 倍；而批量写则是 PostgreSQL 快 3 倍。这一篇讲那笔取舍从哪儿来，好让你在
-        选存储之前，先能按自己的流量估出它。
-      </p>
-      </p>
-      <p>
-        而且不只是盘。一个 summary 查询在一边是 <strong>114 ms，在另一边是 1,860 ms</strong>
-        —— 慢 16 倍；而批量写则是 PostgreSQL 快 3 倍。这一篇讲那笔取舍从哪儿来，好让你在
-        选存储之前，先能按自己的流量估出它。
-      </p>
-      </p>
-    </div>
+      </div>
 
     <article class="post-body">
 <p>
@@ -88,23 +77,24 @@
 <p>
   这一篇用一个数据集、一轮量测来回答它。结论先说：<strong>引擎比调优值钱</strong> ——
   同样的行、同样的表、同一套报表代码，装进行式存储要多花 22 倍的盘，读起来慢 16 倍。下面
-  是那些数、它们背后的机制，以及真正会决定你选型的两个数。
+  是那些数、它们背后的机制、一张把它们换算成<strong>你自己的盘</strong>的表，以及真正会
+  决定你选型的两个数。
 </p>
 <h2>量测的口径：一个数据集 · 七种存储 · 一轮</h2>
 <p>
   一个数据集：<strong>三个站 · 45 天 · 100 万次访问 · 2,767,665 行事件 · 56 列</strong>。
-  同一批行装进七种存储，同一台机器，一轮量完。下面那张表就是这一轮的全部：
+  同一批行装进七种存储，同一台机器，一轮量完。<strong>这一篇里的每个数都来自那一轮</strong>
+  —— 2026-12-01 那一轮，「default」档（记分牌那一档：地址与 agent 哈希 · vitals 关）。
+  别的轮次量出不一样的数时，本文会写明。下面那张表是这一轮的全貌，七种存储里的五种：
 </p>
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th></th><th>盘上</th><th>每浏览</th><th>批量写</th><th>100 次小批写</th><th>summary</th><th>top pages</th></tr>
+      <tr><th></th><th>盘上</th><th>每页浏览</th><th>批量写</th><th>100 次小批写</th><th>summary</th><th>top pages</th></tr>
     </thead>
     <tbody>
       <tr><td><strong>我们的 DuckDB + Parquet 冷层</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
-      <tr><td>我们的 ClickHouse</td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td>20 ms</td><td>19 ms</td></tr>
       <tr><td>我们的 DuckDB（热库自己扛）</td><td>121.4 MB</td><td>50 B</td><td>20.6 s</td><td>98.2 s</td><td>87 ms</td><td>10 ms</td></tr>
-      <tr><td>plausible CE（ClickHouse）</td><td>92.3 MB</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td>17 ms</td><td>17 ms</td></tr>
       <tr><td>我们的 SQLite</td><td>1,072.0 MB</td><td>439 B</td><td>4.9 s</td><td>23.7 s</td><td>1,714 ms</td><td>470 ms</td></tr>
       <tr><td><strong>我们的 PostgreSQL</strong></td><td><strong>1,110.6 MB</strong></td><td><strong>455 B</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
       <tr><td><strong>umami v3（PostgreSQL）</strong></td><td><strong>3,406.0 MB</strong></td><td><strong>1,396 B</strong></td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
@@ -112,23 +102,70 @@
   </table>
 </div>
 <p>
-  这张表这样读：<strong>盘上</strong>是最后占了多少空间；<strong>每浏览</strong>是那些字节
-  除以那 100 万次访问 —— 也就是随你的流量一起长的那个数；<strong>批量写</strong>与
-  <strong>100 次小批写</strong>是同一批行装进去花了多久，一次一把与一百把；<strong>summary</strong>
-  与 <strong>top pages</strong>是两个典型报表查询答了多久。
+  同一轮里还量了两种存储，没有放进上面那张表，因为它们与别的存储是同一种引擎、只差配置：
+  <strong>ClickHouse</strong>（我们那一份）<strong>65.7 MB</strong>，<strong>plausible
+  CE</strong> <strong>92.3 MB</strong>。如果你跑的是 ClickHouse，去看
+  <a href="../why-four-backends/">四个后端那篇</a> —— 那里有逐后端的数与每一个后端存在的理由。
+</p>
+<h2>你的流量要花多少盘</h2>
+<p>
+  上面那张表是一个数据集：45 天 100 万次访问。要换算到你自己的站，取<strong>每次访问多少
+  字节</strong>那一列，乘上你自己的流量。下面就是那一列，以及它一年下来是多少。
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>存储</th><th>每次访问的字节</th><th>每天 100 次访问<br>（一年）</th><th>每天 10 000 次访问<br>（一年）</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>我们的 DuckDB + Parquet 冷层</strong></td><td><strong>53 B</strong></td><td><strong>1.9 MB</strong></td><td><strong>185 MB</strong></td></tr>
+      <tr><td>我们的 DuckDB（热库自己扛）</td><td>127 B</td><td>4.4 MB</td><td>443 MB</td></tr>
+      <tr><td>我们的 SQLite</td><td>1 124 B</td><td>39 MB</td><td>3 913 MB</td></tr>
+      <tr><td><strong>我们的 PostgreSQL</strong></td><td><strong>1 165 B</strong></td><td><strong>41 MB</strong></td><td><strong>4 054 MB</strong></td></tr>
+      <tr><td><strong>umami v3（PostgreSQL）</strong></td><td><strong>3 571 B</strong></td><td><strong>124 MB</strong></td><td><strong>12 432 MB</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  有两点要说清楚，因为这样的表只值它的算术那么多。<strong>第一，单位是「访问」</strong> ——
+  一次访问是一次页浏览加上你站上发的那些自定义事件；量出这些数的那一轮每次访问产生 2.77 行
+  事件，所以自定义事件发得多的站会更费盘。<strong>第二，这张表算的是「留下来的历史」。</strong>
+  它假设你什么都留着；保留窗口会把盘封在（你的流量 × 窗口长度）之内，而冷层只有在你让老的
+  那些天封成 Parquet 时才省得下来。
+</p>
+<p>
+  只看最后一列，决定并不难：每天 10 000 次访问，同样一年的历史在
+  <strong>PostgreSQL 上是 4 GB，在 DuckDB 上是 185 MB</strong> —— 在一台 40 GB 的 VPS 上，
+  前者是问题，后者不是。每天 100 次访问时，表里每个数都小到可以忽略，
+  <strong>而在这个量级上你的约束不是盘，是你事件表的形状</strong> —— 下一节讲的就是这件事。
+</p>
+<p>
+  这张表这样读：<strong>盘上</strong>是最后占了多少空间；<strong>每页浏览</strong>是那些字节
+  除以数据里的页浏览数（页浏览比访问多 —— 一次访问是一次页浏览加上站上发的那些自定义事件），
+  也就是随你的流量一起长的那个数；<strong>批量写</strong>与
+  <strong>100 次小批写</strong>是同一批行装进去花了多久，一次一把与一百把 ——
+  <strong>小批写就是真实流量来的样子</strong>：收集器攒一批就刷一次，所以一个活着的站是
+  许多小批地写，不是一把灌进去；那一栏才是活着的站真正能感觉到的数。
+  <strong>summary</strong> 与 <strong>top pages</strong>是两个典型报表查询答了多久。
+</p>
+<p>
+  那两个查询就是面板每次打开都要跑的。<strong>summary</strong> 是概览：页浏览 · 访客 ·
+  访问 · 选中那段的时间序列。<strong>top pages</strong> 是按页面路径排名 ——
+  <code>GROUP BY url_path ORDER BY count DESC</code>，过滤条件是那段日期。如果你面板上
+  某个报表比这两个慢，它做的事这张表没有覆盖，下面那些数也预测不了它。
 </p>
 <p>
   这七种存储<strong>答出来的数是一样的</strong>（846,147 次浏览 · 284,908 位访客 · 347,013
   次访问）。那才是这些体积可比的前提 —— 同样的行、同样的答案，差的只有存储。
 </p>
 <p>
-  表里的跨度很大：最小的那一种装下这批数据用 50.8 MB（每浏览 21 B），最大的用 3,406.0 MB
-  （每浏览 1,396 B）—— <strong>两者之间差 67 倍</strong>，而装的是同一批行。
+  表里的跨度很大：最小的那一种装下这批数据用 50.8 MB（每页浏览 21 B），最大的用 3,406.0 MB
+  （每页浏览 1,396 B）—— <strong>两者之间差 67 倍</strong>，而装的是同一批行。
 </p>
 <h2>那 22 倍从哪儿来：把行式存储当列式存储用</h2>
 <p>
   PostgreSQL 最后落在<strong>每行 455 字节</strong>。DuckDB 装着同样的行、同样的表，最后落在
-  每浏览 21 字节。这个差不是调优出来的，也不是报表造成的 —— 它是每个引擎<strong>拿一行怎么办</strong>
+  每页浏览 21 字节。这个差不是调优出来的，也不是报表造成的 —— 它是每个引擎<strong>拿一行怎么办</strong>
   的差别。
 </p>
 <p>
@@ -136,18 +173,33 @@
   三件都在上面那张表的数上看得见。
 </p>
 <ol>
-  <li><strong>每一行都带自己的开销。</strong> 一个 tuple 有头部、有空值位图、有对齐。没有按列的
-  字典，也没有按列的压缩。同一列里重复的值就再存一遍 —— 这就是 id 列最贵的原因：<strong>UUID
-  是 16 字节且压不动</strong>。</li>
+  <li><strong>每一行都带自己的开销。</strong> 一行有头部、有空值位图、有对齐。没有按列的字典
+  （字典就是一张对照表：每个不同的值只存一遍，其它地方指过去），也没有按列的压缩。同一列里
+  重复的值就再存一遍 —— 这就是 id 列最贵的原因：<strong>UUID 是 16 字节且压不动</strong>。</li>
   <li><strong>宽列就按原样存。</strong> 事件那一行有页面标题 · referrer 路径 · agent · 三个放属性的
   map 列。在行式存储里它们是内联的，堆页就被它们填满。</li>
-  <li><strong>行不被聚起来。</strong> 没有「同一个字符串，四万次」那样的列段 —— 只有「一行，按顺序」
-  那样的堆页。</li>
+  <li><strong>行不被聚起来。</strong> 没有「同一个字符串，四万次」那样的列段（列段就是某一列的一段
+  值，列式存储压的就是它）—— 只有「一行，按顺序」那样的堆页。</li>
 </ol>
 <p>
-  最能说明问题的那个数，是我们自己的发布说明里那个：<strong>UUID 是 16 字节且压不动，计数器是
-  1 字节且压得动</strong>。在 DuckDB 里那个计数器是 <strong>0.39 B/行</strong>；在 PostgreSQL
-  里那个 id 是堆 tuple 里的 16 字节 UUID —— <strong>同样的信息，一千倍的字节</strong>。
+  最能说明问题的那个数，说的是<strong>那一列 id</strong> —— 也就是「这一行属于哪个会话、哪一次
+  访问」的那一列。写它有两种写法，体积不一样。写成<strong>随机的 UUID</strong>（36 个字符，
+  按字节存是 16 字节）它压不动，因为每次都不一样。写成<strong>计数器</strong> —— 一个往上数的
+  数，1、2、3…… —— 它就压得动，因为这一列里反复是那几个值。
+</p>
+<p>
+  <strong>怎么知道自己有没有它：</strong> 看自己表结构里那一列 id。如果它是 UUID、十六进制
+  字符串，或者别的看起来随机的东西（<code>3f9a2c81-…</code>），那是贵的那一种；如果是
+  一个往上数的小整数 —— <code>1</code>、<code>2</code>、<code>3</code>，同一个会话里连着
+  一串 <code>4</code> —— 那是便宜的那一种。在我们这个产品里那两列 id 是
+  <code>session_id</code> 与 <code>visit_id</code>，它们是计数器不是 UUID；DuckDB 那一行数
+  能这么低，靠的就是这个选择。
+</p>
+<p>
+  在 DuckDB 里那个计数器是 <strong>0.39 B/行</strong> —— 位打包压到了不到一个字节。在
+  PostgreSQL 里同一个 id 是<strong>行里的 16 字节 UUID</strong> ——
+  <strong>同样的信息，大约四十倍的字节</strong>。（一千倍是 16 字节对 1 字节的未压缩比；列式
+  存储比那还省，因为它连计数器一起压了。）
 </p>
 <p>
   整个机制就是这一句：<strong>行式存储把一个值的代价按行重复付，而列式存储能按列段把它压
@@ -189,21 +241,23 @@
 <h2>数据的形状比引擎的形状更值钱</h2>
 <p>
   下面这件事跟数据库无关。第一张表里有两种存储都是 PostgreSQL，它们差 3 倍：1,110.6 MB 对
-  3,406.0 MB，同一批行，同一种数据库。差在形状上：
+  3,406.0 MB，同一批行，同一种数据库，同一轮量测。差在形状上：
 </p>
 <ul>
-  <li>其中一种把属性放在<strong>它们自己的一张表</strong>里（一行一个属性，键与值各占列），
+  <li>大的那一种把属性放在<strong>它们自己的一张表</strong>里（一行一个属性，键与值各占列），
   会话也放在<strong>它们自己的一张表</strong>里，事件指过去；</li>
-  <li>另一种是<strong>一行一个事件</strong>，属性以内联的形式做成三个 map 列，会话从行里推出来。</li>
+  <li>小的那一种是<strong>一行一个事件</strong>，属性以内联的形式做成三个 map 列，会话从行里推出来。</li>
 </ul>
 <p>
   <strong>属性是大的那个。</strong> 我们自己的 v0.6 用的是那个分表的形状，<strong>v0.7 把它们搬回
   事件行，做成三个 map 列</strong>。把同样的属性在两种形状里量一遍，是 <strong>13.9 MB 对
-  375 KB</strong> —— 搬回事件行省了 <strong>97.3%</strong>。这比任何两个引擎之间的差都大。
+  375 KB</strong> —— 搬回事件行省了 <strong>97.3%</strong>。（那是另一次量测、另一份数据 ——
+  量的是属性本身，不是整个数据库 —— 所以它不在上面那张表里。）这比任何两个引擎之间的差都大。
 </p>
 <p>
   这一篇对读者真正的用处是：<strong>在怪引擎之前，先看你自己的事件长什么样。</strong> 一张
   单独的属性表是分析类表结构里能犯的最贵的那个错 —— 而它在量之前是看不见的。
+  <a href="../where-the-properties-live/">属性放哪那篇</a>有三种形状对着量的数。
 </p>
 <h2>能带走的东西</h2>
 <ol>
@@ -218,12 +272,64 @@
 <h2>这些数的边界</h2>
 <p>
   一轮，一台机器（macOS / arm64）：100 万次访问 · 2,767,665 行 · 56 列。DuckDB 那一格
-  <strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 MB（每浏览 50 B），<strong>仍然
-  比我们的 PostgreSQL 后端小 9 倍</strong>。那 22 倍是 1,110.6 ÷ 50.8 = 21.9 取整。方法写在
-  这一篇里，原始输出在公开仓的
+  <strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 MB（每页浏览 50 B），<strong>仍然
+  比我们的 PostgreSQL 后端小 9 倍</strong>。那 22 倍是 1,110.6 ÷ 50.8 = 21.9，四舍五入到整数。
+  方法写在这一篇里，原始输出在公开仓的
   <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>
   目录里。
 </p>
+<h2>你可以自己查什么</h2>
+<p>
+  在这些数会改变你的做法之前，有三个问题要答。
+</p>
+<h3>1 · 你的事件表是哪种形状？</h3>
+<p>
+  <strong>看你的表结构，不是看上面那些数。</strong> 如果事件的属性住在<strong>它们自己的一张
+  表</strong>里 —— 一行一个属性，键与值各占列 —— 你付的是 umami 那个价，而这个价比这一篇里
+  任何两个引擎之间的差都大。如果属性<strong>内联在事件行里</strong>，你已经在便宜的那一边。
+  在我们这个产品里，属性是事件行上的三个 map 列：<code>props_string</code>、
+  <code>props_number</code>、<code>props_date</code>。
+</p>
+<p>
+  <strong>怎么查：</strong> 把你的表列一遍，逐个问「这一行是不是只属于一个事件？」是 —— 那就是
+  内联的；它属于某个事件、但好几个行可以属于同一个事件 —— 那就是分开的表。
+</p>
+<h3>2 · 你的 id 列是哪种形状？</h3>
+<p>
+  <strong>读一个 <code>session_id</code> 或 <code>visit_id</code> 的值。</strong> UUID 或者
+  十六进制字符串是贵的那一种（16 字节，压不动）；往上数的小整数是便宜的那一种（位打包到不到
+  一个字节）。如果 id 是你自己写的，<strong>这一条你自己就能改</strong> —— 计数器不是随机数，
+  它就是「下一个数」，我们自己的表结构就是这么写的。
+</p>
+<h3>3 · 你现在到底占了多少盘，有多少是历史？</h3>
+<p>
+  <strong>怎么查：</strong> 要两样东西 —— 你自己数据库文件的大小，和你实际的访问数：
+</p>
+<ul>
+  <li><strong>大小</strong> —— 对数据库文件 <code>ls -lh</code>，或者对数据目录
+  <code>du -sh</code>。DuckDB 那一份的热库文件是 <code>sumimi.duckdb</code>；开了冷层的话，
+  它旁边还有一个 Parquet 分片的目录。</li>
+  <li><strong>流量</strong> —— 面板上自己那个「访问数」，取同一段时间；或者对着数据库的副本跑
+  <code>sumimi summary &lt;website-id&gt; --from 365d</code>。</li>
+</ul>
+<p>
+  <strong>然后相除：</strong> 盘上的字节 ÷ 访问数。那就是你自己每次访问多少字节，拿它跟上面
+  那张表的第二列比，就知道你站在哪一边、换过去要花多少。剩下的命令在
+  <a href="../../../cli/">CLI 那一份参考</a>里；<code>sumimi config</code> 会打印生效的配置，
+  保留窗口与后端都在里面。
+</p>
+<h3>你该做什么决定</h3>
+<ul>
+  <li><strong>盘够用、读也够快</strong> —— 什么都不用做。这一篇里的差别只有在你快到边界时才算数。</li>
+  <li><strong>盘是那个约束</strong> —— 要查的两件事是事件表的形状与 id 列的形状，顺序也是这个
+  顺序。它们比引擎值钱。</li>
+  <li><strong>读是那个约束</strong> —— 一个要几秒才打开的面板，是行式存储在一行一行地读自己。
+  这就是表里那 16 倍，而在行式存储上怎么调索引都补不回来。</li>
+  <li><strong>不管怎样，先把保留窗口设上。</strong> 那是唯一一个不管你跑哪个引擎都能封住盘的口子
+  —— 环境文件里的 <code>SUMIMI_RETENTION_DAYS</code>，由 <code>sumimi prune</code> 执行。
+  <a href="../../../self-host/">自托管那一份指南</a>里有部署的做法。
+  </li>
+</ul>
     </article>
 
     <p class="footnote">

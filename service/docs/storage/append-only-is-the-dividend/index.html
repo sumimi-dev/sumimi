@@ -70,8 +70,12 @@
       <p>
         In a row store, every row carries its own overhead — a header, a null
         bitmap, alignment — and a value that repeats in a column is stored
-        again and again. In a column store, the repetition is exactly what the
-        compressor eats.
+        again and again. A <strong>header</strong> is the few bytes at the front
+        of each row that say how the row is laid out: how long it is, which
+        columns are present. The null bitmap says which columns have no value.
+        Alignment pads the row so the next one starts on a round boundary. In a
+        column store, the repetition is exactly what the compressor is built to
+        take.
       </p>
       <p>
         That advantage only exists for data that is <strong>append-only</strong>.
@@ -81,10 +85,11 @@
       </p>
       <h2>The number</h2>
       <p>
-        The same rows, written to four backends on one machine in one round.
-        The second column is the whole file on the disk; the third is what one
-        view costs. Read the first column: the column store and the row store
-        are not close.
+        The same rows — <strong>2,767,665 event rows over 1,000,000 visits</strong>,
+        one machine, one round — written to four backends. The second column is
+        the whole file on the disk; the third is what one page view costs.
+        Read the first column: the column store and the row store are not
+        close.
       </p>
       <div class="table-wrap">
         <table>
@@ -100,19 +105,78 @@
         </table>
       </div>
       <p>
-        Same rows, same machine, one round. <strong>We are not wasting anything
-        on a general-purpose engine's flexibility</strong> — we are simply paying
-        for flexibility we do not use.
+        <strong>Read the first row with the rest of the table in mind:</strong>
+        that row has the <strong>cold tier on</strong> — the older days written
+        out as Parquet shards — while the other rows do not. DuckDB on its own,
+        with only the hot tier, takes 121.4 MB and 50 B a view. So the row
+        above is the best case, not the like-for-like one.
+      </p>
+      <p>
+        Same rows, same machine, one round. <strong>Our data does not use what a
+        general-purpose engine is for</strong> — and we are simply paying for
+        the flexibility we do not use.
       </p>
       <h2>Where it lands in the product</h2>
       <p>
         The event table is append-only by design: a row is written once and
         never touched again. When it leaves the hot tier it does not get
-        updated or deleted either — it is sealed into the cold tier's Parquet
-        shards, which are append-only files by format. That is why the whole
-        tiering story is safe to build on a column store: <strong>nothing in the
-        product ever needs a row update</strong>.
+        updated or deleted either — it is moved wholesale into the cold tier's
+        Parquet shards, which are append-only files by format. That is why the
+        whole tiering story is safe to build on a column store:
+        <strong>nothing in the product ever needs a row update</strong>.
       </p>
+      <h2>What if you do have rows that change?</h2>
+      <p>
+        Some data does change — a page's view counter that is rewritten every
+        day, for instance. Two answers, and the second is the one the product
+        takes:
+      </p>
+      <ul>
+        <li>
+          <strong>Keep the changing value out of the event table.</strong> An
+          event table holds what happened; a counter is not an event, it is a
+          current state. A product that needs both normally keeps the events
+          append-only and holds the state somewhere else.
+        </li>
+        <li>
+          <strong>Or accept that the row store's advantage is gone for that
+          table.</strong> The rule is not "column stores are better" — it is
+          "a column store wins on data it never has to rewrite". A table you
+          update every hour is a table where the row store's overhead is
+          buying you something.
+        </li>
+      </ul>
+      <p>
+        Sumimi's answer is the first one: the event tables are append-only and
+        anything that needs a current value is computed from them or kept
+        outside them.
+      </p>
+      <h2>What this means for you</h2>
+      <p>
+        <strong>The test is one question:</strong> does your data ever get
+        updated or deleted? If not, a column store is the right shape and the
+        saving is real. If part of it does, keep that part out of the event
+        rows — you keep the 50 B a view and you lose nothing.
+      </p>
+      <ul>
+        <li>
+          <strong>To look:</strong> <code>sumimi events --db &lt;path&gt;
+          &lt;site&gt;</code> prints the raw event rows — the shape the whole
+          saving depends on.
+        </li>
+        <li>
+          <strong>To check the size:</strong> the site file on disk, next to
+          your database, holds the hot tier. Its size divided by your page
+          views is your own "bytes a view" — the number in this table, measured
+          on your data instead of ours.
+        </li>
+        <li>
+          <strong>To decide:</strong> if you are writing your own events into
+          Sumimi's tables, write them and never touch them. The moment you
+          start updating rows, you are paying a row store's bill for a column
+          store's file.
+        </li>
+      </ul>
       <h2>Where the full experiment is</h2>
       <p>
         The comparison, including the write times that PostgreSQL wins, is in

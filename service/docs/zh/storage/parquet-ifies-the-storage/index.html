@@ -68,7 +68,12 @@
     <article class="post-body">
       <h2>那条原理</h2>
       <p>
-        行式存储写得快读得慢，列式存储写得慢读得快。<strong>而热数据占的空间是临时的</strong> —— 热层只留最近几天，然后被封走
+        行式存储写得快读得慢，列式存储写得慢读得快。<strong>而热数据占的空间是临时的</strong> —— <strong>热层</strong>只留最近几天，然后被搬走
+      </p>
+      <p>
+        <strong>热层</strong>是最近几天的数据，一个站一个 DuckDB 文件 —— 查询第一个找的就是它。
+        <strong>冷层</strong>是老的那几天，写成放在它旁边的 <strong>Parquet 分片</strong>：一天一个 Parquet 文件，写一次就再也不改。
+        Parquet 是个标准的列式文件格式，所以 DuckDB · Spark · Polars · pandas 都打得开一个分片
       </p>
       <p>
         <strong>所以两个可以合起来</strong>：<strong>热的那几天在行式存储里</strong>（写得快，事务便宜），
@@ -85,11 +90,34 @@
       <h2>它在产品里落在哪</h2>
       <p>
         那个模式本身没有发货：checkpoint 的选择很要紧，而且 SQLite 的短板在热数据与自定义查询上太明显 ——
-        索引能覆盖常规查询，自定义查询很难用索引加速，而它的读<strong>慢 15 倍</strong>（一个 summary：1,714 ms 对 DuckDB 的 114 ms）
+        索引能覆盖常规查询，自定义查询很难用索引加速，而它的读<strong>慢 15 倍</strong>（概览面板 —— 那个显示浏览数、访客与时间序列的面板：1,714 ms 对 DuckDB 的 114 ms）
       </p>
       <p>
-        我们从它那里留下的是那个想法：<strong>存储可以 Parquet 化</strong>。那变成了冷层 —— 同样那些 Parquet 分片，由产品自己写，就地读
+        我们从它那里留下的是那个想法：<strong>存储可以 Parquet 化</strong> —— 这句话的意思就是<strong>历史以 Parquet 文件存着，而不是作为行塞在引擎自己的格式里</strong>。
+        那变成了冷层 —— 同样那些 Parquet 分片，由产品自己写，就地读
       </p>
+      <p>
+        <strong>冷层默认是关的。</strong>它是一个后台作业，靠设 <code>SUMIMI_COLD_INTERVAL_SECS</code> 为一个秒数打开 ——
+        默认的 <code>0</code> 意思是它从不运行，行就留在热层里。它搬走的，是比 <code>SUMIMI_COLD_GRACE_DAYS</code> 天更老的那部分（默认 2 天）
+      </p>
+      <h2>作为使用者，这条对你意味着什么</h2>
+      <p>
+        <strong>你属于哪一种</strong>是同一个问题：你的实例目录里有没有一个 <code>.cold</code> 目录？没有，说明你的历史全在热层里，你付的是每次浏览 50 B；
+        有，说明比宽限期更老的那几天已经在 Parquet 里了
+      </p>
+      <ul>
+        <li>
+          <strong>怎么看</strong>：列一下你的实例目录。结尾 <code>.duckdb</code> 的是热层，旁边的、以 <code>.cold</code> 结尾的目录里是分片，一天一个 <code>part=&lt;日期&gt;</code> 目录
+        </li>
+        <li>
+          <strong>能不能自己打开那些分片</strong>：能 —— 一个分片就是一个普通的 Parquet 文件。<code>duckdb</code> 能直接读，任何能读 Parquet 的工具都行
+        </li>
+        <li>
+          <strong>该做什么决定</strong>：限住你的是盘而不是 CPU 的时候，再把冷层打开。代价是报表要读两个地方：
+          在<a href="../../">首页</a>那张表里，概览面板从 55 ms 变成 80 ms。
+          历史小到装得下，就别开，让形状保持简单
+        </li>
+      </ul>
       <h2>想看完整实验</h2>
       <p>
         那三个数、那个机制与放弃的两个理由，在
