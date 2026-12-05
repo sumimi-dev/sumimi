@@ -25,14 +25,32 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://sumimi.dev/blog/after-the-migration/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://sumimi.dev/blog/duckdb-compression/</loc>
     <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://sumimi.dev/blog/duckdb-compression/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://sumimi.dev/blog/duckdb-vs-postgresql/</loc>
     <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sumimi.dev/blog/duckdb-vs-postgresql/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -55,8 +73,20 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://sumimi.dev/blog/sumimi-lite/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://sumimi.dev/blog/the-retrospective/</loc>
     <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sumimi.dev/blog/the-retrospective/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -67,14 +97,32 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://sumimi.dev/blog/the-sort-key/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://sumimi.dev/blog/version-by-version/</loc>
     <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://sumimi.dev/blog/version-by-version/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://sumimi.dev/blog/where-the-properties-live/</loc>
     <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sumimi.dev/blog/where-the-properties-live/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -87,6 +135,18 @@
   <url>
     <loc>https://sumimi.dev/blog/why-four-backends/</loc>
     <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sumimi.dev/blog/why-four-backends/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sumimi.dev/blog/zh/</loc>
+    <lastmod>1970-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

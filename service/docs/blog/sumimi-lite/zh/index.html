@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</title>
+<meta name="description" content="这是一个实验的报告 ⇒ ⇒ ⇒ **数是好的，我们没有发货** ⇒ ⇒ ⇒ 而它值得做的理由不是那个 模式，是它给我们的那句话：**存储的问题可以用 Parquet 化解决** ✓">
+<link rel="canonical" href="https://sumimi.dev/blog/sumimi-lite/zh/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案">
+<meta property="og:description" content="这是一个实验的报告 ⇒ ⇒ ⇒ **数是好的，我们没有发货** ⇒ ⇒ ⇒ 而它值得做的理由不是那个 模式，是它给我们的那句话：**存储的问题可以用 Parquet 化解决** ✓">
+<meta property="og:url" content="https://sumimi.dev/blog/sumimi-lite/zh/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="article:published_time" content="2026-12-02">
+<meta property="article:author" content="Sumimi 数咪咪">
+<meta property="article:publisher" content="Sumimi 数咪咪">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案">
+<meta name="twitter:description" content="这是一个实验的报告 ⇒ ⇒ ⇒ **数是好的，我们没有发货** ⇒ ⇒ ⇒ 而它值得做的理由不是那个 模式，是它给我们的那句话：**存储的问题可以用 Parquet 化解决** ✓">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案", "description": "这是一个实验的报告 ⇒ ⇒ ⇒ **数是好的，我们没有发货** ⇒ ⇒ ⇒ 而它值得做的理由不是那个 模式，是它给我们的那句话：**存储的问题可以用 Parquet 化解决** ✓", "url": "https://sumimi.dev/blog/sumimi-lite/zh/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/sumimi-lite/zh/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案", "item": "https://sumimi.dev/blog/sumimi-lite/zh/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/sumimi-lite/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/blog/sumimi-lite/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/sumimi-lite/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../../../">首页</a></li>
+        <li><a href="../../../docs/">文档</a></li>
+        <li><a href="../../zh/" aria-current="page">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+
+    <div class="post-head">
+      <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>约 10 分钟</span>
+        <a class="lang-switch" href="../">English</a></p>
+      <h1 class="page-title">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</h1>
+      <p class="page-lede">
+        这是一个实验的报告. <strong>数是好的，我们没有发货</strong>. 而它值得做的理由不是那个
+模式，是它给我们的那句话：<strong>存储的问题可以用 Parquet 化解决</strong>
+      </p>
+    </div>
+
+    <article class="post-body">
+      <h2>一 · 那个模式是什么</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>谁</th><th>什么形态</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>写</strong></td><td><strong>SQLite</strong></td><td>热的那几天住在 SQLite 里（行存：写快 · 事务便宜 · 并发好）</td></tr>
+            <tr><td><strong>导出</strong></td><td>一次批作业</td><td>老的那几天离开，成为 <strong>Parquet 分片</strong>（列存：压得狠 · 读得快 · 标准）</td></tr>
+            <tr><td><strong>查询</strong></td><td><strong>DuckDB</strong></td><td>一次查询读两边：SQLite 的热库（<code>sqlite_scan</code>）+ Parquet 的历史（<code>read_parquet</code>）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>方向是反的</strong>. <strong>那不是「让行式引擎去读列式文件」</strong>（那条路我们量过并放弃了 —— SQLite 读 Parquet 的虚表）. <strong>而是「让列式引擎去读行式引擎的库」</strong>
+      </p>
+      <p>
+        , so 而它能走通，靠的是：<strong>DuckDB 的 SQLite 扩展已经在我们的二进制里</strong> —— <code>sqlite_scanner</code> 是 DuckDB 2.0 的核心扩展之一. <strong>不用装什么，不用发什么， 而联查是一次 DuckDB 查询</strong>
+      </p>
+      <h2>二 · 量到的三件事</h2>
+      <h3>① SQLite 是四个引擎里最快的写者</h3>
+      <p>
+        同一份数据 · 同一台机器（aligned 档）：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>engine</th><th>批量写</th><th>100 次小批写</th><th>合计</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>SQLite</strong></td><td><strong>4,634 ms</strong></td><td><strong>24,747 ms</strong></td><td><strong>29,381 ms</strong></td></tr>
+            <tr><td>PostgreSQL</td><td>10,966 ms</td><td>57,480 ms</td><td>68,446 ms</td></tr>
+            <tr><td>DuckDB</td><td>19,352 ms</td><td>78,837 ms</td><td>98,189 ms</td></tr>
+            <tr><td>ClickHouse</td><td>30,858 ms</td><td>914,723 ms</td><td>945,581 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍）. 而它负载下<strong>内存少六倍</strong>（三年历史 · 20,000/s：33 MB 对 DuckDB 的 214 MB）. <strong>「把写压到极低」这件事，SQLite 那一半已经有了</strong>
+      </p>
+      <h3>② 历史那一半是最省的一组</h3>
+      <p>
+        同一批 2,767,665 行，Parquet，DuckDB 读：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>盘上</th><th>读</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>DuckDB · <code>read_parquet</code></strong></td><td><strong>52.9 MB</strong></td><td><strong>0.03 s</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>历史用列存 · 读用向量化</strong> —— 那一半从来不是问题
+      </p>
+      <h3>③ 关键的机制：<strong>导出就是 checkpoint</strong></h3>
+      <p>
+        这一段值得读两遍
+      </p>
+      <p>
+        <strong>今天</strong>：DuckDB 既是热库也是查询引擎, so <strong>每批写都要付 checkpoint 的一部分</strong> （WAL 到 16 MB 就 checkpoint，把行组压一遍）, so <strong>14~30 µs/行</strong>
+      </p>
+      <p>
+        <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong>, so <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列存的、只追加的分片）. <strong>而它是批作业，不在写路径上</strong>. <strong>所以写路径一次都不付 checkpoint 的钱</strong>
+      </p>
+      <p>
+        <strong>两笔账正好对上</strong>：写路径 <strong>30 µs/行 → 5.7 µs/行</strong>；checkpoint 挪进批作业， <strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）. <strong>两条路加起来比今天的 30 µs/行还少</strong>
+      </p>
+      <p>
+        , so 还有第二层意思，比上面那层更深：<strong>分片是 Parquet</strong> —— 那是真正的存储 （2.77 M 行 52.9 M）. <strong>所以热的那一份是临时的</strong>. <strong>而这就是「以 Parquet 为核心存储」那句话的意思：热数据占的空间是临时的. 所以写的时候可以少压一点</strong>
+      </p>
+      <p>
+        , so 而读<strong>只有一条路</strong>：DuckDB 一次查询读两边. <strong>报表从头到尾只跑在一个引擎上</strong>
+      </p>
+      <h3>顺带：DuckDB 那一侧的旋钮</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>µs/行</th><th>别的东西</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>DuckDB 今天这样</strong></td><td>19.6</td><td>每批写都要付 checkpoint 的一部分</td></tr>
+            <tr><td><strong>DuckDB 调了 WAL 的旋钮</strong></td><td><strong>14.4</strong></td><td><strong>快 27%，盘上还小 8%</strong></td></tr>
+            <tr><td><strong>DuckDB 关掉压缩</strong></td><td>19.4</td><td><strong>写的时间一点没变 —— 而盘上大了 7.6 倍</strong></td></tr>
+            <tr><td><strong>SQLite</strong></td><td>5.3</td><td>写只是 WAL 追加</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>压缩不是那笔账</strong>. <strong>而旋钮最多买 27%</strong>. <strong>SQLite 还是快 2.7 倍</strong>. <strong>要再快，就得把 checkpoint 挪出写路径</strong> —— <strong>而导出正是它</strong>
+      </p>
+      <h2>三 · 为何还是放弃了</h2>
+      <p>
+        <strong>所有者自己的话（2026-12-02）</strong>：
+      </p>
+      <p>
+        &gt; <em>「<strong>写 duckdb 的优势是，可以实时联查，而且热数据对磁盘写入量小。</strong>」</em> &gt; &gt; <em>「<strong>写 sqlite 也可以付出不少代价做实时联查；应该写文件是一个量级。</strong>」</em> &gt; &gt; <em>「<strong>写内存是快，但是不可能 hold 太多，hold 少了放 parquet， parquet 碎片化。</strong>」</em>
+      </p>
+      <p>
+        <strong>今天的 DuckDB 是平衡不错（不一定最好）的方案</strong>，而可能存在更好的场景给别的东西. <strong>写 SQLite 是唯一能竞争的方案</strong>，但工程性（以及它需要的不停导出 Parquet）不小， 多网站托管时也未必是最好的形状. <strong>而那些时间是建立在「短时间大量数据进来」上的</strong> —— 真实的数据流可能不是这样. <strong>所以那个混合模式不是我们发货的东西</strong>
+      </p>
+      <p>
+        <strong>动手之前要答的六个问题</strong>：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>问</th><th>为什么它要紧</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>①</td><td><strong>热的那一份留多久？</strong></td><td>热库越小，DuckDB 扫它越快；但越小 ⇒ 导出的作业越频繁</td></tr>
+            <tr><td>②</td><td><strong>导出的作业怎么跑？</strong>（多久一次 · 封口哪几天 · 与冷层现在那套封口是同一套吗）</td><td>导出就是「把老的那几天变成 Parquet」⇒ 与 <code>crate::cold</code> 的封口是同一件事，只是写出来的形态不同</td></tr>
+            <tr><td>③</td><td><strong>两边怎么联？</strong>（热的那份与 Parquet 那份的时间边界）</td><td>报表的口径要认这条边界：热库里的最新与 Parquet 里的最旧之间<strong>没有缝，也不能有缝</strong></td></tr>
+            <tr><td>④</td><td><strong>DuckDB 的 <code>sqlite_scan</code> 能推下多少？</strong>（过滤能不能进 SQLite · 能不能只读几列）</td><td>它决定联查的成本：全表扫热库，还是只读要的那几列</td></tr>
+            <tr><td>⑤</td><td><strong>写的那一边要不要换引擎？</strong>（SQLite 写很快，但它是单写者）</td><td>一个采集口一个写者 ⇒ 够；要多实例 ⇒ 得换</td></tr>
+            <tr><td>⑥</td><td><strong>和现在这一套的关系</strong></td><td>它把「DuckDB 一张热库 + 冷层的 Parquet」换成「SQLite 热库 + Parquet 历史」⇒ ⇒ <strong>DuckDB 从「存储」退成「查询引擎」</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>而决定它的两个问题</strong>（所有者 2026-12-05）：
+      </p>
+      <ol>
+        <li><strong>checkpoint 的选择很要紧</strong> ⇒ ⇒ ⇒ DuckDB 那一侧的旋钮最多买 27% ⇒ ⇒ ⇒ ⇒</li>
+      </ol>
+      <p>
+        而导出的频率 · 热库的大小 · 封口的代价都得对上. <strong>那是一个有好几个旋钮的设计，而每一个旋钮都是一个决定</strong>
+      </p>
+      <ol>
+        <li><strong>热数据查询与自定义查询，SQLite 的短板太明显</strong> ⇒ ⇒ ⇒ 它的读<strong>慢 15 倍</strong></li>
+      </ol>
+      <p>
+        （summary 1,714 ms 对 DuckDB 的 114 ms）. <strong>而那不是一个旋钮能修的</strong>： <strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong>. <strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）. <strong>那是「我们无法知道数据分析的需求」这句话的价钱</strong>
+      </p>
+      <h2>四 · 那它值在哪</h2>
+      <p>
+        <strong>模式没有发货。想法发了。</strong>
+      </p>
+      <p>
+        , so 那个实验是这句话的来处：<strong>存储的问题可以用 Parquet 化解决</strong>. <strong>热的那一份是临时的 · 历史是 Parquet · 查询跑在列式引擎里</strong>. <strong>那就是冷层</strong>. <strong>混合模式是通往它的那条路</strong>
+      </p>
+      <p>
+        , so 而 SQLite 那条线留在产品里做它真正擅长的事：<strong>我们的管理元数据</strong>. 外加一个事实：<strong>它是我们最快的写者</strong> —— <strong>那是一个值得知道的数，不管我们拿它做什么</strong>
+      </p>
+      <h2>五 · 这些数的边界</h2>
+      <p>
+        写的那些数是<strong>一轮 · 一台机器</strong>（aligned 档）. 内存那两个数是另一轮（三年历史 · 20,000/s）. 导出的代价是第三轮（封口 2,767,665 行 10.4 s）. <strong>每个比法都在它自己那一轮里</strong>
+      </p>
+      <p>
+        工具在私有仓；记录在 #237（那个模式与那六问）· #239（所有者的定性）· #241（写的旋钮）· #238（为何放弃那条虚表的路）· D-075
+      </p>
+</article>
+
+    <p class="footnote">
+      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
+      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
+      Apache-2.0 licence. Third-party names are referenced nominatively.
+    </p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 licensed. Self-hosted, cookieless, no telemetry.</p>
+    <ul>
+      <li><a href="../../../">首页</a></li>
+      <li><a href="../../../docs/">文档</a></li>
+      <li><a href="../../zh/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

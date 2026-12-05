@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排序键值多少 —— 同一批行，DuckDB 对 ClickHouse</title>
+<meta name="description" content="**我们在盘上输给了 ClickHouse，而原因不是引擎** —— 是**行写下去的顺序** ✓ ⇒ ⇒ 这一篇是那一周的故事，带数 ⇒ ⇒ ⇒ 顺带一个我们没料到的：**同一个键，在 Parquet 里值 8.5%，在 DuckDB 自己的存储里只值 1.6%** ✓">
+<link rel="canonical" href="https://sumimi.dev/blog/the-sort-key/zh/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="排序键值多少 —— 同一批行，DuckDB 对 ClickHouse">
+<meta property="og:description" content="**我们在盘上输给了 ClickHouse，而原因不是引擎** —— 是**行写下去的顺序** ✓ ⇒ ⇒ 这一篇是那一周的故事，带数 ⇒ ⇒ ⇒ 顺带一个我们没料到的：**同一个键，在 Parquet 里值 8.5%，在 DuckDB 自己的存储里只值 1.6%** ✓">
+<meta property="og:url" content="https://sumimi.dev/blog/the-sort-key/zh/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="article:published_time" content="2026-12-04">
+<meta property="article:author" content="Sumimi 数咪咪">
+<meta property="article:publisher" content="Sumimi 数咪咪">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="排序键值多少 —— 同一批行，DuckDB 对 ClickHouse">
+<meta name="twitter:description" content="**我们在盘上输给了 ClickHouse，而原因不是引擎** —— 是**行写下去的顺序** ✓ ⇒ ⇒ 这一篇是那一周的故事，带数 ⇒ ⇒ ⇒ 顺带一个我们没料到的：**同一个键，在 Parquet 里值 8.5%，在 DuckDB 自己的存储里只值 1.6%** ✓">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "排序键值多少 —— 同一批行，DuckDB 对 ClickHouse", "description": "**我们在盘上输给了 ClickHouse，而原因不是引擎** —— 是**行写下去的顺序** ✓ ⇒ ⇒ 这一篇是那一周的故事，带数 ⇒ ⇒ ⇒ 顺带一个我们没料到的：**同一个键，在 Parquet 里值 8.5%，在 DuckDB 自己的存储里只值 1.6%** ✓", "url": "https://sumimi.dev/blog/the-sort-key/zh/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-sort-key/zh/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "排序键值多少 —— 同一批行，DuckDB 对 ClickHouse", "item": "https://sumimi.dev/blog/the-sort-key/zh/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-sort-key/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/blog/the-sort-key/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-sort-key/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../../../">首页</a></li>
+        <li><a href="../../../docs/">文档</a></li>
+        <li><a href="../../zh/" aria-current="page">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+
+    <div class="post-head">
+      <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>约 12 分钟</span>
+        <a class="lang-switch" href="../">English</a></p>
+      <h1 class="page-title">排序键值多少 —— 同一批行，DuckDB 对 ClickHouse</h1>
+      <p class="page-lede">
+        <strong>我们在盘上输给了 ClickHouse，而原因不是引擎</strong> —— 是<strong>行写下去的顺序</strong>, so 这一篇是那一周的故事，带数. 顺带一个我们没料到的：**同一个键，在 Parquet
+里值 8.5%，在 DuckDB 自己的存储里只值 1.6%**
+      </p>
+    </div>
+
+    <article class="post-body">
+      <h2>一 · 场面</h2>
+      <p>
+        我们做 <a href="https://github.com/sumimi-dev/sumimi">Sumimi</a>（开源的分析产品）, so 它的存储分两层：
+      </p>
+      <ul>
+        <li><strong>热层</strong> —— DuckDB 自己的文件（一个站一个），放最近几天 ✓</li>
+        <li><strong>冷层</strong> —— 老一点的那些天，<strong>封成 Parquet 分片</strong>，读的时候仍然是 DuckDB 读 ✓</li>
+      </ul>
+      <p>
+        同一个产品也有 ClickHouse 后端. 于是<strong>同一批行</strong>可以进<strong>两个引擎</strong>、在<strong>同一台机器</strong>上 比 —— <strong>只有这样的比法算数</strong>
+      </p>
+      <p>
+        下面所有的数都是同一批数据：<strong>三个站 · 45 天 · 一百万次访问 · 2,767,665 行 · 56 列</strong>， 由产品自己的写路径写出来
+      </p>
+      <h2>二 · 输掉的那一行</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>盘上</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>我们的 DuckDB + Parquet 冷层</strong></td><td><strong>55.7 M</strong></td></tr>
+            <tr><td><strong>我们的 ClickHouse</strong></td><td><strong>50.9 M</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        DuckDB 通常是「盘上多大」这一栏的赢家. 这一格不是我们预期的，也不是我们要的
+      </p>
+      <h2>三 · 对上 —— 带时间的</h2>
+      <p>
+        同一批行 · 同一台机器 · 一轮（100 万访问 · 2,767,665 行）：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>盘上</th><th>每浏览</th><th>批量写</th><th>100 次小批写</th><th>summary</th><th>top pages</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>我们的 ClickHouse</strong></td><td>65.7 M</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td><strong>20 ms</strong></td><td>19 ms</td></tr>
+            <tr><td><strong>plausible CE（ClickHouse）</strong></td><td>92.3 M</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td><strong>17 ms</strong></td><td>17 ms</td></tr>
+            <tr><td><strong>我们的 DuckDB（热库自己扛）</strong></td><td>121.4 M</td><td>50 B</td><td><strong>20.6 s</strong></td><td>98.2 s</td><td>87 ms</td><td><strong>10 ms</strong></td></tr>
+            <tr><td><strong>我们的 DuckDB + 冷层</strong></td><td><strong>50.8 M</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        两件事读得出来
+      </p>
+      <p>
+        <strong>ClickHouse 读快写慢，DuckDB 反过来</strong>. 决定产品手感的是<strong>小批写</strong>那一栏： 1,025 秒 对 88 秒. <strong>小批写 DuckDB 88 毫秒，ClickHouse 1,025 毫秒</strong>， 而 summary 是 114 毫秒 对 20 毫秒
+      </p>
+      <p>
+        <strong>热库与冷层不是同一个东西</strong>. 热库是 DuckDB 自己的文件（写得最快 · top pages 答得最快 · <strong>也是盘上最大的那个</strong>）. 冷层是 Parquet. <strong>把它开着，实例从 121.4 M 变成 50.8 M（−58%）</strong>，而 top pages 从 10 毫秒变成 25 毫秒
+      </p>
+      <p>
+        <strong>那是我们做的取舍：存储少一半，换查询慢两倍半</strong>. 存储这一侧是我们赢的. <strong>查询那一侧是 v0.9 的活</strong>，而那里的办法是<strong>索引</strong>：
+      </p>
+      <p>
+        &gt; <em>「查询时间的优化 我们将在 v0.9 重点 用 索引提升」</em> —— 所有者 2026-12-05
+      </p>
+      <p>
+        . <strong>所以这个故事结尾是一扇开着的门，不是一个结论</strong>
+      </p>
+      <h2>四 · 差在哪儿</h2>
+      <p>
+        <strong>排序键</strong>
+      </p>
+      <p>
+        我们的 Parquet 分片是 <code>ORDER BY created_at</code>（到达序）, so clickHouse 那张表按 <code>(website_id, 日, session_start, visit_id)</code> 排. <strong>那是让一次访问的行挨在一起的键</strong>
+      </p>
+      <p>
+        <strong>所以我们是在拿一张有好键的表对一张没有键的表</strong>. <strong>引擎从头到尾都不是那个变量</strong>
+      </p>
+      <h2>五 · 改法</h2>
+      <p>
+        键改成 <code>(日, visit_id, event_id)</code>：
+      </p>
+      <ul>
+        <li><strong>日</strong>放在第一位 —— 它是妥协，但它是固定的 86,400 秒 ⇒ ⇒ 分区与过滤都对它友好 ✓</li>
+        <li><strong><code>visit_id</code></strong> —— 把一次访问的行聚在一起 ✓</li>
+        <li><strong><code>event_id</code></strong> —— 访问之内再排序 ✓</li>
+      </ul>
+      <p>
+        其余<strong>一个字节都没动</strong>（同样的行 · 同样的形状）：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>改之前</th><th>改之后</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Parquet 分片</strong></td><td>19.1 B/行</td><td><strong>17.5 B/行（−8.5%）</strong></td></tr>
+            <tr><td><strong>访问成串</strong></td><td>24.0%</td><td><strong>99.9%</strong></td></tr>
+            <tr><td><strong>我们的 DuckDB + 冷层</strong></td><td>55.7 M</td><td><strong>50.6 M</strong></td></tr>
+            <tr><td><strong>我们的 ClickHouse</strong></td><td>50.9 M</td><td>50.9 M</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>50.6 M 对 50.9 M</strong>. <strong>那一行翻过来了</strong>
+      </p>
+      <p>
+        （记分牌那一栏重跑是 50.8 M, so 同一轮对照里，我们 ClickHouse 用产品<strong>现在</strong>的形状是 <strong>80.0 M</strong>，我们的 DuckDB + 冷层是 <strong>50.6 M</strong>. <strong>小 1.58 倍</strong>, so plausible CE 的 ClickHouse 是 92.3 M）
+      </p>
+      <h3>我们先注意到的那件事</h3>
+      <p>
+        改键之前，<strong>我们的 ClickHouse 存得比我们的 DuckDB 还小</strong> —— 65.7 M 对 121.4 M. 同一个产品 · 同一批行 · 两个引擎，<strong>赢的是列存那个</strong>
+      </p>
+      <p>
+        <strong>那件事的窍门是键的形状</strong>. ClickHouse 的键本来就是好形状，我们的按到达序. <strong>那个窍门值大约十分之一</strong>：<strong>在 Parquet 分片上是 8.5%</strong>（19.1 → 17.5 B/行）， <strong>在 ClickHouse 那一侧是 13%</strong>（147.6 M → 128.2 M · 键实验）
+      </p>
+      <p>
+        <strong>把那个窍门给 DuckDB，DuckDB 就追平了 ClickHouse</strong> —— 50.8 M 对 65.7 M， 对 plausible 的 92.3 M. <strong>不是靠换一个引擎，是靠给它同一个键</strong>
+      </p>
+      <h2>六 · 对照那一组 —— 这才是要点</h2>
+      <p>
+        <strong>用我们自己的 Parquet 写器，写 ClickHouse 自己的键</strong>，同一批行：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>B/行</th><th>键</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>19.1</td><td><code>created_at</code>（我们原来的）</td></tr>
+            <tr><td><strong>17.5</strong></td><td><strong><code>(日, visit_id, event_id)</code></strong></td></tr>
+            <tr><td><strong>17.5</strong></td><td><strong>ClickHouse 的键，我们的写器</strong></td></tr>
+            <tr><td>18.4</td><td>ClickHouse 的 part</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>两个不同的键，同一个 17.5</strong>. 差<strong>从来不是格式，也从来不是引擎</strong> —— <strong>是键</strong>. 而<strong>键是数据库里最便宜的一样东西</strong>
+      </p>
+      <h2>七 · 差在哪一列</h2>
+      <p>
+        同一轮，逐列（B/行）：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>列</th><th>我们的 Parquet 分片</th><th>ClickHouse 的 part</th><th>我们 − CH</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>session_id</code></td><td>2.87</td><td>5.28</td><td><strong>−2.41</strong></td></tr>
+            <tr><td><code>page_title</code></td><td>0.30</td><td>1.93</td><td>−1.64</td></tr>
+            <tr><td><code>url_path</code></td><td>0.30</td><td>1.52</td><td>−1.23</td></tr>
+            <tr><td><code>lcp</code> · <code>inp</code> · <code>cls</code> · <code>fcp</code> · <code>ttfb</code></td><td>各 0.00</td><td>各 1.00</td><td>各 −1.00</td></tr>
+            <tr><td><code>created_at</code></td><td>3.57</td><td>2.28</td><td><strong>+1.29</strong></td></tr>
+            <tr><td><code>event_id</code></td><td>2.39</td><td>1.62</td><td><strong>+0.76</strong></td></tr>
+            <tr><td><strong>所有列</strong></td><td><strong>17.40</strong></td><td><strong>28.31</strong></td><td><strong>−10.91</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        , so 两件事读得出来. <strong>ClickHouse 的空值映射要一字节一行</strong>（那五项 vitals 在我们的 流量里是空的，它照样收；DuckDB 的有效位几乎不要钱）. 而<strong>我们最贵的两列是时间列与 事件 id</strong> —— <strong>那两列我们知道怎么变便宜，还没做</strong>
+      </p>
+      <h2>八 · 没料到的那一半</h2>
+      <p>
+        <strong>同一个排序，落在 DuckDB <em>自己</em>的存储上，只值 1.6%，不是 8.5%</strong>
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>B/行</th><th>访问成串</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>DuckDB 自己的文件 · 一次写完 · 到达序</td><td>30.5</td><td>24.0%</td></tr>
+            <tr><td>DuckDB 自己的文件 · 一次写完 · <strong>新键</strong></td><td><strong>30.0</strong></td><td><strong>99.9%</strong></td></tr>
+            <tr><td>DuckDB 自己的文件 · 产品的写路径</td><td>43.4</td><td>24.0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        排序<strong>完全照做了</strong>（访问成串 24.0% 变 99.9%）. 文件只小了 <strong>1.6%</strong>
+      </p>
+      <p>
+        <strong>为什么</strong> —— DuckDB 是<strong>逐列、按行组</strong>压的，压法是字典 · 位打包 · 游程那一套. <strong>字典与位打包不看邻接</strong>（同样的值挨着还是散着，压出来一样大）. <strong>只有游程那一类吃邻接</strong>. 而那是少数几列
+      </p>
+      <p>
+        <strong>「把表排一下」基本上是一条 Parquet 的教训</strong>. 在 DuckDB 自己的存储里， 它值的是 Parquet 里那个数的零头
+      </p>
+      <h2>九 · 另一个没料到的：文件比里面的行大</h2>
+      <p>
+        我们那条写路径做出来的文件，<code>pragma_database_size()</code>：
+      </p>
+      <pre><code>total_blocks  used_blocks  free_blocks  block_size
+453           339          114          262144</code></pre>
+      <p>
+        <strong>四分之一的块是空的</strong>. 同一批行，一次写进一个新文件只要 322 块、空的 0 个 （43.4 B/行 对 30.5）
+      </p>
+      <p>
+        DuckDB 把块放出来了，<strong>却不还给文件系统</strong>（<code>VACUUM</code> 也不会让文件变小）. <strong>只有重写能把那部分要回来</strong>. 在我们的热库上，那值 <strong>30%</strong>
+      </p>
+      <p>
+        <strong>批的大小不是那把钥匙</strong> —— 同一批行，不同的批：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>一批</th><th>B/行</th><th>空的块</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>5,000</td><td>43.2</td><td>25%</td></tr>
+            <tr><td>20,000</td><td>43.0</td><td>27%</td></tr>
+            <tr><td>100,000</td><td>41.0</td><td>26%</td></tr>
+            <tr><td><strong>一次写完</strong></td><td><strong>30.3</strong></td><td><strong>0%</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>批放大二十倍，死块一点没动</strong>. <strong>只有重写能清掉它</strong>
+      </p>
+      <h2>十 · 我们带走的四句话</h2>
+      <ol>
+        <li><strong>历史在 Parquet 里</strong>（DuckDB 最常见的用法：S3 上的 Parquet · Iceberg 表 · 冷层）⇒ ⇒</li>
+      </ol>
+      <p>
+        <strong>排序键值大约 8%</strong>. 把一个东西的行放在一起，<strong>并且量一量</strong>
+      </p>
+      <ol>
+        <li><strong>历史在 DuckDB 自己的文件里</strong> ⇒ ⇒ 排序只值 1.6% ⇒ ⇒ ⇒ <strong>搬成 Parquet 值得多得多</strong></li>
+      </ol>
+      <p>
+        （我们的数：30.5 对 17.5 B/行）
+      </p>
+      <ol>
+        <li><strong>量文件，不要量行数</strong> ⇒ ⇒ ⇒ <code>pragma_database_size()</code> 把死块摆出来，行数不会 ⇒ ⇒ ⇒</li>
+      </ol>
+      <p>
+        我们的热库文件比它的内容大 30%，数行数是数不出来的
+      </p>
+      <ol>
+        <li><strong>压实值得做</strong> ⇒ ⇒ 重写一遍把热库的 30% 要回来了 ⇒ ⇒ ⇒ 别的我们试过的都没有 ✓</li>
+      </ol>
+      <h2>十一 · 这些数的边界</h2>
+      <ul>
+        <li><strong>是我们的数，我们的负载</strong>：2,767,665 行 · 56 列 · 三个站 · DuckDB 2.0.1（macOS / arm64）✓</li>
+        <li>Parquet 那一侧用 ZSTD；DuckDB 那一侧用引擎自己的逐列选择 ✓</li>
+        <li><strong>哪一步把块放出来的，我们没有查清</strong>（Appender 的行组处理，还是 WAL 的 checkpoint）⇒ ⇒ ⇒ 只知道<strong>重写能要回来、批放大要不回来</strong> ✓</li>
+        <li>工具在私有仓；数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05"><code>benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05</code></a> ✓</li>
+      </ul>
+      <p>
+        相关的讨论：mneme#285（要义与实验）· #286（热库那一份）· D-079（排序键的要义）
+      </p>
+</article>
+
+    <p class="footnote">
+      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
+      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
+      Apache-2.0 licence. Third-party names are referenced nominatively.
+    </p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 licensed. Self-hosted, cookieless, no telemetry.</p>
+    <ul>
+      <li><a href="../../../">首页</a></li>
+      <li><a href="../../../docs/">文档</a></li>
+      <li><a href="../../zh/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>
