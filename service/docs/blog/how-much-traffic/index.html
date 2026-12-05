@@ -62,14 +62,14 @@
       <h1 class="page-title">How much traffic can a 1 vCPU box take?</h1>
       <p class="page-lede">
         For a long time the answer was a rule with two numbers in it: 68 MB, plus 7.8 MB per
-        1 000 requests a second. Then seven fixes turned the curve flat, and the answer
+        1 000 requests a second. Then five fixes turned the curve flat, and the answer
         changed shape — the memory stopped being the limit, and the CPU took over.
       </p>
     </div>
 
     <article class="post-body">
 
-      <h2>The question</h2>
+      <h2>The question this post answers: how many requests a second</h2>
       <p>
         Sumimi promises to stay inside <strong>256 MB on a 512 MB box</strong> and
         <strong>512 MB on a 1 GB box</strong>. A promise like that is only useful if you can
@@ -82,7 +82,7 @@
         asked for memory, and how much of what it asked for it kept.
       </p>
 
-      <h2>The instrument</h2>
+      <h2>How the numbers were measured, so you can trust them</h2>
       <p>
         The load generator and the probe live in a separate repository,
         <a href="https://github.com/sumimi-dev/sumimi-gotest">sumimi-gotest</a>, written in
@@ -110,7 +110,7 @@
         </li>
       </ul>
 
-      <h2>The rule, and then the curve</h2>
+      <h2>The rule we started with: 68 MB plus 7.8 MB per 1 000 requests a second</h2>
       <p>
         The first machine gave a clean line: <strong>the peak ≈ 68 MB + 7.8 MB per 1 000
         requests a second</strong>. The engine was only 2–12 MB of it. The rest was the
@@ -124,7 +124,7 @@
         higher rate</strong>.
       </p>
       <p>
-        Then we went looking for where the memory actually went, and found seven things. The
+        Then we went looking for where the memory actually went, and found five things. The
         biggest was not where anyone would have guessed:
       </p>
       <ul>
@@ -156,14 +156,20 @@
           <strong>The allocator kept the pages it took</strong> instead of giving them back.
         </li>
       </ul>
+
+      <h2>How the curve got flattened: the table a deployment is sized from</h2>
       <p>
-        The result is the table a deployment is sized from — measured on a 2 vCPU Linux box,
-        the exact high-water mark, a fresh server per row:
+        After those five fixes the peak stopped climbing with the traffic rate. The table
+        below is the one you size a deployment from. It was measured on a <strong>2 vCPU
+        Linux machine</strong>, with the peak taken from <code>/proc/self/status</code>
+        (<code>VmHWM</code>), and <strong>every row is a brand-new server</strong> — so each
+        row is that point's own peak, not a running average. Read the second column for the
+        cost and the last column for what it fits.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>the rate offered</th><th>the peak RSS</th><th>the engine holds</th><th>what it fits</th></tr>
+            <tr><th>The rate offered</th><th>The peak RSS</th><th>The engine holds</th><th>What it fits</th></tr>
           </thead>
           <tbody>
             <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>the minimum tier, with 146 MB to spare</td></tr>
@@ -173,6 +179,10 @@
           </tbody>
         </table>
       </div>
+      <p>
+        In plain words: the minimum tier's 256 MB promise is met at every rate on this table,
+        and at the tier's default rate of 20 000/s there are still 74 MB to spare.
+      </p>
       <div class="callout tip">
         <p class="callout-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
@@ -192,7 +202,7 @@
         </p>
       </div>
 
-      <h2>One line of the environment file</h2>
+      <h2>What one line of the environment file buys</h2>
       <p>
         glibc keeps the pages of a freed <em>large</em> block instead of returning them to
         the operating system: it expects to be asked for the same size again, which is
@@ -208,7 +218,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>the allocator</th><th>the peak</th><th>the change</th></tr>
+            <tr><th>The allocator</th><th>The peak</th><th>The change</th></tr>
           </thead>
           <tbody>
             <tr><td>the default</td><td>274 MB</td><td>—</td></tr>
@@ -224,25 +234,27 @@
         — 19 724 → 18 665 requests a second. It is a knob, not a free win. The Docker image
         sets it; a bare-metal deployment should set it in the environment file.
       </p>
+      <h3>Why the table above only believes Linux</h3>
       <p>
-        On macOS it does nothing at all — that is Apple's allocator, not glibc's — and the
-        server is fine there, it just does not need the help. Which is also why
+        On macOS the setting does nothing at all — that is Apple's allocator, not glibc's —
+        and the server is fine there, it just does not need the help. Which is also why
         <strong>the table only believes Linux</strong>: the macOS peak is the kernel's
         <code>ru_maxrss</code>, which counts the shared pages, and the same binary at
         5 000 requests a second measured 104 MB in one round and 133 MB in the next. Linux
         repeats to ±2 MB.
       </p>
 
-      <h2>Does it depend on the machine?</h2>
+      <h2>Whether it depends on the machine: same memory, different ceiling</h2>
       <p>
         The same sweep, the same release, the same tool, back to back — on a 2 vCPU AMD EPYC
         box and on a 10-core Apple M5. Neither column has the allocator's line, so the two
-        are the same variant and can be compared with each other:
+        are the same variant and can be compared with each other. Read the two columns
+        against each other; the last row is what each machine could actually serve.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>the rate offered</th><th>the 2 vCPU EPYC</th><th>the 10-core M5</th></tr>
+            <tr><th>The rate offered</th><th>The 2 vCPU EPYC</th><th>The 10-core M5</th></tr>
           </thead>
           <tbody>
             <tr><td>5 000 /s</td><td>138 MB</td><td>139 MB</td></tr>
@@ -265,7 +277,7 @@
         finished less — not because it was more frugal.
       </p>
 
-      <h2>The network is not free</h2>
+      <h2>What the network costs: about a fifth of the memory</h2>
       <p>
         Every number above was loopback traffic. The controlled measurement — the same
         container, the same server, the same rate, the server restarted every time, the
@@ -275,7 +287,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>the traffic</th><th>the three peaks</th><th>the worst</th></tr>
+            <tr><th>The traffic</th><th>The three peaks</th><th>The worst</th></tr>
           </thead>
           <tbody>
             <tr><td>loopback (the generator inside)</td><td>215 / 207 / 206 MB</td><td><strong>215 MB</strong></td></tr>
@@ -296,27 +308,32 @@
         carry no margin, and the network takes about a fifth of it.
       </p>
 
-      <h2>The gate: refusing is a feature</h2>
+      <h2>Why refusing traffic is a feature</h2>
       <p>
         The server admits a fixed rate and turns the rest away with a <code>503</code> and a
         <code>Retry-After</code>. Measured in a container, with the released binary and the
-        minimum tier's 128 MB engine — this one is from <strong>v0.4.0</strong>, before the
-        seven fixes, so its peaks are the old ones; the point of the table is the refusals:
+        minimum tier's 128 MB engine. The columns are: the rate offered, the peak, how many
+        requests were refused, and the queue depth at the end. Read the third column — that
+        is the point of the table.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>the rate offered</th><th>the peak</th><th>refused</th><th>the queue</th></tr>
+            <tr><th>The rate offered</th><th>The peak</th><th>Refused</th><th>The queue</th></tr>
           </thead>
           <tbody>
-            <tr><td>5 000 /s</td><td>117 MB</td><td>0</td><td>0</td></tr>
-            <tr><td>10 000 /s</td><td>157 MB</td><td>0</td><td>0</td></tr>
-            <tr><td>15 000 /s</td><td>163 MB</td><td>0</td><td>0</td></tr>
-            <tr><td><strong>20 000 /s</strong> (the tier's default)</td><td><strong>208 MB</strong></td><td>0</td><td>0</td></tr>
+            <tr><td>5 000 /s</td><td>117 MB</td><td>— (none)</td><td>0</td></tr>
+            <tr><td>10 000 /s</td><td>157 MB</td><td>— (none)</td><td>0</td></tr>
+            <tr><td>15 000 /s</td><td>163 MB</td><td>— (none)</td><td>0</td></tr>
+            <tr><td><strong>20 000 /s</strong> (the tier's default)</td><td><strong>208 MB</strong></td><td>— (none)</td><td>0</td></tr>
             <tr><td>30 000 /s</td><td>220 MB</td><td><strong>180 313</strong></td><td>0</td></tr>
           </tbody>
         </table>
       </div>
+      <p>
+        <strong>Every row in this table is from v0.4.0</strong>, before the five fixes, so its
+        peaks are the old ones; the point of the table is the refusals.
+      </p>
       <p>
         Offering 30 000/s to a server limited to 20 000/s produces 180 313 refusals — and the
         memory does not grow. The box is protected. The same thing happens past a machine's
@@ -324,7 +341,7 @@
         growing rather than climbing.
       </p>
 
-      <h2>Two traps</h2>
+      <h2>The two traps that made the numbers wrong first</h2>
       <p>
         Both of these produced numbers that were wrong, and both had to be found before the
         rule could be believed.
@@ -351,7 +368,7 @@
         <code>/api/heartbeat</code>, and that is the number to believe.
       </p>
 
-      <h2>So: how much traffic?</h2>
+      <h2>What you can take away from this</h2>
       <p>
         Here is the whole thing, with the caveats attached:
       </p>
@@ -377,6 +394,16 @@
           retention window and <code>sumimi prune</code> do the rest, and keep a backup.
         </li>
       </ul>
+      <p>
+        One sentence to keep: <strong>the memory stopped being the limit, and the CPU took
+        over</strong> — five fixes turned a rising curve into a flat one.
+      </p>
+      <p>
+        One thing to reproduce: measure the peak from <code>/proc/self/status</code>
+        (<code>VmHWM</code>) on the server itself, on a fresh server per point, and run each
+        point twice. Any other peak number — a parent's <code>ru_maxrss</code>, a shared
+        container's <code>/proc/meminfo</code> — will give you a wrong answer.
+      </p>
       <p>
         The full method, the four limits and the tables are in the
         <a href="../../memory/">memory and capacity</a> reference; the design behind

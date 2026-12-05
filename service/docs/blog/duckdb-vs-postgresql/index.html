@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own</title>
+<title>DuckDB against PostgreSQL — the same rows in 50.8 MB against 1,110.6 MB</title>
 <meta name="description" content="The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times. And 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.">
 <link rel="canonical" href="https://sumimi.dev/blog/duckdb-vs-postgresql/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own">
+<meta property="og:title" content="DuckDB against PostgreSQL — the same rows in 50.8 MB against 1,110.6 MB">
 <meta property="og:description" content="The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times. And 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.">
 <meta property="og:url" content="https://sumimi.dev/blog/duckdb-vs-postgresql/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,12 +20,12 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own">
+<meta name="twitter:title" content="DuckDB against PostgreSQL — the same rows in 50.8 MB against 1,110.6 MB">
 <meta name="twitter:description" content="The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times. And 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own", "description": "The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times. And 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.", "url": "https://sumimi.dev/blog/duckdb-vs-postgresql/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-vs-postgresql/"}, "datePublished": "2026-11-26", "dateModified": "2026-11-26", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own", "item": "https://sumimi.dev/blog/duckdb-vs-postgresql/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB against PostgreSQL — the same rows in 50.8 MB against 1,110.6 MB", "description": "The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times. And 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.", "url": "https://sumimi.dev/blog/duckdb-vs-postgresql/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-vs-postgresql/"}, "datePublished": "2026-11-26", "dateModified": "2026-11-26", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB against PostgreSQL — the same rows in 50.8 MB against 1,110.6 MB", "item": "https://sumimi.dev/blog/duckdb-vs-postgresql/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-vs-postgresql/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-vs-postgresql/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -58,20 +58,20 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span> <a class="lang-switch" href="zh/">中文</a></p>
-      <h1 class="page-title">DuckDB against PostgreSQL — 67 times smaller than umami, 22 times smaller than our own</h1>
+      <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
+      <h1 class="page-title">DuckDB against PostgreSQL — the same rows in 50.8 MB against 1,110.6 MB</h1>
       <p class="page-lede">
-        <strong>Our v0.8.0 stores the same traffic in 50.8 MB. Umami — the product whose
-feature list we follow — needs 3,406 MB for it: 67 times more.</strong> And against
-<strong>our own PostgreSQL backend</strong> the gap is <strong>22 times</strong>.
+        <strong>The same batch of rows, umami puts into 3,406 MB and we put into 50.8 MB.</strong>
+That is a factor of 67. Against <strong>our own PostgreSQL backend</strong> the gap is
+<strong>22 times</strong>, and that half is the one this article is about.
       </p>
     </div>
 
     <article class="post-body">
       <p>
-        This is the story of what the storage engine buys, measured on the same rows, on the same machine, in one round.
+        Here is what the storage engine buys, measured on the same rows, on the same machine, in one round — and why the half of the gap that belongs to us is the half worth chasing.
       </p>
-      <h2>The setup</h2>
+      <h2>The one round everything was measured in</h2>
       <p>
         One dataset: <strong>three sites, 45 days, 1,000,000 visits, 2,767,665 event rows, 56 columns</strong>. Four engines, the same rows, the same machine, one round:
       </p>
@@ -92,9 +92,12 @@ feature list we follow — needs 3,406 MB for it: 67 times more.</strong> And ag
         </table>
       </div>
       <p>
+        "Per view" divides the bytes on the disk by the million visits; the write columns are how long the same rows took to load, in one bulk load and in a hundred small batches; the last two columns are how long a summary and a top-pages report took to answer.
+      </p>
+      <p>
         All four engines answer the same questions with the same numbers: <strong>846,147 page views, 284,908 visitors, 347,013 visits.</strong> That is the part that makes the sizes comparable — same rows, same answers, so only the storage differs.
       </p>
-      <h2>The two numbers that matter</h2>
+      <h2>The two numbers, and which one is ours</h2>
       <p>
         <strong>Against umami: 67 times smaller.</strong> 3,406.0 MB against 50.8 MB.
       </p>
@@ -102,7 +105,7 @@ feature list we follow — needs 3,406 MB for it: 67 times more.</strong> And ag
         <strong>Against our own PostgreSQL backend: 22 times smaller.</strong> 1,110.6 MB against 50.8 MB — and our PostgreSQL backend is <em>our</em> code, on <em>our</em> schema, with the same reports.
       </p>
       <p>
-        <strong>The 22× is the more interesting one.</strong> umami is somebody else's product; we are not going to out-engineer them. But our own PostgreSQL backend — the same rows, the same schema, the same report code — is <strong>22× bigger</strong> than our DuckDB.  That gap is not about the market. <strong>It is about the engine, and it is ours to close.</strong>
+        <strong>The 22× is the more interesting one.</strong> umami is somebody else's product; we are not going to out-engineer them. But our own PostgreSQL backend — the same rows, the same schema, the same report code — is <strong>22× bigger</strong> than our DuckDB. That gap is not about the market. <strong>It is about the engine, and it is ours to close.</strong>
       </p>
       <h2>Why PostgreSQL is 455 bytes a row</h2>
       <p>
@@ -112,7 +115,7 @@ feature list we follow — needs 3,406 MB for it: 67 times more.</strong> And ag
         Three things follow, and all three show up in the numbers:
       </p>
       <ol>
-        <li><strong>Every row carries its own overhead.</strong> A tuple has a header, a null bitmap and an alignment; there is no per-column dictionary and no per-column compression. The same value repeated in a column is stored again and again.</li>
+        <li><strong>Every row carries its own overhead.</strong> A tuple has a header, a null bitmap and an alignment. There is no per-column dictionary and no per-column compression. The same value repeated in a column is stored again and again — which is why our id columns are the expensive part: a UUID is 16 bytes and does not compress.</li>
         <li><strong>The wide columns are stored as they are.</strong> Our event row has a page title, a referrer path, a user agent, three map columns for the properties. In a row store those are inline, and the page fills with them.</li>
         <li><strong>Nothing groups the rows.</strong> There is no column segment that can hold "the same string, forty thousand times" — there is a heap page that holds "one row, in order".</li>
       </ol>
@@ -120,6 +123,9 @@ feature list we follow — needs 3,406 MB for it: 67 times more.</strong> And ag
         The number that shows it best is the same one the release notes quote for our own id columns: <strong>a UUID is 16 bytes and does not compress; a counter is 1 byte and does.</strong> In DuckDB the counter was 0.39 bytes a row. In PostgreSQL the id is 16 bytes of UUID in a heap tuple — a thousand times the bytes for the same information.
       </p>
       <h2>What each side is good at</h2>
+      <p>
+        The same four engines, with the disk column left out so the write and read columns can be read side by side:
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -134,10 +140,13 @@ feature list we follow — needs 3,406 MB for it: 67 times more.</strong> And ag
         </table>
       </div>
       <p>
-        <strong>PostgreSQL writes faster than DuckDB</strong> (11.0 s against 20.6 s for the bulk load — the 35.1 s is that plus sealing the cold tier). because it is a server with a write-ahead log and DuckDB is an embedded engine that rewrites its file. <strong>and it reads 16× slower</strong> (1,860 ms against 114 ms for the summary). because those numbers are scans over a row store.
+        <strong>PostgreSQL writes faster than DuckDB.</strong> The bulk load is 11.0 s against 20.6 s; the 35.1 s in the table above is that plus sealing the cold tier. The reason is that PostgreSQL is a server with a write-ahead log, and DuckDB is an embedded engine that rewrites its file.
       </p>
       <p>
-        <strong>That is the trade in one line: a row store writes your rows and reads them one at a time; a column store reads them in columns and writes them in batches.</strong>  For an analytics product — where the write is small and rare, and the read is wide and often — <strong>the second one wins</strong>
+        <strong>And it reads 16× slower.</strong> The summary takes 1,860 ms against 114 ms, because those numbers are scans over a row store.
+      </p>
+      <p>
+        <strong>That is the trade in one line: a row store writes your rows and reads them one at a time; a column store reads them in columns and writes them in batches.</strong> For an analytics product — where the write is small and rare, and the read is wide and often — <strong>the second one wins.</strong>
       </p>
       <h2>Where umami's extra 3× goes</h2>
       <p>
@@ -149,9 +158,9 @@ feature list we follow — needs 3,406 MB for it: 67 times more.</strong> And ag
         <li>ours keeps <strong>one row per event</strong> and derives the sessions from it.</li>
       </ul>
       <p>
-        The properties are the big one: in v0.6 our own property table measured <strong>13.9 MB against 375 KB</strong> for the same properties in three map columns (−97.3%).  <strong>Umami's shape is the expensive one, and we already know the way out of it</strong>
+        <strong>The properties are the big one.</strong> In v0.6 our own property table measured <strong>13.9 MB against 375 KB</strong> for the same properties in three map columns (−97.3%). <strong>Umami's shape is the expensive one, and we already know the way out of it.</strong>
       </p>
-      <h2>What we take away</h2>
+      <h2>Four things to take away</h2>
       <ol>
         <li><strong>The engine is worth more than the tuning.</strong> The same product, the same rows, the same reports: 22× on the disk between our own PostgreSQL backend and our own DuckDB one.</li>
         <li><strong>A row store used as a column store pays for it twice</strong> — once in the per-row overhead, once in the scans.</li>
@@ -160,7 +169,7 @@ feature list we follow — needs 3,406 MB for it: 67 times more.</strong> And ag
       </ol>
       <h2>Caveats</h2>
       <p>
-        Our numbers, one round, one machine (macOS/arm64): 1,000,000 visits, 2,767,665 rows, 56 columns. The DuckDB figure includes the Parquet cold tier; without it the hot tier alone is 121.4 MB (50 B per view) — still 9× smaller than our PostgreSQL backend. The measuring tools are private; every number here was measured on the machine above.
+        Our numbers, one round, one machine (macOS/arm64): 1,000,000 visits, 2,767,665 rows, 56 columns. The DuckDB figure includes the Parquet cold tier; without it the hot tier alone is 121.4 MB (50 B per view) — still 9× smaller than our PostgreSQL backend. The method is written out in this article; the tools are private.
       </p>
 </article>
 

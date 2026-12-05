@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DuckDB 的压缩旋钮 —— 51 列，一次都没赢</title>
+<title>DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们</title>
 <meta name="description" content="DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表全部 56 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/duckdb-compression/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="DuckDB 的压缩旋钮 —— 51 列，一次都没赢">
+<meta property="og:title" content="DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们">
 <meta property="og:description" content="DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表全部 56 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/duckdb-compression/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DuckDB 的压缩旋钮 —— 51 列，一次都没赢">
+<meta name="twitter:title" content="DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们">
 <meta name="twitter:description" content="DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表全部 56 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB 的压缩旋钮 —— 51 列，一次都没赢", "description": "DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表全部 56 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。", "url": "https://sumimi.dev/zh/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB 的压缩旋钮 —— 51 列，一次都没赢", "item": "https://sumimi.dev/zh/blog/duckdb-compression/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们", "description": "DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表全部 56 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。", "url": "https://sumimi.dev/zh/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们", "item": "https://sumimi.dev/zh/blog/duckdb-compression/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-compression/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-compression/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-compression/">
 <meta name="color-scheme" content="light dark">
@@ -43,9 +43,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../../">首页</a></li>
-        <li><a href="../../../docs/">文档</a></li>
-        <li><a href="../../zh/" aria-current="page">博客</a></li>
+        <li><a href="../../">首页</a></li>
+        <li><a href="../../docs/">文档</a></li>
+        <li><a href="../../blog/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -60,20 +60,26 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">DuckDB 的压缩旋钮 —— 51 列，一次都没赢</h1>
+      <h1 class="page-title">DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们</h1>
       <p class="page-lede">
         DuckDB 2.0 让你写 <code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)</code>。我们把自己有的每一列都试了一遍，引擎自己的选择在 51 列上全赢了我们。真正管用的旋钮不是压法，<em>是时间戳的单位</em>。
       </p>
     </div>
 
     <article class="post-body">
-      <h2>一 · 我们想做什么</h2>
       <p>
-        我们的事件表有 56 列：字符串（路径 · 标题 · referrer）· UUID · 时间戳 · 几个 double · 还有几个 map。<strong>我们想把它压小</strong>，而 DuckDB 2.0 有一个逐列的语法，看起来正是那把工具
+        我们的事件表有 56 列。其中 51 列能拿来比 —— 那是「有不止一种能写的压法」的列，所以那个比较是真的。引擎 51 列全赢。这一篇讲的是那些输，以及一件在时间列上真的能动的事。
       </p>
-      <h2>二 · 引擎到底肯写什么</h2>
+      <h2>我们本来想要什么，以及基线是什么</h2>
       <p>
-        语法在，可写的那张表很短
+        我们的事件表有 56 列：字符串（路径 · 标题 · referrer）· UUID · 时间戳 · 几个 double · 还有几个 map。我们想把它压小，而 DuckDB 2.0 有一个逐列的语法，看起来正是那把工具。
+      </p>
+      <p>
+        下面每一个测量的基线都是<strong>引擎自己的自动选择</strong> —— 就是你不写 <code>USING COMPRESSION</code> 时它自己挑的那个压法。那本来就是我们不折腾也会拿到的东西。所以这些数回答的不是「zstd 小不小」，而是「点一个方法名，会不会比引擎自己挑的更好」。
+      </p>
+      <h2>能写的方法，比语法看上去少得多</h2>
+      <p>
+        语法在，可写的那张表很短：
       </p>
       <div class="table-wrap">
         <table>
@@ -88,14 +94,14 @@
         </table>
       </div>
       <p>
-        <code>dictionary</code> / <code>fsst</code> / <code>chimp</code> / <code>patas</code> <strong>被拒</strong>：<em>「deprecated and only has decompress support」</em> —— <strong>只读不写</strong>
+        <code>dictionary</code> / <code>fsst</code> / <code>chimp</code> / <code>patas</code> <strong>被拒</strong>：<em>「deprecated and only has decompress support」</em> —— <strong>只读不写</strong>。
       </p>
       <p>
-        <strong>文档里那个自动选择（<code>DICT_FSST</code>）是写不出来的</strong>。<strong>那是引擎自己挑的，你要求不来</strong>
+        <strong>文档里那个自动选择（<code>DICT_FSST</code>）是写不出来的。</strong> 那是引擎自己挑的，你要求不来。
       </p>
-      <h2>三 · 51 列，51 次输</h2>
+      <h2>能比的那 51 列，以及 51 次输</h2>
       <p>
-        每一列单独落一个文件，每种能写的压法落一次，量出来
+        每一列单独落一个文件，每种能写的压法落一次，量出每种压法占的字节。下面那张表是<strong>能比的 51 列里挑出来的 8 列代表</strong>；完整的 51 列在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 目录里。
       </p>
       <div class="table-wrap">
         <table>
@@ -115,14 +121,17 @@
         </table>
       </div>
       <p>
-        <strong>显式指定的压法一次都没赢</strong>。（<code>zstd_min_string_length</code> 改成 0 与不改，<strong>一个字节都不差</strong> —— 逐列强制 zstd 的时候那个门槛根本不被看）
+        中间那两列是一个比较：左边是白拿的，右边是我们能点名的任何方法里最好的一个。在字符串那几列上，引擎的自动选择比<strong>你唯一能写的那个</strong>小 <strong>8 倍</strong>；在时间戳与 UUID 那几列上，最好的方法只能追平它。
       </p>
       <p>
-        <strong>逐列的压缩旋钮不是旋钮</strong>。它只能把事情弄坏，或者什么都不做。<strong>选择权在引擎手里，而它选得好</strong>：字符串那一列，它的自动选择比<strong>你唯一能写的那个</strong> 小 <strong>8 倍</strong>
+        <strong>显式指定的压法一次都没赢。</strong>（<code>zstd_min_string_length</code> 改成 0 与不改，<strong>一个字节都不差</strong> —— 逐列强制 zstd 的时候那个门槛根本不被看。）
       </p>
-      <h2>四 · 管用的那把钥匙：单位</h2>
       <p>
-        DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>那一段里最大最小之差</strong>，<strong>单位是杠杆</strong>（不是压法，也不是值的精度）
+        <strong>逐列的压缩旋钮不是旋钮。</strong> 它只能把事情弄坏，或者什么都不做。选择权在引擎手里，而它选得好。
+      </p>
+      <h2>管用的那把钥匙：时间列的单位</h2>
+      <p>
+        DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>那一段里最大最小之差</strong>。单位是杠杆。压法不是，值的精度也不是。
       </p>
       <p>
         2,767,665 行：
@@ -145,12 +154,15 @@
         </table>
       </div>
       <p>
-        <strong>把值截短，一个字节都不省</strong>（截到毫秒不省，截到秒也不省）。<strong>位宽看的是区间，不是抖动</strong>。<strong>只有换了单位才省</strong>。而且省的是<strong>整整十位</strong> （微秒 → 毫秒）。因为那是小一千倍的区间
+        这张表里有两个比较。第一行与第四行说的是<strong>值不要紧</strong>：把值截到毫秒或截到秒，那一列仍然是 3.98 B/行，因为位宽看的是区间，而截短并不缩小区间。第一行与第二行说的是<strong>单位要紧</strong>：<code>TIMESTAMP_MS</code> 是 2.65 B/行，窄了整整十位，因为毫秒的区间比微秒小一千倍。
       </p>
       <p>
-        <code>TIMESTAMP_S</code> 更省（9.1 位）。<strong>但它把毫秒丢了</strong>。产品决定保留毫秒。<strong><code>TIMESTAMP_MS</code> 是与那个决定相容的那一档</strong>
+        <code>TIMESTAMP_S</code> 更省（9.1 位），<strong>但它把毫秒丢了</strong>。我们保留毫秒，所以<strong><code>TIMESTAMP_MS</code> 是与那个决定相容的那一档</strong>。
       </p>
-      <h2>五 · 整个实例（同一份流量 · 同一个写路径）</h2>
+      <h2>单位在整个实例上值多少</h2>
+      <p>
+        同一份流量，同一个写路径：
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -163,30 +175,30 @@
         </table>
       </div>
       <p>
-        <strong>盘上少 11.0 MB（−9.2%）</strong>。<strong>查询没有变慢</strong>（summary 67/70 ms 对 66/62 ms · pages 7/7 对 7/6 · sessions 25/24 对 24/22，噪声之内）
+        死块是文件里写了但没有被数据占用的空间；「真的用了」是把死块扣掉之后的数。按这个读法，<strong>盘上少 11.0 MB（−9.2%）</strong>，而查询没有变慢（summary 67/70 ms 对 66/62 ms · pages 7/7 对 7/6 · sessions 25/24 对 24/22 —— 在这台机器的噪声之内）。
       </p>
-      <h2>六 · 更正一句</h2>
+      <h2>一处更正，以及当初为什么会写错</h2>
       <p>
-        我们曾经写下：<em>「DuckDB 的时间列是定宽 8 字节，截到秒不改变宽度」</em>
-      </p>
-      <p>
-        <strong>这一句对 DuckDB 不成立</strong>。它是位打包的，位宽是<strong>区间</strong>。<strong>单位才是杠杆</strong>。而 PostgreSQL 与 SQLite 确实是定宽。那一半是对的
+        我们曾经写下：<em>「DuckDB 的时间列是定宽 8 字节，截到秒不改变宽度。」</em>
       </p>
       <p>
-        <strong>保留毫秒那个决定不受影响</strong> —— <code>TIMESTAMP_MS</code> 保留的就是毫秒。变的是<strong>怎么存</strong>，不是<strong>承诺的精度</strong>。顺带与 ClickHouse 的 <code>DateTime64(3)</code> （毫秒）对齐了
+        <strong>这一句对 DuckDB 不成立</strong> —— 它是位打包的，位宽是<strong>区间</strong>，单位才是杠杆。它对 PostgreSQL 与 SQLite 成立，那两个是定宽的。这个错有一个机制：我们把从 PostgreSQL 与 SQLite 那里知道的定宽行为搬到了 DuckDB 上，没有先问 DuckDB 到底怎么存这一列。
       </p>
-      <h2>七 · 我们带走的三句话</h2>
+      <p>
+        保留毫秒那个决定不受影响 —— <code>TIMESTAMP_MS</code> 保留的就是毫秒。变的是<strong>怎么存</strong>，不是<strong>承诺的精度</strong>，而它顺带与 ClickHouse 的 <code>DateTime64(3)</code> 对齐了。
+      </p>
+      <h2>我们带走的三句话</h2>
       <ol>
-        <li><strong>别跟引擎的压缩选择打</strong>。51 列全部是它赢，字符串那一列它比<strong>你唯一能写的 那个</strong>小 8 倍</li>
-        <li><strong>时间列要小，就改单位，不要改值</strong>。截短值一个字节都不省，<code>TIMESTAMP_MS</code> 对 <code>TIMESTAMP</code> 省掉那列的三分之一</li>
-        <li><strong>设计之前先看引擎到底肯写什么</strong>。2.0 里 <code>dictionary</code> · <code>fsst</code> · <code>chimp</code> · <code>patas</code> 是只读的</li>
+        <li><strong>别跟引擎的压缩选择打。</strong> 在能比的那 51 列上，它全部是最好的那个；而在字符串那一列上，它比<strong>你唯一能写的那个</strong>小 8 倍。</li>
+        <li><strong>时间列要小，就改单位，不要改值。</strong> 截短值一个字节都不省；<code>TIMESTAMP_MS</code> 对 <code>TIMESTAMP</code> 省掉那列的三分之一。</li>
+        <li><strong>设计之前先看引擎到底肯写什么。</strong> 2.0 里 <code>dictionary</code> · <code>fsst</code> · <code>chimp</code> · <code>patas</code> 是只读的。</li>
       </ol>
-      <h2>八 · 这些数的边界</h2>
+      <h2>这些数的边界</h2>
       <p>
-        我们的数据（2,767,665 行 · 56 列）· DuckDB 2.0.1（macOS / arm64）· 一台机器。我们只量了<strong>能写的</strong>那几种。那几个只读的没有量（写不出来）
+        我们的数据（2,767,665 行 · 56 列）· DuckDB 2.0.1（macOS / arm64）· 一台机器。我们只量了 <strong>能写的</strong>那几种，那几个只读的没有量（写不出来）。
       </p>
       <p>
-        数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 工具在私有仓
+        数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a>，工具在私有仓。
       </p>
 </article>
 
@@ -205,9 +217,9 @@
     </p>
     <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../../">首页</a></li>
-      <li><a href="../../../docs/">文档</a></li>
-      <li><a href="../../blog/">Blog</a></li>
+      <li><a href="../../">首页</a></li>
+      <li><a href="../../docs/">文档</a></li>
+      <li><a href="../../blog/">博客</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

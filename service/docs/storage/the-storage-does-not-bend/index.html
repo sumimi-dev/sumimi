@@ -25,8 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The storage does not bend to the analysis demands", "description": "The analysis demands diverge — so we cannot guess them in advance, and the storage must not be designed for any one of them. Indexes serve them: an index sits beside the data, it does not change the data.", "url": "https://sumimi.dev/storage/the-storage-does-not-bend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/the-storage-does-not-bend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The storage does not bend to the analysis demands", "item": "https://sumimi.dev/storage/the-storage-does-not-bend/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/storage/the-storage-does-not-bend/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-storage-does-not-bend/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-storage-does-not-bend/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -59,10 +58,10 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>4 min read</span> <a class="lang-switch" href="zh/">中文</a></p>
+      <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>4 min read</span></p>
       <h1 class="page-title">The storage does not bend to the analysis demands</h1>
       <p class="page-lede">
-        We cannot know what people will ask for, because <strong>the analysis demands diverge</strong>. So the storage must not be designed for any one of them — and the thing that serves them is an index.
+        The storage is not designed for any one analysis, because <strong>the analysis demands diverge</strong>. What serves them is an index — it sits beside the data and changes nothing about how the data is stored.
       </p>
     </div>
 
@@ -85,6 +84,31 @@
         how the data is stored. So the demands are served with indexes, and the
         storage stays what it is.
       </p>
+      <h2>The number</h2>
+      <p>
+        Two ways to hold the same properties, measured on the same rows. The
+        second column is the size on the disk; the third is the time a report
+        that filters by a property value takes. Read the two rows together: the
+        shape that is cheap on the disk is the one that is slow to query.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>The properties</th><th>On the disk</th><th>A report filtering by a property</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>in their own table, one row per property</td><td>13,880,845 B</td><td>0.6 ms</td></tr>
+            <tr><td>in three map columns in the fact table</td><td><strong>375,063 B</strong> (−97.3%)</td><td>6.5 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The map columns are <strong>97.3% smaller</strong>, and the property
+        filter is <strong>about ten times slower</strong> — 0.6 ms against
+        6.5 ms. That is the trade in one table: the shape that fits every
+        future question is the one that pays on every query that touches one
+        property.
+      </p>
       <h2>What it costs</h2>
       <p>
         A fixed shape cannot answer every question. Our <code>has_props</code>
@@ -103,7 +127,15 @@
       <p>
         <a href="../../blog/where-the-properties-live/">The experiment report</a>
         has the four stories behind the decision, with the numbers that chose
-        it.
+        it. <strong>This page replaces its property-shape chapter</strong> — it
+        states the rule and the trade, and stops there.
+      </p>
+
+      <p class="post-foot">
+        Six principles. The previous one is
+        <a href="../order-is-the-lever/">order is the lever on compression</a>;
+        the next one is
+        <a href="../the-shape-is-written-once/">the shape is written once</a>.
       </p>
 
 </article>

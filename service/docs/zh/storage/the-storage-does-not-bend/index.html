@@ -25,8 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "存储不迁就分析需求", "description": "分析需求是发散的，所以事先猜不出来，存储不能为某一个分析需求设计。用索引满足：索引加在数据旁边，不改数据本身。", "url": "https://sumimi.dev/zh/storage/the-storage-does-not-bend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/the-storage-does-not-bend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "存储不迁就分析需求", "item": "https://sumimi.dev/zh/storage/the-storage-does-not-bend/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/storage/the-storage-does-not-bend/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-storage-does-not-bend/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-storage-does-not-bend/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -43,9 +42,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../../">首页</a></li>
-        <li><a href="../../../docs/">文档</a></li>
-        <li><a href="../../../blog/" aria-current="page">Blog</a></li>
+        <li><a href="../../">首页</a></li>
+        <li><a href="../../docs/">文档</a></li>
+        <li><a href="../../blog/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -59,10 +58,10 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>4 min read</span> <a class="lang-switch" href="../../../">English</a></p>
+      <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 4 分钟</span></p>
       <h1 class="page-title">存储不迁就分析需求</h1>
       <p class="page-lede">
-        我们不知道他们会问什么，因为<strong>分析需求是发散的</strong>。<strong>所以存储不能为其中任何一个设计</strong>。而满足他们的东西是索引
+        存储不为其中任何一个分析设计，因为<strong>分析需求是发散的</strong>。满足它们的是索引 —— 索引加在数据旁边，而不改数据本身是怎么存的
       </p>
     </div>
 
@@ -76,7 +75,25 @@
         <strong>所以存储不能为他们弯腰</strong>。围着某一个分析需求设计形状，那是<strong>把那个查询固化进数据</strong>。而下一个需求还是没地方去
       </p>
       <p>
-        不固化任何东西的是<strong>索引</strong>：它加在数据旁边 · 以后可以加 · 而且<strong>不改数据本身是怎么存的</strong>。<strong>所以分析需求用索引满足，而存储还是它本来的样子</strong>
+        不固化任何东西的是<strong>索引</strong>：它加在数据旁边，以后可以加，而且<strong>不改数据本身是怎么存的</strong>。<strong>所以分析需求用索引满足，而存储还是它本来的样子</strong>
+      </p>
+      <h2>那个数</h2>
+      <p>
+        同样那批属性，两种放法，在同一批行上量的。第二列是盘上的体积，第三列是按属性值筛的报表要花多久。两行对着读：省体积的那一种，是查询时慢的那一种
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>属性怎么放</th><th>盘上</th><th>按属性筛的报表</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>自己的表里，一个属性一行</td><td>13,880,845 B</td><td>0.6 ms</td></tr>
+            <tr><td>事实表里的三个 map 列</td><td><strong>375,063 B</strong>（−97.3%）</td><td>6.5 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        那三个 map 列<strong>小了 97.3%</strong>，而属性过滤<strong>慢了大约十倍</strong> —— 0.6 ms 对 6.5 ms。这就是那笔交换：能装下所有未来提问的形状，是每一个碰到单个属性的查询都要付钱的那一个
       </p>
       <h2>它的价钱</h2>
       <p>
@@ -84,18 +101,21 @@
       </p>
       <h2>它买到什么</h2>
       <p>
-        同一条规矩也是为什么列保住类型。数是数 · 日期是日期。报表不用把它变成文本再比。而带类型的列，索引才是真的索引
+        同一条规矩也是为什么列保住类型。数是数，日期是日期。报表不用把它变成文本再比。而带类型的列，索引才是真的索引
       </p>
       <p>
-        <a href="../../../blog/where-the-properties-live/">那一篇实验报告</a>有那个决定背后的四个故事与选它的那些数
+        <a href="../../../blog/where-the-properties-live/">那一篇实验报告</a>有那个决定背后的四个故事与选它的那些数。<strong>这一页替代它里面的属性形状那一章</strong> —— 只讲那条规矩与那笔交换，讲完就停
+      </p>
+
+      <p class="post-foot">
+        六条原理。上一条是<a href="../order-is-the-lever/">顺序是压缩的杠杆</a>；
+        下一条是<a href="../the-shape-is-written-once/">形状只写一次</a>
       </p>
 
 </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
-      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
-      Apache-2.0 licence. Third-party names are referenced nominatively.
+      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>
@@ -107,11 +127,11 @@
       <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
       Sumimi 数咪咪
     </p>
-    <p>Apache-2.0 licensed. Self-hosted, cookieless, no telemetry.</p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../../">首页</a></li>
-      <li><a href="../../../docs/">文档</a></li>
-      <li><a href="../../../blog/">Blog</a></li>
+      <li><a href="../../">首页</a></li>
+      <li><a href="../../docs/">文档</a></li>
+      <li><a href="../../blog/">博客</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

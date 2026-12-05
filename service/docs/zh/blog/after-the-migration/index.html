@@ -43,9 +43,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../../">首页</a></li>
-        <li><a href="../../../docs/">文档</a></li>
-        <li><a href="../../zh/" aria-current="page">博客</a></li>
+        <li><a href="../../">首页</a></li>
+        <li><a href="../../docs/">文档</a></li>
+        <li><a href="../../blog/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -67,32 +67,32 @@
     </div>
 
     <article class="post-body">
-      <h2>一 · 场面</h2>
+      <h2>我们量的那个 umami：八个站，三年半</h2>
       <p>
-        本地 <strong>umami v2.20.2 · PostgreSQL 15.20</strong> · 快照 2026-11-27 · <strong>八个站</strong>：
+        本地 <strong>umami v2.20.2 · PostgreSQL 15.20</strong> · 快照 2026-11-27 · <strong>八个站</strong>。下面这张表是那份快照的清单：有多少什么，以及它里面的两个缺口。
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th></th></tr>
+            <tr><th>什么</th><th>有多少</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>事件</strong></td><td><strong>7,344,377</strong> = 7,325,792 次浏览 + 18,585 个自定义事件</td></tr>
             <tr><td><strong>访客 / 会话</strong></td><td>2,307,917 个不同的 <code>session_id</code> · 4,600,970 个不同的 <code>visit_id</code></td></tr>
             <tr><td><strong>时间</strong></td><td>2023-03-09 → 2026-11-27</td></tr>
-            <tr><td><strong>属性与收入</strong></td><td><strong>0 行</strong>，<strong>属性那一段映射在这份数据上验不了</strong>（要另找样本）</td></tr>
-            <tr><td><strong>session 表的缺口</strong></td><td>事件里出现过的访客中 <strong>60,957 个（2.6%）没有对应的 session 行</strong>，导入后那些行的维度是空的</td></tr>
+            <tr><td><strong>属性与收入</strong></td><td><strong>0 行</strong> —— <strong>属性那一段映射在这份数据上验不了</strong>（要另找样本）</td></tr>
+            <tr><td><strong>session 表的缺口</strong></td><td>事件里出现过的访客中 <strong>60,957 个（2.6%）没有对应的 session 行</strong> —— 导入后那些行的维度是空的</td></tr>
           </tbody>
         </table>
       </div>
-      <h2>二 · 三个杠杆，按这个顺序</h2>
+      <h2>三个杠杆，按这个顺序</h2>
       <p>
-        下面全是<strong>同一批 7,344,377 行</strong>，导成 Parquet（zstd）
+        下面全是<strong>同一批 7,344,377 行</strong>，导成 Parquet（ZSTD）。四行是同一份数据的四种状态，字母是下面三个杠杆的编号：<strong>A → B</strong> 是杠杆一（形状），<strong>B → B'</strong> 是杠杆三（行序），<strong>B' → C</strong> 是杠杆二（id）。
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th>大小</th><th>每行</th></tr>
+            <tr><th>状态</th><th>大小</th><th>每行</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>A</strong> · umami 自己的表（26 列 · 它的 uuid）</td><td>397.6 MB</td><td>54.1 B</td></tr>
@@ -102,104 +102,110 @@
           </tbody>
         </table>
       </div>
-      <h3>杠杆一 · 形状让它变大</h3>
+      <h3>杠杆一，A → B：形状让它变大</h3>
       <p>
-        <strong>A → B 是 +22.2 B/行（+165 M，+43%）</strong>。<strong>那不是错，那是我们形状的价钱</strong>
+        <strong>A → B 是 +22.2 B/行（+165 MB，+43%）</strong>。那不是错，那是我们形状的价钱：
       </p>
       <ul>
-        <li>umami 把访客的维度<strong>只存一次</strong>（session 表 2.2 M 行）。<strong>我们把它带在每一个事件行上</strong> （7.3 M 行）</li>
-        <li>外加多一列（<code>session_start</code>）</li>
+        <li>umami 把访客的维度<strong>只存一次</strong>（session 表 2.2M 行），<strong>我们把它带在每一个事件行上</strong> （7.3M 行）；</li>
+        <li>外加多一列（<code>session_start</code>）。</li>
       </ul>
       <p>
-        <strong>我们的形状更大是故意的</strong> —— 报表<strong>永远不用去够第二张表</strong>。<strong>那笔价钱要赚两倍回来，而它赚回来了</strong>
+        <strong>我们的形状更大是故意的</strong> —— 报表<strong>永远不用去够第二张表</strong>。<strong>那笔价钱要赚两倍回来，而它赚回来了</strong>。
       </p>
-      <h3>杠杆二 · id 是省的那一笔</h3>
+      <h3>杠杆三，B → B'：行序是白得的</h3>
+      <p>
+        同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−8.5 B/行（−130 MB，−24%）</strong>。
+      </p>
+      <p>
+        <strong>一列就解释了大半</strong>：<code>page_title</code> 那一列自己就差 8.5 B/行。<strong>同样的标题挨在一起，才是 ZSTD 压得动的东西</strong> —— 一个高基数的文本列，只有那些会重复的值挨在一起时才压得动。<strong>而那个套用在我们的冷层分片上一样成立</strong>。
+      </p>
+      <h3>杠杆二，B' → C：id 是省的那一笔</h3>
+      <p>
+        同样那三列 id，改之前与改之后：每一列一行占多少字节，差在哪里。
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>列</th><th>它的 id</th><th>我们的 id</th><th>差</th></tr>
+            <tr><th>列</th><th>它的 id（B/行）</th><th>我们的 id（B/行）</th><th>差（B/行）</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>event_id</code></td><td>16.00 B/行</td><td><strong>0.68 B/行</strong></td><td><strong>−15.32</strong></td></tr>
-            <tr><td><code>visit_id</code></td><td>10.00 B/行</td><td><strong>1.12 B/行</strong></td><td><strong>−8.88</strong></td></tr>
-            <tr><td><code>session_id</code></td><td>10.07 B/行</td><td><strong>4.68 B/行</strong></td><td><strong>−5.39</strong></td></tr>
-            <tr><td><strong>合计</strong></td><td>36.07</td><td>6.48</td><td><strong>−29.59 B/行（−217 M）</strong></td></tr>
+            <tr><td><code>event_id</code></td><td>16.00</td><td><strong>0.68</strong></td><td><strong>−15.32</strong></td></tr>
+            <tr><td><code>visit_id</code></td><td>10.00</td><td><strong>1.12</strong></td><td><strong>−8.88</strong></td></tr>
+            <tr><td><code>session_id</code></td><td>10.07</td><td><strong>4.68</strong></td><td><strong>−5.39</strong></td></tr>
+            <tr><td><strong>合计</strong></td><td>36.07</td><td>6.48</td><td><strong>−29.59 B/行（−217 MB）</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>我们的 id 不是随机 uuid</strong>。<code>event_id</code> 与 <code>visit_id</code> 是「<strong>实例的随机半 + 只增的稠密计数器</strong>」的 v8 uuid。<strong>随机半每行都一样</strong>（字典吃得下）。<strong>计数器是稠密的</strong>（引擎的差分码吃得下）。umami 那三个是随机 uuid。<strong>随机 uuid 压不动</strong>
+        <strong>我们的 id 不是随机 uuid</strong>。<code>event_id</code> 与 <code>visit_id</code> 是「<strong>实例的随机半 + 只增的稠密计数器</strong>」的 v8 uuid：<strong>随机半每行都一样</strong>（字典吃得下），<strong>计数器是稠密的</strong>（引擎的差分码吃得下）。umami 那三个是随机 uuid，<strong>而随机 uuid 压不动</strong>。
       </p>
-      <h3>杠杆三 · 行序是白得的</h3>
+      <h3>净结果：比 umami 小 43%，而列数是它的两倍</h3>
       <p>
-        同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−8.5 B/行（−130 M，−24%）</strong>
-      </p>
-      <p>
-        <strong>一列就解释了大半</strong>：<code>page_title</code> 那一列自己就差 8.5 B/行。<strong>同样的标题挨在一起，才是 ZSTD 压得动的东西</strong>。<strong>而那个套用在我们的冷层分片上一样成立</strong>
-      </p>
-      <h3>净结果</h3>
-      <p>
-        <strong>225.6 M 对 umami 的 397.6 M —— 小 43%</strong>，而我们那一份是 <strong>51 列</strong>（umami 26 列）
+        <strong>225.6 MB 对 umami 的 397.6 MB —— 小 43%</strong>，而我们那一份是 <strong>51 列</strong>（umami 26 列）。
       </p>
       <p>
-        <strong>我们出发时要的那个答案</strong>：<strong>id rewrite 能低成本做，而且它比整形省下的多得多</strong> —— <strong>整形多花 165 M，rewrite 少花 217 M，再加上行序那 130 M</strong>
+        <strong>我们出发时要的那个答案</strong>：<strong>id rewrite 能低成本做，而且它比整形省下的多得多</strong> —— <strong>整形多花 165 MB，rewrite 少花 217 MB，再加上行序那 130 MB</strong>。
       </p>
-      <h2>三 · 那件事有多高效</h2>
+      <h2>rewrite 便宜，贵的是我们付的那笔形状</h2>
       <p>
         rewrite 是 <strong>两个 <code>row_number()</code> 加一个 md5 的前 8 字节</strong>：
       </p>
-      <pre><code>7,344,377 行 · 8.4 秒</code></pre>
+      <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
       <p>
-        <strong>那个「贵」的变换其实是便宜的那个</strong>。<strong>贵的是形状</strong> —— 而那个我们买得心甘情愿，因为报表永远不用去够第二张表
+        <strong>那个「贵」的变换其实是便宜的那个</strong>。<strong>贵的是形状</strong> —— 而那个我们买得心甘情愿，因为报表永远不用去够第二张表。
       </p>
-      <h2>四 · 整条链（端到端）</h2>
+      <h2>整件事，从头到尾：同一批 730 万行的三种字节数</h2>
       <p>
-        然后是导入本身：那些行落在<strong>冷层</strong>，落成<strong>标准的 Iceberg 表</strong> —— 不是私有格式，带着 Iceberg 要的字段 id
+        然后是导入本身：那些行落在<strong>冷层</strong>，落成<strong>标准的 Iceberg 表</strong> —— 不是私有格式，带着 Iceberg 要的字段 id。下面三行是<strong>同一批 7,344,377 行的三种字节数，而它们量的是不同的东西</strong>：盘上的冷层、umami 那个活的 PostgreSQL 库、以及同一份数据的 ZSTD Parquet 文件。
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th></th></tr>
+            <tr><th>什么</th><th>大小</th><th>量的是什么</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>盘上（冷层）</strong></td><td><strong>310,253,706 B</strong>（42.2 B/行）</td></tr>
-            <tr><td><strong>umami 那个活的 PostgreSQL 库</strong></td><td>12,963,655,015 B，<strong>小 41.8 倍</strong></td></tr>
-            <tr><td><strong>同一份数据的 zstd Parquet</strong></td><td>225,579,945 B  —— 57.5 倍，<strong>Snappy 那份比 zstd 那份大 37.5%</strong></td></tr>
+            <tr><td><strong>盘上（冷层）</strong></td><td><strong>310,253,706 B</strong>（42.2 B/行）</td><td>导入之后落在我们冷层里的那张表</td></tr>
+            <tr><td><strong>umami 那个活的 PostgreSQL 库</strong></td><td>12,963,655,015 B → <strong>小 41.8 倍</strong></td><td>一个活的库，带着它的索引、它的物化汇总与它的死空间</td></tr>
+            <tr><td><strong>同一份数据的 ZSTD Parquet</strong></td><td>225,579,945 B → 57.5 倍</td><td>同一批行作为文件，里面没有别的东西</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>那 37.5% 是引擎的写器，不是我们的设计</strong> —— DuckDB 的 Iceberg 写器只给 Snappy，而我们自己的写器写 zstd。<strong>等引擎的写器能被人吩咐了再修</strong>
+        <strong>那 37.5% 是引擎的写器，不是我们的设计</strong> —— DuckDB 的 Iceberg 写器只给 Snappy，而我们自己的写器写 ZSTD。<strong>Snappy 那份比 ZSTD 那份大 37.5%</strong>，<strong>等引擎的写器能被人吩咐了再修</strong>。
       </p>
       <p>
-        <strong>数字逐项相同</strong>：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒 —— <strong>与 umami 相同</strong>
+        <strong>数字逐项相同</strong>：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒 —— <strong>与 umami 相同</strong>。
       </p>
       <p>
-        <strong>四种读法都读得动</strong>：我们自己的报表（命令行也读得到：<code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code>  —— 2,878,342）· DuckDB · pyiceberg · 任何说 Iceberg 的东西
+        <strong>四种读法都读得动</strong>：我们自己的报表（命令行也读得到：<code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> → 2,878,342）· DuckDB · pyiceberg · 任何说 Iceberg 的东西。
       </p>
       <p>
-        而<strong>产品路径里没有「把 Parquet 转成 DuckDB 文件」这一步</strong>。<strong>导入的行落在老行本来去的地方（冷层），热库那个文件里没有它们</strong>
+        而<strong>产品路径里没有「把 Parquet 转成 DuckDB 文件」这一步</strong> —— <strong>导入的行落在老行本来去的地方（冷层），热库那个文件里没有它们</strong>。
       </p>
-      <h2>五 · rewrite 的代价，说清楚</h2>
+      <h2>rewrite 的代价，说清楚</h2>
       <ul>
-        <li><strong>重写后的 id 与 umami 的不再一一对应</strong>，要对上账就得留映射：2,307,917 访客 + 4,600,970 会话  —— <strong>两张小表</strong>（可以导出）</li>
-        <li><strong>重写后的 <code>event_id</code> / <code>visit_id</code> 是「这个实例的」</strong>，只在这个实例里有意义 —— 而那本来就是我们 id 的定义</li>
-        <li><strong><code>session_id</code> 是 md5 的前 8 字节</strong>，不是我们自己的哈希，<strong>同一个访客在迁移前后必须能对上</strong>。<strong>而能对上的只有那张映射表</strong></li>
+        <li><strong>重写后的 id 与 umami 的不再一一对应</strong>。要对上账就得留映射：2,307,917 访客 + 4,600,970 会话 → <strong>两张小表</strong>（可以导出）。</li>
+        <li><strong>重写后的 <code>event_id</code> / <code>visit_id</code> 是「这个实例的」</strong>，只在这个实例里有意义 —— 而那本来就是我们 id 的定义。</li>
+        <li><strong><code>session_id</code> 是 md5 的前 8 字节</strong>，不是我们自己的哈希，所以<strong>同一个访客在迁移前后必须能对上</strong>，而<strong>能对上的只有那张映射表</strong>。</li>
       </ul>
-      <h2>六 · 我们带走四句话</h2>
+      <h2>我们带走四句话</h2>
       <ol>
-        <li><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 · id · 行序。我们的数：<strong>+165 M · −217 M · −130 M</strong></li>
-        <li><strong>形状是贵的那个，而它是故意买贵的</strong> —— 报表永远不用去够第二张表</li>
-        <li><strong>rewrite 便宜</strong>（7.3 M 行 8.4 秒）。所以要问的从来不是「rewrite 划不划算」，而是「形状本来该不该是那样」</li>
-        <li><strong>行序是白得的</strong>。那个给我们的 Parquet 分片省下 8.5% 的道理，<strong>给搬过来的库省下 24%</strong></li>
+        <li><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 · id · 行序。我们的数：<strong>+165 MB · −217 MB · −130 MB</strong>。</li>
+        <li><strong>形状是贵的那个，而它是故意买贵的</strong> —— 报表永远不用去够第二张表。</li>
+        <li><strong>rewrite 便宜</strong>（7.3M 行 8.4 秒），所以要问的从来不是「rewrite 划不划算」，而是「形状本来该不该是那样」。</li>
+        <li><strong>行序是白得的</strong>：那个给我们的 Parquet 分片省下 8.5% 的道理，<strong>给搬过来的库省下 24%</strong>。</li>
       </ol>
-      <h2>七 · 这些数的边界</h2>
+      <h2>这些数的边界</h2>
       <ul>
-        <li><strong>两个比法，不是一个</strong>。397.6 M 对 225.6 M 是<strong>表对表</strong>（两边都是 Parquet） —— <strong>小 43%</strong>；12.96 G 对 310 M 是<strong>库对库</strong>（umami 那个活的 PostgreSQL，带着它的索引、它的物化汇总与 它的死空间，对我们的冷层） —— <strong>小 41.8 倍</strong>。<strong>只有前一个是对等的</strong></li>
-        <li><strong>这份数据里没有属性</strong>（umami 的 <code>event_data</code> 是 0 行），属性的映射要另找样本</li>
-        <li><strong>2.6% 的访客没有 session 行</strong>，导入后那些维度是空的（旧快照是 15%，新数据好得多）</li>
-        <li>工具在私有仓；记录在 #252 与 #265</li>
+        <li><strong>两个比法，不是一个</strong>。397.6 MB 对 225.6 MB 是<strong>表对表</strong>（两边都是 Parquet）→ <strong>小 43%</strong>；12.96 GB 对 310 MB 是<strong>库对库</strong>（umami 那个活的 PostgreSQL，带着它的索引、它的物化汇总与 它的死空间，对我们的冷层）→ <strong>小 41.8 倍</strong>。<strong>只有前一个是对等的</strong>。</li>
+        <li><strong>这份数据里没有属性</strong>（umami 的 <code>event_data</code> 是 0 行），所以属性的映射要另找样本。</li>
+        <li><strong>2.6% 的访客没有 session 行</strong>，所以导入后那些维度是空的（旧快照是 15% —— 新数据好得多）。</li>
+        <li>工具在私有仓；记录在 #252 与 #265。</li>
       </ul>
+      <p>
+        写这一篇的方法与过程，写在<a href="/zh/blog/version-by-version/">按版本走那一篇</a>里。
+      </p>
 </article>
 
     <p class="footnote">
@@ -217,9 +223,9 @@
     </p>
     <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../../">首页</a></li>
-      <li><a href="../../../docs/">文档</a></li>
-      <li><a href="../../blog/">Blog</a></li>
+      <li><a href="../../">首页</a></li>
+      <li><a href="../../docs/">文档</a></li>
+      <li><a href="../../blog/">博客</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

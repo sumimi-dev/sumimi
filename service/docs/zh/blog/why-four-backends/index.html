@@ -43,9 +43,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../../">首页</a></li>
-        <li><a href="../../../docs/">文档</a></li>
-        <li><a href="../../zh/" aria-current="page">博客</a></li>
+        <li><a href="../../">首页</a></li>
+        <li><a href="../../docs/">文档</a></li>
+        <li><a href="../../blog/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -67,9 +67,9 @@
     </div>
 
     <article class="post-body">
-      <h2>一 · 四条线的数</h2>
+      <h2>七行、同一批行、一轮、一台机器</h2>
       <p>
-        一轮 · 一台机器 · 同一批行（100 万访问 · 2,767,665 行）：
+        <strong>这张表每一行装的都是同一批行：100 万次访问、2,767,665 个事件行。</strong>「盘上」是总字节；「每浏览」是它除以那 100 万次访问；写那两列是同一批行装进去花了多久；最后两列是一个 summary 与一个 top pages 报表答了多久。<strong>粗体是那一列的最好值。</strong> 一轮 · 一台机器：
       </p>
       <div class="table-wrap">
         <table>
@@ -77,61 +77,49 @@
             <tr><th></th><th>盘上</th><th>每浏览</th><th>批量写</th><th>100 次小批写</th><th>summary</th><th>top pages</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>我们的 DuckDB + Parquet 冷层</strong></td><td><strong>50.8 M</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
-            <tr><td>我们的 ClickHouse</td><td>65.7 M</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td><strong>20 ms</strong></td><td>19 ms</td></tr>
-            <tr><td>我们的 DuckDB（热库自己扛）</td><td>121.4 M</td><td>50 B</td><td><strong>20.6 s</strong></td><td>98.2 s</td><td>87 ms</td><td><strong>10 ms</strong></td></tr>
-            <tr><td>plausible CE（ClickHouse）</td><td>92.3 M</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td><strong>17 ms</strong></td><td>17 ms</td></tr>
-            <tr><td><strong>我们的 SQLite</strong></td><td>1,072.0 M</td><td>439 B</td><td><strong>4.9 s</strong></td><td><strong>23.7 s</strong></td><td>1,714 ms</td><td>470 ms</td></tr>
-            <tr><td><strong>我们的 PostgreSQL</strong></td><td>1,110.6 M</td><td>455 B</td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
-            <tr><td>umami v3（PostgreSQL）</td><td>3,406.0 M</td><td>1,396 B</td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
+            <tr><td><strong>我们的 DuckDB + Parquet 冷层</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
+            <tr><td>我们的 ClickHouse</td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td><strong>20 ms</strong></td><td>19 ms</td></tr>
+            <tr><td>我们的 DuckDB（热库自己扛）</td><td>121.4 MB</td><td>50 B</td><td><strong>20.6 s</strong></td><td>98.2 s</td><td>87 ms</td><td><strong>10 ms</strong></td></tr>
+            <tr><td>plausible CE（ClickHouse）</td><td>92.3 MB</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td><strong>17 ms</strong></td><td>17 ms</td></tr>
+            <tr><td><strong>我们的 SQLite</strong></td><td>1,072.0 MB</td><td>439 B</td><td><strong>4.9 s</strong></td><td><strong>23.7 s</strong></td><td>1,714 ms</td><td>470 ms</td></tr>
+            <tr><td><strong>我们的 PostgreSQL</strong></td><td><strong>1,110.6 MB</strong></td><td><strong>455 B</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
+            <tr><td>umami v3（PostgreSQL）</td><td>3,406.0 MB</td><td>1,396 B</td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>其中两条是这个产品的线</strong>：DuckDB 与 ClickHouse。<strong>另外两条是因为你已经在用什么</strong>。而数把它们的价钱说出来了
+        <strong>其中两条是这个产品的线</strong>：DuckDB 与 ClickHouse。<strong>另外两条是因为你已经在用什么</strong>，而数把它们的价钱说出来了。
       </p>
-      <h2>二 · 核心线：DuckDB → ClickHouse，而且不用重写</h2>
+      <h2>核心线：DuckDB → ClickHouse，而且不用重写</h2>
       <p>
         <strong>我们要带客户走的那条路</strong>：
       </p>
       <ol>
-        <li><strong>DuckDB</strong> —— 一个文件，不用起服务，<strong>一个中型站点够用</strong>。一百万次访问 121.4 M，而写路径是我们几个列存里最快的</li>
-        <li><strong>ClickHouse</strong> —— 站点长大了，<strong>同一批行进 CH 是 65.7 M</strong>（同一档）。而读<strong>快 5~6 倍</strong>（summary 20 ms 对 114 ms）</li>
+        <li><strong>DuckDB</strong> —— 一个文件，不用起服务，<strong>一个中型站点够用</strong>。100 万次访问 121.4 MB，而写路径是我们几个列存里最快的。</li>
+        <li><strong>ClickHouse</strong> —— 站点长大了，同一批行进 CH 是 <strong>65.7 MB</strong>（同一档），而读<strong>快 5~6 倍</strong> （summary 20 ms 对 114 ms）。</li>
       </ol>
       <p>
-        <strong>那一次迁移是换个后端，不是重写</strong>。因为<strong>形状只写一次</strong> （同一套 schema · 同一套报表 · 同一套数。conformance 测试证明这件事）。而冷层那些 Parquet 分片是标准表。<strong>两个引擎都读得动</strong>
+        <strong>那一次迁移是换个后端，不是重写</strong>，因为<strong>形状只写一次</strong>（同一套 schema · 同一套报表 · 同一套数 —— conformance 测试证明这件事），而冷层那些 Parquet 分片是标准表，两个引擎都读得动。
       </p>
       <p>
-        <strong>而往上的那笔账是真的</strong>：ClickHouse 的小批写是 <strong>1,025 s 对 DuckDB 的 88 s</strong>。<strong>那是长大的价钱</strong>。<strong>只在读才是痛的时候才值得付</strong>
+        <strong>而往上的那笔账是真的</strong>：ClickHouse 的小批写是 <strong>1,025 s 对 DuckDB 的 88 s</strong>。那是长大的价钱，<strong>只在读才是痛的时候才值得付</strong>。
       </p>
-      <h2>三 · PostgreSQL：因为你已经在跑一个</h2>
+      <h2>PostgreSQL：因为你已经在跑一个</h2>
       <p>
-        <strong>它在这儿的原因：客户的集群已经在跑了</strong>。<strong>让人为了「我们的更好」再装一个数据库，是一笔坏买卖</strong>
-      </p>
-      <p>
-        <strong>但数据把价钱说出来了</strong>：
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th></th><th>盘上</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>我们的 PostgreSQL 后端</strong></td><td><strong>1,110.6 M</strong></td></tr>
-            <tr><td><strong>我们的 DuckDB + 冷层</strong></td><td><strong>50.8 M</strong></td></tr>
-            <tr><td></td><td><strong>21.9 倍</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>那个差是列式的红利，而它来自一个性质：追加数据的不变性</strong>。<strong>行存里每一行都带自己的开销</strong>（头部 · 空值位图 · 对齐）。<strong>同一列里重复的值要再存一遍</strong>。<strong>列存里那份重复正是压缩器吃的东西</strong>。<strong>而事件表天生就是只追加的</strong>。<strong>我们没有为通用引擎的灵活性浪费任何东西 —— 我们付的是我们用不上的那份灵活性的钱</strong>
+        <strong>它在这儿的原因：客户的集群已经在跑了。</strong> 让人为了「我们的更好」再装一个数据库，是一笔坏买卖。
       </p>
       <p>
-        <strong>PG 能不能做得更好，后面会深入看</strong>。<strong>那扇门开着</strong>。<strong>这里说的不是「不能」，是「今天是 21.9 倍」</strong>
+        <strong>但数据把价钱说出来了</strong>：我们的 PostgreSQL 后端 1,110.6 MB，我们的 DuckDB 那一档 50.8 MB，所以存储是 <strong>21.9 倍</strong>。
       </p>
-      <h2>四 · SQLite：它是为管理元数据引进来的，然后它让我们吃了一惊</h2>
       <p>
-        <strong>它在这儿的原因：我们的管理元数据住在 SQLite 里</strong>。<strong>它是这么进来的</strong> —— <strong>然后在实验里我们发现了别的东西</strong>
+        <strong>那个差是列式的红利，而它来自一个性质：追加数据的不变性。</strong> 行存里每一行都带自己的开销（头部 · 空值位图 · 对齐），同一列里重复的值要再存一遍；列存里那份重复正是压缩器吃的东西。<strong>事件表天生就是只追加的</strong>，所以<strong>我们没有为通用引擎的灵活性浪费任何东西 —— 我们付的是我们用不上的那份灵活性的钱</strong>。
+      </p>
+      <p>
+        <strong>PG 能不能做得更好，后面会深入看。</strong> 那扇门开着，这里说的不是「不能」，是<strong>今天是 21.9 倍</strong>。
+      </p>
+      <h2>SQLite：它是为管理元数据引进来的，然后它让我们吃了一惊</h2>
+      <p>
+        <strong>它在这儿的原因：我们的管理元数据住在 SQLite 里。</strong> 它是这么进来的 —— <strong>然后在实验里我们发现了别的东西</strong>：
       </p>
       <div class="table-wrap">
         <table>
@@ -145,45 +133,48 @@
         </table>
       </div>
       <p>
-        <strong>SQLite 写得快三倍半，内存少六倍</strong>。而在真实流量上：<strong>写比 DuckDB 快 3.2~4.2 倍</strong>（批量 4,634 ms 对 19,352 ms · 小批 24,747 ms 对 78,837 ms）。<strong>但它读得慢 15 倍</strong>（summary 1,714 ms 对 114 ms）。<strong>那笔取舍就在这两个数里</strong>
+        <strong>SQLite 写得快 3.2~4.2 倍，内存少六倍。</strong> 在真实流量上，写比 DuckDB 快 3.2~4.2 倍（批量 4,634 ms 对 19,352 ms · 小批 24,747 ms 对 78,837 ms）。<strong>但它读得慢 15 倍</strong> （summary 1,714 ms 对 114 ms）—— <strong>那笔取舍就在这两个数里</strong>。
       </p>
       <p>
-        <strong>而想法就是从这儿来的</strong>：<strong>如果写那么好、读那么差，那存储就可以 Parquet 化</strong>。<strong>历史变成 Parquet</strong>（列存 · 压得狠 · 标准）。<strong>只有热的那几天留在行存里</strong>。<strong>而查询在列式引擎里跑，两边一起</strong>
+        <strong>而想法就是从这儿来的</strong>：<strong>如果写那么好、读那么差，那么存储就可以 Parquet 化。</strong> 历史变成 Parquet（列存 · 压得狠 · 标准），只有热的那几天留在行存里，而查询在列式引擎里跑，两边一起。
       </p>
       <h3>sumimi-lite 那个实验（<strong>单独一篇</strong>）</h3>
       <p>
-        <strong>写走 SQLite · 历史导出成 Parquet · 查询用 DuckDB 读两边</strong>。<strong>那个实验是单独一篇</strong>：<a href="/zh/blog/sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a>。那里有它的三个数（写快 3.2~4.2 倍 · 内存少六倍 · 历史 52.9 M 读 0.03 s）、它的机制（<strong>导出就是 checkpoint</strong>）与它被放弃的两个理由
+        <strong>写走 SQLite · 历史导出成 Parquet · 查询用 DuckDB 读两边。</strong> 那个实验是单独一篇：<a href="/blog/sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a> —— 那里有它的三个数（写快 3.2~4.2 倍 · 内存少六倍 · 历史 52.9 MB 读 0.03 s）、它的机制（<strong>导出就是 checkpoint</strong>）与它被放弃的两个理由。
       </p>
       <p>
-        一句话在这儿：<strong>那个模式没有发货，但「存储可以用 Parquet 化解决」这句话是从它来的 —— 而它变成了冷层</strong>
+        一句话在这儿：<strong>那个模式没有发货，但「存储可以用 Parquet 化解决」这句话是从它来的 —— 而它变成了冷层。</strong>
       </p>
-      <h2>五 · 每一线的位置</h2>
+      <h2>每一线的位置</h2>
+      <p>
+        <strong>这张表是给选择者看的：左边是在的理由，右边是价钱。</strong>
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr><th>那条线</th><th>为什么在</th><th>它的价钱</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>DuckDB</strong></td><td>核心线的起点：一个文件 · 不用起服务 · 一个中型站点够</td><td>读比 ClickHouse 慢 5~6 倍 · 单热库是 121.4 M</td></tr>
-            <tr><td><strong>ClickHouse</strong></td><td>核心线的成长形态：同一批行 65.7 M，读快 5~6 倍</td><td>小批写慢 12 倍（1,025 s 对 88 s）</td></tr>
+            <tr><td><strong>DuckDB</strong></td><td>核心线的起点：一个文件 · 不用起服务 · 一个中型站点够</td><td>读比 ClickHouse 慢 5~6 倍 · 单热库是 121.4 MB</td></tr>
+            <tr><td><strong>ClickHouse</strong></td><td>核心线的成长形态：同一批行 65.7 MB，读快 5~6 倍</td><td>小批写慢 12 倍（1,025 s 对 88 s）</td></tr>
             <tr><td><strong>PostgreSQL</strong></td><td><strong>你已经在跑一个</strong></td><td><strong>存储是我们 DuckDB 那一档的 21.9 倍</strong> · 读比 DuckDB 慢 16 倍</td></tr>
             <tr><td><strong>SQLite</strong></td><td>我们的管理元数据住在那里 —— 而它是我们最快的写者</td><td>读慢 15 倍 · <strong>索引救不了自定义查询</strong></td></tr>
           </tbody>
         </table>
       </div>
-      <h2>六 · 我们带走四句话</h2>
+      <h2>我们带走四句话</h2>
       <ol>
-        <li><strong>四个后端不是一张菜单：两条线，两个迁就</strong>。核心线是 DuckDB → ClickHouse，<strong>中间那一步是换个后端，不是重写</strong> —— 因为形状只写一次</li>
-        <li><strong>另外两条因为你已经在用什么，而数把价钱说清了</strong>：<strong>PostgreSQL 多 21.9 倍的存储</strong>，<strong>SQLite 读慢 15 倍</strong></li>
-        <li><strong>列存赢在这里不是赶时髦 —— 是因为事件数据只追加</strong>。<strong>而那正好是列存的压缩吃得下的形状</strong></li>
-        <li><strong>没发货的那个实验仍然值得做</strong>：SQLite 的写与内存那两个数让我们想到「存储可以 Parquet 化」。<strong>而那变成了冷层</strong>。<strong>混合模式是通往它的路</strong></li>
+        <li><strong>四个后端不是一张菜单：两条线，两个迁就。</strong> 核心线是 DuckDB → ClickHouse，中间那 一步是换个后端，不是重写 —— 因为形状只写一次。</li>
+        <li><strong>另外两条因为你已经在用什么，而数把价钱说清了</strong>：<strong>PostgreSQL 多 21.9 倍的存储</strong>，<strong>SQLite 读慢 15 倍</strong>。</li>
+        <li><strong>列存赢在这里不是赶时髦 —— 是因为事件数据只追加</strong>，而那正好是列存的压缩吃得下的 形状。</li>
+        <li><strong>没发货的那个实验仍然值得做</strong>：SQLite 的写与内存那两个数让我们想到「存储可以 Parquet 化」，而那变成了冷层。<strong>混合模式是通往它的路。</strong></li>
       </ol>
-      <h2>七 · 这些数的边界</h2>
+      <h2>这些数的边界</h2>
       <p>
-        四条线那张表是<strong>一轮 · 一台机器</strong>（记分牌那一档：100 万访问 · 2,767,665 行）。写的那些数是另一轮。内存那两个数是第三轮（三年历史 · 20,000/s）。<strong>每个比法都在它自己那一轮里</strong>。<strong>三轮不可互换</strong>
+        四条线那张表是<strong>一轮 · 一台机器</strong>：100 万次访问 · 2,767,665 行。写的那些数是另一轮，内存那两个数是第三轮（三年历史 · 20,000/s）。<strong>每个比法都在它自己那一轮里</strong>，而三轮不可互换。
       </p>
       <p>
-        工具在私有仓；记录在 #247（那张四条线的表）· #237（新模式）· #241（写的旋钮）· D-075
+        方法写在这一篇里；工具在私有仓。
       </p>
 </article>
 
@@ -202,9 +193,9 @@
     </p>
     <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../../">首页</a></li>
-      <li><a href="../../../docs/">文档</a></li>
-      <li><a href="../../blog/">Blog</a></li>
+      <li><a href="../../">首页</a></li>
+      <li><a href="../../docs/">文档</a></li>
+      <li><a href="../../blog/">博客</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

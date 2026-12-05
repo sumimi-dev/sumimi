@@ -25,7 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "After the migration — what umami's data weighs once it is in ours", "description": "Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami's own tables.", "url": "https://sumimi.dev/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "After the migration — what umami's data weighs once it is in ours", "item": "https://sumimi.dev/blog/after-the-migration/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/after-the-migration/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/after-the-migration/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/after-the-migration/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -58,7 +58,7 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span> <a class="lang-switch" href="zh/">中文</a></p>
+      <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
       <h1 class="page-title">After the migration — what umami's data weighs once it is in ours</h1>
       <p class="page-lede">
         Our feature list follows umami's, so the question people ask is the obvious
@@ -69,32 +69,32 @@ fixture.
     </div>
 
     <article class="post-body">
-      <h2>The setup</h2>
+      <h2>The umami we measured: eight sites, three and a half years</h2>
       <p>
-        A local <strong>umami v2.20.2 on PostgreSQL 15.20</strong>, snapshot of 2026-11-27, <strong>eight sites</strong>:
+        A local <strong>umami v2.20.2 on PostgreSQL 15.20</strong>, snapshot of 2026-11-27, <strong>eight sites</strong>. The table is the inventory of that snapshot: how much of what there is, and the two gaps in it.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th></th></tr>
+            <tr><th>what</th><th>how much</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>events</strong></td><td><strong>7,344,377</strong> = 7,325,792 page views + 18,585 custom events</td></tr>
             <tr><td><strong>visitors / sessions</strong></td><td>2,307,917 distinct <code>session_id</code> · 4,600,970 distinct <code>visit_id</code></td></tr>
             <tr><td><strong>the period</strong></td><td>2023-03-09 → 2026-11-27</td></tr>
-            <tr><td><strong>the properties and the revenue</strong></td><td><strong>zero rows</strong>  — the property mapping cannot be checked on this data (it needs another sample)</td></tr>
-            <tr><td><strong>a hole in the session table</strong></td><td>60,957 of the visitors in the events (2.6%) have <strong>no</strong> session row  — their dimensions are empty after the import</td></tr>
+            <tr><td><strong>the properties and the revenue</strong></td><td><strong>zero rows</strong> — the property mapping cannot be checked on this data (it needs another sample)</td></tr>
+            <tr><td><strong>a hole in the session table</strong></td><td>60,957 of the visitors in the events (2.6%) have <strong>no</strong> session row — their dimensions are empty after the import</td></tr>
           </tbody>
         </table>
       </div>
       <h2>Three levers, in this order</h2>
       <p>
-        Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD.
+        Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD. The four rows are four states of the same data, and the letters are how the three levers are counted below: <strong>A → B</strong> is lever one (the shape), <strong>B → B'</strong> is lever three (the row order), and <strong>B' → C</strong> is lever two (the ids).
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th>size</th><th>per row</th></tr>
+            <tr><th>state</th><th>size</th><th>per row</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>A</strong> · umami's own tables (26 columns, its uuids)</td><td>397.6 MB</td><td>54.1 B</td></tr>
@@ -104,7 +104,7 @@ fixture.
           </tbody>
         </table>
       </div>
-      <h3>Lever one: the shape makes it bigger</h3>
+      <h3>Lever one, A → B: the shape makes it bigger</h3>
       <p>
         <strong>A → B is +22.2 bytes a row (+165 MB, +43%).</strong> That is not a mistake — it is the price of our shape:
       </p>
@@ -113,93 +113,99 @@ fixture.
         <li>and we carry one more column (<code>session_start</code>).</li>
       </ul>
       <p>
-        <strong>Our shape is bigger on purpose</strong>, because a report never has to reach for a second table.  The price has to be paid back twice over, and it is.
+        <strong>Our shape is bigger on purpose</strong>, because a report never has to reach for a second table. The price has to be paid back twice over, and it is.
       </p>
-      <h3>Lever two: the ids are the saving</h3>
+      <h3>Lever three, B → B': the row order is free</h3>
+      <p>
+        Same data, same columns, same ids — <strong>sorted by time</strong>: <strong>−8.5 bytes a row (−130 MB, −24%)</strong>.
+      </p>
+      <p>
+        <strong>One column explains most of it</strong>: <code>page_title</code> differs by 8.5 bytes a row on its own. <strong>The same titles, next to each other, are what ZSTD can actually compress</strong> — a high-cardinality text column only compresses when the values that repeat sit next to each other. <strong>And the same trick works on our cold tier's shards.</strong>
+      </p>
+      <h3>Lever two, B' → C: the ids are the saving</h3>
+      <p>
+        The same three id columns, before and after: how many bytes each one takes on a row, and what the difference is.
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>column</th><th>their id</th><th>our id</th><th>the difference</th></tr>
+            <tr><th>column</th><th>their id (B/row)</th><th>our id (B/row)</th><th>the difference (B/row)</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>event_id</code></td><td>16.00 B/row</td><td><strong>0.68 B/row</strong></td><td><strong>−15.32</strong></td></tr>
-            <tr><td><code>visit_id</code></td><td>10.00 B/row</td><td><strong>1.12 B/row</strong></td><td><strong>−8.88</strong></td></tr>
-            <tr><td><code>session_id</code></td><td>10.07 B/row</td><td><strong>4.68 B/row</strong></td><td><strong>−5.39</strong></td></tr>
+            <tr><td><code>event_id</code></td><td>16.00</td><td><strong>0.68</strong></td><td><strong>−15.32</strong></td></tr>
+            <tr><td><code>visit_id</code></td><td>10.00</td><td><strong>1.12</strong></td><td><strong>−8.88</strong></td></tr>
+            <tr><td><code>session_id</code></td><td>10.07</td><td><strong>4.68</strong></td><td><strong>−5.39</strong></td></tr>
             <tr><td><strong>together</strong></td><td>36.07</td><td>6.48</td><td><strong>−29.59 B/row (−217 MB)</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>Ours are not random uuids.</strong> <code>event_id</code> and <code>visit_id</code> are a v8 uuid made of <strong>one random half per instance plus a dense counter</strong>, so the random half is the same on every row (the dictionary eats it) and the counter is dense (the engine's difference code eats it). umami's three are random uuids. <strong>and a random uuid does not compress</strong>
+        <strong>Ours are not random uuids.</strong> <code>event_id</code> and <code>visit_id</code> are a v8 uuid made of <strong>one random half per instance plus a dense counter</strong>, so the random half is the same on every row (the dictionary eats it) and the counter is dense (the engine's difference code eats it). umami's three are random uuids, <strong>and a random uuid does not compress</strong>.
       </p>
-      <h3>Lever three: the row order is free</h3>
-      <p>
-        Same data, same columns, same ids — <strong>sorted by time</strong>: <strong>−8.5 bytes a row (−130 MB, −24%)</strong>.
-      </p>
-      <p>
-        <strong>One column explains most of it</strong>: <code>page_title</code> differs by 8.5 bytes a row on its own. <strong>the same titles, next to each other, are what ZSTD can actually compress</strong>. <strong>and the same trick works on our cold tier's shards</strong>
-      </p>
-      <h3>The net</h3>
+      <h3>The net: 43% smaller than umami, with 51 columns to its 26</h3>
       <p>
         <strong>225.6 MB against umami's 397.6 MB — 43% smaller</strong>, and ours has <strong>51 columns</strong> against umami's 26.
       </p>
       <p>
         <strong>The answer to the question we set out to answer</strong>: the id rewrite <strong>can</strong> be done cheaply, and it saves more than the reshape costs — <strong>+165 MB for the shape, −217 MB for the ids, and −130 MB for the order on top.</strong>
       </p>
-      <h2>The efficiency of it</h2>
+      <h2>The rewrite is cheap; the shape is what we paid for</h2>
       <p>
         The rewrite is <strong>two <code>row_number()</code>s and the first 8 bytes of an md5</strong>:
       </p>
       <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
       <p>
-        <strong>The "expensive" transformation is the cheap one.</strong>  What was expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports never have to reach for a second table
+        <strong>The "expensive" transformation is the cheap one.</strong> What was expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports never have to reach for a second table.
       </p>
-      <h2>The whole thing, end to end</h2>
+      <h2>The whole thing, end to end: three byte counts for the same 7.3M rows</h2>
       <p>
-        Then the import itself: the rows land in the <strong>cold tier</strong>, as a <strong>standard Iceberg table</strong> — not a private format, with the field ids Iceberg asks for.
+        Then the import itself: the rows land in the <strong>cold tier</strong>, as a <strong>standard Iceberg table</strong> — not a private format, with the field ids Iceberg asks for. The three rows below are <strong>three byte counts of the same 7,344,377 rows, and they measure different things</strong>: the cold tier on the disk, umami's live PostgreSQL database, and the same data as a ZSTD Parquet file.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th></th></tr>
+            <tr><th>what</th><th>size</th><th>what it measures</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>on disk (the cold tier)</strong></td><td><strong>310,253,706 B</strong> (42.2 B/row)</td></tr>
-            <tr><td><strong>umami's live PostgreSQL database</strong></td><td>12,963,655,015 B, so <strong>41.8× smaller</strong></td></tr>
-            <tr><td><strong>the same data as ZSTD Parquet</strong></td><td>225,579,945 B  — 57.5×, so <strong>the Snappy copy is 37.5% bigger than the ZSTD one</strong></td></tr>
+            <tr><td><strong>on disk (the cold tier)</strong></td><td><strong>310,253,706 B</strong> (42.2 B/row)</td><td>the imported table as it sits in our cold tier</td></tr>
+            <tr><td><strong>umami's live PostgreSQL database</strong></td><td>12,963,655,015 B → <strong>41.8× smaller</strong></td><td>a live database, with its indexes, its materialized summaries and its dead space</td></tr>
+            <tr><td><strong>the same data as ZSTD Parquet</strong></td><td>225,579,945 B → 57.5×</td><td>the same rows as a file, with nothing else in it</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>That 37.5% is the engine's writer, not our design</strong>: DuckDB's Iceberg writer only offers Snappy, and our own writer writes ZSTD. it will be fixed when the engine's writer can be told what to do
+        <strong>That 37.5% is the engine's writer, not our design</strong>: DuckDB's Iceberg writer only offers Snappy, and our own writer writes ZSTD. The Snappy copy is 37.5% bigger than the ZSTD one, and it will be fixed when the engine's writer can be told what to do.
       </p>
       <p>
-        <strong>The numbers come out identical, item by item</strong>: 2,878,342 page views · 642,990 visitors · 1,350,876 visits · 990,269 bounces · 53.58 s average — <strong>the same as umami's</strong>
+        <strong>The numbers come out identical, item by item</strong>: 2,878,342 page views · 642,990 visitors · 1,350,876 visits · 990,269 bounces · 53.58 s average — <strong>the same as umami's</strong>.
       </p>
       <p>
-        <strong>Four things can read it</strong>: our own reports (the command line too: <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code>  — 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg
+        <strong>Four things can read it</strong>: our own reports (the command line too: <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> → 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg.
       </p>
       <p>
-        And <strong>the product's path has no "convert the Parquet into a DuckDB file" step</strong>. the imported rows go where old rows go — the cold tier — and the hot tier's file does not hold them
+        And <strong>the product's path has no "convert the Parquet into a DuckDB file" step</strong>: the imported rows go where old rows go — the cold tier — and the hot tier's file does not hold them.
       </p>
       <h2>What the rewrite costs, said plainly</h2>
       <ul>
-        <li><strong>The rewritten ids no longer correspond one-to-one with umami's.</strong>  To reconcile the books you need the mapping: 2,307,917 visitors + 4,600,970 sessions  — <strong>two small tables</strong>, optionally exported.</li>
+        <li><strong>The rewritten ids no longer correspond one-to-one with umami's.</strong> To reconcile the books you need the mapping: 2,307,917 visitors + 4,600,970 sessions → <strong>two small tables</strong>, optionally exported.</li>
         <li><strong>The rewritten <code>event_id</code> / <code>visit_id</code> belong to <em>this</em> instance</strong>, so they are only meaningful here — which is what our ids are defined to be.</li>
-        <li><strong><code>session_id</code> is the first 8 bytes of an md5</strong>, not our own hash, so <strong>the same visitor must still line up before and after the migration</strong>. <strong>the mapping table is the only thing that can do that</strong></li>
+        <li><strong><code>session_id</code> is the first 8 bytes of an md5</strong>, not our own hash, so <strong>the same visitor must still line up before and after the migration</strong>, and <strong>the mapping table is the only thing that can do that</strong>.</li>
       </ul>
       <h2>What we take away</h2>
       <ol>
         <li><strong>A migrated database's size is decided by three levers</strong>: the shape, the ids, and the row order. Ours: <strong>+165 MB, −217 MB, −130 MB</strong>.</li>
         <li><strong>The shape is the expensive one, and it is bought on purpose</strong> — a report never reaches for a second table.</li>
-        <li><strong>The rewrite is cheap</strong> (8.4 seconds for 7.3M rows). so the question is never "can we afford to rewrite the ids" but "should the shape have been different".</li>
-        <li><strong>The order is free</strong>. the same reasoning that took 8.5% off our Parquet shards takes 24% off a migrated database.</li>
+        <li><strong>The rewrite is cheap</strong> (8.4 seconds for 7.3M rows), so the question is never "can we afford to rewrite the ids" but "should the shape have been different".</li>
+        <li><strong>The order is free</strong>: the same reasoning that took 8.5% off our Parquet shards takes 24% off a migrated database.</li>
       </ol>
-      <h2>Caveats</h2>
+      <p>
+        The method behind this article is written up in <a href="/blog/version-by-version/">version by version</a>.
+      </p>
+      <h2>What these numbers do and do not cover</h2>
       <ul>
-        <li><strong>Two different comparisons, and they are not the same one.</strong> 397.6 MB against 225.6 MB is <strong>table against table</strong> (both as Parquet)  — 43% smaller. The 12.96 GB against 310 MB is <strong>database against database</strong> (umami's live PostgreSQL, with its indexes, its materialized summaries and its dead space, against our cold tier)  — 41.8× smaller. Only the first one is apples to apples.</li>
-        <li><strong>The properties were not on this data</strong> (umami's <code>event_data</code> had zero rows), so the property mapping needs another sample</li>
-        <li><strong>2.6% of the visitors have no session row</strong>, so their dimensions are empty after the import (in an older snapshot it was 15% — the newer data is much better.)</li>
+        <li><strong>Two different comparisons, and they are not the same one.</strong> 397.6 MB against 225.6 MB is <strong>table against table</strong> (both as Parquet) → 43% smaller. The 12.96 GB against 310 MB is <strong>database against database</strong> (umami's live PostgreSQL, with its indexes, its materialized summaries and its dead space, against our cold tier) → 41.8× smaller. Only the first one is apples to apples.</li>
+        <li><strong>The properties were not on this data</strong> (umami's <code>event_data</code> had zero rows), so the property mapping needs another sample.</li>
+        <li><strong>2.6% of the visitors have no session row</strong>, so their dimensions are empty after the import (in an older snapshot it was 15% — the newer data is much better).</li>
         <li>The measuring tools are private; every number here was measured on the machine above, and the method is written down in the post itself.</li>
       </ul>
 </article>

@@ -43,9 +43,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../../">首页</a></li>
-        <li><a href="../../../docs/">文档</a></li>
-        <li><a href="../../zh/" aria-current="page">博客</a></li>
+        <li><a href="../../">首页</a></li>
+        <li><a href="../../docs/">文档</a></li>
+        <li><a href="../../blog/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -68,79 +68,105 @@
 
     <article class="post-body">
       <p>
-        <strong>每一篇是什么</strong>：<strong>一个关键细节 · 本质是一份「设计与实验报告」</strong>。<strong>一个决定 · 它的机制 · 量出来的数 · 那一处亏的</strong>
-      </p>
-      <p>
-        <strong>而分工是这样</strong>（所有者 2026-12-05）。<strong>博客放的是实验报告</strong>（就是这一堆）。<strong>原理介绍在 <code>docs/</code> 里面</strong>（后面写）。<strong>所以下面第四节那六条设计理念，就是交给 <code>docs/</code> 的那一份</strong> —— <strong>回顾文章引用它们，原理介绍展开它们</strong>
+        每一篇都是一个关键细节：本质上是一份设计与实验报告 —— <strong>一个决定、它的机制、量出来的数、以及那一处亏的</strong>。分工是刻意的：博客放的是实验报告（就是这一堆），原理本身写在 <code>docs/</code> 里面。所以下面那六条设计理念就是交给 <code>docs/</code> 的那一份 —— 回顾文章引用它们，原理介绍展开它们。以后还会有别的回顾文章（例如发 v0.10.0 或 v1.0.0 的时候）。
       </p>
       <h2>一 · 那条线：三个目标，四个优先级</h2>
       <p>
-        <strong>三个目标</strong>（所有者的原话 · D-080）：
+        <strong>三个目标是所有者的原话</strong>：
       </p>
       <ol>
-        <li><strong>极致的存储优化</strong> —— 让小鸡 VPS 的磁盘静静跑上几年，<strong>不因磁盘不足中断</strong></li>
-        <li><strong>极致的查询速度</strong> —— 别让 VPS 返回时间过长，<strong>把数据回取 timeout 弄成残缺</strong></li>
+        <li><strong>极致的存储优化</strong> —— 让小鸡 VPS 的磁盘静静跑上几年，不因磁盘不足中断</li>
+        <li><strong>极致的查询速度</strong> —— 别让 VPS 返回时间过长，把数据回取 timeout 弄成残缺</li>
         <li><strong>省心</strong> —— 数据备份与 rotate 管理</li>
       </ol>
       <p>
-        <strong>四个方向是「设计与衡量的优先级」</strong>（所有者 2026-12-05 的更正：<strong>不是一张优劣表</strong>）。<strong>存储极致 → 内存不爆 → 写入速度 → 查询快</strong>
+        <strong>四个方向是「设计与衡量的优先级」</strong>，这不是一张优劣表：先把存储做到极致，再让内存不爆，再把写快，最后才是查得快。
       </p>
       <p>
-        <strong>以这三个目标为轴，从 0.1.0 一路优化</strong>。最后在<strong>同一个数据集 · 同等收集等级</strong>下：<strong>对 umami 是多少 · 对 plausible / ClickHouse 达到多少</strong>
+        <strong>这三个目标从 0.1.0 起就是我们的那根轴</strong>，每一次取舍都记在它们名下，而不是记在「哪个引擎更好」的名下。我们要到的终点是一次比较：在同一个数据集、同等收集等级下，对 umami 是多少，对 plausible / ClickHouse 达到多少。
       </p>
-      <h2>二 · 这些文章</h2>
+      <h2>二 · 这八篇</h2>
+      <p>
+        <strong>先看第三列</strong> —— 它说每一篇回答什么。里面的数都出自那一篇自己那一轮量测，所以跨行不可比。
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr><th>#</th><th>文章</th><th>它回答什么</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>01</strong></td><td><a href="/zh/blog/the-sort-key/">排序键值多少</a> · <a href="/zh/blog/the-sort-key/">en</a></td><td><strong>我们在盘上输给 ClickHouse，原因不是引擎，是键</strong> —— 而<strong>同一个键在 Parquet 值 8.5%，在 DuckDB 自己的存储只值 1.6%</strong>；顺带：热库那一份 25% 是死块，冷层那一笔交易（存储少 58% · 查询慢 2.5 倍）</td></tr>
-            <tr><td><strong>02</strong></td><td><a href="/zh/blog/duckdb-compression/">DuckDB 的压缩旋钮</a> · <a href="/zh/blog/duckdb-compression/">en</a></td><td><strong>逐列的压法一个都赢不了引擎自己（51 列全部是它赢）</strong> —— 而<strong>时间的单位才是杠杆</strong>（截短值一个字节都不省）</td></tr>
-            <tr><td><strong>03</strong></td><td><a href="/zh/blog/duckdb-vs-postgresql/">DuckDB 对 PostgreSQL</a> · <a href="/zh/blog/duckdb-vs-postgresql/">en</a></td><td><strong>引擎比调优值钱</strong>：比 umami 小 <strong>67 倍</strong>，比<strong>我们自己</strong>的 PG 后端小 <strong>22 倍</strong></td></tr>
-            <tr><td><strong>04</strong></td><td><a href="/zh/blog/version-by-version/">按版本走</a> · <a href="/zh/blog/version-by-version/">en</a></td><td><strong>每一版只动一件事，先量后动，亏的也写进去</strong> —— v0.5 的引擎取舍 → v0.6 的 id（那一行 −63%）→ v0.7 的属性（−97.3%）→ v0.8 的键 → v0.9 的索引</td></tr>
-            <tr><td><strong>05</strong></td><td><a href="/zh/blog/after-the-migration/">迁移之后</a> · <a href="/zh/blog/after-the-migration/">en</a></td><td><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 <strong>+165 M</strong> · id <strong>−217 M</strong> · 行序 <strong>−130 M</strong></td></tr>
-            <tr><td><strong>06</strong></td><td><a href="/zh/blog/where-the-properties-live/">属性放哪</a> · <a href="/zh/blog/where-the-properties-live/">en</a></td><td><strong>一个决定里的四个故事</strong>：EAV 表 · 宽表为何是 map · 三个类型的 map · <code>has-props</code> 的 0-3 bit 与那个空的 mask</td></tr>
-            <tr><td><strong>07</strong></td><td><a href="/zh/blog/why-four-backends/">为何四条线</a> · <a href="/zh/blog/why-four-backends/">en</a></td><td><strong>四条后端不是一张菜单</strong>：两条核心线（迁移是换后端不是重写）+ 两个迁就（PG 21.9 倍 · SQLite 读慢 15 倍）</td></tr>
-            <tr><td><strong>08</strong></td><td><a href="/zh/blog/sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a> · <a href="/zh/blog/sumimi-lite/">en</a></td><td><strong>那个实验的报告</strong>：三个数 · 机制（<strong>导出就是 checkpoint</strong>）· 两个放弃的理由 · 而<strong>它变成了冷层</strong></td></tr>
+            <tr><td><strong>01</strong></td><td><a href="/zh/blog/the-sort-key/">排序键值多少</a> · <a href="/blog/the-sort-key/">en</a></td><td><strong>我们在盘上输给 ClickHouse，原因不是引擎，是键</strong>；同一个键在 Parquet 值 8.5%，在 DuckDB 自己的存储只值 1.6%。顺带：热库那一份 25% 是死块，冷层那一笔交易（存储少 58% · 查询慢 2.5 倍）</td></tr>
+            <tr><td><strong>02</strong></td><td><a href="/zh/blog/duckdb-compression/">DuckDB 的压缩旋钮</a> · <a href="/blog/duckdb-compression/">en</a></td><td><strong>逐列的压法一个都赢不了引擎自己（51 列全部是它赢）</strong>；时间的单位才是杠杆，截短值一个字节都不省</td></tr>
+            <tr><td><strong>03</strong></td><td><a href="/zh/blog/duckdb-vs-postgresql/">DuckDB 对 PostgreSQL</a> · <a href="/blog/duckdb-vs-postgresql/">en</a></td><td><strong>引擎比调优值钱</strong>：比 umami 小 67 倍，比我们自己的 PG 后端小 22 倍</td></tr>
+            <tr><td><strong>04</strong></td><td><a href="/zh/blog/version-by-version/">按版本走</a> · <a href="/blog/version-by-version/">en</a></td><td><strong>每一版只动一件事，先量后动，亏的也写进去</strong> —— v0.5 的引擎取舍 → v0.6 的 id（那一行 −63%）→ v0.7 的属性（−97.3%）→ v0.8 的键 → v0.9 的索引</td></tr>
+            <tr><td><strong>05</strong></td><td><a href="/zh/blog/after-the-migration/">迁移之后</a> · <a href="/blog/after-the-migration/">en</a></td><td><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 +165 M · id −217 M · 行序 −130 M</td></tr>
+            <tr><td><strong>06</strong></td><td><a href="/zh/blog/where-the-properties-live/">属性放哪</a> · <a href="/blog/where-the-properties-live/">en</a></td><td><strong>一个决定里的四个故事</strong>：EAV 表 · 宽表为何是 map · 三个类型的 map · <code>has-props</code> 的 0-3 bit 与那个空的 mask</td></tr>
+            <tr><td><strong>07</strong></td><td><a href="/zh/blog/why-four-backends/">为何四条线</a> · <a href="/blog/why-four-backends/">en</a></td><td><strong>四条后端不是一张菜单</strong>：两条核心线（迁移是换后端不是重写）+ 两个迁就（PG 21.9 倍 · SQLite 读慢 15 倍）</td></tr>
+            <tr><td><strong>08</strong></td><td><a href="/zh/blog/sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a> · <a href="/blog/sumimi-lite/">en</a></td><td><strong>那个实验的报告</strong>：三个数 · 机制（导出就是 checkpoint）· 两个放弃的理由 · 而它变成了冷层</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>还没写的</strong>（目录在 mneme#288）：<strong>写入速度</strong>（批量提交 · 把排序后置）· <strong>查询加速</strong>（v0.9.0 的关键：外部索引）· <strong>里程 · 集大成</strong>（v0.9.x 成熟时的那一篇）· <strong>收集器与分析器分离</strong>（预留的那个可能）
+        <strong>还有四篇没写</strong>：写入速度（批量提交 · 把排序后置）· 查询加速（v0.9.0 的关键：外部索引）· 里程 · 集大成（v0.9.x 成熟时的那一篇）· 收集器与分析器分离（预留的那个可能）。
       </p>
-      <h2>三 · 这些文章共同遵守的规矩</h2>
-      <ol>
-        <li><strong>每一件都先量后做</strong>。<strong>量不出来的，不做</strong></li>
-        <li><strong>亏的也写进去</strong>。v0.7 的属性过滤（0.6 → 6.5 ms）· 冷层那一笔（存储换查询）。<strong>只报赚的那一半的不是量测</strong></li>
-        <li><strong>跨版本的体积不可比</strong>。每一版只在自己的那一轮里比改前改后</li>
-        <li><strong>每一篇只动一件事</strong>。一个决定一个故事。<strong>所以它们是分开的文章</strong></li>
-        <li><strong>发表之前，把事实重新对一遍</strong>。<strong>代码现在是什么样子 · issue 里的数 · 有漂移 就标出来</strong>。<strong>我们做的东西太多，有时候会漂</strong>。<strong>这些文章是把认知钉住的那一层</strong> —— <strong>不是宣传</strong></li>
-      </ol>
-      <h2>四 · 它们共同的那几条设计理念（给以后的回顾文章引用）</h2>
+      <h2>三 · 它们共同的那几条设计理念</h2>
+      <p>
+        <strong>这六条就是这一堆文章共同的主张。</strong>以后写回顾文章时引用它们，而不是重讲一遍每个故事；它们也是 <code>docs/</code> 里那几篇原理介绍的骨架。右边那一列说的是每条理念出自哪一篇，以及它到底管什么事。
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th>那条理念</th><th>出自</th></tr>
+            <tr><th></th><th>那条理念</th><th>出自哪一篇，管什么事</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>①</strong></td><td><strong><a href="https://sumimi.dev/storage/order-is-the-lever/zh/">顺序是压缩的杠杆</a></strong> —— 相关才有高密度，键是数据库里最便宜的一样东西</td><td><a href="/zh/blog/the-sort-key/">01</a> · D-079</td></tr>
-            <tr><td><strong>②</strong></td><td><strong><a href="https://sumimi.dev/storage/the-storage-does-not-bend/zh/">存储不迁就分析需求</a></strong> —— 因为<strong>分析需求是发散的</strong>。用<strong>索引</strong>满足（索引加在数据旁边，不改数据本身）</td><td><a href="/zh/blog/version-by-version/">04</a> · D-080</td></tr>
-            <tr><td><strong>③</strong></td><td><strong><a href="https://sumimi.dev/storage/the-shape-is-written-once/zh/">形状只写一次</a></strong> —— 每个引擎只填自己那一行拼法。于是<strong>迁移是换个后端，不是重写</strong></td><td><a href="/zh/blog/where-the-properties-live/">06</a> · <a href="/zh/blog/why-four-backends/">07</a></td></tr>
-            <tr><td><strong>④</strong></td><td><strong><a href="https://sumimi.dev/storage/append-only-is-the-dividend/zh/">列式的红利来自「追加数据的不变性」</a></strong>。而我们付的是<strong>用不上的灵活性</strong>的钱</td><td><a href="/zh/blog/why-four-backends/">07</a></td></tr>
-            <tr><td><strong>⑤</strong></td><td><strong><a href="https://sumimi.dev/storage/parquet-ifies-the-storage/zh/">存储的问题可以用 Parquet 化解决</a></strong> —— 热的那一份是临时的。而<strong>排序后置到冷层生成时</strong></td><td><a href="/zh/blog/sumimi-lite/">08</a> · <a href="/zh/blog/the-sort-key/">01</a></td></tr>
-            <tr><td><strong>⑥</strong></td><td><strong><a href="https://sumimi.dev/storage/the-unit-is-the-lever/zh/">时间列的单位是杠杆，值的精度不是</a></strong></td><td><a href="/zh/blog/duckdb-compression/">02</a></td></tr>
+            <tr><td><strong>①</strong></td><td><a href="https://sumimi.dev/storage/order-is-the-lever/zh/">顺序是压缩的杠杆</a> —— 相关才有高密度，所以<strong>键是数据库里最便宜的一样东西</strong></td><td><a href="/zh/blog/the-sort-key/">排序键值多少</a> —— 把行重排一遍，同一份数据就变小</td></tr>
+            <tr><td><strong>②</strong></td><td><a href="https://sumimi.dev/storage/the-storage-does-not-bend/zh/">存储不迁就分析需求</a> —— 因为<strong>分析需求是发散的</strong>，所以用<strong>索引</strong>满足（索引加在数据旁边，不改数据本身）</td><td><a href="/zh/blog/version-by-version/">按版本走</a> —— 还没想到的那种问法，也答得出来</td></tr>
+            <tr><td><strong>③</strong></td><td><a href="https://sumimi.dev/storage/the-shape-is-written-once/zh/">形状只写一次</a> —— 每个引擎只填自己那一行拼法，于是<strong>迁移是换个后端，不是重写</strong></td><td><a href="/zh/blog/where-the-properties-live/">属性放哪</a> · <a href="/zh/blog/why-four-backends/">为何四条线</a> —— 行写一次，引擎来读</td></tr>
+            <tr><td><strong>④</strong></td><td><a href="https://sumimi.dev/storage/append-only-is-the-dividend/zh/">列式的红利来自「追加数据的不变性」</a> —— 而我们付的是<strong>用不上的灵活性</strong>的钱</td><td><a href="/zh/blog/why-four-backends/">为何四条线</a> —— 列式便宜，只因为行从不变</td></tr>
+            <tr><td><strong>⑤</strong></td><td><a href="https://sumimi.dev/storage/parquet-ifies-the-storage/zh/">存储的问题可以用 Parquet 化解决</a> —— 热的那一份是临时的，<strong>排序后置到冷层生成时</strong></td><td><a href="/zh/blog/sumimi-lite/">SQLite 写入快</a> · <a href="/zh/blog/the-sort-key/">排序键值多少</a> —— 把贵的那件事，推到值得付钱的时候再做</td></tr>
+            <tr><td><strong>⑥</strong></td><td><a href="https://sumimi.dev/storage/the-unit-is-the-lever/zh/">时间列的单位是杠杆，值的精度不是</a></td><td><a href="/zh/blog/duckdb-compression/">DuckDB 的压缩旋钮</a> —— 存秒而不是存微秒，字节在那里</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>四 · 所以现在轮到谁</h2>
+      <p>
+        <strong>三个目标对着四个优先级</strong>，每一行一句话 —— 这是写下这篇时这条线的位置。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>目标</th><th>优先级</th><th>现在到哪了</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>存储</strong></td><td>存储极致</td><td><strong>第一</strong> —— 存储先做</td><td><strong>大体做完，数也在</strong> —— 键、形状与冷层是 01、05、08 三篇。剩下的是热库那份的死块重写。</td></tr>
+            <tr><td><strong>内存</strong></td><td>（它服务于存储与查询）</td><td><strong>第二</strong> —— 内存不爆</td><td><strong>作为决定做完了，作为实验也做完了</strong> —— 06 是「属性放哪」的四个故事；剩下的是 EAV 表将来当加速视图。</td></tr>
+            <tr><td><strong>写入速度</strong></td><td>（它服务于存储与省心）</td><td><strong>第三</strong> —— 写快</td><td><strong>还没写</strong> —— 两个杠杆都在（批量提交、排序后置），但它们那一轮的量测就是还缺的那一篇。</td></tr>
+            <tr><td><strong>查询速度</strong></td><td>查询极致</td><td><strong>第四</strong> —— 最后才查得快</td><td><strong>就是故意放在最后</strong> —— v0.9.0 的外部索引就是答案，而查询加速那篇是我们下一篇要写的。</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>这六条就是这一堆文章共同的主张</strong>。<strong>以后写回顾文章时，引用它们，而不是重讲一遍每个故事</strong>。<strong>而它们就是 <code>docs/</code> 里那几篇原理介绍的骨架</strong>
+        <strong>短版本</strong>：存储与内存已经量过、写过；写入速度与查询速度量过了，但还没成篇。所以下一篇是写入速度，再下一篇是查询加速 —— 两篇都在上面「还没写」的那一栏里。
       </p>
-      <h2>五 · 这些数的规矩（每一篇都适用）</h2>
+      <h2>五 · 关于这一堆文章怎么写的</h2>
+      <p>
+        <strong>这八篇之间共同的规矩有五条。</strong>它们说的是怎么写，不是说存储 —— 所以放在最后。
+      </p>
+      <ol>
+        <li><strong>每一件都先量后做</strong> —— 量不出来的，不做。</li>
+        <li><strong>亏的也写进去</strong> —— v0.7 的属性过滤（0.6 → 6.5 ms）、冷层那一笔（存储换查询）。只报赚的那一半的不是量测。</li>
+        <li><strong>跨版本的体积不可比</strong> —— 每一版只在自己的那一轮里比改前改后。</li>
+        <li><strong>每一篇只动一件事</strong> —— 一个决定一个故事，所以它们是分开的文章。</li>
+        <li><strong>发表之前，把事实重新对一遍</strong> —— 代码现在是什么样子、那些数当初是怎么记的，有漂移就标出来。我们做的东西太多，有时候会漂；这些文章是把认知钉住的那一层，不是宣传。</li>
+      </ol>
+      <h2>六 · 这些数的规矩</h2>
+      <p>
+        <strong>管住这些文章里每一个数的规矩有三条</strong>，也是你可以把其中一个数引到别处去的原因。
+      </p>
       <ul>
-        <li><strong>每一篇的数都在它自己那一轮里量的</strong>。<strong>跨篇的体积不可比</strong>。每一篇都写着自己的「这些数的边界」</li>
-        <li><strong>工具在私有仓</strong>（那是我们的规矩：<em>the benchmark code stays private; the result does not have to</em>）。<strong>结果与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a></strong></li>
-        <li><strong>记分牌在 mneme#247</strong>。<strong>每一篇引用的数都能在那里对到</strong></li>
+        <li><strong>每一篇的数都在它自己那一轮里量的</strong>，所以跨篇的体积不可比，每一篇都写着自己的「这些数的边界」。</li>
+        <li><strong>工具在私有仓</strong> —— 那是我们的规矩：the benchmark code stays private; the result does not have to。所以结果与原始输出放在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 里。</li>
+        <li><strong>这些文章引用的每一个数都能对上</strong> —— 对着我们记的那块记分牌，它的说明写在文档里。</li>
       </ul>
 </article>
 
@@ -159,9 +185,9 @@
     </p>
     <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../../">首页</a></li>
-      <li><a href="../../../docs/">文档</a></li>
-      <li><a href="../../blog/">Blog</a></li>
+      <li><a href="../../">首页</a></li>
+      <li><a href="../../docs/">文档</a></li>
+      <li><a href="../../blog/">博客</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

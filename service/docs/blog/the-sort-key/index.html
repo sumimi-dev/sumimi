@@ -25,7 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "What a sort key is worth — DuckDB against ClickHouse, on the same rows", "description": "We lost to ClickHouse on disk, and the cause was not the engine: it was the order the rows were written in. Reordering the key won us 8.5% — and the same key is worth only 1.6% in DuckDB's own storage.", "url": "https://sumimi.dev/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "What a sort key is worth — DuckDB against ClickHouse, on the same rows", "item": "https://sumimi.dev/blog/the-sort-key/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-sort-key/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-sort-key/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-sort-key/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -58,7 +58,7 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span> <a class="lang-switch" href="zh/">中文</a></p>
+      <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span></p>
       <h1 class="page-title">What a sort key is worth — DuckDB against ClickHouse, on the same rows</h1>
       <p class="page-lede">
         <strong>We lost to ClickHouse on disk, and the cause was not the engine.</strong> It was the
@@ -69,7 +69,7 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
     </div>
 
     <article class="post-body">
-      <h2>The setup</h2>
+      <h2>One dataset, two engines, one machine</h2>
       <p>
         We build <a href="https://github.com/sumimi-dev/sumimi">Sumimi</a>, an open-source analytics product. Its storage has two tiers:
       </p>
@@ -78,16 +78,19 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         <li>the <strong>cold tier</strong> — the older days, sealed into Parquet shards, read back through DuckDB.</li>
       </ul>
       <p>
-        The same product also has a ClickHouse backend. So we can put <strong>the same rows</strong> into <strong>two engines</strong> on <strong>the same machine</strong> and compare — which is the only comparison that means anything.
+        The same product also has a ClickHouse backend. So we can put <strong>the same rows</strong> into <strong>two engines</strong> on <strong>the same machine</strong> and compare — which is the only comparison that means anything, because everything else (the rows, the machine, the write path) is held fixed.
       </p>
       <p>
         One dataset for everything below: <strong>three sites, 45 days, 1,000,000 visits, 2,767,665 event rows, 56 columns</strong>, written by the product's own write path.
       </p>
-      <h2>The row we lost</h2>
+      <h2>The row we lost: our cold tier was bigger than our ClickHouse</h2>
+      <p>
+        The first table of the story is the one that made us look: two numbers, our own cold tier and our own ClickHouse, on the disk, in megabytes.
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th>on the disk</th></tr>
+            <tr><th>instance</th><th>on the disk</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>our DuckDB + Parquet cold tier</strong></td><td><strong>55.7 MB</strong></td></tr>
@@ -98,14 +101,14 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
       <p>
         DuckDB is usually the one that wins the "how big is it on disk" argument, so this was not what we expected — and it was not what we wanted either.
       </p>
-      <h2>The head-to-head, with the times</h2>
+      <h2>The full round, with the times: ClickHouse reads fast, DuckDB writes fast</h2>
       <p>
-        The same rows, the same machine, one round (1,000,000 visits · 2,767,665 rows):
+        The same rows, the same machine, one round (1,000,000 visits · 2,767,665 rows). Read the <strong>small batches</strong> column first — it decides what a product feels like — and the <strong>summary</strong> column second.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th>on the disk</th><th>per view</th><th>bulk write</th><th>100 small batches</th><th>summary</th><th>top pages</th></tr>
+            <tr><th>instance</th><th>on the disk</th><th>per view</th><th>bulk write</th><th>100 small batches</th><th>summary</th><th>top pages</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>our ClickHouse</strong></td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td><strong>20 ms</strong></td><td>19 ms</td></tr>
@@ -125,7 +128,7 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         <strong>The hot tier and the cold tier are not the same product.</strong> The hot tier is DuckDB's own files — the fastest to write, the fastest to answer a top-pages query, and <strong>the biggest thing on the disk</strong>. The cold tier is Parquet — and turning it on <strong>takes the instance from 121.4 MB to 50.8 MB (−58%)</strong> while the top-pages query goes from 10 ms to 25 ms.
       </p>
       <p>
-        <strong>That is the trade we are making: about half the storage for queries that are two and a half times slower.</strong>  The storage side is where we are winning; <strong>the query side is v0.9's job</strong>, and the plan there is <strong>indexes</strong>:
+        <strong>That is the trade we are making: about half the storage for queries that are two and a half times slower.</strong> The storage side is where we are winning; <strong>the query side is v0.9's job</strong>, and the plan there is <strong>indexes</strong>:
       </p>
       <div class="callout warn">
         <p class="callout-title">
@@ -134,9 +137,9 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         </p>
       </div>
       <p>
-        So this story ends with an open door, not a closed one
+        So this story ends with an open door, not a closed one.
       </p>
-      <h2>What was different</h2>
+      <h2>The one thing that was different: the sort key</h2>
       <p>
         <strong>The sort key.</strong>
       </p>
@@ -146,7 +149,7 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
       <p>
         So we were comparing a table with a good key against a table with none. The engine was never the variable.
       </p>
-      <h2>The fix</h2>
+      <h2>The key we changed to, and the row that flipped</h2>
       <p>
         We reordered the key to <code>(day, visit_id, event_id)</code>:
       </p>
@@ -156,12 +159,12 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         <li><strong><code>event_id</code></strong> — inside the visit, it orders them.</li>
       </ul>
       <p>
-        And the shards now carry <strong>the same rows in the same shape</strong> as before, in everything else:
+        And the shards now carry <strong>the same rows in the same shape</strong> as before, in everything else. The table below is the same rows before and after the key change: bytes a row in the Parquet shard, how often a visit's rows sit together, and the size of the whole instance.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th>before</th><th>after</th></tr>
+            <tr><th>what</th><th>before</th><th>after</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>the Parquet shard</strong></td><td>19.1 bytes/row</td><td><strong>17.5 bytes/row</strong> (−8.5%)</td></tr>
@@ -175,21 +178,21 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         <strong>50.6 MB against 50.9 MB</strong> — the row flipped.
       </p>
       <p>
-        (The scoreboard re-run of that same row says 50.8 MB. In one run of the comparison tool, our ClickHouse with the product's <em>current</em> schema shape is <strong>80.0 MB</strong> against our DuckDB + Parquet's <strong>50.6 MB</strong> — so we are <strong>1.58× smaller</strong> now, and Plausible CE's ClickHouse is 92.3 MB.)
+        Two numbers from other runs of the same comparison, so they are not mixed into the table above: the scoreboard re-run of that same row says 50.8 MB; and in one run of the comparison tool, our ClickHouse with the product's <em>current</em> schema shape is <strong>80.0 MB</strong> against our DuckDB + Parquet's <strong>50.6 MB</strong> — so we are <strong>1.58× smaller</strong> now, and Plausible CE's ClickHouse is 92.3 MB.
       </p>
       <h3>The thing we noticed first</h3>
       <p>
         Before the key changed, <strong>our ClickHouse stored less than our DuckDB did</strong> — 65.7 MB against 121.4 MB. The same product, the same rows, two engines, and the column store won.
       </p>
       <p>
-        <strong>The trick was the key order.</strong> ClickHouse's key was already the good shape; ours was the arrival order.  And that trick is worth <strong>about a tenth</strong>: <strong>8.5%</strong> on our Parquet shards (19.1 → 17.5 bytes/row) and <strong>13%</strong> on the ClickHouse side (147.6 MB → 128.2 MB in the key experiment).
+        <strong>The trick was the key order.</strong> ClickHouse's key was already the good shape; ours was the arrival order. And that trick is worth <strong>about a tenth</strong>: <strong>8.5%</strong> on our Parquet shards (19.1 → 17.5 bytes/row) and <strong>13%</strong> on the ClickHouse side (147.6 MB → 128.2 MB in the key experiment).
       </p>
       <p>
-        <strong>Apply that trick to DuckDB, and DuckDB catches up with ClickHouse</strong> — 50.8 MB against 65.7 MB, and against plausible's 92.3 MB.  Not by being a different engine: <strong>by giving it the same key.</strong>
+        <strong>Apply that trick to DuckDB, and DuckDB catches up with ClickHouse</strong> — 50.8 MB against 65.7 MB, and against plausible's 92.3 MB. Not by being a different engine: <strong>by giving it the same key.</strong>
       </p>
-      <h2>The control, which is the point</h2>
+      <h2>The control: the same write path, the same rows, only the key changes</h2>
       <p>
-        We wrote <strong>ClickHouse's own key</strong> with <strong>our own Parquet writer</strong>, on the same rows:
+        To be sure the key was the variable, we wrote <strong>ClickHouse's own key</strong> with <strong>our own Parquet writer</strong>, on the same rows. Nothing else changed — the writer, the format, the rows. The column to read is bytes a row.
       </p>
       <div class="table-wrap">
         <table>
@@ -205,16 +208,16 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         </table>
       </div>
       <p>
-        <strong>Two different keys, the same 17.5.</strong>  The difference was never the format and never the engine — <strong>it was the key.</strong> And a key is the cheapest thing in a database to change.
+        <strong>Two different keys, the same 17.5.</strong> The difference was never the format and never the engine — <strong>it was the key.</strong> And a key is the cheapest thing in a database to change.
       </p>
       <h2>Where the difference sits, column by column</h2>
       <p>
-        The same run, per column (bytes a row):
+        The same run, column by column, in bytes a row. The last column is the difference, our Parquet shard minus ClickHouse's part: a negative number means we are smaller on that column.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>column</th><th>our Parquet shards</th><th>ClickHouse's part</th><th>we − CH</th></tr>
+            <tr><th>column</th><th>our Parquet shards (B/row)</th><th>ClickHouse's part (B/row)</th><th>we − CH (B/row)</th></tr>
           </thead>
           <tbody>
             <tr><td><code>session_id</code></td><td>2.87</td><td>5.28</td><td><strong>−2.41</strong></td></tr>
@@ -228,16 +231,16 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         </table>
       </div>
       <p>
-        Two things to read out of it. <strong>ClickHouse's null map costs a byte a row</strong> on each of the five web vitals — they are empty in our traffic and it charges for them anyway (DuckDB's validity mask is nearly free). And <strong>our two most expensive columns are the timestamp and the event id</strong> — the two we already know how to make cheaper, and have not done yet.
+        So the difference concentrates in three places: the session id, the two long text columns, and the five web vitals. Two things to read out of the table. <strong>ClickHouse's null map costs a byte a row</strong> on each of the five web vitals — they are empty in our traffic and it charges for them anyway (DuckDB's validity mask is nearly free). And <strong>our two most expensive columns are the timestamp and the event id</strong> — the two we already know how to make cheaper, and have not done yet.
       </p>
-      <h2>The part that surprised us</h2>
+      <h2>Why the same key is worth 1.6% in DuckDB's own storage</h2>
       <p>
         <strong>The same ordering, applied to DuckDB's <em>own</em> storage, is worth 1.6% — not 8.5%.</strong>
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th>bytes/row</th><th>the visits in one piece</th></tr>
+            <tr><th>file</th><th>bytes/row</th><th>the visits in one piece</th></tr>
           </thead>
           <tbody>
             <tr><td>DuckDB's own file, one bulk write, arrival order</td><td>30.5</td><td>24.0%</td></tr>
@@ -262,7 +265,7 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
       <pre><code>total_blocks  used_blocks  free_blocks  block_size
 453           339          114          262144</code></pre>
       <p>
-        <strong>A quarter of the blocks are free.</strong> The same rows, written once into a fresh file, take 322 blocks with none free — 43.4 bytes/row against 30.5.
+        <strong>total_blocks is the number of blocks the file is divided into; free_blocks is the part that is not used any more but has not been given back to the filesystem.</strong> So <strong>a quarter of the blocks are free.</strong> The same rows, written once into a fresh file, take 322 blocks with none free — 43.4 bytes/row against 30.5.
       </p>
       <p>
         DuckDB frees a block when it does not need it any more, but it does not give it back to the filesystem (<code>VACUUM</code> does not shrink the file either). A rewrite is the only way to get that space back, and on our hot files it is worth <strong>30%</strong>.
@@ -293,12 +296,15 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         <li><strong>Measure the file, not the rows.</strong> <code>pragma_database_size()</code> shows the dead blocks; the row count does not. Our hot file was 30% bigger than its contents, and no amount of counting rows would have told us.</li>
         <li><strong>A compaction is worth it.</strong> Rewriting the file into a new one gave back 30% of our hot tier. Nothing else we tried did.</li>
       </ol>
-      <h2>Caveats</h2>
+      <h2>What these numbers do and do not cover</h2>
+      <ul>
+        <li><strong>Our numbers, our workload</strong>: 2,767,665 rows · 56 columns · three sites · DuckDB 2.0.1 (macOS / arm64).</li>
+        <li>The Parquet side was written with ZSTD; the DuckDB side uses the engine's own per-column choices.</li>
+        <li><strong>Which internal step frees the blocks, we did not establish</strong> (the appender's row-group handling, or the WAL checkpoint). We only know that <strong>a rewrite gives them back and a bigger batch does not</strong>.</li>
+        <li>The tools are private; the numbers and the raw output are in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05"><code>benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05</code></a> folder of the public repository.</li>
+      </ul>
       <p>
-        These are our numbers, on our workload: 2.7M rows, 56 columns, three sites, DuckDB 2.0.1 on macOS/arm64. The Parquet side was written with ZSTD; the DuckDB side uses the engine's own per-column choices. We did <strong>not</strong> establish which internal step frees the blocks (the appender's row-group handling or the WAL checkpoint) — only that a rewrite gives them back and a bigger batch does not.
-      </p>
-      <p>
-        The tools are private; the numbers and the raw output are in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05">benchmarks folder</a> of the public repository.
+        The method behind this article is written up in <a href="/blog/version-by-version/">version by version</a>.
       </p>
 </article>
 

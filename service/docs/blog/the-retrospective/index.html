@@ -25,7 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Retrospective — this pile of articles and the thread through them", "description": "Eight experiment reports, one thread: three goals, four priorities, and the design principles they share. This is the map of that pile of articles.", "url": "https://sumimi.dev/blog/the-retrospective/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-retrospective/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Retrospective — this pile of articles and the thread through them", "item": "https://sumimi.dev/blog/the-retrospective/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-retrospective/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-retrospective/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-retrospective/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -58,91 +58,117 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>6 min read</span> <a class="lang-switch" href="zh/">中文</a></p>
+      <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>6 min read</span></p>
       <h1 class="page-title">Retrospective — this pile of articles and the thread through them</h1>
       <p class="page-lede">
-        <strong>These are separate articles</strong> (one page each · a Chinese and an English
-version). <strong>not one long article</strong>. <strong>this one is the map</strong>: it
-links to every one of them and says what thread runs through them. <strong>and there will be more retrospectives later</strong> (when v0.10.0 or v1.0.0 ships,
-say). <strong>quoting the design principles listed here</strong>
+        <strong>This page is the map of eight separate articles</strong>, one page each, in a Chinese
+and an English version — not one long article. It says what all eight argue
+together, which of them are written and which are not, and where the thread
+stands today.
       </p>
     </div>
 
     <article class="post-body">
       <p>
-        <strong>What each one is</strong>: <strong>a key detail — essentially a design and experiment report</strong>. <strong>one decision · its mechanism · the measured numbers · the loss</strong>
-      </p>
-      <p>
-        <strong>And the division of the work</strong> (the owner, 2026-12-05). <strong>the blog holds the experiment reports</strong> (this pile). <strong>the principles are explained in <code>docs/</code></strong> (later). <strong>so the six design principles below are what goes to <code>docs/</code></strong>. <strong>the retrospectives quote them; the documentation unfolds them</strong>
+        Each of the eight is a key detail: essentially a design and experiment report. <strong>One decision, its mechanism, the measured numbers, and the loss.</strong> The division of the work is deliberate — the blog holds the experiment reports (this pile), while the principles themselves are explained in <code>docs/</code>. So the six design principles further down are the ones that go to <code>docs/</code>; the retrospectives quote them and the documentation unfolds them. There will be more retrospectives later, when v0.10.0 or v1.0.0 ships.
       </p>
       <h2>The thread: three goals, four priorities</h2>
       <p>
-        <strong>The three goals</strong> (the owner's own words):
+        <strong>The three goals</strong> are the owner's own words:
       </p>
       <ol>
-        <li><strong>Storage taken as far as it goes</strong> — so that a small VPS's disk can sit there for years <strong>without the service stopping for lack of disk</strong></li>
-        <li><strong>Query speed taken as far as it goes</strong> — so that the VPS never takes so long to answer that a fetch times out <strong>and the data comes back incomplete</strong></li>
+        <li><strong>Storage taken as far as it goes</strong> — so that a small VPS's disk can sit there for years without the service stopping for lack of disk</li>
+        <li><strong>Query speed taken as far as it goes</strong> — so that the VPS never takes so long to answer that a fetch times out and the data comes back incomplete</li>
         <li><strong>Peace of mind</strong> — backups and rotation</li>
       </ol>
       <p>
-        <strong>The four directions are priorities for designing and measuring</strong> (the owner's correction, 2026-12-05: <strong>not a table of what beats what</strong>). <strong>storage → memory must not explode → write speed → query speed</strong>
+        <strong>The four directions are priorities for designing and measuring</strong>, which is not the same as a table of what beats what: storage first, then memory must not explode, then write speed, and query speed last.
       </p>
       <p>
-        <strong>With those three goals as the axis, we have been optimizing from 0.1.0 onwards</strong>. and at the end, <strong>on the same dataset · the same collection level</strong>: <strong>what we are against umami · what we reach against plausible / ClickHouse</strong>
+        <strong>Those three goals have been the axis of our work since v0.1.0</strong>, and every trade-off is recorded under them rather than under the heading of which engine is better. The end state we are aiming at is a single comparison: on the same dataset and the same level of collection, what we are against umami, and what we reach against plausible and ClickHouse.
       </p>
-      <h2>The articles</h2>
+      <h2>The eight articles</h2>
+      <p>
+        <strong>Read the third column first</strong> — it says what each article answers. The numbers in it come from each article's own measurement round, so they are not comparable across rows.
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr><th>#</th><th>article</th><th>what it answers</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>01</strong></td><td><a href="/blog/the-sort-key/">What a sort key is worth</a></td><td><strong>We lost to ClickHouse on disk, and the cause was not the engine — it was the key</strong> — and <strong>the same key is worth 8.5% in Parquet and 1.6% in DuckDB's own storage</strong>; plus: a quarter of the hot tier's blocks are dead, and the cold tier's trade (58% less storage, 2.5× slower queries)</td></tr>
-            <tr><td><strong>02</strong></td><td><a href="/blog/duckdb-compression/">DuckDB's compression knobs</a></td><td><strong>A per-column method never beat the engine's own choice (all 51 columns)</strong> — and <strong>the unit of a timestamp is the lever</strong> (truncating the values saves nothing)</td></tr>
-            <tr><td><strong>03</strong></td><td><a href="/blog/duckdb-vs-postgresql/">DuckDB against PostgreSQL</a></td><td><strong>The engine is worth more than the tuning</strong>: <strong>67× smaller than umami</strong>, <strong>22× smaller than our own PostgreSQL backend</strong></td></tr>
+            <tr><td><strong>01</strong></td><td><a href="/blog/the-sort-key/">What a sort key is worth</a></td><td><strong>We lost to ClickHouse on disk, and the cause was not the engine — it was the key</strong>; the same key is worth 8.5% in Parquet and 1.6% in DuckDB's own storage. Plus: a quarter of the hot tier's blocks are dead, and the cold tier's trade (58% less storage, 2.5× slower queries)</td></tr>
+            <tr><td><strong>02</strong></td><td><a href="/blog/duckdb-compression/">DuckDB's compression knobs</a></td><td><strong>A per-column method never beat the engine's own choice (all 51 columns)</strong>; the unit of a timestamp is the lever, and truncating the values saves nothing</td></tr>
+            <tr><td><strong>03</strong></td><td><a href="/blog/duckdb-vs-postgresql/">DuckDB against PostgreSQL</a></td><td><strong>The engine is worth more than the tuning</strong>: 67× smaller than umami, 22× smaller than our own PostgreSQL backend</td></tr>
             <tr><td><strong>04</strong></td><td><a href="/blog/version-by-version/">Version by version</a></td><td><strong>Each release moved one thing, measured it first, and wrote down the loss too</strong> — v0.5's trade → v0.6's ids (the row −63%) → v0.7's properties (−97.3%) → v0.8's key → v0.9's indexes</td></tr>
-            <tr><td><strong>05</strong></td><td><a href="/blog/after-the-migration/">After the migration</a></td><td><strong>Three levers decide what a migrated database weighs</strong>: the shape <strong>+165 MB</strong> · the ids <strong>−217 MB</strong> · the row order <strong>−130 MB</strong></td></tr>
+            <tr><td><strong>05</strong></td><td><a href="/blog/after-the-migration/">After the migration</a></td><td><strong>Three levers decide what a migrated database weighs</strong>: the shape +165 MB · the ids −217 MB · the row order −130 MB</td></tr>
             <tr><td><strong>06</strong></td><td><a href="/blog/where-the-properties-live/">Where the properties live</a></td><td><strong>Four stories inside one decision</strong>: the EAV table · why the wide table is a map · why three types of map · the 0–3 bit of <code>has-props</code> and the mask we keep empty</td></tr>
             <tr><td><strong>07</strong></td><td><a href="/blog/why-four-backends/">Why four backends</a></td><td><strong>Four backends is not a menu</strong>: two core lines (the move is a change of backend, not a rewrite) + two accommodations (PG 21.9× · SQLite's reads 15× slower)</td></tr>
-            <tr><td><strong>08</strong></td><td><a href="/blog/sumimi-lite/">SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan</a></td><td><strong>The report of that experiment</strong>: three numbers · the mechanism (<strong>the export <em>is</em> the checkpoint</strong>) · the two reasons it was dropped · and <strong>it became the cold tier</strong></td></tr>
+            <tr><td><strong>08</strong></td><td><a href="/blog/sumimi-lite/">SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan</a></td><td><strong>The report of that experiment</strong>: three numbers · the mechanism (the export <em>is</em> the checkpoint) · the two reasons it was dropped · and it became the cold tier</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>Not written yet</strong> (the list is in our issue tracker): <strong>write speed</strong> (batch commits · sorting moved later) · <strong>query acceleration</strong> (v0.9.0's key: external indexes) · <strong>the milestone summary</strong> (when v0.9.x has matured) · <strong>separating the collector from the analyser</strong> (the possibility we kept room for)
+        <strong>Four articles are not written yet</strong>: write speed (batch commits · sorting moved later) · query acceleration (v0.9.0's key: external indexes) · the milestone summary (when v0.9.x has matured) · separating the collector from the analyser (the possibility we kept room for).
       </p>
-      <h2>The rules these articles keep</h2>
-      <ol>
-        <li><strong>Everything is measured before it is built</strong>. <strong>what we cannot measure, we do not build</strong></li>
-        <li><strong>The losses go in too</strong>. v0.7's property filter (0.6 → 6.5 ms) · the cold tier's trade (storage for query time). <strong>a version that only lists its wins is not a measurement</strong></li>
-        <li><strong>Sizes are not comparable across versions</strong>. each version compares only its own before and after</li>
-        <li><strong>One thing per article</strong>. one decision, one story. <strong>which is why they are separate articles</strong></li>
-        <li><strong>Before publishing, the facts are checked again</strong>. <strong>what the code looks like now · the numbers in the issue · and anything that has drifted is marked</strong>. <strong>we have built a lot of things, and some of it has drifted</strong>. <strong>these articles are the layer that pins the cognition down</strong>. <strong>not marketing</strong></li>
-      </ol>
-      <h2>The design principles they share (for the later retrospectives to quote)</h2>
+      <h2>The design principles they share</h2>
+      <p>
+        <strong>These six are what this pile of articles argues.</strong> Later retrospectives quote them instead of retelling every story, and they are the skeleton of the principle pages in <code>docs/</code>. The right-hand column names the article each one comes out of, and the short phrase says what the principle is actually for.
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th>the principle</th><th>where it comes from</th></tr>
+            <tr><th></th><th>the principle</th><th>where it comes from, and what it is for</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>①</strong></td><td><strong><a href="https://sumimi.dev/storage/order-is-the-lever/">Order is the lever on compression</a></strong> — related things are densely packed, so <strong>a key is the cheapest thing in a database to change</strong></td><td><a href="/blog/the-sort-key/">01</a> </td></tr>
-            <tr><td><strong>②</strong></td><td><strong><a href="https://sumimi.dev/storage/the-storage-does-not-bend/">The storage does not bend to the analysis demands</a></strong> — because <strong>the analysis demands diverge</strong>. serve them with <strong>indexes</strong> (an index sits beside the data; it does not change the data)</td><td><a href="/blog/version-by-version/">04</a> </td></tr>
-            <tr><td><strong>③</strong></td><td><strong><a href="https://sumimi.dev/storage/the-shape-is-written-once/">The shape is written once</a></strong> — every engine fills in its own spelling. so <strong>the migration is a change of backend, not a rewrite</strong></td><td><a href="/blog/where-the-properties-live/">06</a> · <a href="/blog/why-four-backends/">07</a></td></tr>
-            <tr><td><strong>④</strong></td><td><strong><a href="https://sumimi.dev/storage/append-only-is-the-dividend/">The columnar's dividend comes from append-only data</a></strong>. and <strong>we pay for the flexibility we do not use</strong></td><td><a href="/blog/why-four-backends/">07</a></td></tr>
-            <tr><td><strong>⑤</strong></td><td><strong><a href="https://sumimi.dev/storage/parquet-ifies-the-storage/">The storage problem can be solved by Parquet-ifying it</a></strong> — the hot copy is temporary. and <strong>the sorting happens later, when the cold tier is built</strong></td><td><a href="/blog/sumimi-lite/">08</a> · <a href="/blog/the-sort-key/">01</a></td></tr>
-            <tr><td><strong>⑥</strong></td><td><strong><a href="https://sumimi.dev/storage/the-unit-is-the-lever/">The unit of a timestamp is the lever; the precision of its values is not</a></strong></td><td><a href="/blog/duckdb-compression/">02</a></td></tr>
+            <tr><td><strong>①</strong></td><td><a href="https://sumimi.dev/storage/order-is-the-lever/">Order is the lever on compression</a> — related things are densely packed, so <strong>a key is the cheapest thing in a database to change</strong></td><td><a href="/blog/the-sort-key/">The sort key</a> — reorder the rows and the same data gets smaller</td></tr>
+            <tr><td><strong>②</strong></td><td><a href="https://sumimi.dev/storage/the-storage-does-not-bend/">The storage does not bend to the analysis demands</a> — because <strong>the analysis demands diverge</strong>, serve them with <strong>indexes</strong> (an index sits beside the data; it does not change the data)</td><td><a href="/blog/version-by-version/">Version by version</a> — the analysis you have not thought of yet still gets answered</td></tr>
+            <tr><td><strong>③</strong></td><td><a href="https://sumimi.dev/storage/the-shape-is-written-once/">The shape is written once</a> — every engine fills in its own spelling, so <strong>the migration is a change of backend, not a rewrite</strong></td><td><a href="/blog/where-the-properties-live/">Where the properties live</a> · <a href="/blog/why-four-backends/">Why four backends</a> — the rows are written once, the engines read them</td></tr>
+            <tr><td><strong>④</strong></td><td><a href="https://sumimi.dev/storage/append-only-is-the-dividend/">The columnar's dividend comes from append-only data</a> — and <strong>we pay for the flexibility we do not use</strong></td><td><a href="/blog/why-four-backends/">Why four backends</a> — the columnar format is cheap only because the rows never change</td></tr>
+            <tr><td><strong>⑤</strong></td><td><a href="https://sumimi.dev/storage/parquet-ifies-the-storage/">The storage problem can be solved by Parquet-ifying it</a> — the hot copy is temporary, and <strong>the sorting happens later, when the cold tier is built</strong></td><td><a href="/blog/sumimi-lite/">SQLite writes fast</a> · <a href="/blog/the-sort-key/">The sort key</a> — defer the expensive work to the moment it is worth paying for</td></tr>
+            <tr><td><strong>⑥</strong></td><td><a href="https://sumimi.dev/storage/the-unit-is-the-lever/">The unit of a timestamp is the lever; the precision of its values is not</a></td><td><a href="/blog/duckdb-compression/">DuckDB's compression knobs</a> — storing seconds instead of microseconds is where the bytes are</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>So whose turn is it now</h2>
+      <p>
+        <strong>The three goals against the four priorities</strong>, one line each — this is where the thread stands at the moment of writing.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>goal</th><th>priority</th><th>where it stands now</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Storage</strong></td><td>storage taken as far as it goes</td><td><strong>1st</strong> — storage first</td><td><strong>Largely done, and the numbers are in</strong> — the key, the shape and the cold tier are articles 01, 05 and 08. What is left is the dead-block rewrite in the hot tier.</td></tr>
+            <tr><td><strong>Memory</strong></td><td>(it serves storage and query speed)</td><td><strong>2nd</strong> — memory must not explode</td><td><strong>Done as a decision, done as an experiment</strong> — article 06 is the four stories of where the properties live; what remains is the EAV table's future as an acceleration view.</td></tr>
+            <tr><td><strong>Write speed</strong></td><td>(it serves storage and peace of mind)</td><td><strong>3rd</strong> — write speed</td><td><strong>Not written up yet</strong> — the two levers exist (batch commits, sorting deferred), but the measurement round for them is the article that is still missing.</td></tr>
+            <tr><td><strong>Query speed</strong></td><td>query speed taken as far as it goes</td><td><strong>4th</strong> — query speed last</td><td><strong>Deliberately the last one</strong> — v0.9.0's external indexes are the answer, and the query-acceleration article is the one we write next.</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>Those six are what this pile of articles argues</strong>. <strong>so the later retrospectives quote them instead of retelling every story</strong>. <strong>and they are the skeleton of the principle pages in <code>docs/</code></strong>
+        <strong>The short version</strong>: storage and memory have been measured and written down; write speed and query speed are measured but not yet written up. So the next article is the write-speed one, and the one after that is query acceleration. Both are listed above as the articles that do not exist yet.
       </p>
-      <h2>The rules about the numbers (every article obeys them)</h2>
+      <h2>How this pile of articles is written</h2>
+      <p>
+        <strong>These are the rules the eight articles keep between them.</strong> They are about the writing, not about the storage — that is why they sit at the end.
+      </p>
+      <ol>
+        <li><strong>Everything is measured before it is built</strong> — what we cannot measure, we do not build.</li>
+        <li><strong>The losses go in too</strong> — v0.7's property filter (0.6 → 6.5 ms), the cold tier's trade (storage for query time). A version that only lists its wins is not a measurement.</li>
+        <li><strong>Sizes are not comparable across versions</strong> — each version compares only its own before and after.</li>
+        <li><strong>One thing per article</strong> — one decision, one story, which is why they are separate articles.</li>
+        <li><strong>Before publishing, the facts are checked again</strong> — what the code looks like now, the numbers as they were recorded, and anything that has drifted is marked. We have built a lot of things, and some of it has drifted; these articles are the layer that pins the cognition down, not marketing.</li>
+      </ol>
+      <h2>The rules about the numbers</h2>
+      <p>
+        <strong>Three rules govern every number in these articles</strong>, and they are the reason you can quote one of them elsewhere.
+      </p>
       <ul>
-        <li><strong>Each article's numbers were measured in its own round</strong>. <strong>sizes are not comparable across articles</strong>. and every article carries its own "the boundaries of these numbers"</li>
-        <li><strong>The tools are private</strong> (our rule: <em>the benchmark code stays private; the result does not have to</em>). <strong>the results and the raw output are in the public repository's <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a></strong></li>
-        <li><strong>The scoreboard is in the scoreboard</strong>. <strong>every number these articles quote can be checked there</strong></li>
+        <li><strong>Each article's numbers were measured in its own round</strong>, so sizes are not comparable across articles, and every article carries its own statement of where its numbers stop applying.</li>
+        <li><strong>The tools are private</strong> — our rule is that the benchmark code stays private but the result does not have to, so the results and the raw output are in the public repository's <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>.</li>
+        <li><strong>Every number these articles quote can be checked</strong> against the scoreboard we keep, which is described in the docs.</li>
       </ul>
 </article>
 

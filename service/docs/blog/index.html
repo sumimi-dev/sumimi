@@ -67,93 +67,9 @@
         <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>6 min read</span></p>
         <h2><a href="the-retrospective/">Retrospective — this pile of articles and the thread through them</a></h2>
         <p>
-          This is a pile of separate articles, each one a key detail — essentially a design and experiment report. This page is the map: it links to every one of them and says what thread runs through them.
+          This page is the map of eight separate articles, one page each, in a Chinese and an English version — not one long article. It says what all eight argue together, which of them are written and which are not, and where the thread stands today.
         </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span></p>
-        <h2><a href="the-sort-key/">What a sort key is worth — DuckDB against ClickHouse, on the same rows</a></h2>
-        <p>
-          We lost to ClickHouse on disk, and the cause was not the engine: it was the order the rows were written in. Reordering the key won us 8.5% — and the same key is worth only 1.6% in DuckDB's own storage.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span></p>
-        <h2><a href="where-the-properties-live/">Where the properties live — four stories about one decision</a></h2>
-        <p>
-          The EAV table, the wide table, the three types of map and the has-props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the map is 97% smaller.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
-        <h2><a href="after-the-migration/">After the migration — what umami's data weighs once it is in ours</a></h2>
-        <p>
-          Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami's own tables.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
-        <h2><a href="version-by-version/">Version by version — what each release moved, and what it cost</a></h2>
-        <p>
-          Every release moved one thing about the shape of the data, and every one of them was measured before it was made. v0.5 to v0.8, with the numbers: the ids, the properties, the key — including the one that lost.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
-        <h2><a href="why-four-backends/">Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite</a></h2>
-        <p>
-          Four backends is not a menu: two lines that matter and two that exist because of where you already are. DuckDB to ClickHouse without a rewrite; 21.9× the storage for PostgreSQL; 15× slower reads for SQLite.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
-        <h2><a href="sumimi-lite/">SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan</a></h2>
-        <p>
-          We built the experiment anyway: SQLite for the hot days, Parquet for the history, DuckDB over both. The numbers were good and we did not ship it. The report: three numbers, the mechanism, the two reasons it was dropped, and what it was worth.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
-        <h2><a href="duckdb-compression/">DuckDB's compression knobs — 51 columns, and the engine won every one</a></h2>
-        <p>
-          DuckDB 2.0 lets you write a per-column compression method. We tried it on all 51 columns we could measure: the engine's own choice won every one of them. The lever is not the codec — it is the unit of your timestamps.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
-        <h2><a href="duckdb-vs-postgresql/">DuckDB against PostgreSQL — 22 times smaller than our own</a></h2>
-        <p>
-          The same traffic in two stores: 50.8 MB on DuckDB against 1 110.6 MB on our own PostgreSQL backend — 22 times — and 67 times smaller than umami. The gap is not the tuning; it is that event data is append-only.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-05">5 November 2026</time><span>7 min read</span></p>
-        <h2><a href="leaving-umami/">Leaving Umami: one small VPS, two problems</a></h2>
-        <p>
-          A 1 GB box, a 20 GB disk and a handful of small sites. The disk kept filling up,
-          the dashboard kept stuttering, and the six-month-old panels had turned into a
-          wait. Why the fix was a storage engine and not another analytics tool.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-06">6 November 2026</time><span>9 min read</span></p>
-        <h2><a href="why-duckdb/">Why DuckDB: 85× smaller, and why we keep no indexes</a></h2>
-        <p>
-          The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 56 bytes on
-          DuckDB. Where the difference actually comes from — and why the answer is not "the
-          compression", but "no indexes on a table that is only ever appended to".
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-09">9 November 2026</time><span>9 min read</span></p>
-        <h2><a href="how-much-traffic/">How much traffic can a 1 vCPU box take?</a></h2>
-        <p>
-          The rule used to be 68 MB plus 7.8 MB per 1 000 requests a second. After seven
-          fixes the curve is flat, the memory promise holds with room to spare, and the CPU
-          is what limits a small box — with the method, the traps and the numbers written
-          down.
-        </p>
-      </li>
+      
     </ul>
 
     <h2>What goes here</h2>

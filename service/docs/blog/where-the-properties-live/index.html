@@ -25,7 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Where the properties live — four stories about one decision", "description": "The EAV table, the wide table, the three types of map and the has-props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the map is 97% smaller.", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Where the properties live — four stories about one decision", "item": "https://sumimi.dev/blog/where-the-properties-live/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/where-the-properties-live/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/where-the-properties-live/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/where-the-properties-live/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -58,41 +58,38 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span> <a class="lang-switch" href="zh/">中文</a></p>
+      <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span></p>
       <h1 class="page-title">Where the properties live — four stories about one decision</h1>
       <p class="page-lede">
-        A site's own events carry properties: the plan a visitor is on, the price of
-the thing they added to the cart, the variant they picked. <strong>Where those live
-is one decision with four stories inside it</strong> — and it is the decision that
-kept the collector's memory from exploding.
+        <strong>Where you put the properties decides three things at once: 97% of the space
+on the disk, 33% of the write time, and whether a read has to join.</strong> This is
+that decision, told as four stories.
       </p>
     </div>
 
     <article class="post-body">
       <p>
+        A site's own events carry properties: the plan a visitor is on, the price of the thing they added to the cart, the variant they picked. <strong>Where those live is one decision with four stories inside it</strong> — and it is the decision that kept the collector's memory from exploding.
+      </p>
+      <p>
         The four: <strong>the EAV table</strong> · <strong>the wide table</strong> (and why it is a map, not <code>varchar, varchar</code>) · <strong>why three types of map</strong> · <strong>the <code>has-props</code> bit and the mask we keep empty</strong>.
       </p>
-      <h2>The three criteria we decided by (the owner, 2026-12-01)</h2>
+      <h2>The four lines every candidate was measured against</h2>
       <ol>
         <li><strong>A query must not blow the memory, and a spill must not turn into a slow query.</strong></li>
         <li><strong>Writing must not be slow</strong> — the collector is mostly writing.</li>
         <li><strong>The disk must not be big.</strong> The hot tier does not matter much; <strong>the cold tier does</strong> — that is the cost.</li>
+        <li><strong>A flag that will be filtered on must be its own column, with a small domain.</strong></li>
       </ol>
       <p>
-        And a fourth line, which is the important one:
+        <strong>Reading does not take part in this decision.</strong> There are far too many possible readings to design for, and that is what the second layer is for: a wide table as the base, with lightweight aggregate views on top. Everything below is measured against 1, 2 and 3.
       </p>
-      <ol>
-        <li><strong>As for reading: there are far too many possible readings to design for. That is what the second layer is for</strong> — a wide table as the base and lightweight aggregate views on top.</li>
-      </ol>
-      <p>
-        <strong>Reading does not take part in this decision.</strong> Everything below is measured against 1, 2 and 3.
-      </p>
-      <h2>Story one: the EAV table (what v0.6 did)</h2>
+      <h2>Story one: the EAV table wins every read and loses everything else</h2>
       <p>
         One row per property, with the key, the value and the type of the value in columns, and the context of the event on the row.
       </p>
       <p>
-        It has one great property: <strong>it is narrow.</strong> A filter that reads one property value reads two columns of a small table. and it wins every read question we measured:
+        <strong>It has one great property: it is narrow.</strong> A filter that reads one property value reads two columns of a small table, and it wins every read question we measured:
       </p>
       <div class="table-wrap">
         <table>
@@ -111,19 +108,22 @@ kept the collector's memory from exploding.
         </table>
       </div>
       <p>
+        Read it row by row: on six of the seven questions the EAV table is the fastest column, sometimes by an order of magnitude. The two exceptions are the questions that touch every event's properties rather than one property value.
+      </p>
+      <p>
         And it has three prices:
       </p>
       <ol>
-        <li><strong>It is a second table</strong>, so a join, so and a join's memory is the thing we were trying to protect: at 4 million rows the EAV join peaked at <strong>133.2 MiB</strong> in the process, against <strong>39.0 MiB</strong> for the same question without the join. (The 128 MB limit and the 1 GB limit were equally fast — 50 ms — so the spill threshold is not in reach at this scale yet.)</li>
+        <li><strong>It is a second table</strong>, so there is a join, and a join's memory is the thing we were trying to protect: at 4 million rows the EAV join peaked at <strong>133.2 MiB</strong> in the process, against <strong>39.0 MiB</strong> for the same question without the join. (The 128 MB limit and the 1 GB limit were equally fast — 50 ms — so the spill threshold is not in reach at this scale yet.)</li>
         <li><strong>It is written twice</strong> — the event row <em>and</em> the property row.</li>
         <li><strong>It is big</strong>: the properties' part is <strong>13,880,845 B</strong> against <strong>375,063 B</strong> for the same properties in three map columns — <strong>97% smaller</strong>.</li>
       </ol>
       <p>
         <strong>And the decision was not to throw it away</strong>: the EAV table stays as a <strong>view to be derived later</strong> (which is what umami does with <code>event_data_pivot_mv</code>) — except that ours would have to <strong>keep the types</strong>, which umami's does not.
       </p>
-      <h2>Story two: the wide table — why a map, and why not <code>varchar, varchar</code></h2>
+      <h2>Story two: on the disk, the map and the arrays tie; on the write, the map wins</h2>
       <p>
-        Three candidates, measured on 1,000,000 events and 690,000 property rows (our DuckDB 2.0, a 128 MB limit, two threads, median of 3×5 runs):
+        Three candidates, measured on 1,000,000 events and 690,000 property rows (our DuckDB 2.0, a 128 MB limit, two threads, median of 3×5 runs).
       </p>
       <p>
         <strong>On the disk</strong> (the properties' part, Parquet with ZSTD):
@@ -141,7 +141,7 @@ kept the collector's memory from exploding.
         </table>
       </div>
       <p>
-        <strong>The arrays and the map are the same on the disk, and both are 97% smaller than the EAV table.</strong>
+        The three rows hold the properties' part of each candidate. The arrays and the map are the same on the disk, and both are <strong>97% smaller than the EAV table</strong>.
       </p>
       <p>
         <strong>On the write</strong> (the product's appender path, 1,000,000 events + 450,000 properties):
@@ -160,13 +160,19 @@ kept the collector's memory from exploding.
         </table>
       </div>
       <p>
-        <strong>Two levers on the write, both measured</strong>: an <strong>empty map costs every row</strong> (three empty columns: 6.31 s for a million rows; EAV only writes a property row for 24% of the events). and <strong>NULL instead of an empty map is 33% faster</strong> (13.17 → 8.81 s). and <strong>one appender instead of two</strong> (on ClickHouse: 119 → 61 ms per batch).
+        The fastest row is <code>map (NULL)</code> at 8.82 s; the slowest is the empty map at 13.17 s. Four things move the write, and all four are measured:
+      </p>
+      <ol>
+        <li><strong>An empty map costs every row.</strong> Three empty columns take 6.31 s for a million rows, while the EAV table only writes a property row for 24% of the events.</li>
+        <li><strong>NULL instead of an empty map is 33% faster</strong> (13.17 → 8.81 s).</li>
+        <li><strong>One appender instead of two</strong> (on ClickHouse: 119 → 61 ms per batch).</li>
+        <li><strong>Six columns instead of three</strong> is why the arrays are slower than the map (10.98 s against 8.82 s) and slower than the EAV's as well — each list carries its own offsets and validity.</li>
+      </ol>
+      <p>
+        <strong>The arrays are Plausible's shape</strong> (<code>meta.key[]</code> + <code>meta.value[]</code>, and it runs in production), and <strong>on ClickHouse the arrays are 2.5× smaller than the map</strong> (946,184 B against 2,355,711 B). That is the one column the arrays win. <strong>But our map carries ZSTD(3)</strong> (the default codec of a map is LZ4), which brings it to <strong>559,022 B</strong>, so <strong>with our codec the map is 1.7× smaller than the arrays on ClickHouse too</strong>.
       </p>
       <p>
-        <strong>The arrays are Plausible's shape</strong> (<code>meta.key[]</code> + <code>meta.value[]</code>, and it runs in production). <strong>and on ClickHouse the arrays are 2.5× smaller than the map</strong> (946,184 B against 2,355,711 B). that is the one column the arrays win. <strong>but our map carries ZSTD(3)</strong> (the default codec of a map is LZ4). <strong>559,022 B</strong>. <strong>so with our codec the map is 1.7× smaller than the arrays on ClickHouse too</strong>
-      </p>
-      <p>
-        <strong>And the arrays lose where it counts</strong>: the write is slower than the map's (10.98 s against 8.82 s, slower than the EAV's as well — six columns instead of three, each list carrying its own offsets and validity). and our own API's two questions are slower (a page of events 11.6 against 9.0 ms; a whole page read 12.7 against 8.4 ms). because they read six lists instead of three maps
+        <strong>And the arrays lose where it counts.</strong> Our own API's two questions are slower (a page of events 11.6 against 9.0 ms; a whole page read 12.7 against 8.4 ms), because they read six lists instead of three maps.
       </p>
       <p>
         <strong>The semantics differ too</strong>, and that is a decision, not a detail:
@@ -183,33 +189,33 @@ kept the collector's memory from exploding.
           </tbody>
         </table>
       </div>
-      <h2>Story three: why three types of map — and what it costs the SQL user</h2>
+      <h2>Story three: why three types of map, and what it costs the SQL user</h2>
       <p>
-        The maps are not one map of strings: <strong>there are three</strong>, one per value type (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>). so the value keeps its type.
+        The maps are not one map of strings: <strong>there are three</strong>, one per value type (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>), so the value keeps its type.
       </p>
       <p>
         <strong>What that buys</strong>:
       </p>
       <ul>
-        <li><strong>a number is a number and a date is a date</strong>. a report can compare them without turning them into text first;</li>
-        <li><strong>the type is in the schema</strong>. the dialect is the same on four engines (ClickHouse <code>Map(String, …)</code> · DuckDB <code>MAP(VARCHAR, …)</code> · PostgreSQL <code>JSONB</code> · SQLite <code>TEXT</code>).</li>
+        <li><strong>a number is a number and a date is a date</strong>, so a report can compare them without turning them into text first;</li>
+        <li><strong>the type is in the schema</strong>, so the dialect is the same on four engines (ClickHouse <code>Map(String, …)</code> · DuckDB <code>MAP(VARCHAR, …)</code> · PostgreSQL <code>JSONB</code> · SQLite <code>TEXT</code>).</li>
       </ul>
       <p>
         <strong>What it costs</strong>:
       </p>
       <ul>
-        <li><strong>the SQL user has to know the type</strong>. <code>props_number['price'] &gt; 100</code> and <code>props_string['plan'] = 'pro'</code> are different questions, and a filter that spans both has to say which one it means. <strong>that is real friction, and we chose it</strong>;</li>
-        <li><strong>and it is a choice that has a date on it</strong>: Plausible chose <code>varchar, varchar</code> — <strong>every value is a string, the type is gone</strong>. <strong>that is not a mistake, it is a different moment</strong>: when we chose three maps, the main consumer of the data was an <strong>AI agent</strong> (which reads the shape, not a hand-written <code>WHERE</code> clause). and Plausible's choice was made when the consumer was a human writing SQL.</li>
+        <li><strong>the SQL user has to know the type.</strong> <code>props_number['price'] &gt; 100</code> and <code>props_string['plan'] = 'pro'</code> are different questions, and a filter that spans both has to say which one it means. <strong>That is real friction, and we chose it.</strong></li>
+        <li><strong>and it is a choice that has a date on it.</strong> Plausible chose <code>varchar, varchar</code> — <strong>every value is a string, the type is gone</strong>. That is not a mistake, it is a different moment: when we chose three maps, the main consumer of the data was an <strong>AI agent</strong> (which reads the shape, not a hand-written <code>WHERE</code> clause), and Plausible's choice was made when the consumer was a human writing SQL.</li>
       </ul>
       <p>
-        <strong>Our trade: we keep the types, so the SQL user has to know them, because the main consumer is an agent</strong>. <strong>their trade: the values are strings, so the SQL user does not have to know — and the agent gets the strings</strong>
+        <strong>Our trade is the types</strong>: we keep them, so the SQL user has to know them, because the main consumer is an agent. <strong>Their trade is the values</strong>: they are strings, so the SQL user does not have to know — and the agent gets the strings.
       </p>
       <p>
-        <strong>And the engines do not agree about a missing key</strong>. ClickHouse returns <strong>0</strong>, not NULL. so a filter must add <code>mapContains</code>, or the rows without that key are counted as zero. (there is a test for it). and PostgreSQL's <code>JSONB</code> <strong>drops the type</strong> and its GIN index only helps containment, <strong>not comparisons of values</strong>. that is PostgreSQL's price.
+        <strong>And the engines do not agree about a missing key.</strong> ClickHouse returns <strong>0</strong>, not NULL, so a filter must add <code>mapContains</code>, or the rows without that key are counted as zero (there is a test for it). And PostgreSQL's <code>JSONB</code> <strong>drops the type</strong> and its GIN index only helps containment, <strong>not comparisons of values</strong> — that is PostgreSQL's price.
       </p>
-      <h2>Story four: the <code>has-props</code> bit, and the mask we keep empty</h2>
+      <h2>Story four: one integer answers two questions, and the domain is 0–4</h2>
       <p>
-        The fact table has a column that says <strong>whether a row has properties</strong>. It is an integer, and it says <strong>which level</strong>: <strong>0 none · 1 event · 2 session · 3 visit</strong>. and there is a second column, <code>props_mask</code>, which is <strong>always 0 for now</strong>. <strong>it is the site's own acceleration bits, and it is empty on purpose</strong>.
+        The fact table has a column that says <strong>whether a row has properties</strong>. It is an integer, and it says <strong>which level</strong>: <strong>0 none · 1 event · 2 session · 3 visit</strong>. There is a second column, <code>props_mask</code>, which is <strong>always 0 for now</strong> — <strong>it is the site's own acceleration bits, and it is empty on purpose</strong>.
       </p>
       <p>
         <strong>Why one integer instead of a boolean plus an integer</strong> (7.34M rows, 5% with properties, the properties scattered):
@@ -227,33 +233,33 @@ kept the collector's memory from exploding.
         </table>
       </div>
       <p>
-        <strong>One integer answers two questions</strong> — "has properties" is <code>&gt; 0</code>, "which level" is <code>= 2</code>. <strong>and that is 35% faster than two filters</strong> (one filter against two). when the properties are scattered. (when they are clustered, the two are equal). <strong>the price: <code>has_props</code> is no longer a boolean, and the docs have to fix the 0-4 domain.</strong>
+        The middle row is the winner on both sizes and both filters. <strong>One integer answers two questions</strong> — "has properties" is <code>&gt; 0</code>, "which level" is <code>= 2</code> — and <strong>that is 35% faster than two filters</strong> (one filter against two) when the properties are scattered. (When they are clustered, the two are equal.) The price: <code>has_props</code> is no longer a boolean, and the docs have to fix the 0-4 domain.
       </p>
       <p>
-        <strong>And one mechanism that decided the layout</strong>: the dimension being filtered must be <strong>its own column, with a small domain</strong>. pack it into another column's bits and the filter degrades into a <strong>bit test</strong>, which the row groups cannot skip: <code>(x &amp; 3) = 2</code> took 2.20 ms against <code>x = 2</code>'s 1.71 ms — <strong>29% slower</strong>. <strong>the owner's instinct ("not just an int column, because of the row-group skipping") was right</strong>
+        <strong>And one mechanism that decided the layout</strong>: the dimension being filtered must be <strong>its own column, with a small domain</strong>. Pack it into another column's bits and the filter degrades into a <strong>bit test</strong>, which the row groups cannot skip: <code>(x &amp; 3) = 2</code> took 2.20 ms against <code>x = 2</code>'s 1.71 ms — <strong>29% slower</strong>. <strong>The owner's instinct ("not just an int column, because of the row-group skipping") was right.</strong>
       </p>
       <p>
-        <strong>And why <code>props_mask</code> is added now, while it is still empty</strong>: a column added later is <strong>NULL</strong> on the old shards. and <code>NULL &amp; 8</code> is NULL, not 0. <strong>the acceleration's bit test would silently drop the historical rows</strong>. <strong>so it is added now, not when it has something to say</strong>
+        <strong>And why <code>props_mask</code> is added now, while it is still empty</strong>: a column added later is <strong>NULL</strong> on the old shards, and <code>NULL &amp; 8</code> is NULL, not 0, so <strong>the acceleration's bit test would silently drop the historical rows</strong>. So it is added now, not when it has something to say.
       </p>
       <p>
-        <strong>And a note on the domain</strong>: it stopped at {0, 1} for a while — boolean wins on the disk (0.109 against 0.216 B/row in the hot tier) and the integer only wins on the filter (1.11 against 1.50 ms, at the edge of the noise). <strong>the criterion is not "how big is the domain", it is "will it grow"</strong>. and the migration is lossless (TRUE → 1, FALSE → 0). so the type can change whenever. <strong>what should be done now is the <code>props_mask</code> column, and its reason (NULL) has nothing to do with the domain</strong>
+        <strong>And a note on the domain</strong>: it stopped at {0, 1} for a while — boolean wins on the disk (0.109 against 0.216 B/row in the hot tier) and the integer only wins on the filter (1.11 against 1.50 ms, at the edge of the noise). So <strong>the criterion is not "how big is the domain", it is "will it grow"</strong>, and the migration is lossless (TRUE → 1, FALSE → 0), so the type can change whenever. What should be done now is the <code>props_mask</code> column, and its reason (NULL) has nothing to do with the domain.
       </p>
-      <h2>What we take away</h2>
+      <h2>Four things to take away</h2>
       <ol>
-        <li><strong>The EAV table wins every read question and loses on everything else</strong>. it is not the storage layer any more; it is <strong>a view to derive later</strong></li>
-        <li><strong>Three maps beat six arrays</strong> — the same on the disk, faster to write, faster for our own API — and on ClickHouse they win <strong>1.7×</strong> once the codec is right. <strong>and the arrays are Plausible's shape</strong>, which is why we measured them rather than guessing</li>
-        <li><strong>The types are worth their friction</strong>. because the main consumer is an agent, and because a report should not turn a number into text to compare it. <strong>Plausible chose strings, in a different moment, for a different consumer</strong></li>
-        <li><strong>A flag that will be filtered on must be its own column with a small domain</strong>. and the column that will hold bits <strong>must exist before the bits do</strong>. <strong>otherwise <code>NULL &amp; 8</code> quietly loses your history</strong></li>
+        <li><strong>The EAV table wins every read question and loses on everything else</strong> — it is not the storage layer any more; it is <strong>a view to derive later</strong>.</li>
+        <li><strong>Three maps beat six arrays</strong> — the same on the disk, faster to write, faster for our own API — and on ClickHouse they win <strong>1.7×</strong> once the codec is right. <strong>The arrays are Plausible's shape</strong>, which is why we measured them rather than guessing.</li>
+        <li><strong>The types are worth their friction</strong> — because the main consumer is an agent, and because a report should not turn a number into text to compare it. <strong>Plausible chose strings, in a different moment, for a different consumer.</strong></li>
+        <li><strong>A flag that will be filtered on must be its own column with a small domain</strong>, and the column that will hold bits <strong>must exist before the bits do</strong> — otherwise <code>NULL &amp; 8</code> quietly loses your history.</li>
       </ol>
       <h2>Caveats</h2>
       <p>
         1,000,000 events and 690,000 property rows for the three-way comparison; 7,340,000 rows for the flag layouts. Our DuckDB 2.0, a 128 MB limit, two threads, the median of 3×5 runs. <strong>A single run is not a number</strong> — and we once called "25% slower" a conclusion that turned out to be 6% when we re-measured.
       </p>
       <p>
-        <strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em> prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter). <strong>EAV's filter is 7–10× faster not because of pruning, but because it reads two columns of a narrow table.</strong>
+        <strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em> prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so <strong>EAV's filter is 7–10× faster not because of pruning, but because it reads two columns of a narrow table.</strong>
       </p>
       <p>
-        The measuring tools are private; every number here was measured on the machine above, and the method is written down in the post itself.
+        The method is written out in this article; the tools are private.
       </p>
 </article>
 

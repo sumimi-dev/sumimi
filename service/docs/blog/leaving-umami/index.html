@@ -68,7 +68,7 @@
 
     <article class="post-body">
 
-      <h2>The box</h2>
+      <h2>The box this all happened on</h2>
       <p>
         I have a small VPS: <strong>1 GB of RAM, one core, a 20 GB disk</strong>. For a long
         time it ran <a href="https://umami.is">Umami</a> for the traffic statistics of several
@@ -82,7 +82,7 @@
         engine</em> does to the same workload.
       </p>
 
-      <h2>Problem one: the disk</h2>
+      <h2>Problem one: the disk filled up and would not give the space back</h2>
       <p>
         The disk kept filling up. Not slowly, and not at a rate I could plan around: every
         few months I would notice the box was unhappy, look at what had grown, and prune by
@@ -98,7 +98,7 @@
         file only ever grows, and the only question was when I would notice.
       </p>
 
-      <h2>Problem two: the stutter</h2>
+      <h2>Problem two: every panel opened with a stutter</h2>
       <p>
         The second problem was the dashboard. Every time I opened a panel there was a
         stutter — a beat of delay before the numbers appeared. After six months of history,
@@ -110,20 +110,22 @@
         storage model that is a bad fit for data that only ever grows.
       </p>
 
-      <h2>The realization</h2>
+      <h2>The question that changed: from which tool to which engine</h2>
       <p>
-        A row store keeps a whole record together because records get read whole. Analytics
-        records do not get read whole — a panel reads <em>one column</em> across millions of
-        rows and ignores the rest. And append-only data is exactly the data where the
-        repetition is high: the same referrers, the same browsers, the same URLs, the same
-        titles. <strong>Columnar storage reads the column, and lets the engine find the
-        repetition inside it.</strong>
+        The intuition was short. A row store keeps a whole record together because records get
+        read whole, and analytics records do not get read whole — a panel reads <em>one
+        column</em> across millions of rows and ignores the rest. Append-only data is also
+        exactly the data where the repetition is high: the same referrers, the same browsers,
+        the same URLs, the same titles. <strong>Columnar storage reads the column, and lets the
+        engine find the repetition inside it.</strong> The mechanism is in
+        <a href="../why-duckdb/">why DuckDB</a>; what matters here is what it buys.
       </p>
       <p>
         So the question stopped being "which analytics tool should I use" and became "which
         storage engine". If the same 20 GB disk could hold <strong>seven years of history
         instead of fifteen months</strong>, then the pruning chore would disappear — and
         something else would appear in its place: a history long enough to be worth reading.
+        The next post is the measurement behind that number.
       </p>
       <div class="callout tip">
         <p class="callout-title">
@@ -139,7 +141,7 @@
         </p>
       </div>
 
-      <h2>The decision</h2>
+      <h2>The decision: DuckDB, compiled into the binary</h2>
       <p>
         <strong>DuckDB</strong>: a columnar engine that is compiled into the binary. That
         last part is what made it fit the box. There is no database server to install, secure,
@@ -147,7 +149,8 @@
         file is the database.
       </p>
       <p>
-        Everything else followed from that choice:
+        This choice also opened up a few things that are not about the storage engine itself
+        but came out of it:
       </p>
       <ul>
         <li>
@@ -174,7 +177,7 @@
         </li>
       </ul>
 
-      <h2>What it turned into</h2>
+      <h2>Where the two problems stand now</h2>
       <p>
         A tool that stops being a chore and starts being a <strong>status monitor</strong>.
         The last step was the one I did not expect: once the history is cheap enough to keep
@@ -184,9 +187,23 @@
         history answers those; a dashboard with a fortnight of history does not.
       </p>
       <p>
-        The project is called <strong>Sumimi</strong> — count, plus a cat's name — and it is
-        Apache-2.0 licensed, and it speaks the Umami v2 HTTP API, so the dashboard and the
-        tracker snippets I already had kept working throughout.
+        So, the two problems this post opened with:
+      </p>
+      <ul>
+        <li>
+          <strong>The disk.</strong> It stopped being the thing I think about. Seven years of
+          history now fit where fifteen months used to, and the pruning chore went away with
+          them.
+        </li>
+        <li>
+          <strong>The stutter.</strong> It is gone, for the same reason: the panels read a
+          column instead of aggregating a row store, so they answer in milliseconds.
+        </li>
+      </ul>
+      <p>
+        One thing to keep from all of this: <strong>when the data only ever grows, the
+        storage model is the thing to choose</strong> — not the tool. Both problems here were
+        one problem.
       </p>
 
       <p class="post-foot">

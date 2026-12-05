@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DuckDB's compression knobs — 51 columns, and the engine won every one</title>
+<title>DuckDB's compression knobs — the engine won on 51 of our 56 columns</title>
 <meta name="description" content="DuckDB 2.0 lets you write a per-column compression method. We tried it on all 56 columns of our event table: the engine's own choice won every one of them. The lever is not the codec — it is the unit of your timestamps.">
 <link rel="canonical" href="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="DuckDB's compression knobs — 51 columns, and the engine won every one">
+<meta property="og:title" content="DuckDB's compression knobs — the engine won on 51 of our 56 columns">
 <meta property="og:description" content="DuckDB 2.0 lets you write a per-column compression method. We tried it on all 56 columns of our event table: the engine's own choice won every one of them. The lever is not the codec — it is the unit of your timestamps.">
 <meta property="og:url" content="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,12 +20,12 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DuckDB's compression knobs — 51 columns, and the engine won every one">
+<meta name="twitter:title" content="DuckDB's compression knobs — the engine won on 51 of our 56 columns">
 <meta name="twitter:description" content="DuckDB 2.0 lets you write a per-column compression method. We tried it on all 56 columns of our event table: the engine's own choice won every one of them. The lever is not the codec — it is the unit of your timestamps.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB's compression knobs — 51 columns, and the engine won every one", "description": "DuckDB 2.0 lets you write a per-column compression method. We tried it on all 56 columns of our event table: the engine's own choice won every one of them. The lever is not the codec — it is the unit of your timestamps.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB's compression knobs — 51 columns, and the engine won every one", "item": "https://sumimi.dev/blog/duckdb-compression/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB's compression knobs — the engine won on 51 of our 56 columns", "description": "DuckDB 2.0 lets you write a per-column compression method. We tried it on all 56 columns of our event table: the engine's own choice won every one of them. The lever is not the codec — it is the unit of your timestamps.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB's compression knobs — the engine won on 51 of our 56 columns", "item": "https://sumimi.dev/blog/duckdb-compression/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-compression/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-compression/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-compression/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -58,8 +58,8 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span> <a class="lang-switch" href="zh/">中文</a></p>
-      <h1 class="page-title">DuckDB's compression knobs — 51 columns, and the engine won every one</h1>
+      <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
+      <h1 class="page-title">DuckDB's compression knobs — the engine won on 51 of our 56 columns</h1>
       <p class="page-lede">
         <strong>DuckDB 2.0 lets you write <code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)</code>.
 We tried to use it on every column we have. The engine's own choice beat us on
@@ -69,11 +69,17 @@ all 51 of them.</strong> Then we found the knob that does work, and it is not a 
     </div>
 
     <article class="post-body">
-      <h2>What we wanted</h2>
+      <p>
+        Our event table has 56 columns. We could measure the codec knob on 51 of them — the ones where more than one method can actually be written, so the comparison is real. The engine won all 51. This piece is about that loss, and about the one thing on a timestamp column that does move the number.
+      </p>
+      <h2>What we wanted, and what the baseline was</h2>
       <p>
         Our event table has 56 columns: strings (paths, titles, referrers), UUIDs, timestamps, a handful of doubles, and some maps. We wanted to squeeze it, and DuckDB 2.0 has a per-column syntax that looks like exactly the right tool.
       </p>
-      <h2>What the engine will actually write</h2>
+      <p>
+        The baseline in every measurement below is <strong>the engine's own automatic choice</strong> — the compression it picks when you write <code>USING COMPRESSION</code> not at all. That is the thing we would have shipped anyway. So the question the measurements answer is not "is zstd small" but "does naming a method ever beat what the engine would have picked".
+      </p>
+      <h2>The list of methods is shorter than the syntax suggests</h2>
       <p>
         The syntax is there. The list of what the engine accepts is much shorter:
       </p>
@@ -95,9 +101,9 @@ all 51 of them.</strong> Then we found the knob that does work, and it is not a 
       <p>
         <strong><code>DICT_FSST</code> — the automatic choice you see in the docs — cannot be written by hand.</strong> The engine picks it; you cannot ask for it.
       </p>
-      <h2>51 columns, 51 losses</h2>
+      <h2>The 51 columns where a knob could be compared, and the 51 losses</h2>
       <p>
-        We wrote every column into its own file, once per method, and measured.
+        We wrote every column into its own file, once per method, and measured the bytes each method produced. The table below is <strong>8 representative columns of the 51 we could compare</strong>; the complete 51-column table is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29">benchmarks folder</a> of the public repository.
       </p>
       <div class="table-wrap">
         <table>
@@ -117,14 +123,17 @@ all 51 of them.</strong> Then we found the knob that does work, and it is not a 
         </table>
       </div>
       <p>
+        Read the two middle columns as one comparison: the left is what we would have got for free, the right is the best any method we are allowed to name can do. On the string columns the engine's automatic pick is <strong>8× smaller</strong> than the only alternative you may write; on the timestamps and the UUIDs the best method only ties it.
+      </p>
+      <p>
         <strong>The explicit method never won once.</strong> (And <code>zstd_min_string_length = 0</code> changes not one byte — when you force zstd, that threshold is not even looked at.)
       </p>
       <p>
-        <strong>The per-column compression knob is not a knob.</strong> It can only make things worse, or do nothing. The choice is the engine's, and it is a good one: its automatic pick on a string column is <strong>8× smaller</strong> than the only alternative you may write.
+        <strong>The per-column compression knob is not a knob.</strong> It can only make things worse, or do nothing. The choice is the engine's, and it is a good one.
       </p>
-      <h2>The knob that does work: the unit</h2>
+      <h2>The knob that does work: the unit of your timestamps</h2>
       <p>
-        DuckDB's timestamp columns are <strong>bit-packed</strong>, and the width of a segment is <strong>the range inside it</strong> — so the unit is the lever, not the codec, and not the precision of the values.
+        DuckDB's timestamp columns are <strong>bit-packed</strong>, and the width of a segment is <strong>the range inside it</strong>. The unit is the lever. The codec is not, and neither is the precision of the values.
       </p>
       <p>
         2,767,665 rows:
@@ -147,12 +156,12 @@ all 51 of them.</strong> Then we found the knob that does work, and it is not a 
         </table>
       </div>
       <p>
-        <strong>Truncating the values saves nothing.</strong> Not to milliseconds, not to seconds — the width follows the <strong>range</strong>, not the jitter. <strong>only changing the unit saves anything</strong>. and it saves <strong>ten whole bits</strong> (microseconds to milliseconds). because that is a thousand-fold smaller interval.
+        The table has two comparisons in it. Rows one and four say that the <strong>values</strong> do not matter: truncate them to milliseconds or to seconds and the column is still 3.98 B/row, because the width follows the range and truncating does not shrink the range. Rows one and two say that the <strong>unit</strong> does matter: <code>TIMESTAMP_MS</code> is 2.65 B/row, ten whole bits narrower, because a millisecond interval is a thousand-fold smaller than a microsecond one.
       </p>
       <p>
         <code>TIMESTAMP_S</code> is smaller still (9.1 bits) — but it throws the milliseconds away. We keep milliseconds, so <strong><code>TIMESTAMP_MS</code> is the shape that fits that decision</strong>.
       </p>
-      <h2>On the whole instance</h2>
+      <h2>What the unit is worth on the whole instance</h2>
       <p>
         The same traffic, the same write path:
       </p>
@@ -168,18 +177,21 @@ all 51 of them.</strong> Then we found the knob that does work, and it is not a 
         </table>
       </div>
       <p>
-        <strong>11.0 MB less on the disk (−9.2%)</strong>, and the queries did not get slower (summary 67/70 ms against 66/62 ms, pages 7/7 against 7/6, sessions 25/24 against 24/22 — inside this machine's noise).
+        Dead blocks are the space inside the file that was written but is not occupied by data; "really used" is the disk figure with those dead blocks taken out. On that reading, <strong>11.0 MB less on the disk (−9.2%)</strong>, and the queries did not get slower (summary 67/70 ms against 66/62 ms, pages 7/7 against 7/6, sessions 25/24 against 24/22 — inside this machine's noise).
       </p>
-      <h2>One correction</h2>
+      <h2>One correction, and why we made it</h2>
       <p>
         We had written down: <em>"DuckDB's timestamp columns are fixed-width 8 bytes, so truncating to seconds does not change the width."</em>
       </p>
       <p>
-        <strong>That is not true for DuckDB</strong> — they are bit-packed, the width is the range, and the unit is the lever. It is true for PostgreSQL and SQLite, which are fixed-width. The decision to keep milliseconds is unaffected: <code>TIMESTAMP_MS</code> <em>is</em> milliseconds. What changes is how it is stored — and it happens to line up with ClickHouse's <code>DateTime64(3)</code>.
+        <strong>That is not true for DuckDB</strong> — they are bit-packed, the width is the range, and the unit is the lever. It is true for PostgreSQL and SQLite, which are fixed-width. The mistake had a mechanism: we took the fixed-width behaviour we knew from PostgreSQL and SQLite and carried it over to DuckDB, without asking how DuckDB stores the column.
       </p>
-      <h2>What we take away</h2>
+      <p>
+        The decision to keep milliseconds is unaffected: <code>TIMESTAMP_MS</code> <em>is</em> milliseconds. What changes is how it is stored — and it happens to line up with ClickHouse's <code>DateTime64(3)</code>.
+      </p>
+      <h2>Three things to take away</h2>
       <ol>
-        <li><strong>Do not fight the engine's compression choice.</strong> On 51 of 51 columns it was the best available, and on a string column it was 8× better than the only alternative you are allowed to write.</li>
+        <li><strong>Do not fight the engine's compression choice.</strong> On 51 of the 51 columns where a comparison was possible it was the best available, and on a string column it was 8× better than the only alternative you are allowed to write.</li>
         <li><strong>If your timestamps are big, change the unit, not the values.</strong> Truncating the values buys exactly nothing; <code>TIMESTAMP_MS</code> against <code>TIMESTAMP</code> buys about a third of the column.</li>
         <li><strong>Check what the engine will actually write before you design around the syntax.</strong> <code>dictionary</code>, <code>fsst</code>, <code>chimp</code> and <code>patas</code> are read-only in 2.0.</li>
       </ol>
