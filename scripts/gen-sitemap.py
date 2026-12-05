@@ -62,6 +62,17 @@ SETTINGS = {
 DEFAULT_SETTINGS = ("weekly", "0.8")
 
 
+def settings(page):
+    """How often a page changes, and how much it matters.
+
+    A Chinese page is the same page: it changes when its English counterpart
+    does, and it matters exactly as much.
+    """
+    if page.startswith("zh/"):
+        return SETTINGS.get(page[3:], DEFAULT_SETTINGS)
+    return SETTINGS.get(page, DEFAULT_SETTINGS)
+
+
 def pages():
     """The pages of the site: every `index.html`, as a path ending in `/`.
 
@@ -109,7 +120,7 @@ def render():
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ]
     for page in pages():
-        changefreq, priority = SETTINGS.get(page, DEFAULT_SETTINGS)
+        changefreq, priority = settings(page)
         lines.append("  <url>")
         lines.append(f"    <loc>{SITE}/{page}</loc>")
         lines.append(f"    <lastmod>{lastmod(page)}</lastmod>")

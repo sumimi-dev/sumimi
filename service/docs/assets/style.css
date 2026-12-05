@@ -1073,6 +1073,44 @@ hr {
   font-size: 0.97rem;
 }
 
+/* The tools in the header — the language switch lives here, next to the
+   other tools, not in the navigation list. */
+.head-tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The language switch: a pill, like the tools beside it. */
+.lang-switch {
+  font-size: 13px;
+  color: var(--fg-faint);
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.18s, border-color 0.18s;
+}
+
+.lang-switch:hover {
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}
+
+/* The Chinese pages: Chinese characters fill their line box, so the English
+   leading is too tight — and a long English word inside a Chinese sentence
+   has to be allowed to break. */
+html[lang="zh-CN"] {
+  line-height: 1.85;
+}
+
+html[lang="zh-CN"] p,
+html[lang="zh-CN"] li {
+  overflow-wrap: break-word;
+}
+
 .post-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1083,18 +1121,6 @@ hr {
   color: var(--fg-faint);
 }
 
-/* The language switch — it has to be visible, or it is not a switch. */
-.lang-switch {
-  color: var(--accent-fg);
-  text-decoration: none;
-  border-bottom: 1px solid var(--accent-fg);
-  padding-bottom: 1px;
-}
-
-.lang-switch:hover {
-  color: var(--fg);
-  border-bottom-color: var(--fg);
-}
 
 .post-head {
   margin: 0 0 2rem;
