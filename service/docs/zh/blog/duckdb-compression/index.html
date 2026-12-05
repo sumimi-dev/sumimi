@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们</title>
-<meta name="description" content="DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表全部 56 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。">
+<meta name="description" content="DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表里能写的压法不止一种的那 51 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/duckdb-compression/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们">
-<meta property="og:description" content="DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表全部 56 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。">
+<meta property="og:description" content="DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表里能写的压法不止一种的那 51 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/duckdb-compression/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们">
-<meta name="twitter:description" content="DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表全部 56 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。">
+<meta name="twitter:description" content="DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表里能写的压法不止一种的那 51 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们", "description": "DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表全部 56 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。", "url": "https://sumimi.dev/zh/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们", "description": "DuckDB 2.0 让你给每一列单独写压缩方法。我们在事件表里能写的压法不止一种的那 51 列上都试了：引擎自己的选择每一列都赢了我们。管用的杠杆不是压法，是时间戳的单位。", "url": "https://sumimi.dev/zh/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们", "item": "https://sumimi.dev/zh/blog/duckdb-compression/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-compression/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-compression/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-compression/">
@@ -62,7 +62,9 @@
       <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">DuckDB 的压缩旋钮 —— 引擎在 56 列里的 51 列上赢了我们</h1>
       <p class="page-lede">
-        DuckDB 2.0 让你写 <code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)</code>。我们把自己有的每一列都试了一遍，引擎自己的选择在 51 列上全赢了我们。真正管用的旋钮不是压法，<em>是时间戳的单位</em>。
+        <strong>DuckDB 2.0 让你写 <code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)</code>。我们在我们那
+56 列上每一列都试了。引擎自己的选择，51 列全部赢过我们。</strong> 然后我们找到了那把真正管用的
+钥匙，它不是压法，是<strong>时间列的「单位」</strong>。
       </p>
     </div>
 

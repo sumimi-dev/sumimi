@@ -62,7 +62,8 @@
       <p class="post-meta"><time datetime="2026-12-04">2026年12月4日</time><span>约 12 分钟</span></p>
       <h1 class="page-title">排序键值多少 —— 同一批行，DuckDB 对 ClickHouse</h1>
       <p class="page-lede">
-        最显眼的那个数是 8.5%：把 Parquet 分片的行重排一次，就小了这么多，访问也成了 99.9% 的一整串。更有意思的是<em>它在哪儿不管用</em> —— 同一个键，在 DuckDB 自己的存储里只值 1.6%。
+        <strong>我们在盘上输给了 ClickHouse，而原因不是引擎</strong> —— 是<strong>行写下去的顺序</strong>。这一篇是那一周的故事，带数；顺带一个我们没料到的：<strong>同一个键，在 Parquet
+里值 8.5%，在 DuckDB 自己的存储里只值 1.6%</strong>。
       </p>
     </div>
 

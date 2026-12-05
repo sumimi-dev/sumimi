@@ -69,7 +69,91 @@
         <p>
           This page is the map of eight separate articles, one page each, in a Chinese and an English version — not one long article. It says what all eight argue together, which of them are written and which are not, and where the thread stands today.
         </p>
-      
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span></p>
+        <h2><a href="the-sort-key/">What a sort key is worth — DuckDB against ClickHouse, on the same rows</a></h2>
+        <p>
+          We lost to ClickHouse on disk, and the cause was not the engine. It was the order the rows were written in. This is the story of that week, with the numbers, and with the part that surprised us — the same key is worth 8.5% in Parquet and 1.6% in DuckDB's own storage.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span></p>
+        <h2><a href="where-the-properties-live/">Where the properties live — four stories about one decision</a></h2>
+        <p>
+          Where you put the properties decides three things at once: 97% of the space on the disk, 33% of the write time, and whether a read has to join. This is that decision, told as four stories.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
+        <h2><a href="after-the-migration/">After the migration — what umami's data weighs once it is in ours</a></h2>
+        <p>
+          Our feature list follows umami's, so the question people ask is the obvious one: can I just bring my umami database across, and what will it weigh afterwards? This is the measurement of that — on a real umami, not a fixture.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
+        <h2><a href="version-by-version/">Version by version — what each release moved, and what it cost</a></h2>
+        <p>
+          Every release of ours changed one thing about the shape of the data, and every one of them was measured before it was made. This is the thread: v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
+        <h2><a href="why-four-backends/">Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite</a></h2>
+        <p>
+          We ship four storage backends. That is not a menu — it is two lines that matter and two that exist because of where you already are. This is what each one is for, what it costs, and what we found on the way.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
+        <h2><a href="sumimi-lite/">SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan</a></h2>
+        <p>
+          This is the report of an experiment — we did run it. The numbers were good. We did not ship it. And the reason it was worth running is not the mode — it is the sentence it gave us: the storage problem can be solved by Parquet-ifying it.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
+        <h2><a href="duckdb-compression/">DuckDB's compression knobs — 51 columns, and the engine won every one</a></h2>
+        <p>
+          DuckDB 2.0 lets you write CREATE TABLE t (c VARCHAR USING COMPRESSION zstd). We tried to use it on every column we have. The engine's own choice beat us on all 51 of them. Then we found the knob that does work, and it is not a codec — it is the unit of your timestamps.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
+        <h2><a href="duckdb-vs-postgresql/">DuckDB against PostgreSQL — 22 times smaller than our own</a></h2>
+        <p>
+          The same batch of rows, umami puts into 3,406 MB and we put into 50.8 MB. That is a factor of 67. Against our own PostgreSQL backend the gap is 22 times, and that half is the one this article is about.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-11-05">5 November 2026</time><span>7 min read</span></p>
+        <h2><a href="leaving-umami/">Leaving Umami: one small VPS, two problems</a></h2>
+        <p>
+          A 1 GB box, a 20 GB disk and a handful of small sites. The disk kept filling up,
+          the dashboard kept stuttering, and the six-month-old panels had turned into a
+          wait. Why the fix was a storage engine and not another analytics tool.
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-11-06">6 November 2026</time><span>9 min read</span></p>
+        <h2><a href="why-duckdb/">Why DuckDB: 85× smaller, and why we keep no indexes</a></h2>
+        <p>
+          The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 56 bytes on
+          DuckDB. Where the difference actually comes from — and why the answer is not "the
+          compression", but "no indexes on a table that is only ever appended to".
+        </p>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-11-09">9 November 2026</time><span>9 min read</span></p>
+        <h2><a href="how-much-traffic/">How much traffic can a 1 vCPU box take?</a></h2>
+        <p>
+          The rule used to be 68 MB plus 7.8 MB per 1 000 requests a second. After seven
+          fixes the curve is flat, the memory promise holds with room to spare, and the CPU
+          is what limits a small box — with the method, the traps and the numbers written
+          down.
+        </p>
+      </li>
     </ul>
 
     <h2>What goes here</h2>
