@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>内存与容量</title>
+<meta name="description" content="Sumimi 用多少内存 —— 一个承诺、支撑它的那些数，以及让承诺成立的四道限制。还有部署时照着配的那张表。">
+<link rel="canonical" href="https://sumimi.dev/zh/memory/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="内存与容量">
+<meta property="og:description" content="Sumimi 用多少内存 —— 一个承诺、支撑它的那些数，以及让承诺成立的四道限制。还有部署时照着配的那张表。">
+<meta property="og:url" content="https://sumimi.dev/zh/memory/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="内存与容量">
+<meta name="twitter:description" content="Sumimi 用多少内存 —— 一个承诺、支撑它的那些数，以及让承诺成立的四道限制。还有部署时照着配的那张表。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "内存与容量", "description": "Sumimi 用多少内存 —— 一个承诺、支撑它的那些数，以及让承诺成立的四道限制。还有部署时照着配的那张表。", "url": "https://sumimi.dev/zh/memory/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "内存与容量", "item": "https://sumimi.dev/zh/memory/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/memory/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/memory/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/memory/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/" aria-current="page">文档</a></li>
+        <li><a href="../blog/">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../memory/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+      <aside class="docs-rail">
+        <p class="rail-title">文档</p>
+        <nav class="rail-nav" aria-label="文档">
+          <p class="rail-group">概览</p>
+          <a href="../docs/">概览</a>
+          <p class="rail-group">上手</p>
+          <a href="../install/">安装</a>
+          <a href="../self-host/">自托管</a>
+          <p class="rail-group">使用</p>
+          <a href="../tracker/">采集器</a>
+          <a href="../api/">HTTP API</a>
+          <a href="../cli/">命令行</a>
+          <p class="rail-group">参考</p>
+          <a href="../memory/" aria-current="page">内存与容量</a>
+          <a href="../privacy/">隐私</a>
+          <a href="../faq/">常见问题</a>
+        </nav>
+      </aside>
+      <article class="docs-body">
+    <h1 class="page-title">Sumimi 用多少内存？</h1>
+    <p class="page-lede">
+      一个承诺、支撑它的那些数，以及让承诺成立的四道限制。
+      Sumimi 是照着 512 MB 的 VPS 造的，所以真正要紧的数不是数据库那个，
+      而是<strong>整个进程</strong>的峰值常驻内存（RSS）。
+      代码页、采集器、队列、分配器攥着不放的页，还有 DuckDB 自己那份，都算在内 ——
+      而这台机器是同时把它们一起耗光的。
+    </p>
+
+    <h2>承诺</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>档位</th><th>机器</th><th>DuckDB 的上限</th><th>整个进程</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>最低</td><td>1 vCPU / 512 MB</td><td>128 MB</td><td><strong>256 MB</strong></td></tr>
+          <tr><td>推荐</td><td>1 vCPU / 1 GB</td><td>256 MB</td><td><strong>512 MB</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      DuckDB 拿到机器的<strong>四分之一</strong>，即使在大机器上也不超过 256 MB：
+      它自己的默认值是内存的 80%，在 512 MB 的 VPS 上就是 410 MB —— 一点都不给操作系统留。
+      这个限制卡的是<em>缓冲区</em>，不是数据：长查询会流式处理并溢写到磁盘，而不是一直涨。
+    </p>
+    <p>
+      这个承诺是被检查的，不是靠许愿：项目的 CI 每天在 Linux 上量出确切的高水位，
+      进程一旦超出它那台机器，构建就失败。
+    </p>
+
+    <h2>内存花在哪里</h2>
+    <p>
+      六个去处，今天只有两个有上限。下面这张表是它的实况：
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>去处</th><th>是什么</th><th>被什么限制</th><th>实测</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>二进制</td><td>可执行文件的代码段和数据段、线程栈</td><td>没有 —— 它就那么大</td><td>空闲时 42 MB</td></tr>
+          <tr><td>DuckDB 的缓冲区</td><td>引擎的缓冲管理器</td><td><code>memory_limit</code></td><td>0.5–7 MB</td></tr>
+          <tr><td><strong>DuckDB 的摄入</strong></td><td>追加器里的行、预写日志、checkpoint</td><td><code>memory_limit</code></td><td><strong>就是峰值本身：20 000/s 时约 150 MB</strong></td></tr>
+          <tr><td>采集器</td><td>读、解析并入队一个请求</td><td>下面那四道限制</td><td>实测：<strong>几乎不占</strong> —— 换成 SQLite 后端，同样的 20 000/s 只用 32.8 MB</td></tr>
+          <tr><td>队列</td><td>等着被写进去的命中</td><td><code>SUMIMI_MAX_QUEUE</code>（行数）</td><td>每 10 000 行约 5 MB 的结构体，外加字符串</td></tr>
+          <tr><td>分配器</td><td>glibc 拿了没还的页</td><td><code>MALLOC_MMAP_THRESHOLD_</code></td><td>设上以后，<strong>峰值是 −12% 到 −21%</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><img src="https://x-cmd.com/draw?type=combo&title=The+four+axes&labels=DuckDB%2CSQLite&series=the+peak+memory+%28GB%29%3A0.34%2C0.05&series=the+data+on+disk+%28GB%29%3A0.36%2C3&line=the+longest+report+%28ms%29%3A206%2C23509&w=960&h=520" alt="四条轴：大小是柱状图，延迟是折线" width="760"></p>
+    <p><img src="https://x-cmd.com/draw?type=combo&title=The+report+over+a+range&labels=6+months%2C1+year%2C3+years&series=DuckDB+%28ms%29%3A94%2C193%2C206&series=SQLite+%28ms%29%3A13522%2C28824%2C23509&line=how+many+times+slower%3A144%2C149%2C114&w=960&h=520" alt="跨时间段的报表" width="760"></p>
+
+    <div class="callout tip">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+        一个容易被读错的数
+      </p>
+      <p>
+        <code>/api/heartbeat</code> 报的是 <code>duckdbMemoryBytes</code> ——
+        DuckDB 自己那本账上所有条目的总和。它仍然<strong>不是</strong>引擎真正的占用：
+        那本账数的是引擎攥着的东西，不是它摄入时用的东西。在 20 000/s 的负载峰值上，
+        账上写着 22.6 MB，而进程占了 212 MB —— 差的那部分是 DuckDB 自己的，
+        它被 <code>memory_limit</code> 卡着。
+      </p>
+    </div>
+
+    <h2>我们量了什么</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>负载</th><th>峰值 RSS</th><th>引擎攥着的</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>空闲</td><td>42 MB</td><td>0.5 MB</td></tr>
+          <tr><td>200 000 次浏览走完整条写路径</td><td><strong>168 MB</strong>（引擎 128 MB）/ 172 MB（引擎 256 MB）</td><td>7 MB</td></tr>
+          <tr><td>一次爆发：60 s 注入 1 GB</td><td>636 MB</td><td>2 MB</td></tr>
+          <tr><td>同样的爆发，换一天</td><td>1560 MB</td><td>4 MB</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      这里有两件事同时成立。引擎的<em>账本</em>在每一次跑动里都只攥着个位数 MB ——
+      而那次爆发<em>就是</em>引擎本身：到峰值时队列是空的，采集器自己的分配几乎为零。
+      A/B 对比说得很清楚 —— <strong>同样的 20 000/s 换成 SQLite 后端，峰值只有 32.8 MB</strong>，
+      代码页都算在内。剩下的就是 DuckDB 的摄入，它被 <code>memory_limit</code> 卡着：
+      244 MB 的上限给出 215 MB 的峰值，128 MB 给出 178.8 MB，64 MB 给出 108 MB。
+      那两行爆发的数据也说明了为什么一次测量不够：同样的形态，一次是 636 MB，一次是 1560 MB。
+    </p>
+
+    <h2>四道限制</h2>
+    <p>
+      采集路径是唯一一处由流量决定用多少内存的地方，所以也只有这一处需要限制 ——
+      而且它们都卡在<strong>读请求体之前</strong>，因为吃内存的正是请求体。
+      没被放行的请求，一个字节都不会分配。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>环境变量</th><th>它卡住什么</th><th>默认值</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>SUMIMI_MAX_BODY_BYTES</code></td><td>一个请求的请求体</td><td>2 MB</td></tr>
+          <tr><td><code>SUMIMI_MAX_INFLIGHT_REQUESTS</code></td><td>同时在读或在解析的请求数</td><td>不限</td></tr>
+          <tr><td><code>SUMIMI_MAX_INFLIGHT_BYTES</code></td><td>同时在途的字节数</td><td>不限</td></tr>
+          <tr><td><code>SUMIMI_MAX_ADMIT_RPS</code></td><td>每秒放行的请求数</td><td><strong>这台机器的推荐速率</strong> —— 512 MB 的 VPS 上 20 000/s，1 GB 的 40 000/s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      <strong>按字节算，不是按请求算。</strong>请求不是内存单位 —— 一次浏览只有几百字节，
+      而一个 bot 可以发一个两兆的 —— 所以在途的额度按字节算。
+      速率限制才是卡住流量翻腾的那道：分配器的高水位随流量<em>到得多快</em>增长，不随流量有多大增长。
+    </p>
+    <p>
+      速率限制是唯一<strong>默认打开</strong>的那道，因为一台从不说不的机器就是一台会把内存耗光的机器。
+      你不设它的时候，服务器会按自己有多少内存算出来：
+      <strong>数据库预算每 128 MB 对应每秒 20 000 个请求</strong> —— 那是机器刚好装满但还没过头的点。
+      你自己更清楚就自己设；设成 <code>0</code> 就是把限制关掉。
+    </p>
+    <p>要设的话，写在 systemd 单元文件旁边的环境文件里：</p>
+    <pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env</span>
+SUMIMI_MAX_BODY_BYTES=65536
+SUMIMI_MAX_INFLIGHT_BYTES=4194304
+SUMIMI_MAX_ADMIT_RPS=20000
+MALLOC_MMAP_THRESHOLD_=65536</code></pre>
+
+    <h2>分配器会把页还回来</h2>
+    <p>
+      环境文件里的这一行不是 Sumimi 的设置，而它比其它所有设置加起来都值钱。
+    </p>
+    <p>
+      glibc 会把释放掉的<em>大</em>块的页留着，不还给操作系统 ——
+      这么做是因为它以为很快还会有人要同样大小的块，通常确实如此，但这里不是。
+      于是服务器的峰值就是一个<strong>再也降不下去</strong>的高水位，
+      哪怕引发它的那次爆发早就过去了。
+    </p>
+    <p>
+      <code>MALLOC_MMAP_THRESHOLD_=65536</code> 是告诉 glibc：超过 64 KB 的东西一律单独映射，
+      不要从堆上拿 —— 块一释放，页就还给操作系统。在同一台服务器、同一速率、同一网络下测，
+      别的什么都不改：
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>分配器</th><th>峰值</th><th>变化</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>默认</td><td>274 MB</td><td>—</td></tr>
+          <tr><td><code>MALLOC_MMAP_THRESHOLD_=65536</code></td><td><strong>210 MB</strong></td><td><strong>−23%</strong></td></tr>
+          <tr><td><code>MALLOC_TRIM_THRESHOLD_=65536</code></td><td>222 MB</td><td>−19%</td></tr>
+          <tr><td><code>MALLOC_ARENA_MAX=2</code></td><td>227 MB</td><td>−17%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      代价是每个大块一次系统调用。在 2 vCPU 的机器上实测，这个代价大约是
+      <strong>吞吐的 5%</strong> —— 页是还回去了，CPU 替它们买单。
+      它是一个旋钮，不是白捡的便宜：Docker 镜像已经设好了，
+      systemd 部署该设在上面那个环境文件里，内存本来就紧的机器更该设，哪怕要搭上那 5%。
+    </p>
+    <p>
+      页真的被还回去了，最清楚的证据来自容器，因为内核为它记着两个数：
+      高水位，以及它现在攥着多少。在一台 Apple M5 上的容器里实测，每秒 5 000 个请求：
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>分配器</th><th>峰值</th><th>负载停下来后容器还攥着</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>镜像出厂时的样子</td><td>106 MB</td><td><strong>23 MiB</strong></td></tr>
+          <tr><td>glibc 出厂时的样子</td><td>141 MB</td><td>56 MiB</td></tr>
+          <tr><td>什么都不映射</td><td>304 MB</td><td>178 MiB</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      容器历史最高占的量和负载停下来后还攥着的量差了五倍 —— 这个差<em>就是</em>被还回来的页。
+      同一台机器、同一个容器，少了那个环境变量，峰值就是 141 MB 而不是 106 MB。
+    </p>
+    <div class="callout tip">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+        只对 Linux 有效
+      </p>
+      <p>
+        这些是 glibc 自己的设置。在 macOS 和各 BSD 上分配器换了一套，这个变量不起作用 ——
+        服务器在那儿跑得好好的，只是用不上这个帮助。
+      </p>
+    </div>
+    <div class="callout warn">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        拒绝是变慢，不是丢失
+      </p>
+      <p>
+        超过限制的请求会收到 <code>503</code> 和一个 <code>Retry-After</code>，采集器会重试 ——
+        这和服务器队列满时给的答复一模一样。Sumimi 收到了的东西，它就存下了。
+        盯住 <code>/api/heartbeat</code> 里的 <code>refusedRate</code> 和 <code>refusedInflight</code>：
+        它们涨起来，就是流量到得比机器接得住更快，限制正在干活。
+      </p>
+    </div>
+
+    <h2>我的站点要多少流量？</h2>
+    <p>
+      下面这张表是部署时照着配的基准，在 2 vCPU 的 Linux 机器上实测
+      （确切的高水位 —— 服务器读自己 <code>/proc</code> 里的数，因为承诺说的是峰值）。
+      每个请求算一次浏览（110 字节），64 条连接，每一行都用一台全新的服务器。
+    </p>
+    <p>
+      <strong>这些数需要分配器那一行</strong> ——
+      下面那个 <code>MALLOC_MMAP_THRESHOLD_=65536</code>。没有它，同一台机器的峰值是
+      138 / 145 / 208 / 210 MB：多 12% 到 21%。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>每秒请求数</th><th>峰值 RSS</th><th>引擎那份</th><th>装得下什么</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>5 000</td><td><strong>110 MB</strong></td><td>2 MB</td><td>最低档，还余 146 MB</td></tr>
+          <tr><td><strong>10 000</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>最低档，还余 141 MB</td></tr>
+          <tr><td><strong>20 000</strong></td><td><strong>182 MB</strong></td><td>3 MB</td><td>最低档，还余 <strong>74 MB</strong></td></tr>
+          <tr><td>40 000</td><td>182 MB</td><td>3 MB</td><td>最低档 —— 而机器已经到了顶</td></tr>
+          <tr><td>100 000</td><td>约 850 MB</td><td>—</td><td>两样都不行 —— 得换更大的机器</td></tr>
+          <tr><td>200 000</td><td>约 600 MB，而且不再涨</td><td>—</td><td>流量被拒绝，不是被存下</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><img src="https://x-cmd.com/draw?type=line&title=The+peak+against+the+rate&unit=MB&labels=5+000%2Fs%2C10+000%2Fs%2C20+000%2Fs%2C40+000%2Fs&w=960&h=520&series=v0.4.1%3A136%2C145%2C221%2C221&series=v0.4.2%3A138%2C145%2C208%2C210&series=v0.4.2+%2B+the+allocator%3A110%2C115%2C182%2C178" alt="峰值对速率" width="760"></p>
+    <p>
+      这条规律到顶就失效了：每秒 100 000、150 000 和 200 000 个请求都落在
+      <strong>600 MB</strong> 左右，因为服务器每秒大约解析 113 000 个请求，再多就不行了 ——
+      超出的一律<strong>拒绝</strong>。所以每秒 200 000 个请求不是「多花点内存」的档位，
+      而是<strong>「大部分被挡在门外」的档位</strong>：真要撑住 200 000，需要更硬的机器和更快的写路径，
+      不是更多内存。
+    </p>
+    <div class="callout tip">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+        峰值就是引擎的上限，再加约 50 MB
+      </p>
+      <p>
+        峰值不是流量吃的内存 —— 它是 DuckDB 的摄入，而它被引擎自己的上限卡着。
+        在 20 000/s 实测：244 MB 的上限峰值 215 MB，128 MB 是 178.8 MB，
+        96 MB 是 148.6 MB，64 MB 是 108 MB。所以给机器定档的规矩是
+        <strong>引擎的 <code>memory_limit</code> 再加约 50 MB，而且不超过那一档</strong>。
+        默认上限是机器内存的四分之一，钉死在 256 MB —— 对它跑着的那台机器刚好；
+        机器小的话要显式设小。
+      </p>
+    <p><img src="https://x-cmd.com/draw?type=line&title=The+peak+against+the+engine%27s+limit&unit=MB&labels=64+MB%2C96+MB%2C128+MB%2C160+MB%2C256+MB&w=960&h=520&series=the+peak%3A154.1%2C183.9%2C239.9%2C283.6%2C319.1" alt="峰值对引擎上限" width="760"></p>
+    </div>
+    <p>
+      <strong>事件有多大，和事件有多少一样重要。</strong>每秒 20 000 个请求时，
+      只改单个事件的大小：
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>单个事件</th><th>负载</th><th>峰值 RSS</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>110 字节（一次浏览）</td><td>2 MB/s</td><td>275 MB</td></tr>
+          <tr><td>1 KB</td><td>20 MB/s</td><td>407 MB</td></tr>
+          <tr><td>10 KB</td><td>200 MB/s</td><td>1812 MB —— 而且队列溢出了</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      连接数没有影响（16、64 和 256 的峰值一样），而写路径能吃下多少，按
+      <strong>每秒多少字节</strong>算，不是按行数算：事件跑到 200 MB/s 时磁盘跟不上了，
+      队列填满，服务器开始拒绝 —— 这恰恰是对的答案，因为流量到得比磁盘接得住更快。
+    </p>
+    <div class="callout tip">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+        把上限设成你的速率，峰值就是表里那一行
+      </p>
+      <p>
+        把你预期的速率填进 <code>SUMIMI_MAX_ADMIT_RPS</code>，进程就待在表里写的那个大小，
+        无论流量怎么来。超过这个速率的爆发会被带着 <code>Retry-After</code> 一起拒掉，
+        而不是把机器一起带走。
+      </p>
+    </div>
+
+    <h2>这跟机器有关吗？</h2>
+    <p>
+      同一轮扫测、同一个版本、同一个工具，一轮接一轮地跑 ——
+      在 2 vCPU 的 AMD EPYC 上，在 10 核的 Apple M5 上，
+      还有在同一台 M5 上把服务器放进 Linux 容器里（大多数部署就是这么跑的）。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>每秒请求数</th><th>2 vCPU EPYC</th><th>10 核 M5</th><th>M5，装在容器里</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>5 000</td><td>138 MB</td><td>139 MB</td><td><strong>106 MB</strong></td></tr>
+          <tr><td>10 000</td><td>145 MB</td><td>147 MB</td><td><strong>116 MB</strong></td></tr>
+          <tr><td>20 000</td><td>208 MB（这台机器实际服务了 19 656/s）</td><td>246 MB</td><td><strong>213 MB</strong></td></tr>
+          <tr><td>40 000</td><td>210 MB（服务了 19 281/s）</td><td>270 MB</td><td><strong>270 MB</strong>（服务了 39 107/s）</td></tr>
+          <tr><td><strong>这台机器能服务多少</strong></td><td>约 19 700 /s</td><td>多于 40 000 /s</td><td>40 000 /s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      <strong>一个请求吃多少内存，在每台机器上都是一样的</strong> ——
+      在小机器真能服务的那些速率上：每秒 5 000 个请求时是 138 MB、139 MB 和 106 MB。
+      不一样的是这台机器能接多少流量：CPU 更强不等于内存更少，
+      而是同样的内存能服务更多流量。所以给机器定档是两个问题 ——
+      你有多少流量？这台机器接得住吗？
+    </p>
+    <p>
+      <strong>容器那一列是镜像出厂时的样子</strong>，带着分配器那一行；
+      另外两列没有，所以它们是同一个变体，彼此可以比。
+      这样第二列和第三列就是同一台 Apple M5，有那行和没那行的区别 ——
+      而这个差，<strong>139 MB 对 106 MB</strong>，就是环境文件里那一行的价值。
+      Linux 容器白拿这个好处；macOS 上根本没有它（那是 Apple 的分配器，不是 glibc 的）。
+    </p>
+    <p>
+      超过小机器的顶之后，那一列就没法比了：它从来没服务过每秒 20 000 个请求，
+      所以干的活更少，峰值更低是因为收尾收得少 —— 不是因为它更省。
+      要比就按每台机器各自能服务的速率来比：每秒 40 000 个请求时，
+      容器峰值 270 MB，服务了 39 107/s；双核那台峰值 182 MB，服务了 18 400/s。
+      <strong>CPU 决定你能在速率轴上走多远，内存决定这要花多少。</strong>
+    </p>
+    <p class="footnote">
+      有三件事要记着。这是<strong>两台机器</strong>，不是一条定律：第三台很可能给出不一样的数，
+      而你该在自己机器上核对的是你的速率和你的事件大小 —— 内存是从这两者推出来的。
+      这里每一个数都是走<strong>回环</strong>（loopback）测的，没有 TLS：
+      这不改变一个请求吃多少内存，但真实部署要为握手和加密付费，
+      所以它每秒能接的请求可能比表里写的少。
+      而 macOS 那一列是三列里最不可信的：它是内核的 <code>ru_maxrss</code>，
+      会把映射进来的二进制里的共享页也算上，而且轮与轮之间对不上
+      （同一个二进制在每秒 5 000 个请求下，一轮量到 104 MB，下一轮量到 133 MB），
+      Linux 那些数则是内核给出的确切高水位，轮与轮之间相差不到 2 MB。
+    </p>
+
+    <h2>服务器快到上限的时候</h2>
+    <ol>
+      <li>读 <code>/api/heartbeat</code>。<code>queued</code> 和 <code>dropped</code> 说写入端跟不跟得上；<code>refusedRate</code> 说闸门是不是在挡流量。</li>
+      <li>先降 <code>SUMIMI_MAX_ADMIT_RPS</code> —— 它代价最小，护住的东西最多。</li>
+      <li>如果长起来的是引擎，就少给 DuckDB 一点地方：<code>SUMIMI_DUCKDB_MEMORY_LIMIT</code>。它是上限而不是分配量，调低它赔的是速度，不是数据。</li>
+      <li>如果撑满磁盘的是文件，就缩短保留窗口：<code>SUMIMI_RETENTION_DAYS</code>。</li>
+    </ol>
+    <p>
+      这一页背后的实测数据和完整设计都在代码仓里：
+      <a href="https://github.com/sumimi-dev/sumimi/blob/main/MEMORY.md">MEMORY.md</a>。
+    </p>
+
+    <p class="footnote">
+      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，
+      并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。
+      以 Apache-2.0 授权。第三方名称仅作指代之用。
+    </p>
+    </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

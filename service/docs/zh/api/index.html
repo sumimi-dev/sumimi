@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP API</title>
+<meta name="description" content="Sumimi 的每一个 HTTP 接口：请求体、响应形状、认证规则，以及每个指标到底是什么意思。">
+<link rel="canonical" href="https://sumimi.dev/zh/api/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="HTTP API">
+<meta property="og:description" content="Sumimi 的每一个 HTTP 接口：请求体、响应形状、认证规则，以及每个指标到底是什么意思。">
+<meta property="og:url" content="https://sumimi.dev/zh/api/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="HTTP API">
+<meta name="twitter:description" content="Sumimi 的每一个 HTTP 接口：请求体、响应形状、认证规则，以及每个指标到底是什么意思。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "HTTP API", "description": "Sumimi 的每一个 HTTP 接口：请求体、响应形状、认证规则，以及每个指标到底是什么意思。", "url": "https://sumimi.dev/zh/api/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "HTTP API", "item": "https://sumimi.dev/zh/api/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/api/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/api/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/api/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/" aria-current="page">文档</a></li>
+        <li><a href="../blog/">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../api/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+      <aside class="docs-rail">
+        <p class="rail-title">文档</p>
+        <nav class="rail-nav" aria-label="文档">
+          <p class="rail-group">概览</p>
+          <a href="../docs/">概览</a>
+          <p class="rail-group">上手</p>
+          <a href="../install/">安装</a>
+          <a href="../self-host/">自托管</a>
+          <p class="rail-group">使用</p>
+          <a href="../tracker/">采集器</a>
+          <a href="../api/" aria-current="page">HTTP API</a>
+          <a href="../cli/">命令行</a>
+          <p class="rail-group">参考</p>
+          <a href="../memory/">内存与容量</a>
+          <a href="../privacy/">隐私</a>
+          <a href="../faq/">常见问题</a>
+        </nav>
+      </aside>
+      <article class="docs-body">
+    <h1 class="page-title">HTTP API</h1>
+    <p class="page-lede">
+      Sumimi 的 API <strong>与 Umami v2 兼容</strong>：采集接口、认证流程和统计接口都照着
+      Umami 的形状来，所以现成的 Umami 面板和采集器原样就能用。Sumimi 是一个独立的开源项目，
+      实现的是 Umami v2 的 HTTP API；没有用到 Umami 的任何素材。
+    </p>
+
+    <h2>基础 URL 与认证</h2>
+    <p>
+      所有路径都相对于服务器根路径，例如
+      <code>https://analytics.example.com</code>。
+    </p>
+    <p>
+      统计和站点管理需要一个 bearer token：
+    </p>
+    <pre class="shell"><code>Authorization: Bearer &lt;jwt&gt;</code></pre>
+    <p>
+      刻意留成公开的接口 —— 而且只有这些 —— 是
+      <code>POST /api/send</code>、<code>POST /api/collect</code>、
+      <code>GET /api/heartbeat</code> 和 <code>GET /sumimi.js</code>。其余一律默认拒绝：没有
+      有效 token 就只能拿到 <code>401</code>。
+    </p>
+
+    <h2>状态码与错误</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>码</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>200</code></td><td>成功。</td></tr>
+          <tr><td><code>201</code></td><td>已创建（创建站点）。</td></tr>
+          <tr><td><code>204</code></td><td>已删除（删除站点）—— 没有响应体。</td></tr>
+          <tr><td><code>400</code></td><td>请求体不合法。</td></tr>
+          <tr><td><code>401</code></td><td>没有 token，或者 token 无效。</td></tr>
+          <tr><td><code>404</code></td><td>没有这个站点或资源。</td></tr>
+          <tr><td><code>409</code></td><td>这个域名已经有站点了。</td></tr>
+          <tr><td><code>500</code></td><td>服务器错误。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>所有错误的响应体都是同一个形状：</p>
+    <pre class="shell"><code>{ "error": "invalid username or password", "status": 400 }</code></pre>
+
+    <h2>采集</h2>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/send</span></summary>
+      <div class="endpoint-body">
+        <p>Umami v2 的采集接口。公开，不需要 token。</p>
+        <pre class="shell"><code>curl -X POST https://analytics.example.com/api/send \
+  -H 'content-type: application/json' \
+  -d '{
+    "type": "event",
+    "website": "3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071",
+    "payload": {
+      "url": "/posts/hello",
+      "hostname": "blog.example.com",
+      "title": "Hello",
+      "referrer": "https://news.example.com/",
+      "language": "en-GB",
+      "screen": "1920x1080"
+    }
+  }'</code></pre>
+        <p><code>type</code> 这个判别字段决定这次上报算哪一类：</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th><code>type</code></th><th>含义</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>event</code></td><td>payload 里没有 <code>name</code> 就是一次页面浏览，有就是一次自定义事件。Umami v2 的采集器就是这个行为。</td></tr>
+              <tr><td><code>screenview</code></td><td>一次移动端屏幕浏览。</td></tr>
+              <tr><td><code>identify</code></td><td>把 <code>data</code> 挂到当前会话上。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          站点可以写成顶层的 <code>website</code> 字段，也可以放在
+          <code>payload</code> 里；它的值可以是站点 id，也可以是站点域名。payload 里带
+          <code>name</code> 和 <code>data</code> 对象的，记为一次自定义事件。
+        </p>
+        <p>响应：成功是 <code>200</code>，请求体不合法或站点不存在是 <code>400</code>。</p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/collect</span></summary>
+      <div class="endpoint-body">
+        <p>
+          旧的（Umami v1）采集接口：用查询参数，不用 JSON 请求体。
+          公开，不需要 token。为老采集器留着。
+        </p>
+        <pre class="shell"><code>curl -X POST 'https://analytics.example.com/api/collect?type=event&amp;id=3f2a...&amp;url=/posts/hello&amp;title=Hello&amp;hostname=blog.example.com'</code></pre>
+        <p>接受的参数：</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>参数</th><th>含义</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>id</code></td><td>站点 id。必填。</td></tr>
+              <tr><td><code>type</code></td><td><code>event</code>、<code>screenview</code> 或 <code>identify</code>。</td></tr>
+              <tr><td><code>url</code>、<code>referrer</code>、<code>hostname</code>、<code>title</code>、<code>language</code>、<code>screen</code></td><td>常见的那几个 payload 字段。</td></tr>
+              <tr><td><code>name</code></td><td>自定义事件的名字。</td></tr>
+              <tr><td><code>sessionId</code></td><td>客户端自己给的会话 id。只有看起来像 id 的时候才收 —— 字母、数字和 <code>-_.@:/</code> —— 随便什么用户输入都收。</td></tr>
+              <tr><td><code>id</code></td><td>你<em>自己</em>认识这个访客用的身份 —— 你自己的用户 id、租户 id、设备 id（Umami 叫它 <code>distinct_id</code>，这个名字这里也收）。<strong>原样存下来</strong>：这是你的 id，不是访客的 —— 访客那一侧是哈希过的（访客 id 仍然由服务端推导出来，两者分开存）。</td></tr>
+              <tr><td><code>data</code></td><td>Base64 编码的 JSON。解码后原样存。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/heartbeat</span></summary>
+      <div class="endpoint-body">
+        <p>存活状态和几个计数器。公开，不需要 token。</p>
+        <pre class="shell"><code>curl -s https://analytics.example.com/api/heartbeat</code></pre>
+        <pre class="shell"><code>{
+  "ok": true,
+  "version": "0.1.0",
+  "uptimeSeconds": 86400,
+  "queued": 12,
+  "dropped": 0,
+  "websites": 3
+}</code></pre>
+        <p>
+          <code>queued</code> 是有多少事件正排在写缓冲里等着；<code>dropped</code>
+          统计的是因为队列溢出被丢掉的事件。<code>dropped</code> 不是零，说明服务器曾经过载，
+          扔掉了缓冲里最老的那批事件 —— 详见<a href="../faq/">常见问题</a>。
+        </p>
+      </div>
+    </details>
+
+    <h2>认证</h2>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/login</span></summary>
+      <div class="endpoint-body">
+        <pre class="shell"><code>curl -X POST https://analytics.example.com/api/login \
+  -H 'content-type: application/json' \
+  -d '{"username":"admin","password":"a-long-passphrase"}'</code></pre>
+        <pre class="shell"><code>{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": {
+    "id": "1b2c3d4e-...",
+    "username": "admin",
+    "role": "admin",
+    "createdAt": "2026-01-15T03:30:00"
+  }
+}</code></pre>
+        <p>
+          密码按 Argon2id 哈希存，校验用常数时间。用户不存在和密码不对，给出的是同一条消息，
+          所以这个接口不会泄露哪些用户名存在。Token 是用 HS256 签名的 JWT，有效期七天。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/auth/refresh</span></summary>
+      <div class="endpoint-body">
+        <p>拿一个还没过期的 token 换一个新的。把当前 token 放在
+        <code>Authorization</code> 头里发过来。</p>
+        <pre class="shell"><code>curl -X POST https://analytics.example.com/api/auth/refresh \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+        <p>返回的形状跟 <code>/api/login</code> 一样。</p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/me</span></summary>
+      <div class="endpoint-body">
+        <p>当前登录的用户。</p>
+        <pre class="shell"><code>curl -s https://analytics.example.com/api/me \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+        <pre class="shell"><code>{ "id": "1b2c3d4e-...", "username": "admin", "role": "admin" }</code></pre>
+      </div>
+    </details>
+
+    <h2>站点</h2>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites</span></summary>
+      <div class="endpoint-body">
+        <p>列出全部站点，最新的在最前面。需要 token。</p>
+        <pre class="shell"><code>curl -s https://analytics.example.com/api/websites \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+        <pre class="shell"><code>[
+  {
+    "id": "3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071",
+    "name": "My Blog",
+    "domain": "blog.example.com",
+    "createdAt": "2026-01-15T03:30:00",
+    "updatedAt": "2026-01-15T03:30:00",
+    "retentionDays": 365,
+    "regionHeader": null
+  }
+]</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/websites</span></summary>
+      <div class="endpoint-body">
+        <pre class="shell"><code>curl -X POST https://analytics.example.com/api/websites \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"My Blog","domain":"blog.example.com"}'</code></pre>
+        <p>
+          <code>name</code> 必填，不能为空。<code>domain</code> 可选，必须唯一；
+          新建的站点沿用服务器默认的保留窗口和区域头设置。
+        </p>
+        <pre class="shell"><code>201 Created
+{
+  "id": "3f2a1b4c-...",
+  "websiteId": "3f2a1b4c-...",
+  "name": "My Blog",
+  "domain": "blog.example.com",
+  "createdAt": "2026-01-15T03:30:00",
+  "updatedAt": "2026-01-15T03:30:00",
+  "retentionDays": 365
+}</code></pre>
+        <p>这个域名已经有站点了就返回 <code>409</code>。</p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id</span></summary>
+      <div class="endpoint-body">
+        <p>单个站点，包含它的数据保留设置。</p>
+        <pre class="shell"><code>curl -s https://analytics.example.com/api/websites/3f2a1b4c-... \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+        <p>返回的对象形状跟列表接口一样。</p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method put">PUT</span> <span class="endpoint-path">/api/websites/:id</span></summary>
+      <div class="endpoint-body">
+        <p>改一个站点。每个字段都可省略，省略的字段保持原值。</p>
+        <pre class="shell"><code>curl -X PUT https://analytics.example.com/api/websites/3f2a1b4c-... \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"My Blog","domain":"blog.example.com","retentionDays":90,"regionHeader":"CF-IPCountry"}'</code></pre>
+        <p>
+          <code>retentionDays</code> 是 <code>0</code> 表示「永久保留」。<code>regionHeader</code>
+          写的是承载区域码的那个请求头；不写就保持当前设置。填 <code>null</code> 并不会清掉它 ——
+          那个头还按原来的来。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method delete">DELETE</span> <span class="endpoint-path">/api/websites/:id</span></summary>
+      <div class="endpoint-body">
+        <p>删掉一个站点，连同它全部的会话和事件。</p>
+        <pre class="shell"><code>curl -X DELETE https://analytics.example.com/api/websites/3f2a1b4c-... \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+        <p>成功是 <code>204 No Content</code>，没有这个站点是 <code>404</code>。</p>
+      </div>
+    </details>
+
+    <h2>统计</h2>
+    <p>
+      所有统计接口收同样的查询参数，返回同样的分解形状。
+    </p>
+
+    <h3>查询参数</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>参数</th><th>类型</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>startAt</code></td><td>unix 毫秒</td><td>窗口起点，含。默认是 7 天前。</td></tr>
+          <tr><td><code>endAt</code></td><td>unix 毫秒</td><td>窗口终点，不含。默认是此刻。</td></tr>
+          <tr><td><code>url</code>、<code>referrer</code>、<code>browser</code>、<code>os</code>、<code>device</code>、<code>region</code></td><td>字符串</td><td>维度过滤。空值会被忽略。</td></tr>
+          <tr><td><code>limit</code></td><td>整数</td><td>分解和列表接口最多返回多少行。默认 50，上限 1000。</td></tr>
+          <tr><td><code>offset</code></td><td>整数</td><td>跳过多少行，用于翻页。</td></tr>
+          <tr><td><code>event</code></td><td>字符串</td><td>按事件名过滤。事件分解和事件列表都收。</td></tr>
+          <tr><td><code>query</code></td><td>字符串</td><td>对事件数据做子串过滤。只有事件列表收。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      读取只能看到已经提交的数据，提交每
+      <code>SUMIMI_FLUSH_INTERVAL_SECS</code> 秒发生一次（默认两秒）。所以刚采集到的一次页面浏览
+      可能要过几秒才出现。
+    </p>
+
+    <h3>指标的含义</h3>
+    <dl class="terms">
+      <dt>pageviews</dt>
+      <dd>页面浏览总数。</dd>
+      <dt>visitors</dt>
+      <dd>独立访客数，用一个不可逆的 id 计数，这个 id <strong>跨天稳定</strong>（Umami 叫 <code>session_id</code>）。「独立」指的是在请求的那个窗口内独立；同一个访客出现在两个不同的日子，就在各自出现的那个窗口里各算一次。只有自定义事件、没有任何别的事件的访客<strong>不算</strong> —— 这是 Umami 的规则，两边一样。</dd>
+      <dt>views</dt>
+      <dd>会话（访问）数。没有页面浏览的访问<strong>不算</strong>，理由同上。</dd>
+      <dt>bounces</dt>
+      <dd>只有一次页面浏览的会话。</dd>
+      <dt>visitDuration</dt>
+      <dd>平均会话时长，单位是秒。</dd>
+    </dl>
+    <p>
+      这些定义只有一处：服务器和<a href="../cli/">CLI</a> 跑的是同一段查询代码、对着同一套表结构，
+      所以同一个指标从 API 读和从命令行读，意思完全一样。这些数字是一致出来的，不是约定出来的。
+    </p>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/stats</span></summary>
+      <div class="endpoint-body">
+        <p>汇总指标，每个都带一个跟同样长的上一窗口相比的变化。</p>
+        <pre class="shell"><code>curl -s 'https://analytics.example.com/api/websites/3f2a1b4c-.../stats?startAt=1767225600000&amp;endAt=1767830400000' \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+        <pre class="shell"><code>{
+  "pageviews":    { "value": 1523, "change": 12.4 },
+  "visitors":     { "value":  842, "change":  8.1 },
+  "views":        { "value":  611, "change":  4.9 },
+  "bounces":      { "value":  233, "change": -2.3 },
+  "visitDuration":{ "value":   84, "change":  1.2 }
+}</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/stats/metrics</span></summary>
+      <div class="endpoint-body">
+        <p>
+          和 <code>/stats</code> 一样的指标，但环比的变化一律报成零。响应形状完全相同：
+          每个指标都是一个 <code>{value, change}</code> 对象。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/stats/timeseries</span></summary>
+      <div class="endpoint-body">
+        <p>页面浏览随时间的变化：窗口不超过两天按小时分桶，更长就按天。</p>
+        <pre class="shell"><code>[
+  { "name": "2026-01-15T00:00:00Z", "value": 41, "date": "2026-01-15T00:00:00Z" },
+  { "name": "2026-01-15T01:00:00Z", "value": 38, "date": "2026-01-15T01:00:00Z" }
+]</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/stats/{dimension}</span></summary>
+      <div class="endpoint-body">
+        <p>
+          分解接口有
+          <code>pages</code>、<code>referrers</code>、<code>browsers</code>、<code>os</code>、
+          <code>devices</code>、<code>regions</code>、<code>subdivisions</code>、
+          <code>cities</code>、<code>languages</code>、<code>screens</code>、
+          <code>channels</code>、<code>hosts</code>、<code>events</code>、
+          <code>tags</code>、<code>query-parameters</code> 和 <code>urls</code>。
+          <br><br>
+          <strong>渠道</strong>说的是这次访问从哪儿来：直接、搜索、社交、邮件或者广告。它在事件
+          被采集的时候就算出来一次，跟事件一起存下 —— 所以报表不用每次都从 referrer 里猜。
+          <br><br>
+          <strong>查询参数</strong>是被访问页面的那些查询参数，按名字和按取值统计：
+          <code>[ { "name": "utm_source", "value": "twitter", "count": 12 } ]</code>。
+        </p>
+        <pre class="shell"><code>curl -s 'https://analytics.example.com/api/websites/3f2a1b4c-.../stats/pages?limit=5' \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+        <pre class="shell"><code>[
+  { "name": "/posts/hello", "value": 312, "url": "/posts/hello" },
+  { "name": "/posts/world", "value": 254, "url": "/posts/world" }
+]</code></pre>
+        <p>
+          <code>pages</code> 分解还会在 <code>url</code> 字段里给出 URL；<code>timeseries</code>
+          分解还会在 <code>date</code> 字段里给出这个桶的起点。其余分解只返回
+          <code>name</code> 和 <code>value</code>。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/sessions</span></summary>
+      <div class="endpoint-body">
+        <p>会话日志，最新的在最前面。</p>
+        <pre class="shell"><code>curl -s 'https://analytics.example.com/api/websites/3f2a1b4c-.../sessions?limit=2' \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+        <pre class="shell"><code>[
+  {
+    "id": "9f8e7d6c-...",
+    "websiteId": "3f2a1b4c-...",
+    "createdAt": "2026-01-15T03:30:00",
+    "updatedAt": "2026-01-15T03:42:10",
+    "hostname": "blog.example.com",
+    "url": "/posts/hello",
+    "title": "Hello",
+    "referrer": "https://news.example.com/",
+    "entryUrl": "/posts/hello",
+    "browser": "Chrome",
+    "os": "Linux",
+    "device": "Desktop",
+    "region": "DE",
+    "subdivision": null,
+    "city": null,
+    "language": "en-GB",
+    "screen": "1920x1080",
+    "views": 3,
+    "duration": 730
+  }
+]</code></pre>
+        <p>
+          一行会话记录存的是这个会话<em>最新</em>那一次浏览，是原地更新的；事件是只追加的。
+          没有 IP 地址字段，因为根本不存 IP 地址。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/events</span></summary>
+      <div class="endpoint-body">
+        <p>自定义事件日志，最新的在最前面。</p>
+        <pre class="shell"><code>[
+  {
+    "id": "c1d2e3f4-...",
+    "websiteId": "3f2a1b4c-...",
+    "sessionId": "9f8e7d6c-...",
+    "createdAt": "2026-01-15T03:35:00",
+    "name": "signup",
+    "url": "/pricing",
+    "hostname": "blog.example.com",
+    "data": "{\"plan\":\"free\"}"
+  }
+]</code></pre>
+        <p>
+          <code>data</code> 是你发过来的那个自由格式对象。存的时候一字不改，所以里面不能带个人数据。
+        </p>
+      </div>
+    </details>
+
+    <h2>控制面</h2>
+    <p>
+      一个实例里所有<em>不是</em>分析的东西：日志、Search Console 导入、保存的报表、助手
+      的对话、团队，以及报表缓存。它们放在实例存储里 —— 一个自己的小数据库 —— 所以重建
+      分析数据的时候它们还在。
+    </p>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/logs</span></summary>
+      <div class="endpoint-body">
+        <p>这个实例里发生过什么，最新的在最前面。</p>
+        <pre class="shell"><code>curl -H "authorization: Bearer $TOKEN" \
+  'http://127.0.0.1:3999/api/logs?kind=import&amp;limit=20'</code></pre>
+        <pre class="shell"><code>[
+  {
+    "at": "2026-03-01T12:00:00",
+    "level": "info",
+    "kind": "import",
+    "actor": null,
+    "websiteId": "3f2a1b4c-...",
+    "message": "imported 500 Search Console rows",
+    "data": null
+  }
+]</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/gsc/import</span></summary>
+      <div class="endpoint-body">
+        <p>
+          导入一份 Search Console 导出。<strong>要么全进要么全不进</strong>：整个文件在同一个
+          事务里落地，所以一个中途失败的导出不留下半周的残行。
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/gsc/import \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{
+    "website": "3f2a1b4c-...",
+    "source": "gsc.csv",
+    "rows": [
+      { "date": "2026-03-01", "query": "sumimi", "page": "https://example.com/",
+        "clicks": 42, "impressions": 3100, "ctr": 0.0135, "position": 3.2 }
+    ]
+  }'</code></pre>
+        <pre class="shell"><code>{ "id": 1, "rows": 1, "at": "2026-03-02T09:00:00" }</code></pre>
+        <p>
+          命令行做的是同一件事，而且自己读那个 CSV 文件：
+          <code>sumimi gsc import gsc.csv --website &lt;id&gt;</code>。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/gsc</span></summary>
+      <div class="endpoint-body">
+        <p>导入进来的行，最新的一天排在前面。</p>
+        <pre class="shell"><code>[
+  {
+    "date": "2026-03-01",
+    "query": "sumimi",
+    "page": "https://example.com/",
+    "clicks": 42,
+    "impressions": 3100,
+    "ctr": 0.0135,
+    "position": 3.2
+  }
+]</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/gsc/imports</span></summary>
+      <div class="endpoint-body">
+        <p>导入过什么，什么时候导的。</p>
+        <pre class="shell"><code>[{ "id": 1, "rows": 500, "at": "2026-03-02T09:00:00" }]</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">POST</span> <span class="endpoint-path">/api/snapshots</span></summary>
+      <div class="endpoint-body">
+        <p>
+          给一份报表起个名字存下来。报表是<em>现在</em>跑的，问题跟答案都存下来 —— 所以存下来
+          的是一份保存的<strong>问题</strong>，不是一个保存的数字。
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/snapshots \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{
+    "name": "monday",
+    "spec": { "website": "3f2a1b4c-...", "report": "summary",
+              "startAt": 1772323200000, "endAt": 1772409600000 }
+  }'</code></pre>
+        <p>
+          <code>report</code> 是 <code>summary</code>、<code>timeseries</code>、
+          <code>pages</code>、<code>referrers</code>、<code>browsers</code>、
+          <code>os</code>、<code>devices</code>、<code>regions</code>、
+          <code>languages</code>、<code>screens</code>、<code>events</code>、
+          <code>sessions</code> 或 <code>eventLog</code> 之一。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/snapshots/:name/run</span></summary>
+      <div class="endpoint-body">
+        <p>
+          再跑一遍存好的报表：存下来的那个问题，对着<em>此刻</em>的数据问一遍，答案把旧的替掉。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">DELETE</span> <span class="endpoint-path">/api/snapshots/:name</span></summary>
+      <div class="endpoint-body">
+        <p>忘掉一份存好的报表。有就是 <code>204</code>，没有就是 <code>404</code>。</p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">POST</span> <span class="endpoint-path">/api/chat/sessions</span></summary>
+      <div class="endpoint-body">
+        <p>
+          助手的对话。<code>GET</code> 把它们列出来，<code>POST</code>
+          开一个新对话；<code>GET /api/chat/sessions/:id</code> 返回它的消息，最早的在前，
+          <code>POST /api/chat/sessions/:id/messages</code> 加一条。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/chat/sessions/:id/ask</span></summary>
+      <div class="endpoint-body">
+        <p>
+          问一个问题，拿一个答案。问题会变成一份报表 —— 跟面板要的是同一份报表 —— 报表跑起来，
+          答案从回来的那些数字里写出来。所以答案不会跟面板对不上，不会编出数字来，也不需要
+          API key：什么都没有离开这台机器。
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/chat/sessions/9f1c.../ask \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{ "question": "why did traffic drop last week?" }'</code></pre>
+        <pre class="shell"><code>{
+  "message": {
+    "id": 12,
+    "role": "assistant",
+    "content": "Over the last 7 days: 1,204 page views. That is -12.4% against the previous 7 days. The biggest movers: /pricing (-180), /docs (-60).",
+    "data": "{ ... the numbers the answer was made of ... }"
+  },
+  "facts": { "metric": "pageviews", "summary": { ... }, "movers": [ ... ] },
+  "report": "summary"
+}</code></pre>
+        <p>
+          它听得懂的问题，就是站主会问的那些：有多少访客或页面浏览，统计哪个窗口
+          （<code>last 30 days</code>、<code>this week</code>、
+          <code>最近 30 天</code>），按页面、referrer、浏览器、设备还是地区拆开，再跟上一段比。
+          中文的问题就用中文回答。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/websites/:id/ask</span></summary>
+      <div class="endpoint-body">
+        <p>
+          同一个助手，只是没有对话：一个问题，一个答案，什么都不记下来。MCP 服务器调的就是它。
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/websites/3f2a.../ask \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{ "question": "how many visitors in the last 30 days?" }'</code></pre>
+        <pre class="shell"><code>{
+  "text": "Over the last 30 days: 1,204 visitors.",
+  "facts": { "metric": "visitors", "summary": { ... } },
+  "report": "summary"
+}</code></pre>
+        <p>
+          站点可以用 id 指，也可以用域名指。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">POST</span> <span class="endpoint-path">/api/teams</span></summary>
+      <div class="endpoint-body">
+        <p>
+          这个实例的团队。<code>GET</code> 把它们列出来，<code>POST</code> 建一个；
+          <code>GET /api/teams/:id</code> 返回一个，<code>DELETE</code> 把它连同成员一起删掉。
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/teams \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{ "name": "Marketing" }'</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">POST</span> <span class="endpoint-path">/api/teams/:id/members</span></summary>
+      <div class="endpoint-body">
+        <p>
+          一个团队的成员。<code>GET</code> 列出他们，<code>POST</code> 加一个或者改他的角色，
+          <code>DELETE /api/teams/:id/members/:username</code> 删掉一个。角色是
+          <code>owner</code>、<code>member</code> 或 <code>viewer</code>。
+        </p>
+        <p>
+          <strong>团队</strong>角色写在成员关系上；账号自己保留它的<strong>实例</strong>角色。
+          把一个账号放进团队从来不会拿走它的实例权限，把它拿出来也不会给它加回去。
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/teams/7a2e.../members \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{ "username": "alice", "role": "viewer" }'</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">DELETE</span> <span class="endpoint-path">/api/cache</span></summary>
+      <div class="endpoint-body">
+        <p>
+          报表缓存。<code>GET</code> 说它存了多少条答案，
+          <code>DELETE</code> 把它清空。
+        </p>
+        <p>
+          缓存带着它算出来时那版数据的版本号，以及算出来的那个时刻。只要版本还对得上，
+          答案就是准的。写过一次之后，答案在过期窗口允许的范围内仍然可以用 ——
+          <code>SUMIMI_CACHE_STALE_SECS</code>，默认 30 秒，
+          <code>0</code> 表示「只在数据没变的时候用」。这个窗口就是缓存值得有的原因：
+          写入方每两秒提交一次，只认当前版本的缓存在忙的站上永远不会命中。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/websites/:id/uptime/check</span></summary>
+      <div class="endpoint-body">
+        <p>
+          检查一个站点的<strong>每一个</strong>接口 —— 它自己的域名和每个额外的那些 ——
+          并把结果记下来。
+        </p>
+        <p>
+          检查失败的时候还会问两个参照物（<code>bing.com</code> 和
+          <code>8.8.8.8:53</code>），所以「站挂了」和「这台机器没网」不会搞混。
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/websites/3f2a.../uptime/check \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{ "timeout": 10 }'</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">POST</span> <span class="endpoint-path">/api/websites/:id/uptime/endpoints</span></summary>
+      <div class="endpoint-body">
+        <p>
+          一个站点的<strong>额外</strong>接口 —— 健康检查、登录页、API。站点自己的域名一直
+          在看着，这些是另外的那些。
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/websites/3f2a.../uptime/endpoints \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{ "url": "https://example.com/health" }'</code></pre>
+        <p>
+          <code>GET</code> 把它们列出来，<code>DELETE</code> 不再看某一个
+          （URL 放在查询串里：
+          <code>?url=https%3A%2F%2Fexample.com%2Fhealth</code>）。
+        </p>
+      </div>
+    </details>
+
+    <h2>静态文件</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>路径</th><th>给什么</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>GET /</code></td><td>面板的外壳 —— 一份很小的 HTML 文档，加载前端的 JavaScript。</td></tr>
+          <tr><td><code>GET /sumimi.js</code></td><td>采集器。</td></tr>
+          <tr><td><code>GET /app/{path}</code></td><td>面板的前端文件，来自 <code>SUMIMI_JS_DIR</code>。</td></tr>
+          <tr><td><code>GET /docs</code></td><td>这个文档站，来自 <code>SUMIMI_DOCS_DIR</code>。</td></tr>
+          <tr><td><code>GET /docs/{path}</code></td><td>文档站的各个页面。</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>一个完整的例子</h2>
+    <p>
+      登录、建一个站点、发一次上报、再把统计读回来 —— 一条龙：
+    </p>
+    <pre class="shell"><code><span class="cmt"># 1. 登录</span>
+TOKEN=$(curl -s -X POST http://127.0.0.1:3999/api/login \
+  -H 'content-type: application/json' \
+  -d '{"username":"admin","password":"a-long-passphrase"}' \
+  | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+
+<span class="cmt"># 2. 建一个站点</span>
+SITE=$(curl -s -X POST http://127.0.0.1:3999/api/websites \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"My Blog","domain":"blog.example.com"}' \
+  | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+
+<span class="cmt"># 3. 发一次页面浏览</span>
+curl -s -X POST http://127.0.0.1:3999/api/send \
+  -H 'content-type: application/json' \
+  -d "{\"type\":\"event\",\"website\":\"$SITE\",\"payload\":{\"url\":\"/hello\"}}"
+
+<span class="cmt"># 4. 把数字读出来</span>
+sleep 3
+curl -s "http://127.0.0.1:3999/api/websites/$SITE/stats" \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+
+    <p class="footnote">
+      Sumimi 是一个独立的开源项目，是 Umami 的开源替代品，实现的是 Umami v2 的 HTTP API。
+      以 Apache-2.0 授权。
+    </p>
+    </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

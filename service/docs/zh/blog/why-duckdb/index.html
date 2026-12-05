@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>为什么是 DuckDB：小 85 倍，以及我们为什么不留索引</title>
+<meta name="description" content="85 倍这个数是怎么来的：不是压缩，也不是单纯的列式布局，而是 PostgreSQL 那边的索引占了三分之二的空间。">
+<link rel="canonical" href="https://sumimi.dev/zh/blog/why-duckdb/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="为什么是 DuckDB：小 85 倍，以及我们为什么不留索引">
+<meta property="og:description" content="85 倍这个数是怎么来的：不是压缩，也不是单纯的列式布局，而是 PostgreSQL 那边的索引占了三分之二的空间。">
+<meta property="og:url" content="https://sumimi.dev/zh/blog/why-duckdb/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="article:published_time" content="2026-11-06">
+<meta property="article:author" content="Sumimi 数咪咪">
+<meta property="article:publisher" content="Sumimi 数咪咪">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="为什么是 DuckDB：小 85 倍，以及我们为什么不留索引">
+<meta name="twitter:description" content="85 倍这个数是怎么来的：不是压缩，也不是单纯的列式布局，而是 PostgreSQL 那边的索引占了三分之二的空间。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为什么是 DuckDB：小 85 倍，以及我们为什么不留索引", "description": "85 倍这个数是怎么来的：不是压缩，也不是单纯的列式布局，而是 PostgreSQL 那边的索引占了三分之二的空间。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "为什么是 DuckDB：小 85 倍，以及我们为什么不留索引", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../../">首页</a></li>
+        <li><a href="../../docs/">文档</a></li>
+        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../../blog/why-duckdb/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+
+    <div class="post-head">
+      <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
+      <h1 class="page-title">为什么是 DuckDB：小 85 倍，以及我们为什么不留索引</h1>
+      <p class="page-lede">
+        那个头条数字是 85 倍。有意思的数字是<em>它从哪来</em> —— 因为它既不是压缩带来的，
+        也不单是列式布局带来的。
+      </p>
+    </div>
+
+    <article class="post-body">
+      <h2>这次实测</h2>
+      <p>
+        比较两个存储，公平的办法是看<strong>边际成本</strong>：多一行要多占多少空间？文件本身有
+        一份固定开销，所以拿一个 10 000 行的库和一个 1 000 000 行的库去量、算斜率，就把那部分开销消掉了。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>引擎</th><th>每次浏览的边际成本</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Umami + PostgreSQL</td><td><strong>4 750 B</strong></td></tr>
+            <tr><td>Sumimi + DuckDB</td><td><strong>55.6 B</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>85 倍。</strong> 在原始文件里，同样 100 000 次浏览在 PostgreSQL 上是 453 MB，在
+        DuckDB 上是 4.8 MB。
+      </p>
+      <p>
+        这个比法只有在两边装的是同样的数据时才成立，所以我们核过：同样 26 个字段，逐个用 MD5
+        比对 —— 全都一致，五个 Core Web Vitals 加起来的总和也一模一样。同样的行，同样的字段，
+        不同的存储。
+      </p>
+      <div class="callout warn">
+        <p class="callout-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+          一个数，和它被量的口径
+        </p>
+        <p>
+          这里有两个诚实的数，它们不是一回事。在 id 完全相同的合成数据上，边际成本是 85 倍。在
+          <strong>真实站点数据</strong>上，用服务器实际发出来的那种 36 字符 UUID，是大约
+          <strong>50 倍</strong>。差别出在标识符的格式，以及你的 URL 和标题重复到什么程度。
+          所以：<strong>承诺 50–85 倍，并且说清你指的是哪一个。</strong>
+        </p>
+        <p>
+          后来还有一轮实测（2026-12-01，v0.7.0）量的是<strong>整个数据库</strong>而不是边际成本，
+          在一台机器上灌了一百万次访问：同样的流量在 Umami v3 + PostgreSQL 上占 3 406 MB，在
+          DuckDB 上是 <strong>121.9 MB</strong>（28 倍），开了归档作业是 <strong>55.6 MB</strong>
+          （61 倍）。面板跟着存储走 —— 一次汇总在 PostgreSQL 上要 996 ms，在 DuckDB 上 55 ms。
+          <a href="../../">首页</a>引的是那一轮；这一篇引的是边际成本，因为它回答的是这个问题。
+        </p>
+      </div>
+
+      <h2>PostgreSQL 那边的空间去哪了</h2>
+      <p>
+        这是一份真实的 100 000 次浏览数据集，按表拆开看：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>表</th><th>总计</th><th>其中索引</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>session_data</code>（一张键值表，600 000 行）</td><td>248 MB</td><td>142 MB</td></tr>
+            <tr><td><code>website_event</code></td><td>202 MB</td><td>151 MB</td></tr>
+            <tr><td><code>session</code></td><td>99 MB</td><td>85 MB</td></tr>
+            <tr><td><strong>总计</strong></td><td><strong>557 MB</strong></td><td><strong>378 MB（68%）</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>三分之二的空间是索引。</strong> 而这跟压缩、跟列式布局都没关系：一个 B 树索引项
+        无论里面的值是唯一的还是重复一百万次，都要占 50–70 字节。索引在行式存储上并不会更小。
+        它就是在那儿。
+      </p>
+      <p>
+        另一半是结构上的：Umami 把会话属性存在一张键值表里 —— 每个会话的每个属性一行 —— 而
+        Sumimi 从事件表推出会话和访客，两者都不存。光表里的数据，PostgreSQL 上是 179 MB，
+        DuckDB 上是 7.8 MB：<strong>23 倍</strong>，只算行本身。
+      </p>
+      <p>
+        Umami 的事实表叫 <code>website_event</code>，我们的也叫这个 —— 同一个名字指同一件东西，
+        所以从 Umami 过来的一行能直接坐进我们这张表，两张表可以当一张读。
+      </p>
+
+      <h2>那压缩呢</h2>
+      <p>
+        压缩是真的，值得量而不是靠猜。同样 100 000 次浏览，三档真实度，放在我们自己的 DuckDB 文件里：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>数据有多真</th><th>每次浏览占多少</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>合成（5 000 个 URL，2 000 个标题，一半的列是空）</td><td>36.8 B</td></tr>
+            <tr><td><strong>真实（50 000 个长 URL，20 000 个标题，UTM 填满，33% 有点击 id）</strong></td><td><strong>81.4 B</strong></td></tr>
+            <tr><td>最坏情况（100 000 个互不相同的哈希，完全不重复）</td><td>204.6 B</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        所以「重复度高的数据压得好」这件事本身值 <strong>2.2–5.6 倍</strong>。它是个真效果 ——
+        但 85 倍不是从这儿来的。是索引来的。
+      </p>
+
+      <h2>查询跟着存储走</h2>
+      <p>
+        同样的面板，同样的数据，两个引擎：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>面板</th><th>DuckDB</th><th>SQLite</th><th>倍数</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>summary</td><td>8.3 ms</td><td>234.7 ms</td><td>28×</td></tr>
+            <tr><td>timeseries</td><td>5.1 ms</td><td>97.0 ms</td><td>19×</td></tr>
+            <tr><td>top 50 pages</td><td>1.4 ms</td><td>70.9 ms</td><td>51×</td></tr>
+            <tr><td>referrers</td><td>2.1 ms</td><td>68.7 ms</td><td>33×</td></tr>
+            <tr><td>browsers</td><td>3.8 ms</td><td>120.3 ms</td><td>32×</td></tr>
+            <tr><td>countries</td><td>3.7 ms</td><td>115.3 ms</td><td>31×</td></tr>
+            <tr><td>盘上的文件</td><td>6.8 MB</td><td>77.8 MB</td><td>11×</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        SQLite 在这里不是反派 —— 它是同一个取舍的另一头。它是一个带页缓存的行式存储，是个好
+        数据库，只是不是列式引擎该干的活。我们也发它，给那些想要一个普通数据库文件的团队。但
+        对于一张 42 列、只追加、每次只读一列的表，DuckDB 才是对的形状。
+      </p>
+
+      <h2>一个没想到的决定：干脆不要索引</h2>
+      <p>
+        DuckDB 有<strong>zonemap</strong> —— 每一列、每个行组一份 min/max —— 而且它跟着数据白送。
+        扫描时靠它剪枝，在我们的表上它已经够了：查询计划跟 PostgreSQL 的一模一样，扫描时间也
+        一模一样（2 000 000 行，0.005 s）。
+      </p>
+      <p>
+        但我们的 schema 里有 <code>website_event.event_id BIGINT PRIMARY KEY</code>，而 DuckDB 2.0
+        会把它变成一个 ART 索引 —— 而且是<strong>在盘上</strong>的。在真实的 42 列 schema 上量，
+        100 000 次浏览：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>表</th><th>磁盘</th><th>写入</th><th>查询</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>带主键</td><td>+1.0 MB（每次浏览 +10.5 B）</td><td>+9%</td><td>一样（0.92–1.07× —— 噪声）</td></tr>
+            <tr><td>不带主键</td><td>—</td><td>—</td><td>一样</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        也就是说，这个索引在查询这一侧<strong>什么都没换来</strong>。它换来的却是一道悬崖：
+      </p>
+      <div class="callout tip">
+        <p class="callout-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+          事实表为什么不带索引
+        </p>
+        <p>
+          把同样的行批量灌进一张<em>带</em>主键的表，需要<strong>大约 1 GB 的内存预算</strong> ——
+          在 128 MB、256 MB、512 MB 上都会内存不够，而且分批也救不了：它死在第 1300 万行。
+          同样的行进一张<em>不带</em>主键的表，只要 <strong>128 MB</strong>，正好是服务器本来就在
+          用的预算。
+        </p>
+        <p>
+          整个论证就是这些。在一张只追加的表上挂索引，买不到能量出来的速度，却造出一条只有在
+          客户那台 512 MB 的机器上、而且只有到量之后才会爆的路。它还多吃掉大约 7% 的盘。我们把
+          索引拿掉了。
+        </p>
+      </div>
+
+      <h2>加起来是多少</h2>
+      <p>
+        三个决定，每一个都是量出来的而不是猜出来的：用列式引擎代替行式存储，事实表上不留索引，
+        用文件代替服务器。加在一起，就是<strong>一年 1 000 000 次浏览占 20 GB 而不是 1.73 TB</strong>
+        —— 也是面板用毫秒而不是秒来回答的原因。
+      </p>
+      <p>
+        下一篇是另一次实测：那台机器到底能吃下多少流量，才会开始不够内存。
+      </p>
+
+      <p class="post-foot">
+        下一篇：<a href="../how-much-traffic/">一台 1 vCPU 的机器能吃下多少流量？</a> —— 内存那
+        条规则、三台机器，以及量测里的坑。或者看
+        <a href="../../memory/">内存与容量</a>那一份参考，如果你只想要表不要故事。
+      </p>
+    </article>
+
+    <p class="footnote">
+      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+    </p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../../">首页</a></li>
+      <li><a href="../../docs/">文档</a></li>
+      <li><a href="../../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

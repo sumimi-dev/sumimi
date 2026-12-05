@@ -22,9 +22,9 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Blog", "name": "The Sumimi blog", "url": "https://sumimi.dev/blog/", "description": "Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Blog — Sumimi", "item": "https://sumimi.dev/blog/"}]}</script>
-<link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/"><link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/">
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
 </head>
 <body>
@@ -39,13 +39,15 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../">首页</a></li>
-        <li><a href="../../docs/">文档</a></li>
-        <li><a href="./" aria-current="page">博客</a></li>
-        <li><a class="lang-nav" href="../../blog/">English</a></li>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/">文档</a></li>
+        <li><a href="../blog/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../blog/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
   </div>
 </header>
 
@@ -58,48 +60,60 @@
     </p>
     <ul class="post-list">
       <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>约 6 分钟</span></p>
-        <h2><a href="../the-retrospective/">回顾 —— 这一堆文章与它们的那条线</a></h2>
+        <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
+        <h2><a href="the-retrospective/">回顾 —— 这一堆文章与它们的那条线</a></h2>
       </li>
       <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>约 12 分钟</span></p>
-        <h2><a href="../the-sort-key/">排序键值多少 —— 同一批行，DuckDB 对 ClickHouse</a></h2>
+        <p class="post-meta"><time datetime="2026-12-04">2026年12月4日</time><span>约 12 分钟</span></p>
+        <h2><a href="the-sort-key/">排序键值多少 —— 同一批行，DuckDB 对 ClickHouse</a></h2>
       </li>
       <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>约 13 分钟</span></p>
-        <h2><a href="../where-the-properties-live/">属性放哪 —— 一个决定里的四个故事</a></h2>
+        <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 13 分钟</span></p>
+        <h2><a href="where-the-properties-live/">属性放哪 —— 一个决定里的四个故事</a></h2>
       </li>
       <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>约 9 分钟</span></p>
-        <h2><a href="../after-the-migration/">迁移之后 —— umami 的数据搬进来之后，盘上到底多大</a></h2>
+        <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 9 分钟</span></p>
+        <h2><a href="after-the-migration/">迁移之后 —— umami 的数据搬进来之后，盘上到底多大</a></h2>
       </li>
       <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>约 11 分钟</span></p>
-        <h2><a href="../version-by-version/">按版本走 —— 每一版动了什么，动了多少</a></h2>
+        <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 11 分钟</span></p>
+        <h2><a href="version-by-version/">按版本走 —— 每一版动了什么，动了多少</a></h2>
       </li>
       <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>约 10 分钟</span></p>
-        <h2><a href="../why-four-backends/">为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite</a></h2>
+        <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
+        <h2><a href="why-four-backends/">为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite</a></h2>
       </li>
       <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>约 10 分钟</span></p>
-        <h2><a href="../sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a></h2>
+        <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
+        <h2><a href="sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a></h2>
       </li>
       <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>约 9 分钟</span></p>
-        <h2><a href="../duckdb-compression/">DuckDB 的压缩旋钮 —— 51 列，一次都没赢</a></h2>
+        <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
+        <h2><a href="duckdb-compression/">DuckDB 的压缩旋钮 —— 51 列，一次都没赢</a></h2>
       </li>
       <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>约 9 分钟</span></p>
-        <h2><a href="../duckdb-vs-postgresql/">DuckDB 对 PostgreSQL —— 比 umami 小 67 倍，比我们自己的 PG 小 22 倍</a></h2>
+        <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
+        <h2><a href="duckdb-vs-postgresql/">DuckDB 对 PostgreSQL —— 比 umami 小 67 倍，比我们自己的 PG 小 22 倍</a></h2>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-11-05">2026年11月5日</time><span>约 7 分钟</span></p>
+        <h2><a href="leaving-umami/">离开 Umami：一台小 VPS，两个问题</a></h2>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
+        <h2><a href="why-duckdb/">为什么是 DuckDB：小 85 倍，以及我们为什么不留索引</a></h2>
+      </li>
+      <li class="post-item">
+        <p class="post-meta"><time datetime="2026-11-09">2026年11月9日</time><span>约 9 分钟</span></p>
+        <h2><a href="how-much-traffic/">一台 1 vCPU 的机器能吃下多少流量？</a></h2>
       </li>
     </ul>
     <p>
-      <a href="../../blog/">English</a> —— 那三篇更早的文章只有英文。
+      <a href="../../blog/">English</a> —— 同一批文章的英文版。
     </p>
   </div>
 </main>
-</main>
+
 
 <footer class="site-footer">
   <div class="wrap">
@@ -107,11 +121,11 @@
       <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
       Sumimi 数咪咪
     </p>
-    <p>Apache-2.0 licensed. Self-hosted, cookieless, no telemetry.</p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../">Home</a></li>
-      <li><a href="../docs/">Docs</a></li>
-      <li><a href="./">Blog</a></li>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

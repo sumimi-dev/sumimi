@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite</title>
-<meta name="description" content="我们发四个存储后端 ⇒ ⇒ ⇒ **那不是一张菜单，是「两条要紧的线 + 两条因为你已经在用什么 才有的线」** ⇒ ⇒ ⇒ 这一篇是每一条干什么用、付什么，以及路上发现了什么 ✓">
+<meta name="description" content="四个后端不是一张菜单：两条要紧的线，加上两条因为你已经在用什么才有的线。不重写就能从 DuckDB 到 ClickHouse；PostgreSQL 多占 21.9 倍的盘；SQLite 读慢 15 倍。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/why-four-backends/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite">
-<meta property="og:description" content="我们发四个存储后端 ⇒ ⇒ ⇒ **那不是一张菜单，是「两条要紧的线 + 两条因为你已经在用什么 才有的线」** ⇒ ⇒ ⇒ 这一篇是每一条干什么用、付什么，以及路上发现了什么 ✓">
+<meta property="og:description" content="四个后端不是一张菜单：两条要紧的线，加上两条因为你已经在用什么才有的线。不重写就能从 DuckDB 到 ClickHouse；PostgreSQL 多占 21.9 倍的盘；SQLite 读慢 15 倍。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/why-four-backends/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite">
-<meta name="twitter:description" content="我们发四个存储后端 ⇒ ⇒ ⇒ **那不是一张菜单，是「两条要紧的线 + 两条因为你已经在用什么 才有的线」** ⇒ ⇒ ⇒ 这一篇是每一条干什么用、付什么，以及路上发现了什么 ✓">
+<meta name="twitter:description" content="四个后端不是一张菜单：两条要紧的线，加上两条因为你已经在用什么才有的线。不重写就能从 DuckDB 到 ClickHouse；PostgreSQL 多占 21.9 倍的盘；SQLite 读慢 15 倍。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite", "description": "我们发四个存储后端 ⇒ ⇒ ⇒ **那不是一张菜单，是「两条要紧的线 + 两条因为你已经在用什么 才有的线」** ⇒ ⇒ ⇒ 这一篇是每一条干什么用、付什么，以及路上发现了什么 ✓", "url": "https://sumimi.dev/zh/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite", "description": "四个后端不是一张菜单：两条要紧的线，加上两条因为你已经在用什么才有的线。不重写就能从 DuckDB 到 ClickHouse；PostgreSQL 多占 21.9 倍的盘；SQLite 读慢 15 倍。", "url": "https://sumimi.dev/zh/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite", "item": "https://sumimi.dev/zh/blog/why-four-backends/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-four-backends/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-four-backends/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-four-backends/">
@@ -43,13 +43,15 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../../">首页</a></li>
-        <li><a href="../../../docs/">文档</a></li>
-        <li><a href="../../zh/" aria-current="page">博客</a></li>
-        <li><a class="lang-nav" href="../../../blog/why-four-backends/">English</a></li>
+        <li><a href="../../">首页</a></li>
+        <li><a href="../../docs/">文档</a></li>
+        <li><a href="../../blog/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../../blog/why-four-backends/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
   </div>
 </header>
 
@@ -57,12 +59,10 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>约 10 分钟</span>
-        <a class="lang-switch" href="../../../blog/why-four-backends/">English</a></p>
+      <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
       <h1 class="page-title">为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite</h1>
       <p class="page-lede">
-        我们发四个存储后端. **那不是一张菜单，是「两条要紧的线 + 两条因为你已经在用什么
-才有的线」**. 这一篇是每一条干什么用、付什么，以及路上发现了什么
+        我们发四个存储后端。那不是一张菜单，<strong>是两条要紧的线，加上两条因为你已经在用什么才有的线</strong>。这里说每一个干什么用、付什么。
       </p>
     </div>
 
@@ -88,33 +88,33 @@
         </table>
       </div>
       <p>
-        ⇒ ⇒ <strong>其中两条是这个产品的线</strong>：DuckDB 与 ClickHouse ⇒ ⇒ ⇒ <strong>另外两条是因为你已经在用什么</strong> ⇒ ⇒ ⇒ 而数把它们的价钱说出来了 ✓
+        <strong>其中两条是这个产品的线</strong>：DuckDB 与 ClickHouse。<strong>另外两条是因为你已经在用什么</strong>。而数把它们的价钱说出来了
       </p>
       <h2>二 · 核心线：DuckDB → ClickHouse，而且不用重写</h2>
       <p>
         <strong>我们要带客户走的那条路</strong>：
       </p>
       <ol>
-        <li><strong>DuckDB</strong> —— 一个文件，不用起服务 ⇒ ⇒ <strong>一个中型站点够用</strong> ⇒ ⇒ ⇒</li>
+        <li><strong>DuckDB</strong> —— 一个文件，不用起服务，<strong>一个中型站点够用</strong>。</li>
       </ol>
       <p>
-        一百万次访问 121.4 M，而写路径是我们几个列存里最快的 ✓
+        一百万次访问 121.4 M，而写路径是我们几个列存里最快的
       </p>
       <ol>
-        <li><strong>ClickHouse</strong> —— 站点长大了 ⇒ ⇒ <strong>同一批行进 CH 是 65.7 M</strong>（同一档）⇒ ⇒ ⇒</li>
+        <li><strong>ClickHouse</strong> —— 站点长大了，<strong>同一批行进 CH 是 65.7 M</strong>（同一档）。</li>
       </ol>
       <p>
-        而读<strong>快 5~6 倍</strong>（summary 20 ms 对 114 ms）✓
+        而读<strong>快 5~6 倍</strong>（summary 20 ms 对 114 ms）
       </p>
       <p>
-        ⇒ ⇒ <strong>那一次迁移是换个后端，不是重写</strong> ⇒ ⇒ ⇒ 因为<strong>形状只写一次</strong> （同一套 schema · 同一套报表 · 同一套数 ⇒ ⇒ ⇒ conformance 测试证明这件事 ✓） ⇒ ⇒ ⇒ ⇒ 而冷层那些 Parquet 分片是标准表 ⇒ ⇒ ⇒ ⇒ <strong>两个引擎都读得动</strong> ✓
+        <strong>那一次迁移是换个后端，不是重写</strong>。因为<strong>形状只写一次</strong> （同一套 schema · 同一套报表 · 同一套数。conformance 测试证明这件事）。而冷层那些 Parquet 分片是标准表。<strong>两个引擎都读得动</strong>
       </p>
       <p>
-        <strong>而往上的那笔账是真的</strong>：ClickHouse 的小批写是 <strong>1,025 s 对 DuckDB 的 88 s</strong> ⇒ ⇒ ⇒ <strong>那是长大的价钱</strong> ⇒ ⇒ ⇒ ⇒ <strong>只在读才是痛的时候才值得付</strong> ✓
+        <strong>而往上的那笔账是真的</strong>：ClickHouse 的小批写是 <strong>1,025 s 对 DuckDB 的 88 s</strong>。<strong>那是长大的价钱</strong>。<strong>只在读才是痛的时候才值得付</strong>
       </p>
       <h2>三 · PostgreSQL：因为你已经在跑一个</h2>
       <p>
-        <strong>它在这儿的原因：客户的集群已经在跑了</strong> ⇒ ⇒ ⇒ <strong>让人为了「我们的更好」再装一个 数据库，是一笔坏买卖</strong> ✓
+        <strong>它在这儿的原因：客户的集群已经在跑了</strong>。<strong>让人为了「我们的更好」再装一个数据库，是一笔坏买卖</strong>
       </p>
       <p>
         <strong>但数据把价钱说出来了</strong>：
@@ -132,14 +132,14 @@
         </table>
       </div>
       <p>
-        ⇒ ⇒ <strong>那个差是列式的红利，而它来自一个性质：追加数据的不变性</strong> ⇒ ⇒ ⇒ <strong>行存里每一行都带自己的开销</strong>（头部 · 空值位图 · 对齐）⇒ ⇒ ⇒ <strong>同一列里重复的值要再存一遍</strong> ⇒ ⇒ ⇒ <strong>列存里那份重复正是压缩器吃的东西</strong> ⇒ ⇒ ⇒ ⇒ ⇒ <strong>而事件表天生就是只追加的</strong> ⇒ ⇒ ⇒ ⇒ ⇒ <strong>我们没有为通用引擎的灵活性浪费任何东西 —— 我们付的是我们用不上的那份灵活性的钱</strong> ✓
+        <strong>那个差是列式的红利，而它来自一个性质：追加数据的不变性</strong>。<strong>行存里每一行都带自己的开销</strong>（头部 · 空值位图 · 对齐）。<strong>同一列里重复的值要再存一遍</strong>。<strong>列存里那份重复正是压缩器吃的东西</strong>。<strong>而事件表天生就是只追加的</strong>。<strong>我们没有为通用引擎的灵活性浪费任何东西 —— 我们付的是我们用不上的那份灵活性的钱</strong>
       </p>
       <p>
-        ⇒ ⇒ ⇒ <strong>PG 能不能做得更好，后面会深入看</strong> ⇒ ⇒ ⇒ <strong>那扇门开着</strong> ⇒ ⇒ ⇒ <strong>这里说的不是「不能」，是「今天是 21.9 倍」</strong> ✓
+        <strong>PG 能不能做得更好，后面会深入看</strong>。<strong>那扇门开着</strong>。<strong>这里说的不是「不能」，是「今天是 21.9 倍」</strong>
       </p>
       <h2>四 · SQLite：它是为管理元数据引进来的，然后它让我们吃了一惊</h2>
       <p>
-        <strong>它在这儿的原因：我们的管理元数据住在 SQLite 里</strong> ⇒ ⇒ ⇒ <strong>它是这么进来的</strong> —— <strong>然后在实验里我们发现了别的东西</strong> ✓
+        <strong>它在这儿的原因：我们的管理元数据住在 SQLite 里</strong>。<strong>它是这么进来的</strong> —— <strong>然后在实验里我们发现了别的东西</strong>
       </p>
       <div class="table-wrap">
         <table>
@@ -153,17 +153,17 @@
         </table>
       </div>
       <p>
-        ⇒ ⇒ <strong>SQLite 写得快三倍半，内存少六倍</strong> ⇒ ⇒ ⇒ 而在真实流量上： <strong>写比 DuckDB 快 3.2~4.2 倍</strong>（批量 4,634 ms 对 19,352 ms · 小批 24,747 ms 对 78,837 ms） ⇒ ⇒ ⇒ ⇒ <strong>但它读得慢 15 倍</strong>（summary 1,714 ms 对 114 ms）⇒ ⇒ ⇒ ⇒ ⇒ <strong>那笔取舍就在这两个数里</strong> ✓
+        <strong>SQLite 写得快三倍半，内存少六倍</strong>。而在真实流量上：<strong>写比 DuckDB 快 3.2~4.2 倍</strong>（批量 4,634 ms 对 19,352 ms · 小批 24,747 ms 对 78,837 ms）。<strong>但它读得慢 15 倍</strong>（summary 1,714 ms 对 114 ms）。<strong>那笔取舍就在这两个数里</strong>
       </p>
       <p>
-        ⇒ ⇒ <strong>而想法就是从这儿来的</strong>：<strong>如果写那么好、读那么差 ⇒ ⇒ 那存储就可以 Parquet 化</strong> ⇒ ⇒ ⇒ ⇒ <strong>历史变成 Parquet</strong>（列存 · 压得狠 · 标准）⇒ ⇒ ⇒ ⇒ <strong>只有热的那几天留在行存里</strong> ⇒ ⇒ ⇒ ⇒ ⇒ <strong>而查询在列式引擎里跑，两边一起</strong> ✓
+        <strong>而想法就是从这儿来的</strong>：<strong>如果写那么好、读那么差，那存储就可以 Parquet 化</strong>。<strong>历史变成 Parquet</strong>（列存 · 压得狠 · 标准）。<strong>只有热的那几天留在行存里</strong>。<strong>而查询在列式引擎里跑，两边一起</strong>
       </p>
       <h3>sumimi-lite 那个实验（<strong>单独一篇</strong>）</h3>
       <p>
-        <strong>写走 SQLite · 历史导出成 Parquet · 查询用 DuckDB 读两边</strong> ⇒ ⇒ ⇒ <strong>那个实验是单独一篇</strong>：<a href="/zh/blog/sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a> ⇒ ⇒ ⇒ 那里有它的三个数（写快 3.2~4.2 倍 · 内存少六倍 · 历史 52.9 M 读 0.03 s）、 它的机制（<strong>导出就是 checkpoint</strong>）与它被放弃的两个理由 ✓
+        <strong>写走 SQLite · 历史导出成 Parquet · 查询用 DuckDB 读两边</strong>。<strong>那个实验是单独一篇</strong>：<a href="/zh/blog/sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a>。那里有它的三个数（写快 3.2~4.2 倍 · 内存少六倍 · 历史 52.9 M 读 0.03 s）、它的机制（<strong>导出就是 checkpoint</strong>）与它被放弃的两个理由
       </p>
       <p>
-        ⇒ ⇒ 一句话在这儿：<strong>那个模式没有发货，但「存储可以用 Parquet 化解决」这句话是从它来的 —— 而它变成了冷层</strong> ✓
+        一句话在这儿：<strong>那个模式没有发货，但「存储可以用 Parquet 化解决」这句话是从它来的 —— 而它变成了冷层</strong>
       </p>
       <h2>五 · 每一线的位置</h2>
       <div class="table-wrap">
@@ -181,42 +181,40 @@
       </div>
       <h2>六 · 我们带走四句话</h2>
       <ol>
-        <li><strong>四个后端不是一张菜单：两条线，两个迁就</strong> ⇒ ⇒ ⇒ 核心线是 DuckDB → ClickHouse，</li>
+        <li><strong>四个后端不是一张菜单：两条线，两个迁就</strong>。核心线是 DuckDB → ClickHouse，</li>
       </ol>
       <p>
-        <strong>中间那一步是换个后端，不是重写</strong> —— 因为形状只写一次 ✓
+        <strong>中间那一步是换个后端，不是重写</strong> —— 因为形状只写一次
       </p>
       <ol>
         <li><strong>另外两条因为你已经在用什么，而数把价钱说清了</strong>：<strong>PostgreSQL 多 21.9 倍的存储</strong>，</li>
       </ol>
       <p>
-        <strong>SQLite 读慢 15 倍</strong> ✓
+        <strong>SQLite 读慢 15 倍</strong>
       </p>
       <ol>
-        <li><strong>列存赢在这里不是赶时髦 —— 是因为事件数据只追加</strong> ⇒ ⇒ ⇒</li>
+        <li><strong>列存赢在这里不是赶时髦 —— 是因为事件数据只追加</strong>。</li>
       </ol>
       <p>
-        <strong>而那正好是列存的压缩吃得下的形状</strong> ✓
+        <strong>而那正好是列存的压缩吃得下的形状</strong>
       </p>
       <ol>
         <li><strong>没发货的那个实验仍然值得做</strong>：SQLite 的写与内存那两个数让我们想到「存储可以</li>
       </ol>
       <p>
-        Parquet 化」⇒ ⇒ ⇒ ⇒ <strong>而那变成了冷层</strong> ⇒ ⇒ ⇒ ⇒ <strong>混合模式是通往它的路</strong> ✓
+        Parquet 化」。<strong>而那变成了冷层</strong>。<strong>混合模式是通往它的路</strong>
       </p>
       <h2>七 · 这些数的边界</h2>
       <p>
-        四条线那张表是<strong>一轮 · 一台机器</strong>（记分牌那一档：100 万访问 · 2,767,665 行）✓ ⇒ ⇒ ⇒ 写的那些数是另一轮 ⇒ ⇒ ⇒ 内存那两个数是第三轮（三年历史 · 20,000/s） ⇒ ⇒ ⇒ <strong>每个比法都在它自己那一轮里</strong> ⇒ ⇒ ⇒ <strong>三轮不可互换</strong> ✓
+        四条线那张表是<strong>一轮 · 一台机器</strong>（记分牌那一档：100 万访问 · 2,767,665 行）。写的那些数是另一轮。内存那两个数是第三轮（三年历史 · 20,000/s）。<strong>每个比法都在它自己那一轮里</strong>。<strong>三轮不可互换</strong>
       </p>
       <p>
-        工具在私有仓；记录在 #247（那张四条线的表）· #237（新模式）· #241（写的旋钮）· D-075 ✓
+        工具在私有仓；记录在 #247（那张四条线的表）· #237（新模式）· #241（写的旋钮）· D-075
       </p>
 </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
-      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
-      Apache-2.0 licence. Third-party names are referenced nominatively.
+      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>
@@ -228,11 +226,11 @@
       <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
       Sumimi 数咪咪
     </p>
-    <p>Apache-2.0 licensed. Self-hosted, cookieless, no telemetry.</p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../../">首页</a></li>
-      <li><a href="../../../docs/">文档</a></li>
-      <li><a href="../../zh/">博客</a></li>
+      <li><a href="../../">首页</a></li>
+      <li><a href="../../docs/">文档</a></li>
+      <li><a href="../../blog/">博客</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

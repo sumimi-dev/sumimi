@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自托管</title>
+<meta name="description" content="在 1 vCPU / 512 MB 的机器上完整部署：不需要 root 也不需要 systemd 的自恢复服务、服务器自己拿到的证书，以及真的能还原的备份。">
+<link rel="canonical" href="https://sumimi.dev/zh/self-host/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="自托管">
+<meta property="og:description" content="在 1 vCPU / 512 MB 的机器上完整部署：不需要 root 也不需要 systemd 的自恢复服务、服务器自己拿到的证书，以及真的能还原的备份。">
+<meta property="og:url" content="https://sumimi.dev/zh/self-host/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="自托管">
+<meta name="twitter:description" content="在 1 vCPU / 512 MB 的机器上完整部署：不需要 root 也不需要 systemd 的自恢复服务、服务器自己拿到的证书，以及真的能还原的备份。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "自托管", "description": "在 1 vCPU / 512 MB 的机器上完整部署：不需要 root 也不需要 systemd 的自恢复服务、服务器自己拿到的证书，以及真的能还原的备份。", "url": "https://sumimi.dev/zh/self-host/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "自托管", "item": "https://sumimi.dev/zh/self-host/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/self-host/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/self-host/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/self-host/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4 .3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/" aria-current="page">文档</a></li>
+        <li><a href="../blog/">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../self-host/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+      <aside class="docs-rail">
+        <p class="rail-title">文档</p>
+        <nav class="rail-nav" aria-label="文档">
+          <p class="rail-group">概览</p>
+          <a href="../docs/">概览</a>
+          <p class="rail-group">上手</p>
+          <a href="../install/">安装</a>
+          <a href="../self-host/" aria-current="page">自托管</a>
+          <p class="rail-group">使用</p>
+          <a href="../tracker/">采集器</a>
+          <a href="../api/">HTTP API</a>
+          <a href="../cli/">命令行</a>
+          <p class="rail-group">参考</p>
+          <a href="../memory/">内存与容量</a>
+          <a href="../privacy/">隐私</a>
+          <a href="../faq/">常见问题</a>
+        </nav>
+      </aside>
+      <article class="docs-body">
+    <h1 class="page-title">在便宜的 VPS 上自托管</h1>
+    <p class="page-lede">
+      在一台 1 vCPU / 512 MB 的机器上完整部署：不需要 root 也不需要 systemd 的自恢复服务、
+      服务器自己给自己拿的证书，以及真的能还原的备份。
+      服务器是单个自包含的可执行文件 —— DuckDB 已经编进去了 ——
+      所以部署它就是把这一个文件拷到机器上。
+    </p>
+
+    <h2>这台机器需要什么</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>资源</th><th>数量</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>vCPU</td><td>1</td><td>够用。两次刷盘之间服务器是闲着的。</td></tr>
+          <tr><td>RAM</td><td>512 MB</td><td>DuckDB 默认卡在 128 MB，这样 OOM killer 就不会来。</td></tr>
+          <tr><td>磁盘</td><td>10 GB</td><td>数据库很小；一次浏览也就几十个字节。</td></tr>
+          <tr><td>操作系统</td><td>Debian 12 / Ubuntu 22.04+</td><td>任何 Linux 都行。Alpine 需要 <code>libstdc++</code> 和 <code>libgcc</code>。</td></tr>
+          <tr><td>程序</td><td>一个可执行文件</td><td><code>sumimi</code> —— 服务器和分析用的 CLI 在同一个程序里。自包含：DuckDB 已经编进去了。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      是 DuckDB 的内存上限让 512 MB 这件事可行。你想心里有底就显式设它：
+    </p>
+    <pre class="shell"><code>SUMIMI_DUCKDB_MEMORY_LIMIT=256MB</code></pre>
+    <p>
+      这个也要设 —— 它不是 Sumimi 的设置，而它比其它所有设置加起来都值钱：
+    </p>
+    <pre class="shell"><code>MALLOC_MMAP_THRESHOLD_=65536</code></pre>
+    <p>
+      glibc 会把释放掉的大块的页留着，不还给操作系统，于是峰值再也降不下来。
+      这一句是让它把超过 64 KB 的东西单独映射，块一释放页就还回去：
+      在同一台服务器、同一速率下实测，<strong>峰值降 −12% 到 −21%</strong>。
+      代价是每个大块一次系统调用，大约是吞吐的 5% —— 它是一个旋钮，不是白捡的便宜。
+      <a href="../install/#1-docker--the-default">容器镜像</a>已经替你设好了。
+      它是 glibc 的设置，所以在 macOS 上不起作用。
+    </p>
+    <p>
+      小机器上还值得知道的其它旋钮：
+    </p>
+    <ul>
+      <li><code>SUMIMI_MAX_QUEUE</code>（默认 <code>100000</code>）—— 内存里最多缓冲多少个事件，
+        超了就从最旧的开始丢。过载时服务器丢数据而不是死掉；计数器在
+        <code>/api/heartbeat</code> 里能看到。</li>
+      <li><code>SUMIMI_FLUSH_INTERVAL_SECS</code>（默认 <code>2</code>）—— 写线程多久提交一批。
+        两秒能把磁盘 I/O 压低，面板最多也就滞后这么久。</li>
+      <li><code>SUMIMI_MAX_BATCH</code>（默认 <code>1000</code>）—— 一次写最多装多少个事件。
+        这一批就是写路径在内存上的开销，所以也是写线程故意攥在手里的东西。</li>
+    </ul>
+
+    <h2>方案 A：容器</h2>
+    <p>
+      机器上有 Docker 的话，这是最短的路：一个容器、一个卷，Docker 会在它死掉时把它拉起来。
+      <a href="../install/#1-docker--the-default">安装指南</a>里有那条命令。
+    </p>
+    <pre class="shell"><code>docker run -d --name sumimi \
+  --restart unless-stopped \
+  -p 3000:3000 -p 443:443 \
+  -v sumimi-data:/data \
+  -e SUMIMI_SSL_DOMAIN=stats.example.com \
+  -e SUMIMI_SSL_EMAIL=you@example.com \
+  ghcr.io/sumimi-dev/sumimi:latest</code></pre>
+    <p>
+      这一页剩下的部分，是给那些不想跑容器的人：一个可执行文件加一个目录。
+    </p>
+
+    <h2>方案 B：一个可执行文件，当成服务跑</h2>
+    <p>
+      没有容器运行时的时候，这是默认做法。<code>sumimi service start</code>会用一个
+      <strong>监管进程</strong>（supervisor）跑服务器 —— 那是第二个进程，它看管服务器并在它死掉时把它拉起来。
+      没有 systemd，没有 init 脚本，不需要 root：所有东西都待在实例目录里，
+      所以它就以装它的那个用户的身份跑。
+    </p>
+
+    <h3>1. 建用户和目录</h3>
+    <p>
+      用一个专门的无特权用户跑服务器。它从来不需要 root，也从来不需要往数据目录以外的地方写。
+    </p>
+    <pre class="shell"><code>sudo useradd --system --home /var/lib/sumimi --shell /usr/sbin/nologin sumimi
+sudo mkdir -p /var/lib/sumimi
+sudo chown sumimi:sumimi /var/lib/sumimi
+sudo chmod 0750 /var/lib/sumimi</code></pre>
+    <p>
+      也可以不建专用用户，直接用你自己跑 —— 同样行，下面那些命令的
+      <code>--dir ~/sumimi</code> 写法就是这种情况。
+    </p>
+
+    <h3>2. 装可执行文件</h3>
+    <pre class="shell"><code><span class="cmt"># download and unpack the release archive</span>
+cd /tmp
+curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.gz | tar xz
+
+<span class="cmt"># install the one executable — that is all there is to do</span>
+sudo install -m 0755 sumimi /usr/local/bin/
+
+<span class="cmt"># the js/ and docs/ directories from the archive (see below)</span>
+sudo install -d -m 0755 /opt/sumimi
+sudo cp -r js docs /opt/sumimi/</code></pre>
+    <div class="callout tip">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.5A7 7 0 0 0 12 2z"/></svg>
+        一个文件，没什么要配的
+      </p>
+      <p>
+        DuckDB 已经编进可执行文件，所以 <code>sumimi</code> 是完全自包含的：
+        没有 <code>libduckdb.so</code> 要装，没有 <code>LD_LIBRARY_PATH</code> 要设，
+        也没有 <code>ldconfig</code> 要跑。把一个文件拷到机器上就能跑。
+      </p>
+      <p>
+        发行包里还带着 <code>sumimi-server</code> 和 <code>sumimi-client</code> 两个软链，
+        指回 <code>sumimi</code>，给喜欢用明确名字的人 —— 它们是同一个文件。
+      </p>
+    </div>
+    <p>
+      发行包里还有两个目录：<code>docs/</code>，服务器在 <code>/docs</code> 上把它当成本文档站发出去；
+      <code>js/</code>，装的是面板前端。只有当你要用 <code>SUMIMI_APP_URL=/app</code>
+      自己从后端发前端时才需要 <code>js/</code> —— 默认前端走 CDN。
+      采集器已经编进二进制，所以不管你拷不拷那个目录，<code>/sumimi.js</code> 都能用。
+    </p>
+
+    <h3>3. 启动</h3>
+    <p>
+      一条命令，带上证书要签发的域名：
+    </p>
+    <pre class="shell"><code>sudo -u sumimi sumimi service start \
+  --dir /var/lib/sumimi \
+  --domain stats.example.com \
+  --email you@example.com</code></pre>
+    <p>
+      之后用四条命令管这个服务：
+    </p>
+    <pre class="shell"><code>sumimi service status --dir /var/lib/sumimi
+sumimi service restart --dir /var/lib/sumimi
+sumimi service stop --dir /var/lib/sumimi</code></pre>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>命令</th><th>做什么</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>start</code></td><td>启动监管进程，监管进程再启动服务器。它拒绝启动第二次。</td></tr>
+          <tr><td><code>status</code></td><td>在不在跑、跑了多久、重启过几次、日志在哪儿。</td></tr>
+          <tr><td><code>stop</code></td><td>让服务器优雅地停下来 —— 写线程把数据刷出去，实例存储做 checkpoint —— 然后等它结束。</td></tr>
+          <tr><td><code>restart</code></td><td>停掉再起来，参数不变。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      服务器的输出写到 <code>/var/lib/sumimi/service/log</code>，所以对它 <code>tail -f</code> 就是看日志：
+    </p>
+    <pre class="shell"><code>tail -f /var/lib/sumimi/service/log</code></pre>
+
+    <h3>4. 它死掉的时候会发生什么</h3>
+    <p>
+      监管进程盯着服务器。服务器一旦退出 —— OOM killer、段错误、没被处理的错误 ——
+      监管进程就按退避策略起一个新的：一秒，然后两秒，然后四秒，最多退到三十秒。
+      如果服务器连着五次死掉、每次都没活过十秒，监管进程就放弃并明说，
+      而不是把一个坏掉的东西永远重启下去。
+    </p>
+    <div class="callout">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v.01M12 13.5c0-1.5 2-2 2-3.5a2 2 0 1 0-4 0"/></svg>
+        两个进程，是故意的
+      </p>
+      <p>
+        同一个进程里头的监管进程是没有用的：被内核杀掉的进程已经没了，
+        它里面的任何东西都拉不回来。所以服务器是一个小监管进程的子进程，
+        而监管进程是另一个能活过它的可执行文件。
+      </p>
+    </div>
+    <p>
+      状态就在实例目录里，所以 <code>status</code> 不需要任何特权就能用：
+    </p>
+    <pre class="shell"><code>/var/lib/sumimi/
+├── data.duckdb          the sites and the bookkeeping
+├── data.sites/          the events — one file per site
+│   └── s_&lt;site&gt;.duckdb
+├── instance.sqlite      the accounts, the log, the imports, the cache
+├── acme/                the TLS certificate cache
+├── jwt-secret           the signing secret
+└── service/
+    ├── status.json       the state, rewritten every heartbeat
+    ├── log               the server's output
+    └── stop              the stop request</code></pre>
+
+    <h2>TLS —— 证书</h2>
+    <p>
+      在便宜的 VPS 上，通常最耗时间的就是这一块，所以 Sumimi 自己来办。
+      有两种办法，二选一。
+    </p>
+
+    <h3 id="lets-sumimi-manage-tls-itself">方案 A：让 Sumimi 自己管 TLS（默认）</h3>
+    <p>
+      有域名的话，服务器通过 ACME 向 <strong>Let's Encrypt</strong> 要一张证书，并在后台续期。
+      没有 certbot，没有续期的 cron 任务，也没有一个专职做 TLS 的反向代理 ——
+      挑战方式是 TLS-ALPN-01，所以 443 端口必须直接通到 Sumimi 进程。
+    </p>
+    <pre class="shell"><code><span class="cmt"># as a service (what the start command above does)</span>
+sumimi service start --dir /var/lib/sumimi \
+  --domain stats.example.com --email you@example.com
+
+<span class="cmt"># or in the foreground</span>
+sumimi serve --dir /var/lib/sumimi \
+  --ssl stats.example.com --ssl-email you@example.com</code></pre>
+    <p>
+      有两件事必须成立：域名要指到这台主机，443 端口要能通到进程。
+      DNS 记录还没生效是首次签发失败最常见的原因 —— 用
+      <code>dig +short stats.example.com</code> 查一下。
+    </p>
+    <p>
+      证书缓存在实例目录里的 <code>acme/</code> —— 备份的时候把它一起带上，
+      否则服务器得重新去要一张。
+    </p>
+
+    <h3 id="option-b-a-reverse-proxy-in-front">方案 B：前面放一个反向代理</h3>
+    <p>
+      如果机器上已经有别的东西占着 443 端口，或者你出于别的原因想要一个代理，
+      那就在前面放一个。服务器绑在 <code>127.0.0.1</code> 上，
+      所以外网直接碰不到它；代理负责终结 TLS，再转发明文 HTTP。
+    </p>
+    <h4>Caddy</h4>
+    <p>
+      Caddy 自己就能拿到并续期 Let's Encrypt 的证书 —— 不用 cron，不用 certbot。
+      这是最短的正确配置。
+    </p>
+    <pre class="shell"><code>sudo tee /etc/caddy/Caddyfile >/dev/null &lt;&lt;'EOF'
+stats.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3999
+}
+EOF
+sudo systemctl reload caddy</code></pre>
+    <h4>nginx</h4>
+    <pre class="shell"><code>sudo tee /etc/nginx/sites-available/sumimi &gt;/dev/null &lt;&lt;'EOF'
+server {
+    listen 80;
+    listen [::]:80;
+    server_name stats.example.com;
+    return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name stats.example.com;
+    ssl_certificate     /etc/letsencrypt/live/stats.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/stats.example.com/privkey.pem;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    location / {
+        proxy_pass http://127.0.0.1:3999;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+    <span class="cmt"># the tracker is a static file; let it cache briefly</span>
+    location = /sumimi.js {
+        proxy_pass http://127.0.0.1:3999;
+        proxy_set_header Host $host;
+        add_header Cache-Control "public, max-age=300";
+    }
+}
+EOF
+sudo ln -sf /etc/nginx/sites-available/sumimi /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx</code></pre>
+    <p>
+      用 nginx 的话，证书拿 certbot 去要：
+    </p>
+    <pre class="shell"><code>sudo certbot --nginx -d stats.example.com</code></pre>
+    <p>
+      certbot 会装一个定时器，每天续两次证书并重载 nginx。
+    </p>
+    <h4>ACME 的一般情况</h4>
+    <p>
+      两种办法的证书都来自 Let's Encrypt 的 ACME，续期都是自动的。
+      它要工作需要两件事：80 端口必须能从外网通到，而且域名已经指向你服务器的 IP 地址。
+    </p>
+    <p>
+      80 端口关着的话，就改用 DNS-01 挑战（certbot 配 DNS 插件，或者 <code>acme.sh --dns</code>）。
+      这跟任何一家 DNS 服务商都配得上，而且不需要任何入站端口。
+      Sumimi 自己那张证书用的是 TLS-ALPN-01，它需要 443 端口。
+    </p>
+
+    <h2>防火墙</h2>
+    <p>
+      只有代理需要能被访问。其余的都关着。
+    </p>
+    <pre class="shell"><code>sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+sudo ufw status</code></pre>
+    <p>
+      3000 端口（或者 3999）是故意不开的：有了反向代理，服务器绑在回环地址上，
+      只能通过代理访问。
+    </p>
+    <p>
+      如果你让 Sumimi 自己管 TLS，443 端口就要直接通到 Sumimi 进程，
+      所以把服务器绑到一个公网地址上，并把端口打开：
+    </p>
+    <pre class="shell"><code><span class="cmt"># the service binds to every address by default; if you bound it</span>
+<span class="cmt"># to loopback, change that</span>
+sumimi service stop --dir /var/lib/sumimi
+sumimi service start --dir /var/lib/sumimi \
+  --domain stats.example.com --email you@example.com --host 0.0.0.0</code></pre>
+    <p>
+      80 端口可以一直关着 —— Sumimi 用的 ACME 挑战跑在 443 端口上。
+    </p>
+
+    <h2>备份</h2>
+    <p>
+      一个实例就是一个<strong>目录</strong>，所以备份就是把一个目录拷一份。
+      里面装着站点（<code>data.duckdb</code>）、事件（<code>data.sites/</code> —— 每个站一个文件）、
+      账号、日志和缓存（<code>instance.sqlite</code>）、签名密钥（<code>jwt-secret</code>）、
+      以及 TLS 缓存。先把服务停掉，拷贝才是一致的 ——
+      DuckDB 有预写日志，活着的时候拷可能拷不全。
+      没有库需要备份：可执行文件都是自包含的，所以只要拷实例目录。
+    </p>
+    <pre class="shell"><code><span class="cmt"># a nightly snapshot</span>
+sudo tee /usr/local/bin/sumimi-backup &gt;/dev/null &lt;&lt;'EOF'
+#!/bin/sh
+set -eu
+DEST=/var/backups/sumimi
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+mkdir -p "$DEST"
+sumimi service stop --dir /var/lib/sumimi
+<span class="cmt"># the sites, the events (one file per site), the accounts and the secret</span>
+cp -a /var/lib/sumimi/data.duckdb "$DEST/data-$STAMP.duckdb"
+cp -a /var/lib/sumimi/data.sites "$DEST/sites-$STAMP"
+cp -a /var/lib/sumimi/instance.sqlite "$DEST/instance-$STAMP.sqlite"
+<span class="cmt"># the write-ahead log, if the server was killed instead of stopped —</span>
+<span class="cmt"># it holds whatever was written since the last checkpoint</span>
+cp -a /var/lib/sumimi/instance.sqlite-wal "$DEST/" 2>/dev/null || true
+cp -a /var/lib/sumimi/jwt-secret "$DEST/" 2>/dev/null || true
+<span class="cmt"># the ACME account and certificates, if Sumimi manages TLS itself</span>
+cp -a /var/lib/sumimi/acme "$DEST/" 2>/dev/null || true
+sumimi service start --dir /var/lib/sumimi
+find "$DEST" -name 'data-*.duckdb' -mtime +30 -delete
+find "$DEST" -name 'sites-*' -mtime +30 -exec rm -rf {} +
+EOF
+sudo chmod 0755 /usr/local/bin/sumimi-backup</code></pre>
+    <pre class="shell"><code>sudo tee /etc/cron.d/sumimi-backup &gt;/dev/null &lt;&lt;'EOF'
+30 3 * * * root /usr/local/bin/sumimi-backup
+EOF
+sudo chmod 0644 /etc/cron.d/sumimi-backup</code></pre>
+    <p>
+      副本也留着机器之外 —— 用 <code>rsync</code> 同步到另一台机器，
+      或者用 <code>restic</code> 存到你自己掌握的对象存储里。
+      跟机器同在一块盘上的备份不算备份。
+    </p>
+    <h3>还原</h3>
+    <pre class="shell"><code>sumimi service stop --dir /var/lib/sumimi
+cp -a /var/backups/sumimi/data-20260115T033000Z.duckdb /var/lib/sumimi/data.duckdb
+rm -rf /var/lib/sumimi/data.sites
+cp -a /var/backups/sumimi/sites-20260115T033000Z /var/lib/sumimi/data.sites
+cp -a /var/backups/sumimi/instance-20260115T033000Z.sqlite /var/lib/sumimi/instance.sqlite
+chown -R sumimi:sumimi /var/lib/sumimi/data.duckdb /var/lib/sumimi/data.sites /var/lib/sumimi/instance.sqlite
+sumimi service start --dir /var/lib/sumimi
+curl -s http://127.0.0.1:3000/api/heartbeat</code></pre>
+
+    <h2>方案 C：交给 systemd 管</h2>
+    <p>
+      有些机器交给系统管更省事。一个 systemd 单元就是四行配置，
+      它把日志放在 <code>journalctl</code> 里，把重启策略也放在一处。
+      服务器不在乎你选哪一个。
+    </p>
+    <h3>环境文件</h3>
+    <p>
+      密钥不该待在单元文件里，也不该待在仓库里。把它们放进一个只有服务用户能读的文件。
+    </p>
+    <pre class="shell"><code>sudo install -d -m 0750 /etc/sumimi
+sudo tee /etc/sumimi/sumimi.env &gt;/dev/null &lt;&lt;'EOF'
+<span class="cmt"># the instance directory: the events, the accounts, the logs, the secret</span>
+SUMIMI_DIR=/var/lib/sumimi
+SUMIMI_HOST=127.0.0.1
+SUMIMI_PORT=3999
+
+<span class="cmt"># a long random string; mint one with: openssl rand -hex 32</span>
+SUMIMI_JWT_SECRET=replace-me-with-64-hex-characters
+
+SUMIMI_ADMIN_USER=admin
+SUMIMI_ADMIN_PASSWORD=replace-me-with-a-long-passphrase
+
+<span class="cmt"># keep events for a year, then prune</span>
+SUMIMI_RETENTION_DAYS=365
+
+<span class="cmt"># stay inside a 512 MB box</span>
+SUMIMI_DUCKDB_MEMORY_LIMIT=256MB
+SUMIMI_MAX_QUEUE=100000
+SUMIMI_FLUSH_INTERVAL_SECS=2
+
+<span class="cmt"># give the pages of a large block back to the OS instead of keeping them:</span>
+<span class="cmt"># -12% to -21% of the peak, for about 5% of the throughput (Linux only)</span>
+MALLOC_MMAP_THRESHOLD_=65536
+
+<span class="cmt"># directory holding the dashboard frontend and this docs site</span>
+SUMIMI_JS_DIR=/opt/sumimi/js
+SUMIMI_DOCS_DIR=/opt/sumimi/docs
+
+<span class="cmt"># the dashboard frontend comes from a CDN by default; uncomment this to</span>
+<span class="cmt"># serve it from the backend's own js/ directory instead (air-gapped installs)</span>
+# SUMIMI_APP_URL=/app
+
+<span class="cmt"># let Sumimi manage TLS itself (see the TLS section above)</span>
+# SUMIMI_SSL_DOMAIN=stats.example.com
+# SUMIMI_SSL_EMAIL=you@example.com
+EOF
+
+sudo chown root:sumimi /etc/sumimi/sumimi.env
+sudo chmod 0640 /etc/sumimi/sumimi.env</code></pre>
+    <p>
+      你要是不设 <code>SUMIMI_JWT_SECRET</code>，服务器第一次跑的时候会自己生成一个随机密钥，
+      写进实例目录（<code>/var/lib/sumimi/jwt-secret</code>，权限 <code>0600</code>）。
+      这也没问题，但显式设了的话，换机器时这个密钥能跟着过去。
+    </p>
+    <h3>单元文件</h3>
+    <pre class="shell"><code>sudo tee /etc/systemd/system/sumimi.service >/dev/null &lt;&lt;'EOF'
+[Unit]
+Description=Sumimi web analytics
+Documentation=https://sumimi.dev/docs/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sumimi
+Group=sumimi
+EnvironmentFile=/etc/sumimi/sumimi.env
+ExecStart=/usr/local/bin/sumimi serve
+Restart=on-failure
+RestartSec=5
+
+<span class="cmt"># hardening: the service only ever needs to write its own data directory</span>
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+ReadWritePaths=/var/lib/sumimi
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now sumimi
+sudo systemctl status sumimi</code></pre>
+    <p>
+      命令行里故意一个参数都没有：所有配置都来自环境文件，
+      所以 <code>sudo systemctl edit sumimi</code> 就够在跑着的机器上改一个设置了。
+    </p>
+    <pre class="shell"><code>sudo journalctl -u sumimi -f</code></pre>
+    <p>
+      第一次启动时服务器会建管理员用户。如果 <code>SUMIMI_ADMIN_PASSWORD</code> 没设，
+      生成的密码会在日志里打印一次，而且只有那一次：
+    </p>
+    <pre class="shell"><code>[sumimi] created the admin user 'admin'
+[sumimi] password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
+[sumimi] store it now — it is not shown again</code></pre>
+
+    <h2>升级</h2>
+    <p>
+      换掉可执行文件，重启。数据库的 schema 是只增不改的 ——
+      新版本打开旧数据库不需要迁移步骤 —— 数据也还在原地。
+    </p>
+    <pre class="shell"><code><span class="cmt"># download the new release</span>
+cd /tmp
+curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.gz | tar xz
+
+<span class="cmt"># stop, replace, start</span>
+sumimi service stop --dir /var/lib/sumimi
+sudo install -m 0755 sumimi /usr/local/bin/
+sumimi service start --dir /var/lib/sumimi</code></pre>
+    <p>
+      先备份 —— 这不花钱，而且它是唯一一件你弄不回来的事。
+    </p>
+
+    <p class="footnote">
+      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，
+      并实现了 Umami v2 的 HTTP API。以 Apache-2.0 授权。
+    </p>
+    </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

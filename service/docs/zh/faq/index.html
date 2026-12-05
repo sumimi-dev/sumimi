@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>常见问题 —— Sumimi 网站分析</title>
+<meta name="description" content="问得最多的那些 Sumimi 问题：它跟 Umami 有什么不同、你需不需要一个域名、该下哪个二进制，以及怎么把一个实例搬走。">
+<link rel="canonical" href="https://sumimi.dev/zh/faq/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="常见问题 —— Sumimi 网站分析">
+<meta property="og:description" content="问得最多的那些 Sumimi 问题：它跟 Umami 有什么不同、你需不需要一个域名、该下哪个二进制，以及怎么把一个实例搬走。">
+<meta property="og:url" content="https://sumimi.dev/zh/faq/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="常见问题 —— Sumimi 网站分析">
+<meta name="twitter:description" content="问得最多的那些 Sumimi 问题：它跟 Umami 有什么不同、你需不需要一个域名、该下哪个二进制，以及怎么把一个实例搬走。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "常见问题 —— Sumimi 网站分析", "description": "问得最多的那些 Sumimi 问题：它跟 Umami 有什么不同、你需不需要一个域名、该下哪个二进制，以及怎么把一个实例搬走。", "url": "https://sumimi.dev/zh/faq/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "常见问题 —— Sumimi 网站分析", "item": "https://sumimi.dev/zh/faq/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/faq/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/faq/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/faq/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/" aria-current="page">文档</a></li>
+        <li><a href="../blog/">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../faq/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+      <aside class="docs-rail">
+        <p class="rail-title">文档</p>
+        <nav class="rail-nav" aria-label="文档">
+          <p class="rail-group">概览</p>
+          <a href="../docs/">概览</a>
+          <p class="rail-group">上手</p>
+          <a href="../install/">安装</a>
+          <a href="../self-host/">自托管</a>
+          <p class="rail-group">使用</p>
+          <a href="../tracker/">采集器</a>
+          <a href="../api/">HTTP API</a>
+          <a href="../cli/">命令行</a>
+          <p class="rail-group">参考</p>
+          <a href="../memory/">内存与容量</a>
+          <a href="../privacy/">隐私</a>
+          <a href="../faq/" aria-current="page">常见问题</a>
+        </nav>
+      </aside>
+      <article class="docs-body">
+    <h1 class="page-title">常见问题</h1>
+    <p class="page-lede">
+      关于运行 Sumimi 的常见问题。如果你问的这里没有，去
+      <a href="https://github.com/sumimi-dev/sumimi/issues">issue 追踪器</a>问。
+    </p>
+
+    <h2>总览</h2>
+
+    <h3>它跟 Umami 有什么不同？</h3>
+    <p>
+      Sumimi 是一个独立的开源项目，实现了 Umami v2 的 HTTP API。它是 Umami 的一个开源替代品：
+      Umami 官方面板和 Umami 采集器对着它都能原样工作。不同的是打包方式 —— Sumimi 是一个自成一体的服务，
+      一个实例就是一个目录（事件的 DuckDB 文件，账号的小 SQLite 文件），不需要外部数据库，不需要 PostgreSQL，
+      也不需要 ClickHouse —— 还有隐私默认值，从设计上就是无 Cookie 的。
+    </p>
+    <p>
+      Sumimi 与 Umami 项目没有关联，没有得到它的认可，也没有它的赞助；Umami 的任何素材 —— logo、图、代码、
+      文案 —— 都没有被使用。
+    </p>
+
+    <h3>我需要一个域名吗？</h3>
+    <p>
+      不需要。你可以跑在 <code>http://localhost:3999</code> 上，从一个本地站点采数据。只有当你想把它公开
+      提供服务时才需要域名和 TLS，而那又要求你统计的站点不在 <code>localhost</code> 上 —— 浏览器会拒绝向
+      不安全的源发混合内容请求。
+    </p>
+
+    <h3>系统要求是什么？</h3>
+    <p>
+      一台 64 位的 Linux 机器（或者 macOS），1 vCPU，512 MB 内存，再留点磁盘给程序和数据库。数据库随你的
+      流量长大，但一直不大：一次浏览也就几十个字节。DuckDB 默认带一个显式的 256 MB 内存上限，所以 512 MB 的
+      小机器扛得住。
+    </p>
+
+    <h3>为什么是 DuckDB，不是 SQLite 或 PostgreSQL？</h3>
+    <p>
+      DuckDB 是一个分析型数据库：它做统计页面要的那些聚合（在时间区间上分组和计数）很快，原生支持 JSON，
+      而且写进一个文件，不需要跑什么服务器。SQLite 在很多负载下也够用，但在统计接口发出来的那些聚合查询上要弱一些。
+      PostgreSQL 则需要多一个进程来运维，而这正是这个设计要避免的。
+    </p>
+    <p>
+      这笔交易有<strong>四</strong>条轴，而且是在同一台机器上量的 —— 同一份三年历史（620 万次浏览）灌进两边，
+      写入的负载也一样。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th></th><th>DuckDB</th><th>SQLite</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>负载下的峰值内存</td><td>214 MB</td><td><strong>33 MB</strong></td></tr>
+          <tr><td>盘上的数据（3 年）</td><td><strong>372 MB</strong></td><td>3 086 MB</td></tr>
+          <tr><td>最近一年的汇总</td><td><strong>145 ms</strong></td><td>17 452 ms</td></tr>
+          <tr><td>最近三年的汇总</td><td><strong>186 ms</strong></td><td>24 162 ms</td></tr>
+          <tr><td>3 年汇总要用的内存</td><td>322 MB</td><td><strong>54 MB</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      DuckDB 在盘上和延迟上赢得很漂亮，却<strong>输在内存</strong>上：写入才是峰值，而一个长区间聚合的内存随区间
+      涨（六个月 73 MB，三年 322 MB），SQLite 的却一直平在 54 MB。SQLite 是用秒换来的小身板，不是毫秒。
+
+      装不下的查询是<strong>慢，不是死</strong>：DuckDB 会溢写到磁盘，所以三年汇总在任何引擎上限下都答得出来 ——
+      64 MB 上限时是 691 ms，而不是 180 ms。上限决定的是速度和进程的峰值，而峰值大约是上限再加 60 MB。所以给
+      机器定尺寸的规则是<strong>引擎的 <code>memory_limit</code> 再加约 60 MB</strong>，而且不要超过那一档。
+    </p>
+    <p>
+      上限还有<strong>第三</strong>笔代价，而且正是小机器会撞上的那一笔：<strong>磁盘</strong>。同一份三年历史、
+      同一张报表，四个引擎上限：
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>引擎上限</th><th>报表耗时</th><th>峰值内存</th><th>盘上溢写</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>512 MB</td><td><strong>133 ms</strong></td><td>571 MB</td><td>0</td></tr>
+          <tr><td>256 MB</td><td>187 ms</td><td>344 MB</td><td>27 MB</td></tr>
+          <tr><td>128 MB</td><td>384 ms</td><td>225 MB</td><td>97 MB</td></tr>
+          <tr><td>64 MB</td><td>734 ms</td><td><strong>154 MB</strong></td><td>140 MB</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      <strong>每个上限的答案都一样</strong> —— 同样的浏览量，同样的访客，同样的跳出率。DuckDB 溢写到磁盘，
+      照样答得出来，所以这个上限是一笔<strong>交易</strong>：拿内存换时间和磁盘。在 64 MB 上，报表比 512 MB
+      慢 5.5 倍，而且要动用 140 MB 的临时磁盘才跑得完。
+    </p>
+    <p>
+      溢写是<strong>峰值，不是增长</strong> —— 查询结束 DuckDB 就把它删掉。但那是磁盘，而服务器自己给它画的天花板是
+      <code>max_temp_directory_size</code>：<strong>默认 2 GB</strong>（<code>SUMIMI_DUCKDB_TEMP_LIMIT</code>）。
+      在一台 10 GB 的 VPS 上，一个查询就吃掉五分之一的磁盘 —— 而装不下的溢写换来的是一次<strong>失败</strong>的
+      报表，不是一次慢的报表。把那个天花板设成磁盘能匀出来的量。
+    </p>
+    <p><img src="https://x-cmd.com/draw?h=520&labels=512MB%2C256MB%2C128MB%2C64MB&line=the+report+%28s%29%3A0.133%2C0.187%2C0.384%2C0.734&series=the+peak+memory+%28MB%29%3A571.3%2C344.6%2C225.3%2C154.4&series=the+spill+on+disk+%28MB%29%3A0%2C27.3%2C97.8%2C140.6&title=The+limit+trades+memory+for+time+and+disk&type=combo&w=960" alt="上限拿内存换时间和磁盘" width="760"></p>
+
+    <h3>我可以用 Umami 官方面板吗？</h3>
+    <p>
+      可以 —— 这正是那个兼容 API 的意义。把 Umami 面板指向你的 Sumimi 主机，用管理员账号登录。或者，让 Sumimi
+      自己在 <code>/</code> 上提供一个小小的面板外壳，默认从 CDN 加载前端。设成
+      <code>SUMIMI_APP_URL=/app</code>，后端就改为从自己的 <code>js/</code> 目录提供前端 —— 隔离网络的机器上要的就是这个。
+    </p>
+
+    <h3>它支持多个网站吗？</h3>
+    <p>
+      支持，不用额外配置。在面板里一个站点建一个网站，给每个站点自己的采集器代码。每个网站有自己的保留窗口，
+      也有自己的区域请求头设置。
+    </p>
+    <p>
+      每个站点还有<strong>自己的一份文件</strong>装它的事件，所以查一个站点只读那个站点的行，不读所有人的。
+      在十个各一百万行的站点上量过：汇总从 27.7 ms 降到 14.4 ms，分项从 4.8 ms 降到 0.6 ms，引擎的缓冲管理器
+      从 211 MB 降到 39 MB。它仍然是一个实例、一个目录 —— 这些文件并排住在 <code>&lt;data file&gt;.sites/</code> 下面。
+    </p>
+
+    <h3>面板是从哪来的？</h3>
+    <p>
+      两个 JavaScript 文件，用两种不同的方式提供：
+    </p>
+    <ul>
+      <li><strong>采集器（<code>sumimi.js</code>）</strong> —— 就是放在你自己网站上的那个脚本 —— 被编译进了服务器
+        二进制，永远由服务器自己在 <code>/sumimi.js</code> 提供。不管你怎么配，它都在。</li>
+      <li><strong>面板前端（<code>sumimi-app.js</code> 和 <code>sumimi.css</code>）</strong> —— 就是你登录进去看的
+        那些页面 —— <em>不在</em>二进制里。后端在 <code>/</code> 上给一个极小的 HTML 外壳，指向前端的 base URL，
+        默认是 <code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>。jsDelivr 直接供这个公开的
+        GitHub 仓库，所以前端永远是最新的，服务器也就保持小。</li>
+    </ul>
+    <p>
+      在隔离网络的机器上，设成 <code>SUMIMI_APP_URL=/app</code>：后端就改为从自己的 <code>js/</code> 目录提供
+      那两个前端文件。不管怎么设，它们也都能直接访问：<code>/app/sumimi-app.js</code> 和
+      <code>/app/sumimi.css</code>。
+    </p>
+
+    <h2>安装</h2>
+
+    <h3>跑起来需要 systemd 或者 root 吗？</h3>
+    <p>
+      不需要。<code>sumimi service start</code> 用一个监管进程跑服务器 —— 第二个进程，认领它并在它挂掉时重启它 ——
+      不用 systemd unit，不用 init 脚本，也不用 root。它认领的一切都在实例目录里面，所以它以安装它的那个用户的身份跑。
+    </p>
+    <pre class="shell"><code>sumimi service start --dir ~/sumimi \
+  --domain stats.example.com --email you@example.com
+sumimi service status --dir ~/sumimi</code></pre>
+    <p>
+      systemd unit 一样行 —— 服务器不在乎你选哪一个，<a href="../self-host/">自托管指南</a>里有一份。另外还有容器，
+      要是你什么都不想装：<a href="../install/#1-docker--the-default">安装指南</a>里有那条命令。
+    </p>
+
+    <h3>需要单独装 DuckDB 吗？</h3>
+    <p>
+      不需要。DuckDB 被编译进了那个可执行文件，所以 <code>sumimi</code> 是一个自成一体的二进制。没有
+      <code>libduckdb.so</code> 要下载，没有 <code>LD_LIBRARY_PATH</code> 要设，没有 rpath 要修，也没有
+      <code>ldconfig</code> 要跑。把二进制拷到机器上直接跑。
+    </p>
+    <p>
+      代价是体积：静态链接的二进制比动态链接的大。如果你是从源码构建、想要小一点的可执行文件，用
+      <code>make build-small</code>。那个构建动态链接预编译的 DuckDB 库，也就是说 <code>libduckdb.so</code>
+      （macOS 上是 <code>libduckdb.dylib</code>）得放在二进制旁边，加载器还得找得到它 —— 要么走默认搜索路径，
+      要么靠 <code>LD_LIBRARY_PATH</code>。发布的发行包永远是自成一体的那个构建。
+    </p>
+    <p>
+      如果你确实看到 <code>error while loading shared libraries: libduckdb.so</code>，那你跑的是动态构建，
+      不是发行版那个。
+    </p>
+
+    <h3>我该下哪个二进制？</h3>
+    <p>
+      一个：<code>sumimi</code>。服务器和分析命令行是同一个程序，由子命令决定跑哪一半。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>我想……</th><th>命令</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>跑服务器</td>
+            <td><code>sumimi serve --db … --port 3000</code></td>
+          </tr>
+          <tr>
+            <td>管理管理员账号</td>
+            <td><code>sumimi admin --username admin</code></td>
+          </tr>
+          <tr>
+            <td>打印解析后的配置</td>
+            <td><code>sumimi config</code></td>
+          </tr>
+          <tr>
+            <td>在命令行里分析数据</td>
+            <td><code>sumimi summary &lt;website-id&gt;</code>、<code>sumimi pages</code>、<code>sumimi export</code>、……</td>
+          </tr>
+          <tr>
+            <td>用演示流量填一个数据库</td>
+            <td><code>sumimi seed --db ./sumimi.duckdb</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      发行包里还带了 <code>sumimi-server</code> 和 <code>sumimi-client</code> 两个指向 <code>sumimi</code> 的
+      符号链接，给喜欢显式名字的人 —— 程序按被调用的名字切换模式。没有别的东西要下载。这个包里还有
+      <code>js/</code>（采集器和面板前端）和 <code>docs/</code>（就是这个文档站）。
+    </p>
+
+    <h3>没有网站我怎么试？</h3>
+    <p>
+      用 <code>sumimi seed</code>。它往一个数据库里灌<strong>合成的</strong>演示流量 —— 编出来的页面、来源、
+      地区和浏览器，回头访客，周末的低谷，还有几个自定义事件 —— 这样你不用把真站点指过去就能看看面板长什么样。
+    </p>
+    <pre class="shell"><code><span class="cmt"># the server must be stopped while the database is written</span>
+sumimi seed --db ./demo.duckdb --days 30 --visitors 140 \
+  --website "Example Blog" --domain example.com
+
+sumimi serve --db ./demo.duckdb --port 3000</code></pre>
+    <p>
+      打开 <code>http://127.0.0.1:3000/</code>，用管理员账号登录。面板上显示的东西全是编的，所以它说的不是任何
+      真站点的事 —— 它在那儿是为了让你看看那些数长什么样。<a href="../cli/#seed">命令行参考</a>里有完整的参数列表。
+    </p>
+
+    <h3>我能把实例搬到另一台机器上吗？</h3>
+    <p>
+      能。停掉服务，把<strong>实例目录</strong>拷过去 —— 默认是 <code>sumimi/</code>，里面有
+      <code>data.duckdb</code>（站点）、<code>data.sites/</code>（事件，每个站点一个文件）、
+      <code>instance.sqlite</code>（账号、日志、缓存）和 <code>jwt-secret</code> —— 然后在新机器上把服务起起来。
+      拷贝 <code>jwt-secret</code> 文件是已经发出去的令牌还能用的原因。访客标识<strong>不是</strong>从那个密钥
+      推出来的 —— 它是地址、user agent 和网站三者的一个哈希 —— 所以换密钥换的是发出去的令牌，不是访客标识：
+      同一个人搬完还是同一个人。
+    </p>
+
+    <h3>我的管理员密码去哪儿了？</h3>
+    <p>
+      第一次在空数据库上启动时，服务器会建管理员用户。如果 <code>SUMIMI_ADMIN_PASSWORD</code> 没设，
+      生成的密码会打印到日志里，<strong>只有那一次</strong>，之后再没有。
+    </p>
+    <pre class="shell"><code>sudo journalctl -u sumimi | grep 'password:'</code></pre>
+    <p>
+      如果你弄丢了，重新设一个：
+    </p>
+    <pre class="shell"><code>sumimi admin --dir /var/lib/sumimi \
+  --username admin --password 'a-new-long-passphrase'</code></pre>
+
+    <h3>我怎么改端口？</h3>
+    <p>
+      用 <code>--port</code> 参数或者 <code>SUMIMI_PORT</code> 环境变量；systemd 部署的话用
+      <code>sudo systemctl edit sumimi</code>。默认是 <code>3000</code>。
+    </p>
+
+    <h2>运维</h2>
+
+    <h3>我的浏览量没上来。从哪儿查起？</h3>
+    <p>按这个顺序过一遍：</p>
+    <ol>
+      <li>
+        <strong>请求发出去了吗？</strong> 打开你站点的开发者工具，切到 Network 面板，找 <code>POST /api/send</code>。
+        没有请求，说明采集器脚本没加载，或者访客的浏览器开了 DNT 或 GPC，采集器正确地什么都没发。
+      </li>
+      <li>
+        <strong>它返回错误了吗？</strong> <code>400 unknown website: …</code> 这个响应表示网站 id 或域名跟服务器
+        知道的任何东西都对不上。
+      </li>
+      <li>
+        <strong>数据提交了吗？</strong> 读操作只能看到已经刷盘的数据，刷盘每 <code>SUMIMI_FLUSH_INTERVAL_SECS</code>
+        秒一次 —— 默认两秒。等一下再刷新。
+      </li>
+      <li>
+        <strong>你看的是对的时间窗口吗？</strong> 统计接口默认看最近七天。
+      </li>
+      <li>
+        <strong>是代理挡着吗？</strong> 在服务器日志里找 <code>/api/send</code> 请求。如果没有，请求根本没到服务器 ——
+        通常是某个拦截了你分析域名的内容安全策略（Content Security Policy）干的。
+      </li>
+    </ol>
+
+    <h3>「第 33 只猫咪太可爱了没法数」是什么意思？</h3>
+    <p>
+      那是队列溢出处理器的日志行。如果到达的事件比写缓冲能装的多 —— <code>SUMIMI_MAX_QUEUE</code>，默认 100000 ——
+      服务器会丢掉缓冲里<em>最老</em>的那些事件，而不是一直长到 OOM killer 来。统计不需要完美，服务器活着更重要。
+      丢掉的事件数在 <code>/api/heartbeat</code> 的 <code>dropped</code> 里。
+    </p>
+    <p>
+      如果你经常看到这个，就调大 <code>SUMIMI_MAX_QUEUE</code> 和 DuckDB 的内存上限，或者看看是不是磁盘满了。
+    </p>
+
+    <h3>我能两个实例连同一个数据库吗？</h3>
+    <p>
+      不能。DuckDB 对文件加的是排他锁。一个服务器写；命令行可以在服务器停着的时候读它。那两个破坏性命令 ——
+      <code>prune</code> 和 <code>erase</code> —— 也是直接动文件的，所以跑它们之前先停服务。要在服务器运行时
+      删掉一个网站，就调 <code>DELETE /api/websites/:id</code>。
+    </p>
+
+    <h3>它需要 HTTPS 吗？</h3>
+    <p>
+      技术上不需要，但只要是公开的就需要：浏览器不会从一个 HTTPS 页面向一个不安全的 API 发不安全的请求，而且你不该把
+      一个分析端点用明文 HTTP 摆在公网上。拿到证书有两条路。在前面放一个反向代理 —— Caddy 或 nginx —— 它会替你
+      通过 ACME 申请并续期 Let's Encrypt 证书。或者让 Sumimi 自己管证书：<code>--ssl example.com</code>，
+      它在后台通过 ACME 申请并续期证书，不用 certbot，也不用 cron 作业。<a href="../self-host/">自托管指南</a>里
+      有这两种的配置。
+    </p>
+    <p>
+      用反向代理的时候，代理终结 TLS，服务器在回环上看到的是明文 HTTP。用 <code>--ssl</code> 的时候，服务器自己
+      终结 TLS，443 端口必须能直接到达它。
+    </p>
+
+    <h3>我怎么拿到证书？</h3>
+    <p>
+      要么让服务器自己管 —— 默认就是这样 —— 要么通过反向代理。
+    </p>
+    <p>
+      让服务器自己管：<code>sumimi service start --domain example.com --email
+      you@example.com</code>，或者前台跑 <code>sumimi serve --ssl example.com --ssl-email
+      you@example.com</code>。证书由 Let's Encrypt 通过 ACME 签发，在后台续期 —— 不用 certbot，也不用续期 cron 作业。
+      挑战方式是 TLS-ALPN-01，所以 443 端口必须能直接到达 Sumimi 进程：前面不能有代理。80 端口不用开。备份缓存目录
+      （默认是数据库旁边的 <code>acme</code> 目录，比如 <code>/var/lib/sumimi/acme</code>）：里面是 ACME 账号和证书，
+      丢了就得重签。
+    </p>
+    <p>
+      通过反向代理：Caddy 三行配置就行；nginx 配上 certbot。两者都会自动续期。你需要 80 端口能从公网访问，
+      以及域名的 DNS 记录指向这台服务器 —— DNS 记录还没生效是首次签发失败最常见的原因。如果 80 端口关着，
+      就改用 DNS-01 挑战。
+    </p>
+
+    <h3>我怎么备份它？</h3>
+    <p>
+      一个目录。停掉服务，把实例目录（默认是 <code>sumimi/</code>）拷到一个安全的地方，再把服务起起来。
+      <a href="../self-host/">自托管指南</a>里有一份现成的脚本和一条 cron 条目。这个目录里装着站点
+      （<code>data.duckdb</code>）、事件（<code>data.sites/</code> —— 每个站点一个文件）、账号和控制面的其余部分
+      （<code>instance.sqlite</code>），以及签名密钥（<code>jwt-secret</code>）—— 想让已经发出去的令牌在搬动后
+      还能用，最后这个也得拷。
+    </p>
+
+    <h3>它以前叫 Sumami。改了什么？</h3>
+    <p>
+      除了名字，什么都改了。旧的采集器地址（<code>/sumami.js</code>）、旧的环境变量（<code>SUMAMI_*</code>）
+      和旧的 crate 都还在 —— 只是文档不再用它们了。
+    </p>
+    <p>
+      名字是 <strong>Sumimi</strong>（数咪咪）：「数」是 <em>count</em>，「咪咪」是猫叫的动静。它跟 Umami 没有
+      关系 —— 这也是这份文档里的对比表是那种诚实对比的原因：它们比的是数字，不是名字。
+    </p>
+
+    <h3>我怎么升到新版本？</h3>
+    <p>
+      停掉服务，把新二进制装到旧的位置上，再把服务起起来。模式的改动都是加性的，不需要迁移步骤。不管怎样，
+      先备份一下。
+    </p>
+    <p>
+      有一个例外，而且是个好的例外。到 v0.5.4 的时候，事件被<strong>拆成每个站点一个文件</strong>，另外有几个
+      列名改了；两样都不改变一行的含义，所以你的数据是<strong>搬过去的</strong> —— 第一次启动时那些行会移进各自
+      站点的文件，旧文件作为 <code>data.duckdb.v11.bak</code> 留在新文件旁边。什么都没被扔掉，数字也没变。
+    </p>
+
+    <h3>日志在哪儿？</h3>
+    <p>
+      在标准输出里，systemd 会把它收走：
+    </p>
+    <pre class="shell"><code>sudo journalctl -u sumimi -f</code></pre>
+    <p>
+      访问日志记方法、路径、状态和耗时。查询串会从记下来的路径里剥掉，请求体永远不记。
+    </p>
+
+    <h2>隐私</h2>
+
+    <h3>Sumimi 会存 IP 地址吗？</h3>
+    <p>
+      不会。数据库里没有，日志里没有，也没有被哈希成一个稳定的标识。服务器只用地址的一个粗前缀算出一个不可
+      逆的 id，然后就把地址扔了。细节都在<a href="../privacy/">隐私那页</a>。
+    </p>
+
+    <h3>采集器会设 Cookie 吗？</h3>
+    <p>
+      没有 Cookie，也没有 <code>localStorage</code>。采集请求是用 <code>credentials: 'omit'</code> 发的，
+      所以不会有 Cookie 挂在上面。关于这次访问的任何东西都不留在访客的浏览器里。
+    </p>
+
+    <h3>为什么没有地区数据？</h3>
+    <p>
+      因为 Sumimi 没有 geo-IP 数据库，也从不查一个。地区只有在服务器前面的代理设了一个包含它的请求头时才会被记下来 ——
+      比如 <code>CF-IPCountry</code> —— 而那个请求头名你要写在 <code>SUMIMI_REGION_HEADER</code> 里。
+      没有它，就一点地理信息都不记。
+    </p>
+
+    <h3>我要是把邮箱地址放进自定义事件里会怎样？</h3>
+    <p>
+      它会原样存下来，而你的部署就变成一个处理个人数据的系统。隐私那几条保证对它不再适用，你也因此背上了
+      相应的义务。改用粗粒度的值，比如 <code>plan: 'free'</code>。<a href="../privacy/">隐私那页</a>说得更多。
+    </p>
+
+    <h3>Sumimi 自己有遥测吗？</h3>
+    <p>
+      没有。没有分析、没有崩溃上报、没有更新检查、没有 geo-IP 查询 —— 地理定位数据库是你自己用
+      <code>sumimi geoip download</code> 下载的，不是服务器下的。这个服务唯一发出去的请求，就是你要求的那些：
+      可用性检查发给你列出的那些网站，另外，如果你开了 <code>--ssl</code>，证书会跟 ACME 服务商之间签发和续期。
+    </p>
+    <p>
+      唯一可能离开浏览器的是面板前端，默认从 CDN 取（见上面那个问题）。那是你的管理员自己的浏览器在加载
+      JavaScript，不是访客的浏览器 —— 采集器由你的服务器提供，它只跟你的服务器说话。你要是不想让面板从第三方
+      取东西，就设成 <code>SUMIMI_APP_URL=/app</code>，后端自己提供前端。
+    </p>
+
+    <h2>命令行</h2>
+
+    <h3>我能不启动服务器就读数据库吗？</h3>
+    <p>
+      能，命令行就是干这个的。把 <code>.duckdb</code> 文件拷到你的笔记本上，跑
+      <code>sumimi summary --db ./sumimi.duckdb &lt;website-id&gt;</code>。文件以只读方式打开，而查询就是 API
+      跑的那些 —— 所以数字和服务器会返回的是同一批。
+    </p>
+
+    <h3>为什么命令行在 HTTP 模式下要凭据？</h3>
+    <p>
+      因为在 HTTP 模式下它是 API 的客户端，而 API 是默认拒绝的。它用 <code>POST /api/login</code> 登录，把令牌
+      缓存在 <code>~/.config/sumimi/credentials.json</code>，权限是 <code>0600</code>。传 <code>--token</code>
+      可以跳过这个缓存。
+    </p>
+
+    <h3>命令行会写我的数据库吗？会改东西吗？</h3>
+    <p>
+      除非你让它写，不会。文件以只读方式打开，只有三个例外：<code>prune</code> 强制执行保留窗口，
+      <code>erase</code> 删掉一个网站的数据，<code>seed</code> 写入合成的演示流量。<code>prune</code> 和
+      <code>erase</code> 都会先问一声。它们谁都不会去动服务器当前正开着的那个数据库文件。
+    </p>
+
+    <h3>命令行和 API 返回的数字一样吗？</h3>
+    <p>
+      一样，而且不是巧合。服务器和命令行调的是同一份查询代码，所以命令行打印的数字就是 API 返回的数字 ——
+      这是构造上保证的，不是约定出来的。唯一不一样的是查询在哪儿跑：命令行的本地模式对着文件跑，它的 HTTP
+      模式让服务器跑。
+    </p>
+
+    <h2>还没解决？</h2>
+    <p>
+      去 <a href="https://github.com/sumimi-dev/sumimi/issues">github.com/sumimi-dev/sumimi/issues</a>开个 issue。
+      如果你的问题是隐私或安全问题，请私下跟维护者说，而不是开一个带可用漏洞或真实泄露值的公开 issue。
+    </p>
+
+    <p class="footnote">
+      Sumimi 是一个独立开源项目，是 Umami 的一个开源替代品，实现了 Umami v2 的 HTTP API。以 Apache-2.0 授权。
+    </p>
+    </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

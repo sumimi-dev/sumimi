@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>命令行</title>
+<meta name="description" content="那个离线分析器：直接读数据库文件，或者跟一个跑着的服务器说话。一个二进制，两种用法，还有给 agent 用的 MCP 服务器。">
+<link rel="canonical" href="https://sumimi.dev/zh/cli/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="命令行">
+<meta property="og:description" content="那个离线分析器：直接读数据库文件，或者跟一个跑着的服务器说话。一个二进制，两种用法，还有给 agent 用的 MCP 服务器。">
+<meta property="og:url" content="https://sumimi.dev/zh/cli/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="命令行">
+<meta name="twitter:description" content="那个离线分析器：直接读数据库文件，或者跟一个跑着的服务器说话。一个二进制，两种用法，还有给 agent 用的 MCP 服务器。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "命令行", "description": "那个离线分析器：直接读数据库文件，或者跟一个跑着的服务器说话。一个二进制，两种用法，还有给 agent 用的 MCP 服务器。", "url": "https://sumimi.dev/zh/cli/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "命令行", "item": "https://sumimi.dev/zh/cli/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/cli/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/cli/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/cli/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/" aria-current="page">文档</a></li>
+        <li><a href="../blog/">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../cli/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+      <aside class="docs-rail">
+        <p class="rail-title">文档</p>
+        <nav class="rail-nav" aria-label="文档">
+          <p class="rail-group">概览</p>
+          <a href="../docs/">概览</a>
+          <p class="rail-group">上手</p>
+          <a href="../install/">安装</a>
+          <a href="../self-host/">自托管</a>
+          <p class="rail-group">使用</p>
+          <a href="../tracker/">采集器</a>
+          <a href="../api/">HTTP API</a>
+          <a href="../cli/" aria-current="page">命令行</a>
+          <p class="rail-group">参考</p>
+          <a href="../memory/">内存与容量</a>
+          <a href="../privacy/">隐私</a>
+          <a href="../faq/">常见问题</a>
+        </nav>
+      </aside>
+      <article class="docs-body">
+    <h1 class="page-title"><code>sumimi</code> 命令行</h1>
+    <p class="page-lede">
+      <code>sumimi</code> 是一个自带 DuckDB 的独立可执行文件 —— 不用再装什么共享库。
+      同一个程序既是服务器（<code>sumimi serve …</code>）也是分析器
+      （<code>sumimi summary …</code>）；这一页讲的是分析器那一半。
+      它读的是 <code>.duckdb</code> 文件还是隔着 HTTP 跟一个跑着的服务器说话，
+      回答的都是同样的问题 —— 所以同一条命令，把文件拷到笔记本上能用，在那台机器本机上也能用。
+    </p>
+
+    <h2>一个二进制，两种模式</h2>
+    <p>
+      只有一个文件要下载。发行包里还带了两个 <strong>符号链接</strong>：
+      <code>sumimi-server</code> 和 <code>sumimi-client</code>，都指向 <code>sumimi</code>，
+      给喜欢写明名字的人用；程序按自己被调用的那个名字来切模式。
+      所以 <code>sumimi-server serve</code> 和 <code>sumimi-client summary</code> 都能跑，
+      但它们是同一个可执行文件。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>我想……</th><th>命令</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>跑服务器</td><td><code>sumimi serve --db ./sumimi.duckdb --port 3000</code></td></tr>
+          <tr><td>管理管理员账号</td><td><code>sumimi admin --username admin</code></td></tr>
+          <tr><td>打印解析后的配置</td><td><code>sumimi config</code></td></tr>
+          <tr><td>分析一个数据库</td><td><code>sumimi summary &lt;website-id&gt; --from 7d</code></td></tr>
+          <tr><td>把流量拆开看</td><td><code>sumimi pages</code>、<code>sumimi referrers</code>、<code>sumimi browsers</code>、<code>sumimi os</code>、<code>sumimi devices</code>、<code>sumimi regions</code>、<code>sumimi languages</code>、<code>sumimi screens</code></td></tr>
+          <tr><td>看原始记录</td><td><code>sumimi events</code>、<code>sumimi sessions</code>、<code>sumimi timeseries</code></td></tr>
+          <tr><td>导出一份报表</td><td><code>sumimi export &lt;website-id&gt; pages --format csv</code></td></tr>
+          <tr><td>给数据库灌一批演示流量</td><td><code>sumimi seed --db ./sumimi.duckdb</code></td></tr>
+          <tr><td>执行保留期 / 删掉一个站</td><td><code>sumimi prune</code>、<code>sumimi erase</code></td></tr>
+          <tr><td>存下某个服务器的凭据</td><td><code>sumimi login &lt;url&gt;</code></td></tr>
+          <tr><td>把别的系统的数据搬进来</td><td><code>sumimi migrate umami --pg postgresql://…</code>、<code>sumimi migrate plausible --clickhouse http://…</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      <code>serve</code>、<code>admin</code> 和 <code>config</code> 这三个子命令属于服务器那一半，
+      在<a href="../install/">安装指南</a>和<a href="../self-host/">自托管指南</a>里讲。
+      这一页剩下的全是分析器。
+    </p>
+
+    <h2>两种来源，一套接口</h2>
+    <p>
+      来源只能选一个。多数子命令在两种模式下都能用。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>模式</th><th>参数</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>本地文件</td>
+            <td><code>--db &lt;path&gt;</code><br>（默认 <code>./sumimi.duckdb</code>）</td>
+            <td>文件以只读方式打开。<code>prune</code>、<code>erase</code> 和 <code>seed</code> 会以读写方式打开。</td>
+          </tr>
+          <tr>
+            <td>HTTP API</td>
+            <td><code>--url http://host:3000</code>，再加 <code>--username</code>/<code>--password</code> 或 <code>--token</code></td>
+            <td>用 <code>POST /api/login</code> 以管理员账号登录，把 token 缓存在 <code>~/.config/sumimi/credentials.json</code>（权限 <code>0600</code>）。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      有三个子命令只能本地跑，因为它们动的是数据库文件本身，不是文件里的数据：
+      <code>seed</code>（写入演示流量）、<code>prune</code>
+      （执行保留窗口）和 <code>erase</code>（删掉一个站点）。而
+      <code>websites</code> 需要一个跑着的服务器 —— 走 HTTP 问它。
+    </p>
+    <pre class="shell"><code><span class="cmt"># 读一个数据库文件</span>
+sumimi summary --db /var/lib/sumimi/sumimi.duckdb 3f2a...
+
+<span class="cmt"># 或者跟一个跑着的服务器说话</span>
+sumimi summary --url http://127.0.0.1:3999 --username admin --password '...' 3f2a...
+
+<span class="cmt"># 用你手上已经有的 token</span>
+sumimi summary --url http://127.0.0.1:3999 --token eyJhbGciOi... 3f2a...</code></pre>
+    <p>
+      HTTP 模式下，命令向服务器要数字；本地模式下，它直接对着文件跑<em>同一段</em>查询。
+      这两者不是互相的近似值 —— 是同一段查询代码，所以数字是一致出来的，不是约定出来的。
+    </p>
+
+    <h2>常用参数</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>参数</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>--db &lt;path&gt;</code></td><td>要读的数据库文件（本地模式）。默认 <code>./sumimi.duckdb</code>。事件放在 <code>&lt;path&gt;.sites/</code> 里，一个站一个文件，就在它旁边。</td></tr>
+          <tr><td><code>--url &lt;url&gt;</code></td><td>跑着的服务器的根 URL（HTTP 模式）。</td></tr>
+          <tr><td><code>--token &lt;token&gt;</code></td><td>HTTP 模式用的 bearer token。绕过凭据缓存。</td></tr>
+          <tr><td><code>--username &lt;name&gt;</code></td><td>HTTP 模式用的管理员用户名。</td></tr>
+          <tr><td><code>--password &lt;pass&gt;</code></td><td>HTTP 模式用的管理员密码。</td></tr>
+          <tr><td><code>--json</code></td><td>输出机器可读的结果，而不是表格。</td></tr>
+          <tr><td><code>--from &lt;date&gt;</code></td><td>窗口起点。可以是相对区间（<code>7d</code>、<code>24h</code>、<code>30m</code>）、日期（<code>2026-01-01</code>）、时间戳（<code>2026-01-01T10:00:00</code>）或者 RFC 3339 时间戳（<code>2026-01-01T10:00:00Z</code>）。</td></tr>
+          <tr><td><code>--to &lt;date&gt;</code></td><td>窗口终点。格式跟 <code>--from</code> 一样。</td></tr>
+          <tr><td><code>--limit &lt;n&gt;</code></td><td>按行出的报表最多显示多少行。默认 50。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      站点 id 是位置参数，不是选项：<code>sumimi pages 3f2a...</code>。
+      <code>--from</code>、<code>--to</code> 和 <code>--limit</code> 跟在它后面。
+      <code>summary</code> 收站点 id 和窗口，但收不了 <code>--limit</code>；
+      <code>websites</code> 一个参数都不收。
+    </p>
+    <p>
+      跟来源有关的那些选项都有对应的环境变量：
+      <code>SUMIMI_DB</code>、<code>SUMIMI_URL</code>、<code>SUMIMI_TOKEN</code>、
+      <code>SUMIMI_ADMIN_USER</code> 和 <code>SUMIMI_ADMIN_PASSWORD</code>。
+    </p>
+
+    <h2>命令</h2>
+
+    <h3><code>websites</code></h3>
+    <p>列出跑着的服务器知道的那些站点。</p>
+    <pre class="shell"><code>sumimi websites --url http://127.0.0.1:3999 --username admin --password '...'</code></pre>
+    <pre class="shell"><code>ID                                    NAME          DOMAIN       CREATED
+------------------------------------  ------------  -----------  --------------------------
+3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071  My Blog       blog.example.com  2026-01-12
+7c8d9e0f-1a2b-3c4d-5e6f-708192a3b4c5  My Shop       shop.example.com  2026-02-03</code></pre>
+
+    <h3><code>summary</code></h3>
+    <p>
+      一个窗口里的那几个头条数字：页面浏览、访客、访问、跳出和平均访问时长。
+    </p>
+    <pre class="shell"><code>sumimi summary --db ./sumimi.duckdb 3f2a... --from 7d</code></pre>
+    <pre class="shell"><code>METRIC              VALUE
+------------------  -----
+Pageviews           1523
+Visitors            842
+Views                611
+Bounces              233
+Visit duration (s)    84</code></pre>
+
+    <h3><code>pages</code></h3>
+    <p>访问最多的路径。</p>
+    <pre class="shell"><code>sumimi pages --db ./sumimi.duckdb 3f2a... --limit 5</code></pre>
+    <pre class="shell"><code>NAME                                VALUE
+----------------------------------  -----
+/posts/hello                          312
+/posts/world                          254
+/pricing                               98</code></pre>
+
+    <h3><code>referrers</code></h3>
+    <p>流量是从哪儿来的。</p>
+    <pre class="shell"><code>sumimi referrers --db ./sumimi.duckdb 3f2a...</code></pre>
+    <pre class="shell"><code>NAME                             VALUE
+-------------------------------  -----
+(direct)                         223
+https://www.google.com/          213
+https://duckduckgo.com/          104</code></pre>
+    <p>
+      没有 referrer 的访问算成 <code>(direct)</code>，不是 <code>unknown</code>。
+    </p>
+
+    <h3><code>browsers</code></h3>
+    <p>
+      浏览器分解。操作系统、设备、地区、语言和屏幕分解各有自己的子命令：
+      <code>os</code>、<code>devices</code>、<code>regions</code>、
+      <code>languages</code> 和 <code>screens</code>。它们收一样的参数，打印一样的表格形状。
+    </p>
+    <pre class="shell"><code>sumimi browsers  --db ./sumimi.duckdb 3f2a...
+sumimi os       --db ./sumimi.duckdb 3f2a...
+sumimi devices  --db ./sumimi.duckdb 3f2a...
+sumimi regions --db ./sumimi.duckdb 3f2a...</code></pre>
+
+    <h3><code>events</code></h3>
+    <p>
+      自定义事件，按名字分组计数 —— 跟 <code>/stats/events</code> 接口返回的分解一样。
+    </p>
+    <pre class="shell"><code>sumimi events --db ./sumimi.duckdb 3f2a...</code></pre>
+    <pre class="shell"><code>NAME                  VALUE
+--------------------  -----
+newsletter_subscribe  34
+signup                23
+download              8</code></pre>
+    <p>
+      要看单条事件记录 —— 连同它们的属性 —— 用 API 的
+      <code>/api/websites/:id/events</code> 接口，它返回原始日志而不是分解。
+    </p>
+
+    <h3><code>sessions</code></h3>
+    <p>会话日志，最新的在最前面。</p>
+    <pre class="shell"><code>sumimi sessions --db ./sumimi.duckdb 3f2a... --limit 3</code></pre>
+
+    <h3><code>timeseries</code></h3>
+    <p>页面浏览随时间的变化，按窗口给按小时或按天。</p>
+    <pre class="shell"><code>sumimi timeseries --db ./sumimi.duckdb 3f2a... --from 30d</code></pre>
+    <pre class="shell"><code>DATE                  VIEWS
+--------------------  -----
+2026-10-25T00:00:00Z    31
+2026-10-26T00:00:00Z    68
+2026-10-27T00:00:00Z   102</code></pre>
+
+    <h3><code>export</code></h3>
+    <p>把一个站的数据导出成 JSON 或 CSV。</p>
+    <pre class="shell"><code>sumimi export --db ./sumimi.duckdb 3f2a... pages --format csv > traffic.csv
+sumimi export --db ./sumimi.duckdb 3f2a... summary --format json > traffic.json</code></pre>
+    <p>
+      报表名跟在站点 id 后面，指明要导出什么：<code>summary</code>、
+      <code>pages</code>、<code>referrers</code>、<code>browsers</code>、<code>events</code>、
+      <code>sessions</code> 或 <code>timeseries</code>。格式是
+      <code>json</code>（默认）或 <code>csv</code>。
+    </p>
+    <p>
+      导出很大的窗口时，把输出写进文件而不是打在终端上；表格形状是给人读的，导出格式是给别的
+      程序吃的。
+    </p>
+    <div class="callout warn">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        事件属性是你的事
+      </p>
+      <p>
+        自定义事件的属性是自由格式的数据，是你埋点的时候给的。CLI 会原样打印它们，导出也会把它们
+        写进文件。如果里面有个人数据，那就是你数据库里的个人数据 —— 看看
+        <a href="../privacy/">隐私那页</a>。
+      </p>
+    </div>
+
+    <h3><code>seed</code></h3>
+    <p>
+      给数据库灌一批<strong>合成的</strong>演示流量，这样你不用把真站指过去也能看看面板 ——
+      或者看看它的演示。数据全是编出来的：编的域名、编的访客、编的流量形状。
+    </p>
+    <pre class="shell"><code>sumimi seed --db ./sumimi.duckdb --days 30 --visitors 140 \
+  --website "Example Blog" --domain example.com</code></pre>
+    <pre class="shell"><code>seeded 3992 sessions and 724 events
+website: e00f7a9b-ab5c-46ac-8293-f28541b85172
+start the server and open the dashboard to see it</code></pre>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>参数</th><th>默认</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>--db &lt;path&gt;</code></td><td><code>./sumimi.duckdb</code></td><td>要写进去的数据库文件。不存在就建一个。</td></tr>
+          <tr><td><code>--days &lt;n&gt;</code></td><td><code>30</code></td><td>生成多少天的历史。</td></tr>
+          <tr><td><code>--visitors &lt;n&gt;</code></td><td><code>120</code></td><td>大概每天多少访客。</td></tr>
+          <tr><td><code>--website &lt;name&gt;</code></td><td><code>Example Blog</code></td><td>要灌数据的那个站的名字。没有就建一个。</td></tr>
+          <tr><td><code>--domain &lt;domain&gt;</code></td><td><code>example.com</code></td><td>被灌数据的那个站的域名。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      生成出来的流量不是均匀的噪声：页面、referrer、地区和浏览器都按加权分布走，
+      有些访客同一天里会回来看几次，周末比工作日低，中间还记下了一些自定义事件。
+    </p>
+    <div class="callout warn">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        先把服务器停掉
+      </p>
+      <p>
+        <code>seed</code> 是直接往数据库文件里写的，而 DuckDB 一个文件只允许一个写者。
+        灌数据之前先把服务器停掉，灌完再起来。
+      </p>
+    </div>
+
+    <h3><code>geoip download</code></h3>
+    <p>
+      下载<strong>地理位置数据库</strong>，这样服务器才能算出访客在哪儿：地区、一级行政区、城市和坐标。
+    </p>
+    <pre class="shell"><code>sumimi geoip download</code></pre>
+    <pre class="shell"><code>[sumimi] downloading https://download.db-ip.com/free/dbip-city-lite-2026-11.mmdb.gz
+[sumimi] wrote ./sumimi/geoip/DBIP-Lite.mmdb (121.0 MB)
+[sumimi] the download was 57.3 MB
+[sumimi] the server holds the file in memory: about 121.0 MB
+[sumimi] the geolocation is ready — restart the server to use it
+[sumimi] Geolocation data by DB-IP (https://db-ip.com), under the Creative Commons BY 4.0 licence.</code></pre>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>参数</th><th>默认</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>--region</code></td><td>off</td><td>小的那个数据库：只有地区。体积是十分之一，小机器能整个放进内存里。</td></tr>
+          <tr><td><code>--dir &lt;path&gt;</code></td><td><code>./sumimi</code></td><td>实例目录。数据库落在 <code>&lt;path&gt;/geoip/</code>。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      这个数据库是 <strong>DB-IP Lite</strong>，<strong>mmdb 格式</strong> ——
+      跟 MaxMind 用的是同一个格式。它不随 Sumimi 一起发：它有几十兆，而且每个月都会过时，
+      所以下载这件事是站主自己的活儿。
+    </p>
+    <p>
+      服务器启动的时候从实例目录里读它。<strong>没有它，什么都查不到</strong> ——
+      地区就还是从边缘请求头（<code>CF-IPCountry</code> 之类）里来，跟以前一样。下载完重启服务器。
+    </p>
+    <div class="callout">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v4h1"/></svg>
+        署名不是可选项
+      </p>
+      <p>
+        DB-IP Lite 走的是 Creative Commons BY 4.0 授权：可以免费用，前提是署上 DB-IP。
+        命令会把这行署名打出来；你在哪儿展示报表，就把它留在哪儿。
+      </p>
+    </div>
+
+    <h3><code>prune</code></h3>
+    <p>
+      执行保留窗口：删掉比配置的天数更老的会话和事件。<code>0</code> 天就是全都留着，什么都不删。
+    </p>
+    <pre class="shell"><code><span class="cmt"># 本地文件 —— 只有这条命令会以读写方式打开它</span>
+sumimi prune --db /var/lib/sumimi/sumimi.duckdb 3f2a...</code></pre>
+    <p>
+      这个命令只能本地跑：服务器还没有裁剪接口，所以 <code>prune</code>
+      只能作用于数据库文件，别处不行。把服务停掉，裁完文件，再把服务起回来 ——
+      永远不要让 CLI 去动一个服务器正打开着的数据库文件。
+    </p>
+
+    <h3><code>erase</code></h3>
+    <p>
+      删掉一个站点和它全部的数据。这就是那个「被遗忘权」按钮：
+      <code>erase</code> 会把站点、它的会话和它的事件一起删掉。
+    </p>
+    <pre class="shell"><code>sumimi erase --db /var/lib/sumimi/sumimi.duckdb 3f2a...</code></pre>
+    <p>
+      除非给了 <code>--yes</code>，否则它会问一次确认。跟 <code>prune</code> 一样，
+      这个只能本地跑。服务器开着的时候要删一个站点，就去调
+      <code>DELETE /api/websites/:id</code>。
+    </p>
+
+    <h3><code>channels</code>、<code>subdivisions</code>、<code>cities</code>、<code>hosts</code>、<code>tags</code></h3>
+    <p>
+      其余的分解：流量渠道（direct、Search、Social、email、paidAds、referral、affiliate、sms、llm、Shopping、Video）、
+      访客的一级行政区和城市、站点的主机名，还有自定义事件的标签。它们的参数跟别的报表一样。
+    </p>
+    <pre class="shell"><code>sumimi channels --db ./sumimi.duckdb 3f2a...
+sumimi subdivisions  --db ./sumimi.duckdb 3f2a...
+sumimi cities   --db ./sumimi.duckdb 3f2a...
+sumimi hosts    --db ./sumimi.duckdb 3f2a...
+sumimi tags     --db ./sumimi.duckdb 3f2a...</code></pre>
+    <p>
+      <code>sumimi query-parameters</code> 给出被访问页面的查询参数，按名字和按取值统计。
+    </p>
+    <pre class="shell"><code>sumimi query-parameters --db ./sumimi.duckdb 3f2a...</code></pre>
+
+    <h3><code>uptime</code></h3>
+    <p>
+      查一个站是不是活着。站没应答的时候，还会去问两个参照物 ——
+      <code>bing.com</code> 和 <code>8.8.8.8:53</code> —— 这样
+      「站挂了」和「这台机器没网」就不会搞混。
+    </p>
+    <pre class="shell"><code><span class="cmt"># 它活着吗？</span>
+sumimi uptime https://example.com
+
+<span class="cmt"># 多盯着一个站的几个接口</span>
+sumimi uptime --website 3f2a... --add https://example.com/health
+sumimi uptime --website 3f2a... --list
+sumimi uptime --website 3f2a... --remove https://example.com/health
+
+<span class="cmt"># 现在就把一个站的所有接口都查一遍</span>
+sumimi uptime --website 3f2a... --check-all</code></pre>
+    <p>
+      检查结果记在实例存储里（用了 <code>--url</code> 就发给 API）。
+      一次失败的检查会说明是不是网络的问题。
+    </p>
+
+    <h3><code>service</code></h3>
+    <p>
+      把服务器当服务跑 —— <strong>不用 systemd，不用 root，不用 init 脚本</strong>。
+      服务器跑在一个监管进程下面：一个由它负责、它挂了就把它重启的第二个进程。
+      所有东西都在实例目录里面，所以这个服务是以安装它的那个用户的身份跑的。
+    </p>
+    <pre class="shell"><code><span class="cmt"># 启动，带一个域名：证书就是为它签的</span>
+sumimi service start --dir ~/sumimi \
+  --domain stats.example.com --email you@example.com
+
+<span class="cmt"># 它现在在干什么？</span>
+sumimi service status --dir ~/sumimi
+
+<span class="cmt"># 停掉 —— 写缓冲会落盘，实例存储会做检查点</span>
+sumimi service stop --dir ~/sumimi
+
+<span class="cmt"># 停掉再起来，参数不变</span>
+sumimi service restart --dir ~/sumimi</code></pre>
+    <p>
+      <code>start</code> 的那些参数就是服务器自己的：<code>--domain</code>、
+      <code>--email</code>、<code>--port</code>、<code>--host</code> 和
+      <code>--ssl-port</code>，加上全局的 <code>--dir</code>、<code>--db</code> 和
+      <code>--backend</code>。服务器的输出写进
+      <code>&lt;dir&gt;/service/log</code>。
+    </p>
+    <pre class="shell"><code>$ sumimi service status --dir ~/sumimi
+state:     running
+pid:       41553 (supervisor)
+server:    41572
+uptime:    3602s
+restarts:  0
+port:      3000
+domain:    https://stats.example.com/
+instance:  /home/you/sumimi
+log:       /home/you/sumimi/service/log</code></pre>
+    <p>
+      要是服务器老是挂，监管进程会在 <code>restarts</code> 里说出来，连着五次失败之后就放弃，
+      而不是一直去重启一个已经坏掉的东西。整套部署在
+      <a href="../self-host/">自托管指南</a>里。
+    </p>
+
+    <h3><code>ping</code></h3>
+    <p>
+      问一个服务器要它的心跳。退出码就是答案：应答了是零，没应答是一。这是容器健康检查用的。
+    </p>
+    <pre class="shell"><code>$ sumimi ping --url http://127.0.0.1:3000
+http://127.0.0.1:3000 is up (version 0.4.1)</code></pre>
+
+    <h2>MCP 服务器</h2>
+    <p>
+      <code>sumimi mcp</code> 说的是
+      <a href="https://modelcontextprotocol.io">Model Context Protocol</a>：
+      JSON-RPC 2.0 跑在 stdio 上，就是 MCP 客户端期待的样子。它把分析能力做成
+      <strong>三个工具</strong> —— 要数字、要答案、还有记一个事件：
+    </p>
+    <table>
+      <thead>
+        <tr><th>工具</th><th>做什么</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>sumimi_report</code></td>
+          <td>跑一份报表 —— 汇总、最多的页面、流量来源、各个分解、会话、时间序列 ——
+            然后把数字以 JSON 给你。</td>
+        </tr>
+        <tr>
+          <td><code>sumimi_record</code></td>
+          <td>记一次页面浏览或者一个自定义事件，走的是采集器发数据的那个接口。</td>
+        </tr>
+        <tr>
+          <td><code>sumimi_ask</code></td>
+          <td>用大白话问一个问题，答案从数据库里算出来。</td>
+        </tr>
+      </tbody>
+    </table>
+    <pre class="shell"><code><span class="cmt"># 对着一个跑着的服务器</span>
+sumimi mcp --url http://127.0.0.1:3999 --token '...'
+
+<span class="cmt"># 对着一个本地数据库（服务器占用它时是只读的）</span>
+sumimi mcp --db ./sumimi/data.duckdb
+
+<span class="cmt"># 在客户端里注册它</span>
+claude mcp add sumimi -- sumimi mcp --url http://127.0.0.1:3999 --token '...'</code></pre>
+    <p>
+      <strong>没有写入类的工具</strong>：它不会建站点、不会改设置、不会裁数据、不会删任何东西。
+      这个服务器能看、能数、能记 —— 别的都不会。它返回的每个数字都来自面板跑的那些同一批报表，
+      所以 agent 和站主不可能看到不一样的数字。
+    </p>
+
+    <h2>JSON 输出</h2>
+    <p>
+      每个命令都收 <code>--json</code>，写脚本的时候要的就是它：
+    </p>
+    <pre class="shell"><code>sumimi pages --db ./sumimi.duckdb 3f2a... --json | jq '.[0].url'</code></pre>
+    <pre class="shell"><code>[
+  {
+    "name": "/posts/hello",
+    "url": "/posts/hello",
+    "value": 312
+  },
+  {
+    "name": "/posts/world",
+    "url": "/posts/world",
+    "value": 254
+  }
+]</code></pre>
+
+    <h2>凭据</h2>
+    <p>
+      HTTP 模式下，你给了 <code>--username</code> 和 <code>--password</code> 之后，
+      token 会缓存在 <code>~/.config/sumimi/credentials.json</code>，权限 <code>0600</code>，
+      之后的命令就不用再输一遍密码。传 <code>--token</code> 可以完全绕过这个缓存。
+    </p>
+    <pre class="shell"><code>sumimi summary --url http://127.0.0.1:3999 --username admin --password '...' 3f2a...
+sumimi summary --url http://127.0.0.1:3999 3f2a...   <span class="cmt"># 用的是缓存里的 token</span></code></pre>
+    <p>
+      <code>login</code> 子命令做的是同一件事，只是提前做：它拿凭据跟服务器对一遍，然后存起来。
+    </p>
+    <pre class="shell"><code>sumimi login http://127.0.0.1:3999 --username admin
+<span class="cmt"># 省略 --password 时会交互式地问密码</span>
+credentials saved to /home/you/.config/sumimi/credentials.json
+logged in to http://127.0.0.1:3999</code></pre>
+
+    <h2>安全规则</h2>
+    <ul>
+      <li>CLI 以<strong>只读</strong>方式打开本地数据库，<code>prune</code>、<code>erase</code>
+        和 <code>seed</code> 除外。</li>
+      <li>它绝不写服务器正打开着的数据库。</li>
+      <li>破坏性的操作作用在数据库文件上，所以要服务器先停下来。服务器开着的时候要删一个站点，
+        就用 API（<code>DELETE /api/websites/:id</code>），它跟别的东西一样受同一套授权管着。</li>
+      <li>输出会被截到 <code>--limit</code> 行（默认 50，上限 1000），
+        这样一条手滑的命令不会把你的终端刷爆。<code>export</code> 不管 <code>--limit</code>，
+        它最多要 10000 行。</li>
+    </ul>
+
+    <h2>例子</h2>
+    <h3>昨天访问最多的页面</h3>
+    <pre class="shell"><code>sumimi pages --db ./sumimi.duckdb 3f2a... --from 2026-01-14 --to 2026-01-15</code></pre>
+
+    <h3>导出一份周报 CSV</h3>
+    <pre class="shell"><code>sumimi export --db ./sumimi.duckdb 3f2a... pages --format csv --from 30d > last-30-days.csv</code></pre>
+
+    <h3>数每天的独立访客</h3>
+    <pre class="shell"><code>sumimi timeseries --db ./sumimi.duckdb 3f2a... --from 7d --json | jq 'map(.value)'</code></pre>
+
+    <h3>盘一盘一个跑着的服务器</h3>
+    <pre class="shell"><code>sumimi websites --url http://127.0.0.1:3999 --username admin --password '...'
+sumimi summary --url http://127.0.0.1:3999 --username admin --password '...' 3f2a... --from 30d</code></pre>
+
+    <h3>一个可以看看的演示数据库</h3>
+    <pre class="shell"><code><span class="cmt"># 写数据库的时候服务器必须停着</span>
+sumimi seed --db ./demo.duckdb --days 30
+sumimi serve --db ./demo.duckdb --port 3000</code></pre>
+
+    <p class="footnote">
+      <code>sumimi</code> 命令行是原创作品，跟 Sumimi 其余部分一起以 Apache-2.0 授权发布。
+      所有授权都记在 <code>assets/CREDITS.md</code> 里。
+    </p>
+    </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

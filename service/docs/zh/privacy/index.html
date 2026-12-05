@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隐私与数据保护 —— Sumimi 网站分析</title>
+<meta name="description" content="Sumimi 到底采了什么、拒绝了什么、访客标识怎么算出来的，以及怎么把它抹掉：这一页的每一条都是我们自己设计里的验收标准。">
+<link rel="canonical" href="https://sumimi.dev/zh/privacy/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="隐私与数据保护 —— Sumimi 网站分析">
+<meta property="og:description" content="Sumimi 到底采了什么、拒绝了什么、访客标识怎么算出来的，以及怎么把它抹掉：这一页的每一条都是我们自己设计里的验收标准。">
+<meta property="og:url" content="https://sumimi.dev/zh/privacy/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="隐私与数据保护 —— Sumimi 网站分析">
+<meta name="twitter:description" content="Sumimi 到底采了什么、拒绝了什么、访客标识怎么算出来的，以及怎么把它抹掉：这一页的每一条都是我们自己设计里的验收标准。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "隐私与数据保护 —— Sumimi 网站分析", "description": "Sumimi 到底采了什么、拒绝了什么、访客标识怎么算出来的，以及怎么把它抹掉：这一页的每一条都是我们自己设计里的验收标准。", "url": "https://sumimi.dev/zh/privacy/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "隐私与数据保护 —— Sumimi 网站分析", "item": "https://sumimi.dev/zh/privacy/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/privacy/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/privacy/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/privacy/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/" aria-current="page">文档</a></li>
+        <li><a href="../blog/">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../privacy/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+      <aside class="docs-rail">
+        <p class="rail-title">文档</p>
+        <nav class="rail-nav" aria-label="文档">
+          <p class="rail-group">概览</p>
+          <a href="../docs/">概览</a>
+          <p class="rail-group">上手</p>
+          <a href="../install/">安装</a>
+          <a href="../self-host/">自托管</a>
+          <p class="rail-group">使用</p>
+          <a href="../tracker/">采集器</a>
+          <a href="../api/">HTTP API</a>
+          <a href="../cli/">命令行</a>
+          <p class="rail-group">参考</p>
+          <a href="../memory/">内存与容量</a>
+          <a href="../privacy/" aria-current="page">隐私</a>
+          <a href="../faq/">常见问题</a>
+        </nav>
+      </aside>
+      <article class="docs-body">
+    <h1 class="page-title">隐私与数据保护</h1>
+    <p class="page-lede">
+      分析软件处理的是能认出人的数据。这一页上的规矩不是文风偏好 —— 它们是 Sumimi 自己设计里的验收标准，
+      违反它们的功能不在范围内。部署之前读一遍，加自定义事件之前再读一遍。
+    </p>
+
+    <div class="callout">
+      <p class="callout-title">
+        <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+        简短版
+      </p>
+      <p>
+        没有 Cookie。没有 <code>localStorage</code>。没有指纹。访客的 IP 地址和 user agent
+        <strong>不</strong>存 —— 留下来的是这两者的单向哈希，而那个哈希<em>就是</em>访客的标识；另外留下的就是
+        那些读数（地区、城市、浏览器、系统、设备）。设成 <code>SUMIMI_STORE_RAW=1</code> 可以把原始地址和
+        原始 user agent 也留着。查询串默认留着，因为营销参数就在里面 —— 设成 <code>SUMIMI_KEEP_QUERY=0</code>
+        就可以丢掉。Do Not Track 和 Global Privacy Control 默认都尊重；给脚本加上
+        <code>data-do-not-track="true"</code> 就会尊重它们。地理信息只有在你配了边缘请求头或者下载了地理定位
+        数据库时才会记。这个服务不做任何把你的数据带出去的对外调用 —— 只有你要求的可用性检查，以及你开了
+        <code>--ssl</code> 时的证书。保留期是一个由你控制的设置。
+      </p>
+    </div>
+
+    <h2>采了什么</h2>
+    <p>
+      Sumimi 记下的每一样东西都在下面这张表上。不在这张表上的，一样都不记。而且全都是可选的，也全都是粗粒度的。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>数据</th><th>来源</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>页面 URL</td>
+            <td>采集器</td>
+            <td>路径。查询串会被解析 —— 营销参数就是从它里面出来的 —— 然后丢掉。<strong>不存。</strong></td>
+          </tr>
+          <tr>
+            <td>来源页</td>
+            <td>采集器</td>
+            <td>主机名和路径。查询串丢掉。<strong>不存：</strong>查询串。</td>
+          </tr>
+          <tr>
+            <td>页面标题</td>
+            <td>采集器</td>
+            <td>页面的 <code>&lt;title&gt;</code>。它是站点自己的内容，所以留着；设成
+              <code>SUMIMI_STORE_TITLES=0</code> 就不留。</td>
+          </tr>
+          <tr>
+            <td>主机名</td>
+            <td>采集器</td>
+            <td>访客那边的主机名，比如 <code>blog.example.com</code>。</td>
+          </tr>
+          <tr>
+            <td>浏览器系列与版本</td>
+            <td><code>User-Agent</code> 请求头</td>
+            <td>在<strong>服务端</strong>解析。浏览器端不做特性探测。</td>
+          </tr>
+          <tr>
+            <td>操作系统系列与版本</td>
+            <td><code>User-Agent</code> 请求头</td>
+            <td>服务端解析。</td>
+          </tr>
+          <tr>
+            <td>设备类别</td>
+            <td><code>User-Agent</code> 请求头</td>
+            <td>桌面、移动还是平板 —— 一个粗类别，不是型号清单。</td>
+          </tr>
+          <tr>
+            <td>屏幕尺寸</td>
+            <td>采集器</td>
+            <td><code>screen.width</code> × <code>screen.height</code>。不是视口。</td>
+          </tr>
+          <tr>
+            <td>语言</td>
+            <td>采集器</td>
+            <td><code>navigator.language</code>，比如 <code>en-GB</code>。</td>
+          </tr>
+          <tr>
+            <td>IP 地址</td>
+            <td>请求</td>
+            <td>访客的地址，原样到达（来自你配的代理请求头，或者来自 socket）。<strong>不存。</strong>
+              留下来的是它的一个单向哈希 —— 跟 user agent 一起，那个哈希就是访客的标识 —— 再加上下面那些读数。</td>
+          </tr>
+          <tr>
+            <td>User agent</td>
+            <td><code>User-Agent</code> 请求头</td>
+            <td><strong>不存原串。</strong>留下来的是它的读数（浏览器系列与版本、系统、设备）和它在访客哈希里
+              的那一份。设成 <code>SUMIMI_STORE_RAW=1</code> 可以把原串也留着 —— 那里面也会带上我们还不认识的
+              版本和机器人。</td>
+          </tr>
+          <tr>
+            <td>地区、一级行政区、城市</td>
+            <td>边缘请求头，或者地理定位数据库</td>
+            <td>你配了请求头（比如 <code>CF-IPCountry</code>）就从那里来，你下载了数据库（用
+              <code>sumimi geoip download</code>）就从那里来。<strong>两样都没有，就什么都不查。</strong></td>
+          </tr>
+          <tr>
+            <td>访客 id</td>
+            <td>服务端生成</td>
+            <td>十六字节 —— 地址、user agent 和站点三者的一个单向哈希。不可逆，从不轮换。</td>
+          </tr>
+          <tr>
+            <td>会话 id</td>
+            <td>服务端生成</td>
+            <td>十六字节 —— 访客和会话开始那一秒的一个哈希。不可逆。</td>
+          </tr>
+          <tr>
+            <td>爬虫</td>
+            <td><code>User-Agent</code> 请求头</td>
+            <td>爬虫是<strong>留着并标记</strong>的（<code>bot-ai-…</code>、<code>bot-se-…</code>、
+              <code>bot-social-…</code>、<code>bot-other-unknown</code>）⇒ ⇒ 标记出来的流量不进那些数字，
+              除非面板特意要它。设成 <code>SUMIMI_STORE_BOTS=0</code>，爬虫就<strong>完全不留</strong> ——
+              那些行根本不存在。</td>
+          </tr>
+          <tr>
+            <td>自定义事件属性</td>
+            <td>你</td>
+            <td>自由格式，原样存。<strong>这是你的责任</strong> —— 看下面的警告。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>从不采什么</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>从不存，从不记</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>任何种类的 Cookie</td></tr>
+          <tr><td><code>localStorage</code> 或 <code>sessionStorage</code> 里的标识</td></tr>
+          <tr><td>指纹：canvas、音频、字体、插件、硬件</td></tr>
+          <tr><td>精确地理定位</td></tr>
+          <tr><td>访客地址出现在任何日志里 —— 没有逐请求的日志，管理员日志也不记地址</td></tr>
+          <tr><td>精确的视口尺寸</td></tr>
+          <tr><td>已安装的字体或插件清单</td></tr>
+          <tr><td>账号凭据、表单内容、按键、页面文本</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      如果哪个功能非要存这张表里的东西，那个功能就出范围了。它不会被悄悄地实现出来。
+    </p>
+
+    <h2 id="visitor-identifier">访客标识</h2>
+    <p>
+      分析总得有办法说「这跟昨天是同一个人」。Sumimi 用<strong>一个单向哈希</strong>做到这件事，
+      并且 —— 默认情况下 —— 还配一把<strong>密钥</strong>：
+    </p>
+    <pre class="shell"><code>session_id = HMAC-SHA256(key, scope ‖ address ‖ user_agent)</code></pre>
+    <p>
+      那个摘要的前十六字节就是访客的标识。它写进每一行，访客数就是这个窗口里不同标识的个数。
+    </p>
+    <ul>
+      <li>
+        <strong>它是单向的，而密钥不公开。</strong> 这个哈希没法反推回地址或者 user agent。<em>公式</em>写在这一页上 ——
+        那不是秘密，藏起来对谁都没好处 —— 但<em>密钥</em>是秘密：它首次运行时生成，权限 <code>0600</code> 放在
+        实例旁边的文件里，而且从不写进数据库，所以它不会跟着你的数据备份一起走。只有数据的人，算不出哪个访客
+        对应哪个。
+      </li>
+      <li>
+        <strong>原始流量你自己看得见</strong> —— 它本来就到你的服务器上。密钥不是把流量对你藏起来；它是让存下来的
+        数据不至于被别人还原成人。
+      </li>
+      <li>
+        <strong>它跨天留存</strong>，这就是「独立访客」的意思：同一个人，昨天和今天看到，是一位访客。默认密钥从不
+        更换。设成 <code>SUMIMI_SESSION_ROTATION=day</code>（或者 <code>7d</code>、<code>30d</code>）让它按周期
+        更换：这样不同时期的标识之间就不能关联，访客数也变成每个周期算一位访客。
+      </li>
+      <li>
+        <strong>它的作用域是一个网站</strong>：站点自己的 id 是输入的一部分，所以同一个人在你的两个站点上有两个标识，
+        这两个不能关联。站点也可以选别的作用域 —— <code>instance</code>，把一个实例的站点合并起来；或者你自己
+        给的一个词，把一组站点合并起来，不管它们跑在哪儿。
+      </li>
+      <li>
+        <strong>进去的地址是整个 IPv4 地址，或者是 IPv6 地址的 /64。</strong> IPv6 浏览器会轮换地址剩下的部分，
+        但保留它的 /64，所以 /64 才是标识这条连接的那一段。IPv4 没有这种轮换，所以用整个地址 —— 用 /24 的话，
+        同一个网络后面的所有人会被并成一位访客。
+      </li>
+    </ul>
+    <p>
+      如果你更想要没有密钥的推导 —— 同一个人在每台服务器上是同一个标识，离线导入也能自己算出来 —— 设成
+      <code>SUMIMI_SESSION_KEY=none</code>。那样公式就是全部的故事，任何知道某位访客地址和 user agent 的人
+      都能算出他的标识。
+    </p>
+    <p>
+      地区、一级行政区和城市是在地址被哈希之前算出来的，留下来的是那些读数。设成 <code>SUMIMI_STORE_RAW=1</code>，
+      原始地址和原始 user agent 也会留着 —— 这是站主的选择，也是把它们拿回来的唯一办法。没有任何日志行会记下地址。
+    </p>
+
+    <h2>你给访客的身份</h2>
+    <p>
+      站主可以告诉服务器某位访客是谁 —— 他自己的用户 id、租户 id、设备 id。我们管它叫
+      <code>distinct_id</code>（这是 Umami 的叫法，而在线路上也接受 Umami 的这个名字）。
+    </p>
+    <ul>
+      <li>
+        <strong>它按发来的样子存。</strong> 它是服务器被<em>给</em>的唯一一个身份，而且归你给：访客那一侧是
+        被哈希的（见<a href="#visitor-identifier">访客标识</a>）。Sumimi 从不把它发到任何地方，它也不参与任何
+        访客计数。
+      </li>
+      <li>
+        <strong>你不发就什么都没有。</strong> 从不发它的站点就没有它 —— 那一列每一行都是空的。
+      </li>
+    </ul>
+
+    <h2>Cookie、存储与指纹</h2>
+    <ul>
+      <li>
+        <strong>没有 Cookie。</strong> 采集器从不碰 <code>document.cookie</code>，采集请求是用
+        <code>credentials: 'omit'</code> 发的，所以也不会有 Cookie 挂在上面。
+      </li>
+      <li>
+        <strong>没有持久化存储。</strong> 不往 <code>localStorage</code>、<code>sessionStorage</code>、
+        IndexedDB 或 cache API 里写任何东西，所以同一个浏览器上两次访问之间什么都不留存。
+      </li>
+      <li>
+        <strong>没有指纹。</strong> 采集器不碰 canvas、音频 API、字体清单、插件清单，也不碰任何硬件 API。浏览器和
+        操作系统是从服务端的 <code>User-Agent</code> 请求头分类出来的。
+      </li>
+      <li>
+        <strong>没有会话回放。</strong> 没有 DOM 抓取，没有输入录制，也没有任何形式的截图机制。
+      </li>
+    </ul>
+
+    <h2>Do Not Track 与 Global Privacy Control</h2>
+    <p>
+      采集器在做任何别的事情之前，先检查 <code>navigator.doNotTrack</code> 和
+      <code>navigator.globalPrivacyControl</code>。如果 DNT 是 <code>"1"</code> 或 <code>"yes"</code>，
+      或者 GPC 是 <code>true</code>，采集器立刻返回：不发请求，不组装载荷，这次访问的任何东西都不离开浏览器。
+    </p>
+    <p>
+      注意保护的方向：是访客选择退出，而默认就是尊重这个选择。服务端没有任何办法推翻它。
+    </p>
+
+    <h2>URL 与查询串</h2>
+    <p>
+      采集器把页面 URL 和来源页完整地发过来，服务器把它们拆开：它留路径，以及从查询串里拆出来的营销参数。
+      查询串本身 —— 以及来源页的查询串 —— <strong>不存</strong>。个人数据就在那儿（会话令牌、邮箱地址、搜索词），
+      而营销参数不需要它们。
+    </p>
+    <pre class="shell"><code><span class="cmt"># what the visitor visits</span>
+https://blog.example.com/posts/hello?utm_source=newsletter&amp;email=ada@example.com
+
+<span class="cmt"># what is stored</span>
+url_path = /posts/hello
+utm_source = newsletter</code></pre>
+    <p>
+      服务器把营销参数（<code>utm_source</code>、<code>utm_medium</code>、<code>utm_campaign</code>、
+      <code>utm_content</code>、<code>utm_term</code>）从查询串里解析出来，存成各自的列。广告点击 id
+      （<code>gclid</code>、<code>fbclid</code>、<code>msclkid</code>、<code>ttclid</code>、
+      <code>li_fat_id</code> —— <code>lifatid</code> 也接受 —— <code>twclid</code>）也从里面解析出来，
+      但<strong>它们的值不存</strong>：对它们唯一的用处，是在采集的那一刻分辨付费搜索和自然搜索
+      （一个 <code>Google</code> 访问带着 <code>gclid</code> 就是付费的）。设成
+      <code>SUMIMI_STORE_CLICK_IDS=1</code> 可以把这些值本身也留着。
+    </p>
+    <p>
+      来源页按同样的方式处理：留主机名和路径，丢掉查询串。
+    </p>
+    <p>
+      如果你要查询串本身 —— Umami 留着它，而且它正是一个活动自己的参数最终落地的唯一地方 —— 设成
+      <code>SUMIMI_KEEP_QUERY=1</code>。
+    </p>
+
+    <h2>地理信息</h2>
+    <p>
+      除非你给它一个可查的东西，否则 Sumimi <strong>什么都</strong>不查。有两条路，两条都由你选：
+    </p>
+    <ol>
+      <li>
+        <strong>一个边缘请求头。</strong> Sumimi 前面的反向代理设一个包含地区代码的请求头 —— 通常是 CDN 的
+        <code>CF-IPCountry</code>，或者你自己的 —— 然后你把那个请求头名写在
+        <code>SUMIMI_REGION_HEADER</code> 里，或者按网站写在 <code>regionHeader</code> 里。这是最准的答案，
+        而且不花钱。
+      </li>
+      <li>
+        <strong>一个地理定位数据库。</strong> 你自己用 <code>sumimi geoip download</code> 下载一个，启动时从
+        实例目录里读它。之后那次查询就给出访客地址的地区、一级行政区、城市和坐标。
+      </li>
+    </ol>
+    <p>
+      两样都没有，就一点地理信息都不记 —— 没有地区，没有一级行政区，没有城市。没有哪条兜底路径会去定位一个地址，
+      服务器也从不自己去下载数据库。
+    </p>
+    <p>
+      两样都在的时候请求头赢：代理确切地知道地区，因为连接是它终结的。
+    </p>
+    <p>
+      这个数据库不随 Sumimi 一起发 —— 它有几十兆，而且每个月都在过期，所以下载它是站主的活儿。那条命令会打印
+      要致谢谁，因为许可证要求这么做。
+    </p>
+
+    <h2>服务器自己的行为</h2>
+    <ul>
+      <li>
+        <strong>没有把你的数据带出去的调用。</strong> 没有遥测，没有崩溃上报，没有更新检查，没有使用情况上报，
+        没有第三方脚本。这个服务<strong>唯一</strong>发出去的对外请求，就是你要求的那些：可用性检查发给你列出的
+        那些网站，另外 —— 如果你开了 <code>--ssl</code> —— 证书会跟 ACME 服务商之间签发和续期。别的东西都留在这台
+        机器上。地理定位数据库是你自己用 <code>sumimi geoip download</code> 下载的，不是这个服务下的。
+      </li>
+      <li>
+        <strong>采集器永远由你自己的服务器提供。</strong> 你放在自己网站上的那个脚本（<code>sumimi.js</code>）
+        被编译进了服务器二进制，从你自己的主机提供，所以访客的浏览器永远不必跟第三方说话才能报一次浏览。
+        <em>面板</em>前端是另一回事：它由你自己的管理员的浏览器加载，默认来自 CDN。设成
+        <code>SUMIMI_APP_URL=/app</code> 就改为由你自己的服务器提供。
+      </li>
+      <li>
+        <strong>根本没有逐请求日志。</strong> 一次浏览的任何东西都不会被写进日志行 —— 没有地址，没有路径，没有
+        查询串，没有 user agent。唯一的日志是管理员日志：谁做了什么、什么时候（登录、网站变更、导入）。它也不记地址。
+      </li>
+      <li>
+        <strong>日志里没有请求体。</strong> 载荷会被校验然后丢掉，绝不原样记下来。
+      </li>
+      <li>
+        <strong>访问默认拒绝。</strong> 统计和网站管理都要有效的令牌。只有 <code>/api/send</code>、
+        <code>/api/collect</code>、<code>/api/heartbeat</code> 和 <code>/sumimi.js</code> 是公开的。
+      </li>
+      <li>
+        <strong>只用合成的例子。</strong> Sumimi 文档、测试和截图里的每一样东西用的都是编出来的域名和编出来的数据。
+        真实流量从来不会被贴进这个项目里。
+      </li>
+    </ul>
+
+    <h2>自定义事件属性是你的责任</h2>
+    <div class="callout warn">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        这一条读两遍
+      </p>
+      <p>
+        自定义事件属性是<strong>你</strong>给的自由格式数据，会按发来的样子原样存。采集器自己绝不会挂上任何敏感
+        东西，但它也拦不住你自己挂上敏感的东西。
+      </p>
+    </div>
+    <pre class="shell"><code><span class="cmt"># fine — a coarse, non-identifying value</span>
+sumimi.track('signup', { plan: 'free', source: 'pricing' });
+
+<span class="cmt"># NOT fine — this creates personal data in your database</span>
+sumimi.track('signup', { email: 'ada@example.com', user_id: 'u-10423' });</code></pre>
+    <p>
+      你一旦把邮箱地址、电话号码、姓名或者稳定的用户 id 放进事件属性，你的 Sumimi 部署就成了一个处理个人数据的
+      系统 —— 这一页上的每一条保证对它都不再适用。那你就需要自己的法律依据、自己的保留策略，以及自己处理那批数据的
+      访问与删除请求的办法。
+    </p>
+    <p>
+      如果你要数的是跟一个人有关的东西，数他属于哪个<em>类别</em>，而不是数这个人。「企业版套餐」是一个统计数字；
+      「ada@example.com 在企业版套餐上」是一条记录。
+    </p>
+
+    <h2>保留与删除</h2>
+    <p>
+      保留是一个设置，不是一个事后补丁。每个网站有自己的 <code>retentionDays</code> 值，<code>0</code> 的意思是
+      「永远留着」。
+    </p>
+    <ul>
+      <li>用 <code>SUMIMI_RETENTION_DAYS</code> 给新网站设默认值。</li>
+      <li>用 <code>PUT /api/websites/:id</code> 或者面板里等价的 <code>PUT</code> 改某一个网站的。</li>
+      <li>用 <code>GET /api/websites/:id</code> 读回来。</li>
+      <li>用 <code>sumimi prune</code> 强制执行，配 cron 排程。</li>
+    </ul>
+    <p>
+      要删掉一个网站和它的一切：
+    </p>
+    <pre class="shell"><code>sumimi erase --db /var/lib/sumimi/sumimi.duckdb 3f2a...
+
+<span class="cmt"># or through the API</span>
+curl -X DELETE https://analytics.example.com/api/websites/3f2a... \
+  -H "authorization: Bearer $TOKEN"</code></pre>
+    <p>
+      擦掉一个网站会连它的会话和事件一起删掉，网站记录本身也删。
+    </p>
+
+    <h2>谁能看这些数据</h2>
+    <p>
+      只有你。数据住在你部署它的那台机器上的 DuckDB 文件里 —— 一个装着站点的主文件，外加每个站点一个装它事件的
+      文件。没有 Sumimi 项目的账号，没有托管的面板，没有中心数据库，也没有第三方处理方。能读你的分析数据的人，就是
+      能读那些文件的人 —— 也就是说，实例目录的权限就是全部的访问控制。
+    </p>
+    <p>
+      两个实际后果：
+    </p>
+    <ul>
+      <li>数据库文件、JWT 密钥和会话密钥的权限应该是 <code>0600</code>，归服务用户所有。
+        <a href="../self-host/">自托管指南</a>里配好了这一步。</li>
+      <li>会话密钥要<strong>单独</strong>备份，跟数据分开，或者把 <code>SUMIMI_SESSION_KEY_FILE</code> 指向别处
+        存的一份。只恢复数据而不恢复密钥，那么恢复之前写的标识就再也对不上恢复之后写的了 —— 访客数从那一刻起就断了，
+        而浏览数和其他一切都照旧。</li>
+      <li>如果你的站点前面挂了 CDN，那不管 Sumimi 做什么，CDN 都看得到访客地址。这不在 Sumimi 的控制范围内，
+        而你衡量自己跑分析带来的隐私好处时，这一点值得记着。</li>
+    </ul>
+
+    <h2>法律说明</h2>
+    <p>
+      Sumimi 是 Apache-2.0 授权的软件。授权覆盖的是软件，不是你用它采集的数据；它也没有就你可以从访客那里采集
+      数据的法律依据说什么。那取决于你和你的访客分别在哪里。在很多司法辖区里，少量匿名、粗粒度的流量统计跟个人数据
+      的待遇是不一样的，但这条线会动，而用这里描述的默认值能让你待在那条线的舒服一侧。需要具体建议的话，找你所在
+      司法辖区的律师聊。
+    </p>
+    <p>
+      如果你在欧洲经济区或英国，这里的默认值是为了支撑「处理是匿名的、因而在 GDPR 适用范围之外」这个立场 ——
+      但在自己的语境里，你仍然要为这个结论负责，也要为你给访客的隐私声明负责。
+    </p>
+
+    <h2>报告问题</h2>
+    <p>
+      如果你在这份软件里发现了破坏本页某个承诺的地方，请报告。安全和隐私问题应当私下发给维护者，而不是开成公开
+      issue —— 一个带可用漏洞或真实泄露值的公开 issue 对谁都没好处。
+      <a href="https://github.com/sumimi-dev/sumimi/issues">issue 追踪器</a>用来处理其他所有事情。
+    </p>
+
+    <h2>小结</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>行为</th><th>Sumimi</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Cookie</td><td><span class="pill no">从不设置</span></td></tr>
+          <tr><td><code>localStorage</code> 里的标识</td><td><span class="pill no">从不使用</span></td></tr>
+          <tr><td>指纹</td><td><span class="pill no">从不尝试</span></td></tr>
+          <tr><td>IP 地址</td><td><span class="pill no">不存</span> —— 只留它的哈希和它的读数；<code>SUMIMI_STORE_RAW=1</code> 可以留着；<strong>从不写进日志行</strong></td></tr>
+          <tr><td>User agent</td><td><span class="pill no">不存原串</span> —— 只留它的读数；<code>SUMIMI_STORE_RAW=1</code> 可以留着</td></tr>
+          <tr><td>访客标识</td><td>地址、user agent 和站点三者的一个单向哈希 —— 十六字节，从不轮换</td></tr>
+          <tr><td>会话标识</td><td>十六字节 —— 访客和会话开始那一秒的一个哈希</td></tr>
+          <tr><td>URL 查询串</td><td>默认留着；<code>SUMIMI_KEEP_QUERY=0</code> 丢掉它们</td></tr>
+          <tr><td>Do Not Track</td><td>默认尊重；<code>data-do-not-track="true"</code> 生效</td></tr>
+          <tr><td>Global Privacy Control</td><td>默认尊重；<code>data-do-not-track="true"</code> 生效</td></tr>
+          <tr><td>地理信息</td><td>只来自配好的边缘请求头或你下载的数据库，否则什么都没有</td></tr>
+          <tr><td>把你的数据带出去的对外调用</td><td><span class="pill no">没有</span> —— 只有你要求的可用性检查，以及你用 <code>--ssl</code> 时的证书</td></tr>
+          <tr><td>日志里的请求体</td><td><span class="pill no">从不</span></td></tr>
+          <tr><td>保留期</td><td>按网站可配，由 <code>sumimi prune</code> 强制执行</td></tr>
+          <tr><td>擦除</td><td><span class="pill yes"><code>sumimi erase</code> 和 <code>DELETE /api/websites/:id</code></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="footnote">
+      Sumimi 是一个独立开源项目，是 Umami 的一个开源替代品，实现了 Umami v2 的 HTTP API。以 Apache-2.0 授权。
+    </p>
+    </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

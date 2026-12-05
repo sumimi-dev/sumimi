@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一台 1 vCPU 的机器能吃下多少流量？</title>
+<meta name="description" content="68 MB 加上每秒 1 000 个请求 7.8 MB —— 然后七处修复把这条曲线压平了，限制从内存换成了 CPU。四个实测数字：内存、分配器、网络、闸门。">
+<link rel="canonical" href="https://sumimi.dev/zh/blog/how-much-traffic/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="一台 1 vCPU 的机器能吃下多少流量？">
+<meta property="og:description" content="68 MB 加上每秒 1 000 个请求 7.8 MB —— 然后七处修复把这条曲线压平了，限制从内存换成了 CPU。四个实测数字：内存、分配器、网络、闸门。">
+<meta property="og:url" content="https://sumimi.dev/zh/blog/how-much-traffic/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="article:published_time" content="2026-11-07">
+<meta property="article:author" content="Sumimi 数咪咪">
+<meta property="article:publisher" content="Sumimi 数咪咪">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="一台 1 vCPU 的机器能吃下多少流量？">
+<meta name="twitter:description" content="68 MB 加上每秒 1 000 个请求 7.8 MB —— 然后七处修复把这条曲线压平了，限制从内存换成了 CPU。四个实测数字：内存、分配器、网络、闸门。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一台 1 vCPU 的机器能吃下多少流量？", "description": "68 MB 加上每秒 1 000 个请求 7.8 MB —— 然后七处修复把这条曲线压平了，限制从内存换成了 CPU。四个实测数字：内存、分配器、网络、闸门。", "url": "https://sumimi.dev/zh/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一台 1 vCPU 的机器能吃下多少流量？", "item": "https://sumimi.dev/zh/blog/how-much-traffic/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/how-much-traffic/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/how-much-traffic/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/how-much-traffic/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../../">首页</a></li>
+        <li><a href="../../docs/">文档</a></li>
+        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../../blog/how-much-traffic/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+
+    <div class="post-head">
+      <p class="post-meta"><time datetime="2026-11-09">2026年11月9日</time><span>约 9 分钟</span></p>
+      <h1 class="page-title">一台 1 vCPU 的机器能吃下多少流量？</h1>
+      <p class="page-lede">
+        很长时间里，答案是一条含两个数的规则：68 MB，加上每秒 1 000 个请求 7.8 MB。后来七处修复
+        把这条曲线压平了，答案也换了形状 —— 内存不再是限制，CPU 接了班。
+      </p>
+    </div>
+
+    <article class="post-body">
+      <h2>问题</h2>
+      <p>
+        Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，
+        <strong>在 1 GB 的机器上待在 512 MB 以内</strong>。这种承诺只有能换算成访客数才有用。
+        所以：一台单核 VPS 每秒能接多少个请求，承诺才会破？
+      </p>
+      <p>
+        答案只能来自实测，因为一个请求花多少内存并不是请求本身的属性。它是折腾的属性 ——
+        分配器被要内存的频率有多高，以及它要来的内存留下了多少。
+      </p>
+
+      <h2>量具</h2>
+      <p>
+        压测工具和探针放在一个单独的仓库里：<a href="https://github.com/sumimi-dev/sumimi-gotest">sumimi-gotest</a>，
+        用 Go 写的，只用标准库，这样它能跑在一台除了服务器什么都没装的机器上。它是<strong>刻意
+        写的第二份 API 实现</strong>：一个跟服务器共用代码的探针没法跟服务器不一致，而一个没法
+        不一致的探针什么也发现不了。
+      </p>
+      <p>
+        三条规矩让这些数可以互相比：
+      </p>
+      <ul>
+        <li>
+          <strong>服务器自己报自己的峰值。</strong> 确切的最高水位线来自
+          <code>/proc/self/status</code>（<code>VmHWM</code>）—— 进程自己的数，不是父进程对它的
+          猜测。报告里会写明是在哪台机器上量的，所以脱离机器的数不算数。
+        </li>
+        <li>
+          <strong>每一行都用一台新服务器。</strong> 承诺说的是峰值，所以每个点都是<em>那个</em>
+          点自己的峰值。
+        </li>
+        <li>
+          <strong>每个点跑两遍。</strong> 这个数不是一遍走运的结果。
+        </li>
+      </ul>
+
+      <h2>先是那条规则，然后是那条曲线</h2>
+      <p>
+        第一台机器给出的是一条干净的直线：<strong>峰值 ≈ 68 MB + 每秒 1 000 个请求 7.8 MB</strong>。
+        引擎只占其中 2–12 MB。剩下的是采集路径和分配器。
+      </p>
+      <p>
+        一台机器是一个观察，不是一条规律 —— 两个点证明不了一条规则，那两点也可能是巧合。所以我们
+        在三台 CPU 不同的机器上量了，这条规则在三台上都成立。同样的速率下，它们占一样的内存。
+        CPU 更强不等于内存更少；它意味着<strong>同样的内存能顶更高的速率</strong>。
+      </p>
+      <p>
+        然后我们开始找内存到底去哪了，找到了七处。最大的一处不在任何人会猜的地方：
+      </p>
+      <ul>
+        <li>
+          <strong>队列每次都要搬动里面所有的行。</strong> 往一个 <code>VecDeque</code> 里追加会
+          把整个队列复制一遍，所以队列越长，每个请求分配的就越多 —— 而队列长度恰恰是流量速率
+          决定的。往一个 1 000 行的队列里 push 一条要 <strong>10 331 字节</strong>；往新的那个里
+          只要 <strong>1 054</strong>。
+        </li>
+        <li>
+          <strong>没有批量。</strong> 写入方只在队列空的时候才等，所以通常一个请求就是一个
+          DuckDB 事务。现在它等攒满一批：<strong>1 000 个请求是 3 个事务，不是 1 000 个</strong> ——
+          多出来的那 17% 吞吐就是这么来的，因为天花板一直就是 CPU。
+        </li>
+        <li>
+          <strong>请求体是一棵树。</strong> body 先被解析成一棵 <code>serde_json::Value</code> 树，
+          再拷进一个 map，然后每个字段又从里面拷出来一次：每个请求 <strong>697 字节</strong>的树，
+          现在是 <strong>49</strong>。
+        </li>
+        <li>
+          <strong>查渠道的那一步，每个域名都要把 referrer 转一次小写</strong> —— 同一个字符串被转了
+          一百多次。每个请求 <strong>1 731 字节</strong>，现在是零。
+        </li>
+        <li>
+          <strong>分配器把拿到的页留下了</strong>，没还给系统。
+        </li>
+      </ul>
+      <p>
+        结果就是部署时照着估的那张表 —— 在一台 2 vCPU 的 Linux 机器上量的，确切的最高水位线，
+        每一行一台新服务器：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>给进去的速率</th><th>峰值 RSS</th><th>引擎占着</th><th>装得下什么</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>最小档，还剩 146 MB</td></tr>
+            <tr><td><strong>10 000 /s</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>最小档，还剩 141 MB</td></tr>
+            <tr><td><strong>20 000 /s</strong>（这一档的默认值）</td><td><strong>182 MB</strong></td><td>3 MB</td><td>最小档，还剩 <strong>74 MB</strong></td></tr>
+            <tr><td>40 000 /s</td><td>182 MB</td><td>3 MB</td><td>最小档 —— 而这台机器已经到顶了</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip">
+        <p class="callout-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+          曲线是平的
+        </p>
+        <p>
+          每秒 5 000 时 110 MB，每秒 10 000 时 115 MB，而<strong>不管你给 20 000 还是 40 000，都是
+          182 MB</strong>。这一段上每涨 1 000 请求每秒只涨一兆字节 —— 比它取代的那条规则
+          <strong>平了七倍</strong>，而且到顶就停。
+        </p>
+        <p>
+          所以那条老规则不是一条变得更准的规律。<strong>它是一个 bug 的描述</strong>：峰值随着流量
+          涨，是因为分配器把每个请求的页都留着，也是因为队列每次一涨就整个搬一遍。把这两处修掉，
+          增长就没有了。
+        </p>
+      </div>
+
+      <h2>环境文件里的一行</h2>
+      <p>
+        glibc 会把释放掉的<em>大块</em>内存的页留着，而不是还给操作系统：它以为一会儿还会被要一个
+        同样大小的块，这通常是真的，在这里不是。所以峰值是一个<strong>再也降不下来</strong>的最高
+        水位线，哪怕造成它的那次突增早就过去了。
+      </p>
+      <p>
+        <code>MALLOC_MMAP_THRESHOLD_=65536</code> 告诉 glibc，把超过 64 KB 的东西都映射出去，
+        不要从堆里拿，这样块一释放页就还给操作系统了。在同一台服务器、同样速率、其它什么都不改
+        的条件下量的：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>分配器</th><th>峰值</th><th>变化</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>默认</td><td>274 MB</td><td>—</td></tr>
+            <tr><td><code>MALLOC_MMAP_THRESHOLD_=65536</code></td><td><strong>210 MB</strong></td><td><strong>−23%</strong></td></tr>
+            <tr><td><code>MALLOC_TRIM_THRESHOLD_=65536</code></td><td>222 MB</td><td>−19%</td></tr>
+            <tr><td><code>MALLOC_ARENA_MAX=2</code></td><td>227 MB</td><td>−17%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        代价是每个大块一次系统调用：页还回来了，但 CPU 得为此付钱。在那台 2 vCPU 的机器上量的，
+        那是<strong>大约 5% 的吞吐</strong> —— 19 724 → 18 665 请求每秒。它是个旋钮，不是白捡的
+        便宜。Docker 镜像里已经设上了；裸机部署应该在环境文件里设。
+      </p>
+      <p>
+        在 macOS 上它一点用都没有 —— 那是 Apple 的分配器，不是 glibc 的 —— 而服务器在那边跑得好好的，
+        只是不需要这个帮手。这也是为什么<strong>那张表只信 Linux</strong>：macOS 上的峰值是内核的
+        <code>ru_maxrss</code>，它把共享页也算进去，同一个二进制在每秒 5 000 请求下，这一轮量到
+        104 MB，下一轮量到 133 MB。Linux 上的重复测量误差在 ±2 MB。
+      </p>
+
+      <h2>跟机器有关吗</h2>
+      <p>
+        同一轮扫描，同一个版本，同一个工具，连着跑 —— 在一台 2 vCPU 的 AMD EPYC 上和一台 10 核
+        Apple M5 上。两边都没有分配器那一行，所以两者是同一个变体，可以互相比：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>给进去的速率</th><th>2 vCPU EPYC</th><th>10 核 M5</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>5 000 /s</td><td>138 MB</td><td>139 MB</td></tr>
+            <tr><td>10 000 /s</td><td>145 MB</td><td>147 MB</td></tr>
+            <tr><td>20 000 /s</td><td>208 MB（这台机器实际跑了 19 656/s）</td><td>246 MB</td></tr>
+            <tr><td>40 000 /s</td><td>210 MB（跑了 19 281/s）</td><td>270 MB</td></tr>
+            <tr><td><strong>这台机器能跑多少</strong></td><td>大约 19 700 /s</td><td>多于 40 000 /s</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>一个请求花多少内存，两边是一样的</strong> —— 每秒 5 000 请求时 138 MB 对 139 MB，
+        每秒 10 000 时 145 对 147。不同的是这台机器能吃下多少流量。所以给一台机器定规格是两个问题：
+        你的流量有多大，这台机器扛不扛得住？
+      </p>
+      <p>
+        超过小机器的天花板之后，两列就没法比了：它从来没跑到过每秒 20 000 请求，所以干的活更少，
+        峰值更低是因为它做得更少 —— 不是因为它更省。
+      </p>
+
+      <h2>网络不是免费的</h2>
+      <p>
+        上面每个数都是回环（loopback）流量。受控的实测 —— 同一个容器、同一个服务器、同一个速率，
+        每次都重启服务器，压测工具先在容器里，再挪到笔记本上走公网（往返 39 ms）：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>流量</th><th>三次峰值</th><th>最差</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>回环（工具在容器里）</td><td>215 / 207 / 206 MB</td><td><strong>215 MB</strong></td></tr>
+            <tr><td>公网（工具在外面）</td><td>261 / 251 / 244 MB</td><td><strong>261 MB</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>网络大概要吃掉 20% 的内存。</strong> 请求是一批一批到的 —— 它们在链路上互相等着 ——
+        所以服务器一次解析一批，峰值就更高。尾巴也跟着来：通过公网、每秒 5 000 时，
+        <strong>0.7% 的请求超时</strong>（75 000 个里的 529 个），走回环则是零。
+      </p>
+      <p>
+        这就是为什么真正该跑的数是<strong>最小档 15 000/s、推荐档 30 000/s</strong>：内存那些数是
+        走回环量的，一点余量都没有，而网络要吃掉其中大约五分之一。
+      </p>
+
+      <h2>那道闸门：拒绝是一种功能</h2>
+      <p>
+        服务器只接一个固定速率，其余的用一个 <code>503</code> 加一个 <code>Retry-After</code> 打
+        回去。在容器里量的，用的是发布出来的二进制和最小档那 128 MB 的引擎 —— 这一组来自
+        <strong>v0.4.0</strong>，在七处修复之前，所以它的峰值是老的那批；这张表要看的是拒绝：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>给进去的速率</th><th>峰值</th><th>被拒</th><th>队列</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>5 000 /s</td><td>117 MB</td><td>0</td><td>0</td></tr>
+            <tr><td>10 000 /s</td><td>157 MB</td><td>0</td><td>0</td></tr>
+            <tr><td>15 000 /s</td><td>163 MB</td><td>0</td><td>0</td></tr>
+            <tr><td><strong>20 000 /s</strong>（这一档的默认值）</td><td><strong>208 MB</strong></td><td>0</td><td>0</td></tr>
+            <tr><td>30 000 /s</td><td>220 MB</td><td><strong>180 313</strong></td><td>0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        给一台限死在每秒 20 000 请求的服务器灌进去每秒 30 000，会得到 180 313 次拒绝 —— 而内存一点不涨。
+        机器被护住了。越过一台机器的天花板也是一样：EPYC 跑到 19 700/s 就把其余的拒了，内存不涨
+        了，而不是继续往上爬。
+      </p>
+
+      <h2>两个坑</h2>
+      <p>
+        下面两处都产出了错的数，两个都得先找到，那条规则才敢信。
+      </p>
+      <h3>那个以为自己有 7.7 GB 的容器</h3>
+      <p>
+        服务器按自己看得见的内存来给自己定规格。在容器里它读的是 <code>/proc/meminfo</code> ——
+        那是<strong>宿主机</strong>的内存，不是容器的。一个限死 512 MB 的容器以为自己有 7.7 GB，
+        于是把引擎定在 256 MB，把闸门设到 40 000/s，然后被 OOM killer 干掉了。v0.4.1 修了：cgroup
+        的限制也一起读，取两者里小的那个。
+      </p>
+      <h3>那个不是服务器的峰值</h3>
+      <p>
+        Linux 上的 <code>ru_maxrss</code> <strong>不是</strong>子进程的峰值：Linux 在
+        <code>exec</code> 时不会把它清零，所以子进程的最高水位线里还带着 fork 那一刻父进程的常驻集。
+        第三次实测时压测工具已经是个大进程了，于是它的内存被报成了服务器的。同一个速率量到
+        <strong>418 MB，接着 831 MB</strong> —— 而服务器自己的 <code>VmHWM</code> 全程停在
+        130–140 MB。
+      </p>
+      <p>
+        于是定下的规矩是：<strong>服务器自己报自己的峰值</strong>，报在
+        <code>/api/heartbeat</code> 里，那个数才是该信的。
+      </p>
+
+      <h2>那么：多少流量？</h2>
+      <p>
+        完整答案，连着所有的注意事项：
+      </p>
+      <ul>
+        <li>
+          <strong>一台 512 MB / 1 vCPU 的机器</strong>光靠内存就能扛每秒 20 000 个请求 ——
+          实测占掉 182 MB —— 承诺给它的 256 MB 里还剩 74 MB。走真实网络的话，跑
+          <strong>15 000/s</strong>。
+        </li>
+        <li>
+          <strong>一台 1 GB / 1 vCPU 的机器</strong>预算翻倍，所以天花板也翻倍到 40 000/s，
+          走真实网络的安全值是 <strong>30 000/s</strong>。
+        </li>
+        <li>
+          <strong>限制是 CPU，不是内存。</strong> 一台 2 vCPU 的 EPYC 大约跑到 19 700 请求每秒
+          就把上面的都拒了；10 核的 M5 跑过了 40 000。单核落在中间 —— 而闸门必须设在这台机器天花板
+          <em>下面</em>，不是上面。
+        </li>
+        <li>
+          <strong>先满的是盘。</strong> 每秒 15 000 次浏览是一天 1 300 000 次，也就是一年大约 50 GB 的行。
+          想留的历史留着，剩下的交给保留窗口和 <code>sumimi prune</code>，另外记得做备份。
+        </li>
+      </ul>
+      <p>
+        完整方法、四个限制和那些表在<a href="../../memory/">内存与容量</a>那一份参考里；背后的设计
+        在仓库里的 <code>MEMORY.md</code>，报告本身公开发在
+        <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a>
+        —— 包括那些结果没如我们意料的那些。
+      </p>
+
+      <p class="post-foot">
+        这是三篇里的第三篇。第一篇是<a href="../leaving-umami/">这东西为什么存在</a>；第二篇是
+        <a href="../why-duckdb/">为什么是 DuckDB</a>。
+      </p>
+    </article>
+
+    <p class="footnote">
+      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+    </p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3 .3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../../">首页</a></li>
+      <li><a href="../../docs/">文档</a></li>
+      <li><a href="../../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

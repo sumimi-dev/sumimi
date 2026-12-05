@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安装</title>
+<meta name="description" content="一条命令用 Docker 装上 Sumimi，或者直接下载单个自包含的可执行文件。它会自己向 Let&#x27;s Encrypt 申请证书，挂了以后自己把自己拉起来。">
+<link rel="canonical" href="https://sumimi.dev/zh/install/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="安装">
+<meta property="og:description" content="一条命令用 Docker 装上 Sumimi，或者直接下载单个自包含的可执行文件。它会自己向 Let&#x27;s Encrypt 申请证书，挂了以后自己把自己拉起来。">
+<meta property="og:url" content="https://sumimi.dev/zh/install/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="安装">
+<meta name="twitter:description" content="一条命令用 Docker 装上 Sumimi，或者直接下载单个自包含的可执行文件。它会自己向 Let&#x27;s Encrypt 申请证书，挂了以后自己把自己拉起来。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "安装", "description": "一条命令用 Docker 装上 Sumimi，或者直接下载单个自包含的可执行文件。它会自己向 Let's Encrypt 申请证书，挂了以后自己把自己拉起来。", "url": "https://sumimi.dev/zh/install/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "安装", "item": "https://sumimi.dev/zh/install/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/install/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/install/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/install/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/" aria-current="page">文档</a></li>
+        <li><a href="../blog/">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../install/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+      <aside class="docs-rail">
+        <p class="rail-title">文档</p>
+        <nav class="rail-nav" aria-label="文档">
+          <p class="rail-group">概览</p>
+          <a href="../docs/">概览</a>
+          <p class="rail-group">上手</p>
+          <a href="../install/" aria-current="page">安装</a>
+          <a href="../self-host/">自托管</a>
+          <p class="rail-group">使用</p>
+          <a href="../tracker/">采集器</a>
+          <a href="../api/">HTTP API</a>
+          <a href="../cli/">命令行</a>
+          <p class="rail-group">参考</p>
+          <a href="../memory/">内存与容量</a>
+          <a href="../privacy/">隐私</a>
+          <a href="../faq/">常见问题</a>
+        </nav>
+      </aside>
+      <article class="docs-body">
+    <h1 class="page-title">安装</h1>
+    <p class="page-lede">
+      两种跑法：一个容器，或者一个文件。两种拿到的都是同一个服务器 —— 而且两种都会
+      自己去向 Let's Encrypt 要一张证书，所以在第一次页面浏览之前，你不用装 certbot、
+      不用配续期定时任务、也不用架反向代理。
+    </p>
+
+    <h2>1. Docker —— 默认的玩法</h2>
+    <p>
+      一条命令，一个卷，一个容器。镜像里带着可执行文件、仪表盘前端和这份文档 ——
+      跟发行包里发的是同一份东西。
+    </p>
+    <pre class="shell"><code>docker run -d --name sumimi \
+  --restart unless-stopped \
+  -p 3000:3000 -p 443:443 \
+  -v sumimi-data:/data \
+  -e SUMIMI_SSL_DOMAIN=stats.example.com \
+  -e SUMIMI_SSL_EMAIL=you@example.com \
+  ghcr.io/sumimi-dev/sumimi:latest</code></pre>
+    <p>每一段是干什么用的：</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>这一段</th><th>它做什么</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>--restart unless-stopped</code></td>
+            <td>容器死了 Docker 会把它拉回来。这跟 Docker 之外那个监管进程（supervisor）干的是同一件事 —— 服务器会被重启，而不是烂在那儿。</td>
+          </tr>
+          <tr>
+            <td><code>-v sumimi-data:/data</code></td>
+            <td>实例目录：事件、账号、证书都在里面。这是唯一需要备份的东西，也是搬服务器时唯一要带走的东西。</td>
+          </tr>
+          <tr>
+            <td><code>-p 3000:3000</code></td>
+            <td>仪表盘和 API。想让公网上只开 443 端口，就在它前面放一个反向代理。</td>
+          </tr>
+          <tr>
+            <td><code>-p 443:443</code></td>
+            <td>证书要用：Let's Encrypt 的 TLS-ALPN-01 验证得能连到这个进程。只有当你在别的地方终止 TLS 时，才可以省掉它。</td>
+          </tr>
+          <tr>
+            <td><code>SUMIMI_SSL_DOMAIN</code></td>
+            <td>证书签发给哪个域名。它必须指向这台主机。不设的话服务器就走明文 HTTP。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      也可以用 compose，那不过是把同样的东西写进一个文件：
+    </p>
+    <pre class="shell"><code>docker compose up -d</code></pre>
+    <p>
+      容器以非特权用户（uid 10001）运行，读的是<strong>它自己</strong>的内存上限，
+      不是宿主机那个 —— 所以限定在 512&nbsp;MB 的容器就按 512&nbsp;MB 来算自己的用量。
+      仪表盘前端由容器自己提供（<code>SUMIMI_APP_URL=/app</code>），所以整套东西一个
+      外发请求都不需要。内存分配器也调好了（<code>MALLOC_MMAP_THRESHOLD_=65536</code>），
+      这一项值<strong>峰值的 12% 到 21%</strong> —— 比这份文件里任何别的设置都值钱。
+    </p>
+    <div class="callout tip">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+        镜像还没发布
+      </p>
+      <p>
+        发布它的工作流在仓库里（<code>.github/workflows/publish-container.yml</code>），
+        每个发行 tag 都会跑一遍。第一个 tag 走完之前，你先自己构建 —— 第一次要花点
+        时间，因为 DuckDB 是从源码编的：
+      </p>
+      <pre class="shell"><code>docker build -t sumimi:local .
+docker run -d --name sumimi -p 3000:3000 -v sumimi-data:/data sumimi:local</code></pre>
+    </div>
+
+    <h2>2. 二进制 —— 不需要容器运行时</h2>
+    <p>
+      不想跑容器的话，整个产品就是一个可执行文件。DuckDB 是<strong>静态</strong>
+      链进去的：引擎编进了二进制里，所以没有 <code>libduckdb.so</code> 要发，
+      不用设 <code>LD_LIBRARY_PATH</code>，也不用配加载器。
+    </p>
+
+    <h3>取发行包</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>文件</th><th>它是什么</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>sumimi</code></td><td>那一个可执行文件：分析服务器（采集 API、统计 API、认证、仪表盘外壳和采集器）加上分析命令行。一个自包含的可执行文件 —— DuckDB 编译在里面。<code>sumimi serve …</code> 起服务器，其余子命令都是分析器。</td></tr>
+          <tr><td><code>sumimi-server</code><br><code>sumimi-client</code></td><td>指向 <code>sumimi</code> 的符号链接，给喜欢写明确名字的人用。程序靠被调用的名字决定自己的模式，所以 <code>sumimi-server serve</code> 和 <code>sumimi-client summary</code> 都能跑。没有别的东西要下载。</td></tr>
+          <tr><td><code>js/</code></td><td>仪表盘前端文件（<code>sumimi-app.js</code>、<code>sumimi.css</code>）和一份采集器副本。前端默认走 CDN，你设了 <code>SUMIMI_APP_URL=/app</code> 就从这里出；采集器本身编进了服务器二进制，永远由后端提供。</td></tr>
+          <tr><td><code>docs/</code></td><td>这份文档站，由服务器在 <code>/docs</code> 上提供。</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Linux（x86-64）</h3>
+    <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.xz | tar xJ
+ls -l</code></pre>
+    <p>你现在应该能看到 <code>sumimi</code>、<code>sumimi-server</code> 和 <code>sumimi-client</code> 两个符号链接、<code>js/</code> 和 <code>docs/</code>。</p>
+
+    <h3>macOS（Apple silicon）</h3>
+    <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-macos-arm64.tar.xz | tar xJ</code></pre>
+    <p>
+      目录结构一样，规矩也一样：可执行文件在 macOS 上同样是自包含的，所以没什么要
+      拷到旁边的。
+    </p>
+
+    <h3>Windows</h3>
+    <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-windows-amd64.zip -o sumimi.zip
+Expand-Archive sumimi.zip</code></pre>
+
+    <h3>从源码编译</h3>
+    <p>
+      你要是想自己编 —— 比如对上某种不常见的架构 —— 就需要一套 Rust 工具链。第一次
+      构建会把 DuckDB 从源码编一遍，要花点时间；之后就好了。
+    </p>
+    <pre class="shell"><code>git clone https://github.com/sumimi-dev/sumimi.git
+cd sumimi
+cargo build --release
+<span class="cmt"># the executable lands in target/release/sumimi</span></code></pre>
+
+    <h3>装上可执行文件</h3>
+    <pre class="shell"><code><span class="cmt"># the one executable: the server and the analysis CLI</span>
+sudo install -m 0755 sumimi /usr/local/bin/
+
+<span class="cmt"># optional: the explicit-name symlinks, if you prefer them</span>
+sudo ln -sf /usr/local/bin/sumimi /usr/local/bin/sumimi-server
+sudo ln -sf /usr/local/bin/sumimi /usr/local/bin/sumimi-client
+
+<span class="cmt"># optional: the js/ and docs/ directories, for the dashboard frontend</span>
+<span class="cmt"># served by the backend itself and for the docs site at /docs</span>
+sudo install -d -m 0755 /opt/sumimi
+sudo cp -r js docs /opt/sumimi/</code></pre>
+    <p>
+      <code>js/</code> 和 <code>docs/</code> 这两个目录是可选的。只有当你要让后端自己
+      提供仪表盘前端时才需要 <code>js/</code>（<code>SUMIMI_APP_URL=/app</code>）；
+      默认它走 CDN。<code>docs/</code> 就是这份文档站，在 <code>/docs</code> 上。
+      <code>/sumimi.js</code> 上的采集器编进了服务器二进制，所以两种情况下都有。
+    </p>
+    <div class="callout tip">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.5A7 7 0 0 0 12 2z"/></svg>
+        想要个更小的二进制？
+      </p>
+      <p>
+        有一个可选的动态链接版本：<code>make build-small</code> 会链上预编译好的
+        DuckDB 库而不是把它编进去，可执行文件会明显小一圈 —— 代价是得多带一个文件。
+        这种情况下 <code>libduckdb.so</code>（macOS 上是 <code>libduckdb.dylib</code>）
+        得放在二进制旁边，还得告诉加载器去哪儿找它。默认发行版是静态的，所以只有你
+        从源码构建时才用得上这个。
+      </p>
+    </div>
+
+    <h2>3. 跑起来 —— 当服务，不用 root</h2>
+    <p>
+      <code>sumimi service start</code> 让服务器跑在一个<strong>监管进程</strong>
+      （supervisor）下面：另一个进程，盯着服务器，死了就把它拉回来。之所以是两个
+      进程，是因为被内核杀掉的进程 —— OOM killer、段错误 —— 自己没法重启，而这件事
+      承诺的重点就是：流量尖峰别把整台机器带下去。
+    </p>
+    <p>
+      这东西不用装。没有 systemd unit，没有 init 脚本，不要 root：监管进程就是同一个
+      可执行文件，在自己的进程组里起来，它管的东西全都住在实例目录里 —— 所以它跑在
+      装它的那个用户名下。
+    </p>
+    <pre class="shell"><code><span class="cmt"># start it, with a domain: the certificate is issued for it</span>
+sumimi service start --dir ~/sumimi \
+  --domain stats.example.com --email you@example.com
+
+<span class="cmt"># what is it doing?</span>
+sumimi service status --dir ~/sumimi
+
+<span class="cmt"># stop it</span>
+sumimi service stop --dir ~/sumimi</code></pre>
+    <p>
+      这四条命令就是全部的接口：
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>命令</th><th>它做什么</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>sumimi service start</code></td><td>起监管进程，监管进程再起服务器。已经起过就不肯再起一次。</td></tr>
+          <tr><td><code>sumimi service status</code></td><td>在不在跑、跑了多久、重启过几次、日志在哪儿。</td></tr>
+          <tr><td><code>sumimi service stop</code></td><td>让服务器优雅关闭 —— 写入器落盘，实例存储做 checkpoint —— 然后等它退完。</td></tr>
+          <tr><td><code>sumimi service restart</code></td><td>停掉再起，参数不变。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>实例目录里放的是数据和状态：</p>
+    <pre class="shell"><code>~/sumimi/
+├── data.duckdb          the sites and the bookkeeping
+├── data.sites/          the events — one file per site
+│   └── s_&lt;site&gt;.duckdb
+├── instance.sqlite      the accounts, the log, the imports, the cache
+├── acme/                the TLS certificate cache
+├── jwt-secret           the signing secret
+└── service/
+    ├── status.json       the state of the service, rewritten every heartbeat
+    ├── log               the server's output
+    └── stop              the stop request</code></pre>
+    <p>
+      服务器的输出进 <code>service/log</code>，所以 <code>tail -f</code> 一下就是日志。
+      如果服务器一直死，监管进程会在状态里说出来（<code>restarts</code>），连着失败
+      五次就放弃，而不是把一个坏掉的东西永远重启下去。
+    </p>
+    <div class="callout">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+        更喜欢 systemd，或者想让服务器待在前台？
+      </p>
+      <p>
+        两个都行。<code>sumimi serve --dir ~/sumimi --domain stats.example.com</code>
+        让服务器跑在前台；<a href="../self-host/">自托管指南</a>里给了一份 systemd
+        unit，给那些想让系统来管服务器的人。
+      </p>
+    </div>
+
+    <h2>4. 证书</h2>
+    <p>
+      在便宜的 VPS 上，通常最耗时间的就是这一步，所以 Sumimi 自己干了。有了域名，
+      服务器通过 ACME 向 <strong>Let's Encrypt</strong> 要证书，在后台续期 —— 没有
+      certbot，没有续期定时任务，没有 <code>acme.sh</code>，也没有一个只管 TLS 的
+      反向代理。
+    </p>
+    <pre class="shell"><code><span class="cmt"># in the foreground</span>
+sumimi serve --dir ~/sumimi --ssl stats.example.com --ssl-email you@example.com
+
+<span class="cmt"># or as a service</span>
+sumimi service start --dir ~/sumimi \
+  --domain stats.example.com --email you@example.com</code></pre>
+    <p>
+      有两件事得成立：域名得指向这台主机，443 端口得能连到 Sumimi 进程 —— 验证方式
+      是 TLS-ALPN-01，所以握手本身得能到。如果前面有一个终止 TLS 的反向代理，就用
+      代理自带的 ACME 支持；<a href="../self-host/#option-b-a-reverse-proxy-in-front">自托管
+      指南</a>里两种都写了。
+    </p>
+    <p>
+      证书缓存住在实例目录里的 <code>acme/</code> —— 跟别的文件一起备份，否则服务器
+      就得重新去要一张。
+    </p>
+
+    <h2>5. 建管理员账号</h2>
+    <p>
+      服务器只有一个用户：管理员。第一次跑之前先建好，这样密码是你自己定的。
+    </p>
+    <pre class="shell"><code>sumimi admin --dir ~/sumimi \
+  --username admin --password 'a-long-passphrase'</code></pre>
+    <p>
+      你要是省掉 <code>--password</code>，它会生成一个强密码，并且只打印
+      <strong>一次</strong>：
+    </p>
+    <pre class="shell"><code>$ sumimi admin --dir ~/sumimi --username admin
+admin user 'admin' ready
+password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
+(store it now — it is not shown again)</code></pre>
+    <div class="callout">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v.01M12 13.5c0-1.5 2-2 2-3.5a2 2 0 1 0-4 0"/></svg>
+        你要跳过这一步
+      </p>
+      <p>
+        空库上第一次 <code>serve</code> 照样会建管理员账号，用的是
+        <code>SUMIMI_ADMIN_USER</code>（默认 <code>admin</code>）和
+        <code>SUMIMI_ADMIN_PASSWORD</code>。密码没设的话，它会生成一个，并且往日志里
+        打印恰好一次。它从来不明文存下来。
+      </p>
+    </div>
+
+    <h2>6. 那些参数</h2>
+    <p>
+      你最常用到的参数：
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>参数</th><th>环境变量</th><th>默认值</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>--dir &lt;path&gt;</code></td><td><code>SUMIMI_DIR</code></td><td><code>sumimi</code></td><td>实例目录：事件、账号、日志、导入和缓存都在里面。</td></tr>
+          <tr><td><code>--db &lt;path&gt;</code></td><td><code>SUMIMI_DB</code></td><td><code>&lt;dir&gt;/data.duckdb</code></td><td>主数据文件的路径 —— 用它把事件放到比别的东西大得多的盘上。事件本身住在旁边的 <code>&lt;path&gt;.sites/</code> 里，每个站一个文件。</td></tr>
+          <tr><td><code>--backend &lt;name&gt;</code></td><td><code>SUMIMI_BACKEND</code></td><td><code>duckdb</code></td><td>数据引擎：<code>duckdb</code>（默认）、<code>sqlite</code>、<code>postgres</code> 或 <code>clickhouse</code>。四个存一样的表、回答一样的报表；DuckDB 更小，重聚合更快，也更吃内存（写入是峰值，长区间聚合会跟着区间一起长），SQLite 是个普通文件，很多读者可以同时打开，而且一直很小，PostgreSQL 是共享的那个（好几个实例往同一个库里写 —— 用 <code>SUMIMI_POSTGRES_URL</code> 指哪儿），ClickHouse 是给几千万行准备的（它读得最快，占地方最少，写得最慢）。</td></tr>
+          <tr><td><code>--host &lt;addr&gt;</code></td><td><code>SUMIMI_HOST</code></td><td><code>0.0.0.0</code></td><td>要绑定的地址。</td></tr>
+          <tr><td><code>--port &lt;port&gt;</code></td><td><code>SUMIMI_PORT</code></td><td><code>3000</code></td><td>要监听的端口。</td></tr>
+          <tr><td><code>--jwt-secret &lt;secret&gt;</code></td><td><code>SUMIMI_JWT_SECRET</code></td><td>generated</td><td>签 token 用的密钥。没设的话，第一次跑会随机生成一个，存进实例目录。</td></tr>
+          <tr><td><code>--retention-days &lt;n&gt;</code></td><td><code>SUMIMI_RETENTION_DAYS</code></td><td><code>0</code></td><td>默认保留天数。<code>0</code> 表示永远留着。</td></tr>
+          <tr><td><code>--region-header &lt;name&gt;</code></td><td><code>SUMIMI_REGION_HEADER</code></td><td>none</td><td>带地区代码的请求头，比如 <code>CF-IPCountry</code>。</td></tr>
+          <tr><td><code>--js-dir &lt;path&gt;</code></td><td><code>SUMIMI_JS_DIR</code></td><td><code>js</code></td><td>放仪表盘前端文件的目录。只有当 <code>SUMIMI_APP_URL=/app</code> 让后端自己提供前端时才用得上。</td></tr>
+          <tr><td><code>--docs-dir &lt;path&gt;</code></td><td><code>SUMIMI_DOCS_DIR</code></td><td><code>docs</code></td><td>放文档站的目录，它在 <code>/docs</code> 上提供。</td></tr>
+          <tr><td><code>--ssl &lt;domain&gt;</code></td><td><code>SUMIMI_SSL_DOMAIN</code></td><td>none</td><td>用 HTTPS，证书通过 ACME 自动获取和续期。<code>--ssl-domain</code> 是同一个意思的别名。</td></tr>
+          <tr><td><code>--ssl-email &lt;address&gt;</code></td><td><code>SUMIMI_SSL_EMAIL</code></td><td>none</td><td>登记在 ACME 服务商那边的联系邮箱。Let's Encrypt 会把到期通知发到那儿。</td></tr>
+          <tr><td><code>--ssl-cache-dir &lt;path&gt;</code></td><td><code>SUMIMI_SSL_CACHE_DIR</code></td><td><code>&lt;instance directory&gt;/acme</code></td><td>放 ACME 账号和证书的目录。记得备份。</td></tr>
+          <tr><td><code>--ssl-port &lt;port&gt;</code></td><td><code>SUMIMI_SSL_PORT</code></td><td><code>443</code></td><td>设了 <code>--ssl</code> 时 HTTPS 用的端口。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      还有几个设置没有对应的参数 —— 它们只能从环境里设，因为它们是站点的策略，
+      不是服务器的：
+    </p>
+    <ul>
+      <li><code>SUMIMI_STORE_RAW</code> —— 要不要存访客的<strong>原始地址和原始
+        user agent</strong>。默认<strong>关</strong>：留下来的是这两样的单向哈希
+        （访客标识）加上那些读数 —— 地区、一级行政区、城市、浏览器、系统、设备。
+        设成 <code>1</code> 就连原始地址和原始 user agent 一起留；那样的话访客标识
+        可以从这一行再算出来，这是站主自己做的隐私取舍。</li>
+      <li><code>SUMIMI_STORE_BOTS</code> —— 要不要存<strong>爬虫</strong>的访问。
+        默认<strong>开</strong>：爬虫会留下来，并且被<strong>标记</strong>
+        （<code>bot-ai-…</code>、<code>bot-se-…</code>、<code>bot-social-…</code>、
+        <code>bot-other-unknown</code>），除非仪表板点名要，被标记的流量不进那些数。
+        设成 <code>0</code>，爬虫就在门口被<strong>丢掉</strong>，跟 Umami 一样：
+        那些行压根不存在。这笔交易是：占的存储（爬虫的量能是人的一百倍）换「一共来了
+        多少 AI 爬虫」这个问题还能不能问 —— 丢了以后，过去那一段这个问题就没答案，
+        只有之后才有。</li>
+      <li><code>SUMIMI_KEEP_QUERY</code> —— 要不要存采集到的 URL 上的查询串。
+        默认<strong>关</strong> —— 营销参数（UTM）无论如何都会被解析出来，剩下的那
+        部分恰恰是 session token 之类个人数据爱待的地方。设成 <code>1</code> 就保留
+        原始查询串（Umami 保留它）。</li>
+      <li><code>SUMIMI_STORE_TITLES</code> —— 要不要存页面标题。默认<strong>开</strong>
+        —— 标题是站点自己的内容；设成 <code>0</code> 就不存（Plausible 压根不收
+        这个）。</li>
+      <li><code>SUMIMI_STORE_REFERRER_PATH</code> —— 要不要存来源站（referrer）的
+        路径（除了主机名）。默认<strong>开</strong>；设成 <code>0</code> 就只留主机名
+        —— 来源站分解本来也是按它分组的。</li>
+      <li><code>SUMIMI_STORE_REFERRER_QUERY</code> —— 要不要存来源站的查询串。
+        默认<strong>关</strong> —— 那是来源站里可能带着某个人的数据的那部分
+        （session token、搜索词），也是 Plausible 丢掉的。设成 <code>1</code> 就留。</li>
+      <li><code>SUMIMI_STORE_CLICK_IDS</code> —— 要不要存广告点击 id 的<em>值</em>
+        （<code>gclid</code> 之类）。默认<strong>关</strong>：这个值唯一的用处是在采集
+        那一刻分清付费搜索和自然搜索，之后它就是某个人的标识了。设成 <code>1</code>
+        就把值留下。</li>
+      <li><code>SUMIMI_STORE_COORDINATES</code> —— 要不要存这次访问的经纬度。
+        默认<strong>关</strong>；存的是地区、一级行政区和城市，报表也是按它们分组。</li>
+      <li><code>SUMIMI_STORE_WEB_VITALS</code> —— 要不要存 web vitals（LCP、INP、
+        CLS、FCP、TTFB）。默认<strong>开</strong> —— 它们是站点自己的性能；设成
+        <code>0</code> 就不存（Plausible 没这东西）。</li>
+      <li><code>SUMIMI_STORE_SESSION_START</code> —— 要不要在每一行上都存这次会话的
+        起点。默认<strong>开</strong>：访问时长就是从这儿开始算的。</li>
+      <li><code>SUMIMI_STORE_LANGUAGE</code> —— 要不要存访客的语言。默认<strong>开</strong>
+        （仪表盘拆流量时的一个维度）；Plausible 压根不存它。</li>
+      <li><code>SUMIMI_STORE_SCREEN</code> —— 要不要存屏幕分辨率（除了设备类别）。
+        默认<strong>开</strong>；Plausible 只存设备类别。</li>
+      <li><code>SUMIMI_SESSION_KEY</code> —— 访客 id 的密钥从哪来：<code>generated</code>
+        （默认 —— 实例第一次跑时自己造一个，存进实例旁边的 <code>session-key</code>）、
+        <code>custom</code>（你自己带一个：把 <code>SUMIMI_SESSION_KEY_FILE</code> 指向
+        它，或者设 <code>SUMIMI_SESSION_KEY_VALUE</code>），或者 <code>none</code>
+        （旧的那种无密钥推导 —— 每台服务器上同一个标识，而且任何知道访客地址和
+        user agent 的人都能算出来）。</li>
+      <li><code>SUMIMI_SESSION_KEY_FILE</code> —— 当 <code>SUMIMI_SESSION_KEY=custom</code>
+        时，放你自己那份密钥的文件。文件是更安全的形态：值不进环境变量，那里机器上
+        任何东西都读得到。</li>
+      <li><code>SUMIMI_SESSION_ROTATION</code> —— 密钥什么时候换：<code>never</code>
+        （默认 —— 访客的标识跨天不变，这样一段时间窗口里的访客数才是真实的人数），
+        或者一个周期，比如 <code>day</code>、<code>7d</code> 或 <code>30d</code>。
+        只有实例自己造的密钥才能换。</li>
+      <li><code>SUMIMI_SESSION_SCOPE</code> —— 站点没说什么的时候，访客 id 在什么范围
+        里推导：<code>site</code>（默认 —— 同一个访客在你的两个站上是两个标识）、
+        <code>instance</code>（一个实例里的几个站可以合并），或者你自己写的词
+        （共用这个词的站可以合并，不管它们跑在哪儿）。</li>
+      <li><code>SUMIMI_APP_URL</code> —— 仪表盘前端（<code>sumimi-app.js</code> 和
+        <code>sumimi.css</code>）的基地址。它默认是
+        <code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>，所以前端
+        默认走 CDN，后端只发一个很小的 HTML 外壳。设成 <code>/app</code> 就改成由后端
+        自己 <code>js/</code> 目录里的文件提供前端 —— 隔离网络的机器上要这么配，
+        容器镜像也是这么干的。采集器（<code>sumimi.js</code>）由后端自己提供，这个
+        设置管不着它。</li>
+    </ul>
+    <p>
+      还有几个环境变量调的是进程而不是数据：
+    </p>
+    <ul>
+      <li><code>SUMIMI_DUCKDB_MEMORY_LIMIT</code>（默认 <code>min(256MB, RAM / 4)</code>）——
+        DuckDB 的内存上限，单位是字节。512&nbsp;MB 的机器拿到 128&nbsp;MB，1&nbsp;GB
+        的机器拿到 256&nbsp;MB，谁都拿不到超过 256&nbsp;MB。这是上限，不是分配额：
+        在最小的受支持机器上整个进程保持在 256&nbsp;MB 以下，在 1&nbsp;GB 的机器上保持
+        在 512&nbsp;MB 以下 —— 每次 CI 跑都会断言这两条。</li>
+      <li><code>SUMIMI_MAX_QUEUE</code>（默认 <code>100000</code>）—— 内存里最多能
+        缓冲多少个事件，超了就丢最老的。</li>
+      <li><code>SUMIMI_FLUSH_INTERVAL_SECS</code>（默认 <code>2</code>）—— 写入器
+        多久往磁盘提交一批。</li>
+      <li>
+        <p>
+          这些设置在 v0.2.0 之前叫 <code>SUMAMI_*</code>。旧名字还能用 —— 不少人的
+          <code>.env</code> 文件和 systemd unit 里写着它们 —— 但两个都设的时候新名字
+          说了算。下次动这个文件的时候记得改过来。
+        </p>
+      </li>
+      <li><code>SUMIMI_UPTIME_INTERVAL_SECS</code>（默认 <code>300</code>）—— 多久查
+        一次各站点的在线状态。<code>0</code> 把检查关掉。</li>
+      <li><code>SUMIMI_UPTIME_TIMEOUT_SECS</code>（默认 <code>10</code>）—— 一个站点
+        要多久才算下线。</li>
+      <li><code>SUMIMI_CACHE_STALE_SECS</code>（默认 <code>30</code>）—— 缓存的报表
+        可以有多旧。写入器每两秒左右提交一次，所以只认当前这一版数据的缓存在忙的站上
+        永远命中不了；有了这个窗口，屏幕上的数最多旧这么久，而查询跑一次就够，不用跑
+        一百次。<code>0</code> 的意思是「只在数据没变的时候」。</li>
+      <li><code>SUMIMI_JWT_SECRET_FILE</code> —— 一个放 token 密钥的文件路径，如果你
+        更想让它别待在环境变量里。</li>
+      <li><code>MALLOC_MMAP_THRESHOLD_=65536</code> —— 这不是 Sumimi 的设置，但比
+        其他所有设置加起来都值钱：它让 glibc 把大块释放内存的页还给操作系统，而不是
+        自己留着，这能省下<strong>峰值的 −12% 到 −21%</strong>，代价是大约 5% 的
+        吞吐。容器镜像里设了它；裸机上你也设一下。macOS 上它不起作用。</li>
+    </ul>
+    <p>
+      <code>admin</code> 这个子命令有自己的参数 —— <code>--username</code>
+      （<code>SUMIMI_ADMIN_USER</code>，默认 <code>admin</code>）、
+      <code>--password</code>（<code>SUMIMI_ADMIN_PASSWORD</code>）和 <code>--db</code>
+      （<code>SUMIMI_DB</code>）。还有一个子命令 <code>config</code>，把解析出来的
+      配置打印出来就退出。
+    </p>
+
+    <h2>7. 建一个站点</h2>
+    <p>
+      登录，建一个你想量的站点。站点 id 是采集器要用的东西。
+    </p>
+    <pre class="shell"><code><span class="cmt"># log in</span>
+curl -s -X POST http://127.0.0.1:3000/api/login \
+  -H 'content-type: application/json' \
+  -d '{"username":"admin","password":"a-long-passphrase"}'
+<span class="cmt"># {"token":"eyJ...","user":{"id":"...","username":"admin","role":"admin",...}}</span>
+
+<span class="cmt"># create a website</span>
+curl -s -X POST http://127.0.0.1:3000/api/websites \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"My Blog","domain":"blog.example.com"}'
+<span class="cmt"># {"id":"3f2a...","websiteId":"3f2a...","name":"My Blog",...}</span></code></pre>
+    <p>
+      <code>domain</code> 字段是可选的，但有用：设了之后，采集器可以配域名而不是 id，
+      服务器也能拒掉那些打到它不认识的站上的访问。
+    </p>
+
+    <h2>8. 装采集器</h2>
+    <p>
+      服务器自己在 <code>/sumimi.js</code> 上提供采集器 —— 它编进了二进制，所以不管你把
+      <code>SUMIMI_APP_URL</code> 设成什么，它都在。把下面这段放进每个你想量的页面的
+      <code>&lt;head&gt;</code> 里：
+    </p>
+    <pre class="shell"><code>&lt;script defer
+  src="https://your-sumimi-host/sumimi.js"
+  data-website-id="3f2a..."&gt;&lt;/script&gt;</code></pre>
+    <p>
+      整个接入就这样完了。页面一加载，浏览事件自动发出去。还有别的装法 —— 自托管、
+      走 CDN、一次挂好几个站 —— 都在<a href="../tracker/">采集器指南</a>里。
+    </p>
+
+    <h2>9. 看数</h2>
+    <p>
+      打开 <code>http://127.0.0.1:3000/</code>，用管理员账号登录。仪表盘是一个很小的
+      HTML 外壳，它去加载前端 JavaScript。默认这个前端来自 CDN
+      （<code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>），所以
+      后端不带任何前端代码；设 <code>SUMIMI_APP_URL=/app</code> 就改成由后端自己的
+      <code>js/</code> 目录提供。<code>/sumimi.js</code> 上的采集器永远由后端自己
+      提供。
+    </p>
+    <p>
+      你也可以直接从数据库文件里读同一批数：
+    </p>
+    <pre class="shell"><code>sumimi summary --db ~/sumimi/data.duckdb 3f2a...
+sumimi pages --db ~/sumimi/data.duckdb 3f2a... --limit 10</code></pre>
+    <p>
+      <a href="../cli/">命令行参考</a>列着每一个子命令和每一个参数。
+    </p>
+
+    <h2>只想先看看？</h2>
+    <p>
+      要看仪表盘跑起来，不一定非得有站点。<code>sumimi seed</code> 会往一个数据库里
+      灌合成的演示流量 —— 编出来的页面、编出来的访客、一条看着像真的的流量曲线 ——
+      这样你不用把真站指过去就能把整套装一遍：
+    </p>
+    <pre class="shell"><code><span class="cmt"># the server must be stopped while the database is written</span>
+sumimi seed --db ./demo.duckdb --days 30
+
+<span class="cmt"># then start it on the demo database</span>
+sumimi serve --db ./demo.duckdb --port 3000</code></pre>
+    <p>
+      打开 <code>http://127.0.0.1:3000/</code>，用管理员账号登录（第一次启动会把密码
+      打印一次）。灌进去的站点叫 "Example Blog"。<a href="../cli/#seed">命令行
+      参考</a>里有这些参数。
+    </p>
+
+    <h2>接下来</h2>
+    <ul>
+      <li><a href="../self-host/">在便宜的 VPS 上自托管</a> —— 服务、TLS、防火墙和备份。</li>
+      <li><a href="../tracker/">采集器的各种装法</a> —— 自定义事件、自托管、CDN、多个站。</li>
+      <li><a href="../privacy/">隐私与数据保护</a> —— 存了什么、拒了什么、怎么抹掉。</li>
+      <li><a href="../faq/">常见问题</a> —— 常见毛病和怎么解决。</li>
+    </ul>
+
+    <p class="footnote">
+      Sumimi 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的
+      HTTP API。以 Apache-2.0 授权。
+    </p>
+    </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>采集器</title>
+<meta name="description" content="Sumimi 的采集器是一个没有依赖的 JavaScript 文件：script 标签、TypeScript 包、四种部署办法、自定义事件、web vitals，以及它到底往上报了什么。">
+<link rel="canonical" href="https://sumimi.dev/zh/tracker/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="采集器">
+<meta property="og:description" content="Sumimi 的采集器是一个没有依赖的 JavaScript 文件：script 标签、TypeScript 包、四种部署办法、自定义事件、web vitals，以及它到底往上报了什么。">
+<meta property="og:url" content="https://sumimi.dev/zh/tracker/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="采集器">
+<meta name="twitter:description" content="Sumimi 的采集器是一个没有依赖的 JavaScript 文件：script 标签、TypeScript 包、四种部署办法、自定义事件、web vitals，以及它到底往上报了什么。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "采集器", "description": "Sumimi 的采集器是一个没有依赖的 JavaScript 文件：script 标签、TypeScript 包、四种部署办法、自定义事件、web vitals，以及它到底往上报了什么。", "url": "https://sumimi.dev/zh/tracker/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "采集器", "item": "https://sumimi.dev/zh/tracker/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/tracker/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/tracker/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/tracker/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/" aria-current="page">文档</a></li>
+        <li><a href="../blog/">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../tracker/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+      <aside class="docs-rail">
+        <p class="rail-title">文档</p>
+        <nav class="rail-nav" aria-label="文档">
+          <p class="rail-group">概览</p>
+          <a href="../docs/">概览</a>
+          <p class="rail-group">上手</p>
+          <a href="../install/">安装</a>
+          <a href="../self-host/">自托管</a>
+          <p class="rail-group">使用</p>
+          <a href="../tracker/" aria-current="page">采集器</a>
+          <a href="../api/">HTTP API</a>
+          <a href="../cli/">命令行</a>
+          <p class="rail-group">参考</p>
+          <a href="../memory/">内存与容量</a>
+          <a href="../privacy/">隐私</a>
+          <a href="../faq/">常见问题</a>
+        </nav>
+      </aside>
+      <article class="docs-body">
+    <h1 class="page-title">采集器</h1>
+    <p class="page-lede">
+      Sumimi 的采集器（tracker）是一个零依赖的 JavaScript 文件。没有构建步骤，没有 npm 包，
+      也没有打包器 —— 仓库里那个文件就是被发出去的那个文件，一个字节都不差。它不设 Cookie，
+      不用 <code>localStorage</code>，也不做指纹采集。Do Not Track 与 Global Privacy Control
+      这两个信号默认会由浏览器发过来；把 <code>data-do-not-track="true"</code> 加在 script 标签上，
+      采集器就照着它们走。
+    </p>
+
+    <h2>script 标签</h2>
+    <p>你只需要这一段：</p>
+    <pre class="shell"><code>&lt;script defer
+  src="https://your-sumimi-host/sumimi.js"
+  data-website-id="3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071"&gt;&lt;/script&gt;</code></pre>
+    <p>
+      把它放进每个想统计的页面的 <code>&lt;head&gt;</code> 里。页面加载完就会自动上报一次浏览
+      （page view）。<code>defer</code> 属性意味着它永远不会挡住渲染，而且采集器也不会往你的
+      页面里抛异常 —— 每一次网络调用都包了壳，失败了也不吭声。
+    </p>
+    <p>
+      服务器从自己的源上提供这个采集器，路径是 <code>/sumimi.js</code>，所以默认情况下采集器
+      和 API 在同一台主机上，不需要配 CORS。
+    </p>
+
+    <h2>从 TypeScript 接入</h2>
+    <p>
+      JSR 上有一个带类型的包（npm 上也有）：<a href="https://jsr.io/@ljh/sumimi">@ljh/sumimi</a>。
+      它负责把脚本插进去，并且给各个调用带上类型。
+    </p>
+    <pre class="shell"><code><span class="cmt"># deno</span>
+deno add jsr:@ljh/sumimi
+
+<span class="cmt"># npm</span>
+npm install @sumimi/tracker</code></pre>
+    <pre class="shell"><code>import { init } from "@sumimi/tracker";
+
+<span class="cmt">// The calls made before the script has loaded are queued.</span>
+const sumimi = init({ website: "&lt;website-uuid&gt;" });
+
+sumimi.track("signup", { plan: "pro" });
+sumimi.identify({ plan: "pro" });</code></pre>
+
+    <h2>属性</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>属性</th><th>必填</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>data-website-id</code></td>
+            <td>是，除非用了 <code>data-website</code></td>
+            <td>这次浏览归属的站点 id（一个 UUID）。在面板里创建站点时会显示给你。</td>
+          </tr>
+          <tr>
+            <td><code>data-website</code></td>
+            <td>是 id 的替代写法</td>
+            <td>用站点的<em>域名</em>而不是 id。适合域名不同、但想用同一段代码挂好几个站。</td>
+          </tr>
+          <tr>
+            <td><code>data-api-url</code></td>
+            <td>否</td>
+            <td>API 的基础地址，用在采集器文件本身托管在别处的时候。默认是脚本被加载的那个源。</td>
+          </tr>
+          <tr>
+            <td><code>data-do-not-track</code></td>
+            <td>否</td>
+            <td>设成 <code>"true"</code>，采集器就尊重访客的 Do Not Track 与 Global Privacy Control
+              信号 —— 这时候什么都不发。不加它，这两个信号会被忽略，浏览照常上报，跟 Umami
+              的采集器一个做法。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>部署办法</h2>
+
+    <h3>1. 由你自己的 Sumimi 主机提供（推荐）</h3>
+    <p>
+      默认的，也是最简单的。服务器从跟 API 同一个源上提供 <code>/sumimi.js</code>，所以根本
+      没有跨源请求。
+    </p>
+    <pre class="shell"><code>&lt;script defer src="https://analytics.example.com/sumimi.js"
+        data-website-id="3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071"&gt;&lt;/script&gt;</code></pre>
+
+    <h3>2. 自托管在你自己的站点上</h3>
+    <p>
+      如果你压根不想发跨源请求 —— 因为有严格的 Content Security Policy，有防火墙，或者你就是
+      想让采集器跟站点在同一个域名下 —— 把 <code>sumimi.js</code> 复制到自己的站点里，再把
+      <code>data-api-url</code> 指到 Sumimi 服务器上。
+    </p>
+    <pre class="shell"><code><span class="cmt"># copy it next to your other static assets</span>
+cp sumimi.js /var/www/html/assets/sumimi.js</code></pre>
+    <pre class="shell"><code>&lt;script defer src="/assets/sumimi.js"
+        data-api-url="https://analytics.example.com"
+        data-website-id="3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071"&gt;&lt;/script&gt;</code></pre>
+    <p>
+      这个文件是自包含的，没有依赖，放在任何能发静态文件的地方都行。<code>data-api-url</code>
+      必须带上协议和主机名，但结尾不要斜杠。
+    </p>
+
+    <h3>3. 放在 CDN 上</h3>
+    <p>
+      CDN 让采集器有一个离访客更近的稳定地址。把文件原样传到你的 CDN 上，再把
+      <code>data-api-url</code> 指回你自己的服务器。
+    </p>
+    <pre class="shell"><code>&lt;script defer src="https://cdn.example.com/sumimi.js"
+        data-api-url="https://analytics.example.com"
+        data-website-id="3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071"&gt;&lt;/script&gt;</code></pre>
+    <p>
+      面板前端是反过来的：它由你自己的浏览器加载，默认从一个 CDN 上取
+      （<code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>）—— 后端只提供一个
+      很小的 HTML 外壳，不发任何前端代码。把 <code>SUMIMI_APP_URL=/app</code> 设上，后端就改从
+      自己的 <code>js/</code> 目录里提供它。不管哪种办法，上面那个<em>采集器</em>永远是由你自己的
+      服务器提供的。
+    </p>
+
+    <h3>4. 多个站点，一段代码</h3>
+    <p>
+      在面板里给每个站点一个 <code>domain</code>，然后用 <code>data-website</code> 代替
+      <code>data-website-id</code>。同一段代码就能在这些站上通用：
+    </p>
+    <pre class="shell"><code>&lt;script defer src="https://analytics.example.com/sumimi.js"
+        data-website="blog.example.com"&gt;&lt;/script&gt;</code></pre>
+    <p>
+      记住 <code>data-website</code> 在页面源码里是公开的，所以它不是秘密。
+      <code>data-website-id</code> 也一样 —— 它们是标识符，不是凭证，采集接口本来就是设计成公开的。
+    </p>
+
+    <h2>自定义事件</h2>
+    <p>
+      采集器暴露一个很小的全局 API：<code>window.sumimi</code>。（它同时也把自己别名成
+      <code>window.umami</code>，这样你现有的代码片段还能继续用。）
+    </p>
+    <pre class="shell"><code><span class="cmt">// a page view is sent automatically; this is for the rest</span>
+sumimi.track('signup', { plan: 'free' });
+sumimi.identify({ plan: 'free' });
+sumimi.pageview();</code></pre>
+    <div class="callout warn">
+      <p class="callout-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        别把个人数据放进事件属性里
+      </p>
+      <p>
+        自定义事件的属性是<strong>你自己给的自由格式数据</strong>，会原样存下来。你要是往里塞
+        邮箱、用户 id 或者电话号码，就等于在自己的数据库里造了个人数据，Sumimi 承诺的每一条
+        隐私保证对这份数据都不再适用。采集器自己绝不会挂任何敏感的东西上去 —— 保持这样就好。
+        宁可给一个粗粒度的标记（<code>{ "plan": "free" }</code>），也别给一个标识符。
+      </p>
+    </div>
+    <p>
+      <code>sumimi.identify()</code> 只把数据挂到当前这一次会话上。它不是跨会话的标识符，
+      而且它所属的那个会话 id 是会轮换的 —— 见<a href="../privacy/">隐私那一页</a>。
+    </p>
+
+    <h2>web vitals</h2>
+    <p>
+      采集器用 <code>PerformanceObserver</code> 量 Core Web Vitals：<code>lcp</code> 来自
+      <code>largest-contentful-paint</code>，<code>fcp</code> 来自 <code>paint</code>，
+      <code>cls</code> 来自 <code>layout-shift</code>（按规范取会话窗口里最差的那次），
+      <code>inp</code> 来自带 <code>durationThreshold</code> 的 <code>event</code>，
+      <code>ttfb</code> 来自导航计时。
+    </p>
+    <p>
+      这些指标要等页面画出来才知道，所以浏览（page view）是在文档变成隐藏或者页面被关掉的时候
+      才发的 —— 用 <code>navigator.sendBeacon</code> 发，这样卸载过程也拦不住它。一次浏览永远
+      不会被发两遍。
+    </p>
+    <p>
+      单页应用也支持：采集器会接管 <code>history.pushState</code> 与
+      <code>history.replaceState</code>，并监听 <code>popstate</code>，所以每一次路由变化都会被
+      记成一次独立的浏览。
+    </p>
+
+    <h2>一次上报是怎么发出去的</h2>
+    <ul>
+      <li>每个事件一个请求，打到 <code>POST /api/send</code>。</li>
+      <li>优先用 <code>navigator.sendBeacon</code>，退路是带 <code>keepalive</code> 的
+        <code>fetch</code>，所以访客离开页面时上报也能送到。</li>
+      <li>请求体是 JSON：<code>{"type":"event","payload":{…}}</code>。</li>
+      <li>不带凭证（<code>credentials: 'omit'</code>），所以请求上也永远不会挂 Cookie。</li>
+      <li>失败会被吞掉。统计成不成都好，你的页面照常跑。</li>
+    </ul>
+
+    <h2>采集器到底发了什么</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>字段</th><th>例子</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>website</code></td><td><code>3f2a…</code></td><td>你配置的 id 或域名。</td></tr>
+          <tr><td><code>url</code></td><td><code>/posts/hello?utm_source=hn</code></td><td>完整 URL：路径<em>和</em>查询串。服务器会把这两截分开。</td></tr>
+          <tr><td><code>hostname</code></td><td><code>blog.example.com</code></td><td>访客的主机名。</td></tr>
+          <tr><td><code>title</code></td><td><code>Hello</code></td><td>文档标题。</td></tr>
+          <tr><td><code>referrer</code></td><td><code>https://news.example.com/item?id=1</code></td><td>完整的来源 URL。服务器会把它拆成主机、路径和查询串。</td></tr>
+          <tr><td><code>language</code></td><td><code>en-GB</code></td><td><code>navigator.language</code>。</td></tr>
+          <tr><td><code>screen</code></td><td><code>1920x1080</code></td><td>屏幕尺寸，不是视口。</td></tr>
+          <tr><td><code>lcp</code></td><td><code>1500.5</code></td><td>Largest Contentful Paint，单位毫秒。</td></tr>
+          <tr><td><code>inp</code></td><td><code>120</code></td><td>Interaction to Next Paint，单位毫秒。</td></tr>
+          <tr><td><code>cls</code></td><td><code>0.05</code></td><td>Cumulative Layout Shift，一个比值。</td></tr>
+          <tr><td><code>fcp</code></td><td><code>800</code></td><td>First Contentful Paint，单位毫秒。</td></tr>
+          <tr><td><code>ttfb</code></td><td><code>123.5</code></td><td>Time to First Byte，单位毫秒。</td></tr>
+          <tr><td><code>name</code></td><td><code>signup</code></td><td>只有自定义事件才有。</td></tr>
+          <tr><td><code>tag</code></td><td><code>cta</code></td><td>只有自定义事件才有。</td></tr>
+          <tr><td><code>data</code></td><td><code>{"plan":"free"}</code></td><td>只有自定义事件和 <code>identify</code> 才有。用户自己给的 —— 见上面的警告。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      浏览器系列、浏览器版本、操作系统、系统版本和设备类别，都是<strong>在服务器端</strong>从
+      <code>User-Agent</code> 头推出来的。浏览器里不做任何指纹采集：没有 canvas，没有音频，
+      没有字体列表，也不探测硬件。
+    </p>
+
+    <h2>可以信赖的隐私行为</h2>
+    <ul>
+      <li><strong>没有 Cookie。</strong> 采集器从不设 Cookie，采集请求也是带着
+        <code>credentials: 'omit'</code> 发的。</li>
+      <li><strong>不用 localStorage。</strong> 不往访客的存储里写任何东西，所以同一个浏览器上
+        两次访问之间什么都不会留下。</li>
+      <li><strong>尊重 DNT 与 GPC。</strong> 如果 <code>navigator.doNotTrack</code> 是
+        <code>"1"</code> 或 <code>"yes"</code>，或者
+        <code>navigator.globalPrivacyControl</code> 是 <code>true</code>，采集器什么都不发，
+        连 API 都不会去加载。</li>
+      <li><strong>没有 IP 地址。</strong> 采集器不发，服务器也不存。取而代之的是从一个粗粒度的
+        IP 前缀推出来的不可逆 id。</li>
+      <li><strong>查询串是会发的</strong>，因为服务器要从里面解析 UTM 参数和广告点击 id。里面
+        没有做指纹采集，也不会从它推出任何标识符。</li>
+    </ul>
+    <p>
+      完整细节，包括服务器收到东西之后怎么处理，都在<a href="../privacy/">隐私与数据保护</a>
+      那一页上。
+    </p>
+
+    <h2>验证安装</h2>
+    <ol>
+      <li>在隐私窗口里打开你的站点，并打开开发者工具。</li>
+      <li>看<strong>网络</strong>（Network）标签，筛 <code>/api/send</code>。每一次浏览应该对应
+        一个 <code>POST</code>。</li>
+      <li>看<strong>应用</strong>（Application）标签：<em>Cookie</em> 和 <em>Local Storage</em>
+        应该都是空的。</li>
+      <li>刷新你的面板 —— 几秒钟之内就该看到那次浏览。</li>
+    </ol>
+    <p>
+      如果什么都没到，先检查站点 id 对不对、域名匹配不匹配。服务器对不认识的站点会直接拒收，
+      回一个 <code>400 unknown website: …</code>。
+    </p>
+
+    <h2>已有的 Umami 代码片段</h2>
+    <p>
+      API 与 Umami v2 兼容，所以标准的 Umami 采集器和官方的 Umami 面板不用改就能对着 Sumimi 用。
+      Sumimi 是一个独立的项目，它实现的是 Umami v2 的 HTTP API，没有用 Umami 的任何素材。
+    </p>
+
+    <p class="footnote">
+      采集器文件是原创作品，跟 Sumimi 其余部分一起以 Apache-2.0 授权发布。所有授权都记在
+      <code>assets/CREDITS.md</code> 里。
+    </p>
+    </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <ul>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>
