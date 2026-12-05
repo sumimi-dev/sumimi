@@ -61,8 +61,8 @@
       <p class="post-meta"><time datetime="2026-11-06">6 November 2026</time><span>9 min read</span></p>
       <h1 class="page-title">Why DuckDB: 85× smaller, and why we keep no indexes</h1>
       <p class="page-lede">
-        The headline number is 85×. The interesting number is <em>where it comes from</em> —
-        because it is not the compression, and it is not the columnar layout alone.
+        The headline number is 85×. The interesting number is <em>where it comes from</em>:
+        it is not the compression, and it is not the columnar layout alone.
       </p>
     </div>
 
@@ -75,7 +75,7 @@
         database against a 1 000 000-row one and taking the slope removes it.
       </p>
       <p>
-        The table below is the whole comparison: one row per engine, one number per row. Read
+        The table below is the whole comparison: one row per engine, one number in it. Read
         the second column only — the first is just the name of the store.
       </p>
       <div class="table-wrap">
@@ -159,12 +159,12 @@
         That 23× and the 85× are two different measurements, and they are not two answers to
         the same question. The 85× is the <em>marginal cost</em> — the price of one more row,
         with the fixed overhead removed. The 23× is the <em>table data</em> on a fixed
-        dataset, so it still carries that overhead, and it compares two schemas that are not
-        the same: Umami keeps session attributes in a separate key-value table and maintains
-        thirty indexes, while Sumimi keeps one fact table and no index on it. So 23× is not
-        our multiplier against Umami — it is the row data of one schema against the row data
-        of another, before indexes are counted on either side. The 85× is the number this
-        post is about.
+        dataset, so it still carries that overhead. It also compares two schemas that are
+        not the same: Umami keeps session attributes in a separate key-value table and
+        maintains thirty indexes, while Sumimi keeps one fact table and no index on it. So
+        23× is not our multiplier against Umami — it is the row data of one schema against
+        the row data of another, before indexes are counted on either side. The 85× is the
+        number this post is about.
       </p>
       <p>
         Umami's fact table is called <code>website_event</code>, and so is ours — the same
@@ -192,8 +192,8 @@
         </table>
       </div>
       <p>
-        So "highly repetitive data compresses well" is worth <strong>2.2–5.6×</strong> on its
-        own. It is a real effect — and it is not where the 85× comes from. The indexes are.
+        "Highly repetitive data compresses well" is worth <strong>2.2–5.6×</strong> on its
+        own. So it is a real effect — just not the one the 85× comes from.
       </p>
 
       <h2>What the panels do once the storage is smaller</h2>
@@ -239,9 +239,9 @@
         identical too (0.005 s over 2 million rows).
       </p>
       <p>
-        But our schema had <code>website_event.event_id BIGINT PRIMARY KEY</code>, and DuckDB 2.0 turns
-        that into an ART index — <strong>on disk</strong>. Measured on the real 42-column
-        schema, 100 000 page views, one row per variant of the table. The three columns after
+        But our schema had <code>website_event.event_id BIGINT PRIMARY KEY</code>, and DuckDB 2.0
+        turns that into an on-disk ART index. Measured on the real 42-column schema at
+        100 000 page views, one row per variant of the table. The three columns after
         the name are the three costs of the index: disk, write throughput, and query time.
       </p>
       <div class="table-wrap">
@@ -260,8 +260,7 @@
         nothing measurable on the query side.
       </p>
       <p>
-        So the index bought <strong>nothing measurable on the query side</strong>. What it did
-        buy was a cliff:
+        So what it bought instead was <strong>a cliff</strong>, not speed:
       </p>
       <div class="callout tip">
         <p class="callout-title">

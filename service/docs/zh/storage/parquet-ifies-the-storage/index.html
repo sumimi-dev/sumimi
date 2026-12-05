@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="存储的问题可以用 Parquet 化解决">
 <meta name="twitter:description" content="热数据占的地方是临时的，所以写的时候可以少压一点。历史是 Parquet，由列式引擎读。那就是冷层。而它是从一个我们没有发货的实验里长出来的。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "存储的问题可以用 Parquet 化解决", "description": "热数据占的地方是临时的，所以写的时候可以少压一点。历史是 Parquet，由列式引擎读。那就是冷层。而它是从一个我们没有发货的实验里长出来的。", "url": "https://sumimi.dev/zh/storage/parquet-ifies-the-storage/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/parquet-ifies-the-storage/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "存储的问题可以用 Parquet 化解决", "description": "热数据占的地方是临时的，所以写的时候可以少压一点。历史是 Parquet，由列式引擎读。那就是冷层。而它是从一个我们没有发货的实验里长出来的。", "url": "https://sumimi.dev/zh/storage/parquet-ifies-the-storage/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/parquet-ifies-the-storage/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "存储的问题可以用 Parquet 化解决", "item": "https://sumimi.dev/zh/storage/parquet-ifies-the-storage/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/parquet-ifies-the-storage/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/parquet-ifies-the-storage/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/parquet-ifies-the-storage/">
 <meta name="color-scheme" content="light dark">
@@ -69,15 +69,15 @@
 
       <h2>那条原理</h2>
       <p>
-        行存写得快读得慢，列存写得慢读得快。<strong>而热数据占的空间是临时的</strong> —— 热层只留最近几天，然后被封走
+        行式存储写得快读得慢，列式存储写得慢读得快。<strong>而热数据占的空间是临时的</strong> —— 热层只留最近几天，然后被封走
       </p>
       <p>
-        <strong>所以两个可以合起来</strong>：<strong>热的那几天在行存里</strong>（写得快，事务便宜），
+        <strong>所以两个可以合起来</strong>：<strong>热的那几天在行式存储里</strong>（写得快，事务便宜），
         <strong>历史在 Parquet 里</strong>（压得狠，是标准格式），<strong>查询在列式引擎里</strong>，两边一起读
       </p>
       <h2>它从哪儿来</h2>
       <p>
-        我们把那做成了一个实验 —— <em>sumimi-lite</em> —— <strong>而数是好的</strong>：SQLite 写得比 DuckDB 快 3.2–4.2 倍，而历史 0.03 s 读完。<strong>我们没有发货</strong>：checkpoint 的选择很要紧，而且 SQLite 的短板在热数据与自定义查询上太明显 ——
+        我们把那做成了一个实验 —— <em>sumimi-lite</em> —— <strong>而数是好的</strong>：SQLite 写得比 DuckDB 快 3.2–4.2 倍，而历史在 0.03 s 内读完。<strong>我们没有发货</strong>：checkpoint 的选择很要紧，而且 SQLite 的短板在热数据与自定义查询上太明显 ——
         索引能覆盖常规查询，自定义查询很难用索引加速
       </p>
       <p>
@@ -88,7 +88,7 @@
       </p>
 
       <p class="post-foot">
-        六条原理。上一条是<a href="../append-only-is-the-dividend/">追加数据才是列存赢的那笔红利</a>；
+        六条原理。上一条是<a href="../append-only-is-the-dividend/">追加数据才是列式存储赢的那笔红利</a>；
         下一条是<a href="../the-unit-is-the-lever/">时间列的单位是杠杆</a>
       </p>
 

@@ -113,7 +113,7 @@ fixture.
         <li>and we carry one more column (<code>session_start</code>).</li>
       </ul>
       <p>
-        <strong>Our shape is bigger on purpose</strong>, because a report never has to reach for a second table. The price has to be paid back twice over, and it is.
+        <strong>Our shape is bigger on purpose</strong>: a report never has to reach for a second table. The price has to be paid back twice over, and it is.
       </p>
       <h3>Lever three, B → B': the row order is free</h3>
       <p>
@@ -155,7 +155,7 @@ fixture.
       </p>
       <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
       <p>
-        <strong>The "expensive" transformation is the cheap one.</strong> What was expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports never have to reach for a second table.
+        <strong>The supposedly expensive transformation is the cheap one.</strong> What was expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports never have to reach for a second table.
       </p>
       <h2>The whole thing, end to end: three byte counts for the same 7.3M rows</h2>
       <p>
@@ -174,13 +174,13 @@ fixture.
         </table>
       </div>
       <p>
-        <strong>That 37.5% is the engine's writer, not our design</strong>: DuckDB's Iceberg writer only offers Snappy, and our own writer writes ZSTD. The Snappy copy is 37.5% bigger than the ZSTD one, and it will be fixed when the engine's writer can be told what to do.
+        <strong>That 37.5% gap is the engine's writer, not our design</strong>: DuckDB's Iceberg writer only offers Snappy, and our own writer writes ZSTD. The Snappy copy is 37.5% bigger than the ZSTD one, and it will be fixed when the engine's writer can be told what to do.
       </p>
       <p>
         <strong>The numbers come out identical, item by item</strong>: 2,878,342 page views · 642,990 visitors · 1,350,876 visits · 990,269 bounces · 53.58 s average — <strong>the same as umami's</strong>.
       </p>
       <p>
-        <strong>Four things can read it</strong>: our own reports (the command line too: <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> → 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg.
+        <strong>Four kinds of reader can open it</strong>: our own reports (the command line too: <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> → 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg.
       </p>
       <p>
         And <strong>the product's path has no "convert the Parquet into a DuckDB file" step</strong>: the imported rows go where old rows go — the cold tier — and the hot tier's file does not hold them.

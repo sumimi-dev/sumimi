@@ -62,8 +62,7 @@
       <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
       <h1 class="page-title">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</h1>
       <p class="page-lede">
-        这是一个实验的报告 —— <strong>我们还是把那个实验做了。</strong> <strong>数是好的，我们没有发货。</strong> 而它值得
-做的理由不是那个模式，是它给我们的那句话：<strong>存储的问题可以用 Parquet 化解决。</strong>
+        这是那个实验的报告：实验我们做了，三个数好看，还是没发。它值得跑的理由不是那个模式本身，是它给我们的那句话：<strong>存储问题可以用 Parquet 化解决。</strong>
       </p>
     </div>
 
@@ -78,8 +77,8 @@
             <tr><th></th><th>谁</th><th>什么形态</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>写</strong></td><td><strong>SQLite</strong></td><td>热的那几天住在 SQLite 里（行存：写快 · 事务便宜）</td></tr>
-            <tr><td><strong>导出</strong></td><td>一次批作业</td><td>老的那几天离开，成为 <strong>Parquet 分片</strong>（列存：压得狠 · 读得快 · 标准）</td></tr>
+            <tr><td><strong>写</strong></td><td><strong>SQLite</strong></td><td>热的那几天住在 SQLite 里（行式存储：写快 · 事务便宜）</td></tr>
+            <tr><td><strong>导出</strong></td><td>一次批作业</td><td>老的那几天离开，成为 <strong>Parquet 分片</strong>（列式存储：压得狠 · 读得快 · 标准）</td></tr>
             <tr><td><strong>查询</strong></td><td><strong>DuckDB</strong></td><td>一次查询读两边：SQLite 的热库（<code>sqlite_scan</code>）+ Parquet 的历史（<code>read_parquet</code>）</td></tr>
           </tbody>
         </table>
@@ -93,7 +92,7 @@
       <h2>量到的三件事</h2>
       <h3>① SQLite 是四个引擎里最快的写者</h3>
       <p>
-        同一份数据 · 同一台机器。这是<strong>aligned 档</strong> —— 那一轮里各引擎拿到的是同一形状的活，所以写的时间可以并排着看：
+        同一份数据 · 同一台机器。这是 <strong>aligned 档</strong> —— 那一轮里各引擎拿到的是同一形状的活，所以写的时间可以并排着看：
       </p>
       <div class="table-wrap">
         <table>
@@ -109,7 +108,7 @@
         </table>
       </div>
       <p>
-        <strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍），而它负载下<strong>内存少六倍</strong>（三年历史 · 20,000/s：33 MB 对 DuckDB 的 214 MB）。<strong>「把写压到极低」这件事，SQLite 那一半已经有了。</strong>
+        <strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍），而它负载下<strong>内存少六倍</strong>（33 MB 对 DuckDB 的 214 MB，三年历史 · 20,000/s）。<strong>「把写压到极低」这件事，SQLite 那一半已经有了。</strong>
       </p>
       <h3>② 历史那一半是最省的一组</h3>
       <p>
@@ -126,20 +125,20 @@
         </table>
       </div>
       <p>
-        <strong>历史用列存 · 读用向量化</strong> —— 那一半从来不是问题。
+        <strong>历史用列式存储 · 读用向量化</strong> —— 那一半从来不是问题。
       </p>
       <h3>③ 关键的机制：<strong>导出就是 checkpoint</strong></h3>
       <p>
         这一段值得读两遍。
       </p>
       <p>
-        <strong>今天</strong>：DuckDB 既是热库也是查询引擎，所以<strong>每批写都要付 checkpoint 的一部分</strong> （WAL 到 16 MB 就 checkpoint，把行组压一遍）—— <strong>14~30 µs/行</strong>。
+        <strong>今天</strong>：DuckDB 既是热库也是查询引擎，所以<strong>每批写都要付 checkpoint 的一部分</strong>（WAL 到 16 MB 就 checkpoint，把行组压一遍）—— <strong>14~30 µs/行</strong>。
       </p>
       <p>
-        <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong> —— 所以是 <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列存的、只追加的分片）。<strong>它是批作业，不在写路径上</strong>，所以<strong>写路径一次都不付 checkpoint 的钱</strong>。
+        <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong> —— 所以是 <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列式存储的、只追加的分片）。<strong>它是批作业，不在写路径上</strong>，所以<strong>写路径一次都不付 checkpoint 的钱</strong>。
       </p>
       <p>
-        <strong>两笔账正好对上</strong>：写路径 <strong>30 µs/行 → 5.7 µs/行</strong>，checkpoint 挪进批作业，<strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）。<strong>两条路加起来比今天的 30 µs/行还少。</strong>
+        <strong>两笔账正好对上</strong>：写路径从 <strong>30 µs/行</strong>降到 <strong>5.7 µs/行</strong>，checkpoint 挪进批作业，<strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）。<strong>两条路加起来比今天的 30 µs/行还少。</strong>
       </p>
       <p>
         还有第二层意思，比上面那层更深：<strong>分片是 Parquet</strong> —— 那是真正的存储（2.77 M 行 52.9 MB） —— 所以<strong>热的那一份是临时的</strong>，而这就是「以 Parquet 为核心存储」那句话的意思：热数据占的空间是临时的，所以写的时候可以少压一点。
@@ -165,7 +164,7 @@
         </table>
       </div>
       <p>
-        <strong>压缩不是那笔账</strong>，<strong>而旋钮最多买 27%</strong> —— 所以<strong>SQLite 还是快 2.7 倍</strong>。<strong>要再快，就得把 checkpoint 挪出写路径</strong> —— 而导出正是它。
+        <strong>压缩不是那笔账</strong>，<strong>而旋钮最多买 27%</strong> —— 所以 <strong>SQLite 还是快 2.7 倍</strong>。<strong>要再快，就得把 checkpoint 挪出写路径</strong> —— 而导出正是它。
       </p>
       <h2>为何还是放弃了</h2>
       <p>
@@ -209,17 +208,17 @@
       </p>
       <ol>
         <li><strong>checkpoint 的选择很要紧。</strong> DuckDB 那一侧的旋钮最多买 27%，而导出的频率 · 热库的大小 · 封口的代价都得对上。<strong>那是一个有好几个旋钮的设计，而每一个旋钮都是一个决定</strong> —— <strong>所以在这个方案里，写性能的余量被那个 checkpoint 的设计吃掉了。</strong></li>
-        <li><strong>热数据查询与自定义查询，SQLite 的短板太明显。</strong> 它的读<strong>慢 15 倍</strong> （summary 1,714 ms 对 DuckDB 的 114 ms），而<strong>那不是一个旋钮能修的</strong>：<strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong> —— <strong>而报表恰恰是自定义查询</strong> （任意组合的过滤与分组）。<strong>那是「我们无法知道数据分析的需求」这句话的价钱。</strong></li>
+        <li><strong>热数据查询与自定义查询，SQLite 的短板太明显。</strong> 它的读<strong>慢 15 倍</strong>（summary 1,714 ms 对 DuckDB 的 114 ms），而<strong>那不是一个旋钮能修的</strong>：<strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong> —— <strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）。<strong>那是「我们无法知道数据分析的需求」这句话的价钱。</strong></li>
       </ol>
       <h2>那它值在哪</h2>
       <p>
-        <strong>模式没有发货。想法发了。</strong>
+        <strong>模式没有发货。想法留下来了。</strong>
       </p>
       <p>
         那个实验是这句话的来处：<strong>存储的问题可以用 Parquet 化解决。</strong> 热的那一份是临时的 · 历史是 Parquet · 查询跑在列式引擎里 —— <strong>那就是冷层</strong>，而<strong>混合模式是通往它的那条路</strong>。
       </p>
       <p>
-        而 SQLite 那条线留在产品里做它真正擅长的事：<strong>我们的管理元数据</strong>，外加一个事实：<strong>它是我们最快的写者</strong> —— <strong>那是一个值得知道的数，不管我们拿它做什么</strong>。
+        而 SQLite 那条线留在产品里做它真正擅长的事：<strong>我们的管理元数据</strong>，外加一个事实：<strong>它是我们最快的写者</strong> —— <strong>那是一个值得知道的事实，不管我们拿它做什么</strong>。
       </p>
       <h2>这些数的边界</h2>
       <p>

@@ -74,13 +74,13 @@
         所以：一台单核 VPS 每秒能接多少个请求，承诺才会破？
       </p>
       <p>
-        答案只能来自实测，因为一个请求花多少内存并不是请求本身的属性。它是折腾的属性 ——
+        答案只能来自实测，因为一个请求花多少内存并不是请求本身的属性。它是内存周转的属性 ——
         分配器被要内存的频率有多高，以及它要来的内存留下了多少。
       </p>
 
       <h2>这些数是怎么量的，你才敢信它们</h2>
       <p>
-        压测工具和探针放在一个单独的仓库里：<a href="https://github.com/sumimi-dev/sumimi-gotest">sumimi-gotest</a>，
+        压测工具（load generator）和探针放在一个单独的仓库里：<a href="https://github.com/sumimi-dev/sumimi-gotest">sumimi-gotest</a>，
         用 Go 写的，只用标准库，这样它能跑在一台除了服务器什么都没装的机器上。它是<strong>刻意
         写的第二份 API 实现</strong>：一个跟服务器共用代码的探针没法跟服务器不一致，而一个没法
         不一致的探针什么也发现不了。
@@ -173,7 +173,7 @@
         </p>
         <p>
           每秒 5 000 时 110 MB，每秒 10 000 时 115 MB，而<strong>不管你给 20 000 还是 40 000，都是
-          182 MB</strong>。这一段上每涨 1 000 请求每秒只涨一兆字节 —— 比它取代的那条规则
+          182 MB</strong>。这一段里，速率每多给 1 000 请求每秒，峰值只涨 1 MB —— 比它取代的那条规则
           <strong>平了七倍</strong>，而且到顶就停。
         </p>
         <p>
@@ -366,7 +366,7 @@
         完整方法、四个限制和那些表在<a href="../../memory/">内存与容量</a>那一份参考里；背后的设计
         在仓库里的 <code>MEMORY.md</code>，报告本身公开发在
         <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a>
-        —— 包括那些结果没如我们意料的那些。
+        —— 包括那些结果出乎我们意料的。
       </p>
 
       <p class="post-foot">

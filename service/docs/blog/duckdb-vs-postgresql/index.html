@@ -61,7 +61,7 @@
       <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
       <h1 class="page-title">DuckDB against PostgreSQL — the same rows in 50.8 MB against 1,110.6 MB</h1>
       <p class="page-lede">
-        <strong>The same batch of rows, umami puts into 3,406 MB and we put into 50.8 MB.</strong>
+        <strong>The same batch of rows: we put into 50.8 MB, umami puts into 3,406 MB.</strong>
 That is a factor of 67. Against <strong>our own PostgreSQL backend</strong> the gap is
 <strong>22 times</strong>, and that half is the one this article is about.
       </p>
@@ -69,7 +69,7 @@ That is a factor of 67. Against <strong>our own PostgreSQL backend</strong> the 
 
     <article class="post-body">
       <p>
-        Here is what the storage engine buys, measured on the same rows, on the same machine, in one round — and why the half of the gap that belongs to us is the half worth chasing.
+        Here is what the storage engine buys, measured on the same rows, on the same machine, in one round. And here is why the half of the gap that belongs to us is the half worth chasing.
       </p>
       <h2>The one round everything was measured in</h2>
       <p>
@@ -107,6 +107,9 @@ That is a factor of 67. Against <strong>our own PostgreSQL backend</strong> the 
       <p>
         <strong>The 22× is the more interesting one.</strong> umami is somebody else's product; we are not going to out-engineer them. But our own PostgreSQL backend — the same rows, the same schema, the same report code — is <strong>22× bigger</strong> than our DuckDB. That gap is not about the market. <strong>It is about the engine, and it is ours to close.</strong>
       </p>
+      <p>
+        <em>One note on the rounding: 1,110.6 ÷ 50.8 = 21.9, and the 22× written here is that number rounded.</em>
+      </p>
       <h2>Why PostgreSQL is 455 bytes a row</h2>
       <p>
         Because PostgreSQL is a <strong>row store that we are using as a column store</strong> — and it stores rows the way rows are stored, one heap page at a time.
@@ -140,10 +143,10 @@ That is a factor of 67. Against <strong>our own PostgreSQL backend</strong> the 
         </table>
       </div>
       <p>
-        <strong>PostgreSQL writes faster than DuckDB.</strong> The bulk load is 11.0 s against 20.6 s; the 35.1 s in the table above is that plus sealing the cold tier. The reason is that PostgreSQL is a server with a write-ahead log, and DuckDB is an embedded engine that rewrites its file.
+        <strong>PostgreSQL writes faster than DuckDB.</strong> The bulk load is 11.0 s against 20.6 s; the 35.1 s in the table above is 20.6 s plus sealing the cold tier. The reason is that PostgreSQL is a server with a write-ahead log, and DuckDB is an embedded engine that rewrites its file.
       </p>
       <p>
-        <strong>And it reads 16× slower.</strong> The summary takes 1,860 ms against 114 ms, because those numbers are scans over a row store.
+        <strong>And it reads 16× slower.</strong> The summary takes 1,860 ms against 114 ms, because a summary over a row store has to touch every row.
       </p>
       <p>
         <strong>That is the trade in one line: a row store writes your rows and reads them one at a time; a column store reads them in columns and writes them in batches.</strong> For an analytics product — where the write is small and rare, and the read is wide and often — <strong>the second one wins.</strong>

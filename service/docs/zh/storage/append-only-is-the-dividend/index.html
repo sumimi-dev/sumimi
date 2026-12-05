@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>追加数据才是列存赢的那笔红利</title>
-<meta name="description" content="行存与列存在事件数据上的差不是格式。是事件数据只追加。而只有列存吃得住这一点。">
+<title>追加数据才是列式存储赢的那笔红利</title>
+<meta name="description" content="行式存储与列式存储在事件数据上的差不是格式。是事件数据只追加。而只有列式存储吃得住这一点。">
 <link rel="canonical" href="https://sumimi.dev/zh/storage/append-only-is-the-dividend/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="追加数据才是列存赢的那笔红利">
-<meta property="og:description" content="行存与列存在事件数据上的差不是格式。是事件数据只追加。而只有列存吃得住这一点。">
+<meta property="og:title" content="追加数据才是列式存储赢的那笔红利">
+<meta property="og:description" content="行式存储与列式存储在事件数据上的差不是格式。是事件数据只追加。而只有列式存储吃得住这一点。">
 <meta property="og:url" content="https://sumimi.dev/zh/storage/append-only-is-the-dividend/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="追加数据才是列存赢的那笔红利">
-<meta name="twitter:description" content="行存与列存在事件数据上的差不是格式。是事件数据只追加。而只有列存吃得住这一点。">
+<meta name="twitter:title" content="追加数据才是列式存储赢的那笔红利">
+<meta name="twitter:description" content="行式存储与列式存储在事件数据上的差不是格式。是事件数据只追加。而只有列式存储吃得住这一点。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "追加数据才是列存赢的那笔红利", "description": "行存与列存在事件数据上的差不是格式。是事件数据只追加。而只有列存吃得住这一点。", "url": "https://sumimi.dev/zh/storage/append-only-is-the-dividend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/append-only-is-the-dividend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "追加数据才是列存赢的那笔红利", "item": "https://sumimi.dev/zh/storage/append-only-is-the-dividend/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "追加数据才是列式存储赢的那笔红利", "description": "行式存储与列式存储在事件数据上的差不是格式。是事件数据只追加。而只有列式存储吃得住这一点。", "url": "https://sumimi.dev/zh/storage/append-only-is-the-dividend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/append-only-is-the-dividend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "追加数据才是列式存储赢的那笔红利", "item": "https://sumimi.dev/zh/storage/append-only-is-the-dividend/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/append-only-is-the-dividend/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/append-only-is-the-dividend/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/append-only-is-the-dividend/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -59,9 +59,9 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 4 分钟</span></p>
-      <h1 class="page-title">追加数据才是列存赢的那笔红利</h1>
+      <h1 class="page-title">追加数据才是列式存储赢的那笔红利</h1>
       <p class="page-lede">
-        同一批行，我们的 PostgreSQL 后端比 DuckDB 那个<strong>大 22 倍</strong>。原因不是缺一个功能：事件数据<strong>只追加</strong>。而只有列存吃得住这一点
+        同一批行，我们的 PostgreSQL 后端比 DuckDB 那个<strong>大 22 倍</strong>。原因不是缺一个功能：事件数据<strong>只追加</strong>。而只有列式存储吃得住这一点
       </p>
     </div>
 
@@ -69,14 +69,14 @@
 
       <h2>那条原理</h2>
       <p>
-        行存里每一行都带自己的开销（头部 · 空值位图 · 对齐）。同一列里重复的值要再存一遍。列存里那份重复正是压缩器吃的东西
+        行式存储里每一行都带自己的开销（头部 · 空值位图 · 对齐）。同一列里重复的值要再存一遍。列式存储里那份重复正是压缩器吃的东西
       </p>
       <p>
-        <strong>而那个优势只对只追加的数据存在</strong>。事件表不改一行也不删一行（老的整批交给冷层）。<strong>所以我们的数据的形状，正是列存被造出来要吃的那种</strong>
+        <strong>而那个优势只对只追加的数据存在</strong>。事件表不改一行也不删一行（老的整批交给冷层）。<strong>所以我们的数据的形状，正是列式存储被造出来要吃的那种</strong>
       </p>
       <h2>那个数</h2>
       <p>
-        同一批行，在一台机器上，一轮写进四个后端。第二列是整个文件在盘上多大，第三列是一次浏览摊到多少。看第一列：列存与行存不是一个量级
+        同一批行，在一台机器上，一轮写进四个后端。第二列是整个文件在盘上多大，第三列是一次浏览摊到多少。看第一列：列式存储与行式存储不是一个量级
       </p>
       <div class="table-wrap">
         <table>

@@ -102,7 +102,7 @@
       </p>
       <h2>完整的一轮，带上时间：ClickHouse 读快，DuckDB 写快</h2>
       <p>
-        同一批行、同一台机器、一轮（100 万访问 · 2,767,665 行）。先看<strong>小批写</strong>那一栏 —— 它决定产品的手感；再看 <strong>summary</strong> 那一栏。
+        同一批行、同一台机器、一轮（100 万访问 · 2,767,665 行）。先看 <strong>summary</strong> 那一栏 —— 它说的是两个引擎答得怎么样；再看<strong>小批写</strong>那一栏，因为那一栏决定产品的手感。
       </p>
       <div class="table-wrap">
         <table>
@@ -112,19 +112,16 @@
           <tbody>
             <tr><td><strong>我们的 ClickHouse</strong></td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td><strong>20 ms</strong></td><td>19 ms</td></tr>
             <tr><td><strong>plausible CE（ClickHouse）</strong></td><td>92.3 MB</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td><strong>17 ms</strong></td><td>17 ms</td></tr>
-            <tr><td><strong>我们的 DuckDB（热库自己扛）</strong></td><td>121.4 MB</td><td>50 B</td><td><strong>20.6 s</strong></td><td>98.2 s</td><td>87 ms</td><td><strong>10 ms</strong></td></tr>
+            <tr><td><strong>我们的 DuckDB（只有热层）</strong></td><td>121.4 MB</td><td>50 B</td><td><strong>20.6 s</strong></td><td>98.2 s</td><td>87 ms</td><td><strong>10 ms</strong></td></tr>
             <tr><td><strong>我们的 DuckDB + 冷层</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        两件事读得出来。
+        两件事读得出来。<strong>ClickHouse 读快写慢，DuckDB 反过来</strong>。决定产品手感的是<strong>小批写</strong>那一栏：1,025 秒对 88 秒。<strong>小批写 DuckDB 88 毫秒，ClickHouse 1,025 秒</strong>，而 summary 是 114 毫秒对 20 毫秒。
       </p>
       <p>
-        <strong>ClickHouse 读快写慢，DuckDB 反过来</strong>。决定产品手感的是<strong>小批写</strong>那一栏：1,025 秒对 88 秒。<strong>小批写 DuckDB 88 毫秒，ClickHouse 1,025 秒</strong>，而 summary 是 114 毫秒对 20 毫秒。
-      </p>
-      <p>
-        <strong>热库与冷层不是同一个东西</strong>。热库是 DuckDB 自己的文件（写得最快 · top pages 答得最快 · <strong>也是盘上最大的那个</strong>）。冷层是 Parquet。<strong>把它开着，实例从 121.4 MB 变成 50.8 MB（−58%）</strong>，而 top pages 从 10 毫秒变成 25 毫秒。
+        <strong>热层与冷层不是同一个东西</strong>。热层是 DuckDB 自己的文件（写得最快 · top pages 答得最快 · <strong>也是盘上最大的那个</strong>）。冷层是 Parquet。<strong>把它开着，实例从 121.4 MB 变成 50.8 MB（−58%）</strong>，而 top pages 从 10 毫秒变成 25 毫秒。
       </p>
       <p>
         <strong>那是我们做的取舍：存储少一半，换查询慢两倍半</strong>。存储这一侧是我们赢的；<strong>查询那一侧是 v0.9 的活</strong>，而那里的办法是<strong>索引</strong>：
@@ -140,10 +137,10 @@
       </p>
       <h2>唯一不同的那件事：排序键</h2>
       <p>
-        <strong>排序键。</strong>
+        <strong>两张表之间唯一不同的那件事，就是排序键。</strong>
       </p>
       <p>
-        我们的 Parquet 分片是 <code>ORDER BY created_at</code>（到达序）。ClickHouse 那张表按 <code>(website_id, day, session_start, visit_id)</code> 排：<strong>那是让一次访问的行挨在一起的键</strong>。
+        我们的 Parquet 分片是 <code>ORDER BY created_at</code>（到达序）。ClickHouse 那张表按 <code>(website_id, day, session_start, visit_id)</code> 排：<strong>也就是那种能让一次访问的行挨在一起的键</strong>。
       </p>
       <p>
         所以我们是在拿一张有好键的表对一张没有键的表。引擎从头到尾都不是那个变量。
@@ -181,7 +178,7 @@
       </p>
       <h3>我们先注意到的那件事</h3>
       <p>
-        改键之前，<strong>我们的 ClickHouse 存得比我们的 DuckDB 还小</strong> —— 65.7 MB 对 121.4 MB。同一个产品 · 同一批行 · 两个引擎，<strong>赢的是列存那个</strong>。
+        改键之前，<strong>我们的 ClickHouse 存的比我们的 DuckDB 少</strong> —— 65.7 MB 对 121.4 MB。同一个产品 · 同一批行 · 两个引擎，<strong>赢的是列式存储那个</strong>。
       </p>
       <p>
         <strong>那件事的窍门是键的形状</strong>。ClickHouse 的键本来就是好形状，我们的按到达序。<strong>那个窍门值大约十分之一</strong>：<strong>在 Parquet 分片上是 8.5%</strong>（19.1 → 17.5 B/行），<strong>在 ClickHouse 那一侧是 13%</strong>（147.6 MB → 128.2 MB · 键实验）。
@@ -230,7 +227,7 @@
         </table>
       </div>
       <p>
-        所以差别集中在三处：session id、两个长文本列、那五项 web vitals。表里有两件事读得出来。<strong>ClickHouse 的空值映射要一字节一行</strong>（那五项 vitals 在我们的流量里是空的，它照样收；DuckDB 的有效位几乎不要钱）。而<strong>我们最贵的两列是时间列与事件 id</strong> —— <strong>那两列我们知道怎么变便宜，还没做</strong>。
+        所以差别集中在三处：session id、两个长文本列、那五项 web vitals。这张表里还有两件事值得读。<strong>ClickHouse 的空值映射要一字节一行</strong>（那五项 vitals 在我们的流量里是空的，它照样收那一份钱；DuckDB 的有效位几乎不要钱）。而<strong>我们最贵的两列是时间列与事件 id</strong> —— <strong>那两列我们知道怎么变便宜，还没做</strong>。
       </p>
       <h2>为什么同一个键在 DuckDB 自己的存储里只值 1.6%</h2>
       <p>
@@ -249,7 +246,7 @@
         </table>
       </div>
       <p>
-        排序<strong>完全照做了</strong>（访问成串 24.0% 变 99.9%），文件只小了 <strong>1.6%</strong>。
+        排序<strong>完全照做了</strong>：<strong>一次访问的行能凑成一整串的比例从 24.0% 升到 99.9%</strong>，文件只小了 <strong>1.6%</strong>。
       </p>
       <p>
         <strong>为什么</strong> —— DuckDB 是<strong>逐列、按行组</strong>压的，压法是字典 · 位打包 · 游程那一套。<strong>字典与位打包不看邻接</strong>（同样的值挨着还是散着，压出来一样大）。<strong>只有游程那一类吃邻接</strong>，而那是少数几列。
@@ -267,10 +264,10 @@
         <strong>total_blocks 是这个文件被分成的块数；free_blocks 是已经用不上、但还没有还给文件系统的那一部分。</strong> 所以<strong>四分之一的块是空的</strong>。同一批行，一次写进一个新文件只要 322 块、空的 0 个（43.4 B/行 对 30.5）。
       </p>
       <p>
-        DuckDB 把块放出来了，<strong>却不还给文件系统</strong>（<code>VACUUM</code> 也不会让文件变小）。<strong>只有重写能把那部分要回来</strong>。在我们的热库上，那值 <strong>30%</strong>。
+        DuckDB 把块放出来了，<strong>却不还给文件系统</strong>（<code>VACUUM</code> 也不会让文件变小）。<strong>只有重写能把那部分要回来</strong>。在我们的热层上，那值 <strong>30%</strong>。
       </p>
       <p>
-        <strong>批的大小不是那把钥匙</strong> —— 同一批行，不同的批：
+        <strong>批的大小不是那个杠杆</strong> —— 同一批行，不同的批：
       </p>
       <div class="table-wrap">
         <table>
@@ -291,9 +288,9 @@
       <h2>我们带走的四句话</h2>
       <ol>
         <li><strong>历史在 Parquet 里</strong>（DuckDB 最常见的用法：S3 上的 Parquet · Iceberg 表 · 冷层），<strong>排序键值大约 8%</strong>：把一个东西的行放在一起，<strong>并且量一量</strong>。</li>
-        <li><strong>历史在 DuckDB 自己的文件里</strong>，排序只值 1.6%。<strong>搬成 Parquet 值得多得多</strong> （我们的数：30.5 对 17.5 B/行）。</li>
-        <li><strong>量文件，不要量行数</strong>。<code>pragma_database_size()</code> 把死块摆出来，行数不会。我们的热库文件比它的内容大 30%，数行数是数不出来的。</li>
-        <li><strong>压实值得做</strong>。重写一遍把热库的 30% 要回来了。别的我们试过的都没有。</li>
+        <li><strong>历史在 DuckDB 自己的文件里</strong>，排序只值 1.6%。<strong>搬成 Parquet 值得多得多</strong>（我们的数：30.5 对 17.5 B/行）。</li>
+        <li><strong>量文件，不要量行数</strong>。<code>pragma_database_size()</code> 把死块摆出来，行数不会。我们的热层文件比它的内容大 30%，数行数是数不出来的。</li>
+        <li><strong>压实值得做</strong>。重写一遍把热层的 30% 要回来了。别的我们试过的都没有。</li>
       </ol>
       <h2>这些数的边界</h2>
       <ul>

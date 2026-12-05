@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Where the properties live — four stories about one decision</title>
-<meta name="description" content="The EAV table, the wide table, the three types of map and the has-props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the map is 97% smaller.">
+<meta name="description" content="The EAV table, the wide table, the three types of map and the has_props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the properties' part of the row is 97% smaller as a map.">
 <link rel="canonical" href="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Where the properties live — four stories about one decision">
-<meta property="og:description" content="The EAV table, the wide table, the three types of map and the has-props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the map is 97% smaller.">
+<meta property="og:description" content="The EAV table, the wide table, the three types of map and the has_props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the properties' part of the row is 97% smaller as a map.">
 <meta property="og:url" content="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Where the properties live — four stories about one decision">
-<meta name="twitter:description" content="The EAV table, the wide table, the three types of map and the has-props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the map is 97% smaller.">
+<meta name="twitter:description" content="The EAV table, the wide table, the three types of map and the has_props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the properties' part of the row is 97% smaller as a map.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Where the properties live — four stories about one decision", "description": "The EAV table, the wide table, the three types of map and the has-props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the map is 97% smaller.", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Where the properties live — four stories about one decision", "description": "The EAV table, the wide table, the three types of map and the has_props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the properties' part of the row is 97% smaller as a map.", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Where the properties live — four stories about one decision", "item": "https://sumimi.dev/blog/where-the-properties-live/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/where-the-properties-live/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/where-the-properties-live/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/where-the-properties-live/">
 <meta name="color-scheme" content="light dark">
@@ -72,7 +72,7 @@ that decision, told as four stories.
         A site's own events carry properties: the plan a visitor is on, the price of the thing they added to the cart, the variant they picked. <strong>Where those live is one decision with four stories inside it</strong> — and it is the decision that kept the collector's memory from exploding.
       </p>
       <p>
-        The four: <strong>the EAV table</strong> · <strong>the wide table</strong> (and why it is a map, not <code>varchar, varchar</code>) · <strong>why three types of map</strong> · <strong>the <code>has-props</code> bit and the mask we keep empty</strong>.
+        The four: <strong>the EAV table</strong> · <strong>the wide table</strong> (and why it is a map, not <code>varchar, varchar</code>) · <strong>why three types of map</strong> · <strong>the <code>has_props</code> bit and the mask we keep empty</strong>.
       </p>
       <h2>The four lines every candidate was measured against</h2>
       <ol>
@@ -82,7 +82,7 @@ that decision, told as four stories.
         <li><strong>A flag that will be filtered on must be its own column, with a small domain.</strong></li>
       </ol>
       <p>
-        <strong>Reading does not take part in this decision.</strong> There are far too many possible readings to design for, and that is what the second layer is for: a wide table as the base, with lightweight aggregate views on top. Everything below is measured against 1, 2 and 3.
+        <strong>Reading does not take part in this decision.</strong> There are far too many possible readings to design for, and that is what the second layer is for: a wide table as the base, with derived views on top. Everything below is measured against 1, 2 and 3.
       </p>
       <h2>Story one: the EAV table wins every read and loses everything else</h2>
       <p>
@@ -164,7 +164,7 @@ that decision, told as four stories.
       </p>
       <ol>
         <li><strong>An empty map costs every row.</strong> Three empty columns take 6.31 s for a million rows, while the EAV table only writes a property row for 24% of the events.</li>
-        <li><strong>NULL instead of an empty map is 33% faster</strong> (13.17 → 8.81 s).</li>
+        <li><strong>NULL instead of an empty map is 33% faster</strong> (13.17 → 8.82 s).</li>
         <li><strong>One appender instead of two</strong> (on ClickHouse: 119 → 61 ms per batch).</li>
         <li><strong>Six columns instead of three</strong> is why the arrays are slower than the map (10.98 s against 8.82 s) and slower than the EAV's as well — each list carries its own offsets and validity.</li>
       </ol>
@@ -205,7 +205,7 @@ that decision, told as four stories.
       </p>
       <ul>
         <li><strong>the SQL user has to know the type.</strong> <code>props_number['price'] &gt; 100</code> and <code>props_string['plan'] = 'pro'</code> are different questions, and a filter that spans both has to say which one it means. <strong>That is real friction, and we chose it.</strong></li>
-        <li><strong>and it is a choice that has a date on it.</strong> Plausible chose <code>varchar, varchar</code> — <strong>every value is a string, the type is gone</strong>. That is not a mistake, it is a different moment: when we chose three maps, the main consumer of the data was an <strong>AI agent</strong> (which reads the shape, not a hand-written <code>WHERE</code> clause), and Plausible's choice was made when the consumer was a human writing SQL.</li>
+        <li><strong>and it is a choice that belongs to a different period.</strong> Plausible chose <code>varchar, varchar</code> — <strong>every value is a string, the type is gone</strong>. That is not a mistake, it is a different period: when we chose three maps, the main consumer of the data was an <strong>AI agent</strong> (which reads the shape, not a hand-written <code>WHERE</code> clause), and Plausible's choice was made when the consumer was a human writing SQL.</li>
       </ul>
       <p>
         <strong>Our trade is the types</strong>: we keep them, so the SQL user has to know them, because the main consumer is an agent. <strong>Their trade is the values</strong>: they are strings, so the SQL user does not have to know — and the agent gets the strings.
@@ -248,7 +248,7 @@ that decision, told as four stories.
       <ol>
         <li><strong>The EAV table wins every read question and loses on everything else</strong> — it is not the storage layer any more; it is <strong>a view to derive later</strong>.</li>
         <li><strong>Three maps beat six arrays</strong> — the same on the disk, faster to write, faster for our own API — and on ClickHouse they win <strong>1.7×</strong> once the codec is right. <strong>The arrays are Plausible's shape</strong>, which is why we measured them rather than guessing.</li>
-        <li><strong>The types are worth their friction</strong> — because the main consumer is an agent, and because a report should not turn a number into text to compare it. <strong>Plausible chose strings, in a different moment, for a different consumer.</strong></li>
+        <li><strong>The types are worth their friction</strong> — because the main consumer is an agent, and because a report should not turn a number into text to compare it. <strong>Plausible chose strings, in a different period, for a different consumer.</strong></li>
         <li><strong>A flag that will be filtered on must be its own column with a small domain</strong>, and the column that will hold bits <strong>must exist before the bits do</strong> — otherwise <code>NULL &amp; 8</code> quietly loses your history.</li>
       </ol>
       <h2>Caveats</h2>

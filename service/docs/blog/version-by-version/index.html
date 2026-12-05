@@ -96,10 +96,10 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>DuckDB wins the disk (8×) and the latency (95–238×), and loses the memory (6.6×).</strong> The trade is not "DuckDB is better": it is the disk and the latency against the memory — <strong>and the memory is the one the deployment promise is about.</strong>
+        <strong>DuckDB wins the disk (8×) and the latency (95–238×), and loses the memory (6.6×).</strong> The trade is not "DuckDB is better": it is disk and latency against memory — <strong>and the memory is the one the deployment promise is about.</strong>
       </p>
       <p>
-        So the next releases are about the memory <em>and</em> the disk at the same time.
+        So the next releases are about memory and disk at the same time.
       </p>
       <h2>v0.5.4 — one file per site</h2>
       <p>
@@ -118,7 +118,7 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>The speed comes from the table being per site, not from the instance being per site.</strong> One instance with every site attached is as fast as one instance per site, <strong>and it keeps one buffer manager</strong>.
+        <strong>The speed comes from the table being per site, not from the instance being per site.</strong> One instance carrying every site is as fast as a dedicated instance, <strong>and it keeps a single buffer manager</strong>.
       </p>
       <h2>v0.6 — the id layout (the row is a third of its size)</h2>
       <p>
@@ -192,7 +192,7 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>The key is worth about a tenth</strong> of the shard. The rest of that story — including why the same key is worth 1.6% in DuckDB's own storage — is in <a href="/blog/the-sort-key/">the first chapter</a>.
+        <strong>The key is worth about a tenth</strong> of the shard. The rest of that story — including why the same key is worth 1.6% in DuckDB's own storage — is in <a href="/blog/the-sort-key/">the sort key article</a>.
       </p>
       <h2>v0.9 — the reads, and why they will be served by indexes</h2>
       <p>
@@ -236,14 +236,14 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>Every version moved one thing, and every one of them is on this list</strong>, <strong>including the loss</strong> — because a version that only lists its wins is not a measurement.
+        <strong>Every version moved one thing, and every change is on this list</strong>, <strong>including the loss</strong> — because a version that only lists its wins is not a measurement.
       </p>
       <h2>What these numbers do and do not cover</h2>
       <p>
         Each version's numbers were measured in its own round, on its own fixture — <strong>the sizes are not comparable across versions, only each version's before-and-after is.</strong> The tools are private; the records are in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks folder</a> of the public repository, and the release notes of each version carry their own numbers.
       </p>
       <p>
-        The method behind this article is written up in <a href="/blog/the-sort-key/">the first chapter</a>.
+        The method behind this article is written up in <a href="/blog/the-sort-key/">the sort key article</a>.
       </p>
 </article>
 

@@ -140,7 +140,7 @@ Parquet-ifying it.</strong>
         <strong>In the mode</strong>: SQLite is the hot store — the write is a WAL append, <strong>no row groups are compressed</strong> — so it is <strong>5.7 µs a row</strong>, and <strong>exporting to Parquet <em>is</em> the checkpoint</strong> (the rows are compressed into columnar, append-only shards). <strong>It is a batch job, not on the write path</strong>, so <strong>the write path never pays the checkpoint's cost at all.</strong>
       </p>
       <p>
-        <strong>The two accounts line up</strong>: the write path goes <strong>30 µs/row → 5.7 µs/row</strong>, and the checkpoint moves into a batch job at <strong>3.8 µs/row</strong> (measured: sealing 2,767,665 rows into the cold tier took 10.4 s). <strong>Both roads together are cheaper than today's 30 µs/row.</strong>
+        <strong>The two accounts line up</strong>: the write path goes from <strong>30 µs/row</strong> down to <strong>5.7 µs/row</strong>, and the checkpoint moves into a batch job at <strong>3.8 µs/row</strong> (measured: sealing 2,767,665 rows into the cold tier took 10.4 s). <strong>Both roads together are cheaper than today's 30 µs/row.</strong>
       </p>
       <p>
         And there is a second consequence, which is the deeper one: <strong>the shards are Parquet</strong> — real storage, 52.9 MB for 2.77M rows — so <strong>the hot copy is temporary</strong>, which is what "Parquet as the core storage" means: the space the hot data takes is temporary, so the write can compress less.
@@ -210,7 +210,7 @@ Parquet-ifying it.</strong>
       </p>
       <ol>
         <li><strong>The checkpoint choice matters a lot.</strong> Every knob on DuckDB's side buys 27% at most, and the export frequency, the hot copy's size and the sealing's cost all have to line up. <strong>It is a design with several dials, and each one is a decision</strong> — so <strong>in this mode the write performance's headroom is eaten by the checkpoint's design.</strong></li>
-        <li><strong>SQLite's shortcomings are too obvious for hot data and for custom queries.</strong> Its reads are <strong>15× slower</strong> (a summary: 1,714 ms against DuckDB's 114 ms), and <strong>that is not fixable with a knob</strong>: indexes cover the <strong>regular</strong> queries, but <strong>a custom query is very hard to accelerate with indexes</strong> — and <strong>reports <em>are</em> custom queries</strong> (any combination of filters and groupings). <strong>That is the bill for the assumption that we cannot know what people will ask.</strong></li>
+        <li><strong>SQLite's shortcomings are too obvious for hot data and for custom queries.</strong> Its reads are <strong>15× slower</strong> (a summary: 1,714 ms against DuckDB's 114 ms), and <strong>that is not fixable with a knob</strong>: indexes cover the <strong>regular</strong> queries, but <strong>a custom query is very hard to accelerate with indexes</strong> — and <strong>reports <em>are</em> custom queries</strong> (any combination of filters and groupings). <strong>That is the price of assuming we cannot know in advance what people will ask.</strong></li>
       </ol>
       <h2>What it was worth, then</h2>
       <p>

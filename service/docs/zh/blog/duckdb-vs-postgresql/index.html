@@ -62,7 +62,7 @@
       <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">DuckDB 对 PostgreSQL —— 同一批行，50.8 MB 对 1,110.6 MB</h1>
       <p class="page-lede">
-        <strong>同一批行，umami 装进 3,406 MB，我们装进 50.8 MB。</strong> 那是 67 倍。对<strong>我们自己
+        <strong>同一批行，我们装进 50.8 MB，umami 装进 3,406 MB。</strong> 那是 67 倍。对<strong>我们自己
 的 PostgreSQL 后端</strong>，差是 <strong>22 倍</strong> —— 而那一半正是这篇要讲的那一半。
       </p>
     </div>
@@ -107,17 +107,20 @@
       <p>
         <strong>22 倍那个更有意思。</strong> umami 是别人的产品，我们超不过他们不奇怪。但我们自己的 PostgreSQL 后端 —— 同样的行、同样的表、同一套报表代码 —— 比我们的 DuckDB <strong>大 22 倍</strong>。那个差不是市场的差。<strong>它是引擎的差，而且是我们自己该补的。</strong>
       </p>
+      <p>
+        <em>关于取整的一句说明：1,110.6 ÷ 50.8 = 21.9，文中写的 22 倍是取整。</em>
+      </p>
       <h2>为什么 PostgreSQL 是 455 字节一行</h2>
       <p>
-        因为 PostgreSQL 是<strong>行存，而我们把它当列存用</strong> —— 而它按行的方式存行，一页堆一页。
+        因为 PostgreSQL 是<strong>行式存储，而我们把它当列式存储用</strong> —— 而它按行的方式存行，一页堆一页。
       </p>
       <p>
         三件事跟着来，三件都在数上看得见：
       </p>
       <ol>
         <li><strong>每一行都带自己的开销。</strong> 一个 tuple 有头部、有空值位图、有对齐。没有按列的字典，也没有按列的压缩。同一列里重复的值就再存一遍 —— 这就是我们的 id 列最贵的原因：<strong>UUID 是 16 字节且压不动</strong>。</li>
-        <li><strong>宽列就按原样存。</strong> 我们那一行有页面标题 · referrer 路径 · agent · 三个属性 map。在行存里它们是内联的，页面就被它们填满了。</li>
-        <li><strong>行不被聚起来。</strong> 没有「同一个字符串，四万次」那样的列段 —— 只有「一行，按顺序」 那样的堆页。</li>
+        <li><strong>宽列就按原样存。</strong> 我们那一行有页面标题 · referrer 路径 · agent · 三个属性 map。在行式存储里它们是内联的，页面就被它们填满了。</li>
+        <li><strong>行不被聚起来。</strong> 没有「同一个字符串，四万次」那样的列段 —— 只有「一行，按顺序」那样的堆页。</li>
       </ol>
       <p>
         最能说明问题的那个数，是我们自己的发布说明里那个：<strong>UUID 是 16 字节且压不动，计数器是 1 字节且压得动</strong>。在 DuckDB 里那个计数器是 <strong>0.39 B/行</strong>；在 PostgreSQL 里那个 id 是堆 tuple 里的 16 字节 UUID —— <strong>同样的信息，一千倍的字节</strong>。
@@ -140,13 +143,13 @@
         </table>
       </div>
       <p>
-        <strong>PostgreSQL 写得比 DuckDB 快。</strong> 批量装是 11.0 s 对 20.6 s；上面那张表里的 35.1 s 是它加上封口冷层的时间。原因是 PostgreSQL 是一个带 WAL 的服务器，而 DuckDB 是一个会把文件重写的嵌入式引擎。
+        <strong>PostgreSQL 写得比 DuckDB 快。</strong> 批量装是 11.0 s 对 20.6 s；上面那张表里的 35.1 s 是 20.6 s 再加上封口冷层。原因是 PostgreSQL 是一个带 WAL 的服务器，而 DuckDB 是一个会把文件重写的嵌入式引擎。
       </p>
       <p>
-        <strong>而它读得慢 16 倍。</strong> summary 要 1,860 ms 对 114 ms，因为那些数是行存上的扫描。
+        <strong>而它读得慢 16 倍。</strong> summary 要 1,860 ms 对 114 ms，因为行式存储上的一个 summary 得碰每一行。
       </p>
       <p>
-        <strong>一句话说完那笔取舍：行存把你的行写下去，然后一行一行地读；列存按列读，成批地写。</strong> 对一个分析产品（<strong>写少而小 · 读宽而频繁</strong>）来说，<strong>第二个赢。</strong>
+        <strong>一句话说完那笔取舍：行式存储把你的行写下去，然后一行一行地读；列式存储按列读，成批地写。</strong> 对一个分析产品（<strong>写少而小 · 读宽而频繁</strong>）来说，<strong>第二个赢。</strong>
       </p>
       <h2>umami 那多出来的 3 倍在哪儿</h2>
       <p>
@@ -163,7 +166,7 @@
       <h2>我们带走的四句话</h2>
       <ol>
         <li><strong>引擎比调优值钱。</strong> 同一个产品、同一批行、同一套报表：我们自己的两个后端之间，盘上差 <strong>22 倍</strong>。</li>
-        <li><strong>把行存当列存用，两头都付钱</strong> —— 一次是每行的开销，一次是扫描。</li>
+        <li><strong>把行式存储当列式存储用，两头都付钱</strong> —— 一次是每行的开销，一次是扫描。</li>
         <li><strong>数据的形状比引擎的形状更值钱。</strong> umami 在 PostgreSQL 里比我们的后端大 3 倍，原因是那张属性表 —— <strong>而那件事我们已经学过怎么做得不一样</strong>。</li>
         <li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 35.1 s）<strong>而那是错的优势</strong>：对一个仪表盘来说，<strong>慢 16 倍的读才是手感</strong>。</li>
       </ol>

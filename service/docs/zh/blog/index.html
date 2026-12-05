@@ -63,7 +63,7 @@
         <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
         <h2><a href="the-retrospective/">回顾 —— 这一堆文章与它们的那条线</a></h2>
         <p>
-          这一页是八篇独立文章的那张地图，每一篇一页，中英各一份 —— 不是一篇长文章。它说清楚这八篇合起来在主张什么、哪几篇已经写了哪几篇还没有，以及这条线今天走到哪。
+          这一页是八篇独立文章的那张地图，每一篇一页，中英各一份 —— 不是一篇长文章。它说明八篇合起来在主张什么、哪些写了哪些还没写，以及这条线今天到哪一步了。
         </p>
       </li>
       <li class="post-item">
@@ -105,21 +105,21 @@
         <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
         <h2><a href="sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a></h2>
         <p>
-          这是一个实验的报告 —— 我们还是把那个实验做了。 数是好的，我们没有发货。 而它值得 做的理由不是那个模式，是它给我们的那句话：存储的问题可以用 Parquet 化解决。
+          这是那个实验的报告：实验我们做了，三个数好看，还是没发。它值得跑的理由不是那个模式本身，是它给我们的那句话：存储问题可以用 Parquet 化解决。
         </p>
       </li>
       <li class="post-item">
         <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
         <h2><a href="duckdb-compression/">DuckDB 的压缩旋钮 —— 51 列，一次都没赢</a></h2>
         <p>
-          DuckDB 2.0 让你写 CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)。我们在我们那 56 列上每一列都试了。引擎自己的选择，51 列全部赢过我们。 然后我们找到了那把真正管用的 钥匙，它不是压法，是时间列的「单位」。
+          DuckDB 2.0 让你写 CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)。我们在我们那 56 列上每一列都试了。引擎自己的选择，51 列全部赢过我们。 管用的那把钥匙不是压法。
         </p>
       </li>
       <li class="post-item">
         <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
         <h2><a href="duckdb-vs-postgresql/">DuckDB 对 PostgreSQL —— 比 umami 小 67 倍，比我们自己的 PG 小 22 倍</a></h2>
         <p>
-          同一批行，umami 装进 3,406 MB，我们装进 50.8 MB。 那是 67 倍。对我们自己 的 PostgreSQL 后端，差是 22 倍 —— 而那一半正是这篇要讲的那一半。
+          同一批行，我们装进 50.8 MB，umami 装进 3,406 MB。 那是 67 倍。对我们自己 的 PostgreSQL 后端，差是 22 倍 —— 而那一半正是这篇要讲的那一半。
         </p>
       </li>
       <li class="post-item">

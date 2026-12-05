@@ -79,17 +79,17 @@
       <p>
         The answer has to be a measurement, because the memory a request costs is not a
         property of the request. It is a property of the churn — how fast the allocator is
-        asked for memory, and how much of what it asked for it kept.
+        asked for memory, and how much of that memory it keeps.
       </p>
 
       <h2>How the numbers were measured, so you can trust them</h2>
       <p>
         The load generator and the probe live in a separate repository,
-        <a href="https://github.com/sumimi-dev/sumimi-gotest">sumimi-gotest</a>, written in
-        Go with the standard library only, so it runs on a machine that has nothing on it
-        but the server. It is a <strong>second implementation of the API on purpose</strong>:
-        a probe that shares code with the server cannot disagree with it, and a probe that
-        cannot disagree cannot find anything.
+        <a href="https://github.com/sumimi-dev/sumimi-gotest">sumimi-gotest</a>.
+        It is written in Go with the standard library only, so it runs on a machine that
+        has nothing on it but the server. It is a <strong>second implementation of the API
+        on purpose</strong>: a probe that shares code with the server cannot disagree with
+        it, and a probe that cannot disagree cannot find anything.
       </p>
       <p>
         Three rules made the numbers comparable:
@@ -244,7 +244,7 @@
         repeats to ±2 MB.
       </p>
 
-      <h2>Whether it depends on the machine: same memory, different ceiling</h2>
+      <h2>Whether it depends on the machine: the same memory, a different ceiling</h2>
       <p>
         The same sweep, the same release, the same tool, back to back — on a 2 vCPU AMD EPYC
         box and on a 10-core Apple M5. Neither column has the allocator's line, so the two

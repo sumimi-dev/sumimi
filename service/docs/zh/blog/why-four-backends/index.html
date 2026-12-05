@@ -96,8 +96,8 @@
         <strong>我们要带客户走的那条路</strong>：
       </p>
       <ol>
-        <li><strong>DuckDB</strong> —— 一个文件，不用起服务，<strong>一个中型站点够用</strong>。100 万次访问 121.4 MB，而写路径是我们几个列存里最快的。</li>
-        <li><strong>ClickHouse</strong> —— 站点长大了，同一批行进 CH 是 <strong>65.7 MB</strong>（同一档），而读<strong>快 5~6 倍</strong> （summary 20 ms 对 114 ms）。</li>
+        <li><strong>DuckDB</strong> —— 一个文件，不用起服务，<strong>一个中型站点够用</strong>。100 万次访问 121.4 MB，而写路径是我们几个列式存储里最快的。</li>
+        <li><strong>ClickHouse</strong> —— 站点长大了，同一批行进 CH 是 <strong>65.7 MB</strong>（同一档），而读<strong>快 5~6 倍</strong>（summary 20 ms 对 114 ms）。</li>
       </ol>
       <p>
         <strong>那一次迁移是换个后端，不是重写</strong>，因为<strong>形状只写一次</strong>（同一套 schema · 同一套报表 · 同一套数 —— conformance 测试证明这件事），而冷层那些 Parquet 分片是标准表，两个引擎都读得动。
@@ -113,10 +113,10 @@
         <strong>但数据把价钱说出来了</strong>：我们的 PostgreSQL 后端 1,110.6 MB，我们的 DuckDB 那一档 50.8 MB，所以存储是 <strong>21.9 倍</strong>。
       </p>
       <p>
-        <strong>那个差是列式的红利，而它来自一个性质：追加数据的不变性。</strong> 行存里每一行都带自己的开销（头部 · 空值位图 · 对齐），同一列里重复的值要再存一遍；列存里那份重复正是压缩器吃的东西。<strong>事件表天生就是只追加的</strong>，所以<strong>我们没有为通用引擎的灵活性浪费任何东西 —— 我们付的是我们用不上的那份灵活性的钱</strong>。
+        <strong>那个差是列式的红利，而它来自一个性质：追加数据的不变性。</strong> 行式存储里每一行都带自己的开销（头部 · 空值位图 · 对齐），同一列里重复的值要再存一遍；列式存储里那份重复正是压缩器吃的东西。<strong>事件表天生就是只追加的</strong>，所以<strong>我们没有为通用引擎的灵活性浪费任何东西 —— 我们付的是我们用不上的那份灵活性的钱</strong>。
       </p>
       <p>
-        <strong>PG 能不能做得更好，后面会深入看。</strong> 那扇门开着，这里说的不是「不能」，是<strong>今天是 21.9 倍</strong>。
+        <strong>我们还会去看 PostgreSQL 能不能做得更好。</strong> 那扇门开着，这里说的不是「不能」，只是<strong>今天是 21.9 倍</strong>。
       </p>
       <h2>SQLite：它是为管理元数据引进来的，然后它让我们吃了一惊</h2>
       <p>
@@ -134,14 +134,14 @@
         </table>
       </div>
       <p>
-        <strong>SQLite 写得快 3.2~4.2 倍，内存少六倍。</strong> 在真实流量上，写比 DuckDB 快 3.2~4.2 倍（批量 4,634 ms 对 19,352 ms · 小批 24,747 ms 对 78,837 ms）。<strong>但它读得慢 15 倍</strong> （summary 1,714 ms 对 114 ms）—— <strong>那笔取舍就在这两个数里</strong>。
+        <strong>SQLite 写得快 3.2~4.2 倍，内存少六倍。</strong> 在真实流量上，写也比 DuckDB 快（批量 4,634 ms 对 19,352 ms · 小批 24,747 ms 对 78,837 ms）。<strong>但它读得慢 15 倍</strong>（summary 1,714 ms 对 114 ms）—— <strong>那笔取舍就在这两个数里</strong>。
       </p>
       <p>
-        <strong>而想法就是从这儿来的</strong>：<strong>如果写那么好、读那么差，那么存储就可以 Parquet 化。</strong> 历史变成 Parquet（列存 · 压得狠 · 标准），只有热的那几天留在行存里，而查询在列式引擎里跑，两边一起。
+        <strong>而想法就是从这儿来的</strong>：<strong>如果写那么好、读那么差，那么存储这一层就可以改成 Parquet。</strong> 历史变成 Parquet（列式存储 · 压得狠 · 标准），只有热的那几天留在行式存储里，而查询在列式引擎里跑，两边一起。
       </p>
       <h3>sumimi-lite 那个实验（<strong>单独一篇</strong>）</h3>
       <p>
-        <strong>写走 SQLite · 历史导出成 Parquet · 查询用 DuckDB 读两边。</strong> 那个实验是单独一篇：<a href="/blog/sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a> —— 那里有它的三个数（写快 3.2~4.2 倍 · 内存少六倍 · 历史 52.9 MB 读 0.03 s）、它的机制（<strong>导出就是 checkpoint</strong>）与它被放弃的两个理由。
+        <strong>写走 SQLite · 历史导出成 Parquet · 查询用 DuckDB 读两边。</strong> 那个实验有单独一篇：<a href="/blog/sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a> —— 三个数（写快 3.2–4.2 倍 · 内存少六倍 · 历史 52.9 MB 读 0.03 s）、机制（<strong>导出就是 checkpoint</strong>）与被放弃的两个理由。
       </p>
       <p>
         一句话在这儿：<strong>那个模式没有发货，但「存储可以用 Parquet 化解决」这句话是从它来的 —— 而它变成了冷层。</strong>
@@ -165,9 +165,9 @@
       </div>
       <h2>我们带走四句话</h2>
       <ol>
-        <li><strong>四个后端不是一张菜单：两条线，两个迁就。</strong> 核心线是 DuckDB → ClickHouse，中间那 一步是换个后端，不是重写 —— 因为形状只写一次。</li>
+        <li><strong>四个后端不是一张菜单：两条线，两个迁就。</strong> 核心线是 DuckDB → ClickHouse，中间那一步是换个后端，不是重写 —— 因为形状只写一次。</li>
         <li><strong>另外两条因为你已经在用什么，而数把价钱说清了</strong>：<strong>PostgreSQL 多 21.9 倍的存储</strong>，<strong>SQLite 读慢 15 倍</strong>。</li>
-        <li><strong>列存赢在这里不是赶时髦 —— 是因为事件数据只追加</strong>，而那正好是列存的压缩吃得下的 形状。</li>
+        <li><strong>列式存储赢在这里不是赶时髦 —— 是因为事件数据只追加</strong>，而那正好是列式存储压缩最擅长的形状。</li>
         <li><strong>没发货的那个实验仍然值得做</strong>：SQLite 的写与内存那两个数让我们想到「存储可以 Parquet 化」，而那变成了冷层。<strong>混合模式是通往它的路。</strong></li>
       </ol>
       <h2>这些数的边界</h2>

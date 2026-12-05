@@ -63,14 +63,13 @@
       <p class="page-lede">
         <strong>DuckDB 2.0 lets you write <code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)</code>.
 We tried to use it on every column we have. The engine's own choice beat us on
-all 51 of them.</strong> Then we found the knob that does work, and it is not a codec
-— it is <strong>the unit of your timestamps</strong>.
+all 51 of them.</strong> The knob that does work is not a codec.
       </p>
     </div>
 
     <article class="post-body">
       <p>
-        Our event table has 56 columns. We could measure the codec knob on 51 of them — the ones where more than one method can actually be written, so the comparison is real. The engine won all 51. This piece is about that loss, and about the one thing on a timestamp column that does move the number.
+        Our event table has 56 columns, but only 51 of them can take more than one writable method — so that is how many the comparison covers. The engine won all 51 of them. This piece is about that loss, and about the one thing on a timestamp column that does move the number.
       </p>
       <h2>What we wanted, and what the baseline was</h2>
       <p>
@@ -156,7 +155,7 @@ all 51 of them.</strong> Then we found the knob that does work, and it is not a 
         </table>
       </div>
       <p>
-        The table has two comparisons in it. Rows one and four say that the <strong>values</strong> do not matter: truncate them to milliseconds or to seconds and the column is still 3.98 B/row, because the width follows the range and truncating does not shrink the range. Rows one and two say that the <strong>unit</strong> does matter: <code>TIMESTAMP_MS</code> is 2.65 B/row, ten whole bits narrower, because a millisecond interval is a thousand-fold smaller than a microsecond one.
+        The table has two comparisons in it. Rows one and four say that the <strong>values</strong> do not matter: truncate them to milliseconds or to seconds and the column is still 3.98 B/row, because the width follows the range and truncating does not shrink the range. The unit does matter: <code>TIMESTAMP_MS</code> is 2.65 B/row, ten whole bits narrower, because a millisecond spans a thousand times less range than a microsecond.
       </p>
       <p>
         <code>TIMESTAMP_S</code> is smaller still (9.1 bits) — but it throws the milliseconds away. We keep milliseconds, so <strong><code>TIMESTAMP_MS</code> is the shape that fits that decision</strong>.

@@ -95,7 +95,7 @@
         </table>
       </div>
       <p>
-        <strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong>。<strong>那笔取舍不是「DuckDB 更好」，是盘上与延迟对内存</strong> —— 而<strong>内存正是部署承诺说的那一条</strong>。
+        <strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong>。<strong>那笔取舍不是「DuckDB 更好」，而是盘上与延迟换内存</strong> —— 而<strong>内存正是部署承诺说的那一条</strong>。
       </p>
       <p>
         所以接下来几版要同时管住内存<strong>与</strong>盘上。
@@ -171,7 +171,7 @@
         三件事，都在数据的形状里，<strong>都在动手之前量过</strong>：
       </p>
       <ul>
-        <li><strong><code>user_id</code> → <code>distinct_id</code></strong> —— 站主自己的那个 id <strong>按发来的样子存</strong>，不再是它的哈希 （Umami 那个名字也照收）；</li>
+        <li><strong><code>user_id</code> → <code>distinct_id</code></strong> —— 站主自己的那个 id <strong>按发来的样子存</strong>，不再存成它的哈希（Umami 那个名字也照收）；</li>
         <li><strong><code>country</code> / <code>region</code> → <code>region</code> / <code>subdivision</code></strong> —— 地理那三列不再替地方下判断，<strong>码按地理库给的存</strong>；</li>
         <li><strong><code>has_props</code> 变成一个整数</strong> —— 属性在<strong>哪一层</strong>（0 没有 · 1 事件 · 2 会话 · 3 访问），外加一个 <code>props_mask</code> 列，给站自己的加速位留着。</li>
       </ul>
@@ -191,7 +191,7 @@
         </table>
       </div>
       <p>
-        <strong>那个键值分片的十分之一左右</strong>。那个故事的其余部分（<strong>为什么同一个键在 DuckDB 自己的存储里只值 1.6%</strong>）在<a href="/zh/blog/the-sort-key/">第一章</a>。
+        <strong>那个键值分片的十分之一左右</strong>。那个故事的其余部分（<strong>为什么同一个键在 DuckDB 自己的存储里只值 1.6%</strong>）在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里。
       </p>
       <h2>v0.9 —— 读，以及为什么用索引去服务它</h2>
       <p>

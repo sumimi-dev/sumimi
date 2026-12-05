@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>顺序是压缩的杠杆</title>
-<meta name="description" content="相关的行要挨着放：列存的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
+<meta name="description" content="相关的行要挨着放：列式存储的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
 <link rel="canonical" href="https://sumimi.dev/zh/storage/order-is-the-lever/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="顺序是压缩的杠杆">
-<meta property="og:description" content="相关的行要挨着放：列存的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
+<meta property="og:description" content="相关的行要挨着放：列式存储的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
 <meta property="og:url" content="https://sumimi.dev/zh/storage/order-is-the-lever/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="顺序是压缩的杠杆">
-<meta name="twitter:description" content="相关的行要挨着放：列存的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
+<meta name="twitter:description" content="相关的行要挨着放：列式存储的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "顺序是压缩的杠杆", "description": "相关的行要挨着放：列存的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。", "url": "https://sumimi.dev/zh/storage/order-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/order-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "顺序是压缩的杠杆", "description": "相关的行要挨着放：列式存储的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。", "url": "https://sumimi.dev/zh/storage/order-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/order-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "顺序是压缩的杠杆", "item": "https://sumimi.dev/zh/storage/order-is-the-lever/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/order-is-the-lever/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/order-is-the-lever/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/order-is-the-lever/">
 <meta name="color-scheme" content="light dark">
@@ -61,7 +61,7 @@
       <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 4 分钟</span></p>
       <h1 class="page-title">顺序是压缩的杠杆</h1>
       <p class="page-lede">
-        列存压不压得动，<strong>取决于什么挨着什么</strong>。<strong>所以行的顺序是一个设计决定，不是写路径的一个意外</strong>
+        列式存储压不压得动，<strong>取决于什么挨着什么</strong>。<strong>所以行的顺序是一个设计决定，不是写路径的一个意外</strong>
       </p>
     </div>
 
@@ -69,7 +69,7 @@
 
       <h2>那条原理</h2>
       <p>
-        列存压一列，看的是这一列里有什么。字典 · 位打包 · 游程，<strong>都奖赏挨在一起的相似值</strong>
+        列式存储压一列，看的是这一列里装着什么值。字典 · 位打包 · 游程，<strong>都奖赏挨在一起的相似值</strong>
       </p>
       <p>
         <strong>所以行写下去的顺序是数据形状的一部分</strong>。<strong>而键是数据库里最便宜的一样东西</strong>。别的设计都给不了这么多、这么便宜

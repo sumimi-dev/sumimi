@@ -103,7 +103,7 @@ each one is for, what it costs, and what we found on the way.
         <strong>The migration is a change of backend, not a rewrite</strong>, because the <strong>shape is written once</strong> (the same schema, the same reports, the same numbers — the conformance tests prove it), and the cold tier's Parquet is a standard table that either engine can read.
       </p>
       <p>
-        <strong>And the trade on the way up is real</strong>: ClickHouse's small-batch write is <strong>1,025 s against DuckDB's 88 s</strong>. That is the bill for growing — and it is worth paying only when the reads are the thing that hurts.
+        <strong>And the trade on the way up is real</strong>: ClickHouse's small-batch write is <strong>1,025 s against DuckDB's 88 s</strong>. That is the bill for growing — and it is worth paying only when the reads are what hurt.
       </p>
       <h2>PostgreSQL: because you already have one</h2>
       <p>
@@ -120,7 +120,7 @@ each one is for, what it costs, and what we found on the way.
       </p>
       <h2>SQLite: it came in for the metadata, and then it surprised us</h2>
       <p>
-        <strong>The reason it is there: our management metadata lives in SQLite.</strong> That is how it got in — and then the experiments found something else:
+        <strong>It came in for the metadata: our management metadata lives in SQLite.</strong> That is how it got in — and then the experiments found something else:
       </p>
       <div class="table-wrap">
         <table>
@@ -141,7 +141,7 @@ each one is for, what it costs, and what we found on the way.
       </p>
       <h3>sumimi-lite, the experiment (<strong>its own article</strong>)</h3>
       <p>
-        <strong>Write in SQLite · export the history to Parquet · query with DuckDB over both.</strong> That experiment is its own article: <a href="/blog/sumimi-lite/">SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan</a> — there are its three numbers (writes 3.2–4.2× faster · six times less memory · the history 52.9 MB read in 0.03 s), its mechanism (<strong>the export <em>is</em> the checkpoint</strong>) and the two reasons it was dropped.
+        <strong>Write in SQLite · export the history to Parquet · query with DuckDB over both.</strong> That experiment has its own article — <a href="/blog/sumimi-lite/">SQLite writes fast and uses less memory, and we still gave up the sumimi-lite plan</a> — with its three numbers (writes 3.2–4.2× faster · six times less memory · the history 52.9 MB read in 0.03 s), its mechanism (<strong>the export <em>is</em> the checkpoint</strong>), and the two reasons it was dropped.
       </p>
       <p>
         One line here: <strong>the mode did not ship, but "the storage can be solved by Parquet-ifying it" came from it — and that became the cold tier.</strong>

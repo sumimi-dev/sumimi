@@ -116,14 +116,14 @@
         <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
         <h2><a href="duckdb-compression/">DuckDB's compression knobs — 51 columns, and the engine won every one</a></h2>
         <p>
-          DuckDB 2.0 lets you write CREATE TABLE t (c VARCHAR USING COMPRESSION zstd). We tried to use it on every column we have. The engine's own choice beat us on all 51 of them. Then we found the knob that does work, and it is not a codec — it is the unit of your timestamps.
+          DuckDB 2.0 lets you write CREATE TABLE t (c VARCHAR USING COMPRESSION zstd). We tried to use it on every column we have. The engine's own choice beat us on all 51 of them. The knob that does work is not a codec.
         </p>
       </li>
       <li class="post-item">
         <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
         <h2><a href="duckdb-vs-postgresql/">DuckDB against PostgreSQL — 22 times smaller than our own</a></h2>
         <p>
-          The same batch of rows, umami puts into 3,406 MB and we put into 50.8 MB. That is a factor of 67. Against our own PostgreSQL backend the gap is 22 times, and that half is the one this article is about.
+          The same batch of rows: we put into 50.8 MB, umami puts into 3,406 MB. That is a factor of 67. Against our own PostgreSQL backend the gap is 22 times, and that half is the one this article is about.
         </p>
       </li>
       <li class="post-item">

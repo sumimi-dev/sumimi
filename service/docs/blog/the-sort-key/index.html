@@ -103,7 +103,7 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
       </p>
       <h2>The full round, with the times: ClickHouse reads fast, DuckDB writes fast</h2>
       <p>
-        The same rows, the same machine, one round (1,000,000 visits · 2,767,665 rows). Read the <strong>small batches</strong> column first — it decides what a product feels like — and the <strong>summary</strong> column second.
+        The same rows, the same machine, one round (1,000,000 visits · 2,767,665 rows). Read the <strong>summary</strong> column first — it says how the two engines answer — and the <strong>small batches</strong> column second, because that one decides what a product feels like.
       </p>
       <div class="table-wrap">
         <table>
@@ -119,16 +119,13 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         </table>
       </div>
       <p>
-        Two things to read out of it.
-      </p>
-      <p>
-        <strong>ClickHouse is fast to read and slow to write; DuckDB is the other way round.</strong> The small-batch column is the one that decides what a product feels like: 1,025 seconds against 88. <strong>DuckDB writes a small batch in 88 ms, ClickHouse in 1,025</strong> — and reads a summary in 114 ms against 20.
+        Two things to read out of it. <strong>ClickHouse is fast to read and slow to write; DuckDB is the other way round.</strong> The small-batch column is the one that decides what a product feels like: 1,025 seconds against 88. <strong>DuckDB writes a small batch in 88 ms, ClickHouse in 1,025</strong> — and reads a summary in 114 ms against 20.
       </p>
       <p>
         <strong>The hot tier and the cold tier are not the same product.</strong> The hot tier is DuckDB's own files — the fastest to write, the fastest to answer a top-pages query, and <strong>the biggest thing on the disk</strong>. The cold tier is Parquet — and turning it on <strong>takes the instance from 121.4 MB to 50.8 MB (−58%)</strong> while the top-pages query goes from 10 ms to 25 ms.
       </p>
       <p>
-        <strong>That is the trade we are making: about half the storage for queries that are two and a half times slower.</strong> The storage side is where we are winning; <strong>the query side is v0.9's job</strong>, and the plan there is <strong>indexes</strong>:
+        <strong>We are trading: half the storage, for queries that are two and a half times slower.</strong> The storage side is where we are winning; <strong>the query side is v0.9's job</strong>, and the plan there is <strong>indexes</strong>:
       </p>
       <div class="callout warn">
         <p class="callout-title">
@@ -141,7 +138,7 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
       </p>
       <h2>The one thing that was different: the sort key</h2>
       <p>
-        <strong>The sort key.</strong>
+        <strong>The one thing that was different between the two tables was the sort key.</strong>
       </p>
       <p>
         Our Parquet shards were written <code>ORDER BY created_at</code> — the arrival order. ClickHouse's table was ordered by <code>(website_id, day, session_start, visit_id)</code>: a key that puts <strong>one visit's rows next to each other</strong>.
@@ -231,7 +228,7 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         </table>
       </div>
       <p>
-        So the difference concentrates in three places: the session id, the two long text columns, and the five web vitals. Two things to read out of the table. <strong>ClickHouse's null map costs a byte a row</strong> on each of the five web vitals — they are empty in our traffic and it charges for them anyway (DuckDB's validity mask is nearly free). And <strong>our two most expensive columns are the timestamp and the event id</strong> — the two we already know how to make cheaper, and have not done yet.
+        So the difference concentrates in three places: the session id, the two long text columns, and the five web vitals. There are two more things worth reading out of the table. <strong>ClickHouse's null map costs a byte a row</strong> on each of the five web vitals — they are empty in our traffic and it charges for them anyway (DuckDB's validity mask is nearly free). And <strong>our two most expensive columns are the timestamp and the event id</strong> — the two we already know how to make cheaper, and have not done yet.
       </p>
       <h2>Why the same key is worth 1.6% in DuckDB's own storage</h2>
       <p>
@@ -268,7 +265,7 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
         <strong>total_blocks is the number of blocks the file is divided into; free_blocks is the part that is not used any more but has not been given back to the filesystem.</strong> So <strong>a quarter of the blocks are free.</strong> The same rows, written once into a fresh file, take 322 blocks with none free — 43.4 bytes/row against 30.5.
       </p>
       <p>
-        DuckDB frees a block when it does not need it any more, but it does not give it back to the filesystem (<code>VACUUM</code> does not shrink the file either). A rewrite is the only way to get that space back, and on our hot files it is worth <strong>30%</strong>.
+        DuckDB releases a block when it no longer needs it, but never returns it to the filesystem (<code>VACUUM</code> does not shrink the file either). A rewrite is the only way to get that space back, and on our hot files it is worth <strong>30%</strong>.
       </p>
       <p>
         <strong>The batch size is not the lever.</strong> We wrote the same rows with different append sizes:
@@ -293,7 +290,7 @@ Parquet and 1.6% in DuckDB's own storage.</strong>
       <ol>
         <li><strong>If your history is in Parquet</strong> — the usual DuckDB setup (Parquet on S3, Iceberg tables, a cold tier) — <strong>the sort key is worth about 8%</strong>: put one entity's rows next to each other, and measure it.</li>
         <li><strong>If your history is in DuckDB's own files</strong>, reordering buys ~1.6%. Moving it to Parquet buys much more: 30.5 against 17.5 bytes/row in our numbers.</li>
-        <li><strong>Measure the file, not the rows.</strong> <code>pragma_database_size()</code> shows the dead blocks; the row count does not. Our hot file was 30% bigger than its contents, and no amount of counting rows would have told us.</li>
+        <li><strong>Measure the file, not the rows.</strong> <code>pragma_database_size()</code> shows the dead blocks; counting rows does not. Our hot file was 30% bigger than its contents, and no amount of counting rows would have told us.</li>
         <li><strong>A compaction is worth it.</strong> Rewriting the file into a new one gave back 30% of our hot tier. Nothing else we tried did.</li>
       </ol>
       <h2>What these numbers do and do not cover</h2>

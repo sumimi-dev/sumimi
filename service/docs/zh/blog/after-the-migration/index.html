@@ -108,7 +108,7 @@
         <strong>A → B 是 +22.2 B/行（+165 MB，+43%）</strong>。那不是错，那是我们形状的价钱：
       </p>
       <ul>
-        <li>umami 把访客的维度<strong>只存一次</strong>（session 表 2.2M 行），<strong>我们把它带在每一个事件行上</strong> （7.3M 行）；</li>
+        <li>umami 把访客的维度<strong>只存一次</strong>（session 表 2.2M 行），<strong>我们把它带在每一个事件行上</strong>（7.3M 行）；</li>
         <li>外加多一列（<code>session_start</code>）。</li>
       </ul>
       <p>
@@ -141,16 +141,16 @@
       <p>
         <strong>我们的 id 不是随机 uuid</strong>。<code>event_id</code> 与 <code>visit_id</code> 是「<strong>实例的随机半 + 只增的稠密计数器</strong>」的 v8 uuid：<strong>随机半每行都一样</strong>（字典吃得下），<strong>计数器是稠密的</strong>（引擎的差分码吃得下）。umami 那三个是随机 uuid，<strong>而随机 uuid 压不动</strong>。
       </p>
-      <h3>净结果：比 umami 小 43%，而列数是它的两倍</h3>
+      <h3>净结果：比 umami 小 43%，而列数是 51 对 26</h3>
       <p>
-        <strong>225.6 MB 对 umami 的 397.6 MB —— 小 43%</strong>，而我们那一份是 <strong>51 列</strong>（umami 26 列）。
+        <strong>225.6 MB 对 umami 的 397.6 MB —— 小 43%</strong>，而我们那一份是 <strong>51 列</strong>，umami 26 列。
       </p>
       <p>
-        <strong>我们出发时要的那个答案</strong>：<strong>id rewrite 能低成本做，而且它比整形省下的多得多</strong> —— <strong>整形多花 165 MB，rewrite 少花 217 MB，再加上行序那 130 MB</strong>。
+        <strong>我们出发时要的那个答案</strong>：<strong>id rewrite 能低成本做，而且它比形状省下的多得多</strong> —— <strong>形状多花 165 MB，rewrite 少花 217 MB，再加上行序那 130 MB</strong>。
       </p>
       <h2>rewrite 便宜，贵的是我们付的那笔形状</h2>
       <p>
-        rewrite 是 <strong>两个 <code>row_number()</code> 加一个 md5 的前 8 字节</strong>：
+        rewrite 是<strong>两个 <code>row_number()</code> 加一个 md5 的前 8 字节</strong>：
       </p>
       <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
       <p>
@@ -173,7 +173,7 @@
         </table>
       </div>
       <p>
-        <strong>那 37.5% 是引擎的写器，不是我们的设计</strong> —— DuckDB 的 Iceberg 写器只给 Snappy，而我们自己的写器写 ZSTD。<strong>Snappy 那份比 ZSTD 那份大 37.5%</strong>，<strong>等引擎的写器能被人吩咐了再修</strong>。
+        <strong>那 37.5% 是引擎的写器，不是我们的设计</strong> —— DuckDB 的 Iceberg 写器只给 Snappy，而我们自己的写器写 ZSTD。<strong>Snappy 那份比 ZSTD 那份大 37.5%</strong>，<strong>等引擎的写器能被人指定压缩算法了再修</strong>。
       </p>
       <p>
         <strong>数字逐项相同</strong>：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒 —— <strong>与 umami 相同</strong>。
@@ -182,7 +182,7 @@
         <strong>四种读法都读得动</strong>：我们自己的报表（命令行也读得到：<code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> → 2,878,342）· DuckDB · pyiceberg · 任何说 Iceberg 的东西。
       </p>
       <p>
-        而<strong>产品路径里没有「把 Parquet 转成 DuckDB 文件」这一步</strong> —— <strong>导入的行落在老行本来去的地方（冷层），热库那个文件里没有它们</strong>。
+        而<strong>产品路径里没有「把 Parquet 转成 DuckDB 文件」这一步</strong> —— <strong>导入的行落在老行本来去的地方（冷层），热层那个文件里没有它们</strong>。
       </p>
       <h2>rewrite 的代价，说清楚</h2>
       <ul>
@@ -199,7 +199,7 @@
       </ol>
       <h2>这些数的边界</h2>
       <ul>
-        <li><strong>两个比法，不是一个</strong>。397.6 MB 对 225.6 MB 是<strong>表对表</strong>（两边都是 Parquet）→ <strong>小 43%</strong>；12.96 GB 对 310 MB 是<strong>库对库</strong>（umami 那个活的 PostgreSQL，带着它的索引、它的物化汇总与 它的死空间，对我们的冷层）→ <strong>小 41.8 倍</strong>。<strong>只有前一个是对等的</strong>。</li>
+        <li><strong>两个比法，不是一个</strong>。397.6 MB 对 225.6 MB 是<strong>表对表</strong>（两边都是 Parquet）→ <strong>小 43%</strong>；12.96 GB 对 310 MB 是<strong>库对库</strong>（umami 那个活的 PostgreSQL，带着它的索引、它的物化汇总与它的死空间，对我们的冷层）→ <strong>小 41.8 倍</strong>。<strong>只有前一个是对等的</strong>。</li>
         <li><strong>这份数据里没有属性</strong>（umami 的 <code>event_data</code> 是 0 行），所以属性的映射要另找样本。</li>
         <li><strong>2.6% 的访客没有 session 行</strong>，所以导入后那些维度是空的（旧快照是 15% —— 新数据好得多）。</li>
         <li>工具在私有仓；记录在 #252 与 #265。</li>

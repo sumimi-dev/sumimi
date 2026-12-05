@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>属性放哪 —— 一个决定里的四个故事</title>
-<meta name="description" content="EAV 表、宽表、三种 map 与 has-props 那个位：一个决定，四个故事。EAV 表每次读都赢、别的全输，而 map 小 97%。">
+<meta name="description" content="EAV 表、宽表、三种 map 与 has_props 那个位：一个决定，四个故事。EAV 表每次读都赢、别的全输，而属性那一部分做成 map 小 97%。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/where-the-properties-live/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="属性放哪 —— 一个决定里的四个故事">
-<meta property="og:description" content="EAV 表、宽表、三种 map 与 has-props 那个位：一个决定，四个故事。EAV 表每次读都赢、别的全输，而 map 小 97%。">
+<meta property="og:description" content="EAV 表、宽表、三种 map 与 has_props 那个位：一个决定，四个故事。EAV 表每次读都赢、别的全输，而属性那一部分做成 map 小 97%。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/where-the-properties-live/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="属性放哪 —— 一个决定里的四个故事">
-<meta name="twitter:description" content="EAV 表、宽表、三种 map 与 has-props 那个位：一个决定，四个故事。EAV 表每次读都赢、别的全输，而 map 小 97%。">
+<meta name="twitter:description" content="EAV 表、宽表、三种 map 与 has_props 那个位：一个决定，四个故事。EAV 表每次读都赢、别的全输，而属性那一部分做成 map 小 97%。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "属性放哪 —— 一个决定里的四个故事", "description": "EAV 表、宽表、三种 map 与 has-props 那个位：一个决定，四个故事。EAV 表每次读都赢、别的全输，而 map 小 97%。", "url": "https://sumimi.dev/zh/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "属性放哪 —— 一个决定里的四个故事", "description": "EAV 表、宽表、三种 map 与 has_props 那个位：一个决定，四个故事。EAV 表每次读都赢、别的全输，而属性那一部分做成 map 小 97%。", "url": "https://sumimi.dev/zh/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "属性放哪 —— 一个决定里的四个故事", "item": "https://sumimi.dev/zh/blog/where-the-properties-live/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/where-the-properties-live/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/where-the-properties-live/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/where-the-properties-live/">
@@ -72,24 +72,24 @@
         站主自己的事件带着属性：访客在的套餐 · 他加进购物车那件东西的价格 · 他选的变体。<strong>那些东西住在哪儿，是一个决定，而它里面有四个故事</strong> —— 而它保住了收集器的内存没有爆。
       </p>
       <p>
-        四个故事：<strong>EAV 表</strong> · <strong>宽表</strong>（以及为什么它是 map，而不是 <code>varchar, varchar</code>）· <strong>为何是三个类型的 map</strong> · <strong><code>has-props</code> 那个位，与我们留着的那个空的 mask</strong>。
+        四个故事：<strong>EAV 表</strong> · <strong>宽表</strong>（以及为什么它是 map，而不是 <code>varchar, varchar</code>）· <strong>为何是三个类型的 map</strong> · <strong><code>has_props</code> 那个位，与我们留着的那个空的 mask</strong>。
       </p>
       <h2>我们按哪四条判</h2>
       <ol>
         <li><strong>查询时不会内存爆，或者不定溢写导致慢查询。</strong></li>
         <li><strong>写的时候不能慢</strong> —— 收集器其实是以写为主。</li>
-        <li><strong>磁盘不能大</strong> —— 热存没关系，<strong>冷存很重要</strong>（那是成本）。</li>
+        <li><strong>磁盘不能大</strong> —— 热层没关系，<strong>冷层很重要</strong>（那是成本）。</li>
         <li><strong>将来要被筛的那个标志，必须是自己一列、域名要小。</strong></li>
       </ol>
       <p>
-        <strong>读不参与这个决定。</strong> 读的可能性实在太多了，设计不过来 —— 那是第二层的事：<strong>宽表打底，上面加轻量化聚合视图</strong>。下面每一条都是照 1、2、3 量的。
+        <strong>读不参与这个决定。</strong> 读的可能性实在太多了，设计不过来 —— 那是第二层的事：<strong>宽表打底，上面加派生视图</strong>。下面每一条都是照 1、2、3 量的。
       </p>
       <h2>故事一：EAV 表赢下每一个读，输掉其余一切</h2>
       <p>
         一行一个属性，键 · 值 · 值的类型各占列，事件的上下文也在那一行上。
       </p>
       <p>
-        <strong>它有一个非常好的性质：它是窄的。</strong> 读一个属性值只读那张小表的两个列，于是它赢下我们量过的每一个读的问：
+        <strong>它有一个非常好的性质：它是窄的。</strong> 读一个属性值只读那张小表的两个列，于是我们量过的每一个读的问题，它都赢：
       </p>
       <div class="table-wrap">
         <table>
@@ -108,22 +108,22 @@
         </table>
       </div>
       <p>
-        一行一行读：七个问里有六个，EAV 是最快的那一列，有时候快一个数量级。那两个例外是「碰每一行事件的属性」而不是「碰一个属性值」的问。
+        一行一行读：七个问里有六个，EAV 是最快的那一个，有时候快一个数量级。那两个例外是「碰每一行事件的属性」而不是「碰一个属性值」的问。
       </p>
       <p>
         而它要付三笔价钱：
       </p>
       <ol>
-        <li><strong>它是第二张表</strong>，于是有 join，而 join 的内存正是我们要护的那件事：400 万行时 EAV 的 join 在进程里峰值 <strong>133.2 MiB</strong>，而同一个问在没有 join 时是 <strong>39.0 MiB</strong>。（限 128 MB 与限 1 GB 一样快 —— 都是 50 ms —— 溢写的门槛在这个量级还没到。）</li>
+        <li><strong>它是第二张表</strong>，于是有 join，而 join 的内存正是我们要护的那件事：400 万行时 EAV 的 join 在进程里峰值 <strong>133.2 MiB</strong>，而同一个问在没有 join 时是 <strong>39.0 MiB</strong>。（限 128 MB 与限 1 GB 一样快 —— 都是 50 ms —— 落盘溢写的门槛在这个量级还没到。）</li>
         <li><strong>它被写两遍</strong> —— 事件行与属性行。</li>
         <li><strong>它大</strong>：属性那部分是 <strong>13,880,845 B</strong>，而同样的属性放进三个 map 列是 <strong>375,063 B</strong> —— <strong>小 97%</strong>。</li>
       </ol>
       <p>
-        <strong>而那个决定不是把它扔掉</strong>：EAV 表<strong>留着，作为以后派生出来的加速视图</strong>（umami 就是那么做的 —— <code>event_data_pivot_mv</code>）—— <strong>只是我们那一层要保住类型，而 umami 那一层把值摊成了字符串</strong>。
+        <strong>而那个决定不是把它扔掉</strong>：EAV 表<strong>留着，作为以后要派生出来的视图</strong>（umami 就是那么做的 —— <code>event_data_pivot_mv</code>）—— <strong>只是我们那一层要保住类型，而 umami 那一层不保类型</strong>。
       </p>
       <h2>故事二：盘上 map 与数组打平，写上 map 赢</h2>
       <p>
-        三个候选，量在 100 万事件 · 69 万属性行上（产品的 DuckDB 2.0 · 限 128 MB · 两线程 · 中位数 3×5）。
+        三个候选，量的是 100 万事件 · 69 万属性行（产品的 DuckDB 2.0 · 限 128 MB · 两线程 · 中位数 3×5）。
       </p>
       <p>
         <strong>盘上</strong>（属性那部分 · Parquet zstd）：
@@ -164,12 +164,12 @@
       </p>
       <ol>
         <li><strong>空 map 每行都要付。</strong> 三个空列一百万行要 6.31 s，而 EAV 表只为 24% 的事件写属性行。</li>
-        <li><strong>用 NULL 代替空 map 快 33%</strong>（13.17 → 8.81 s）。</li>
+        <li><strong>用 NULL 代替空 map 快 33%</strong>（13.17 → 8.82 s）。</li>
         <li><strong>一个 appender 而不是两个</strong>（ClickHouse 那边每批 119 → 61 ms）。</li>
         <li><strong>六个列而不是三个列</strong>，这就是数组比 map 慢的原因（10.98 s 对 8.82 s），也比 EAV 慢 —— 每个列表各自带偏移与有效性。</li>
       </ol>
       <p>
-        <strong>数组就是 Plausible 的形状</strong>（<code>meta.key[]</code> + <code>meta.value[]</code>，它在生产里跑着），而<strong>在 ClickHouse 上数组比 map 小 2.5 倍</strong>（946,184 B 对 2,355,711 B）。那是数组唯一赢的一栏。<strong>但我们的 map 带着 ZSTD(3)</strong>（map 的默认 codec 是 LZ4），那是 <strong>559,022 B</strong>，所以 <strong>配了我们的 codec，map 在 ClickHouse 上也比数组小 1.7 倍</strong>。
+        <strong>数组就是 Plausible 的形状</strong>（<code>meta.key[]</code> + <code>meta.value[]</code>，它在生产里跑着），而<strong>在 ClickHouse 上数组比 map 小 2.5 倍</strong>（946,184 B 对 2,355,711 B）。那是数组唯一赢的一栏。<strong>但我们的 map 带着 ZSTD(3)</strong>（map 的默认 codec 是 LZ4），那是 <strong>559,022 B</strong>，所以<strong>配了我们的 codec，map 在 ClickHouse 上也比数组小 1.7 倍</strong>。
       </p>
       <p>
         <strong>而数组输在要紧的地方。</strong> 我们自己 API 的那两问更慢（取一页 11.6 对 9.0 ms · 整页读 12.7 对 8.4 ms），因为它们要读六个列表而不是三个 map。
@@ -205,7 +205,7 @@
       </p>
       <ul>
         <li><strong>SQL 用户得知道那个类型。</strong> <code>props_number['price'] &gt; 100</code> 与 <code>props_string['plan'] = 'pro'</code> 是两个问题，而跨两者的过滤得说清是哪一个。<strong>那是真的麻烦，而我们选了它。</strong></li>
-        <li><strong>而那是一个有年份的选择。</strong> Plausible 选的是 <code>varchar, varchar</code> —— <strong>值全是字符串，类型没了</strong>。那不是错，那是另一个时刻：我们选三个 map 的时候，数据的 主要消费者是 <strong>AI agent</strong>（它读形状，不读人写的 <code>WHERE</code> 子句），而 Plausible 那个选择 是人写 SQL 的时候做的。</li>
+        <li><strong>而那是一个不同时期的选择。</strong> Plausible 选的是 <code>varchar, varchar</code> —— <strong>值全是字符串，类型没了</strong>。那不是错，那是另一个时期：我们选三个 map 的时候，数据的主要消费者是 <strong>AI agent</strong>（它读形状，不读人写的 <code>WHERE</code> 子句），而 Plausible 那个选择是人写 SQL 的时候做的。</li>
       </ul>
       <p>
         <strong>我们的取舍是类型</strong>：我们保住类型，所以 SQL 用户得知道类型，因为主要消费者是 agent。<strong>他们的取舍是值</strong>：他们的值是字符串，所以 SQL 用户不用知道 —— 而 agent 拿到的是字符串。
@@ -246,17 +246,17 @@
       </p>
       <h2>我们带走四句话</h2>
       <ol>
-        <li><strong>EAV 表赢下每一个读的问，输掉其余一切</strong> —— 所以它不再是存的那一层，而是<strong>以后派生 出来的加速视图</strong>。</li>
-        <li><strong>三个 map 打赢六个数组</strong> —— 盘上一样、写更快、我们自己 API 更快 —— 而在 ClickHouse 上 配对了 codec 它们<strong>小 1.7 倍</strong>。<strong>数组就是 Plausible 的形状</strong>，所以我们是量了它，不是 猜它。</li>
-        <li><strong>类型值那份麻烦</strong> —— 因为主要消费者是 agent，因为报表不该为了比较而把数变成文本。<strong>Plausible 选字符串，是另一个时刻、为另一个消费者。</strong></li>
-        <li><strong>将来要被筛的标志，必须是自己一列、域名要小</strong>，而将来要装位的那一列，<strong>必须在那些位 之前就存在</strong> —— 否则 <code>NULL &amp; 8</code> 会悄悄把你的历史弄丢。</li>
+        <li><strong>EAV 表赢下每一个读的问题，输掉其余一切</strong> —— 所以它不再是存的那一层，而是<strong>一个以后要派生出来的视图</strong>。</li>
+        <li><strong>三个 map 打赢六个数组</strong> —— 盘上一样、写更快、我们自己 API 更快 —— 而在 ClickHouse 上配对了 codec 它们<strong>小 1.7 倍</strong>。<strong>数组就是 Plausible 的形状</strong>，所以我们是量了它，不是猜它。</li>
+        <li><strong>类型带来的那份麻烦</strong> —— 因为主要消费者是 agent，因为报表不该为了比较而把数变成文本。<strong>Plausible 选字符串，是另一个时期、为另一个消费者。</strong></li>
+        <li><strong>将来要被筛的标志，必须是自己一列、域名要小</strong>，而将来要装位的那一列，<strong>必须在那些位之前就存在</strong> —— 否则 <code>NULL &amp; 8</code> 会悄悄把你的历史弄丢。</li>
       </ol>
       <h2>这些数的边界</h2>
       <p>
-        三个候选的对照：100 万事件 · 69 万属性行；标志那几个布局：734 万行。产品的 DuckDB 2.0 · 限 128 MB · 两线程 · <strong>中位数 3×5</strong>。<strong>单跑一次的数不算数</strong> —— （我曾把「慢 25%」当结论，复量后是 6%）。
+        三个候选的对照：量的是 100 万事件 · 69 万属性行；标志的三个布局：量的是 734 万行。产品的 DuckDB 2.0 · 限 128 MB · 两线程 · <strong>中位数 3×5</strong>。<strong>单跑一次的数不算数</strong> —— （我曾把「慢 25%」当结论，复量后是 6%）。
       </p>
       <p>
-        <strong>一个我们留着的负结果</strong>：在 SQL 里直接点名那一列，<strong>两边都不剪枝</strong> —— 筛得越窄时间是平的（EAV 29/31/31/30 ms，map 34/35/34/31 ms，跨 10% / 1% / 0.1% / 不筛），所以<strong>EAV 的筛选快 7~10 倍不是因为剪枝，是因为它只读那张窄表的两个列</strong>。
+        <strong>一个我们留着的负结果</strong>：在 SQL 里直接点名那一列，<strong>两边都不剪枝</strong> —— 筛得越窄时间是平的（EAV 29/31/31/30 ms，map 34/35/34/31 ms，跨 10% / 1% / 0.1% / 不筛），所以 <strong>EAV 的筛选快 7~10 倍不是因为剪枝，是因为它只读那张窄表的两个列</strong>。
       </p>
       <p>
         方法写在这一篇里；工具在私有仓。

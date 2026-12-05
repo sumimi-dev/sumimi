@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="时间列的单位是杠杆，值的精度不是">
 <meta name="twitter:description" content="DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "时间列的单位是杠杆，值的精度不是", "description": "DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。", "url": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "时间列的单位是杠杆，值的精度不是", "description": "DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。", "url": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "时间列的单位是杠杆，值的精度不是", "item": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-unit-is-the-lever/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-unit-is-the-lever/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-unit-is-the-lever/">
 <meta name="color-scheme" content="light dark">
@@ -94,7 +94,7 @@
         </table>
       </div>
       <p>
-        表的最后两列是同一个量的两种单位，它们对得上：位宽是一段打包后占多少位，字节是那段打包在盘上占多少。<strong>少十点六位，大约等于少 1.33 字节</strong>，因为打包的位写进 64 位的字里 —— 十点六位占一个字的三分之一左右。所以 <code>created_at</code> 从 31.8 位到 21.2 位，同时从 3.98 字节到 2.65 字节
+        第二行与第三行是同一个量的两种写法，它们对得上：位宽是一段打包后占多少位，字节是那段打包在盘上占多少。<strong>少 10.6 位，大约等于少 1.33 字节</strong>，因为打包的位写进 64 位的字里 —— 10.6 位占一个字的三分之一左右。所以 <code>created_at</code> 从 31.8 位到 21.2 位，同时从 3.98 字节到 2.65 字节
       </p>
       <p>
         整个实例是<strong>盘上 −9.2%</strong>，而查询的时间没有变
