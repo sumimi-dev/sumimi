@@ -25,7 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite", "description": "Four backends is not a menu: two lines that matter and two that exist because of where you already are. DuckDB to ClickHouse without a rewrite; 21.9× the storage for PostgreSQL; 15× slower reads for SQLite.", "url": "https://sumimi.dev/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite", "item": "https://sumimi.dev/blog/why-four-backends/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-four-backends/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-four-backends/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-four-backends/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -58,11 +58,11 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
+      <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span> <a class="lang-switch" href="zh/">中文</a></p>
       <h1 class="page-title">Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite</h1>
       <p class="page-lede">
-        We ship four storage backends. That is not a menu — it is **two lines that
-matter and two that exist because of where you already are.** This is what
+        We ship four storage backends. That is not a menu — it is <strong>two lines that
+matter and two that exist because of where you already are.</strong> This is what
 each one is for, what it costs, and what we found on the way.
       </p>
     </div>
@@ -96,17 +96,9 @@ each one is for, what it costs, and what we found on the way.
         <strong>The path we mean to walk a customer along:</strong>
       </p>
       <ol>
-        <li><strong>DuckDB</strong> — a single file, no server to run, enough for a mid-sized site</li>
+        <li><strong>DuckDB</strong> — a single file, no server to run, enough for a mid-sized site, so 121.4 MB for a million visits, and the write path is the fastest of the column stores we have.</li>
+        <li><strong>ClickHouse</strong> — when the site grows, the same rows in ClickHouse cost <strong>65.7 MB</strong> (the same order) and the reads are <strong>5–6× faster</strong> (20 ms against 114 ms for a summary).</li>
       </ol>
-      <p>
-        121.4 MB for a million visits, and the write path is the fastest of the column stores we have.
-      </p>
-      <ol>
-        <li><strong>ClickHouse</strong> — when the site grows, the same rows in ClickHouse cost</li>
-      </ol>
-      <p>
-        <strong>65.7 MB</strong> (the same order) and the reads are <strong>5–6× faster</strong> (20 ms against 114 ms for a summary).
-      </p>
       <p>
         <strong>The migration is a change of backend, not a rewrite</strong>. because the <strong>shape is written once</strong> (the same schema, the same reports, the same numbers — the conformance tests prove it). and the cold tier's Parquet is a standard table that either engine can read
       </p>
@@ -133,7 +125,7 @@ each one is for, what it costs, and what we found on the way.
         </table>
       </div>
       <p>
-        <strong>That gap is the columnar advantage, and it comes from one property: append-only data.</strong>. In a row store every row carries its own overhead (header, null bitmap, alignment) and the same value repeated in a column is stored again and again. In a column store the repetition is what the compressor eats. <strong>and an event table is append-only by nature</strong>. <strong>we are not wasting anything on a general-purpose engine's flexibility — we are paying for the flexibility we do not use</strong>
+        <strong>That gap is the columnar advantage, and it comes from one property: append-only data.</strong>  In a row store every row carries its own overhead (header, null bitmap, alignment) and the same value repeated in a column is stored again and again. In a column store the repetition is what the compressor eats. <strong>and an event table is append-only by nature</strong>. <strong>we are not wasting anything on a general-purpose engine's flexibility — we are paying for the flexibility we do not use</strong>
       </p>
       <p>
         <strong>We will look at whether PostgreSQL can do better.</strong> That door is open, and nothing here says the answer is "no" — it says the answer is <strong>21.9× today</strong>
@@ -182,29 +174,11 @@ each one is for, what it costs, and what we found on the way.
       </div>
       <h2>What we take away</h2>
       <ol>
-        <li><strong>Four backends is not a menu: two lines and two accommodations.</strong> The core</li>
+        <li><strong>Four backends is not a menu: two lines and two accommodations.</strong> The core line is DuckDB → ClickHouse, and the move between them is a change of backend, not a rewrite — because the shape is written once.</li>
+        <li><strong>The other two exist because of where you already are</strong>, and the numbers say what they cost: <strong>21.9× the storage</strong> for PostgreSQL, <strong>15× slower reads</strong> for SQLite.</li>
+        <li><strong>The reason columnar wins here is not fashion — it is that event data is append-only</strong>, and that is exactly the shape a column store's compression eats.</li>
+        <li><strong>The experiment that did not ship is still worth having</strong>: SQLite's write and memory numbers are what told us the storage could be Parquet-ified. and that became the cold tier. <strong>the hybrid was the road to it</strong></li>
       </ol>
-      <p>
-        line is DuckDB → ClickHouse, and the move between them is a change of backend, not a rewrite — because the shape is written once.
-      </p>
-      <ol>
-        <li><strong>The other two exist because of where you already are</strong>, and the numbers</li>
-      </ol>
-      <p>
-        say what they cost: <strong>21.9× the storage</strong> for PostgreSQL, <strong>15× slower reads</strong> for SQLite.
-      </p>
-      <ol>
-        <li>**The reason columnar wins here is not fashion — it is that event data is</li>
-      </ol>
-      <p>
-        append-only**, and that is exactly the shape a column store's compression eats.
-      </p>
-      <ol>
-        <li><strong>The experiment that did not ship is still worth having</strong>: SQLite's write</li>
-      </ol>
-      <p>
-        and memory numbers are what told us the storage could be Parquet-ified. and that became the cold tier. <strong>the hybrid was the road to it</strong>
-      </p>
       <h2>Caveats</h2>
       <p>
         The four-way table is one round on one machine (the scoreboard's tier: 1,000,000 visits · 2,767,665 rows). The write measurements are from another round, and the memory numbers from a third (three years of history, 20,000/s) — <strong>each comparison is inside its own round</strong>, and the rounds are not interchangeable.

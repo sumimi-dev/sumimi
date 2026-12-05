@@ -43,9 +43,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../">首页</a></li>
-        <li><a href="../../docs/">文档</a></li>
-        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="../../../">首页</a></li>
+        <li><a href="../../../docs/">文档</a></li>
+        <li><a href="../../zh/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -198,17 +198,9 @@
         <strong>而决定它的两个问题</strong>（所有者 2026-12-05）：
       </p>
       <ol>
-        <li><strong>checkpoint 的选择很要紧</strong>。DuckDB 那一侧的旋钮最多买 27%。</li>
+        <li><strong>checkpoint 的选择很要紧</strong>。DuckDB 那一侧的旋钮最多买 27%。而导出的频率 · 热库的大小 · 封口的代价都得对上。<strong>那是一个有好几个旋钮的设计，而每一个旋钮都是一个决定</strong></li>
+        <li><strong>热数据查询与自定义查询，SQLite 的短板太明显</strong>。它的读<strong>慢 15 倍</strong> （summary 1,714 ms 对 DuckDB 的 114 ms）。<strong>而那不是一个旋钮能修的</strong>：<strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong>。<strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）。<strong>那是「我们无法知道数据分析的需求」这句话的价钱</strong></li>
       </ol>
-      <p>
-        而导出的频率 · 热库的大小 · 封口的代价都得对上。<strong>那是一个有好几个旋钮的设计，而每一个旋钮都是一个决定</strong>
-      </p>
-      <ol>
-        <li><strong>热数据查询与自定义查询，SQLite 的短板太明显</strong>。它的读<strong>慢 15 倍</strong></li>
-      </ol>
-      <p>
-        （summary 1,714 ms 对 DuckDB 的 114 ms）。<strong>而那不是一个旋钮能修的</strong>：<strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong>。<strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）。<strong>那是「我们无法知道数据分析的需求」这句话的价钱</strong>
-      </p>
       <h2>四 · 那它值在哪</h2>
       <p>
         <strong>模式没有发货。想法发了。</strong>
@@ -243,9 +235,9 @@
     </p>
     <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../">首页</a></li>
-      <li><a href="../../docs/">文档</a></li>
-      <li><a href="../../blog/">博客</a></li>
+      <li><a href="../../../">首页</a></li>
+      <li><a href="../../../docs/">文档</a></li>
+      <li><a href="../../blog/">Blog</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

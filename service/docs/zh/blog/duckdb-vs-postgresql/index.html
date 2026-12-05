@@ -43,9 +43,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../">首页</a></li>
-        <li><a href="../../docs/">文档</a></li>
-        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="../../../">首页</a></li>
+        <li><a href="../../../docs/">文档</a></li>
+        <li><a href="../../zh/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -111,23 +111,10 @@
         三件事跟着来，三件都在数上看得见
       </p>
       <ol>
-        <li><strong>每一行都带自己的开销</strong>。一个 tuple 有头部、有空值位图、有对齐。</li>
+        <li><strong>每一行都带自己的开销</strong>。一个 tuple 有头部、有空值位图、有对齐。没有按列的字典，也没有按列的压缩。同一列里重复的值，就再存一遍</li>
+        <li><strong>宽列就按原样存</strong>。我们那一行有页面标题 · referrer 路径 · agent · 三个属性 map。在行存里它们是内联的，页面就被它们填满了</li>
+        <li><strong>行不被聚起来</strong>。没有「同一个字符串，四万次」那样的列段。只有「一行，按顺序」那样的堆页</li>
       </ol>
-      <p>
-        没有按列的字典，也没有按列的压缩。同一列里重复的值，就再存一遍
-      </p>
-      <ol>
-        <li><strong>宽列就按原样存</strong>。我们那一行有页面标题 · referrer 路径 · agent ·</li>
-      </ol>
-      <p>
-        三个属性 map。在行存里它们是内联的，页面就被它们填满了
-      </p>
-      <ol>
-        <li><strong>行不被聚起来</strong>。没有「同一个字符串，四万次」那样的列段。</li>
-      </ol>
-      <p>
-        只有「一行，按顺序」那样的堆页
-      </p>
       <p>
         最能说明问题的那个数，是我们自己的发布说明里那个：<strong>UUID 是 16 字节且压不动，计数器是 1 字节且压得动</strong>。在 DuckDB 里那个计数器是 <strong>0.39 B/行</strong>。<strong>在 PostgreSQL 里那个 id 是堆 tuple 里的 16 字节 UUID</strong> —— <strong>同样的信息，一千倍的字节</strong>
       </p>
@@ -162,24 +149,11 @@
       </ul>
       <h2>六 · 我们带走的四句话</h2>
       <ol>
-        <li><strong>引擎比调优值钱</strong>。同一个产品 · 同一批行 · 同一套报表。</li>
-      </ol>
-      <p>
-        我们自己的两个后端之间，盘上差 <strong>22 倍</strong>
-      </p>
-      <ol>
+        <li><strong>引擎比调优值钱</strong>。同一个产品 · 同一批行 · 同一套报表。我们自己的两个后端之间，盘上差 <strong>22 倍</strong></li>
         <li><strong>把行存当列存用，两头都付钱</strong>。一次是每行的开销，一次是扫描</li>
-        <li><strong>数据的形状比引擎的形状更值钱</strong>。umami 在 PostgreSQL 里比我们的后端大 3 倍，</li>
+        <li><strong>数据的形状比引擎的形状更值钱</strong>。umami 在 PostgreSQL 里比我们的后端大 3 倍，原因是那张属性表。<strong>而那件事我们已经学过怎么做得不一样</strong></li>
+        <li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 20.6 s）<strong>而那是错的优势</strong>。对一个仪表盘来说，<strong>慢 16 倍的读才是手感</strong></li>
       </ol>
-      <p>
-        原因是那张属性表。<strong>而那件事我们已经学过怎么做得不一样</strong>
-      </p>
-      <ol>
-        <li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 20.6 s）<strong>而那是错的优势</strong>。</li>
-      </ol>
-      <p>
-        对一个仪表盘来说，<strong>慢 16 倍的读才是手感</strong>
-      </p>
       <h2>七 · 这些数的边界</h2>
       <p>
         我们的数 · 一轮 · 一台机器（macOS / arm64）：100 万次访问 · 2,767,665 行 · 56 列。DuckDB 那一格<strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 M（50 B/浏览），<strong>仍然比我们的 PostgreSQL 后端小 9 倍</strong>。记分牌在 #247，工具在私有仓
@@ -201,9 +175,9 @@
     </p>
     <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../">首页</a></li>
-      <li><a href="../../docs/">文档</a></li>
-      <li><a href="../../blog/">博客</a></li>
+      <li><a href="../../../">首页</a></li>
+      <li><a href="../../../docs/">文档</a></li>
+      <li><a href="../../blog/">Blog</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

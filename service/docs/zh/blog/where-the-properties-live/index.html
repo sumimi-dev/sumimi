@@ -43,9 +43,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../">首页</a></li>
-        <li><a href="../../docs/">文档</a></li>
-        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="../../../">首页</a></li>
+        <li><a href="../../../docs/">文档</a></li>
+        <li><a href="../../zh/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -80,11 +80,8 @@
         还有第四条，那条才是要紧的：
       </p>
       <ol>
-        <li><strong>至于读，读的可能性实在太多了</strong>。<strong>那是第二层的事</strong> ——</li>
+        <li><strong>至于读，读的可能性实在太多了</strong>。<strong>那是第二层的事</strong> —— <strong>宽表打底 + 轻量化聚合视图</strong></li>
       </ol>
-      <p>
-        <strong>宽表打底 + 轻量化聚合视图</strong>
-      </p>
       <p>
         <strong>读不参与这个决定</strong>。下面每一条都是照 1 2 3 量的
       </p>
@@ -115,18 +112,10 @@
         而它要付三笔价钱
       </p>
       <ol>
-        <li><strong>它是第二张表</strong>。于是有 join。<strong>而 join 的内存正是我们要护的那件事</strong>：</li>
-      </ol>
-      <p>
-        400 万行时 EAV 的 join 在进程里峰值 <strong>133.2 MiB</strong>，而同一个问在没有 join 时是 <strong>39.0 MiB</strong>。（限 128 MB 与限 1 GB 一样快 —— 都是 50 ms。<strong>溢写的门槛在这个量级还没到</strong>）
-      </p>
-      <ol>
+        <li><strong>它是第二张表</strong>。于是有 join。<strong>而 join 的内存正是我们要护的那件事</strong>：400 万行时 EAV 的 join 在进程里峰值 <strong>133.2 MiB</strong>，而同一个问在没有 join 时是 <strong>39.0 MiB</strong>。（限 128 MB 与限 1 GB 一样快 —— 都是 50 ms。<strong>溢写的门槛在这个量级还没到</strong>）</li>
         <li><strong>它被写两遍</strong> —— 事件行与属性行</li>
-        <li><strong>它大</strong>：属性那部分是 <strong>13,880,845 B</strong>，而同样的属性放进三个 map 列是 <strong>375,063 B</strong></li>
+        <li><strong>它大</strong>：属性那部分是 <strong>13,880,845 B</strong>，而同样的属性放进三个 map 列是 <strong>375,063 B</strong> —— <strong>小 97%</strong></li>
       </ol>
-      <p>
-        <strong>小 97%</strong>
-      </p>
       <p>
         <strong>而那个决定不是把它扔掉</strong>：EAV 表<strong>留着，作为以后派生出来的加速视图</strong> （umami 就是那么做的 —— <code>event_data_pivot_mv</code>）。<strong>只是我们那一层要保住类型，而 umami 那一层把值摊成了字符串</strong>
       </p>
@@ -249,29 +238,11 @@
       </p>
       <h2>六 · 我们带走四句话</h2>
       <ol>
-        <li><strong>EAV 表赢下每一个读的问，输掉其余一切</strong>。<strong>所以它不再是存的那一层</strong>，</li>
+        <li><strong>EAV 表赢下每一个读的问，输掉其余一切</strong>。<strong>所以它不再是存的那一层</strong>，而是<strong>以后派生出来的加速视图</strong></li>
+        <li><strong>三个 map 打赢六个数组</strong> —— 盘上一样 · 写更快 · 我们自己的 API 更快。而在 ClickHouse 上配对了 codec 它们<strong>小 1.7 倍</strong>。<strong>而数组就是 Plausible 的形状</strong>。<strong>所以我们是量了它，不是猜它</strong></li>
+        <li><strong>类型值那份麻烦</strong>。因为主要消费者是 agent。<strong>因为报表不该为了比较而把数变成文本</strong>。<strong>Plausible 选字符串，是另一个时刻、为另一个消费者</strong></li>
+        <li><strong>将来要被筛的标志，必须是自己一列、域名要小</strong>。<strong>而将来要装位的那一列，必须在那些位之前就存在</strong>。<strong>否则 <code>NULL &amp; 8</code> 会悄悄把你的历史弄丢</strong></li>
       </ol>
-      <p>
-        而是<strong>以后派生出来的加速视图</strong>
-      </p>
-      <ol>
-        <li><strong>三个 map 打赢六个数组</strong> —— 盘上一样 · 写更快 · 我们自己的 API 更快。</li>
-      </ol>
-      <p>
-        而在 ClickHouse 上配对了 codec 它们<strong>小 1.7 倍</strong>。<strong>而数组就是 Plausible 的形状</strong>。<strong>所以我们是量了它，不是猜它</strong>
-      </p>
-      <ol>
-        <li><strong>类型值那份麻烦</strong>。因为主要消费者是 agent。</li>
-      </ol>
-      <p>
-        <strong>因为报表不该为了比较而把数变成文本</strong>。<strong>Plausible 选字符串，是另一个时刻、为另一个消费者</strong>
-      </p>
-      <ol>
-        <li><strong>将来要被筛的标志，必须是自己一列、域名要小</strong>。</li>
-      </ol>
-      <p>
-        <strong>而将来要装位的那一列，必须在那些位之前就存在</strong>。<strong>否则 <code>NULL &amp; 8</code> 会悄悄把你的历史弄丢</strong>
-      </p>
       <h2>七 · 这些数的边界</h2>
       <p>
         三个候选的对照：100 万事件 · 69 万属性行；标志那几个布局：734 万行。产品的 DuckDB 2.0 · 限 128 MB · 两线程 · <strong>中位数 3×5</strong>。<strong>单跑一次的数不算数</strong>。（我曾把「慢 25%」当结论，复量后是 6%）
@@ -299,9 +270,9 @@
     </p>
     <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../">首页</a></li>
-      <li><a href="../../docs/">文档</a></li>
-      <li><a href="../../blog/">博客</a></li>
+      <li><a href="../../../">首页</a></li>
+      <li><a href="../../../docs/">文档</a></li>
+      <li><a href="../../blog/">Blog</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

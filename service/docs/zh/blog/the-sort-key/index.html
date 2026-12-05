@@ -43,9 +43,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../">首页</a></li>
-        <li><a href="../../docs/">文档</a></li>
-        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="../../../">首页</a></li>
+        <li><a href="../../../docs/">文档</a></li>
+        <li><a href="../../zh/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -286,24 +286,9 @@
       </p>
       <h2>十 · 我们带走的四句话</h2>
       <ol>
-        <li><strong>历史在 Parquet 里</strong>（DuckDB 最常见的用法：S3 上的 Parquet · Iceberg 表 · 冷层），</li>
-      </ol>
-      <p>
-        <strong>排序键值大约 8%</strong>。把一个东西的行放在一起，<strong>并且量一量</strong>
-      </p>
-      <ol>
-        <li><strong>历史在 DuckDB 自己的文件里</strong>，排序只值 1.6%。<strong>搬成 Parquet 值得多得多</strong></li>
-      </ol>
-      <p>
-        （我们的数：30.5 对 17.5 B/行）
-      </p>
-      <ol>
-        <li><strong>量文件，不要量行数</strong>。<code>pragma_database_size()</code> 把死块摆出来，行数不会。</li>
-      </ol>
-      <p>
-        我们的热库文件比它的内容大 30%，数行数是数不出来的
-      </p>
-      <ol>
+        <li><strong>历史在 Parquet 里</strong>（DuckDB 最常见的用法：S3 上的 Parquet · Iceberg 表 · 冷层），<strong>排序键值大约 8%</strong>。把一个东西的行放在一起，<strong>并且量一量</strong></li>
+        <li><strong>历史在 DuckDB 自己的文件里</strong>，排序只值 1.6%。<strong>搬成 Parquet 值得多得多</strong> （我们的数：30.5 对 17.5 B/行）</li>
+        <li><strong>量文件，不要量行数</strong>。<code>pragma_database_size()</code> 把死块摆出来，行数不会。我们的热库文件比它的内容大 30%，数行数是数不出来的</li>
         <li><strong>压实值得做</strong>，重写一遍把热库的 30% 要回来了。别的我们试过的都没有</li>
       </ol>
       <h2>十一 · 这些数的边界</h2>
@@ -333,9 +318,9 @@
     </p>
     <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../">首页</a></li>
-      <li><a href="../../docs/">文档</a></li>
-      <li><a href="../../blog/">博客</a></li>
+      <li><a href="../../../">首页</a></li>
+      <li><a href="../../../docs/">文档</a></li>
+      <li><a href="../../blog/">Blog</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

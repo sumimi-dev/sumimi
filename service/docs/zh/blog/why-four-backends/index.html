@@ -43,9 +43,9 @@
     </a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li><a href="../../">首页</a></li>
-        <li><a href="../../docs/">文档</a></li>
-        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="../../../">首页</a></li>
+        <li><a href="../../../docs/">文档</a></li>
+        <li><a href="../../zh/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -95,17 +95,9 @@
         <strong>我们要带客户走的那条路</strong>：
       </p>
       <ol>
-        <li><strong>DuckDB</strong> —— 一个文件，不用起服务，<strong>一个中型站点够用</strong>。</li>
+        <li><strong>DuckDB</strong> —— 一个文件，不用起服务，<strong>一个中型站点够用</strong>。一百万次访问 121.4 M，而写路径是我们几个列存里最快的</li>
+        <li><strong>ClickHouse</strong> —— 站点长大了，<strong>同一批行进 CH 是 65.7 M</strong>（同一档）。而读<strong>快 5~6 倍</strong>（summary 20 ms 对 114 ms）</li>
       </ol>
-      <p>
-        一百万次访问 121.4 M，而写路径是我们几个列存里最快的
-      </p>
-      <ol>
-        <li><strong>ClickHouse</strong> —— 站点长大了，<strong>同一批行进 CH 是 65.7 M</strong>（同一档）。</li>
-      </ol>
-      <p>
-        而读<strong>快 5~6 倍</strong>（summary 20 ms 对 114 ms）
-      </p>
       <p>
         <strong>那一次迁移是换个后端，不是重写</strong>。因为<strong>形状只写一次</strong> （同一套 schema · 同一套报表 · 同一套数。conformance 测试证明这件事）。而冷层那些 Parquet 分片是标准表。<strong>两个引擎都读得动</strong>
       </p>
@@ -181,29 +173,11 @@
       </div>
       <h2>六 · 我们带走四句话</h2>
       <ol>
-        <li><strong>四个后端不是一张菜单：两条线，两个迁就</strong>。核心线是 DuckDB → ClickHouse，</li>
+        <li><strong>四个后端不是一张菜单：两条线，两个迁就</strong>。核心线是 DuckDB → ClickHouse，<strong>中间那一步是换个后端，不是重写</strong> —— 因为形状只写一次</li>
+        <li><strong>另外两条因为你已经在用什么，而数把价钱说清了</strong>：<strong>PostgreSQL 多 21.9 倍的存储</strong>，<strong>SQLite 读慢 15 倍</strong></li>
+        <li><strong>列存赢在这里不是赶时髦 —— 是因为事件数据只追加</strong>。<strong>而那正好是列存的压缩吃得下的形状</strong></li>
+        <li><strong>没发货的那个实验仍然值得做</strong>：SQLite 的写与内存那两个数让我们想到「存储可以 Parquet 化」。<strong>而那变成了冷层</strong>。<strong>混合模式是通往它的路</strong></li>
       </ol>
-      <p>
-        <strong>中间那一步是换个后端，不是重写</strong> —— 因为形状只写一次
-      </p>
-      <ol>
-        <li><strong>另外两条因为你已经在用什么，而数把价钱说清了</strong>：<strong>PostgreSQL 多 21.9 倍的存储</strong>，</li>
-      </ol>
-      <p>
-        <strong>SQLite 读慢 15 倍</strong>
-      </p>
-      <ol>
-        <li><strong>列存赢在这里不是赶时髦 —— 是因为事件数据只追加</strong>。</li>
-      </ol>
-      <p>
-        <strong>而那正好是列存的压缩吃得下的形状</strong>
-      </p>
-      <ol>
-        <li><strong>没发货的那个实验仍然值得做</strong>：SQLite 的写与内存那两个数让我们想到「存储可以</li>
-      </ol>
-      <p>
-        Parquet 化」。<strong>而那变成了冷层</strong>。<strong>混合模式是通往它的路</strong>
-      </p>
       <h2>七 · 这些数的边界</h2>
       <p>
         四条线那张表是<strong>一轮 · 一台机器</strong>（记分牌那一档：100 万访问 · 2,767,665 行）。写的那些数是另一轮。内存那两个数是第三轮（三年历史 · 20,000/s）。<strong>每个比法都在它自己那一轮里</strong>。<strong>三轮不可互换</strong>
@@ -228,9 +202,9 @@
     </p>
     <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
     <ul>
-      <li><a href="../../">首页</a></li>
-      <li><a href="../../docs/">文档</a></li>
-      <li><a href="../../blog/">博客</a></li>
+      <li><a href="../../../">首页</a></li>
+      <li><a href="../../../docs/">文档</a></li>
+      <li><a href="../../blog/">Blog</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

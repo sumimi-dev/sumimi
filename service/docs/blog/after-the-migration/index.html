@@ -25,7 +25,7 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "After the migration — what umami's data weighs once it is in ours", "description": "Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami's own tables.", "url": "https://sumimi.dev/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "After the migration — what umami's data weighs once it is in ours", "item": "https://sumimi.dev/blog/after-the-migration/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/after-the-migration/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/after-the-migration/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/after-the-migration/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -58,12 +58,12 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
+      <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span> <a class="lang-switch" href="zh/">中文</a></p>
       <h1 class="page-title">After the migration — what umami's data weighs once it is in ours</h1>
       <p class="page-lede">
         Our feature list follows umami's, so the question people ask is the obvious
-one: **can I just bring my umami database across, and what will it weigh
-afterwards?** This is the measurement of that — on a real umami, not a
+one: <strong>can I just bring my umami database across, and what will it weigh
+afterwards?</strong> This is the measurement of that — on a real umami, not a
 fixture.
       </p>
     </div>
@@ -113,7 +113,7 @@ fixture.
         <li>and we carry one more column (<code>session_start</code>).</li>
       </ul>
       <p>
-        <strong>Our shape is bigger on purpose</strong>, because a report never has to reach for a second table. The price has to be paid back twice over, and it is.
+        <strong>Our shape is bigger on purpose</strong>, because a report never has to reach for a second table.  The price has to be paid back twice over, and it is.
       </p>
       <h3>Lever two: the ids are the saving</h3>
       <div class="table-wrap">
@@ -152,7 +152,7 @@ fixture.
       </p>
       <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
       <p>
-        <strong>The "expensive" transformation is the cheap one.</strong>. What was expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports never have to reach for a second table
+        <strong>The "expensive" transformation is the cheap one.</strong>  What was expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports never have to reach for a second table
       </p>
       <h2>The whole thing, end to end</h2>
       <p>
@@ -184,35 +184,17 @@ fixture.
       </p>
       <h2>What the rewrite costs, said plainly</h2>
       <ul>
-        <li><strong>The rewritten ids no longer correspond one-to-one with umami's.</strong>, so to reconcile the books you need the mapping: 2,307,917 visitors + 4,600,970 sessions  — <strong>two small tables</strong>, optionally exported.</li>
+        <li><strong>The rewritten ids no longer correspond one-to-one with umami's.</strong>  To reconcile the books you need the mapping: 2,307,917 visitors + 4,600,970 sessions  — <strong>two small tables</strong>, optionally exported.</li>
         <li><strong>The rewritten <code>event_id</code> / <code>visit_id</code> belong to <em>this</em> instance</strong>, so they are only meaningful here — which is what our ids are defined to be.</li>
         <li><strong><code>session_id</code> is the first 8 bytes of an md5</strong>, not our own hash, so <strong>the same visitor must still line up before and after the migration</strong>. <strong>the mapping table is the only thing that can do that</strong></li>
       </ul>
       <h2>What we take away</h2>
       <ol>
-        <li><strong>A migrated database's size is decided by three levers</strong>: the shape, the</li>
+        <li><strong>A migrated database's size is decided by three levers</strong>: the shape, the ids, and the row order. Ours: <strong>+165 MB, −217 MB, −130 MB</strong>.</li>
+        <li><strong>The shape is the expensive one, and it is bought on purpose</strong> — a report never reaches for a second table.</li>
+        <li><strong>The rewrite is cheap</strong> (8.4 seconds for 7.3M rows). so the question is never "can we afford to rewrite the ids" but "should the shape have been different".</li>
+        <li><strong>The order is free</strong>. the same reasoning that took 8.5% off our Parquet shards takes 24% off a migrated database.</li>
       </ol>
-      <p>
-        ids, and the row order. Ours: <strong>+165 MB, −217 MB, −130 MB</strong>.
-      </p>
-      <ol>
-        <li><strong>The shape is the expensive one, and it is bought on purpose</strong> — a report</li>
-      </ol>
-      <p>
-        never reaches for a second table.
-      </p>
-      <ol>
-        <li><strong>The rewrite is cheap</strong> (8.4 seconds for 7.3M rows). so the question</li>
-      </ol>
-      <p>
-        is never "can we afford to rewrite the ids" but "should the shape have been different".
-      </p>
-      <ol>
-        <li><strong>The order is free</strong>. the same reasoning that took 8.5% off our</li>
-      </ol>
-      <p>
-        Parquet shards takes 24% off a migrated database.
-      </p>
       <h2>Caveats</h2>
       <ul>
         <li><strong>Two different comparisons, and they are not the same one.</strong> 397.6 MB against 225.6 MB is <strong>table against table</strong> (both as Parquet)  — 43% smaller. The 12.96 GB against 310 MB is <strong>database against database</strong> (umami's live PostgreSQL, with its indexes, its materialized summaries and its dead space, against our cold tier)  — 41.8× smaller. Only the first one is apples to apples.</li>
