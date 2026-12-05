@@ -1,0 +1,29 @@
+the tier       default
+visits         1000000
+rows           2767665
+
+=== the hot tier ===
+today          120111104 B   (43.4 B/row)
+
+=== the same rows, written again ===
+plain          84447232 B   (30.5 B/row)
+D-079's shape  83136512 B   (30.0 B/row)
+the order      1.6% smaller than the plain one
+against today  30.8% smaller than the product's file
+
+=== 访问成串 ===
+today          24.0%
+plain          24.0%
+D-079's shape  99.9%
+
+=== the blocks (256 KB each) ===
+today            453 blocks   used   339   free   114 (25%)
+plain            322 blocks   used   322   free     0 (0%)
+D-079's shape    317 blocks   used   317   free     0 (0%)
+
+=== how big must the appends be ===
+the batch        the file   B/row   blocks     free    free %
+5000            119586816    43.2      453      114       25%
+20000           119062528    43.0      451      120       27%
+100000          113557504    41.0      430      112       26%
+one write        83935232    30.3      317        0        0%

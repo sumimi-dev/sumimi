@@ -1,0 +1,70 @@
+the tier       default
+visits         1000000
+rows           2767665
+
+=== our duckdb ===
+write          191.0 s
+archive        23.0 s
+cold tier      48434220 B   (17.5 B/row)
+
+shards         24 files
+their bytes    48434220 B   (17.5 B/row)
+访问成串        today 99.9%
+              the new key (D-079)    17.5 B/row   (0.2% smaller)   访问成串 99.9%
+              the key of clickhouse  17.5 B/row   (0.2% smaller)   访问成串 99.9%
+
+=== our clickhouse ===
+write          96.3 s
+clickhouse     79954726 B   (28.9 B/row)
+
+=== every column (bytes a row) ===
+column               our shards    the new key (D-079)  the key of clickhouse   clickhouse    we - ch
+session_id                 2.87                   2.87                   2.87         5.28      -2.41
+created_at                 3.57                   3.57                   3.57         2.28       1.29
+event_id                   2.39                   2.36                   2.36         1.62       0.76
+referrer_path              1.76                   1.76                   1.76         2.13      -0.36
+page_title                 0.30                   0.30                   0.30         1.93      -1.64
+url_path                   0.30                   0.29                   0.30         1.52      -1.23
+session_start              1.22                   1.22                   1.22         1.07       0.15
+cls                        0.00                   0.00                   0.00         1.00      -1.00
+fcp                        0.00                   0.00                   0.00         1.00      -1.00
+inp                        0.00                   0.00                   0.00         1.00      -1.00
+lcp                        0.00                   0.00                   0.00         1.00      -1.00
+ttfb                       0.00                   0.00                   0.00         1.00      -1.00
+visit_id                   0.57                   0.57                   0.57         0.82      -0.25
+city                       0.30                   0.30                   0.30         0.41      -0.10
+screen                     0.30                   0.30                   0.30         0.41      -0.10
+subdivision                0.30                   0.30                   0.30         0.41      -0.10
+os_version                 0.28                   0.28                   0.28         0.38      -0.10
+language                   0.26                   0.26                   0.26         0.35      -0.09
+region                     0.26                   0.26                   0.26         0.35      -0.09
+referrer_domain            0.24                   0.24                   0.24         0.33      -0.09
+browser_version            0.24                   0.24                   0.24         0.32      -0.08
+os                         0.24                   0.24                   0.24         0.32      -0.08
+channel                    0.25                   0.25                   0.25         0.32      -0.07
+referrer_name              0.21                   0.21                   0.21         0.31      -0.10
+props_string               0.00                   0.00                   0.00         0.29      -0.29
+props_number               0.00                   0.00                   0.00         0.28      -0.28
+browser                    0.18                   0.18                   0.18         0.28      -0.10
+hostname                   0.00                   0.00                   0.00         0.23      -0.23
+device                     0.14                   0.14                   0.14         0.22      -0.09
+tag                        0.11                   0.11                   0.11         0.17      -0.06
+event_name                 0.11                   0.11                   0.11         0.17      -0.06
+has_props                  0.08                   0.08                   0.08         0.17      -0.09
+utm_source                 0.10                   0.10                   0.10         0.16      -0.06
+event_type                 0.08                   0.08                   0.08         0.14      -0.06
+utm_campaign               0.08                   0.08                   0.08         0.13      -0.06
+utm_term                   0.08                   0.08                   0.08         0.13      -0.06
+utm_content                0.08                   0.08                   0.08         0.13      -0.06
+utm_medium                 0.08                   0.08                   0.08         0.13      -0.06
+props_number, key_value, value       0.12                   0.12                   0.12         0.00       0.12
+props_string, key_value, value       0.11                   0.11                   0.11         0.00       0.11
+props_number, key_value, key       0.09                   0.09                   0.09         0.00       0.09
+props_string, key_value, key       0.09                   0.09                   0.09         0.00       0.09
+the columns               17.40                  17.37                  17.37        28.31     -10.91
+
+the report     846147 page views / 284908 visitors / 347013 views
+
+=== on the disk (the database closed) ===
+hot after      2146304 B   (0.8 B/row)
+duckdb + cold  50580524 B   (18.3 B/row)   ← the row that loses
