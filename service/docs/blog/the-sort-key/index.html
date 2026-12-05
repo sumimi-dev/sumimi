@@ -432,7 +432,8 @@
       <p>
         Multiply your daily page views by the per-view cost and you have the disk you will need. The
         per-view figures below are the measured ones from this post — 21 bytes with the cold tier on,
-        50 bytes with DuckDB's own file alone, and 4 750 bytes on Umami + PostgreSQL:
+        50 bytes with DuckDB's own file alone, and 1 396 bytes on Umami + PostgreSQL — what the disk
+        actually took on our dataset:
       </p>
       <div class="table-wrap">
         <table>
@@ -440,13 +441,13 @@
             <tr><th>your traffic</th><th>Umami + PostgreSQL</th><th>Sumimi, DuckDB only</th><th>Sumimi, cold tier on</th></tr>
           </thead>
           <tbody>
-            <tr><td>100 page views a day</td><td>173 MB a year</td><td>1.8 MB a year</td><td>0.8 MB a year</td></tr>
-            <tr><td>10 000 page views a day</td><td>17.3 GB a year</td><td>183 MB a year</td><td>77 MB a year</td></tr>
+            <tr><td>100 page views a day</td><td>51 MB a year</td><td>1.8 MB a year</td><td>0.77 MB a year</td></tr>
+            <tr><td>10 000 page views a day</td><td>5.1 GB a year</td><td>183 MB a year</td><td>77 MB a year</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        A 40 GB disk with 10 000 page views a day lasts about <strong>two months</strong> on Umami +
+        A 40 GB disk with 10 000 page views a day holds about <strong>eight years</strong> of Umami +
         PostgreSQL. On Sumimi it is <strong>decades</strong> — the disk stops being the thing that ends
         your subscription. That is the whole argument of this post in one table.
       </p>
