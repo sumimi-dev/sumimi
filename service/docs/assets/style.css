@@ -1076,10 +1076,24 @@ hr {
 .post-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 0.25rem 0.85rem;
   margin: 0 0 0.5rem;
   font-size: 0.84rem;
   color: var(--fg-faint);
+}
+
+/* The language switch — it has to be visible, or it is not a switch. */
+.lang-switch {
+  color: var(--accent-fg);
+  text-decoration: none;
+  border-bottom: 1px solid var(--accent-fg);
+  padding-bottom: 1px;
+}
+
+.lang-switch:hover {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
 }
 
 .post-head {
