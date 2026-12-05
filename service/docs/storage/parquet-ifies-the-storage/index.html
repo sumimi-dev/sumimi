@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The storage problem can be solved by Parquet-ifying it</title>
-<meta name="description" content="The hot data's space is temporary, so the write can compress less — and the history is Parquet, read by the columnar engine. That is the cold tier, and it came out of an experiment we did not ship.">
+<meta name="description" content="A row store writes fast and reads slowly; a column store writes slowly and reads fast. The hot data is temporary — so the hot days can stay in a row store, the history can be Parquet, and the queries can run in the columnar engine over both.">
 <link rel="canonical" href="https://sumimi.dev/storage/parquet-ifies-the-storage/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="The storage problem can be solved by Parquet-ifying it">
-<meta property="og:description" content="The hot data's space is temporary, so the write can compress less — and the history is Parquet, read by the columnar engine. That is the cold tier, and it came out of an experiment we did not ship.">
+<meta property="og:description" content="A row store writes fast and reads slowly; a column store writes slowly and reads fast. The hot data is temporary — so the hot days can stay in a row store, the history can be Parquet, and the queries can run in the columnar engine over both.">
 <meta property="og:url" content="https://sumimi.dev/storage/parquet-ifies-the-storage/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The storage problem can be solved by Parquet-ifying it">
-<meta name="twitter:description" content="The hot data's space is temporary, so the write can compress less — and the history is Parquet, read by the columnar engine. That is the cold tier, and it came out of an experiment we did not ship.">
+<meta name="twitter:description" content="A row store writes fast and reads slowly; a column store writes slowly and reads fast. The hot data is temporary — so the hot days can stay in a row store, the history can be Parquet, and the queries can run in the columnar engine over both.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The storage problem can be solved by Parquet-ifying it", "description": "The hot data's space is temporary, so the write can compress less — and the history is Parquet, read by the columnar engine. That is the cold tier, and it came out of an experiment we did not ship.", "url": "https://sumimi.dev/storage/parquet-ifies-the-storage/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/parquet-ifies-the-storage/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The storage problem can be solved by Parquet-ifying it", "description": "A row store writes fast and reads slowly; a column store writes slowly and reads fast. The hot data is temporary — so the hot days can stay in a row store, the history can be Parquet, and the queries can run in the columnar engine over both.", "url": "https://sumimi.dev/storage/parquet-ifies-the-storage/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/parquet-ifies-the-storage/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The storage problem can be solved by Parquet-ifying it", "item": "https://sumimi.dev/storage/parquet-ifies-the-storage/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/parquet-ifies-the-storage/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/parquet-ifies-the-storage/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/parquet-ifies-the-storage/">
 <meta name="color-scheme" content="light dark">
@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>The principle</h2>
       <p>
         A row store writes fast and reads slowly; a column store writes slowly
@@ -80,26 +79,39 @@
         (compressed hard, a standard format), and <strong>the queries in the
         columnar engine</strong>, over both.
       </p>
-      <h2>Where it came from</h2>
+      <h2>The number</h2>
       <p>
-        We built that as an experiment — <em>sumimi-lite</em> — and the
-        numbers were good: SQLite writes 3.2–4.2× faster than DuckDB, and the
-        history read in 0.03 s. <strong>We did not ship it</strong>: the
-        checkpoint has to be chosen carefully, and SQLite's shortcomings are
-        too obvious for hot data and for custom queries — indexes cover the
-        regular queries, but a custom query is very hard to accelerate with
-        indexes.
+        We built that mode as an experiment and the numbers were good:
+        <strong>SQLite writes 3.2–4.2× faster than DuckDB</strong>, it holds
+        <strong>six times less memory</strong> under load, and the history read
+        in <strong>0.03 s</strong> — 52.9 MB of Parquet on the disk, read by
+        DuckDB.
+      </p>
+      <p>
+        The write path is where the win is: SQLite's write is a WAL append
+        (5.3 µs a row against DuckDB's 19.6 µs), because the checkpoint — the
+        moment the rows are compressed into columnar row groups — has moved
+        off the write path into a batch job.
+      </p>
+      <h2>Where it lands in the product</h2>
+      <p>
+        The mode itself was not shipped: the checkpoint has to be chosen
+        carefully, and SQLite's shortcomings are too obvious for hot data and
+        for custom queries — indexes cover the regular queries, but a custom
+        query is very hard to accelerate with indexes, and its reads are 15×
+        slower (a summary: 1,714 ms against DuckDB's 114 ms).
       </p>
       <p>
         What we kept from it was the idea: <strong>the storage can be
         Parquet-ified</strong>. That became the cold tier — the same Parquet
         shards, written by the product itself, and read in place.
       </p>
+      <h2>Where the full experiment is</h2>
       <p>
-        <a href="../../blog/sumimi-lite/">The experiment report</a> has the
-        three numbers, the mechanism and the two reasons it was dropped.
-        <strong>This page replaces its sumimi-lite chapter</strong> — it
-        states the rule and where the cold tier came from, and stops there.
+        The three numbers, the mechanism and the two reasons it was dropped are
+        in <a href="../../blog/sumimi-lite/">We tried “SQLite hot writes + Parquet history” — it is faster, and we did not use it</a>.
+        This page states the rule and where the cold tier came from; the
+        experiment there shows every knob we turned.
       </p>
 
       <p class="post-foot">
@@ -108,8 +120,7 @@
         the next one is
         <a href="../the-unit-is-the-lever/">the unit of a timestamp is the lever</a>.
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Append-only data is where the column store wins</title>
-<meta name="description" content="The gap between a row store and a column store on event data is not the format — it is that event data is append-only, and only a column store can exploit that.">
+<meta name="description" content="In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats — and event data is append-only.">
 <link rel="canonical" href="https://sumimi.dev/storage/append-only-is-the-dividend/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Append-only data is where the column store wins">
-<meta property="og:description" content="The gap between a row store and a column store on event data is not the format — it is that event data is append-only, and only a column store can exploit that.">
+<meta property="og:description" content="In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats — and event data is append-only.">
 <meta property="og:url" content="https://sumimi.dev/storage/append-only-is-the-dividend/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Append-only data is where the column store wins">
-<meta name="twitter:description" content="The gap between a row store and a column store on event data is not the format — it is that event data is append-only, and only a column store can exploit that.">
+<meta name="twitter:description" content="In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats — and event data is append-only.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Append-only data is where the column store wins", "description": "The gap between a row store and a column store on event data is not the format — it is that event data is append-only, and only a column store can exploit that.", "url": "https://sumimi.dev/storage/append-only-is-the-dividend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/append-only-is-the-dividend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Append-only data is where the column store wins", "description": "In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats — and event data is append-only.", "url": "https://sumimi.dev/storage/append-only-is-the-dividend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/append-only-is-the-dividend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Append-only data is where the column store wins", "item": "https://sumimi.dev/storage/append-only-is-the-dividend/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/append-only-is-the-dividend/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/append-only-is-the-dividend/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/append-only-is-the-dividend/">
 <meta name="color-scheme" content="light dark">
@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>The principle</h2>
       <p>
         In a row store, every row carries its own overhead — a header, a null
@@ -105,11 +104,21 @@
         on a general-purpose engine's flexibility</strong> — we are simply paying
         for flexibility we do not use.
       </p>
+      <h2>Where it lands in the product</h2>
       <p>
-        <a href="../../blog/duckdb-vs-postgresql/">The experiment report</a>
-        has the comparison, including the write times that PostgreSQL wins.
-        <strong>This page replaces its DuckDB-versus-PostgreSQL chapter</strong>
-        — it states the rule and the size gap, and stops there.
+        The event table is append-only by design: a row is written once and
+        never touched again. When it leaves the hot tier it does not get
+        updated or deleted either — it is sealed into the cold tier's Parquet
+        shards, which are append-only files by format. That is why the whole
+        tiering story is safe to build on a column store: <strong>nothing in the
+        product ever needs a row update</strong>.
+      </p>
+      <h2>Where the full experiment is</h2>
+      <p>
+        The comparison, including the write times that PostgreSQL wins, is in
+        <a href="../../blog/duckdb-vs-postgresql/">The same traffic in DuckDB and PostgreSQL — how much disk, how much time</a>.
+        This page states the rule and the size gap; the experiment there shows
+        the round, the dataset and the read times.
       </p>
 
       <p class="post-foot">
@@ -118,8 +127,7 @@
         the next one is
         <a href="../parquet-ifies-the-storage/">the storage problem can be solved by Parquet-ifying it</a>.
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

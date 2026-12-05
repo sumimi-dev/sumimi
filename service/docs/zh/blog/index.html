@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>博客 —— 数咪咪</title>
-<meta name="description" content="从零做数咪咪的记录：决定背后的故事、数背后的量法、还有数据本身 —— 方法写下来了，所以那些说法可以被查。">
+<title>博客 —— 一台小 VPS 上的存储实测</title>
+<meta name="description" content="网站分析的存储在实测里是什么样子：一次浏览占多少盘、一台 1 vCPU 的机器能接多少流量、事件属性该放哪、该用哪个后端 —— 方法都写下来了。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="博客 —— 数咪咪">
-<meta property="og:description" content="从零做数咪咪的记录：决定背后的故事、数背后的量法、还有数据本身。">
+<meta property="og:title" content="博客 —— 一台小 VPS 上的存储实测">
+<meta property="og:description" content="网站分析的存储在实测里是什么样子：一次浏览占多少盘、一台 1 vCPU 的机器能接多少流量、事件属性该放哪、该用哪个后端 —— 方法都写下来了。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -17,11 +17,11 @@
 <meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="博客 —— 数咪咪">
-<meta name="twitter:description" content="从零做数咪咪的记录：决定背后的故事、数背后的量法、还有数据本身。">
+<meta name="twitter:title" content="博客 —— 一台小 VPS 上的存储实测">
+<meta name="twitter:description" content="网站分析的存储在实测里是什么样子：一次浏览占多少盘、一台 1 vCPU 的机器能接多少流量、事件属性该放哪、该用哪个后端 —— 方法都写下来了。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Blog", "name": "The Sumimi blog", "url": "https://sumimi.dev/blog/", "description": "Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Blog — Sumimi", "item": "https://sumimi.dev/blog/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Blog", "name": "The Sumimi blog", "url": "https://sumimi.dev/zh/blog/", "description": "网站分析的存储在实测里是什么样子：一次浏览占多少盘、一台 1 vCPU 的机器能接多少流量、事件属性该放哪、该用哪个后端 —— 方法都写下来了。", "inLanguage": "zh-CN", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "博客 —— 一台小 VPS 上的存储实测", "item": "https://sumimi.dev/zh/blog/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -53,91 +53,138 @@
 
 <main id="main">
   <div class="wrap">
-    <h1 class="page-title">博客</h1>
-    <p class="page-lede">
-      从零做数咪咪的记录：决定背后的故事、数背后的量法、还有数据本身 ——
-      方法写下来了，所以那些说法可以被查。
-    </p>
-    <ul class="post-list">
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
-        <h2><a href="the-retrospective/">回顾 —— 这一堆文章与它们的那条线</a></h2>
-        <p>
-          这一页是八篇独立文章的那张地图，每一篇一页，中英各一份 —— 不是一篇长文章。它说明八篇合起来在主张什么、哪些写了哪些还没写，以及这条线今天到哪一步了。
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-04">2026年12月4日</time><span>约 12 分钟</span></p>
-        <h2><a href="the-sort-key/">排序键值多少 —— 同一批行，DuckDB 对 ClickHouse</a></h2>
-        <p>
-          我们在盘上输给了 ClickHouse，而原因不是引擎 —— 是行写下去的顺序。这一篇是那一周的故事，带数；顺带一个我们没料到的：同一个键，在 Parquet 里值 8.5%，在 DuckDB 自己的存储里只值 1.6%。
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 13 分钟</span></p>
-        <h2><a href="where-the-properties-live/">属性放哪 —— 一个决定里的四个故事</a></h2>
-        <p>
-          属性放在哪儿，一次定三件事：盘上小 97%、写快 33%，以及读的时候要不要 join。 这就是那个决定，用四个故事讲出来。
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 9 分钟</span></p>
-        <h2><a href="after-the-migration/">迁移之后 —— umami 的数据搬进来之后，盘上到底多大</a></h2>
-        <p>
-          我们的功能面跟着 umami，于是大家问的那句就是这个：「我能不能把 umami 的库直接搬过来？ 搬过来之后占多少盘？」 这一篇是那个答案的实测 —— 真的 umami，不是造出来的样本。
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 11 分钟</span></p>
-        <h2><a href="version-by-version/">按版本走 —— 每一版动了什么，动了多少</a></h2>
-        <p>
-          我们的每一版只改数据形状里的一件事，而每一件都在动手之前量过。这一篇是那条线：v0.5 → v0.6 → v0.7 → v0.8，以及 v0.9 正在开的那扇门。
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
-        <h2><a href="why-four-backends/">为何四条线 —— DuckDB · ClickHouse · PostgreSQL · SQLite</a></h2>
-        <p>
-          我们发四个存储后端。那不是一张菜单，是两条要紧的线 + 两条因为你已经在用什么才有的 线。这一篇是每一条干什么用、付什么，以及路上发现了什么。
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
-        <h2><a href="sumimi-lite/">SQLite 写入快，内存少，但我们还是放弃了 sumimi-lite 方案</a></h2>
-        <p>
-          这是那个实验的报告：实验我们做了，三个数好看，还是没发。它值得跑的理由不是那个模式本身，是它给我们的那句话：存储问题可以用 Parquet 化解决。
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
-        <h2><a href="duckdb-compression/">DuckDB 的压缩旋钮 —— 51 列，一次都没赢</a></h2>
-        <p>
-          DuckDB 2.0 让你写 CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)。我们在我们那 56 列上每一列都试了。引擎自己的选择，51 列全部赢过我们。 管用的那把钥匙不是压法。
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
-        <h2><a href="duckdb-vs-postgresql/">DuckDB 对 PostgreSQL —— 比 umami 小 67 倍，比我们自己的 PG 小 22 倍</a></h2>
-        <p>
-          同一批行，我们装进 50.8 MB，umami 装进 3,406 MB。 那是 67 倍。对我们自己 的 PostgreSQL 后端，差是 22 倍 —— 而那一半正是这篇要讲的那一半。
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-05">2026年11月5日</time><span>约 7 分钟</span></p>
-        <h2><a href="leaving-umami/">离开 Umami：一台小 VPS，两个问题</a></h2>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
-        <h2><a href="why-duckdb/">为什么是 DuckDB：小 85 倍，以及我们为什么不留索引</a></h2>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-09">2026年11月9日</time><span>约 9 分钟</span></p>
-        <h2><a href="how-much-traffic/">一台 1 vCPU 的机器能吃下多少流量？</a></h2>
-      </li>
-    </ul>
+    <h1 class="page-title">博客 —— 一台小 VPS 上的存储实测</h1>
+<p class="page-lede">
+  一个网站分析产品在便宜 VPS 上要花多少成本，一次一个地问、一次一个地量：
+  一次浏览占多少盘，一个核能接多少流量，事件属性该住在哪里，该跑在哪个存储后端上。
+  每个数都带着量法与量的时候踩到的坑，所以你可以查，也可以在自己的数据上重做一遍。
+</p>
+
+<ul class="post-list">
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
+    <h2><a href="the-retrospective/">我们存储里的六条原则</a></h2>
     <p>
-      <a href="../../blog/">English</a> —— 同一批文章的英文版。
+      我们关于分析数据的形状信什么、每一条为什么是真的、哪个数证明它 ——
+      六条原则的短版，每一条都链到量它的那个实验。
     </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-04">2026年12月4日</time><span>约 12 分钟</span></p>
+    <h2><a href="the-sort-key/">排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6% —— 怎么判断你是哪一种</a></h2>
+    <p>
+      行写下去的顺序决定文件压得多小。同一批行，它在 Parquet 分片上值 8.5%，
+      在 DuckDB 自己的文件上只值 1.6% —— 而这个差决定你的历史该放在哪一边。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 13 分钟</span></p>
+    <h2><a href="where-the-properties-live/">事件属性放哪 —— 三种存法与各自的代价</a></h2>
+    <p>
+      属性放在哪儿，一次定三件事：盘上小 97%、写快 33%，以及读的时候要不要 join。
+      这就是那个决定，用四个故事讲出来。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 9 分钟</span></p>
+    <h2><a href="after-the-migration/">把 umami 的库搬过来 —— 搬得动，搬完有多重</a></h2>
+    <p>
+      你的 umami 库可以搬过来。在一个真的、跑了三年半的 umami 实例上量的，不是造出来的样本：
+      搬之前多重、每一步之后多重、最后多重。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 11 分钟</span></p>
+    <h2><a href="version-by-version/">存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么</a></h2>
+    <p>
+      每一版只改数据形状里的一件事，而每一件都在动手之前量过。
+      这是 v0.5 到 v0.8，每一版自己的「改前对改后」。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
+    <h2><a href="why-four-backends/">我们提供四个存储后端 —— 什么时候用哪个</a></h2>
+    <p>
+      DuckDB · ClickHouse · PostgreSQL · SQLite，同一批行量出来。
+      每个后端干什么用、要你付什么、以及什么时候值得换。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
+    <h2><a href="sumimi-lite/">我们试过「SQLite 热写 + Parquet 历史」—— 更快，但我们没有用它</a></h2>
+    <p>
+      SQLite 写得比 DuckDB 快 3.2–4.2 倍、内存少六倍，历史在 0.03 s 内读完。
+      我们还是没发它的两个理由 —— 以及我们从它那里留下的那个想法。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
+    <h2><a href="duckdb-compression/">压缩能不能逐列指定？在我们 51 列上，引擎全赢</a></h2>
+    <p>
+      DuckDB 2.0 让你写 <code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)</code>。
+      每一列我们都试了，引擎自己的选择 51 列全赢。管用的那把钥匙不是压法。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
+    <h2><a href="duckdb-vs-postgresql/">同一批行，50.8 MB 对 1,110.6 MB —— 存储引擎买到了什么</a></h2>
+    <p>
+      四个引擎、同样那 2,767,665 个事件行、一台机器、一轮量出来。
+      体积的差、查询的时间，以及 PostgreSQL 赢的那一栏。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-05">2026年11月5日</time><span>约 7 分钟</span></p>
+    <h2><a href="leaving-umami/">为什么要离开 Umami：盘一直写满，面板一直卡</a></h2>
+    <p>
+      1 GB 内存、20 GB 盘、几个小站。盘一直写满，面板一直卡顿 ——
+      为什么解法是一个存储引擎，而不是又一个分析工具。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
+    <h2><a href="why-duckdb/">网站分析的数据库，为什么该是列式的而不是通用型的</a></h2>
+    <p>
+      同一批行，两个引擎：PostgreSQL 上每次浏览 4 750 字节，DuckDB 上 55.6 字节。
+      这个差到底从哪来 —— 为什么答案不是「压缩」，而是「在一张只追加的表上不留索引」。
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-09">2026年11月9日</time><span>约 9 分钟</span></p>
+    <h2><a href="how-much-traffic/">一台 512 MB / 1 vCPU 的服务器能接多少流量？</a></h2>
+    <p>
+      很长时间的规矩是 68 MB 加上每秒 1 000 个请求 7.8 MB。改过七处之后曲线是平的，
+      内存的承诺还余着余量，瓶颈变成了 CPU —— 方法、坑与数都写下来了。
+    </p>
+  </li>
+</ul>
+
+<h2>这里放什么</h2>
+<ul>
+  <li>
+    <strong>文章</strong> —— 一个决定、它背后的机制，以及定下它的那些数。
+  </li>
+  <li>
+    <strong>案例</strong> —— 一台机器、一个站、一次迁移，以及之后的数长什么样。
+  </li>
+  <li>
+    <strong>数据</strong> —— 实测本身，量出来就发，包括那些没按预期来的。
+  </li>
+</ul>
+<p>
+  每一次实测的原始输出都在仓库的
+  <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a> 里，
+  架构在
+  <a href="https://github.com/sumimi-dev/sumimi/blob/main/AGENTS.md">AGENTS.md</a>。
+</p>
+<p>
+  <a href="../../blog/">English</a> —— 同一批文章的英文版。
+</p>
+
+<p class="footnote">
+  Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；
+  未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+</p>
   </div>
 </main>
 

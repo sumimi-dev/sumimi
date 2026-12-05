@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>存储那六条原理</title>
-<meta name="description" content="Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.">
+<title>存网站分析数据的六条原则</title>
+<meta name="description" content="在小盘上存网站分析的六条规矩，每一条背后都有实测：行序、索引与形状、共用一套 schema、只追加的数据、Parquet 的历史、以及时间戳的单位。">
 <link rel="canonical" href="https://sumimi.dev/zh/storage/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Blog — notes on building Sumimi">
-<meta property="og:description" content="Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.">
-<meta property="og:url" content="https://sumimi.dev/blog/">
+<meta property="og:title" content="存网站分析数据的六条原则">
+<meta property="og:description" content="在小盘上存网站分析的六条规矩，每一条背后都有实测：行序、索引与形状、共用一套 schema、只追加的数据、Parquet 的历史、以及时间戳的单位。">
+<meta property="og:url" content="https://sumimi.dev/zh/storage/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Blog — notes on building Sumimi">
-<meta name="twitter:description" content="Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.">
+<meta name="twitter:title" content="存网站分析数据的六条原则">
+<meta name="twitter:description" content="在小盘上存网站分析的六条规矩，每一条背后都有实测：行序、索引与形状、共用一套 schema、只追加的数据、Parquet 的历史、以及时间戳的单位。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Blog", "name": "The Sumimi blog", "url": "https://sumimi.dev/blog/", "description": "Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Blog — Sumimi", "item": "https://sumimi.dev/blog/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Blog", "name": "The Sumimi blog", "url": "https://sumimi.dev/zh/storage/", "description": "在小盘上存网站分析的六条规矩，每一条背后都有实测：行序、索引与形状、共用一套 schema、只追加的数据、Parquet 的历史、以及时间戳的单位。", "inLanguage": "zh-CN", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "存网站分析数据的六条原则", "item": "https://sumimi.dev/zh/storage/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -53,42 +53,75 @@
 
 <main id="main">
   <div class="wrap">
-    <h1 class="page-title">存储那六条原理</h1>
-    <p class="page-lede">
-      我们关于数据形状信什么、为什么是真的、哪个数证明它 —— 每一页都链到量它的那篇实验报告。
+<h1 class="page-title">存网站分析数据的六条原则</h1>
+<p class="page-lede">
+  一个网站分析产品存的东西，只增不减。这一件事就决定了后面大多数选择：
+  行怎么排、什么该有索引、schema 长什么样、历史放哪儿、时间戳怎么写。
+  这六条是我们据以行事的规矩，每一条背后都有一个数。
+</p>
+
+<h2>那六条原则</h2>
+<p>
+  每一页说清那条规矩、为什么是真的、那个实测是多少。六条可以按顺序读 ——
+  每一条都是从上一条推出来的。
+</p>
+<ul class="post-list">
+  <li class="post-item">
+    <h3><a href="/zh/storage/order-is-the-lever/">顺序是压缩的杠杆</a></h3>
+    <p>
+      列式存储压不压得动，取决于什么挨着什么，所以行写下去的顺序是数据形状的一部分。
+      同一批行，换一把键在 Parquet 分片上值 <strong>8.5%</strong>；而在 DuckDB 自己的文件上
+      只值 1.6% —— 因为它的字典与位打包不看邻接。
     </p>
-      <h2>那六条原理</h2>
-      <p>
-        六条。每一页说清我们信什么、为什么是真的、哪个数证明它 ——
-        并链到量它的那一篇实验报告。每一页还链到它前面那一条与后面那一条，
-        所以这六页可以当一个环读。
-      </p>
-      <ul class="post-list">
-        <li class="post-item">
-          <h3><a href="/zh/storage/order-is-the-lever/">顺序是压缩的杠杆</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/zh/storage/the-storage-does-not-bend/">存储不迁就分析需求</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/zh/storage/the-shape-is-written-once/">形状只写一次</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/zh/storage/append-only-is-the-dividend/">追加数据才是列式存储赢的那笔红利</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/zh/storage/parquet-ifies-the-storage/">存储的问题可以用 Parquet 化解决</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/zh/storage/the-unit-is-the-lever/">时间列的单位是杠杆，值的精度不是</a></h3>
-        </li>
-      </ul>
-      <p>
-        <a href="../blog/">那些实验报告</a> —— 博客放量测，这几页放原理。
-      </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/zh/storage/the-storage-does-not-bend/">存储不迁就分析需求</a></h3>
+    <p>
+      没人能把一个产品将来会被问到的报表列全。所以存储守住一个固定的形状，
+      而那些需求由索引来满足 —— 索引加在数据旁边，不改数据本身是怎么存的。
+      这笔选择的价钱：那个在盘上小 97.3% 的形状，按属性筛要慢大约十倍。
+    </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/zh/storage/the-shape-is-written-once/">形状只写一次</a></h3>
+    <p>
+      同一批行要住在 DuckDB · SQLite · PostgreSQL · ClickHouse 四个地方，而报表在四个上面
+      要给同样的答案。这能成立，是因为 schema、写路径与读路径只写一次，每个引擎只贡献一行：
+      那一列在它那里怎么拼。换后端于是是换个引擎，不是重写。
+    </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/zh/storage/append-only-is-the-dividend/">追加数据才是列式存储赢的那笔红利</a></h3>
+    <p>
+      行式存储把重复的值一遍遍存下，还带着每行的开销；列式存储把那份重复压掉。
+      而这个优势只对从不更新、从不删除的数据存在 —— 那正是事件表。
+      同一批行、一轮：DuckDB 上 50.8 MB，PostgreSQL 上 1,110.6 MB。
+    </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/zh/storage/parquet-ifies-the-storage/">存储的问题可以用 Parquet 化解决</a></h3>
+    <p>
+      行式存储写得快读得慢，列式存储写得慢读得快。而热层只留最近几天，
+      所以两个可以合起来：热的那几天在行式存储里，历史在 Parquet 里，
+      查询交给列式引擎，两边一起读。
+    </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/zh/storage/the-unit-is-the-lever/">时间列的单位是杠杆，值的精度不是</a></h3>
+    <p>
+      把时间戳截到毫秒，一个字节都省不下。把它的单位换成毫秒，
+      打包后的位宽整整少十位，那一列省掉三分之一 —— 整个实例是盘上 −9.2%，
+      而查询的时间没有变。
+    </p>
+  </li>
+</ul>
+
+<p>
+  每条规矩背后的实测在<a href="../../blog/">博客</a>里 —— 一条规矩一个实验，
+  方法、坑与没料到的那半都写下来了。
+</p>
   </div>
 </main>
-
 
 <footer class="site-footer">
   <div class="wrap">

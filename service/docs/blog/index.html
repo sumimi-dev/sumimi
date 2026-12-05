@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blog — notes on building Sumimi</title>
-<meta name="description" content="Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.">
+<title>Blog — storage measurements for a small VPS</title>
+<meta name="description" content="How web-analytics storage behaves under measurement: how much disk a page view costs, how many requests a 1 vCPU box takes, where to put your event properties, and which backend to pick — with the method written down.">
 <link rel="canonical" href="https://sumimi.dev/blog/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Blog — notes on building Sumimi">
-<meta property="og:description" content="Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.">
+<meta property="og:title" content="Blog — storage measurements for a small VPS">
+<meta property="og:description" content="How web-analytics storage behaves under measurement: how much disk a page view costs, how many requests a 1 vCPU box takes, where to put your event properties, and which backend to pick — with the method written down.">
 <meta property="og:url" content="https://sumimi.dev/blog/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -17,11 +17,11 @@
 <meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Blog — notes on building Sumimi">
-<meta name="twitter:description" content="Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.">
+<meta name="twitter:title" content="Blog — storage measurements for a small VPS">
+<meta name="twitter:description" content="How web-analytics storage behaves under measurement: how much disk a page view costs, how many requests a 1 vCPU box takes, where to put your event properties, and which backend to pick — with the method written down.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Blog", "name": "The Sumimi blog", "url": "https://sumimi.dev/blog/", "description": "Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Blog — Sumimi", "item": "https://sumimi.dev/blog/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Blog", "name": "The Sumimi blog", "url": "https://sumimi.dev/blog/", "description": "How web-analytics storage behaves under measurement: how much disk a page view costs, how many requests a 1 vCPU box takes, where to put your event properties, and which backend to pick — with the method written down.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Blog — storage measurements for a small VPS", "item": "https://sumimi.dev/blog/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../assets/style.css">
@@ -54,138 +54,152 @@
 <main id="main">
   <div class="wrap">
 
-    <h1 class="page-title">Blog</h1>
+    <h1 class="page-title">Blog — storage measurements for a small VPS</h1>
     <p><a href="../zh/blog/" lang="zh-CN">中文版</a></p>
-    <p class="page-lede">
-      Notes from building Sumimi. The stories behind the decisions, the measurements behind
-      the numbers, and the data itself — with the method written down, so the claims can be
-      checked.
-    </p>
+<p class="page-lede">
+  What a website analytics product costs on a small VPS, measured one question at a time:
+  how much disk a page view takes, how much traffic a single core serves, where the event
+  properties belong, and which storage backend to run on. Every number comes with the
+  method and the traps that produced it, so you can check it — or repeat it on your own
+  data.
+</p>
 
-    <ul class="post-list">
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>6 min read</span></p>
-        <h2><a href="the-retrospective/">Retrospective — this pile of articles and the thread through them</a></h2>
-        <p>
-          This page is the map of eight separate articles, one page each, in a Chinese and an English version — not one long article. It says what all eight argue together, which of them are written and which are not, and where the thread stands today.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span></p>
-        <h2><a href="the-sort-key/">What a sort key is worth — DuckDB against ClickHouse, on the same rows</a></h2>
-        <p>
-          We lost to ClickHouse on disk, and the cause was not the engine. It was the order the rows were written in. This is the story of that week, with the numbers, and with the part that surprised us — the same key is worth 8.5% in Parquet and 1.6% in DuckDB's own storage.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span></p>
-        <h2><a href="where-the-properties-live/">Where the properties live — four stories about one decision</a></h2>
-        <p>
-          Where you put the properties decides three things at once: 97% of the space on the disk, 33% of the write time, and whether a read has to join. This is that decision, told as four stories.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
-        <h2><a href="after-the-migration/">After the migration — what umami's data weighs once it is in ours</a></h2>
-        <p>
-          Our feature list follows umami's, so the question people ask is the obvious one: can I just bring my umami database across, and what will it weigh afterwards? This is the measurement of that — on a real umami, not a fixture.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
-        <h2><a href="version-by-version/">Version by version — what each release moved, and what it cost</a></h2>
-        <p>
-          Every release of ours changed one thing about the shape of the data, and every one of them was measured before it was made. This is the thread: v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
-        <h2><a href="why-four-backends/">Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite</a></h2>
-        <p>
-          We ship four storage backends. That is not a menu — it is two lines that matter and two that exist because of where you already are. This is what each one is for, what it costs, and what we found on the way.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
-        <h2><a href="sumimi-lite/">SQLite writes fast and uses less memory — and we still gave up the sumimi-lite plan</a></h2>
-        <p>
-          This is the report of an experiment — we did run it. The numbers were good. We did not ship it. And the reason it was worth running is not the mode — it is the sentence it gave us: the storage problem can be solved by Parquet-ifying it.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
-        <h2><a href="duckdb-compression/">DuckDB's compression knobs — 51 columns, and the engine won every one</a></h2>
-        <p>
-          DuckDB 2.0 lets you write CREATE TABLE t (c VARCHAR USING COMPRESSION zstd). We tried to use it on every column we have. The engine's own choice beat us on all 51 of them. The knob that does work is not a codec.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
-        <h2><a href="duckdb-vs-postgresql/">DuckDB against PostgreSQL — 22 times smaller than our own</a></h2>
-        <p>
-          The same batch of rows: we put into 50.8 MB, umami puts into 3,406 MB. That is a factor of 67. Against our own PostgreSQL backend the gap is 22 times, and that half is the one this article is about.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-05">5 November 2026</time><span>7 min read</span></p>
-        <h2><a href="leaving-umami/">Leaving Umami: one small VPS, two problems</a></h2>
-        <p>
-          A 1 GB box, a 20 GB disk and a handful of small sites. The disk kept filling up,
-          the dashboard kept stuttering, and the six-month-old panels had turned into a
-          wait. Why the fix was a storage engine and not another analytics tool.
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-06">6 November 2026</time><span>9 min read</span></p>
-        <h2><a href="why-duckdb/">Why DuckDB: 85× smaller, and why we keep no indexes</a></h2>
-        <p>
-          The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 56 bytes on
-          DuckDB. Where the difference actually comes from — and why the answer is not "the
-          compression", but "no indexes on a table that is only ever appended to".
-        </p>
-      </li>
-      <li class="post-item">
-        <p class="post-meta"><time datetime="2026-11-09">9 November 2026</time><span>9 min read</span></p>
-        <h2><a href="how-much-traffic/">How much traffic can a 1 vCPU box take?</a></h2>
-        <p>
-          The rule used to be 68 MB plus 7.8 MB per 1 000 requests a second. After seven
-          fixes the curve is flat, the memory promise holds with room to spare, and the CPU
-          is what limits a small box — with the method, the traps and the numbers written
-          down.
-        </p>
-      </li>
-    </ul>
-
-    <h2>What goes here</h2>
-    <ul>
-      <li>
-        <strong>Posts</strong> — the story behind a decision, and the reasoning that did not
-        fit in a design document.
-      </li>
-      <li>
-        <strong>Case studies</strong> — a box, a site, a migration, and what the numbers
-        looked like afterwards.
-      </li>
-      <li>
-        <strong>Data</strong> — the measurements themselves, published as they are taken,
-        including the ones that did not come out the way we expected.
-      </li>
-    </ul>
+<ul class="post-list">
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>6 min read</span></p>
+    <h2><a href="the-retrospective/">The six principles behind our storage</a></h2>
     <p>
-      Everything here is also in the repository: the architecture in
-      <a href="https://github.com/sumimi-dev/sumimi/blob/main/AGENTS.md">AGENTS.md</a>, the
-      memory strategy in
-      <a href="https://github.com/sumimi-dev/sumimi/blob/main/MEMORY.md">MEMORY.md</a>, and
-      the benchmark reports in
-      <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a>.
+      What we believe about the shape of analytics data, why each belief is true, and the
+      number that shows it — the short version of the six principles, with the experiment
+      behind each one.
     </p>
-
-    <p class="footnote">
-      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
-      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
-      Apache-2.0 licence. Third-party names are referenced nominatively.
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span></p>
+    <h2><a href="the-sort-key/">The sort key is worth 8.5% in Parquet and 1.6% in DuckDB — here is how to tell which one you have</a></h2>
+    <p>
+      The order you write your rows in decides how well the file compresses. On the same
+      rows it is worth 8.5% of a Parquet shard and 1.6% of a DuckDB file — and that
+      difference decides where your history should live.
     </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span></p>
+    <h2><a href="where-the-properties-live/">Where event properties live — three ways to store them, and what each one costs</a></h2>
+    <p>
+      Where you put the event properties decides three things at once: 97% of the space on
+      the disk, 33% of the write time, and whether a read has to join. This is that
+      decision, told as four stories.
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
+    <h2><a href="after-the-migration/">Moving a umami database across — yes, and here is what it weighs</a></h2>
+    <p>
+      You can bring your umami database across. Measured on a real three-and-a-half-year
+      umami instance, not a fixture: what it weighs before, after each step, and at the
+      end.
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
+    <h2><a href="version-by-version/">How the storage changed version by version — what each change saved on disk, and what it cost</a></h2>
+    <p>
+      Each release changed one thing about the shape of the data, and each one was
+      measured before it was made. Here is v0.5 through v0.8, each version's own
+      before-and-after.
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
+    <h2><a href="why-four-backends/">We provide four storage backends — when to use which</a></h2>
+    <p>
+      DuckDB, ClickHouse, PostgreSQL and SQLite, measured on the same rows. What each one
+      is for, what it costs you, and when it is worth switching.
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
+    <h2><a href="sumimi-lite/">We tried "SQLite hot writes plus Parquet history" — it was faster, and we did not ship it</a></h2>
+    <p>
+      SQLite writes 3.2–4.2× faster than DuckDB and holds six times less memory, and the
+      history read in 0.03 s. Two reasons we dropped it anyway — and the idea we kept from
+      it.
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
+    <h2><a href="duckdb-compression/">Can you pick the compression per column? On all 51 of ours, the engine won</a></h2>
+    <p>
+      DuckDB 2.0 lets you write <code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd)</code>.
+      We tried it on every column we have; the engine's own choice beat us on all 51. The
+      knob that does work is not a codec.
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
+    <h2><a href="duckdb-vs-postgresql/">The same rows in 50.8 MB against 1,110.6 MB — what the storage engine buys</a></h2>
+    <p>
+      Four engines, the same 2,767,665 event rows, one machine, one round. The size gap,
+      the query times, and the one axis where PostgreSQL wins.
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-05">5 November 2026</time><span>7 min read</span></p>
+    <h2><a href="leaving-umami/">Why you would leave Umami: the disk fills up, and the panels stutter</a></h2>
+    <p>
+      A 1 GB box, a 20 GB disk and a handful of small sites. The disk kept filling up and
+      the dashboard kept stuttering — why the fix was a storage engine rather than another
+      analytics tool.
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-06">6 November 2026</time><span>9 min read</span></p>
+    <h2><a href="why-duckdb/">Why a website analytics database should be columnar, not a general-purpose one</a></h2>
+    <p>
+      The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on
+      DuckDB. Where the difference actually comes from — and why the answer is not "the
+      compression", but "no indexes on a table that is only ever appended to".
+    </p>
+  </li>
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2026-11-09">9 November 2026</time><span>9 min read</span></p>
+    <h2><a href="how-much-traffic/">How much traffic can a 512 MB / 1 vCPU server take?</a></h2>
+    <p>
+      The rule used to be 68 MB plus 7.8 MB per 1 000 requests a second. After seven fixes
+      the curve is flat, the memory promise holds with room to spare, and the CPU is what
+      limits a small box — with the method, the traps and the numbers written down.
+    </p>
+  </li>
+</ul>
 
+<h2>What goes here</h2>
+<ul>
+  <li>
+    <strong>Posts</strong> — a decision, the mechanism behind it, and the numbers that
+    decided it.
+  </li>
+  <li>
+    <strong>Case studies</strong> — a box, a site, a migration, and what the numbers
+    looked like afterwards.
+  </li>
+  <li>
+    <strong>Data</strong> — the measurements themselves, published as they are taken,
+    including the ones that did not come out the way we expected.
+  </li>
+</ul>
+<p>
+  The raw output of every measurement is in the repository, under
+  <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a>, and
+  the architecture is in
+  <a href="https://github.com/sumimi-dev/sumimi/blob/main/AGENTS.md">AGENTS.md</a>.
+</p>
+
+<p class="footnote">
+  Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
+  Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
+  Apache-2.0 licence. Third-party names are referenced nominatively.
+</p>
   </div>
 </main>
 

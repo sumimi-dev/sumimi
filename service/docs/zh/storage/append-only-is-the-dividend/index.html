@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>那条原理</h2>
       <p>
         行式存储里每一行都带自己的开销（头部 · 空值位图 · 对齐）。同一列里重复的值要再存一遍。列式存储里那份重复正是压缩器吃的东西
@@ -94,19 +93,25 @@
       <p>
         同样的行，同一台机器，一轮。而<strong>我们没有为通用引擎的灵活性浪费任何东西 —— 我们付的是用不上的灵活性的钱</strong>
       </p>
+      <h2>它在产品里落在哪</h2>
       <p>
-        <a href="../../../blog/duckdb-vs-postgresql/">那一篇实验报告</a>有那个对照，也包含 PostgreSQL 赢的那一栏（写）。<strong>这一页替代它里面的 DuckDB 对 PostgreSQL 那一章</strong> —— 只讲那条规矩与那个体积差，讲完就停
+        事件表是照只追加设计的：一行写进去就不再动。它离开热层的时候也没有被改或被删，而是整批封进冷层的 Parquet 分片 —— 而 Parquet 本身就是只追加的文件格式。所以整个分层方案敢建在列式存储上：<strong>产品里没有任何地方需要改一行</strong>
+      </p>
+      <h2>想看完整实验</h2>
+      <p>
+        那个对照，以及 PostgreSQL 赢的那一栏（写），在
+        <a href="../../blog/duckdb-vs-postgresql/">《DuckDB 对 PostgreSQL —— 同一批行，50.8 MB 对 1,110.6 MB》</a>那一篇。
+        这一页只讲那条规矩与那个体积差；那一轮用的数据集与读的时间，在那一篇里
       </p>
 
       <p class="post-foot">
         六条原理。上一条是<a href="../the-shape-is-written-once/">形状只写一次</a>；
         下一条是<a href="../parquet-ifies-the-storage/">存储的问题可以用 Parquet 化解决</a>
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

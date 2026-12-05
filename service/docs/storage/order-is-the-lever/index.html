@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order is the lever on compression</title>
-<meta name="description" content="Related rows pack together: a column store's dictionary and bit-packing rewards the rows that belong together — and a sort key is the cheapest thing in a database to change.">
+<meta name="description" content="Related rows pack together: a column store&#x27;s dictionary and bit-packing reward the rows that belong together — and a sort key is the cheapest thing in a database to change.">
 <link rel="canonical" href="https://sumimi.dev/storage/order-is-the-lever/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Order is the lever on compression">
-<meta property="og:description" content="Related rows pack together: a column store's dictionary and bit-packing rewards the rows that belong together — and a sort key is the cheapest thing in a database to change.">
+<meta property="og:description" content="Related rows pack together: a column store&#x27;s dictionary and bit-packing reward the rows that belong together — and a sort key is the cheapest thing in a database to change.">
 <meta property="og:url" content="https://sumimi.dev/storage/order-is-the-lever/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Order is the lever on compression">
-<meta name="twitter:description" content="Related rows pack together: a column store's dictionary and bit-packing rewards the rows that belong together — and a sort key is the cheapest thing in a database to change.">
+<meta name="twitter:description" content="Related rows pack together: a column store&#x27;s dictionary and bit-packing reward the rows that belong together — and a sort key is the cheapest thing in a database to change.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Order is the lever on compression", "description": "Related rows pack together: a column store's dictionary and bit-packing rewards the rows that belong together — and a sort key is the cheapest thing in a database to change.", "url": "https://sumimi.dev/storage/order-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/order-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Order is the lever on compression", "description": "Related rows pack together: a column store's dictionary and bit-packing reward the rows that belong together — and a sort key is the cheapest thing in a database to change.", "url": "https://sumimi.dev/storage/order-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/order-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Order is the lever on compression", "item": "https://sumimi.dev/storage/order-is-the-lever/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/order-is-the-lever/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/order-is-the-lever/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/order-is-the-lever/">
 <meta name="color-scheme" content="light dark">
@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>The principle</h2>
       <p>
         A column store compresses a column by looking at the values it holds.
@@ -91,7 +90,7 @@
         is format-specific: <strong>in Parquet the sort key is worth about 8%;
         in DuckDB's native files it is worth about 1.6%</strong>.
       </p>
-      <h2>Where we use it</h2>
+      <h2>Where it lands in the product</h2>
       <p>
         The cold tier's shards are written by <code>(day, visit_id, event_id)</code>:
         the day first (it is a fixed number of seconds, so partitions and
@@ -99,11 +98,18 @@
         event (it orders them inside the visit). A test guards it.
       </p>
       <p>
-        <a href="../../blog/the-sort-key/">The experiment report</a> has the
-        whole thing: the row we lost, the control, the per-column table and the
-        part we did not expect. <strong>This page replaces the sort-key
-        chapter of it</strong> — it states the rule and the number, and stops
-        there.
+        If your history lives in Parquet, this is the lever to reach for first:
+        one clause in the write, no migration, no change to the query layer.
+        If it lives in a column store's own files, the same key buys you a
+        fraction of that.
+      </p>
+      <h2>Where the full experiment is</h2>
+      <p>
+        The complete measurement is in
+        <a href="../../blog/the-sort-key/">The sort key is worth 8.5% in Parquet and 1.6% in DuckDB — here is how to tell which one you have</a>:
+        the row that lost, the control that holds everything else fixed, the
+        per-column table, and the part we did not expect. This page states the
+        rule and the number; the experiment there shows how it was measured.
       </p>
 
       <p class="post-foot">
@@ -112,8 +118,7 @@
         the next one is
         <a href="../the-storage-does-not-bend/">the storage does not bend to the analysis demands</a>.
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

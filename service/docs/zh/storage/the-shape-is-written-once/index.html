@@ -66,11 +66,11 @@
     </div>
 
     <article class="post-body">
-
       <h2>那条原理</h2>
       <p>
         schema、写路径、读路径、迁移、冷层，都写在<strong>一处</strong>（开源那一版）。每个引擎只贡献一样东西：<strong>那一列在它那里怎么拼</strong>
       </p>
+      <h2>那个数</h2>
       <p>
         下面那张表就是每个引擎贡献的那一样。第三列是量这个写法时的引擎版本 —— 写法会跟着版本走
       </p>
@@ -90,27 +90,28 @@
       <p>
         一列，每个引擎一行。四个引擎上的类型是同一件事 —— <code>MAP</code>、<code>TEXT</code>、<code>JSONB</code> 与 <code>Map(String, …)</code> 是同一个形状的四种写法
       </p>
-      <h2>它买到什么</h2>
       <p>
         <strong>四个引擎的数是一样的</strong>。conformance 测试逐行证明它。而因为形状是共用的，<strong>把客户从 DuckDB 换到 ClickHouse 是换个后端，不是重写</strong>：同一套 schema，同一套报表，同一套数
       </p>
-      <h2>它付什么</h2>
+      <h2>它在产品里落在哪</h2>
       <p>
         一个形状要伺候四个引擎。所以它不能是其中任何一个能有的最丰富的形状。PostgreSQL 的属性列是 <code>JSONB</code>，而 <strong>JSONB 丢掉值的类型，用它的索引也没法比较值</strong>。<strong>那是 PG 的价钱</strong>。它写在账上，不是藏起来
       </p>
+      <h2>想看完整实验</h2>
       <p>
-        <a href="../../../blog/why-four-backends/">那一篇实验报告</a>有四个后端并排，与各自付什么。<strong>这一页替代它里面的四个后端那一章</strong> —— 只讲那个形状与共用它的价钱，讲完就停
+        四个后端并排，与各自付什么，在
+        <a href="../../blog/why-four-backends/">《四个存储后端 —— 什么时候用哪个，以及它们各自的价钱》</a>那一篇。
+        这一页只讲那个形状与共用它的价钱；每个数出自哪一轮，在那一篇里
       </p>
 
       <p class="post-foot">
         六条原理。上一条是<a href="../the-storage-does-not-bend/">存储不迁就分析需求</a>；
         下一条是<a href="../append-only-is-the-dividend/">追加数据才是列式存储赢的那笔红利</a>
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

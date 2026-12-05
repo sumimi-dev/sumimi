@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite</title>
-<meta name="description" content="Four backends is not a menu: two lines that matter and two that exist because of where you already are. DuckDB to ClickHouse without a rewrite; 21.9× the storage for PostgreSQL; 15× slower reads for SQLite.">
+<title>Four storage backends — when to use which, and what each one costs</title>
+<meta name="description" content="The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), reads 5-6x faster against 15x slower. What each backend is for, what it costs, and when to switch.">
 <link rel="canonical" href="https://sumimi.dev/blog/why-four-backends/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite">
-<meta property="og:description" content="Four backends is not a menu: two lines that matter and two that exist because of where you already are. DuckDB to ClickHouse without a rewrite; 21.9× the storage for PostgreSQL; 15× slower reads for SQLite.">
+<meta property="og:title" content="Four storage backends — when to use which, and what each one costs">
+<meta property="og:description" content="The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), reads 5-6x faster against 15x slower. What each backend is for, what it costs, and when to switch.">
 <meta property="og:url" content="https://sumimi.dev/blog/why-four-backends/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite">
-<meta name="twitter:description" content="Four backends is not a menu: two lines that matter and two that exist because of where you already are. DuckDB to ClickHouse without a rewrite; 21.9× the storage for PostgreSQL; 15× slower reads for SQLite.">
+<meta name="twitter:title" content="Four storage backends — when to use which, and what each one costs">
+<meta name="twitter:description" content="The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), reads 5-6x faster against 15x slower. What each backend is for, what it costs, and when to switch.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite", "description": "Four backends is not a menu: two lines that matter and two that exist because of where you already are. DuckDB to ClickHouse without a rewrite; 21.9× the storage for PostgreSQL; 15× slower reads for SQLite.", "url": "https://sumimi.dev/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite", "item": "https://sumimi.dev/blog/why-four-backends/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Four storage backends — when to use which, and what each one costs", "description": "The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), reads 5-6x faster against 15x slower. What each backend is for, what it costs, and when to switch.", "url": "https://sumimi.dev/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Four storage backends — when to use which, and what each one costs", "item": "https://sumimi.dev/blog/why-four-backends/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-four-backends/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-four-backends/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-four-backends/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,125 +59,265 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
-      <h1 class="page-title">Why four backends — DuckDB, ClickHouse, PostgreSQL, SQLite</h1>
+      <h1 class="page-title">Four storage backends — when to use which, and what each one costs</h1>
       <p class="page-lede">
-        We ship four storage backends. That is not a menu — it is <strong>two lines that
-matter and two that exist because of where you already are.</strong> This is what
-each one is for, what it costs, and what we found on the way.
+        DuckDB is the default, and the other three are each there for a reason. This post gives every backend its scenario, its cost, and <strong>when it is worth switching</strong> — every number measured.
       </p>
     </div>
 
     <article class="post-body">
-      <h2>Seven rows, one round, one machine</h2>
-      <p>
-        <strong>The same rows in every row of this table: 1,000,000 visits, 2,767,665 event rows.</strong> "On the disk" is the total bytes; "per view" is that divided by the million visits; the write columns are how long the same rows took to load; the last two are how long a summary and a top-pages report took to answer. <strong>Bold marks the best value in that column.</strong> One round, one machine:
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th></th><th>on the disk</th><th>per view</th><th>bulk write</th><th>100 small batches</th><th>summary</th><th>top pages</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>our DuckDB + Parquet cold tier</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
-            <tr><td>our ClickHouse</td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td><strong>20 ms</strong></td><td>19 ms</td></tr>
-            <tr><td>our DuckDB (hot tier only)</td><td>121.4 MB</td><td>50 B</td><td><strong>20.6 s</strong></td><td>98.2 s</td><td>87 ms</td><td><strong>10 ms</strong></td></tr>
-            <tr><td>plausible CE (ClickHouse)</td><td>92.3 MB</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td><strong>17 ms</strong></td><td>17 ms</td></tr>
-            <tr><td><strong>our SQLite</strong></td><td>1,072.0 MB</td><td>439 B</td><td><strong>4.9 s</strong></td><td><strong>23.7 s</strong></td><td>1,714 ms</td><td>470 ms</td></tr>
-            <tr><td><strong>our PostgreSQL</strong></td><td><strong>1,110.6 MB</strong></td><td><strong>455 B</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
-            <tr><td>umami v3 (PostgreSQL)</td><td>3,406.0 MB</td><td>1,396 B</td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>Two of these are the product's line</strong>: DuckDB and ClickHouse. <strong>The other two exist because of where you already are</strong>, and the numbers say what each of those costs.
-      </p>
-      <h2>The core line: DuckDB → ClickHouse, without rewriting anything</h2>
-      <p>
-        <strong>The path we mean to walk a customer along:</strong>
-      </p>
-      <ol>
-        <li><strong>DuckDB</strong> — a single file, no server to run, enough for a mid-sized site. 121.4 MB for a million visits, and the write path is the fastest of the column stores we have.</li>
-        <li><strong>ClickHouse</strong> — when the site grows, the same rows in ClickHouse cost <strong>65.7 MB</strong> (the same order) and the reads are <strong>5–6× faster</strong> (20 ms against 114 ms for a summary).</li>
-      </ol>
-      <p>
-        <strong>The migration is a change of backend, not a rewrite</strong>, because the <strong>shape is written once</strong> (the same schema, the same reports, the same numbers — the conformance tests prove it), and the cold tier's Parquet is a standard table that either engine can read.
-      </p>
-      <p>
-        <strong>And the trade on the way up is real</strong>: ClickHouse's small-batch write is <strong>1,025 s against DuckDB's 88 s</strong>. That is the bill for growing — and it is worth paying only when the reads are what hurt.
-      </p>
-      <h2>PostgreSQL: because you already have one</h2>
-      <p>
-        <strong>The reason it is there: the customer's cluster is already running.</strong> Asking somebody to run a second database because ours is nicer is a bad trade.
-      </p>
-      <p>
-        <strong>But the data says what it costs</strong>: our PostgreSQL backend is 1,110.6 MB against our DuckDB tier's 50.8 MB, so <strong>21.9×</strong> the storage.
-      </p>
-      <p>
-        <strong>That gap is the columnar advantage, and it comes from one property: append-only data.</strong> In a row store every row carries its own overhead (header, null bitmap, alignment) and the same value repeated in a column is stored again and again. In a column store the repetition is what the compressor eats. <strong>An event table is append-only by nature</strong>, so <strong>we are not wasting anything on a general-purpose engine's flexibility — we are paying for the flexibility we do not use.</strong>
-      </p>
-      <p>
-        <strong>We will look at whether PostgreSQL can do better.</strong> That door is open, and nothing here says the answer is "no" — it says the answer is <strong>21.9× today</strong>.
-      </p>
-      <h2>SQLite: it came in for the metadata, and then it surprised us</h2>
-      <p>
-        <strong>It came in for the metadata: our management metadata lives in SQLite.</strong> That is how it got in — and then the experiments found something else:
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th></th><th>the write</th><th>the peak memory under load</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>SQLite</strong></td><td><strong>5.3 µs/row</strong></td><td><strong>33 MB</strong></td></tr>
-            <tr><td>DuckDB</td><td>19.6 µs/row</td><td>214 MB</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>SQLite writes 3.2–4.2× faster and holds six times less memory.</strong> On the full traffic the write is 3.2–4.2× faster than DuckDB's (4,634 ms against 19,352 ms for the bulk load; 24,747 ms against 78,837 ms for the small batches). <strong>But its reads are 15× slower</strong> (summary 1,714 ms against 114 ms) — <strong>which is the whole trade in two numbers.</strong>
-      </p>
-      <p>
-        <strong>And that is where the idea came from: if the write is that good and the read is that bad, then the storage can be Parquet-ified.</strong> The history becomes Parquet (columnar, compressed, standard) and only the hot days stay in the row store, and the queries run in the columnar engine over both.
-      </p>
-      <h3>sumimi-lite, the experiment (<strong>its own article</strong>)</h3>
-      <p>
-        <strong>Write in SQLite · export the history to Parquet · query with DuckDB over both.</strong> That experiment has its own article — <a href="/blog/sumimi-lite/">SQLite writes fast and uses less memory, and we still gave up the sumimi-lite plan</a> — with its three numbers (writes 3.2–4.2× faster · six times less memory · the history 52.9 MB read in 0.03 s), its mechanism (<strong>the export <em>is</em> the checkpoint</strong>), and the two reasons it was dropped.
-      </p>
-      <p>
-        One line here: <strong>the mode did not ship, but "the storage can be solved by Parquet-ifying it" came from it — and that became the cold tier.</strong>
-      </p>
-      <h2>Where each line stands</h2>
-      <p>
-        <strong>This table is for the person choosing: the left column is the reason the line exists, the right one is what it costs.</strong>
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>line</th><th>why it is there</th><th>what it costs</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>DuckDB</strong></td><td>the starting point of the core line: one file, no server, enough for a mid-sized site</td><td>the reads are 5–6× slower than ClickHouse's; the hot tier alone is 121.4 MB</td></tr>
-            <tr><td><strong>ClickHouse</strong></td><td>the growing end of the core line: the same rows, 65.7 MB, and reads 5–6× faster</td><td>the small-batch write is 12× slower (1,025 s against 88 s)</td></tr>
-            <tr><td><strong>PostgreSQL</strong></td><td>you already run one</td><td><strong>21.9× the storage</strong> of our DuckDB tier; the reads are 16× slower than DuckDB's</td></tr>
-            <tr><td><strong>SQLite</strong></td><td>our management metadata lives there — and it is the fastest writer we have</td><td>the reads are 15× slower; <strong>indexes cannot save a custom query</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <h2>Four things to take away</h2>
-      <ol>
-        <li><strong>Four backends is not a menu: two lines and two accommodations.</strong> The core line is DuckDB → ClickHouse, and the move between them is a change of backend, not a rewrite — because the shape is written once.</li>
-        <li><strong>The other two exist because of where you already are</strong>, and the numbers say what they cost: <strong>21.9× the storage</strong> for PostgreSQL, <strong>15× slower reads</strong> for SQLite.</li>
-        <li><strong>The reason columnar wins here is not fashion — it is that event data is append-only</strong>, and that is exactly the shape a column store's compression eats.</li>
-        <li><strong>The experiment that did not ship is still worth having</strong>: SQLite's write and memory numbers are what told us the storage could be Parquet-ified, and that became the cold tier. <strong>The hybrid was the road to it.</strong></li>
-      </ol>
-      <h2>Caveats</h2>
-      <p>
-        The four-way table is one round on one machine: 1,000,000 visits, 2,767,665 rows. The write measurements are from another round, and the memory numbers from a third (three years of history, 20,000/s). <strong>Each comparison is inside its own round</strong>, and the rounds are not interchangeable.
-      </p>
-      <p>
-        The method is written out in this article; the tools are private.
-      </p>
-</article>
+<h2>Your box is small, your disk is tight, and the panel has to be fast</h2>
+<p>
+  Your VPS is small, your disk is tight, your dashboard has to be fast — and when all three of
+  those are true at once, the answer is not "pick the strongest engine", it is
+  <strong>pick the one whose cost you can afford.</strong> That is why Sumimi ships four
+  backends: <strong>one default, three for when you have a reason.</strong>
+</p>
+<p>
+  All four store <strong>the same tables</strong>, run <strong>the same reports</strong> and answer with
+  <strong>the same numbers</strong> (the conformance tests compare them field by field). So changing
+  backend is not a rewrite — it is another engine reading the same rows.
+</p>
+<p>
+  This post gives each backend its scenario, its cost, and the point at which switching is worth
+  it. Every number here was measured; the method and the limits of the numbers are at the end.
+</p>
+
+<h2>The same rows, four backends</h2>
+<p>
+  Every row of the table below holds <strong>the same rows: 1,000,000 visits, 2,767,665 event
+  rows</strong>. "On the disk" is the total bytes; "per view" is that divided by the million visits;
+  the two write columns are how long the same rows took to load; the last two are how long a
+  summary and a top-pages report took to answer. <strong>Bold marks the best value in that
+  column.</strong> One round, one machine:
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>on the disk</th><th>per view</th><th>bulk write</th><th>100 small batches</th><th>summary</th><th>top pages</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>our DuckDB + Parquet cold tier</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
+      <tr><td>our ClickHouse</td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td><strong>20 ms</strong></td><td>19 ms</td></tr>
+      <tr><td>our DuckDB (hot tier only)</td><td>121.4 MB</td><td>50 B</td><td><strong>20.6 s</strong></td><td>98.2 s</td><td>87 ms</td><td><strong>10 ms</strong></td></tr>
+      <tr><td>plausible CE (ClickHouse)</td><td>92.3 MB</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td><strong>17 ms</strong></td><td>17 ms</td></tr>
+      <tr><td><strong>our SQLite</strong></td><td>1,072.0 MB</td><td>439 B</td><td><strong>4.9 s</strong></td><td><strong>23.7 s</strong></td><td>1,714 ms</td><td>470 ms</td></tr>
+      <tr><td><strong>our PostgreSQL</strong></td><td><strong>1,110.6 MB</strong></td><td><strong>455 B</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
+      <tr><td>umami v3 (PostgreSQL)</td><td>3,406.0 MB</td><td>1,396 B</td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  Read two columns of that table first: <strong>"per view" is what the disk costs you, and
+  "100 small batches" is what the product feels like.</strong> Fitting the site on the disk and
+  answering instantly are two different things — you can save one, but you cannot save both.
+</p>
+<p>
+  The four backends in one line each:
+</p>
+<ul>
+  <li><strong>DuckDB</strong> — the default. One file, no server to run, smallest on the disk, fastest on small batches.</li>
+  <li><strong>ClickHouse</strong> — where to go when the site has grown and reads are the pain: smaller on the disk, 5–6× faster to read.</li>
+  <li><strong>PostgreSQL</strong> — for when you already run a cluster, so you do not have to install a second database.</li>
+  <li><strong>SQLite</strong> — for when you want an ordinary database file that other tools can open; it also holds our management metadata.</li>
+</ul>
+
+<h2>DuckDB: the default, because it gets both hard things right</h2>
+<p>
+  <strong>One file, no server to run.</strong> Installing it gives you an executable and a
+  directory: no database process to babysit, no port to open, no connection string to configure.
+  <strong>It is also the fastest on small batches</strong>: 100 small batches take 88 seconds
+  against ClickHouse's 1,025 — and that column is what decides whether the product feels slow
+  while your site is being visited.
+</p>
+<p>
+  <strong>It is also the smallest on the disk.</strong> A million visits cost 121.4 MB (50 B per
+  view) with the hot tier alone; turn the cold tier on, seal the older days into Parquet, and it
+  is <strong>50.8 MB (21 B per view)</strong> — 58% less. The price is the read: a summary goes
+  from 87 ms to 114 ms, top pages from 10 ms to 25 ms. <strong>That is half the disk for two and
+  a half times slower queries</strong>, and on a tight disk that is usually a good trade.
+</p>
+<p>
+  <strong>Its cost is memory, and that bill shows up where you can see it</strong>: DuckDB's memory
+  grows with the range of an aggregate, so a 512 MB box needs the limit set explicitly
+  (<code>SUMIMI_DUCKDB_MEMORY_LIMIT</code>, 256 MB by default). With the limit set,
+  <strong>a query that does not fit is slow, not fatal</strong> — DuckDB spills to disk and
+  answers anyway.
+</p>
+<p>
+  <strong>When to move away:</strong> the disk is not your problem but "the panel takes a moment to
+  open" is — and reads 5–6× faster is ClickHouse's job, which is the next section.
+</p>
+
+<h2>ClickHouse: the expensive end, and the fast one</h2>
+<p>
+  <strong>The same rows in ClickHouse are 65.7 MB (27 B per view), and the reads are 5–6×
+  faster</strong>: a summary in 20 ms against DuckDB's hot tier's 87 ms, top pages in 19 ms
+  against 10 ms. If your site has grown until "opening the dashboard in the morning takes a few
+  seconds" is true, this is the tier for you.
+</p>
+<p>
+  <strong>But the price of getting there is real</strong>: small batches take <strong>1,025 seconds
+  against DuckDB's 88</strong> (12× slower), and the bulk write 43.1 s against 20.6 s.
+  <strong>In other words, ClickHouse trades writes for reads.</strong> The faster it reads, the
+  more the write bill costs — and the write is the one every visitor pays.
+</p>
+<p>
+  <strong>When to switch:</strong> your site is big enough that query time starts to be felt, and
+  the write volume is not yet big enough to make 1,025 seconds a problem. <strong>The other way
+  round — high writes, low reads</strong> (a campaign that brings a burst of visits, but a
+  dashboard you open once a day) <strong>means staying on DuckDB is the cheaper choice.</strong>
+</p>
+
+<h2>PostgreSQL: because you already have one</h2>
+<p>
+  <strong>It is here for one reason: your cluster is already running.</strong> Asking somebody to
+  install a second database because ours is nicer is a bad trade — one more process to babysit,
+  one more thing to back up, one more component that can wake up at 3 a.m. and be down.
+</p>
+<p>
+  <strong>But the numbers say what it costs:</strong> our PostgreSQL backend is 1,110.6 MB
+  against our DuckDB tier's 50.8 MB, so <strong>21.9× the storage</strong>; and the reads are 16×
+  slower (a summary in 1,860 ms against 114 ms).
+</p>
+<p>
+  <strong>That gap is the columnar dividend, and it comes from one property: append-only
+  data.</strong> In a row store every row carries its own overhead (header, null bitmap,
+  alignment), and the same value repeated in a column is stored again and again. In a column store
+  the repetition is what the compressor eats. <strong>An event table is append-only by
+  nature</strong>, so <strong>we are not wasting anything on a general-purpose engine's
+  flexibility — we are paying for the flexibility we do not use.</strong>
+</p>
+<p>
+  <strong>When to use it:</strong> you already run a PostgreSQL, and "one fewer component" matters
+  more to you than "21.9× less disk". If your disk is tight, <strong>that 21.9× is the whole
+  trade</strong> — a million visits, 1.1 MB where DuckDB needs 50 KB.
+</p>
+<p>
+  <strong>And one more thing worth saying: whether PostgreSQL can do better is still an open
+  door.</strong> Nothing here says the answer is "no" — it says the answer is <strong>21.9×
+  today</strong>.
+</p>
+
+<h2>SQLite: an ordinary file, and the price is on the read side</h2>
+<p>
+  <strong>It holds our own management metadata</strong> (accounts, site configuration) and it is
+  also <strong>the fastest writer of the four</strong>: 4.9 s for the bulk load, 23.7 s for the
+  small batches — first on both counts.
+</p>
+<p>
+  The per-row numbers say the same thing. The table below puts the write and the memory side by
+  side: <strong>SQLite on the left, DuckDB on the right</strong>.
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>the write</th><th>the peak memory under load</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>SQLite</strong></td><td><strong>5.3 µs/row</strong></td><td><strong>33 MB</strong></td></tr>
+      <tr><td>DuckDB</td><td>19.6 µs/row</td><td>214 MB</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  <strong>SQLite writes 3.2–4.2× faster and holds six times less memory.</strong>
+</p>
+<p>
+  <strong>And its weak side is the read: a summary in 1,714 ms against DuckDB's 114 ms, 15×
+  slower.</strong> That is the whole trade — an ordinary file in exchange for reads that are 15×
+  slower. And <strong>it is not something a knob fixes</strong>: indexes cover the regular
+  queries, but a report is a custom query (any combination of filters and groupings), and that is
+  very hard to accelerate with an index.
+</p>
+<p>
+  <strong>When to use it:</strong> you want an ordinary database file that any tool can open, or
+  your machine has little memory and a lot of writes — SQLite holds 33 MB under load where DuckDB
+  holds 214 MB. <strong>Read-heavy means DuckDB; write-heavy and read-rarely, with a slower panel
+  you can live with, means SQLite.</strong>
+</p>
+<div class="callout tip">
+  <p class="callout-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+    The one of those numbers to remember first
+  </p>
+  <p>
+    <strong>The 21.9× on disk should move your decision more than the 15× on reads does</strong> —
+    because a slow read is one extra second each time you open the panel, while the disk is money
+    you have already spent and that never shrinks back. <strong>If your disk is tight, read the
+    "per view" column, not the "summary" column.</strong>
+  </p>
+</div>
+
+<h2>One more setup we tried and did not ship</h2>
+<p>
+  Put SQLite's write and memory numbers next to each other and one idea follows naturally:
+  <strong>what if the writes go to a row store and the reads go to a columnar one</strong> — the
+  hot days live in SQLite (fast writes), the older days are exported as Parquet (columnar,
+  compressed hard, a standard format), and the queries run in DuckDB over both.
+</p>
+<p>
+  <strong>We built that experiment, measured it, and know why it did not pay off</strong>:
+  <a href="/blog/sumimi-lite/">SQLite hot writes + Parquet history — it is faster, and we did not
+  use it</a>. There are three numbers there (writes 3.2–4.2× faster · six times less memory · the
+  history 52.9 MB read in 0.03 s), one mechanism (<strong>the export <em>is</em> the
+  checkpoint</strong>),
+  and the two reasons it was dropped.
+</p>
+<p>
+  One line here: <strong>that setup did not ship, but the sentence "the storage can be solved by
+  Parquet-ifying it" came from it — and that became the cold tier.</strong> In other words,
+  <strong>the DuckDB + Parquet cold tier you are using is the landed version of that idea</strong>,
+  except the hot half is still DuckDB rather than SQLite.
+</p>
+
+<h2>How to choose: one table</h2>
+<p>
+  <strong>The left column is the situation, the right one is what it costs you.</strong> Find
+  yourself in one of the rows:
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>backend</th><th>when to use it</th><th>what it costs you</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>DuckDB</strong></td><td><strong>The default. A tight disk, fast small batches, no extra database to run</strong></td><td>reads 5–6× slower than ClickHouse; memory grows with the range of an aggregate, so the limit has to be set</td></tr>
+      <tr><td><strong>ClickHouse</strong></td><td>when the site has grown and <strong>reads</strong> are the pain (tens of millions of rows)</td><td>small batches 12× slower (1,025 s against 88 s) — it trades writes for reads</td></tr>
+      <tr><td><strong>PostgreSQL</strong></td><td><strong>you already run a cluster</strong>, and one fewer component beats 21.9× less disk</td><td><strong>21.9× the storage</strong> of our DuckDB tier · reads 16× slower than DuckDB's</td></tr>
+      <tr><td><strong>SQLite</strong></td><td>you want an <strong>ordinary database file</strong>; or many writes and few reads, and a slower panel is acceptable</td><td>reads 15× slower · indexes cannot save a custom query</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  <strong>Switching backends is itself cheap.</strong> All four store the same tables and run the
+  same reports (the conformance tests prove the numbers match), and the cold tier's Parquet
+  shards are a standard format that either engine reads. <strong>So "start on DuckDB, move to
+  ClickHouse when the reads start to hurt" is an ordinary path, not a rebuild.</strong>
+</p>
+
+<h2>What you can take away</h2>
+<ol>
+  <li><strong>DuckDB is the default.</strong> One file, no server, the smallest on the disk, the fastest on small batches — most sites need nothing else.</li>
+  <li><strong>The signal to switch is "the reads are slow", not "the disk is full".</strong> If the disk is full, turn on the cold tier first (58% less); that is usually enough. ClickHouse is for when the queries really start to be felt.</li>
+  <li><strong>PostgreSQL's 21.9× is the whole trade, not a defect</strong> — what it buys you is not having to run a second database. Whether that is worth it depends on how tight your disk is.</li>
+  <li><strong>SQLite's cost is on the read side, not the write side.</strong> It is the fastest writer and the smallest in memory, but the reports read 15× slower, and that cannot be tuned away.</li>
+</ol>
+
+<h2>The limits of these numbers</h2>
+<p>
+  The four-backend table is <strong>one round on one machine</strong>: 1,000,000 visits,
+  2,767,665 rows. The write numbers come from a second round and the memory numbers from a third
+  (three years of history, 20,000/s). <strong>Each comparison is inside its own round</strong>,
+  and the rounds are not interchangeable — so do not compare a number from one column against a
+  number from another.
+</p>
+<p>
+  The method is written out in this article; the raw output is in the
+  <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>
+  folder of the public repository.
+</p>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

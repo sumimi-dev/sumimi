@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>为什么是 DuckDB：小 85 倍，以及我们为什么不留索引</title>
-<meta name="description" content="85 倍这个数是怎么来的：不是压缩，也不是单纯的列式布局，而是 PostgreSQL 那边的索引占了三分之二的空间。">
+<title>网站分析的数据库，为什么该是列式的而不是通用型的</title>
+<meta name="description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="为什么是 DuckDB：小 85 倍，以及我们为什么不留索引">
-<meta property="og:description" content="85 倍这个数是怎么来的：不是压缩，也不是单纯的列式布局，而是 PostgreSQL 那边的索引占了三分之二的空间。">
+<meta property="og:title" content="网站分析的数据库，为什么该是列式的而不是通用型的">
+<meta property="og:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="为什么是 DuckDB：小 85 倍，以及我们为什么不留索引">
-<meta name="twitter:description" content="85 倍这个数是怎么来的：不是压缩，也不是单纯的列式布局，而是 PostgreSQL 那边的索引占了三分之二的空间。">
+<meta name="twitter:title" content="网站分析的数据库，为什么该是列式的而不是通用型的">
+<meta name="twitter:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为什么是 DuckDB：小 85 倍，以及我们为什么不留索引", "description": "85 倍这个数是怎么来的：不是压缩，也不是单纯的列式布局，而是 PostgreSQL 那边的索引占了三分之二的空间。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "为什么是 DuckDB：小 85 倍，以及我们为什么不留索引", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "网站分析的数据库，为什么该是列式的而不是通用型的", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "网站分析的数据库，为什么该是列式的而不是通用型的", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -59,18 +59,26 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">为什么是 DuckDB：小 85 倍，以及我们为什么不留索引</h1>
+      <h1 class="page-title">网站分析的数据库，为什么该是列式的而不是通用型的</h1>
       <p class="page-lede">
-        那个头条数字是 85 倍。有意思的数字是<em>它从哪来</em> —— 因为它既不是压缩带来的，
+        多一次浏览，在行式存储上要花 <strong>4 750 字节</strong>，在列式引擎上只要
+        <strong>55.6 字节</strong> —— 同样的行、同样的 26 个字段，差 85 倍。这个差别决定了
+        一块小盘上是装一年的历史还是装一个月，所以值得知道它从哪来：它既不是压缩带来的，
         也不单是列式布局带来的。
       </p>
     </div>
 
     <article class="post-body">
-      <h2>我们引用的那个数：每次浏览的边际成本</h2>
       <p>
-        比较两个存储，公平的办法是看<strong>边际成本</strong>：多一行要多占多少空间？文件本身有
-        一份固定开销，所以拿一个 10 000 行的库和一个 1 000 000 行的库去量、算斜率，就把那部分开销消掉了。
+        下面把这个数拆开，一张表一张表地看：行式存储把空间花在了哪里，压缩本身到底值多少，
+        事实表该带什么、不该带什么，以及走到这一步的代价。
+      </p>
+
+      <h2>该量的那个数：多一行的价钱</h2>
+      <p>
+        比较两个存储，公平的办法是看<strong>边际成本</strong>：多一行要多占多少空间？每个文件
+        都有一份固定开销，所以拿一个 10 000 行的库和一个 1 000 000 行的库去量、算斜率，就把
+        那部分开销消掉了。
       </p>
       <p>
         下面这张表就是整个比较：每个引擎一行，每行一个数。只看第二列 —— 第一列只是存储的名字。
@@ -116,7 +124,7 @@
         </p>
       </div>
 
-      <h2>PostgreSQL 那边的空间去哪了</h2>
+      <h2>行式存储那边的空间去哪了</h2>
       <p>
         这是一份真实的 100 000 次浏览数据集，按表拆开看。这张表一行一张 PostgreSQL 的表，
         三列分别是：那张表有多少行、总共占多少、其中有多少是索引。看最后一列 —— 故事在那一列里。
@@ -182,7 +190,7 @@
 
       <h2>存储变小之后，面板读起来是什么样</h2>
       <p>
-        同一批查询，同一份数据，跑在两个引擎上：DuckDB 和 SQLite —— 后者是我们的第四个后端，
+        同一批查询，同一份数据，跑在两个引擎上：DuckDB 和 SQLite —— 后者是另一个后端，
         给那些想要一个普通数据库文件的团队。最后一行根本不是查询，是盘上的文件。看最后一列的
         倍数；毫秒那一列是让你看绝对开销的。
       </p>
@@ -192,13 +200,13 @@
             <tr><th>面板</th><th>DuckDB</th><th>SQLite</th><th>倍数</th></tr>
           </thead>
           <tbody>
-            <tr><td>summary</td><td>8.3 ms</td><td>234.7 ms</td><td>28×</td></tr>
-            <tr><td>timeseries</td><td>5.1 ms</td><td>97.0 ms</td><td>19×</td></tr>
-            <tr><td>top 50 pages</td><td>1.4 ms</td><td>70.9 ms</td><td>51×</td></tr>
-            <tr><td>referrers</td><td>2.1 ms</td><td>68.7 ms</td><td>33×</td></tr>
-            <tr><td>browsers</td><td>3.8 ms</td><td>120.3 ms</td><td>32×</td></tr>
-            <tr><td>countries</td><td>3.7 ms</td><td>115.3 ms</td><td>31×</td></tr>
-            <tr><td>盘上的文件</td><td>6.8 MB</td><td>77.8 MB</td><td>11×</td></tr>
+            <tr><td>summary</td><td>8.3 ms</td><td>234.7 ms</td><td>28 倍</td></tr>
+            <tr><td>timeseries</td><td>5.1 ms</td><td>97.0 ms</td><td>19 倍</td></tr>
+            <tr><td>top 50 pages</td><td>1.4 ms</td><td>70.9 ms</td><td>51 倍</td></tr>
+            <tr><td>referrers</td><td>2.1 ms</td><td>68.7 ms</td><td>33 倍</td></tr>
+            <tr><td>browsers</td><td>3.8 ms</td><td>120.3 ms</td><td>32 倍</td></tr>
+            <tr><td>countries</td><td>3.7 ms</td><td>115.3 ms</td><td>31 倍</td></tr>
+            <tr><td>盘上的文件</td><td>6.8 MB</td><td>77.8 MB</td><td>11 倍</td></tr>
           </tbody>
         </table>
       </div>
@@ -207,18 +215,18 @@
       </p>
       <p>
         SQLite 在这里不是反派 —— 它是同一个取舍的另一头。它是一个带页缓存的行式存储，是个好
-        数据库，只是不是列式引擎该干的活。我们也发它，给那些想要一个普通数据库文件的团队。但
+        数据库，只是不是列式引擎该干的活。它也一起发，给那些想要一个普通数据库文件的团队。但
         对于一张 42 列、只追加、每次只读一列的表，DuckDB 才是对的形状。
       </p>
 
-      <h2>索引的代价</h2>
+      <h2>事实表为什么一个索引都不留</h2>
       <p>
         DuckDB 有<strong><code>zonemap</code></strong> —— 每一列、每个行组一份 min/max —— 而且它跟着数据白送。
-        扫描时靠它剪枝，在我们的表上它已经够了：查询计划跟 PostgreSQL 的一模一样，扫描时间也
+        扫描时靠它剪枝，在这张表上它已经够了：查询计划跟 PostgreSQL 的一模一样，扫描时间也
         一模一样（2 000 000 行，0.005 s）。
       </p>
       <p>
-        但我们的 schema 里有 <code>website_event.event_id BIGINT PRIMARY KEY</code>，而 DuckDB 2.0
+        但 schema 里有 <code>website_event.event_id BIGINT PRIMARY KEY</code>，而 DuckDB 2.0
         会把它变成一个 ART 索引 —— 而且是<strong>在盘上</strong>的。在真实的 42 列 schema 上量，
         100 000 次浏览，一种表的形态一行。名字后面那三列是索引的三项开销：盘、写入、查询时间。
       </p>
@@ -228,7 +236,7 @@
             <tr><th>表</th><th>磁盘</th><th>写入</th><th>查询</th></tr>
           </thead>
           <tbody>
-            <tr><td>带主键</td><td>+1.0 MB（每次浏览 +10.5 B）</td><td>+9%</td><td>一样（0.92–1.07× —— 落在 ±8% 的测量噪声内，与 0.92–1.07× 的波动一致）</td></tr>
+            <tr><td>带主键</td><td>+1.0 MB（每次浏览 +10.5 B）</td><td>+9%</td><td>一样（0.92–1.07 倍 —— 落在 ±8% 的测量噪声内，与 0.92–1.07 倍的波动一致）</td></tr>
             <tr><td>不带主键</td><td>—</td><td>—</td><td>一样</td></tr>
           </tbody>
         </table>
@@ -252,8 +260,7 @@
         </p>
         <p>
           整个论证就是这些。在一张只追加的表上挂索引，买不到能量出来的速度，却造出一条只有在
-          客户那台 512 MB 的机器上、而且只有到量之后才会爆的路。它还多吃掉大约 7% 的盘。我们把
-          索引拿掉了。
+          一台 512 MB 的机器上、而且只有到量之后才会爆的路。它还多吃掉大约 7% 的盘。索引拿掉了。
         </p>
       </div>
 
@@ -287,19 +294,16 @@
         数据集，把文件大小对着行数画一下，读那个斜率。固定开销就是这样被消掉的，也是这样两个数
         才可比。
       </p>
-      <p>
-        下一篇是另一次实测：那台机器到底能吃下多少流量，才会开始不够内存。
-      </p>
 
       <p class="post-foot">
-        下一篇：<a href="../how-much-traffic/">一台 1 vCPU 的机器能吃下多少流量？</a> —— 内存那
-        条规则、三台机器，以及量测里的坑。或者看
-        <a href="../../memory/">内存与容量</a>那一份参考，如果你只想要表不要故事。
+        同一个题目下的另一篇：<a href="../how-much-traffic/">一台 512 MB / 1 vCPU 的服务器能接多少流量</a>
+        是另一次实测 —— 内存那条规则、三台机器，以及量测里的坑。要看表不要故事，翻
+        <a href="../../memory/">内存与容量</a>那一份参考。
       </p>
     </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

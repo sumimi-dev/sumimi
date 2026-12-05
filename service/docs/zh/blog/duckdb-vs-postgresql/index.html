@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DuckDB 对 PostgreSQL —— 同一批行，50.8 MB 对 1,110.6 MB</title>
-<meta name="description" content="同一份流量装进两个存储：DuckDB 50.8 MB，我们自己的 PostgreSQL 后端 1,110.6 MB —— 22 倍；比 umami 小 67 倍。这个差距不是调优出来的，是因为事件数据只追加、不改写。">
+<title>同一份流量装进 DuckDB 与 PostgreSQL —— 要多少盘、要多少时间</title>
+<meta name="description" content="一个数据集 · 七种存储 · 同一台机器 · 一轮量完。同一批行装进 DuckDB 是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB；一个 summary 查询 114 ms 对 1,860 ms。差距来自引擎，这篇讲那个机制。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="DuckDB 对 PostgreSQL —— 同一批行，50.8 MB 对 1,110.6 MB">
-<meta property="og:description" content="同一份流量装进两个存储：DuckDB 50.8 MB，我们自己的 PostgreSQL 后端 1,110.6 MB —— 22 倍；比 umami 小 67 倍。这个差距不是调优出来的，是因为事件数据只追加、不改写。">
+<meta property="og:title" content="同一份流量装进 DuckDB 与 PostgreSQL —— 要多少盘、要多少时间">
+<meta property="og:description" content="一个数据集 · 七种存储 · 同一台机器 · 一轮量完。同一批行装进 DuckDB 是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB；一个 summary 查询 114 ms 对 1,860 ms。差距来自引擎，这篇讲那个机制。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DuckDB 对 PostgreSQL —— 同一批行，50.8 MB 对 1,110.6 MB">
-<meta name="twitter:description" content="同一份流量装进两个存储：DuckDB 50.8 MB，我们自己的 PostgreSQL 后端 1,110.6 MB —— 22 倍；比 umami 小 67 倍。这个差距不是调优出来的，是因为事件数据只追加、不改写。">
+<meta name="twitter:title" content="同一份流量装进 DuckDB 与 PostgreSQL —— 要多少盘、要多少时间">
+<meta name="twitter:description" content="一个数据集 · 七种存储 · 同一台机器 · 一轮量完。同一批行装进 DuckDB 是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB；一个 summary 查询 114 ms 对 1,860 ms。差距来自引擎，这篇讲那个机制。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB 对 PostgreSQL —— 同一批行，50.8 MB 对 1,110.6 MB", "description": "同一份流量装进两个存储：DuckDB 50.8 MB，我们自己的 PostgreSQL 后端 1,110.6 MB —— 22 倍；比 umami 小 67 倍。这个差距不是调优出来的，是因为事件数据只追加、不改写。", "url": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}, "datePublished": "2026-11-26", "dateModified": "2026-11-26", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB 对 PostgreSQL —— 同一批行，50.8 MB 对 1,110.6 MB", "item": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "同一份流量装进 DuckDB 与 PostgreSQL —— 要多少盘、要多少时间", "description": "一个数据集 · 七种存储 · 同一台机器 · 一轮量完。同一批行装进 DuckDB 是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB；一个 summary 查询 114 ms 对 1,860 ms。差距来自引擎，这篇讲那个机制。", "url": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}, "datePublished": "2026-11-26", "dateModified": "2026-11-26", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "同一份流量装进 DuckDB 与 PostgreSQL —— 要多少盘、要多少时间", "item": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-vs-postgresql/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-vs-postgresql/">
 <meta name="color-scheme" content="light dark">
@@ -60,124 +60,174 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">DuckDB 对 PostgreSQL —— 同一批行，50.8 MB 对 1,110.6 MB</h1>
+      <h1 class="page-title">同一份流量装进 DuckDB 与 PostgreSQL —— 要多少盘、要多少时间</h1>
       <p class="page-lede">
-        <strong>同一批行，我们装进 50.8 MB，umami 装进 3,406 MB。</strong> 那是 67 倍。对<strong>我们自己
-的 PostgreSQL 后端</strong>，差是 <strong>22 倍</strong> —— 而那一半正是这篇要讲的那一半。
+        <p>
+        同一批行：<strong>装进 DuckDB 是盘上 50.8 MB，装进 PostgreSQL 是 1,110.6 MB。</strong>
+        同样的数据、同样的报表、同一台机器，那是 22 倍。
+      </p>
+      <p>
+        而且不只是盘。一个 summary 查询在一边是 <strong>114 ms，在另一边是 1,860 ms</strong>
+        —— 慢 16 倍；而批量写则是 PostgreSQL 快 3 倍。这一篇讲那笔取舍从哪儿来，好让你在
+        选存储之前，先能按自己的流量估出它。
+      </p>
+      </p>
+      <p>
+        而且不只是盘。一个 summary 查询在一边是 <strong>114 ms，在另一边是 1,860 ms</strong>
+        —— 慢 16 倍；而批量写则是 PostgreSQL 快 3 倍。这一篇讲那笔取舍从哪儿来，好让你在
+        选存储之前，先能按自己的流量估出它。
+      </p>
       </p>
     </div>
 
     <article class="post-body">
-      <p>
-        这一篇是「存储引擎值多少」的故事 —— 同一批行、同一台机器、一轮量出来 —— 以及为什么那个差里属于我们的那一半，是值得追的那一半。
-      </p>
-      <h2>一切都量在同一轮里</h2>
-      <p>
-        <strong>三个站 · 45 天 · 100 万次访问 · 2,767,665 行 · 56 列</strong>。四个引擎，同一批行、同一台机器、一轮：
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th></th><th>盘上</th><th>每浏览</th><th>批量写</th><th>100 次小批写</th><th>summary</th><th>top pages</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>我们的 DuckDB + 冷层</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
-            <tr><td>我们的 ClickHouse</td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td>20 ms</td><td>19 ms</td></tr>
-            <tr><td>我们的 DuckDB（热库自己扛）</td><td>121.4 MB</td><td>50 B</td><td>20.6 s</td><td>98.2 s</td><td>87 ms</td><td>10 ms</td></tr>
-            <tr><td>plausible CE（ClickHouse）</td><td>92.3 MB</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td>17 ms</td><td>17 ms</td></tr>
-            <tr><td>我们的 SQLite</td><td>1,072.0 MB</td><td>439 B</td><td>4.9 s</td><td>23.7 s</td><td>1,714 ms</td><td>470 ms</td></tr>
-            <tr><td><strong>我们的 PostgreSQL</strong></td><td><strong>1,110.6 MB</strong></td><td><strong>455 B</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
-            <tr><td><strong>umami v3（PostgreSQL）</strong></td><td><strong>3,406.0 MB</strong></td><td><strong>1,396 B</strong></td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        「每浏览」是盘上字节除以那 100 万次访问；写那两列是同一批行装进去花了多久，一次批量装、一百次小批装；最后两列是一个 summary 与一个 top pages 报表答了多久。
-      </p>
-      <p>
-        四个引擎<strong>答出来的数一样</strong>（846,147 次浏览 · 284,908 位访客 · 347,013 次访问）。那才是这些体积可比的前提 —— 同样的行、同样的答案，差的只有存储。
-      </p>
-      <h2>那两个数，以及哪一个是我们的</h2>
-      <p>
-        <strong>对 umami：67 倍</strong>（3,406.0 MB 对 50.8 MB）。
-      </p>
-      <p>
-        <strong>对我们自己的 PostgreSQL 后端：22 倍</strong>（1,110.6 MB 对 50.8 MB）—— 而那个 PostgreSQL 后端是<strong>我们的代码 · 我们的表 · 同一套报表</strong>。
-      </p>
-      <p>
-        <strong>22 倍那个更有意思。</strong> umami 是别人的产品，我们超不过他们不奇怪。但我们自己的 PostgreSQL 后端 —— 同样的行、同样的表、同一套报表代码 —— 比我们的 DuckDB <strong>大 22 倍</strong>。那个差不是市场的差。<strong>它是引擎的差，而且是我们自己该补的。</strong>
-      </p>
-      <p>
-        <em>关于取整的一句说明：1,110.6 ÷ 50.8 = 21.9，文中写的 22 倍是取整。</em>
-      </p>
-      <h2>为什么 PostgreSQL 是 455 字节一行</h2>
-      <p>
-        因为 PostgreSQL 是<strong>行式存储，而我们把它当列式存储用</strong> —— 而它按行的方式存行，一页堆一页。
-      </p>
-      <p>
-        三件事跟着来，三件都在数上看得见：
-      </p>
-      <ol>
-        <li><strong>每一行都带自己的开销。</strong> 一个 tuple 有头部、有空值位图、有对齐。没有按列的字典，也没有按列的压缩。同一列里重复的值就再存一遍 —— 这就是我们的 id 列最贵的原因：<strong>UUID 是 16 字节且压不动</strong>。</li>
-        <li><strong>宽列就按原样存。</strong> 我们那一行有页面标题 · referrer 路径 · agent · 三个属性 map。在行式存储里它们是内联的，页面就被它们填满了。</li>
-        <li><strong>行不被聚起来。</strong> 没有「同一个字符串，四万次」那样的列段 —— 只有「一行，按顺序」那样的堆页。</li>
-      </ol>
-      <p>
-        最能说明问题的那个数，是我们自己的发布说明里那个：<strong>UUID 是 16 字节且压不动，计数器是 1 字节且压得动</strong>。在 DuckDB 里那个计数器是 <strong>0.39 B/行</strong>；在 PostgreSQL 里那个 id 是堆 tuple 里的 16 字节 UUID —— <strong>同样的信息，一千倍的字节</strong>。
-      </p>
-      <h2>各自强在哪</h2>
-      <p>
-        同样那四个引擎，把盘上那一列拿掉，好让写与读那几列并排着看：
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th></th><th>批量写</th><th>小批写</th><th>summary</th><th>top pages</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>我们的 PostgreSQL</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
-            <tr><td><strong>我们的 SQLite</strong></td><td><strong>4.9 s</strong></td><td><strong>23.7 s</strong></td><td>1,714 ms</td><td>470 ms</td></tr>
-            <tr><td><strong>我们的 DuckDB + 冷层</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
-            <tr><td><strong>umami v3</strong></td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>PostgreSQL 写得比 DuckDB 快。</strong> 批量装是 11.0 s 对 20.6 s；上面那张表里的 35.1 s 是 20.6 s 再加上封口冷层。原因是 PostgreSQL 是一个带 WAL 的服务器，而 DuckDB 是一个会把文件重写的嵌入式引擎。
-      </p>
-      <p>
-        <strong>而它读得慢 16 倍。</strong> summary 要 1,860 ms 对 114 ms，因为行式存储上的一个 summary 得碰每一行。
-      </p>
-      <p>
-        <strong>一句话说完那笔取舍：行式存储把你的行写下去，然后一行一行地读；列式存储按列读，成批地写。</strong> 对一个分析产品（<strong>写少而小 · 读宽而频繁</strong>）来说，<strong>第二个赢。</strong>
-      </p>
-      <h2>umami 那多出来的 3 倍在哪儿</h2>
-      <p>
-        我们的 PostgreSQL 后端 1,110.6 MB，umami 的是 3,406.0 MB。同一批行、同一种数据库，<strong>三倍</strong>。差在形状上：
-      </p>
-      <ul>
-        <li>umami 把属性放在<strong>它们自己的一张表</strong>里（一行一个属性，键与值各占列）—— 我们的 v0.6 也是那样，<strong>v0.7 把它们搬回事件行，做成三个 map 列</strong>；</li>
-        <li>umami 把会话放在<strong>它们自己的一张表</strong>里，带着会话自己的字段，事件指过去；</li>
-        <li>我们是<strong>一行一个事件</strong>，会话是从行里推出来的。</li>
-      </ul>
-      <p>
-        <strong>属性是大的那个。</strong> 我们的 v0.6 那张属性表量过 —— <strong>同样的属性，13.9 MB 对 375 KB</strong> （−97.3%）。<strong>umami 的形状是贵的那一个，而那条路我们已经走过了。</strong>
-      </p>
-      <h2>我们带走的四句话</h2>
-      <ol>
-        <li><strong>引擎比调优值钱。</strong> 同一个产品、同一批行、同一套报表：我们自己的两个后端之间，盘上差 <strong>22 倍</strong>。</li>
-        <li><strong>把行式存储当列式存储用，两头都付钱</strong> —— 一次是每行的开销，一次是扫描。</li>
-        <li><strong>数据的形状比引擎的形状更值钱。</strong> umami 在 PostgreSQL 里比我们的后端大 3 倍，原因是那张属性表 —— <strong>而那件事我们已经学过怎么做得不一样</strong>。</li>
-        <li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 35.1 s）<strong>而那是错的优势</strong>：对一个仪表盘来说，<strong>慢 16 倍的读才是手感</strong>。</li>
-      </ol>
-      <h2>这些数的边界</h2>
-      <p>
-        我们的数，一轮，一台机器（macOS / arm64）：100 万次访问 · 2,767,665 行 · 56 列。DuckDB 那一格<strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 MB（50 B/浏览），<strong>仍然比我们的 PostgreSQL 后端小 9 倍</strong>。方法写在这一篇里，工具在私有仓。
-      </p>
-</article>
+<p>
+  你在一个小机器上跑一个网站分析产品。盘慢慢满了，面板慢慢慢了，于是你开始问那个最基本
+  的问题：<strong>这里面多少是数据库的账，多少是数据的账？</strong>
+</p>
+<p>
+  这一篇用一个数据集、一轮量测来回答它。结论先说：<strong>引擎比调优值钱</strong> ——
+  同样的行、同样的表、同一套报表代码，装进行式存储要多花 22 倍的盘，读起来慢 16 倍。下面
+  是那些数、它们背后的机制，以及真正会决定你选型的两个数。
+</p>
+<h2>量测的口径：一个数据集 · 七种存储 · 一轮</h2>
+<p>
+  一个数据集：<strong>三个站 · 45 天 · 100 万次访问 · 2,767,665 行事件 · 56 列</strong>。
+  同一批行装进七种存储，同一台机器，一轮量完。下面那张表就是这一轮的全部：
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>盘上</th><th>每浏览</th><th>批量写</th><th>100 次小批写</th><th>summary</th><th>top pages</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>我们的 DuckDB + Parquet 冷层</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
+      <tr><td>我们的 ClickHouse</td><td>65.7 MB</td><td>27 B</td><td>43.1 s</td><td>1,025.2 s</td><td>20 ms</td><td>19 ms</td></tr>
+      <tr><td>我们的 DuckDB（热库自己扛）</td><td>121.4 MB</td><td>50 B</td><td>20.6 s</td><td>98.2 s</td><td>87 ms</td><td>10 ms</td></tr>
+      <tr><td>plausible CE（ClickHouse）</td><td>92.3 MB</td><td>38 B</td><td>26.6 s</td><td>889.5 s</td><td>17 ms</td><td>17 ms</td></tr>
+      <tr><td>我们的 SQLite</td><td>1,072.0 MB</td><td>439 B</td><td>4.9 s</td><td>23.7 s</td><td>1,714 ms</td><td>470 ms</td></tr>
+      <tr><td><strong>我们的 PostgreSQL</strong></td><td><strong>1,110.6 MB</strong></td><td><strong>455 B</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
+      <tr><td><strong>umami v3（PostgreSQL）</strong></td><td><strong>3,406.0 MB</strong></td><td><strong>1,396 B</strong></td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  这张表这样读：<strong>盘上</strong>是最后占了多少空间；<strong>每浏览</strong>是那些字节
+  除以那 100 万次访问 —— 也就是随你的流量一起长的那个数；<strong>批量写</strong>与
+  <strong>100 次小批写</strong>是同一批行装进去花了多久，一次一把与一百把；<strong>summary</strong>
+  与 <strong>top pages</strong>是两个典型报表查询答了多久。
+</p>
+<p>
+  这七种存储<strong>答出来的数是一样的</strong>（846,147 次浏览 · 284,908 位访客 · 347,013
+  次访问）。那才是这些体积可比的前提 —— 同样的行、同样的答案，差的只有存储。
+</p>
+<p>
+  表里的跨度很大：最小的那一种装下这批数据用 50.8 MB（每浏览 21 B），最大的用 3,406.0 MB
+  （每浏览 1,396 B）—— <strong>两者之间差 67 倍</strong>，而装的是同一批行。
+</p>
+<h2>那 22 倍从哪儿来：把行式存储当列式存储用</h2>
+<p>
+  PostgreSQL 最后落在<strong>每行 455 字节</strong>。DuckDB 装着同样的行、同样的表，最后落在
+  每浏览 21 字节。这个差不是调优出来的，也不是报表造成的 —— 它是每个引擎<strong>拿一行怎么办</strong>
+  的差别。
+</p>
+<p>
+  PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页堆一页。跟着来三件后果，
+  三件都在上面那张表的数上看得见。
+</p>
+<ol>
+  <li><strong>每一行都带自己的开销。</strong> 一个 tuple 有头部、有空值位图、有对齐。没有按列的
+  字典，也没有按列的压缩。同一列里重复的值就再存一遍 —— 这就是 id 列最贵的原因：<strong>UUID
+  是 16 字节且压不动</strong>。</li>
+  <li><strong>宽列就按原样存。</strong> 事件那一行有页面标题 · referrer 路径 · agent · 三个放属性的
+  map 列。在行式存储里它们是内联的，堆页就被它们填满。</li>
+  <li><strong>行不被聚起来。</strong> 没有「同一个字符串，四万次」那样的列段 —— 只有「一行，按顺序」
+  那样的堆页。</li>
+</ol>
+<p>
+  最能说明问题的那个数，是我们自己的发布说明里那个：<strong>UUID 是 16 字节且压不动，计数器是
+  1 字节且压得动</strong>。在 DuckDB 里那个计数器是 <strong>0.39 B/行</strong>；在 PostgreSQL
+  里那个 id 是堆 tuple 里的 16 字节 UUID —— <strong>同样的信息，一千倍的字节</strong>。
+</p>
+<p>
+  整个机制就是这一句：<strong>行式存储把一个值的代价按行重复付，而列式存储能按列段把它压
+  一次。</strong> 当你的数据是 2,767,665 行、里面大半是重复的字符串与数字时，这个差就叠成了
+  那 22 倍。
+</p>
+<h2>那笔取舍不只在盘上 —— 还在读的那个形状上</h2>
+<p>
+  同样那几种存储，把盘上那一列拿掉，好让写与读那几列并排着看：
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>批量写</th><th>小批写</th><th>summary</th><th>top pages</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>我们的 PostgreSQL</strong></td><td>11.0 s</td><td>58.3 s</td><td>1,860 ms</td><td>295 ms</td></tr>
+      <tr><td><strong>我们的 SQLite</strong></td><td><strong>4.9 s</strong></td><td><strong>23.7 s</strong></td><td>1,714 ms</td><td>470 ms</td></tr>
+      <tr><td><strong>我们的 DuckDB + 冷层</strong></td><td>35.1 s</td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
+      <tr><td><strong>umami v3</strong></td><td>87.1 s</td><td>112.2 s</td><td>996 ms</td><td>1,995 ms</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  <strong>PostgreSQL 写得比 DuckDB 快。</strong> 批量装是 11.0 s 对 20.6 s；上面那张表里的
+  35.1 s 是那 20.6 s 再加上封口冷层。原因是结构上的：PostgreSQL 是一个带 WAL 的服务器，而
+  DuckDB 是一个会把文件重写的嵌入式引擎。
+</p>
+<p>
+  <strong>而它读得慢 16 倍。</strong> summary 要 1,860 ms 对 114 ms —— 因为行式存储上的一个
+  summary 得碰每一行，而列式存储一列一列地读，其余的列直接跳过。
+</p>
+<p>
+  <strong>所以那笔取舍一句话说完：行式存储把你的行写下去，然后一行一行地读；列式存储按列读，
+  成批地写。</strong> 对一个分析产品（<strong>写少而小 · 读宽而频繁</strong>）来说，<strong>第二个
+  赢</strong>。所以你估盘的时候该看 DuckDB 那个数，而那个 11.0 s 的批量写，只有在你要一把
+  灌进去的时候才值得看。
+</p>
+<h2>数据的形状比引擎的形状更值钱</h2>
+<p>
+  下面这件事跟数据库无关。第一张表里有两种存储都是 PostgreSQL，它们差 3 倍：1,110.6 MB 对
+  3,406.0 MB，同一批行，同一种数据库。差在形状上：
+</p>
+<ul>
+  <li>其中一种把属性放在<strong>它们自己的一张表</strong>里（一行一个属性，键与值各占列），
+  会话也放在<strong>它们自己的一张表</strong>里，事件指过去；</li>
+  <li>另一种是<strong>一行一个事件</strong>，属性以内联的形式做成三个 map 列，会话从行里推出来。</li>
+</ul>
+<p>
+  <strong>属性是大的那个。</strong> 我们自己的 v0.6 用的是那个分表的形状，<strong>v0.7 把它们搬回
+  事件行，做成三个 map 列</strong>。把同样的属性在两种形状里量一遍，是 <strong>13.9 MB 对
+  375 KB</strong> —— 搬回事件行省了 <strong>97.3%</strong>。这比任何两个引擎之间的差都大。
+</p>
+<p>
+  这一篇对读者真正的用处是：<strong>在怪引擎之前，先看你自己的事件长什么样。</strong> 一张
+  单独的属性表是分析类表结构里能犯的最贵的那个错 —— 而它在量之前是看不见的。
+</p>
+<h2>能带走的东西</h2>
+<ol>
+  <li><strong>引擎比调优值钱。</strong> 同样的行、同样的表、同一套报表：行式存储与列式存储之间，
+  盘上差 <strong>22 倍</strong>。</li>
+  <li><strong>把行式存储当列式存储用，两头都付钱</strong> —— 一次是每行的开销，一次是扫描。</li>
+  <li><strong>数据的形状比引擎的形状更值钱。</strong> 两个 PostgreSQL 在同一批行上差 3 倍，原因是
+  那张属性表，不是版本。</li>
+  <li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 35.1 s）<strong>而那是对仪表盘来说
+  错的优势</strong>：<strong>慢 16 倍的读才是手感</strong>。</li>
+</ol>
+<h2>这些数的边界</h2>
+<p>
+  一轮，一台机器（macOS / arm64）：100 万次访问 · 2,767,665 行 · 56 列。DuckDB 那一格
+  <strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 MB（每浏览 50 B），<strong>仍然
+  比我们的 PostgreSQL 后端小 9 倍</strong>。那 22 倍是 1,110.6 ÷ 50.8 = 21.9 取整。方法写在
+  这一篇里，原始输出在公开仓的
+  <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>
+  目录里。
+</p>
+    </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

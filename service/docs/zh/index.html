@@ -107,314 +107,281 @@
         </div>
       </div>
     </section>
+<h2>这件事要解决的两个问题</h2>
+<p>
+  一台小 VPS 上有两个问题，它们是这件事存在的理由。
+</p>
+<p>
+  第一个是<strong>盘</strong>。分析数据只增不减：来的东西几乎都是新的，几乎没有什么会被更新或删除。
+  把每一次浏览都存成一行、再在上面压一堆索引的数据库，两三年就能填满一块 20 GB 的盘 ——
+  而且它不把空间还回来。于是你每隔几个月就得手工清一次，那不是计划，那是杂活。
+</p>
+<p>
+  第二个是<strong>面板</strong>。每点一次面板，整个历史都要隔着网络重新聚合一遍，
+  所以等待时间随着数据一起长。半年的历史，就把一次卡顿变成了一段等待。
+</p>
+<p>
+  两个问题同根，而它是一个存储问题，不是一个分析工具的问题。
+  只增不减的数据，正是列式引擎压得动的形状 —— 一列一列地存，而不是一行一行地存，
+  让引擎去找重复，然后压缩着写盘。
+  这就是 <strong>Sumimi</strong> 站在 <strong>DuckDB</strong> 上的原因：
+  一个编进二进制里的列式引擎，而不是一个你要装、要加固、要升级的数据库服务器。
+</p>
+<p>
+  实测在<a href="blog/why-duckdb/">为什么是 DuckDB</a>：同样一份数据，整个库比 Umami 跑在
+  PostgreSQL 上小 <strong>28 倍</strong>，而面板上那个要一秒的查询，在这里是毫秒。
+  十五个月的历史变成同一块盘上的七年。确切的倍数取决于你的 URL 与标题有多重复 ——
+  整个库是 28 倍，单行的边际成本更多，<a href="blog/why-duckdb/">为什么是 DuckDB</a>那篇讲的就是这个 ——
+  但盘不再是你要操心的事。
+</p>
 
-    <h2>我为什么做 Sumimi</h2>
-    <p>
-      这件事的起点是我自己服务器上的一个麻烦，不是一个关于产品的想法。下面是整件事，
-      因为它就是 Sumimi 里每一个设计决定长成这样的原因。
-    </p>
-
-    <div class="story">
-      <ol class="steps">
-        <li>
-          <p class="story-label">那台机器</p>
-          <p>
-            我有一台小 VPS —— <strong>1 GB 内存、一个核、20 GB 盘</strong> —— 上面长期跑着
-            <a href="https://umami.is">Umami</a>，给我几个小站做流量统计。它不是大机器，也不该是大机器。
-            它就是我已经在付钱的那台。
-          </p>
-        </li>
-        <li>
-          <p class="story-label">两个问题</p>
-          <p>
-            第一个是<strong>盘</strong>。它满了。Umami 把每一次浏览都存在 PostgreSQL 里 ——
-            一行接一行，上面还压着三十个索引；而这些数据只追加：它永远长下去，什么都不会还回来。
-            我每隔几个月就手动清一次，那不是计划，那是杂活。
-          </p>
-          <p>
-            第二个是<strong>面板</strong>。每次打开都有一个卡顿，半年历史之后，卡顿变成了等待：
-            每点一次，页面就在聚合半年的行。
-          </p>
-        </li>
-        <li>
-          <p class="story-label">想通的那件事</p>
-          <p>
-            两个问题同根。分析数据<strong>只追加</strong>：来的东西几乎都是新的，几乎没有被更新或删除过。
-            这正是列式存储引擎压得动的形状 —— 一列一列地存，而不是一行一行地存，让引擎去找重复，然后压缩着写盘。
-          </p>
-          <p>
-            于是问题不再是「用哪个分析工具」，而是「用哪个存储引擎」。如果同一块盘能装下
-            <strong>七年的历史而不是十五个月</strong>，那么再配上自动备份与滚动删除，
-            这个服务就能在那儿替我盯着那些站点好几年而我一次都不用管。
-            它会从一件杂活，变成我跑的站点的<strong>状态显示器</strong>。
-          </p>
-        </li>
-        <li>
-          <p class="story-label">那个决定</p>
-          <p>
-            <strong>DuckDB</strong> —— 编进二进制里的列式存储引擎，于是整个服务就是盘上几个文件，
-            没有数据库服务器要装、要加固、要升级。实测在<a href="blog/why-duckdb/">为什么是 DuckDB</a>：
-            同样一份数据，整个库比 Umami 跑在 PostgreSQL 上小 <strong>28 倍</strong>，
-            而面板上那个要几秒的查询，在这里是毫秒。
-          </p>
-        </li>
-      </ol>
+<h2>它变成了什么</h2>
+<p>
+  一个既是服务器又是分析 CLI 的可执行文件。它讲 <strong>Umami v2 的 HTTP API</strong>，
+  所以官方的 Umami 面板与现成的 Umami 采集代码可以原样对着它用 ——
+  Sumimi 是独立的开源项目，不用 Umami 的任何素材。
+</p>
+<ul class="card-grid">
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+      <h3>数据都在一个目录里</h3>
     </div>
+    <p>所有东西都在一个 <code>.duckdb</code> 文件目录里，你可以拷走、备份或删掉 —— 一个站一个文件，所以一次查询只读一个站的行，不是所有人的。不用装、加固或升级任何数据库服务器。</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+      <h3>不用打回家里</h3>
+    </div>
+    <p>没有遥测，没有崩溃上报，没有更新检查，没有任何会打电话回家的东西。唯一向外的请求是你自己要的：可用性检查，以及你用 <code>--ssl</code> 时的证书。</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <h3>一眼看完</h3>
+    </div>
+    <p>页面浏览、访客、来源、浏览器、操作系统、设备、国家、语言与屏幕 —— 任意时间窗，能按维度筛。</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <h3>一个离线分析器</h3>
+    </div>
+    <p><code>sumimi</code> CLI 直接读同一个 DuckDB 文件，所以你在笔记本上就能查自己的流量，不用开着服务器。</p>
+  </li>
+</ul>
 
-    <p>
-      十五个月的历史变成同一块盘上的七年。这个倍数取决于你的 URL 与标题有多重复 ——
-      整个库是 28 倍，单行的边际成本更多，<a href="blog/why-duckdb/">为什么是 DuckDB</a>那篇讲的就是这个 ——
-      但盘不再是我要操心的事，这正是全部的重点。
-    </p>
+<h3>它适合哪儿</h3>
+<ul>
+  <li>
+    <strong>你已经有的那些小站。</strong>一个个人博客、一个业余项目、一个静态站 ——
+    一台你已经在付钱的机器，加上一页 JavaScript。
+  </li>
+  <li>
+    <strong>那些你想留住流量的站。</strong>不是这个月，不是这个季度：整个历史，就在你已有的盘上，
+    带着一个能还原的备份。明年还能打开面板，和今天比。
+  </li>
+  <li>
+    <strong>你自己跑、自己在意的服务。</strong>历史一旦便宜到可以留着，分析就不再是一份报表，
+    而是一个信号：这次发布真的更好吗，那次故障露出来了吗，流量的形状健康吗？
+  </li>
+  <li>
+    <strong>任何「把数据交给第三方」不可接受的地方。</strong>
+    没有 Cookie，没有指纹，原始 IP 从不落盘，看见访客的只有你那台机器。
+  </li>
+</ul>
 
-    <h2>它变成了什么</h2>
+<h2>通常要单独做成一个项目的两件事</h2>
+<p>
+  在便宜的 VPS 上，把「把一个文件拷到机器上」变成一个周末的，是证书与进程管理。
+  Sumimi 两件都做了，所以两件都不是你的麻烦。
+</p>
+<ul class="card-grid">
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+      <h3>它自己拿证书</h3>
+    </div>
     <p>
-      一个既是服务器又是分析 CLI 的可执行文件。它讲 <strong>Umami v2 的 HTTP API</strong>，
-      所以官方的 Umami 面板与现成的 Umami 采集代码可以原样对着它用 ——
-      Sumimi 是独立的开源项目，不用 Umami 的任何素材。
+      给它一个域名，它就通过 ACME 向 <strong>Let's Encrypt</strong> 要证书，并在后台续。
+      没有 certbot，没有续期定时任务，也没有一个只会站在它前面的反向代理 ——
+      握手本身带着挑战。
     </p>
-    <ul class="card-grid">
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
-          <h3>数据都在一个目录里</h3>
-        </div>
-        <p>所有东西都在一个 <code>.duckdb</code> 文件目录里，你可以拷走、备份或删掉 —— 一个站一个文件，所以一次查询只读一个站的行，不是所有人的。不用装、加固或升级任何数据库服务器。</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
-          <h3>不用打回家里</h3>
-        </div>
-        <p>没有遥测，没有崩溃上报，没有更新检查，没有任何会打电话回家的东西。唯一向外的请求是你自己要的：可用性检查，以及你用 <code>--ssl</code> 时的证书。</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <h3>一眼看完</h3>
-        </div>
-        <p>页面浏览、访客、来源、浏览器、操作系统、设备、国家、语言与屏幕 —— 任意时间窗，能按维度筛。</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-          <h3>一个离线分析器</h3>
-        </div>
-        <p><code>sumimi</code> CLI 直接读同一个 DuckDB 文件，所以你在笔记本上就能查自己的流量，不用开着服务器。</p>
-      </li>
-    </ul>
-
-    <h3>它适合哪儿</h3>
-    <ul>
-      <li>
-        <strong>你已经有的那些小站。</strong>一个个人博客、一个业余项目、一个静态站 ——
-        一台你已经在付钱的机器，加上一页 JavaScript。
-      </li>
-      <li>
-        <strong>那些你想留住流量的站。</strong>不是这个月，不是这个季度：整个历史，就在你已有的盘上，
-        带着一个能还原的备份。明年还能打开面板，和今天比。
-      </li>
-      <li>
-        <strong>你自己跑、自己在意的服务。</strong>历史一旦便宜到可以留着，分析就不再是一份报表，
-        而是一个信号：这次发布真的更好吗，那次故障露出来了吗，流量的形状健康吗？
-      </li>
-      <li>
-        <strong>任何「把数据交给第三方」不可接受的地方。</strong>
-        没有 Cookie，没有指纹，原始 IP 从不落盘，看见访客的只有你那台机器。
-      </li>
-    </ul>
-
-    <h2>通常要单独做成一个项目的两件事</h2>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+      <h3>它自己重启</h3>
+    </div>
     <p>
-      在便宜的 VPS 上，把「把一个文件拷到机器上」变成一个周末的，是证书与进程管理。
-      Sumimi 两件都做了，所以两件都不是你的麻烦。
+      <code>sumimi service start</code> 把服务器跑在一个监管进程下：另一个进程看住它，死了就拉起来。
+      不用 systemd，不用 root，不用 init 脚本 ——
+      <code>start</code>、<code>stop</code>、<code>status</code> 与 <code>restart</code> 就是全部接口。
     </p>
-    <ul class="card-grid">
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
-          <h3>它自己拿证书</h3>
-        </div>
-        <p>
-          给它一个域名，它就通过 ACME 向 <strong>Let's Encrypt</strong> 要证书，并在后台续。
-          没有 certbot，没有续期定时任务，也没有一个只会站在它前面的反向代理 ——
-          握手本身带着挑战。
-        </p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-          <h3>它自己重启</h3>
-        </div>
-        <p>
-          <code>sumimi service start</code> 把服务器跑在一个监管进程下：另一个进程看住它，死了就拉起来。
-          不用 systemd，不用 root，不用 init 脚本 ——
-          <code>start</code>、<code>stop</code>、<code>status</code> 与 <code>restart</code> 就是全部接口。
-        </p>
-      </li>
-    </ul>
-    <p>
-      如果你什么都不想装，也有容器：
-    </p>
-    <pre class="shell"><code>docker run -d --name sumimi \
+  </li>
+</ul>
+<p>
+  如果你什么都不想装，也有容器：
+</p>
+<pre class="shell"><code>docker run -d --name sumimi \
   --restart unless-stopped \
   -p 3000:3000 -p 443:443 \
   -v sumimi-data:/data \
   -e SUMIMI_SSL_DOMAIN=stats.example.com \
   -e SUMIMI_SSL_EMAIL=you@example.com \
   ghcr.io/sumimi-dev/sumimi:latest</code></pre>
-    <p>
-      一条命令，一个卷，一个容器 —— Docker 会在它死掉时重启它，那和容器外面的监管进程干的是同一件事。
-    </p>
+<p>
+  一条命令，一个卷，一个容器 —— Docker 会在它死掉时重启它，那和容器外面的监管进程干的是同一件事。
+</p>
 
-    <h2>设计目标 1 —— 一台小机器能接多少流量</h2>
-    <p>
-      这个承诺说的是整个进程的天花板，不只是数据库。代码页、采集器、队列、分配器留下的页、
-      DuckDB 自己那份，全都算进去，机器会同时用光它们。
-    </p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>档</th><th>机器</th><th>DuckDB 的天花板</th><th>整个进程</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>最低</td><td>1 vCPU / 512 MB</td><td>128 MB</td><td><strong>256 MB</strong></td></tr>
-          <tr><td>推荐</td><td>1 vCPU / 1 GB</td><td>256 MB</td><td><strong>512 MB</strong></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      部署时照着哪张表配机器：在 2 vCPU 的 Linux 机器上量的 —— 精确的高水位，
-      由服务器从自己的 <code>/proc</code> 里读，每一行都用一个全新的服务器 —— 因为承诺说的是峰值。
-    </p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>给进去的速率</th><th>峰值 RSS</th><th>引擎那份</th><th>装得下什么</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>最低那一档，还余 146 MB</td></tr>
-          <tr><td><strong>10 000 /s</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>最低那一档，还余 141 MB</td></tr>
-          <tr><td><strong>20 000 /s</strong>（这一档的默认）</td><td><strong>182 MB</strong></td><td>3 MB</td><td>最低那一档，还余 <strong>74 MB</strong></td></tr>
-          <tr><td>40 000 /s</td><td>182 MB</td><td>3 MB</td><td>最低那一档 —— 而机器已经到顶了</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="callout tip">
-      <p class="callout-title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-        曲线是平的
-      </p>
-      <p>
-        很长一段时间的规矩是 <strong>68 MB + 每 1000 请求/秒 7.8 MB</strong> ——
-        峰值随流量涨，因为分配器留着每个请求的页。改过七处之后曲线是<strong>平的</strong>：
-        5 000 一秒 110 MB，10 000 一秒 115 MB，而 <strong>20 000 还是 40 000 都是 182 MB</strong>。
-        内存不再是小机器的瓶颈。<strong>瓶颈是 CPU</strong> ——
-        超过一个核能解析的量，流量会被带着 <code>Retry-After</code> 拒掉而不是排队，峰值不动。
-      </p>
-    </div>
-    <div class="callout">
-      <p class="callout-title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v.01M12 13.5c0-1.5 2-2 2-3.5a2 2 0 1 0-4 0"/></svg>
-        环境文件里的一行，比表里每一行都值钱
-      </p>
-      <p>
-        <code>MALLOC_MMAP_THRESHOLD_=65536</code> 让 glibc 把大块的页还给操作系统而不是留着。
-        在同一台服务器、同样的速率、其它什么都不变的情况下量的：峰值 <strong>−12% 到 −21%</strong>。
-        代价是每个大块一次系统调用，大约是吞吐的 <strong>5%</strong>。
-        它是一个旋钮，不是白捡的便宜 —— 镜像里设了它，裸机部署也应该设。
-      </p>
-    </div>
-    <ul class="stats">
-      <li>
-        <span class="stat-value">15 000 /s</span>
-        <span class="stat-label"><strong>512 MB</strong> 机器上的安全速率 —— 内存能装下 20 000/s 还余 74 MB，而公网比回环大概多耗 20% 内存</span>
-      </li>
-      <li>
-        <span class="stat-value">30 000 /s</span>
-        <span class="stat-label"><strong>1 GB</strong> 机器上的安全速率 —— 预算翻倍，天花板也跟着翻倍</span>
-      </li>
-      <li>
-        <span class="stat-value">~19 700 /s</span>
-        <span class="stat-label"><strong>2 vCPU EPYC</strong> 机器能服务的量 —— 写路径不再每个请求开一个事务之后，天花板又涨了 17%；少一个核</span>
-      </li>
-    </ul>
-    <p>
-      两个诚实的提醒。<strong>核心比内存先到极限</strong> —— 超过机器能解析的量，
-      服务器会拒掉而不是排队，内存不动。而且<strong>盘比两者都先满</strong>：
-      每秒 15 000 次浏览是一天 130 万次浏览，大约是一年 50 GB 的行。
-      留你想留的历史，剩下的交给 <code>sumimi prune</code> 与保留窗口。
-    </p>
-    <p>
-      整套方法、别的机器，以及这些表背后的数，都在<a href="memory/">内存与容量</a>那页。
-    </p>
+<h2>一台 1 vCPU 的机器能接多少流量</h2>
+<p>
+  这个承诺说的是整个进程的天花板，不只是数据库。代码页、采集器、队列、分配器留下的页、
+  DuckDB 自己那份，全都算进去，机器会同时用光它们。
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>档</th><th>机器</th><th>DuckDB 的天花板</th><th>整个进程</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>最低</td><td>1 vCPU / 512 MB</td><td>128 MB</td><td><strong>256 MB</strong></td></tr>
+      <tr><td>推荐</td><td>1 vCPU / 1 GB</td><td>256 MB</td><td><strong>512 MB</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  部署时照着哪张表配机器：在 2 vCPU 的 Linux 机器上量的 —— 精确的高水位，
+  由服务器从自己的 <code>/proc</code> 里读，每一行都用一个全新的服务器 —— 因为承诺说的是峰值。
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>给进去的速率</th><th>峰值 RSS</th><th>引擎那份</th><th>装得下什么</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>最低那一档，还余 146 MB</td></tr>
+      <tr><td><strong>10 000 /s</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>最低那一档，还余 141 MB</td></tr>
+      <tr><td><strong>20 000 /s</strong>（这一档的默认）</td><td><strong>182 MB</strong></td><td>3 MB</td><td>最低那一档，还余 <strong>74 MB</strong></td></tr>
+      <tr><td>40 000 /s</td><td>182 MB</td><td>3 MB</td><td>最低那一档 —— 而机器已经到顶了</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="callout tip">
+  <p class="callout-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+    曲线是平的
+  </p>
+  <p>
+    很长一段时间的规矩是 <strong>68 MB + 每 1000 请求/秒 7.8 MB</strong> ——
+    峰值随流量涨，因为分配器留着每个请求的页。改过七处之后曲线是<strong>平的</strong>：
+    5 000 一秒 110 MB，10 000 一秒 115 MB，而 <strong>20 000 还是 40 000 都是 182 MB</strong>。
+    内存不再是小机器的瓶颈。<strong>瓶颈是 CPU</strong> ——
+    超过一个核能解析的量，流量会被带着 <code>Retry-After</code> 拒掉而不是排队，峰值不动。
+  </p>
+</div>
+<div class="callout">
+  <p class="callout-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v.01M12 13.5c0-1.5 2-2 2-3.5a2 2 0 1 0-4 0"/></svg>
+    环境文件里的一行，比表里每一行都值钱
+  </p>
+  <p>
+    <code>MALLOC_MMAP_THRESHOLD_=65536</code> 让 glibc 把大块的页还给操作系统而不是留着。
+    在同一台服务器、同样的速率、其它什么都不变的情况下量的：峰值 <strong>−12% 到 −21%</strong>。
+    代价是每个大块一次系统调用，大约是吞吐的 <strong>5%</strong>。
+    它是一个旋钮，不是白捡的便宜 —— 镜像里设了它，裸机部署也应该设。
+  </p>
+</div>
+<ul class="stats">
+  <li>
+    <span class="stat-value">15 000 /s</span>
+    <span class="stat-label"><strong>512 MB</strong> 机器上的安全速率 —— 内存能装下 20 000/s 还余 74 MB，而公网比回环大概多耗 20% 内存</span>
+  </li>
+  <li>
+    <span class="stat-value">30 000 /s</span>
+    <span class="stat-label"><strong>1 GB</strong> 机器上的安全速率 —— 预算翻倍，天花板也跟着翻倍</span>
+  </li>
+  <li>
+    <span class="stat-value">~19 700 /s</span>
+    <span class="stat-label"><strong>2 vCPU EPYC</strong> 机器能服务的量 —— 写路径不再每个请求开一个事务之后，天花板又涨了 17%；少一个核</span>
+  </li>
+</ul>
+<p>
+  两个诚实的提醒。<strong>核心比内存先到极限</strong> —— 超过机器能解析的量，
+  服务器会拒掉而不是排队，内存不动。而且<strong>盘比两者都先满</strong>：
+  每秒 15 000 次浏览是一天 130 万次浏览，大约是一年 50 GB 的行。
+  留你想留的历史，剩下的交给 <code>sumimi prune</code> 与保留窗口。
+</p>
+<p>
+  整套方法、别的机器，以及这些表背后的数，都在<a href="memory/">内存与容量</a>那页。
+</p>
 
-    <h2>起初的那些数</h2>
-    <p>
-      同一份流量，两种存法与两种服务法 —— Umami v3 跑在 PostgreSQL 上，与 Sumimi 跑在 DuckDB 上。
-      一百万次访问（2,767,665 行）、一台机器、每个轮一遍、字段相同：
-    </p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>量的是什么</th>
-            <th>Umami v3<br>PostgreSQL</th>
-            <th>Sumimi<br>DuckDB</th>
-            <th>Sumimi + 归档<br>DuckDB</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td>占多少盘</td><td>3,406 MB</td><td><strong>121.9 MB</strong></td><td><strong>55.6 MB</strong></td></tr>
-          <tr><td>每次浏览</td><td>1,396 B</td><td><strong>50 B</strong></td><td><strong>23 B</strong></td></tr>
-          <tr><td>批量写</td><td>87.1 s</td><td><strong>17.2 s</strong></td><td>26.7 s</td></tr>
-          <tr><td>每次 100 条地写</td><td>112.2 s</td><td><strong>71.1 s</strong></td><td>70.7 s</td></tr>
-          <tr><td>summary 面板</td><td>996 ms</td><td><strong>55 ms</strong></td><td>80 ms</td></tr>
-          <tr><td>top pages 面板</td><td>1,995 ms</td><td><strong>6 ms</strong></td><td>16 ms</td></tr>
-        </tbody>
-      </table>
+<h2>起初的那些数</h2>
+<p>
+  同一份流量，两种存法与两种服务法 —— Umami v3 跑在 PostgreSQL 上，与 Sumimi 跑在 DuckDB 上。
+  一百万次访问（2,767,665 行）、一台机器、每个轮一遍、字段相同：
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>量的是什么</th>
+        <th>Umami v3<br>PostgreSQL</th>
+        <th>Sumimi<br>DuckDB</th>
+        <th>Sumimi + 归档<br>DuckDB</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>占多少盘</td><td>3,406 MB</td><td><strong>121.9 MB</strong></td><td><strong>55.6 MB</strong></td></tr>
+      <tr><td>每次浏览</td><td>1,396 B</td><td><strong>50 B</strong></td><td><strong>23 B</strong></td></tr>
+      <tr><td>批量写</td><td>87.1 s</td><td><strong>17.2 s</strong></td><td>26.7 s</td></tr>
+      <tr><td>每次 100 条地写</td><td>112.2 s</td><td><strong>71.1 s</strong></td><td>70.7 s</td></tr>
+      <tr><td>summary 面板</td><td>996 ms</td><td><strong>55 ms</strong></td><td>80 ms</td></tr>
+      <tr><td>top pages 面板</td><td>1,995 ms</td><td><strong>6 ms</strong></td><td>16 ms</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  整个库<strong>小 28 倍</strong> —— 而面板跟着存储走：在 PostgreSQL 上要一秒的查询在这里是毫秒。
+  第三列开着<strong>归档作业</strong>：它把比几天更老的那几天搬进 Parquet 分片并从热文件里删掉，
+  报表把分片与热行一起读。它今天是默认关的。
+</p>
+<p>
+  这个差距不是细节：PostgreSQL 在一张只追加的表上把 <strong>68% 的空间花在索引</strong>上，
+  而列式存储引擎压的是重复。这些数是怎么量的 —— 以及量的时候有哪些坑 ——
+  在<a href="blog/why-duckdb/">为什么是 DuckDB</a>与<a href="blog/how-much-traffic/">小机器能接多少流量</a>两篇里。
+</p>
+
+<h2>接下来去哪</h2>
+<ul class="card-grid">
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+      <h3><a href="./docs/">文档</a></h3>
     </div>
-    <p>
-      整个库<strong>小 28 倍</strong> —— 而面板跟着存储走：在 PostgreSQL 上要一秒的查询在这里是毫秒。
-      第三列开着<strong>归档作业</strong>：它把比几天更老的那几天搬进 Parquet 分片并从热文件里删掉，
-      报表把分片与热行一起读。它今天是默认关的。
-    </p>
-    <p>
-      这个差距不是细节：PostgreSQL 在一张只追加的表上把 <strong>68% 的空间花在索引</strong>上，
-      而列式存储引擎压的是重复。这些数是怎么量的 —— 以及量的时候有哪些坑 ——
-      在<a href="blog/why-duckdb/">为什么是 DuckDB</a>与<a href="blog/how-much-traffic/">小机器能接多少流量</a>两篇里。
-    </p>
+    <p>安装、在便宜的 VPS 上自托管、把采集器放到站点上、HTTP API、命令行，以及隐私承诺覆盖到哪里。</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <h3><a href="./blog/">博客</a></h3>
+    </div>
+    <p>存储是怎么做的、代价是多少，一次一个实测 —— 方法与坑都写下来了。</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
+      <h3><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></h3>
+    </div>
+    <p>源码、issue 与设计文档 —— <code>AGENTS.md</code> 是架构，<code>MEMORY.md</code> 是内存策略。</p>
+  </li>
+</ul>
 
-    <h2>接下来去哪</h2>
-    <ul class="card-grid">
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-          <h3><a href="./docs/">文档</a></h3>
-        </div>
-        <p>安装、在便宜的 VPS 上自托管、把采集器放到站点上、HTTP API、命令行，以及隐私承诺覆盖到哪里。</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-          <h3><a href="./blog/">博客</a></h3>
-        </div>
-        <p>我为什么做它、存储引擎买到了什么，以及那些承诺背后的实测 —— 方法与坑都写下来了。</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
-          <h3><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></h3>
-        </div>
-        <p>源码、issue 与设计文档 —— <code>AGENTS.md</code> 是架构，<code>MEMORY.md</code> 是内存策略。</p>
-      </li>
-    </ul>
-
-    <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；
-      未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
-    </p>
-
+<p class="footnote">
+  Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；
+  未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+</p>
   </div>
 </main>
 

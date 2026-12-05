@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The unit of a timestamp is the lever, not its precision</title>
-<meta name="description" content="DuckDB bit-packs timestamps, and the width of a segment is the range inside it. So the unit decides the size — truncating the values saves nothing.">
+<meta name="description" content="DuckDB bit-packs timestamps and a segment&#x27;s width is the range inside it — so the unit decides the size, and truncating the values saves nothing.">
 <link rel="canonical" href="https://sumimi.dev/storage/the-unit-is-the-lever/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="The unit of a timestamp is the lever, not its precision">
-<meta property="og:description" content="DuckDB bit-packs timestamps, and the width of a segment is the range inside it. So the unit decides the size — truncating the values saves nothing.">
+<meta property="og:description" content="DuckDB bit-packs timestamps and a segment&#x27;s width is the range inside it — so the unit decides the size, and truncating the values saves nothing.">
 <meta property="og:url" content="https://sumimi.dev/storage/the-unit-is-the-lever/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The unit of a timestamp is the lever, not its precision">
-<meta name="twitter:description" content="DuckDB bit-packs timestamps, and the width of a segment is the range inside it. So the unit decides the size — truncating the values saves nothing.">
+<meta name="twitter:description" content="DuckDB bit-packs timestamps and a segment&#x27;s width is the range inside it — so the unit decides the size, and truncating the values saves nothing.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The unit of a timestamp is the lever, not its precision", "description": "DuckDB bit-packs timestamps, and the width of a segment is the range inside it. So the unit decides the size — truncating the values saves nothing.", "url": "https://sumimi.dev/storage/the-unit-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/the-unit-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The unit of a timestamp is the lever, not its precision", "description": "DuckDB bit-packs timestamps and a segment's width is the range inside it — so the unit decides the size, and truncating the values saves nothing.", "url": "https://sumimi.dev/storage/the-unit-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/the-unit-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The unit of a timestamp is the lever, not its precision", "item": "https://sumimi.dev/storage/the-unit-is-the-lever/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-unit-is-the-lever/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-unit-is-the-lever/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-unit-is-the-lever/">
 <meta name="color-scheme" content="light dark">
@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>The principle</h2>
       <p>
         DuckDB's timestamps are <strong>bit-packed</strong>, and the width of a
@@ -113,18 +112,28 @@
         On the whole instance that is <strong>−9.2% on the disk</strong>, with
         the query times unchanged.
       </p>
-      <h2>And the other half</h2>
+      <h2>Where it lands in the product</h2>
+      <p>
+        Both timestamp columns are stored in milliseconds, and that is a promise
+        about the shape: a report can group by the second or the minute without
+        the storage having to keep a precision nobody asked for. If your own
+        timestamps are microseconds and you have promised millisecond
+        resolution, <code>TIMESTAMP_MS</code> is the shape that fits that
+        promise — <strong>seconds are smaller still, but they throw the
+        milliseconds away</strong>.
+      </p>
       <p>
         The per-column compression knobs are <strong>not</strong> a lever: we
         tried them on all 51 columns we could measure, and the engine's own
         choice won every one of them — on a string column it was 8× smaller
         than the only alternative we were allowed to write.
       </p>
+      <h2>Where the full experiment is</h2>
       <p>
-        <a href="../../blog/duckdb-compression/">The experiment report</a> has
-        the whole table, including the methods the engine refuses to write.
-        <strong>This page replaces its compression chapter</strong> — it states
-        the rule about the unit and the number behind it, and stops there.
+        The whole table, including the methods the engine refuses to write, is
+        in <a href="../../blog/duckdb-compression/">DuckDB's per-column compression knob never beat the engine — the unit of your timestamps did</a>.
+        This page states the rule about the unit and the number behind it; the
+        experiment there shows the method and the per-column comparison.
       </p>
 
       <p class="post-foot">
@@ -133,8 +142,7 @@
         the next one is
         <a href="../order-is-the-lever/">order is the lever on compression</a>.
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

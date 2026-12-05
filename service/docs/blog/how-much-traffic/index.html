@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How much traffic can a 1 vCPU box take?</title>
-<meta name="description" content="The rule used to be 68 MB plus 7.8 MB per 1 000 requests a second. After five fixes the curve is flat, and the CPU is what limits a small box.">
+<title>How much traffic can a 512 MB / 1 vCPU server take?</title>
+<meta name="description" content="The measured answer: 20 000 requests a second on a 512 MB box, 15 000 over a real network. The memory rule, the allocator knob, the network&#x27;s fifth, and the two measurement traps.">
 <link rel="canonical" href="https://sumimi.dev/blog/how-much-traffic/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="How much traffic can a 1 vCPU box take?">
-<meta property="og:description" content="The rule used to be 68 MB plus 7.8 MB per 1 000 requests a second. After five fixes the curve is flat, and the CPU is what limits a small box.">
+<meta property="og:title" content="How much traffic can a 512 MB / 1 vCPU server take?">
+<meta property="og:description" content="The measured answer: 20 000 requests a second on a 512 MB box, 15 000 over a real network. The memory rule, the allocator knob, the network&#x27;s fifth, and the two measurement traps.">
 <meta property="og:url" content="https://sumimi.dev/blog/how-much-traffic/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="How much traffic can a 1 vCPU box take?">
-<meta name="twitter:description" content="The rule used to be 68 MB plus 7.8 MB per 1 000 requests a second. After five fixes the curve is flat, and the CPU is what limits a small box.">
+<meta name="twitter:title" content="How much traffic can a 512 MB / 1 vCPU server take?">
+<meta name="twitter:description" content="The measured answer: 20 000 requests a second on a 512 MB box, 15 000 over a real network. The memory rule, the allocator knob, the network&#x27;s fifth, and the two measurement traps.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How much traffic can a 1 vCPU box take?", "description": "The rule used to be 68 MB plus 7.8 MB per 1 000 requests a second. After five fixes the curve is flat, and the CPU is what limits a small box.", "url": "https://sumimi.dev/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "How much traffic can a 1 vCPU box take?", "item": "https://sumimi.dev/blog/how-much-traffic/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How much traffic can a 512 MB / 1 vCPU server take?", "description": "The measured answer: 20 000 requests a second on a 512 MB box, 15 000 over a real network. The memory rule, the allocator knob, the network's fifth, and the two measurement traps.", "url": "https://sumimi.dev/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "How much traffic can a 512 MB / 1 vCPU server take?", "item": "https://sumimi.dev/blog/how-much-traffic/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/how-much-traffic/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/how-much-traffic/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/how-much-traffic/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,17 +59,23 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-09">9 November 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">How much traffic can a 1 vCPU box take?</h1>
+      <h1 class="page-title">How much traffic can a 512 MB / 1 vCPU server take?</h1>
       <p class="page-lede">
-        For a long time the answer was a rule with two numbers in it: 68 MB, plus 7.8 MB per
-        1 000 requests a second. Then five fixes turned the curve flat, and the answer
-        changed shape — the memory stopped being the limit, and the CPU took over.
+        On a 512 MB box with one core, the server holds <strong>182 MB at 20 000 requests a
+        second</strong> — 74 MB under the promise, and the number stops growing from there.
+        Over a real network, run it at <strong>15 000 a second</strong>. This post is the
+        measurement behind those numbers: how they were taken, what each one is worth, and
+        the two traps that made them wrong the first time round.
       </p>
     </div>
 
     <article class="post-body">
+      <p>
+        Here is how the numbers were taken, what each one is worth, and the two traps that
+        made them wrong the first time round.
+      </p>
 
-      <h2>The question this post answers: how many requests a second</h2>
+      <h2>The question, in numbers you can use</h2>
       <p>
         Sumimi promises to stay inside <strong>256 MB on a 512 MB box</strong> and
         <strong>512 MB on a 1 GB box</strong>. A promise like that is only useful if you can
@@ -98,7 +104,7 @@
         <li>
           <strong>The server reports its own peak.</strong> The exact high-water mark comes
           from <code>/proc/self/status</code> (<code>VmHWM</code>) — the process's own
-          number, not the parent's guess about it. The report says which machine was
+          number, not the parent's guess about it. Every report says which machine was
           measured, so a number without a machine is not a number.
         </li>
         <li>
@@ -110,22 +116,21 @@
         </li>
       </ul>
 
-      <h2>The rule we started with: 68 MB plus 7.8 MB per 1 000 requests a second</h2>
+      <h2>The rule this replaced: 68 MB plus 7.8 MB per 1 000 requests a second</h2>
       <p>
-        The first machine gave a clean line: <strong>the peak ≈ 68 MB + 7.8 MB per 1 000
+        The first machine gave a clean line: <strong>the peak &asymp; 68 MB + 7.8 MB per 1 000
         requests a second</strong>. The engine was only 2–12 MB of it. The rest was the
         collection path and the allocator.
       </p>
       <p>
         One machine is an observation, not a law — two points cannot prove a rule, and the
-        two might be a coincidence. So we measured it on three machines with three different
-        CPUs, and the rule held on all of them. At the same rate, they cost the same memory.
-        A stronger CPU did not mean less memory; it meant <strong>the same memory reached a
-        higher rate</strong>.
+        two might be a coincidence. Measured on three machines with three different CPUs, the
+        rule held on all of them. At the same rate, they cost the same memory. A stronger CPU
+        did not mean less memory; it meant <strong>the same memory reached a higher rate</strong>.
       </p>
       <p>
-        Then we went looking for where the memory actually went, and found five things. The
-        biggest was not where anyone would have guessed:
+        Then the search for where the memory actually went turned up five things. The biggest
+        was not where anyone would have guessed:
       </p>
       <ul>
         <li>
@@ -231,7 +236,7 @@
       <p>
         The cost is a syscall per large block: the pages come back, but the CPU pays for
         them. Measured on the 2 vCPU box, that is <strong>about 5% of the throughput</strong>
-        — 19 724 → 18 665 requests a second. It is a knob, not a free win. The Docker image
+        — 19 724 &rarr; 18 665 requests a second. It is a knob, not a free win. The Docker image
         sets it; a bare-metal deployment should set it in the environment file.
       </p>
       <h3>Why the table above only believes Linux</h3>
@@ -241,7 +246,7 @@
         <strong>the table only believes Linux</strong>: the macOS peak is the kernel's
         <code>ru_maxrss</code>, which counts the shared pages, and the same binary at
         5 000 requests a second measured 104 MB in one round and 133 MB in the next. Linux
-        repeats to ±2 MB.
+        repeats to &plusmn;2 MB.
       </p>
 
       <h2>Whether it depends on the machine: the same memory, a different ceiling</h2>
@@ -406,19 +411,17 @@
       </p>
       <p>
         The full method, the four limits and the tables are in the
-        <a href="../../memory/">memory and capacity</a> reference; the design behind
-        them is in <code>MEMORY.md</code> in the repository, and the reports themselves are
+        <a href="../../memory/">memory and capacity</a> reference; the raw reports are
         published in
         <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a>
         — including the ones that did not come out the way we expected.
       </p>
 
       <p class="post-foot">
-        This is the third post of three. The first is
-        <a href="../leaving-umami/">why this exists</a>; the second is
-        <a href="../why-duckdb/">why DuckDB</a>.
+        Related: <a href="../why-duckdb/">why a columnar engine</a> is the storage side of the
+        same question — why one more page view costs 55.6 bytes there and 4 750 bytes on a
+        row store.
       </p>
-
     </article>
 
     <p class="footnote">

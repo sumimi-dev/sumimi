@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sumimi — self-hosted web analytics for a cheap VPS</title>
-<meta name="description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.">
+<meta name="description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.">
 <link rel="canonical" href="https://sumimi.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta property="og:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.">
+<meta property="og:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.">
 <meta property="og:url" content="https://sumimi.dev/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,10 +18,10 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta name="twitter:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.">
+<meta name="twitter:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.8.0", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file, 28× less disk than Umami on PostgreSQL, and no outbound calls that carry your data away.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.8.0", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/style.css">
@@ -108,351 +108,311 @@
         </div>
       </div>
     </section>
+<h2>The two problems that start here</h2>
+<p>
+  A small VPS has two problems, and they are the reason this product exists.
+</p>
+<p>
+  The first is <strong>the disk</strong>. Analytic data only ever grows: almost everything
+  that arrives is new, and almost nothing is ever updated or deleted. A database that keeps
+  every page view in a row-per-page-view table, with indexes on top, will fill a 20 GB disk
+  in a couple of years — and it will not hand the space back. You end up pruning by hand,
+  which is not a plan, it is a chore.
+</p>
+<p>
+  The second is <strong>the panel</strong>. Each click on the dashboard re-aggregates the
+  whole history over the network, so the wait grows with the data. Six months of history
+  turns a stutter into a wait.
+</p>
+<p>
+  Both problems have the same root, and it is a storage question, not an analytics question.
+  Data that only grows is exactly the shape a columnar engine compresses well: store it
+  column by column instead of row by row, let the engine find the repetition, write it
+  compressed. That is why <strong>Sumimi</strong> is built on <strong>DuckDB</strong> — a
+  columnar engine compiled into the binary — instead of a database server you have to
+  install, secure and upgrade.
+</p>
+<p>
+  The measurements are in <a href="blog/why-duckdb/">why DuckDB</a>: on the same data the
+  whole database takes <strong>28× less space</strong> than Umami on PostgreSQL, and a
+  panel query that took a second takes milliseconds. Fifteen months of history became
+  seven years on the same disk. How repeatable your URLs and titles are decides the exact
+  factor — 28× for the whole database, more on the marginal cost of a single row, which is
+  what <a href="blog/why-duckdb/">why DuckDB</a> goes into — but the disk stopped being the
+  thing you have to think about.
+</p>
 
-    <h2>Why I built Sumimi</h2>
-    <p>
-      This started as a problem with my own server, not as an idea about a product. Here is
-      the whole of it, because it is the reason every design decision in Sumimi looks the way
-      it does.
-    </p>
-
-    <div class="story">
-      <ol class="steps">
-        <li>
-          <p class="story-label">The box</p>
-          <p>
-            I have a small VPS — <strong>1 GB of RAM, one core, a 20 GB disk</strong> — and for
-            a long time it ran <a href="https://umami.is">Umami</a> for the traffic statistics of
-            several small sites of mine. It is not a big machine. It is not supposed to be one.
-            It is the box I already pay for.
-          </p>
-        </li>
-        <li>
-          <p class="story-label">Two problems</p>
-          <p>
-            The first was the <strong>disk</strong>. It filled up. Umami keeps every page view
-            in PostgreSQL — row after row, with thirty indexes on top — and the data is
-            append-only: it grows forever and nothing is ever handed back. I was pruning by
-            hand every few months, which is not a plan, it is a chore.
-          </p>
-          <p>
-            The second was the <strong>dashboard</strong>. Every time I opened a panel there was
-            a stutter, and after six months of history the stutter had become a wait: the
-            page was aggregating half a year of rows on every click.
-          </p>
-        </li>
-        <li>
-          <p class="story-label">The realization</p>
-          <p>
-            Both problems had the same root. Analytics data is <strong>append-only</strong>:
-            almost everything that arrives is new, and almost nothing is ever updated or
-            deleted. That is exactly the shape of data that a columnar engine compresses well
-            — store it as columns instead of rows, let the engine find the repetition, and
-            write it to disk compressed.
-          </p>
-          <p>
-            So the question stopped being "which analytics tool" and became "which storage
-            engine". If the same disk could hold <strong>seven years of history instead of
-            fifteen months</strong>, then with automatic backups and a rolling deletion policy
-            on top, the service could sit there and watch those sites for years without me
-            ever touching it again. It would stop being a chore and start being a
-            <strong>status monitor</strong> for the sites I run.
-          </p>
-        </li>
-        <li>
-          <p class="story-label">The decision</p>
-          <p>
-            <strong>DuckDB</strong> — a columnar engine compiled into the binary, so the whole
-            server is a handful of files on disk with no database server to install, secure or
-            upgrade. The measurements are in
-            <a href="blog/why-duckdb/">why DuckDB</a>: on the same data it needs
-            <strong>28× less space</strong> than Umami on PostgreSQL for the whole database, and
-            the panel queries that took seconds take milliseconds.
-          </p>
-        </li>
-      </ol>
+<h2>What it turned into</h2>
+<p>
+  A single executable that is both the server and the analysis CLI. It speaks the
+  <strong>Umami v2 HTTP API</strong>, so the official Umami dashboard and the existing
+  Umami tracker snippets work against it unchanged — Sumimi is an independent
+  open-source project and uses no Umami assets.
+</p>
+<ul class="card-grid">
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+      <h3>One directory of data</h3>
     </div>
+    <p>Everything lives in one directory of <code>.duckdb</code> files you can copy, back up or delete — a file per site, so a query reads one site's rows and not everybody's. No database server to install, secure or upgrade.</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+      <h3>Nothing to phone home to</h3>
+    </div>
+    <p>No telemetry, no crash reporting, no update checks, nothing that phones home. The only outbound requests are the ones you asked for: the uptime checks, and the certificate if you use <code>--ssl</code>.</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <h3>Reads at a glance</h3>
+    </div>
+    <p>Page views, visitors, referrers, browsers, operating systems, devices, countries, languages and screens — over any time window, filterable by dimension.</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <h3>An offline analyser</h3>
+    </div>
+    <p>The <code>sumimi</code> CLI reads the same DuckDB file directly, so you can query your traffic on a laptop with no server running at all.</p>
+  </li>
+</ul>
 
-    <p>
-      Fifteen months of history became seven years on the same disk. The measured factor
-      depends on how repetitive your URLs and titles are — 28× for the whole database, more on
-      the marginal cost of a single row, which is
-      <a href="blog/why-duckdb/">why DuckDB</a> goes into — but the disk stopped being the
-      thing I think about, and that was the whole point.
-    </p>
+<h3>Where it fits</h3>
+<ul>
+  <li>
+    <strong>The small sites you already own.</strong> A personal blog, a side project, a
+    static site — a box you are already paying for, and a page of JavaScript.
+  </li>
+  <li>
+    <strong>The sites whose traffic you want to keep.</strong> Not this month, not this
+    quarter: the whole history, on the disk you already have, with a backup you can
+    restore from. A dashboard you can open next year and still compare against today.
+  </li>
+  <li>
+    <strong>Services you run and care about.</strong> Once the history is cheap enough to
+    keep, the analytics stop being a report and start being a signal: is this deploy
+    actually better, did that outage show up, is the traffic shape healthy?
+  </li>
+  <li>
+    <strong>Anything where handing the data to a third party is not acceptable.</strong>
+    No cookies, no fingerprinting, raw IP addresses never stored, and the only machine
+    that sees a visitor is yours.
+  </li>
+</ul>
 
-    <h2>What it turned into</h2>
+<h2>Two things that are usually a project of their own</h2>
+<p>
+  On a cheap VPS, the two things that turn "copy one file onto a box" into a weekend are
+  the certificate and the process management. Sumimi does both, so neither one is your
+  problem.
+</p>
+<ul class="card-grid">
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+      <h3>It gets its own certificate</h3>
+    </div>
     <p>
-      A single executable that is both the server and the analysis CLI. It speaks the
-      <strong>Umami v2 HTTP API</strong>, so the official Umami dashboard and the existing
-      Umami tracker snippets work against it unchanged — Sumimi is an independent
-      open-source project and uses no Umami assets.
+      Give it a domain and it asks <strong>Let's Encrypt</strong> for a certificate over
+      ACME and renews it in the background. No certbot, no renewal cron job, and no
+      reverse proxy whose only job is to be in front of it — the handshake itself carries
+      the challenge.
     </p>
-    <ul class="card-grid">
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
-          <h3>One directory of data</h3>
-        </div>
-        <p>Everything lives in one directory of <code>.duckdb</code> files you can copy, back up or delete — a file per site, so a query reads one site's rows and not everybody's. No database server to install, secure or upgrade.</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
-          <h3>Nothing to phone home to</h3>
-        </div>
-        <p>No telemetry, no crash reporting, no update checks, nothing that phones home. The only outbound requests are the ones you asked for: the uptime checks, and the certificate if you use <code>--ssl</code>.</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <h3>Reads at a glance</h3>
-        </div>
-        <p>Page views, visitors, referrers, browsers, operating systems, devices, countries, languages and screens — over any time window, filterable by dimension.</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-          <h3>An offline analyser</h3>
-        </div>
-        <p>The <code>sumimi</code> CLI reads the same DuckDB file directly, so you can query your traffic on a laptop with no server running at all.</p>
-      </li>
-    </ul>
-
-    <h3>Where it fits</h3>
-    <ul>
-      <li>
-        <strong>The small sites you already own.</strong> A personal blog, a side project, a
-        static site — a box you are already paying for, and a page of JavaScript.
-      </li>
-      <li>
-        <strong>The sites whose traffic you want to keep.</strong> Not this month, not this
-        quarter: the whole history, on the disk you already have, with a backup you can
-        restore from. A dashboard you can open next year and still compare against today.
-      </li>
-      <li>
-        <strong>Services you run and care about.</strong> Once the history is cheap enough to
-        keep, the analytics stop being a report and start being a signal: is this deploy
-        actually better, did that outage show up, is the traffic shape healthy?
-      </li>
-      <li>
-        <strong>Anything where handing the data to a third party is not acceptable.</strong>
-        No cookies, no fingerprinting, raw IP addresses never stored, and the only machine
-        that sees a visitor is yours.
-      </li>
-    </ul>
-
-    <h2>Two things that are usually a project of their own</h2>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+      <h3>It restarts itself</h3>
+    </div>
     <p>
-      On a cheap VPS, the two things that turn "copy one file onto a box" into a weekend are
-      the certificate and the process management. Sumimi does both, so neither one is your
-      problem.
+      <code>sumimi service start</code> runs the server under a supervisor: a second
+      process that owns it and brings it back when it dies. No systemd, no root, no
+      init script — <code>start</code>, <code>stop</code>, <code>status</code> and
+      <code>restart</code> are the whole interface.
     </p>
-    <ul class="card-grid">
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
-          <h3>It gets its own certificate</h3>
-        </div>
-        <p>
-          Give it a domain and it asks <strong>Let's Encrypt</strong> for a certificate over
-          ACME and renews it in the background. No certbot, no renewal cron job, and no
-          reverse proxy whose only job is to be in front of it — the handshake itself carries
-          the challenge.
-        </p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-          <h3>It restarts itself</h3>
-        </div>
-        <p>
-          <code>sumimi service start</code> runs the server under a supervisor: a second
-          process that owns it and brings it back when it dies. No systemd, no root, no
-          init script — <code>start</code>, <code>stop</code>, <code>status</code> and
-          <code>restart</code> are the whole interface.
-        </p>
-      </li>
-    </ul>
-    <p>
-      And if you would rather not install anything at all, there is a container:
-    </p>
-    <pre class="shell"><code>docker run -d --name sumimi \
+  </li>
+</ul>
+<p>
+  And if you would rather not install anything at all, there is a container:
+</p>
+<pre class="shell"><code>docker run -d --name sumimi \
   --restart unless-stopped \
   -p 3000:3000 -p 443:443 \
   -v sumimi-data:/data \
   -e SUMIMI_SSL_DOMAIN=stats.example.com \
   -e SUMIMI_SSL_EMAIL=you@example.com \
   ghcr.io/sumimi-dev/sumimi:latest</code></pre>
-    <p>
-      One command, one volume, one container — and Docker restarts it when it dies, which is
-      the same job the supervisor does outside a container.
-    </p>
+<p>
+  One command, one volume, one container — and Docker restarts it when it dies, which is
+  the same job the supervisor does outside a container.
+</p>
 
-    <h2>Design goal 1 — how much traffic a small box takes</h2>
-    <p>
-      The promise is a ceiling on the whole process, not just the database. The code pages,
-      the collector, the queue, the pages the allocator keeps and DuckDB's own share all
-      count, and the box runs out of all of them at once.
-    </p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>tier</th><th>the machine</th><th>DuckDB's ceiling</th><th>the whole process</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>minimum</td><td>1 vCPU / 512 MB</td><td>128 MB</td><td><strong>256 MB</strong></td></tr>
-          <tr><td>recommended</td><td>1 vCPU / 1 GB</td><td>256 MB</td><td><strong>512 MB</strong></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      The table a deployment is sized from, measured on a 2 vCPU Linux box: the exact
-      high-water mark, read by the server from its own <code>/proc</code>, with a fresh
-      server for every row — because the promise is about the peak.
-    </p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>the rate offered</th><th>the peak RSS</th><th>the engine's share</th><th>what it fits</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>the minimum tier, with 146 MB to spare</td></tr>
-          <tr><td><strong>10 000 /s</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>the minimum tier, with 141 MB to spare</td></tr>
-          <tr><td><strong>20 000 /s</strong> (the tier's default)</td><td><strong>182 MB</strong></td><td>3 MB</td><td>the minimum tier, with <strong>74 MB to spare</strong></td></tr>
-          <tr><td>40 000 /s</td><td>182 MB</td><td>3 MB</td><td>the minimum tier — and the box is at its ceiling</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="callout tip">
-      <p class="callout-title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-        The curve turned out to be flat
-      </p>
-      <p>
-        For a long time the rule was <strong>68 MB + 7.8 MB per 1 000 requests a second</strong>
-        — the peak grew with the traffic, because the allocator kept the pages of every
-        request. Seven fixes later the curve is <strong>flat</strong>: 110 MB at 5 000 a
-        second, 115 MB at 10 000, and <strong>182 MB whether you offer 20 000 or 40 000</strong>.
-        The memory is no longer what limits a small box. <strong>The CPU is</strong> — past
-        what a core can parse, the traffic is refused with a <code>Retry-After</code> rather
-        than queued, and the peak does not move.
-      </p>
-    </div>
-    <div class="callout">
-      <p class="callout-title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v.01M12 13.5c0-1.5 2-2 2-3.5a2 2 0 1 0-4 0"/></svg>
-        One line of the environment file is worth more than every table row
-      </p>
-      <p>
-        <code>MALLOC_MMAP_THRESHOLD_=65536</code> tells glibc to give the pages of a large
-        block back to the operating system instead of keeping them. Measured on the same
-        server, at the same rate, changing nothing else: <strong>−12% to −21% of the peak</strong>.
-        The cost is a syscall per large block, which is <strong>about 5% of the throughput</strong>.
-        It is a knob, not a free win — the Docker image sets it, and a bare-metal deployment
-        should set it too.
-      </p>
-    </div>
-    <ul class="stats">
-      <li>
-        <span class="stat-value">15 000 /s</span>
-        <span class="stat-label">the safe rate on a <strong>512 MB</strong> box — the memory holds 20 000/s with 74 MB to spare, and the public internet costs about 20% more memory than loopback</span>
-      </li>
-      <li>
-        <span class="stat-value">30 000 /s</span>
-        <span class="stat-label">the safe rate on a <strong>1 GB</strong> box — the budget doubles, so the ceiling doubles with it</span>
-      </li>
-      <li>
-        <span class="stat-value">~19 700 /s</span>
-        <span class="stat-label">what a <strong>2 vCPU EPYC</strong> box serves — the ceiling moved up 17% when the writer stopped making a transaction per request; one core is less</span>
-      </li>
-    </ul>
-    <p>
-      Two honest caveats. <strong>The core is the limit before the memory is</strong> — past
-      what a box can parse, the server refuses the traffic rather than queueing it, and the
-      memory stays where it is. And <strong>the disk fills before either</strong>: 15 000 page
-      views a second is 1.3 million views a day, which is about 50 GB a year of rows. Keep
-      the history you want, and let <code>sumimi prune</code> and the retention window do
-      the rest.
-    </p>
-    <p>
-      The whole method, the other machines and the numbers behind these tables are in the
-      <a href="memory/">memory and capacity</a> page.
-    </p>
+<h2>How much traffic a 1 vCPU box takes</h2>
+<p>
+  The promise is a ceiling on the whole process, not just the database. The code pages,
+  the collector, the queue, the pages the allocator keeps and DuckDB's own share all
+  count, and the box runs out of all of them at once.
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>tier</th><th>the machine</th><th>DuckDB's ceiling</th><th>the whole process</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>minimum</td><td>1 vCPU / 512 MB</td><td>128 MB</td><td><strong>256 MB</strong></td></tr>
+      <tr><td>recommended</td><td>1 vCPU / 1 GB</td><td>256 MB</td><td><strong>512 MB</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  The table a deployment is sized from, measured on a 2 vCPU Linux box: the exact
+  high-water mark, read by the server from its own <code>/proc</code>, with a fresh
+  server for every row — because the promise is about the peak.
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>the rate offered</th><th>the peak RSS</th><th>the engine's share</th><th>what it fits</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>5 000 /s</td><td><strong>110 MB</strong></td><td>2 MB</td><td>the minimum tier, with 146 MB to spare</td></tr>
+      <tr><td><strong>10 000 /s</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>the minimum tier, with 141 MB to spare</td></tr>
+      <tr><td><strong>20 000 /s</strong> (the tier's default)</td><td><strong>182 MB</strong></td><td>3 MB</td><td>the minimum tier, with <strong>74 MB to spare</strong></td></tr>
+      <tr><td>40 000 /s</td><td>182 MB</td><td>3 MB</td><td>the minimum tier — and the box is at its ceiling</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="callout tip">
+  <p class="callout-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+    The curve turned out to be flat
+  </p>
+  <p>
+    For a long time the rule was <strong>68 MB + 7.8 MB per 1 000 requests a second</strong>
+    — the peak grew with the traffic, because the allocator kept the pages of every
+    request. Seven fixes later the curve is <strong>flat</strong>: 110 MB at 5 000 a
+    second, 115 MB at 10 000, and <strong>182 MB whether you offer 20 000 or 40 000</strong>.
+    The memory is no longer what limits a small box. <strong>The CPU is</strong> — past
+    what a core can parse, the traffic is refused with a <code>Retry-After</code> rather
+    than queued, and the peak does not move.
+  </p>
+</div>
+<div class="callout">
+  <p class="callout-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v.01M12 13.5c0-1.5 2-2 2-3.5a2 2 0 1 0-4 0"/></svg>
+    One line of the environment file is worth more than every table row
+  </p>
+  <p>
+    <code>MALLOC_MMAP_THRESHOLD_=65536</code> tells glibc to give the pages of a large
+    block back to the operating system instead of keeping them. Measured on the same
+    server, at the same rate, changing nothing else: <strong>−12% to −21% of the peak</strong>.
+    The cost is a syscall per large block, which is <strong>about 5% of the throughput</strong>.
+    It is a knob, not a free win — the Docker image sets it, and a bare-metal deployment
+    should set it too.
+  </p>
+</div>
+<ul class="stats">
+  <li>
+    <span class="stat-value">15 000 /s</span>
+    <span class="stat-label">the safe rate on a <strong>512 MB</strong> box — the memory holds 20 000/s with 74 MB to spare, and the public internet costs about 20% more memory than loopback</span>
+  </li>
+  <li>
+    <span class="stat-value">30 000 /s</span>
+    <span class="stat-label">the safe rate on a <strong>1 GB</strong> box — the budget doubles, so the ceiling doubles with it</span>
+  </li>
+  <li>
+    <span class="stat-value">~19 700 /s</span>
+    <span class="stat-label">what a <strong>2 vCPU EPYC</strong> box serves — the ceiling moved up 17% when the writer stopped making a transaction per request; one core is less</span>
+  </li>
+</ul>
+<p>
+  Two honest caveats. <strong>The core is the limit before the memory is</strong> — past
+  what a box can parse, the server refuses the traffic rather than queueing it, and the
+  memory stays where it is. And <strong>the disk fills before either</strong>: 15 000 page
+  views a second is 1.3 million views a day, which is about 50 GB a year of rows. Keep
+  the history you want, and let <code>sumimi prune</code> and the retention window do
+  the rest.
+</p>
+<p>
+  The whole method, the other machines and the numbers behind these tables are in the
+  <a href="memory/">memory and capacity</a> page.
+</p>
 
-    <h2>The numbers that started it</h2>
-    <p>
-      The same traffic, stored and served two ways — Umami v3 on PostgreSQL, and Sumimi on
-      DuckDB. One million visits (2,767,665 rows), one machine, one turn each, the same
-      fields:
-    </p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>the measurement</th>
-            <th>Umami v3<br>PostgreSQL</th>
-            <th>Sumimi<br>DuckDB</th>
-            <th>Sumimi + archive<br>DuckDB</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td>the disk it takes</td><td>3,406 MB</td><td><strong>121.9 MB</strong></td><td><strong>55.6 MB</strong></td></tr>
-          <tr><td>per page view</td><td>1,396 B</td><td><strong>50 B</strong></td><td><strong>23 B</strong></td></tr>
-          <tr><td>writing it, in bulk</td><td>87.1 s</td><td><strong>17.2 s</strong></td><td>26.7 s</td></tr>
-          <tr><td>writing it, 100 hits at a time</td><td>112.2 s</td><td><strong>71.1 s</strong></td><td>70.7 s</td></tr>
-          <tr><td>the summary panel</td><td>996 ms</td><td><strong>55 ms</strong></td><td>80 ms</td></tr>
-          <tr><td>the top pages panel</td><td>1,995 ms</td><td><strong>6 ms</strong></td><td>16 ms</td></tr>
-        </tbody>
-      </table>
+<h2>The numbers that started it</h2>
+<p>
+  The same traffic, stored and served two ways — Umami v3 on PostgreSQL, and Sumimi on
+  DuckDB. One million visits (2,767,665 rows), one machine, one turn each, the same
+  fields:
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>the measurement</th>
+        <th>Umami v3<br>PostgreSQL</th>
+        <th>Sumimi<br>DuckDB</th>
+        <th>Sumimi + archive<br>DuckDB</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>the disk it takes</td><td>3,406 MB</td><td><strong>121.9 MB</strong></td><td><strong>55.6 MB</strong></td></tr>
+      <tr><td>per page view</td><td>1,396 B</td><td><strong>50 B</strong></td><td><strong>23 B</strong></td></tr>
+      <tr><td>writing it, in bulk</td><td>87.1 s</td><td><strong>17.2 s</strong></td><td>26.7 s</td></tr>
+      <tr><td>writing it, 100 hits at a time</td><td>112.2 s</td><td><strong>71.1 s</strong></td><td>70.7 s</td></tr>
+      <tr><td>the summary panel</td><td>996 ms</td><td><strong>55 ms</strong></td><td>80 ms</td></tr>
+      <tr><td>the top pages panel</td><td>1,995 ms</td><td><strong>6 ms</strong></td><td>16 ms</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  That is <strong>28× less space</strong> for the whole database — and the panels follow the
+  storage: a query that took a second on PostgreSQL takes milliseconds here. The third
+  column is with the <strong>archive job</strong> on: it moves the days that are older than
+  a couple of days into Parquet shards and drops them from the hot file, and the reports
+  read the shards and the hot rows together. It is off by default today.
+</p>
+<p>
+  The gap is not a detail: PostgreSQL spends
+  <strong>68% of its space on indexes</strong> on a table that is only ever appended to,
+  and a columnar engine compresses the repetition instead. How each of these numbers was
+  measured — and what the measurement traps were — is in
+  <a href="blog/why-duckdb/">why DuckDB</a> and
+  <a href="blog/how-much-traffic/">how much traffic a small box takes</a>.
+</p>
+
+<h2>Where to go next</h2>
+<ul class="card-grid">
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+      <h3><a href="docs/">Documentation</a></h3>
     </div>
-    <p>
-      That is <strong>28× less space</strong> for the whole database — and the panels follow the
-      storage: a query that took a second on PostgreSQL takes milliseconds here. The third
-      column is with the <strong>archive job</strong> on: it moves the days that are older than
-      a couple of days into Parquet shards and drops them from the hot file, and the reports
-      read the shards and the hot rows together. It is off by default today.
-    </p>
-    <p>
-      The gap is not a detail: PostgreSQL spends
-      <strong>68% of its space on indexes</strong> on a table that is only ever appended to,
-      and a columnar engine compresses the repetition instead. How each of these numbers was
-      measured — and what the measurement traps were — is in
-      <a href="blog/why-duckdb/">why DuckDB</a> and
-      <a href="blog/how-much-traffic/">how much traffic a small box takes</a>.
-    </p>
+    <p>Install, self-host on a cheap VPS, put the tracker on a site, the HTTP API, the CLI, and what the privacy promise covers.</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <h3><a href="./blog/">Blog</a></h3>
+    </div>
+    <p>How the storage works and what it costs, one measurement at a time — with the method and the traps written down.</p>
+  </li>
+  <li>
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
+      <h3><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></h3>
+    </div>
+    <p>The source, the issues and the design documents — <code>AGENTS.md</code> is the architecture, <code>MEMORY.md</code> is the memory strategy.</p>
+  </li>
+</ul>
 
-    <h2>Where to go next</h2>
-    <ul class="card-grid">
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-          <h3><a href="docs/">Documentation</a></h3>
-        </div>
-        <p>Install, self-host on a cheap VPS, put the tracker on a site, the HTTP API, the CLI, and what the privacy promise covers.</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-          <h3><a href="./blog/">Blog</a></h3>
-        </div>
-        <p>Why I built it, what the storage engine buys, and the measurements behind the promises — with the method and the traps written down.</p>
-      </li>
-      <li>
-        <div class="card-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
-          <h3><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></h3>
-        </div>
-        <p>The source, the issues and the design documents — <code>AGENTS.md</code> is the architecture, <code>MEMORY.md</code> is the memory strategy.</p>
-      </li>
-    </ul>
-
-    <p class="footnote">
-      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
-      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
-      Apache-2.0 licence. Third-party names are referenced nominatively.
-    </p>
-
+<p class="footnote">
+  Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
+  Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
+  Apache-2.0 licence. Third-party names are referenced nominatively.
+</p>
   </div>
 </main>
 

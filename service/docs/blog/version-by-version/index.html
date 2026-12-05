@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Version by version — what each release moved, and what it cost</title>
-<meta name="description" content="Every release moved one thing about the shape of the data, and every one of them was measured before it was made. v0.5 to v0.8, with the numbers: the ids, the properties, the key.">
+<title>How the storage changed version by version — what each change saved on disk, and what it cost</title>
+<meta name="description" content="Six changes to the shape of the data, each measured before it was made: the engine, one file per site, the id layout (−63% on the event row), the properties (−97.3%), the vocabulary, and the sort key (−8.5% on a Parquet shard). What each one saved, what it cost, and how to read the numbers.">
 <link rel="canonical" href="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Version by version — what each release moved, and what it cost">
-<meta property="og:description" content="Every release moved one thing about the shape of the data, and every one of them was measured before it was made. v0.5 to v0.8, with the numbers: the ids, the properties, the key.">
+<meta property="og:title" content="How the storage changed version by version — what each change saved on disk, and what it cost">
+<meta property="og:description" content="Six changes to the shape of the data, each measured before it was made: the engine, one file per site, the id layout (−63% on the event row), the properties (−97.3%), the vocabulary, and the sort key (−8.5% on a Parquet shard). What each one saved, what it cost, and how to read the numbers.">
 <meta property="og:url" content="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Version by version — what each release moved, and what it cost">
-<meta name="twitter:description" content="Every release moved one thing about the shape of the data, and every one of them was measured before it was made. v0.5 to v0.8, with the numbers: the ids, the properties, the key.">
+<meta name="twitter:title" content="How the storage changed version by version — what each change saved on disk, and what it cost">
+<meta name="twitter:description" content="Six changes to the shape of the data, each measured before it was made: the engine, one file per site, the id layout (−63% on the event row), the properties (−97.3%), the vocabulary, and the sort key (−8.5% on a Parquet shard). What each one saved, what it cost, and how to read the numbers.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Version by version — what each release moved, and what it cost", "description": "Every release moved one thing about the shape of the data, and every one of them was measured before it was made. v0.5 to v0.8, with the numbers: the ids, the properties, the key.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Version by version — what each release moved, and what it cost", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How the storage changed version by version — what each change saved on disk, and what it cost", "description": "Six changes to the shape of the data, each measured before it was made: the engine, one file per site, the id layout (−63% on the event row), the properties (−97.3%), the vocabulary, and the sort key (−8.5% on a Parquet shard). What each one saved, what it cost, and how to read the numbers.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "How the storage changed version by version — what each change saved on disk, and what it cost", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/version-by-version/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,28 +59,42 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
-      <h1 class="page-title">Version by version — what each release moved, and what it cost</h1>
+      <h1 class="page-title">How the storage changed version by version — what each change saved on disk, and what it cost</h1>
       <p class="page-lede">
-        Every release of ours changed <strong>one thing</strong> about the shape of the data, and
-<strong>every one of them was measured before it was made</strong>. This is the thread:
-v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
+        <strong>Each release of ours changed one thing about the shape of the data</strong>, and each one was
+        measured before it was made — including the change that made things worse. Here is the running
+        total: <strong>v0.5 → v0.8</strong>, six changes, the bytes each one took off the disk, and the
+        price each one charged.
       </p>
     </div>
 
     <article class="post-body">
-      <h2>The rule that makes the thread readable: only each version's own before-and-after</h2>
+      <h2>How to read the numbers on this page</h2>
       <p>
-        Since v0.6 the event row carries the version string of the deployment that wrote it — <strong><code>ver</code></strong>, exactly as the client reports it. So a number that moved can be read next to the version that moved it. This article is that idea, applied to ourselves.
+        Every number below comes from a before-and-after measured in one round, on one fixture, on one
+        machine. That means <strong>each version's own pair is comparable</strong>, and
+        <strong>the absolute sizes across versions are not</strong>. Reading 372 MB next to 16.26
+        bytes/row as one series would be a mistake, and we made it once ourselves: one round measured
+        the <code>full</code> tier and another the <code>default</code> one, and the gap between them
+        looked like a product change.
       </p>
       <p>
-        <strong>One rule about the numbers, before we start</strong>: each version's measurement was taken in its own round, on its own fixture. <strong>Only each version's before-and-after is comparable</strong> — the sizes are not comparable across versions. (We learned that the hard way: one round measured the <code>full</code> tier and another the <code>default</code> one, and the difference between them looked like a product change.)
+        There is a second reason each release can be checked on its own. Since v0.6 the event row carries
+        the version string of the deployment that wrote it — <strong><code>ver</code></strong>, exactly as
+        the client reports it — so a number that moved can be read next to the version that moved it.
       </p>
       <p>
-        So the rule the reader can take away is narrow, and it is worth stating plainly: <strong>each version's numbers are comparable only inside that version's own round.</strong> Wherever a table below shows a before and an after, that pair is the comparison; the absolute sizes next to it are not a series, and reading them as one would be wrong.
+        So the question this page answers is a narrow one, and it is worth stating plainly: <strong>on the
+        storage side, what did each change actually save, and what did it cost?</strong> Everything else
+        about a release is in its own release notes.
       </p>
-      <h2>v0.5 — the two engines, four axes</h2>
+
+      <h2>v0.5 — the engine, and the four axes it trades</h2>
       <p>
-        Before anything else: DuckDB against SQLite, the same three years of history (6,227,088 page views, 1,026,291 events), the same machine. The table reads across the two engines: disk, latency, memory.
+        The first decision was which engine holds the facts. The comparison is DuckDB against SQLite on
+        the same three years of history — <strong>6,227,088 page views and 1,026,291 events</strong> —
+        seeded into both on the same machine, with the same load. The table reads across: disk, latency,
+        memory.
       </p>
       <div class="table-wrap">
         <table>
@@ -96,14 +110,19 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>DuckDB wins the disk (8×) and the latency (95–238×), and loses the memory (6.6×).</strong> The trade is not "DuckDB is better": it is disk and latency against memory — <strong>and the memory is the one the deployment promise is about.</strong>
+        <strong>DuckDB wins the disk (8×) and the latency (95–238×), and loses the memory (6.6×).</strong>
+        The trade is not "one engine is better": it is disk and latency against memory — and the memory
+        is the one a small VPS is short of.
       </p>
       <p>
-        So the next releases are about memory and disk at the same time.
+        Which is why every later version is about holding both the disk <em>and</em> the memory down at
+        once.
       </p>
+
       <h2>v0.5.4 — one file per site</h2>
       <p>
-        Until then one database file held every site's facts, so a query for one site read the row groups of <em>every</em> site.
+        Until then one database file held every site's facts, so a query for one site read the row groups
+        of <em>every</em> site. The change was to give each site its own file inside the same instance.
       </p>
       <div class="table-wrap">
         <table>
@@ -118,11 +137,15 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>The speed comes from the table being per site, not from the instance being per site.</strong> One instance carrying every site is as fast as a dedicated instance, <strong>and it keeps a single buffer manager</strong>.
+        <strong>The speed comes from the table being per site, not from the instance being per site.</strong>
+        One instance carrying every site is as fast as a dedicated instance, <strong>and it keeps a single
+        buffer manager</strong> — which is where the 211 → 39 MB comes from.
       </p>
-      <h2>v0.6 — the id layout (the row is a third of its size)</h2>
+
+      <h2>v0.6 — the id layout, and the row that shrank to a third</h2>
       <p>
-        Two columns were the reason, and both were ids. The last column is the mechanism: why the smaller number is the smaller number.
+        Two columns were the reason, and both were ids. The last column is the mechanism: why the smaller
+        number is the smaller number.
       </p>
       <div class="table-wrap">
         <table>
@@ -136,17 +159,25 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>The event row: 44.44 bytes → 16.26.</strong> <strong>The same traffic on the same disk: −63%.</strong> On a small box that is the difference between a year of history and three.
+        <strong>The event row: 44.44 bytes → 16.26.</strong> <strong>The same traffic on the same disk:
+        −63%.</strong> On a small box that is the difference between a year of history and three.
       </p>
       <p>
-        The same release brought the <strong>archive</strong> (the Parquet cold tier — the reports read it in place, and the shards carry the field ids Iceberg asks for, so it is a standard table and not a private format) and the <strong><code>ver</code> column</strong>.
+        The same release brought the <strong>archive</strong> — the Parquet cold tier, which the reports
+        read in place, and whose shards carry the field ids Iceberg asks for, so it is a standard table
+        and not a private format — and the <strong><code>ver</code> column</strong>.
       </p>
-      <h2>v0.7 — the properties come back into the row</h2>
+
+      <h2>v0.7 — the properties came back into the row</h2>
       <p>
-        The properties had been a table of their own: one row per property, with the key and the value in columns. v0.7 put them in the event row as <strong>three map columns</strong> (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>) and deleted the table.
+        The properties had been a table of their own: one row per property, with the key and the value in
+        columns. v0.7 put them in the event row as <strong>three map columns</strong>
+        (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>) and deleted the
+        table.
       </p>
       <p>
-        The same 100 million events, the same properties, the same machine. Read the last row: it is the one that got worse.
+        The same 100 million events, the same properties, the same machine. Read the last row: it is the
+        one that got worse.
       </p>
       <div class="table-wrap">
         <table>
@@ -162,22 +193,33 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>Two of the three are wins and one is a loss, and the loss is the known one</strong>: the property table was narrow, so a filter over it read two columns of a small table; over the maps it reads the map column of the fact table.
+        <strong>Two of the three are wins and one is a loss, and the loss is the known one</strong>: the
+        property table was narrow, so a filter over it read two columns of a small table; over the maps it
+        reads the map column of the fact table.
       </p>
       <p>
         The write is also one request instead of two.
       </p>
+
       <h2>v0.8 — the vocabulary, and then the key</h2>
       <p>
         Three changes, all in the data's shape, all measured before they were made:
       </p>
       <ul>
-        <li><strong><code>user_id</code> → <code>distinct_id</code></strong> — the site owner's own id is stored <strong>as it was sent</strong>, not as a hash of it (and Umami's name for it is accepted);</li>
-        <li><strong><code>country</code> / <code>region</code> → <code>region</code> / <code>subdivision</code></strong> — the geography stops making statements about what a place is; the codes are stored as the geolocation database gives them;</li>
-        <li><strong><code>has_props</code> becomes an integer</strong> — which <em>level</em> the properties are at (0 none · 1 event · 2 session · 3 visit), plus a <code>props_mask</code> column for the site's own acceleration bits.</li>
+        <li><strong><code>user_id</code> → <code>distinct_id</code></strong> — the site owner's own id is
+        stored <strong>as it was sent</strong>, not as a hash of it (and Umami's name for it is
+        accepted);</li>
+        <li><strong><code>country</code> / <code>region</code> → <code>region</code> /
+        <code>subdivision</code></strong> — the geography stops making statements about what a place is;
+        the codes are stored as the geolocation database gives them;</li>
+        <li><strong><code>has_props</code> becomes an integer</strong> — which <em>level</em> the
+        properties are at (0 none · 1 event · 2 session · 3 visit), plus a <code>props_mask</code> column
+        for the site's own acceleration bits.</li>
       </ul>
       <p>
-        And then, after the release, the <strong>sort key</strong>: the cold tier's shards were written <code>ORDER BY created_at</code> — the arrival order — and they now carry the key that puts one visit's rows next to each other.
+        And then, after the release, the <strong>sort key</strong>: the cold tier's shards were written
+        <code>ORDER BY created_at</code> — the arrival order — and they now carry the key that puts one
+        visit's rows next to each other.
       </p>
       <div class="table-wrap">
         <table>
@@ -192,33 +234,37 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>The key is worth about a tenth</strong> of the shard. The rest of that story — including why the same key is worth 1.6% in DuckDB's own storage — is in <a href="/blog/the-sort-key/">the sort key article</a>.
+        <strong>The key is worth about a tenth of the shard.</strong> The rest of that story — including
+        why the same key is worth 1.6% in DuckDB's own storage — is in
+        <a href="/blog/the-sort-key/">the sort key article</a>.
       </p>
+
       <h2>v0.9 — the reads, and why they will be served by indexes</h2>
       <p>
-        The cold tier is a trade we made on purpose: <strong>about half the storage for queries that are two and a half times slower.</strong> The storage side is won; the query side is not.
+        The cold tier is a trade made on purpose: <strong>about half the storage for queries that are two
+        and a half times slower.</strong> The storage side is won; the query side is not.
       </p>
       <div class="callout warn">
         <p class="callout-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-          <em>「查询时间的优化 我们将在 v0.9 重点 用 索引提升」</em> — the owner, 2026-12-05.
+          <em>「查询时间的优化 我们将在 v0.9 重点 用 索引提升」</em>
         </p>
       </div>
       <p>
-        So the next version is about the <strong>reads</strong>, and the tool is <strong>indexes</strong>. The owner said why in the same conversation:
+        So the next version is about the <strong>reads</strong>, and the tool is <strong>indexes</strong>.
+        The reason, in one line: <strong>the analysis demands diverge</strong>.
       </p>
-      <div class="callout warn">
-        <p class="callout-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-          <em>「because <strong>the analysis demands diverge</strong>」</em>
-        </p>
-      </div>
       <p>
-        <strong>Diverging means we cannot guess the demands in advance</strong>, and the storage must not be designed for one particular analysis — that would be freezing one query into the data. So the demands are served by indexes: <strong>an index sits beside the data; it does not change the data.</strong> The storage stays what it is, and every new way of asking gets an index.
+        <strong>Diverging means we cannot guess the demands in advance</strong>, and the storage must not
+        be designed for one particular analysis — that would be freezing one query into the data. So the
+        demands are served by indexes: <strong>an index sits beside the data; it does not change the
+        data.</strong> The storage stays what it is, and every new way of asking gets an index.
       </p>
-      <h2>The thread, one line per version</h2>
+
+      <h2>The running total, one line per version</h2>
       <p>
-        One row per version, with the number it moved. The middle column is what changed; the last column is the measurement that version was judged by.
+        One row per version, with the number it moved. The middle column is what changed; the last column
+        is the measurement that version was judged by.
       </p>
       <div class="table-wrap">
         <table>
@@ -236,16 +282,25 @@ v0.5 → v0.6 → v0.7 → v0.8, and the door that v0.9 is opening.
         </table>
       </div>
       <p>
-        <strong>Every version moved one thing, and every change is on this list</strong>, <strong>including the loss</strong> — because a version that only lists its wins is not a measurement.
+        <strong>Every version moved one thing, and every change is on this list</strong>,
+        <strong>including the loss</strong> — because a version that only lists its wins is not a
+        measurement.
       </p>
+
       <h2>What these numbers do and do not cover</h2>
       <p>
-        Each version's numbers were measured in its own round, on its own fixture — <strong>the sizes are not comparable across versions, only each version's before-and-after is.</strong> The tools are private; the records are in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks folder</a> of the public repository, and the release notes of each version carry their own numbers.
+        Each version's numbers were measured in its own round, on its own fixture — <strong>the sizes are
+        not comparable across versions, only each version's before-and-after is.</strong> The method is
+        written up in <a href="/blog/the-sort-key/">the sort key article</a>, and the raw output is in
+        the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>
+        folder of the public repository, along with the release notes of each version.
       </p>
       <p>
-        The method behind this article is written up in <a href="/blog/the-sort-key/">the sort key article</a>.
+        And one thing to carry away from the whole list: <strong>the wins on disk came from the shape of
+        the data, not from the engine.</strong> The ids were 63%, the properties were 97.3%, the key was
+        8.5%. Those are all decisions you can make in your own database too.
       </p>
-</article>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

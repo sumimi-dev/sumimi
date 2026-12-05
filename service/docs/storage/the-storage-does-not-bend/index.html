@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The storage does not bend to the analysis demands</title>
-<meta name="description" content="The analysis demands diverge — so we cannot guess them in advance, and the storage must not be designed for any one of them. Indexes serve them: an index sits beside the data, it does not change the data.">
+<meta name="description" content="Analysis demands diverge: nobody can enumerate them, and nobody can guess them. So the storage must not bend to them — an index serves them instead.">
 <link rel="canonical" href="https://sumimi.dev/storage/the-storage-does-not-bend/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="The storage does not bend to the analysis demands">
-<meta property="og:description" content="The analysis demands diverge — so we cannot guess them in advance, and the storage must not be designed for any one of them. Indexes serve them: an index sits beside the data, it does not change the data.">
+<meta property="og:description" content="Analysis demands diverge: nobody can enumerate them, and nobody can guess them. So the storage must not bend to them — an index serves them instead.">
 <meta property="og:url" content="https://sumimi.dev/storage/the-storage-does-not-bend/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The storage does not bend to the analysis demands">
-<meta name="twitter:description" content="The analysis demands diverge — so we cannot guess them in advance, and the storage must not be designed for any one of them. Indexes serve them: an index sits beside the data, it does not change the data.">
+<meta name="twitter:description" content="Analysis demands diverge: nobody can enumerate them, and nobody can guess them. So the storage must not bend to them — an index serves them instead.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The storage does not bend to the analysis demands", "description": "The analysis demands diverge — so we cannot guess them in advance, and the storage must not be designed for any one of them. Indexes serve them: an index sits beside the data, it does not change the data.", "url": "https://sumimi.dev/storage/the-storage-does-not-bend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/the-storage-does-not-bend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The storage does not bend to the analysis demands", "description": "Analysis demands diverge: nobody can enumerate them, and nobody can guess them. So the storage must not bend to them — an index serves them instead.", "url": "https://sumimi.dev/storage/the-storage-does-not-bend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/the-storage-does-not-bend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The storage does not bend to the analysis demands", "item": "https://sumimi.dev/storage/the-storage-does-not-bend/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-storage-does-not-bend/">
 <meta name="color-scheme" content="light dark">
@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>The principle</h2>
       <p>
         Every product that stores events eventually gets asked for a report
@@ -109,7 +108,7 @@
         future question is the one that pays on every query that touches one
         property.
       </p>
-      <h2>What it costs</h2>
+      <h2>Where it lands in the product</h2>
       <p>
         A fixed shape cannot answer every question. Our <code>has_props</code>
         column and the three typed property maps are the compromise: a report
@@ -118,17 +117,17 @@
         loss is on the record</strong>, and the second layer — a wide table plus
         light aggregate views — is where it is meant to be paid back.
       </p>
-      <h2>What it buys</h2>
       <p>
         The same rule is why the columns keep their types. A number is a number
         and a date is a date, so a report can compare them without turning them
         into text first — and an index on a typed column is a real index.
       </p>
+      <h2>Where the full experiment is</h2>
       <p>
-        <a href="../../blog/where-the-properties-live/">The experiment report</a>
-        has the four stories behind the decision, with the numbers that chose
-        it. <strong>This page replaces its property-shape chapter</strong> — it
-        states the rule and the trade, and stops there.
+        The four stories behind the choice, with the numbers that made it, are
+        in <a href="../../blog/where-the-properties-live/">Where event properties live — three ways to store them, and what each one costs</a>.
+        This page states the rule and the trade; the experiment there shows how
+        each shape was measured.
       </p>
 
       <p class="post-foot">
@@ -137,8 +136,7 @@
         the next one is
         <a href="../the-shape-is-written-once/">the shape is written once</a>.
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

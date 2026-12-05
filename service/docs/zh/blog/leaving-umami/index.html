@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>离开 Umami：一台小 VPS，两个问题</title>
-<meta name="description" content="Sumimi 背后的故事：一台本来就在付钱的小机器、一块一直写满的盘、一个一直卡顿的面板。问题出在存储引擎上，答案是 DuckDB。">
+<title>为什么要离开 Umami：盘一直写满，面板一直卡</title>
+<meta name="description" content="一台小 VPS 上的两个症状 —— 盘一直写满而且不把空间还回来，面板每次打开都先卡一下 —— 以及一个存储决定怎么把两个都解决掉。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/leaving-umami/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="离开 Umami：一台小 VPS，两个问题">
-<meta property="og:description" content="Sumimi 背后的故事：一台本来就在付钱的小机器、一块一直写满的盘、一个一直卡顿的面板。问题出在存储引擎上，答案是 DuckDB。">
+<meta property="og:title" content="为什么要离开 Umami：盘一直写满，面板一直卡">
+<meta property="og:description" content="一台小 VPS 上的两个症状 —— 盘一直写满而且不把空间还回来，面板每次打开都先卡一下 —— 以及一个存储决定怎么把两个都解决掉。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/leaving-umami/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="离开 Umami：一台小 VPS，两个问题">
-<meta name="twitter:description" content="Sumimi 背后的故事：一台本来就在付钱的小机器、一块一直写满的盘、一个一直卡顿的面板。问题出在存储引擎上，答案是 DuckDB。">
+<meta name="twitter:title" content="为什么要离开 Umami：盘一直写满，面板一直卡">
+<meta name="twitter:description" content="一台小 VPS 上的两个症状 —— 盘一直写满而且不把空间还回来，面板每次打开都先卡一下 —— 以及一个存储决定怎么把两个都解决掉。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "离开 Umami：一台小 VPS，两个问题", "description": "Sumimi 背后的故事：一台本来就在付钱的小机器、一块一直写满的盘、一个一直卡顿的面板。问题出在存储引擎上，答案是 DuckDB。", "url": "https://sumimi.dev/zh/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "离开 Umami：一台小 VPS，两个问题", "item": "https://sumimi.dev/zh/blog/leaving-umami/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为什么要离开 Umami：盘一直写满，面板一直卡", "description": "一台小 VPS 上的两个症状 —— 盘一直写满而且不把空间还回来，面板每次打开都先卡一下 —— 以及一个存储决定怎么把两个都解决掉。", "url": "https://sumimi.dev/zh/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "为什么要离开 Umami：盘一直写满，面板一直卡", "item": "https://sumimi.dev/zh/blog/leaving-umami/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/leaving-umami/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/leaving-umami/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/leaving-umami/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -59,63 +59,68 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-05">2026年11月5日</time><span>约 7 分钟</span></p>
-      <h1 class="page-title">离开 Umami：一台小 VPS，两个问题</h1>
+      <h1 class="page-title">为什么要离开 Umami：盘一直写满，面板一直卡</h1>
       <p class="page-lede">
-        这就是 Sumimi 背后的故事。起点是一台我本来就在付钱的机器、一块一直写满的盘，
-        和一个一直卡顿的面板。
+        在一台 1 GB 内存、20 GB 盘的 VPS 上，给几个小站点统计流量，你会碰上两个症状：盘一直
+        写满，而且不把空间还回来；每个面板打开都先卡一下。它们看着不相关，其实是同一个问题的
+        两面 —— 一个不适合「只增不减」的数据的存储模型。
       </p>
     </div>
 
     <article class="post-body">
-      <h2>事情发生在那台机器上</h2>
       <p>
-        我有一台小 VPS：<strong>1 GB 内存，一个核，20 GB 盘</strong>。很长一段时间里它在跑
-        <a href="https://umami.is">Umami</a>，给我自己几个小站点统计流量 —— 一个个人博客、
-        一个静态站、几个业余项目。它不是大机器，本来也没打算是。它就是我已经在付钱的机器，
+        下面讲该怎么办、代价是什么，以及为什么那两个症状本来就是一个问题而不是两个。
+      </p>
+
+      <h2>事情发生的那台机器</h2>
+      <p>
+        处境是一台小 VPS：<strong>1 GB 内存，一个核，20 GB 盘</strong>，跑着
+        <a href="https://umami.is">Umami</a>，给自己几个小站点统计流量 —— 一个个人博客、
+        一个静态站、几个业余项目。它不是大机器，本来也没打算是。它就是你已经在付钱的机器，
         而那些站点都很小。
       </p>
       <p>
-        Umami 是好软件。这一点我要说清楚，因为后面要说的不是它不好。这里说的是：
+        Umami 是好软件，这一点值得说清楚，因为后面要说的不是它不好。这里说的是：
         换一个<em>存储引擎</em>，同样的活会变成什么样。
       </p>
 
-      <h2>问题一：盘一直写满，而且不把空间还回来</h2>
+      <h2>症状一：盘一直写满，而且不把空间还回来</h2>
       <p>
-        盘一直写满。不是慢慢地写满，也不是慢到能提前规划的那种：每隔几个月我会发现这台机器
+        盘一直写满。不是慢慢地写满，也不是慢到能提前规划的那种：每隔几个月你会发现这台机器
         不太对了，看一眼是什么涨起来的，然后手工剪掉。Umami 把每一次浏览都存进 PostgreSQL ——
         一次浏览一行，放在一张大约三十列的表里 —— 并且在它之上还维护着<strong>三十个索引</strong>。
-        我后来量过：在一份真实的数据集上，<strong>68% 的空间是索引</strong>。
+        在一份真实的数据集上量过：<strong>68% 的空间是索引</strong>。
       </p>
       <p>
         而这里有一件事让这件事没法提前规划：分析数据是<strong>只追加</strong>的。来的东西
         几乎全是新的，几乎没有什么会被更新或者删掉。PostgreSQL 不会把空间还给文件系统 ——
         那得靠 <code>VACUUM FULL</code> —— 而 Umami 没有自动的保留窗口。所以那个文件只会一直
-        变大，唯一的问题是我什么时候才会发现。
+        变大，唯一的问题是你什么时候才会发现。
       </p>
 
-      <h2>问题二：每开一个面板都先卡一下</h2>
+      <h2>症状二：每开一个面板都先卡一下</h2>
       <p>
-        第二个问题是面板。每次打开一个面板都要卡一下 —— 数字出来之前先停一拍。历史攒到六个月
+        第二个症状是面板。每次打开一个面板都要卡一下 —— 数字出来之前先停一拍。历史攒到六个月
         之后，这一卡变成了一段等待：每点一次，页面就在一个本身也很忙的数据库上，隔着网络把
         半年的行聚合一遍。
       </p>
       <p>
-        这两个问题看着不相关，其实是同一个问题的两面。存储模型只适合只追加的数据，
+        这两个症状看着不相关，其实是同一个问题的两面。存储模型只适合只追加的数据，
         数据却只会长大。
       </p>
 
-      <h2>问题变了：从选工具到选引擎</h2>
+      <h2>为什么行式存储是这种数据不该有的形状</h2>
       <p>
         想通这件事只用了一句话。行式存储把一整条记录放在一起，因为记录总是整条被读的，而分析记录不是整条
         被读的 —— 一个面板读的是几百上百万行里的<em>一列</em>，其余的一概不看。只追加的数据，
         恰恰也是重复度最高的那种数据：同样的 referrer，同样的浏览器，同样的 URL，同样的标题。
         <strong>列式存储读的是那一列，并且让引擎去认出列里的重复。</strong> 机制那一篇在
-        <a href="../why-duckdb/">为什么是 DuckDB</a>；这里要紧的是它换回了什么。
+        <a href="../why-duckdb/">为什么该用列式引擎</a>；这里要紧的是它换回了什么。
       </p>
       <p>
         于是问题不再是「我该用哪个分析工具」，而是「我该用哪个存储引擎」。如果同样一块 20 GB 的盘
         能装下<strong>七年的历史而不是十五个月</strong>，那件剪数据的杂活就没了 —— 取而代之的是
-        另一样东西：一段长得值得读的历史。那个数背后的实测另有一篇。
+        另一样东西：一段长得值得读的历史。
       </p>
       <div class="callout tip">
         <p class="callout-title">
@@ -123,13 +128,13 @@
           这个数到底是什么
         </p>
         <p>
-          十五个月在我自己的机器上变成了七年。量出来的倍数比这还大 —— 空间少
-          <strong>50–85 倍</strong>，取决于你的 URL 和标题重复到什么程度 —— 而且我自己的站还落在
-          这个区间里保守的一头。关键不是那个倍数；关键是盘不再是我要操心的事了。
+          十五个月在出发的那台机器上变成了七年。量出来的倍数比这还大 —— 空间少
+          <strong>50–85 倍</strong>，取决于你的 URL 和标题重复到什么程度 —— 而且涉及的那几个站还落在
+          这个区间里保守的一头。关键不是那个倍数；关键是盘不再是你要操心的事了。
         </p>
       </div>
 
-      <h2>那个决定：把 DuckDB 编译进二进制</h2>
+      <h2>换了引擎之后变了什么：把 DuckDB 编译进二进制</h2>
       <p>
         <strong>DuckDB</strong>：一个编译进二进制文件里的列式引擎。最后这半句是它能塞进这台机器的
         原因。没有数据库服务器要装、要加固、要备份、要升级，也不会跑到内存不够 —— 整个引擎就是
@@ -158,19 +163,19 @@
         </li>
       </ul>
 
-      <h2>开头那两个问题，现在怎么样了</h2>
+      <h2>开头那两个症状，现在怎么样了</h2>
       <p>
-        一个不再是杂活、而是<strong>状态监控</strong>的工具。最后一步是我没想到的：一旦历史便宜到
-        可以留好几年，分析就不再是「觉得不对劲时才去看一眼」的报表，而变成一个能拿来对比的信号。
+        一个不再是杂活、而是<strong>状态监控</strong>的工具。最后一步是最容易漏掉的一步：一旦历史
+        便宜到可以留好几年，分析就不再是「觉得不对劲时才去看一眼」的报表，而变成一个能拿来对比的信号。
         那次上线到底有没有帮上忙？流量形状健康吗？那次故障在数据里看得见吗？一个有六个月历史的
         面板答得上这些；一个只有两星期的面板答不上。
       </p>
       <p>
-        所以，这一篇开头的那两个问题：
+        所以，这一篇开头的那两个症状：
       </p>
       <ul>
         <li>
-          <strong>盘。</strong> 它不再是我要操心的事了。十五个月的位置现在能装下七年，剪数据的
+          <strong>盘。</strong> 它不再是你要操心的事了。十五个月的位置现在能装下七年，剪数据的
           那件杂活也跟着没了。
         </li>
         <li>
@@ -180,17 +185,18 @@
       </ul>
       <p>
         一件可以记住的事：<strong>数据只会变大的时候，该选的是存储模型，不是工具</strong> ——
-          这里那两个问题本来就是一个问题。
+          这里那两个症状本来就是一个问题。
       </p>
 
       <p class="post-foot">
-        下一篇：<a href="../why-duckdb/">为什么是 DuckDB</a> —— 那次存储实测，以及为什么答案不是
-        「压缩」。或者直接看<a href="../../docs/">文档</a>，如果你只想装上它。
+        那个数背后的实测在<a href="../why-duckdb/">为什么该用列式引擎</a>；那台机器到底能吃下
+        多少流量在<a href="../how-much-traffic/">一台 512 MB / 1 vCPU 的服务器能接多少流量</a>。或者直接看
+        <a href="../../docs/">文档</a>，如果你只想装上它。
       </p>
     </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

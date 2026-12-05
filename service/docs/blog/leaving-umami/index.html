@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leaving Umami: one small VPS, two problems</title>
-<meta name="description" content="A 1 GB box, a 20 GB disk and a few small sites. The disk kept filling up and the dashboard kept stuttering — and the fix was a storage engine.">
+<title>Why you would leave Umami: the disk fills up, and the panels stutter</title>
+<meta name="description" content="Two symptoms on a small VPS — a disk that fills up and never gives the space back, and panels that stutter — and the one storage decision that fixes both.">
 <link rel="canonical" href="https://sumimi.dev/blog/leaving-umami/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Leaving Umami: one small VPS, two problems">
-<meta property="og:description" content="A 1 GB box, a 20 GB disk and a few small sites. The disk kept filling up and the dashboard kept stuttering — and the fix was a storage engine.">
+<meta property="og:title" content="Why you would leave Umami: the disk fills up, and the panels stutter">
+<meta property="og:description" content="Two symptoms on a small VPS — a disk that fills up and never gives the space back, and panels that stutter — and the one storage decision that fixes both.">
 <meta property="og:url" content="https://sumimi.dev/blog/leaving-umami/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Leaving Umami: one small VPS, two problems">
-<meta name="twitter:description" content="A 1 GB box, a 20 GB disk and a few small sites. The disk kept filling up and the dashboard kept stuttering — and the fix was a storage engine.">
+<meta name="twitter:title" content="Why you would leave Umami: the disk fills up, and the panels stutter">
+<meta name="twitter:description" content="Two symptoms on a small VPS — a disk that fills up and never gives the space back, and panels that stutter — and the one storage decision that fixes both.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Leaving Umami: one small VPS, two problems", "description": "A 1 GB box, a 20 GB disk and a few small sites. The disk kept filling up and the dashboard kept stuttering — and the fix was a storage engine.", "url": "https://sumimi.dev/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Leaving Umami: one small VPS, two problems", "item": "https://sumimi.dev/blog/leaving-umami/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why you would leave Umami: the disk fills up, and the panels stutter", "description": "Two symptoms on a small VPS — a disk that fills up and never gives the space back, and panels that stutter — and the one storage decision that fixes both.", "url": "https://sumimi.dev/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Why you would leave Umami: the disk fills up, and the panels stutter", "item": "https://sumimi.dev/blog/leaving-umami/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/leaving-umami/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/leaving-umami/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/leaving-umami/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,73 +59,78 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-05">5 November 2026</time><span>7 min read</span></p>
-      <h1 class="page-title">Leaving Umami: one small VPS, two problems</h1>
+      <h1 class="page-title">Why you would leave Umami: the disk fills up, and the panels stutter</h1>
       <p class="page-lede">
-        This is the story behind Sumimi. It starts with a box I already pay for, a disk that
-        kept filling up, and a dashboard that kept stuttering.
+        On a 1 GB VPS with a 20 GB disk, running analytics for a few small sites, you hit two
+        symptoms: the disk keeps filling up and never gives the space back, and every panel
+        opens with a stutter. They look unrelated. They are the same problem seen from two
+        sides — a storage model that does not fit data that only ever grows.
       </p>
     </div>
 
     <article class="post-body">
-
-      <h2>The box this all happened on</h2>
       <p>
-        I have a small VPS: <strong>1 GB of RAM, one core, a 20 GB disk</strong>. For a long
-        time it ran <a href="https://umami.is">Umami</a> for the traffic statistics of several
-        small sites of mine — a personal blog, a static site, a couple of side projects. It is
-        not a big machine and it was never meant to be one. It is the box I already pay for,
-        and the sites are small.
-      </p>
-      <p>
-        Umami is a good piece of software, and I want to be clear about that. What follows is
-        not an argument against it — it is about what a <em>different storage engine</em> does
-        to the same workload.
+        This post is about what to do about it, what it costs, and why the two symptoms are
+        one problem rather than two.
       </p>
 
-      <h2>Problem one: the disk filled up and would not give the space back</h2>
+      <h2>The box this all happens on</h2>
       <p>
-        The disk kept filling up. Not slowly, and not at a rate I could plan around: every
-        few months I would notice the box was unhappy, look at what had grown, and prune by
-        hand. Umami stores every page view in PostgreSQL — one row per view, in a table with
-        about thirty columns — and on top of that it maintains <strong>thirty indexes</strong>.
-        I measured that later: on a real dataset, <strong>68% of the space was indexes</strong>.
+        The setup is a small VPS: <strong>1 GB of RAM, one core, a 20 GB disk</strong>, running
+        <a href="https://umami.is">Umami</a> for the traffic statistics of several small
+        sites — a personal blog, a static site, a couple of side projects. It is not a big
+        machine and it was never meant to be one. It is the box you already pay for, and the
+        sites are small.
       </p>
       <p>
-        And here is the thing that made it impossible to plan around: analytics data is
+        Umami is good software, and that is worth saying plainly. What follows is not an
+        argument against it — it is about what a <em>different storage engine</em> does to the
+        same workload.
+      </p>
+
+      <h2>Symptom one: the disk fills up and will not give the space back</h2>
+      <p>
+        The disk keeps filling up. Not slowly, and not at a rate you could plan around: every
+        few months you notice the box is unhappy, look at what has grown, and prune by hand.
+        Umami stores every page view in PostgreSQL — one row per view, in a table with about
+        thirty columns — and on top of that it maintains <strong>thirty indexes</strong>.
+        Measured on a real dataset: <strong>68% of the space was indexes</strong>.
+      </p>
+      <p>
+        And here is what made it impossible to plan around: analytics data is
         <strong>append-only</strong>. Almost everything that arrives is new. Almost nothing is
         ever updated or deleted. PostgreSQL does not hand space back to the filesystem — you
         need <code>VACUUM FULL</code> — and Umami has no automatic retention window. So the
-        file only ever grows, and the only question was when I would notice.
+        file only ever grows, and the only question was when you would notice.
       </p>
 
-      <h2>Problem two: every panel opened with a stutter</h2>
+      <h2>Symptom two: every panel opens with a stutter</h2>
       <p>
-        The second problem was the dashboard. Every time I opened a panel there was a
-        stutter — a beat of delay before the numbers appeared. After six months of history,
-        the stutter had become a wait: the page was aggregating half a year of rows on every
-        click, over a network connection to a database that was itself busy.
+        The second symptom is the dashboard. Every time you open a panel there is a stutter —
+        a beat of delay before the numbers appear. After six months of history, the stutter
+        has become a wait: the page is aggregating half a year of rows on every click, over a
+        network connection to a database that is itself busy.
       </p>
       <p>
-        The two problems looked unrelated. They were the same problem seen from two sides: a
+        The two symptoms look unrelated. They are the same problem seen from two sides: a
         storage model that is a bad fit for data that only ever grows.
       </p>
 
-      <h2>The question that changed: from which tool to which engine</h2>
+      <h2>Why a row store is the wrong shape for this data</h2>
       <p>
-        The intuition was short. A row store keeps a whole record together because records get
+        The reasoning is short. A row store keeps a whole record together because records get
         read whole, and analytics records do not get read whole — a panel reads <em>one
         column</em> across millions of rows and ignores the rest. Append-only data is also
         exactly the data where the repetition is high: the same referrers, the same browsers,
-        the same URLs, the same titles. <strong>Columnar storage reads the column, and lets the
-        engine find the repetition inside it.</strong> The mechanism is in
-        <a href="../why-duckdb/">why DuckDB</a>; what matters here is what it buys.
+        the same URLs, the same titles. <strong>Columnar storage reads the column, and lets
+        the engine find the repetition inside it.</strong> The mechanism is in
+        <a href="../why-duckdb/">why a columnar engine</a>; what matters here is what it buys.
       </p>
       <p>
-        So the question stopped being "which analytics tool should I use" and became "which
+        So the question stops being "which analytics tool should I use" and becomes "which
         storage engine". If the same 20 GB disk could hold <strong>seven years of history
         instead of fifteen months</strong>, then the pruning chore would disappear — and
         something else would appear in its place: a history long enough to be worth reading.
-        The measurement behind that number is in another article.
       </p>
       <div class="callout tip">
         <p class="callout-title">
@@ -133,31 +138,31 @@
           What the number actually is
         </p>
         <p>
-          Fifteen months became seven years on my own box. The measured factor is larger than
-          that — <strong>50–85×</strong> less space, depending on how repetitive your URLs and
-          titles are — and my own sites sit at the conservative end of that range. The point
-          is not the multiplier; the point is that the disk stopped being the thing I think
-          about. The next post has the measurement.
+          Fifteen months became seven years on the box this started from. The measured factor
+          is larger than that — <strong>50–85&times;</strong> less space, depending on how
+          repetitive your URLs and titles are — and the sites in question sit at the
+          conservative end of that range. The point is not the multiplier; the point is that
+          the disk stopped being the thing you think about.
         </p>
       </div>
 
-      <h2>The decision: DuckDB, compiled into the binary</h2>
+      <h2>What changes when the engine changes: DuckDB, compiled into the binary</h2>
       <p>
-        <strong>DuckDB</strong>: a columnar engine that is compiled into the binary. That
-        last part is what made it fit the box. There is no database server to install, secure,
+        <strong>DuckDB</strong>: a columnar engine that is compiled into the binary. That last
+        part is what makes it fit the box. There is no database server to install, secure,
         back up, upgrade or run out of memory — the whole engine is a file on disk, and the
         file is the database.
       </p>
       <p>
-        This choice also opened up a few things that are not about the storage engine itself
+        This choice also opens up a few things that are not about the storage engine itself
         but came out of it:
       </p>
       <ul>
         <li>
           <strong>One binary, one directory.</strong> The release archive holds an executable
-          and a directory. There is no queue to operate, no cache to tune, no object storage, no
-          container orchestration. Copy one file to the box, run one systemd unit, and it is
-          done.
+          and a directory. There is no queue to operate, no cache to tune, no object storage,
+          no container orchestration. Copy one file to the box, run one systemd unit, and it
+          is done.
         </li>
         <li>
           <strong>The panels became fast.</strong> The same queries that took a quarter of a
@@ -171,29 +176,29 @@
           the data never grows without bound.
         </li>
         <li>
-          <strong>Backups became trivial.</strong> An instance is one directory.
+          <strong>Backups became trivial.</strong> An instance is one directory, and
           <code>sumimi backup</code> copies it; a nightly cron job and an off-box copy are
           the whole disaster-recovery story.
         </li>
       </ul>
 
-      <h2>Where the two problems stand now</h2>
+      <h2>Where the two symptoms stand now</h2>
       <p>
         A tool that stops being a chore and starts being a <strong>status monitor</strong>.
-        The last step was the one I did not expect: once the history is cheap enough to keep
-        for years, the analytics stop being a report you look at when something feels wrong
-        and start being a signal you can compare against. Did that deploy actually help? Is
-        the traffic shape healthy? Did that outage show up? A dashboard with six months of
-        history answers those; a dashboard with a fortnight of history does not.
+        The last step is the one that is easy to miss: once the history is cheap enough to
+        keep for years, the analytics stop being a report you look at when something feels
+        wrong and start being a signal you can compare against. Did that deploy actually
+        help? Is the traffic shape healthy? Did that outage show up? A dashboard with six
+        months of history answers those; a dashboard with a fortnight of history does not.
       </p>
       <p>
-        So, the two problems this post opened with:
+        So, the two symptoms this post opened with:
       </p>
       <ul>
         <li>
-          <strong>The disk.</strong> It stopped being the thing I think about. Seven years of
-          history now fit where fifteen months used to, and the pruning chore went away with
-          them.
+          <strong>The disk.</strong> It stopped being the thing you think about. Seven years
+          of history now fit where fifteen months used to, and the pruning chore went away
+          with them.
         </li>
         <li>
           <strong>The stutter.</strong> It is gone, for the same reason: the panels read a
@@ -202,16 +207,18 @@
       </ul>
       <p>
         One thing to keep from all of this: <strong>when the data only ever grows, the
-        storage model is the thing to choose</strong> — not the tool. Both problems here were
+        storage model is the thing to choose</strong> — not the tool. Both symptoms here were
         one problem.
       </p>
 
       <p class="post-foot">
-        Next: <a href="../why-duckdb/">why DuckDB</a> — the storage measurement, and why the
-        answer is not "the compression". Or the
-        <a href="../../docs/">documentation</a>, if you would rather just install it.
+        The measurement behind the number is in
+        <a href="../why-duckdb/">why a columnar engine</a>; how much traffic the box can
+        actually take is in
+        <a href="../how-much-traffic/">how much traffic a 512 MB / 1 vCPU server can take</a>. Or go
+        straight to the <a href="../../docs/">documentation</a>, if you would rather just
+        install it.
       </p>
-
     </article>
 
     <p class="footnote">

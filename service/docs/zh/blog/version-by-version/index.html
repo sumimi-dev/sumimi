@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>按版本走 —— 每一版动了什么，动了多少</title>
-<meta name="description" content="每一版只动数据形状里的一件事，而每一件都在动手之前量过。v0.5 到 v0.8，带上那些数。">
+<title>存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么</title>
+<meta name="description" content="数据形状的六次改动，每一件都在动手之前量过：引擎、一个站一个文件、id 的布局（事件行 −63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次省了多少、代价是什么，那几个数怎么读。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/version-by-version/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="按版本走 —— 每一版动了什么，动了多少">
-<meta property="og:description" content="每一版只动数据形状里的一件事，而每一件都在动手之前量过。v0.5 到 v0.8，带上那些数。">
+<meta property="og:title" content="存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么">
+<meta property="og:description" content="数据形状的六次改动，每一件都在动手之前量过：引擎、一个站一个文件、id 的布局（事件行 −63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次省了多少、代价是什么，那几个数怎么读。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/version-by-version/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="按版本走 —— 每一版动了什么，动了多少">
-<meta name="twitter:description" content="每一版只动数据形状里的一件事，而每一件都在动手之前量过。v0.5 到 v0.8，带上那些数。">
+<meta name="twitter:title" content="存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么">
+<meta name="twitter:description" content="数据形状的六次改动，每一件都在动手之前量过：引擎、一个站一个文件、id 的布局（事件行 −63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次省了多少、代价是什么，那几个数怎么读。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "按版本走 —— 每一版动了什么，动了多少", "description": "每一版只动数据形状里的一件事，而每一件都在动手之前量过。v0.5 到 v0.8，带上那些数。", "url": "https://sumimi.dev/zh/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "按版本走 —— 每一版动了什么，动了多少", "item": "https://sumimi.dev/zh/blog/version-by-version/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么", "description": "数据形状的六次改动，每一件都在动手之前量过：引擎、一个站一个文件、id 的布局（事件行 −63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次省了多少、代价是什么，那几个数怎么读。", "url": "https://sumimi.dev/zh/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么", "item": "https://sumimi.dev/zh/blog/version-by-version/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/version-by-version/">
 <meta name="color-scheme" content="light dark">
@@ -60,26 +60,36 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 11 分钟</span></p>
-      <h1 class="page-title">按版本走 —— 每一版动了什么，动了多少</h1>
+      <h1 class="page-title">存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么</h1>
       <p class="page-lede">
-        我们的每一版只改<strong>数据形状里的一件事</strong>，而<strong>每一件都在动手之前量过</strong>。这一篇是那条线：v0.5 → v0.6 → v0.7 → v0.8，以及 v0.9 正在开的那扇门。
+        <strong>我们的每一版只改数据形状里的一件事</strong>，而<strong>每一件都在动手之前量过</strong> ——
+        包括那一次让事情变差的改动。这里是累计起来的那笔账：<strong>v0.5 → v0.8</strong>，六次改动，
+        每次从盘上拿掉多少字节，又付了什么价钱。
       </p>
     </div>
 
     <article class="post-body">
-      <h2>让这条线读得通的规矩：每一版只跟自己那一轮比</h2>
+      <h2>这一页上的数怎么读</h2>
       <p>
-        从 v0.6 起，事件行带着写下它的那一版的版本号 —— <strong><code>ver</code></strong>，客户端报什么就是什么。于是哪个数动了，可以就着动了它的那个版本去读。这一篇就是那个想法用在我们自己身上。
+        下面每一个数都来自<strong>一轮里的改前对改后</strong>：一份数据、一台机器。所以
+        <strong>每一版自己的那一对可比</strong>，<strong>跨版本的绝对体积不可比</strong>。把 372 MB 与
+        16.26 字节/行当成一条序列读就会读错 —— 我们自己读错过一次：有一轮量的是 <code>full</code> 档，
+        另一轮是 <code>default</code> 档，两者的差看着像产品变了。
       </p>
       <p>
-        <strong>关于那些数，先说一条规矩</strong>：每一版的数都是<strong>在它自己那一轮、它自己那份数据上</strong>量的。<strong>只有每一版自己的「改前对改后」可比</strong>，<strong>跨版本的体积不可比</strong>。（这一点我们是吃过亏的：有一轮量的是 <code>full</code> 档，另一轮是 <code>default</code> 档，两者的差看着像产品变了。）
+        每一版能单独核对的第二个理由在数据里：从 v0.6 起，事件行带着写下它的那一版的版本号 ——
+        <strong><code>ver</code></strong>，客户端报什么就是什么 —— 于是哪个数动了，可以就着动了它的那个版本去读。
       </p>
       <p>
-        所以读者能带走的那条规矩很窄，值得直说：<strong>每一版的数只在它自己那一轮里可比。</strong> 下面每张表给的都是一对「改前对改后」，那一对才是比较；旁边的绝对体积不是一条序列，把它们当序列读是错的。
+        所以这一页回答的问题很窄，值得直说：<strong>在存储这一侧，每一次改动到底省下了什么，又付了什么？</strong>
+        一版发布里的别的内容，各自在它自己的发布说明里。
       </p>
-      <h2>v0.5 —— 两个引擎，四条轴</h2>
+
+      <h2>v0.5 —— 引擎，以及它要换的四条轴</h2>
       <p>
-        先说别的：DuckDB 对 SQLite，同一份三年历史（6,227,088 次浏览 · 1,026,291 个事件），同一台机器。这张表横着读两个引擎：盘上、延迟、内存。
+        第一个决定是事实数据由哪个引擎来存。这份比较是 DuckDB 对 SQLite，同一份三年历史 ——
+        <strong>6,227,088 次浏览与 1,026,291 个事件</strong> —— 同一台机器上各装一遍，同样的负载。
+        这张表横着读：盘上、延迟、内存。
       </p>
       <div class="table-wrap">
         <table>
@@ -95,14 +105,17 @@
         </table>
       </div>
       <p>
-        <strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong>。<strong>那笔取舍不是「DuckDB 更好」，而是盘上与延迟换内存</strong> —— 而<strong>内存正是部署承诺说的那一条</strong>。
+        <strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong>。那笔取舍不是「哪个引擎更好」，
+        而是盘上与延迟换内存 —— 而<strong>内存正是小机器最缺的那一样</strong>。
       </p>
       <p>
-        所以接下来几版要同时管住内存<strong>与</strong>盘上。
+        所以接下来几版要同时管住盘上<strong>与</strong>内存。
       </p>
+
       <h2>v0.5.4 —— 一个站一个文件</h2>
       <p>
-        在那之前，一个数据库文件装着所有站的事，查一个站要读<strong>所有</strong>站的行组。
+        在那之前，一个数据库文件装着所有站的事，查一个站要读<strong>所有</strong>站的行组。改动是同一个实例里
+        每个站各给一个文件。
       </p>
       <div class="table-wrap">
         <table>
@@ -117,9 +130,11 @@
         </table>
       </div>
       <p>
-        <strong>那个速度来自「表是按站的」，不是「实例是按站的」</strong>。<strong>一个实例把所有站都挂着，与一个站一个实例一样快</strong>，<strong>而它只留一个 buffer manager</strong>。
+        <strong>那个速度来自「表是按站的」，不是「实例是按站的」</strong>。<strong>一个实例把所有站都挂着，
+        与一个站一个实例一样快</strong>，<strong>而它只留一个 buffer manager</strong> —— 211 → 39 MB 就是从这儿来的。
       </p>
-      <h2>v0.6 —— id 的布局（那一行小到三分之一）</h2>
+
+      <h2>v0.6 —— id 的布局，以及小到三分之一的那一行</h2>
       <p>
         两列是原因，而<strong>两列都是 id</strong>。最后一列是机制：小的那个数为什么小。
       </p>
@@ -135,14 +150,18 @@
         </table>
       </div>
       <p>
-        <strong>那一行：44.44 字节 → 16.26 字节</strong>。<strong>同样的流量、同一块盘：−63%</strong>。<strong>在小机器上，那就是一年的历史和三年的差别</strong>。
+        <strong>那一行：44.44 字节 → 16.26 字节</strong>。<strong>同样的流量、同一块盘：−63%</strong>。
+        <strong>在小机器上，那就是一年的历史和三年的差别</strong>。
       </p>
       <p>
-        同一版还带来了<strong>归档</strong>（Parquet 冷层 · 报表就地读它 · 分片带着 Iceberg 要的字段 id，<strong>它是一张标准表，不是一个私有格式</strong>）与 <strong><code>ver</code> 那一列</strong>。
+        同一版还带来了<strong>归档</strong>（Parquet 冷层 · 报表就地读它 · 分片带着 Iceberg 要的字段 id，
+        <strong>它是一张标准表，不是一个私有格式</strong>）与 <strong><code>ver</code> 那一列</strong>。
       </p>
+
       <h2>v0.7 —— 属性搬回事件行</h2>
       <p>
-        属性原来有自己的一张表：一行一个属性，键与值各占列。v0.7 把它们放进事件行，做成<strong>三个 map 列</strong>（<code>props_string</code> · <code>props_number</code> · <code>props_date</code>），那张表删掉了。
+        属性原来有自己的一张表：一行一个属性，键与值各占列。v0.7 把它们放进事件行，做成<strong>三个 map 列</strong>
+        （<code>props_string</code> · <code>props_number</code> · <code>props_date</code>），那张表删掉了。
       </p>
       <p>
         <strong>同样的一亿个事件 · 同样的属性 · 同一台机器</strong>。看最后一行：那是变差的那一个。
@@ -161,22 +180,28 @@
         </table>
       </div>
       <p>
-        <strong>三样里两样是赚的，那一样是亏的，而且那正是已知的那一样</strong>：属性表是窄的，在它上面过滤只读那张小表的两个列；在 map 上过滤要读事实表的那一列。
+        <strong>三样里两样是赚的，那一样是亏的，而且那正是已知的那一样</strong>：属性表是窄的，在它上面过滤只读
+        那张小表的两个列；在 map 上过滤要读事实表的那一列。
       </p>
       <p>
         而<strong>写也从一个请求变成一个</strong>。
       </p>
+
       <h2>v0.8 —— 词汇，然后是键</h2>
       <p>
         三件事，都在数据的形状里，<strong>都在动手之前量过</strong>：
       </p>
       <ul>
-        <li><strong><code>user_id</code> → <code>distinct_id</code></strong> —— 站主自己的那个 id <strong>按发来的样子存</strong>，不再存成它的哈希（Umami 那个名字也照收）；</li>
-        <li><strong><code>country</code> / <code>region</code> → <code>region</code> / <code>subdivision</code></strong> —— 地理那三列不再替地方下判断，<strong>码按地理库给的存</strong>；</li>
-        <li><strong><code>has_props</code> 变成一个整数</strong> —— 属性在<strong>哪一层</strong>（0 没有 · 1 事件 · 2 会话 · 3 访问），外加一个 <code>props_mask</code> 列，给站自己的加速位留着。</li>
+        <li><strong><code>user_id</code> → <code>distinct_id</code></strong> —— 站主自己的那个 id
+        <strong>按发来的样子存</strong>，不再存成它的哈希（Umami 那个名字也照收）；</li>
+        <li><strong><code>country</code> / <code>region</code> → <code>region</code> /
+        <code>subdivision</code></strong> —— 地理那三列不再替地方下判断，<strong>码按地理库给的存</strong>；</li>
+        <li><strong><code>has_props</code> 变成一个整数</strong> —— 属性在<strong>哪一层</strong>
+        （0 没有 · 1 事件 · 2 会话 · 3 访问），外加一个 <code>props_mask</code> 列，给站自己的加速位留着。</li>
       </ul>
       <p>
-        发版之后，是<strong>排序键</strong>：冷层的分片原来是 <code>ORDER BY created_at</code>（到达序），现在带着那个「让一次访问的行挨在一起」的键。
+        发版之后，是<strong>排序键</strong>：冷层的分片原来是 <code>ORDER BY created_at</code>（到达序），
+        现在带着那个「让一次访问的行挨在一起」的键。
       </p>
       <div class="table-wrap">
         <table>
@@ -191,31 +216,32 @@
         </table>
       </div>
       <p>
-        <strong>那个键值分片的十分之一左右</strong>。那个故事的其余部分（<strong>为什么同一个键在 DuckDB 自己的存储里只值 1.6%</strong>）在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里。
+        <strong>那个键值分片的十分之一左右</strong>。那个故事的其余部分（<strong>为什么同一个键在 DuckDB 自己的
+        存储里只值 1.6%</strong>）在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里。
       </p>
+
       <h2>v0.9 —— 读，以及为什么用索引去服务它</h2>
       <p>
-        冷层是我们故意做的一笔取舍：<strong>存储少一半，换查询慢两倍半</strong>。<strong>存储那一侧赢下来了，查询那一侧还没有</strong>。
+        冷层是我们故意做的一笔取舍：<strong>存储少一半，换查询慢两倍半</strong>。
+        <strong>存储那一侧赢下来了，查询那一侧还没有</strong>。
       </p>
       <div class="callout warn">
         <p class="callout-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-          <em>「查询时间的优化 我们将在 v0.9 重点 用 索引提升」</em> —— 所有者 2026-12-05。
+          <em>「查询时间的优化我们将在 v0.9 重点用索引提升」</em>
         </p>
       </div>
       <p>
-        所以下一版是关于<strong>读</strong>的，而那把工具是<strong>索引</strong>。所有者在同一段对话里说了为什么：
+        所以下一版是关于<strong>读</strong>的，而那把工具是<strong>索引</strong>。原因一句话就是：
+        <strong>分析需求是发散的</strong>。
       </p>
-      <div class="callout warn">
-        <p class="callout-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-          <em>「因为 <strong>分析需求 是发散的</strong>。」</em>
-        </p>
-      </div>
       <p>
-        <strong>发散意味着事先猜不出来</strong>，而<strong>存储不能为某一个分析需求设计</strong>（那是把它固化成一个查询）。所以分析需求要用索引去满足：<strong>索引是加在数据旁边的，不改数据本身</strong>。<strong>数据该怎么存还是怎么存，而想要什么问法，就加什么索引</strong>。
+        <strong>发散意味着事先猜不出来</strong>，而<strong>存储不能为某一个分析需求设计</strong>
+        （那是把它固化成一个查询）。所以分析需求要用索引去满足：<strong>索引是加在数据旁边的，不改数据本身</strong>。
+        <strong>数据该怎么存还是怎么存，而想要什么问法，就加什么索引</strong>。
       </p>
-      <h2>那条线，一版一行</h2>
+
+      <h2>累计的那笔账，一版一行</h2>
       <p>
         一行一版，带上它动的那个数。中间那列是动了什么，最后那列是这一版被拿来判断的数。
       </p>
@@ -235,19 +261,26 @@
         </table>
       </div>
       <p>
-        <strong>每一版都只动了一件事，而每一件都在这张表上</strong>，<strong>包括那一处亏的</strong> —— 因为<strong>只报赚的那一半的不是量测</strong>。
+        <strong>每一版都只动了一件事，而每一件都在这张表上</strong>，<strong>包括那一处亏的</strong> ——
+        因为<strong>只报赚的那一半的不是量测</strong>。
       </p>
+
       <h2>这些数的边界</h2>
       <p>
-        每一版的数都在<strong>它自己那一轮 · 它自己那份数据</strong>上量的 —— <strong>跨版本的体积不可比，只有每一版自己的改前对改后可比</strong>。工具在私有仓，记录在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>，每一版的发布说明里带着它自己的数。
+        每一版的数都在<strong>它自己那一轮 · 它自己那份数据</strong>上量的 ——
+        <strong>跨版本的体积不可比，只有每一版自己的改前对改后可比</strong>。方法写在
+        <a href="/zh/blog/the-sort-key/">排序键那一篇</a>里，原始输出在公开仓的
+        <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里，
+        每一版的发布说明里也带着它自己的数。
       </p>
       <p>
-        写这一篇的方法与过程，写在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里。
+        而整张表有一句话值得带走：<strong>盘上那些赢，来自数据的形状，不是来自引擎。</strong>
+        id 是 63%，属性是 97.3%，键是 8.5% —— <strong>这些决定你自己的数据库里也能做</strong>。
       </p>
-</article>
+    </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

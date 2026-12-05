@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>那条原理</h2>
       <p>
         列式存储压一列，看的是这一列里装着什么值。字典 · 位打包 · 游程，<strong>都奖赏挨在一起的相似值</strong>
@@ -81,26 +80,31 @@
       <p>
         同一个顺序落在 DuckDB <strong>自己</strong>的存储上，只值 <strong>1.6%</strong>。因为它的字典与位打包不看邻接，只有游程那一类看。<strong>所以这条教训是分格式的</strong>：<strong>在 Parquet 里排序键值大约 8%；在 DuckDB 自己的文件里只值 1.6%</strong>
       </p>
-      <h2>我们用它在哪</h2>
+      <h2>它在产品里落在哪</h2>
       <p>
         冷层的分片按 <code>(日, visit_id, event_id)</code> 写：日第一位（它是固定的秒数，分区与过滤都对它友好）·
         然后访问（把一次访问的行聚起来）· 然后事件（访问之内再排序）。有一个测试守着它
       </p>
       <p>
-        <a href="../../../blog/the-sort-key/">那一篇实验报告</a>有整件事：输掉的那一行 · 对照那一组 ·
-        逐列那张表 · 以及没料到的那一半。<strong>这一页替代它里面的排序键那一章</strong> ——
-        只讲那条规矩与那个数，讲完就停
+        如果你的历史数据存在 Parquet 里，这是第一个该动的旋钮：写的时候加一个子句，不用迁移，查询层一行都不用改。
+        如果它存在列式引擎自己的文件里，同一把键只买到其中一小部分
+      </p>
+      <h2>想看完整实验</h2>
+      <p>
+        完整的量法在
+        <a href="../../blog/the-sort-key/">《排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6% —— 怎么判断你是哪一种》</a>那一篇：
+        输掉的那一行 · 其余全部按住的对照那一组 · 逐列那张表 · 以及没料到的那一半。
+        这一页只讲那条规矩与那个数；怎么量出来的，在那一篇里
       </p>
 
       <p class="post-foot">
         六条原理。上一条是<a href="../the-unit-is-the-lever/">时间列的单位是杠杆</a>；
         下一条是<a href="../the-storage-does-not-bend/">存储不迁就分析需求</a>
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>那条原理</h2>
       <p>
         DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽是<strong>里面的区间</strong> ——
@@ -99,23 +98,28 @@
       <p>
         整个实例是<strong>盘上 −9.2%</strong>，而查询的时间没有变
       </p>
-      <h2>另一半</h2>
+      <h2>它在产品里落在哪</h2>
+      <p>
+        两个时间列都存成毫秒，而这本身是一个关于形状的承诺：报表按秒或按分钟分组时，存储不必替谁保留一个没人要的精度。如果你自己的时间列是微秒，而你对用户承诺的是毫秒精度，<code>TIMESTAMP_MS</code> 才是那个对得上承诺的形状 —— <strong>秒更小，但毫秒就被扔掉了</strong>
+      </p>
       <p>
         逐列的压缩旋钮<strong>不是</strong>杠杆：我们把我们能量的 51 列都试了，<strong>引擎自己的选择全部赢</strong>。字符串那一列，它比唯一能写的那个小 8 倍
       </p>
+      <h2>想看完整实验</h2>
       <p>
-        <a href="../../../blog/duckdb-compression/">那一篇实验报告</a>有整张表，也列了引擎拒绝写的那几种压法。<strong>这一页替代它里面的压缩那一章</strong> —— 只讲单位那条规矩与背后的那个数，讲完就停
+        整张表，以及引擎拒绝写的那几种压法，在
+        <a href="../../blog/duckdb-compression/">《DuckDB 的逐列压缩旋钮一次都没赢过引擎 —— 真正有用的是时间列的单位》</a>那一篇。
+        这一页只讲单位那条规矩与背后的那个数；量法与逐列那张对照表，在那一篇里
       </p>
 
       <p class="post-foot">
         六条原理。上一条是<a href="../parquet-ifies-the-storage/">存储的问题可以用 Parquet 化解决</a>；
         下一条是<a href="../order-is-the-lever/">顺序是压缩的杠杆</a>
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

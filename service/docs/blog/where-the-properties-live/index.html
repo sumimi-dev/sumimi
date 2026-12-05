@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Where the properties live — four stories about one decision</title>
-<meta name="description" content="The EAV table, the wide table, the three types of map and the has_props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the properties' part of the row is 97% smaller as a map.">
+<title>Where event properties live — three ways to store them, and what each one costs</title>
+<meta name="description" content="Three ways to store event properties: an EAV table, map columns, or parallel arrays. The EAV table wins every read and loses everything else; map columns and arrays tie on disk at 97% smaller, and the map wins on the write.">
 <link rel="canonical" href="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Where the properties live — four stories about one decision">
-<meta property="og:description" content="The EAV table, the wide table, the three types of map and the has_props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the properties' part of the row is 97% smaller as a map.">
+<meta property="og:title" content="Where event properties live — three ways to store them, and what each one costs">
+<meta property="og:description" content="Three ways to store event properties: an EAV table, map columns, or parallel arrays. The EAV table wins every read and loses everything else; map columns and arrays tie on disk at 97% smaller, and the map wins on the write.">
 <meta property="og:url" content="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,13 +18,13 @@
 <meta property="article:published_time" content="2026-12-03">
 <meta property="article:author" content="Sumimi 数咪咪">
 <meta property="article:publisher" content="Sumimi 数咪咪">
-<meta property="og:locale" content="en_US">
+<meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Where the properties live — four stories about one decision">
-<meta name="twitter:description" content="The EAV table, the wide table, the three types of map and the has_props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the properties' part of the row is 97% smaller as a map.">
+<meta name="twitter:title" content="Where event properties live — three ways to store them, and what each one costs">
+<meta name="twitter:description" content="Three ways to store event properties: an EAV table, map columns, or parallel arrays. The EAV table wins every read and loses everything else; map columns and arrays tie on disk at 97% smaller, and the map wins on the write.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Where the properties live — four stories about one decision", "description": "The EAV table, the wide table, the three types of map and the has_props bit: one decision, four stories. The EAV table wins every read and loses everything else, and the properties' part of the row is 97% smaller as a map.", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Where the properties live — four stories about one decision", "item": "https://sumimi.dev/blog/where-the-properties-live/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Where event properties live — three ways to store them, and what each one costs", "description": "Three ways to store event properties: an EAV table, map columns, or parallel arrays. The EAV table wins every read and loses everything else; map columns and arrays tie on disk at 97% smaller, and the map wins on the write.", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Where event properties live — three ways to store them, and what each one costs", "item": "https://sumimi.dev/blog/where-the-properties-live/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/where-the-properties-live/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/where-the-properties-live/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/where-the-properties-live/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,209 +59,319 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span></p>
-      <h1 class="page-title">Where the properties live — four stories about one decision</h1>
+      <h1 class="page-title">Where event properties live — three ways to store them, and what each one costs</h1>
       <p class="page-lede">
-        <strong>Where you put the properties decides three things at once: 97% of the space
-on the disk, 33% of the write time, and whether a read has to join.</strong> This is
-that decision, told as four stories.
+        <p>
+        Where you put the properties decides three things at once: <strong>97% of the space
+        on the disk, 33% of the write time, and whether a read has to join.</strong>
+      </p>
+      <p>
+        Three shapes are worth knowing: <strong>an EAV table</strong> · <strong>map
+        columns</strong> · <strong>parallel arrays</strong>. Here is what each one costs,
+        measured.
+      </p>
       </p>
     </div>
 
     <article class="post-body">
-      <p>
-        A site's own events carry properties: the plan a visitor is on, the price of the thing they added to the cart, the variant they picked. <strong>Where those live is one decision with four stories inside it</strong> — and it is the decision that kept the collector's memory from exploding.
-      </p>
-      <p>
-        The four: <strong>the EAV table</strong> · <strong>the wide table</strong> (and why it is a map, not <code>varchar, varchar</code>) · <strong>why three types of map</strong> · <strong>the <code>has_props</code> bit and the mask we keep empty</strong>.
-      </p>
-      <h2>The four lines every candidate was measured against</h2>
-      <ol>
-        <li><strong>A query must not blow the memory, and a spill must not turn into a slow query.</strong></li>
-        <li><strong>Writing must not be slow</strong> — the collector is mostly writing.</li>
-        <li><strong>The disk must not be big.</strong> The hot tier does not matter much; <strong>the cold tier does</strong> — that is the cost.</li>
-        <li><strong>A flag that will be filtered on must be its own column, with a small domain.</strong></li>
-      </ol>
-      <p>
-        <strong>Reading does not take part in this decision.</strong> There are far too many possible readings to design for, and that is what the second layer is for: a wide table as the base, with derived views on top. Everything below is measured against 1, 2 and 3.
-      </p>
-      <h2>Story one: the EAV table wins every read and loses everything else</h2>
-      <p>
-        One row per property, with the key, the value and the type of the value in columns, and the context of the event on the row.
-      </p>
-      <p>
-        <strong>It has one great property: it is narrow.</strong> A filter that reads one property value reads two columns of a small table, and it wins every read question we measured:
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>question (ms)</th><th><strong>EAV</strong></th><th>map</th><th>arrays</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>filter by a property value, count</td><td><strong>0.6</strong></td><td>6.5</td><td>6.5</td></tr>
-            <tr><td>filter by a property value, aggregate</td><td><strong>0.6</strong></td><td>8.6</td><td>7.4</td></tr>
-            <tr><td>filter by a property value, then take the event table's columns</td><td><strong>3.1</strong></td><td>6.8</td><td>6.9</td></tr>
-            <tr><td>the property report (every property, by key)</td><td><strong>1.4</strong></td><td>12.5</td><td>12.2</td></tr>
-            <tr><td>one page of events with their properties (our API)</td><td><strong>3.5</strong></td><td>9.0</td><td><strong>11.6</strong></td></tr>
-            <tr><td>filter by a property value, plus the <code>has_props</code> flag</td><td><strong>0.6</strong></td><td>4.7</td><td><strong>3.6</strong></td></tr>
-            <tr><td>a whole page read (our API's two questions)</td><td><strong>6.9</strong></td><td>8.4</td><td><strong>12.7</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        Read it row by row: on six of the seven questions the EAV table is the fastest column, sometimes by an order of magnitude. The two exceptions are the questions that touch every event's properties rather than one property value.
-      </p>
-      <p>
-        And it has three prices:
-      </p>
-      <ol>
-        <li><strong>It is a second table</strong>, so there is a join, and a join's memory is the thing we were trying to protect: at 4 million rows the EAV join peaked at <strong>133.2 MiB</strong> in the process, against <strong>39.0 MiB</strong> for the same question without the join. (The 128 MB limit and the 1 GB limit were equally fast — 50 ms — so the spill threshold is not in reach at this scale yet.)</li>
-        <li><strong>It is written twice</strong> — the event row <em>and</em> the property row.</li>
-        <li><strong>It is big</strong>: the properties' part is <strong>13,880,845 B</strong> against <strong>375,063 B</strong> for the same properties in three map columns — <strong>97% smaller</strong>.</li>
-      </ol>
-      <p>
-        <strong>And the decision was not to throw it away</strong>: the EAV table stays as a <strong>view to be derived later</strong> (which is what umami does with <code>event_data_pivot_mv</code>) — except that ours would have to <strong>keep the types</strong>, which umami's does not.
-      </p>
-      <h2>Story two: on the disk, the map and the arrays tie; on the write, the map wins</h2>
-      <p>
-        Three candidates, measured on 1,000,000 events and 690,000 property rows (our DuckDB 2.0, a 128 MB limit, two threads, median of 3×5 runs).
-      </p>
-      <p>
-        <strong>On the disk</strong> (the properties' part, Parquet with ZSTD):
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>shape</th><th>bytes</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>the EAV table</strong></td><td><strong>13,880,845</strong></td></tr>
-            <tr><td>three map columns</td><td>375,063 (+ 146,852 of offsets and validity)</td></tr>
-            <tr><td>six parallel arrays</td><td>375,011 (+ 147,041)</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        The three rows hold the properties' part of each candidate. The arrays and the map are the same on the disk, and both are <strong>97% smaller than the EAV table</strong>.
-      </p>
-      <p>
-        <strong>On the write</strong> (the product's appender path, 1,000,000 events + 450,000 properties):
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th></th><th>time</th><th>peak RSS</th><th>the hot tier file</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>EAV</strong> (two appenders)</td><td>9.43 s</td><td>355.7 MiB</td><td>14,692,352 B</td></tr>
-            <tr><td>map (empty map)</td><td>13.17 s</td><td>369.3 MiB</td><td>9,711,616 B</td></tr>
-            <tr><td><strong>map (NULL)</strong></td><td><strong>8.82 s</strong></td><td>384.7 MiB</td><td>10,498,048 B</td></tr>
-            <tr><td><strong>arrays (six columns)</strong></td><td>10.98 s</td><td>406.0 MiB</td><td>10,235,904 B</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        The fastest row is <code>map (NULL)</code> at 8.82 s; the slowest is the empty map at 13.17 s. Four things move the write, and all four are measured:
-      </p>
-      <ol>
-        <li><strong>An empty map costs every row.</strong> Three empty columns take 6.31 s for a million rows, while the EAV table only writes a property row for 24% of the events.</li>
-        <li><strong>NULL instead of an empty map is 33% faster</strong> (13.17 → 8.82 s).</li>
-        <li><strong>One appender instead of two</strong> (on ClickHouse: 119 → 61 ms per batch).</li>
-        <li><strong>Six columns instead of three</strong> is why the arrays are slower than the map (10.98 s against 8.82 s) and slower than the EAV's as well — each list carries its own offsets and validity.</li>
-      </ol>
-      <p>
-        <strong>The arrays are Plausible's shape</strong> (<code>meta.key[]</code> + <code>meta.value[]</code>, and it runs in production), and <strong>on ClickHouse the arrays are 2.5× smaller than the map</strong> (946,184 B against 2,355,711 B). That is the one column the arrays win. <strong>But our map carries ZSTD(3)</strong> (the default codec of a map is LZ4), which brings it to <strong>559,022 B</strong>, so <strong>with our codec the map is 1.7× smaller than the arrays on ClickHouse too</strong>.
-      </p>
-      <p>
-        <strong>And the arrays lose where it counts.</strong> Our own API's two questions are slower (a page of events 11.6 against 9.0 ms; a whole page read 12.7 against 8.4 ms), because they read six lists instead of three maps.
-      </p>
-      <p>
-        <strong>The semantics differ too</strong>, and that is a decision, not a detail:
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th></th><th>a missing key</th><th>the same key twice</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>EAV</strong></td><td>no row</td><td>the later one wins</td></tr>
-            <tr><td><strong>map</strong></td><td>NULL (<strong>ClickHouse: 0</strong>)</td><td><strong>an error</strong> (one key, one value)</td></tr>
-            <tr><td><strong>arrays</strong></td><td>NULL (the position is not found)</td><td><strong>both are kept</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <h2>Story three: why three types of map, and what it costs the SQL user</h2>
-      <p>
-        The maps are not one map of strings: <strong>there are three</strong>, one per value type (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>), so the value keeps its type.
-      </p>
-      <p>
-        <strong>What that buys</strong>:
-      </p>
-      <ul>
-        <li><strong>a number is a number and a date is a date</strong>, so a report can compare them without turning them into text first;</li>
-        <li><strong>the type is in the schema</strong>, so the dialect is the same on four engines (ClickHouse <code>Map(String, …)</code> · DuckDB <code>MAP(VARCHAR, …)</code> · PostgreSQL <code>JSONB</code> · SQLite <code>TEXT</code>).</li>
-      </ul>
-      <p>
-        <strong>What it costs</strong>:
-      </p>
-      <ul>
-        <li><strong>the SQL user has to know the type.</strong> <code>props_number['price'] &gt; 100</code> and <code>props_string['plan'] = 'pro'</code> are different questions, and a filter that spans both has to say which one it means. <strong>That is real friction, and we chose it.</strong></li>
-        <li><strong>and it is a choice that belongs to a different period.</strong> Plausible chose <code>varchar, varchar</code> — <strong>every value is a string, the type is gone</strong>. That is not a mistake, it is a different period: when we chose three maps, the main consumer of the data was an <strong>AI agent</strong> (which reads the shape, not a hand-written <code>WHERE</code> clause), and Plausible's choice was made when the consumer was a human writing SQL.</li>
-      </ul>
-      <p>
-        <strong>Our trade is the types</strong>: we keep them, so the SQL user has to know them, because the main consumer is an agent. <strong>Their trade is the values</strong>: they are strings, so the SQL user does not have to know — and the agent gets the strings.
-      </p>
-      <p>
-        <strong>And the engines do not agree about a missing key.</strong> ClickHouse returns <strong>0</strong>, not NULL, so a filter must add <code>mapContains</code>, or the rows without that key are counted as zero (there is a test for it). And PostgreSQL's <code>JSONB</code> <strong>drops the type</strong> and its GIN index only helps containment, <strong>not comparisons of values</strong> — that is PostgreSQL's price.
-      </p>
-      <h2>Story four: one integer answers two questions, and the domain is 0–4</h2>
-      <p>
-        The fact table has a column that says <strong>whether a row has properties</strong>. It is an integer, and it says <strong>which level</strong>: <strong>0 none · 1 event · 2 session · 3 visit</strong>. There is a second column, <code>props_mask</code>, which is <strong>always 0 for now</strong> — <strong>it is the site's own acceleration bits, and it is empty on purpose</strong>.
-      </p>
-      <p>
-        <strong>Why one integer instead of a boolean plus an integer</strong> (7.34M rows, 5% with properties, the properties scattered):
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>layout</th><th>the hot tier</th><th>the cold tier</th><th>"has properties"</th><th>"the session-level rows"</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>boolean + int</td><td>3,158,016 B</td><td>760,546 B</td><td>2.30 ms</td><td>2.57 ms</td></tr>
-            <tr><td><strong>0-4 int + int</strong></td><td><strong>2,633,728 B</strong></td><td><strong>531,012 B</strong></td><td><strong>1.96 ms</strong></td><td><strong>1.66 ms</strong></td></tr>
-            <tr><td>packed into one int (the level in the low bits, the flag in the high bits)</td><td>2,633,728 B</td><td>518,930 B</td><td>2.01 ms</td><td>2.20 ms (level filter)</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        The middle row is the winner on both sizes and both filters. <strong>One integer answers two questions</strong> — "has properties" is <code>&gt; 0</code>, "which level" is <code>= 2</code> — and <strong>that is 35% faster than two filters</strong> (one filter against two) when the properties are scattered. (When they are clustered, the two are equal.) The price: <code>has_props</code> is no longer a boolean, and the docs have to fix the 0-4 domain.
-      </p>
-      <p>
-        <strong>And one mechanism that decided the layout</strong>: the dimension being filtered must be <strong>its own column, with a small domain</strong>. Pack it into another column's bits and the filter degrades into a <strong>bit test</strong>, which the row groups cannot skip: <code>(x &amp; 3) = 2</code> took 2.20 ms against <code>x = 2</code>'s 1.71 ms — <strong>29% slower</strong>. <strong>The owner's instinct ("not just an int column, because of the row-group skipping") was right.</strong>
-      </p>
-      <p>
-        <strong>And why <code>props_mask</code> is added now, while it is still empty</strong>: a column added later is <strong>NULL</strong> on the old shards, and <code>NULL &amp; 8</code> is NULL, not 0, so <strong>the acceleration's bit test would silently drop the historical rows</strong>. So it is added now, not when it has something to say.
-      </p>
-      <p>
-        <strong>And a note on the domain</strong>: it stopped at {0, 1} for a while — boolean wins on the disk (0.109 against 0.216 B/row in the hot tier) and the integer only wins on the filter (1.11 against 1.50 ms, at the edge of the noise). So <strong>the criterion is not "how big is the domain", it is "will it grow"</strong>, and the migration is lossless (TRUE → 1, FALSE → 0), so the type can change whenever. What should be done now is the <code>props_mask</code> column, and its reason (NULL) has nothing to do with the domain.
-      </p>
-      <h2>Four things to take away</h2>
-      <ol>
-        <li><strong>The EAV table wins every read question and loses on everything else</strong> — it is not the storage layer any more; it is <strong>a view to derive later</strong>.</li>
-        <li><strong>Three maps beat six arrays</strong> — the same on the disk, faster to write, faster for our own API — and on ClickHouse they win <strong>1.7×</strong> once the codec is right. <strong>The arrays are Plausible's shape</strong>, which is why we measured them rather than guessing.</li>
-        <li><strong>The types are worth their friction</strong> — because the main consumer is an agent, and because a report should not turn a number into text to compare it. <strong>Plausible chose strings, in a different period, for a different consumer.</strong></li>
-        <li><strong>A flag that will be filtered on must be its own column with a small domain</strong>, and the column that will hold bits <strong>must exist before the bits do</strong> — otherwise <code>NULL &amp; 8</code> quietly loses your history.</li>
-      </ol>
-      <h2>Caveats</h2>
-      <p>
-        1,000,000 events and 690,000 property rows for the three-way comparison; 7,340,000 rows for the flag layouts. Our DuckDB 2.0, a 128 MB limit, two threads, the median of 3×5 runs. <strong>A single run is not a number</strong> — and we once called "25% slower" a conclusion that turned out to be 6% when we re-measured.
-      </p>
-      <p>
-        <strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em> prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so <strong>EAV's filter is 7–10× faster not because of pruning, but because it reads two columns of a narrow table.</strong>
-      </p>
-      <p>
-        The method is written out in this article; the tools are private.
-      </p>
-</article>
+<p>
+  A site's own events carry properties: the plan a visitor is on, the price of the thing
+  they added to the cart, the variant they picked. <strong>Where those live is one
+  decision, and it is the decision that keeps a collector's memory from exploding.</strong>
+</p>
+<p>
+  There are three shapes worth comparing, and they are genuinely different:
+</p>
+<ul>
+  <li><strong>the EAV table</strong> — one row per property, with the key, the value and the
+  value's type in columns;</li>
+  <li><strong>map columns</strong> — the properties inline in the event row, as one
+  <code>MAP</code> per value type;</li>
+  <li><strong>parallel arrays</strong> — the properties inline in the event row, as a
+  <code>key[]</code> array next to a <code>value[]</code> array.</li>
+</ul>
+<p>
+  This article measures all three on the same 1,000,000 events, and then covers two things
+  that come out of the choice: the three map types, and the flag column that has to be its
+  own column. If you are designing an analytics schema, the numbers here are the ones to
+  argue with.
+</p>
+<h2>The four lines every candidate was measured against</h2>
+<ol>
+  <li><strong>A query must not blow the memory, and a spill must not turn into a slow
+  query.</strong></li>
+  <li><strong>Writing must not be slow</strong> — the collector is mostly writing.</li>
+  <li><strong>The disk must not be big.</strong> The hot tier does not matter much;
+  <strong>the cold tier does</strong> — that is the cost.</li>
+  <li><strong>A flag that will be filtered on must be its own column, with a small
+  domain.</strong></li>
+</ol>
+<p>
+  <strong>Reading does not take part in this decision.</strong> There are far too many
+  possible readings to design for, and that is what the second layer is for: a wide table
+  as the base, with derived views on top. Everything below is measured against 1, 2 and 3.
+</p>
+<h2>The EAV table wins every read and loses everything else</h2>
+<p>
+  The EAV table has one great property: <strong>it is narrow.</strong> A filter that reads
+  one property value reads two columns of a small table, and it wins every read question
+  we measured:
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>question (ms)</th><th><strong>EAV</strong></th><th>map</th><th>arrays</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>filter by a property value, count</td><td><strong>0.6</strong></td><td>6.5</td><td>6.5</td></tr>
+      <tr><td>filter by a property value, aggregate</td><td><strong>0.6</strong></td><td>8.6</td><td>7.4</td></tr>
+      <tr><td>filter by a property value, then take the event table's columns</td><td><strong>3.1</strong></td><td>6.8</td><td>6.9</td></tr>
+      <tr><td>the property report (every property, by key)</td><td><strong>1.4</strong></td><td>12.5</td><td>12.2</td></tr>
+      <tr><td>one page of events with their properties (our API)</td><td><strong>3.5</strong></td><td>9.0</td><td><strong>11.6</strong></td></tr>
+      <tr><td>filter by a property value, plus the <code>has_props</code> flag</td><td><strong>0.6</strong></td><td>4.7</td><td><strong>3.6</strong></td></tr>
+      <tr><td>a whole page read (our API's two questions)</td><td><strong>6.9</strong></td><td>8.4</td><td><strong>12.7</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  Read it row by row: on six of the seven questions the EAV table is the fastest column,
+  sometimes by an order of magnitude. The two exceptions are the questions that touch every
+  event's properties rather than one property value.
+</p>
+<p>
+  And it has three prices:
+</p>
+<ol>
+  <li><strong>It is a second table</strong>, so there is a join, and a join's memory is the
+  thing we were trying to protect: at 4 million rows the EAV join peaked at
+  <strong>133.2 MiB</strong> in the process, against <strong>39.0 MiB</strong> for the same
+  question without the join. (The 128 MB limit and the 1 GB limit were equally fast —
+  50 ms — so the spill threshold is not in reach at this scale yet.)</li>
+  <li><strong>It is written twice</strong> — the event row <em>and</em> the property row.</li>
+  <li><strong>It is big</strong>: the properties' part is <strong>13,880,845 B</strong>
+  against <strong>375,063 B</strong> for the same properties in three map columns —
+  <strong>97% smaller</strong>.</li>
+</ol>
+<p>
+  <strong>And the decision was not to throw it away</strong>: the EAV table stays as a
+  <strong>view to be derived later</strong> (which is what umami does with
+  <code>event_data_pivot_mv</code>) — except that ours would have to <strong>keep the
+  types</strong>, which umami's does not.
+</p>
+<h2>On the disk the map and the arrays tie; on the write the map wins</h2>
+<p>
+  Three candidates, measured on 1,000,000 events and 690,000 property rows (our DuckDB 2.0,
+  a 128 MB limit, two threads, median of 3×5 runs).
+</p>
+<p>
+  <strong>On the disk</strong> (the properties' part, Parquet with ZSTD):
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>shape</th><th>bytes</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>the EAV table</strong></td><td><strong>13,880,845</strong></td></tr>
+      <tr><td>three map columns</td><td>375,063 (+ 146,852 of offsets and validity)</td></tr>
+      <tr><td>six parallel arrays</td><td>375,011 (+ 147,041)</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  The three rows hold the properties' part of each candidate. The arrays and the map are
+  the same on the disk, and both are <strong>97% smaller than the EAV table</strong>.
+</p>
+<p>
+  <strong>On the write</strong> (the product's appender path, 1,000,000 events + 450,000
+  properties):
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>time</th><th>peak RSS</th><th>the hot tier file</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>EAV</strong> (two appenders)</td><td>9.43 s</td><td>355.7 MiB</td><td>14,692,352 B</td></tr>
+      <tr><td>map (empty map)</td><td>13.17 s</td><td>369.3 MiB</td><td>9,711,616 B</td></tr>
+      <tr><td><strong>map (NULL)</strong></td><td><strong>8.82 s</strong></td><td>384.7 MiB</td><td>10,498,048 B</td></tr>
+      <tr><td><strong>arrays (six columns)</strong></td><td>10.98 s</td><td>406.0 MiB</td><td>10,235,904 B</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  The fastest row is <code>map (NULL)</code> at 8.82 s; the slowest is the empty map at
+  13.17 s. Four things move the write, and all four are measured:
+</p>
+<ol>
+  <li><strong>An empty map costs every row.</strong> Three empty columns take 6.31 s for a
+  million rows, while the EAV table only writes a property row for 24% of the events.</li>
+  <li><strong>NULL instead of an empty map is 33% faster</strong> (13.17 → 8.82 s).</li>
+  <li><strong>One appender instead of two</strong> (on ClickHouse: 119 → 61 ms per
+  batch).</li>
+  <li><strong>Six columns instead of three</strong> is why the arrays are slower than the
+  map (10.98 s against 8.82 s) and slower than the EAV's as well — each list carries its
+  own offsets and validity.</li>
+</ol>
+<p>
+  <strong>The arrays are Plausible's shape</strong> (<code>meta.key[]</code> +
+  <code>meta.value[]</code>, and it runs in production), and <strong>on ClickHouse the
+  arrays are 2.5× smaller than the map</strong> (946,184 B against 2,355,711 B). That is
+  the one column the arrays win. <strong>But a map carrying ZSTD(3)</strong> (the default
+  codec of a map is LZ4) brings it to <strong>559,022 B</strong>, so <strong>with the
+  right codec the map is 1.7× smaller than the arrays on ClickHouse too</strong>.
+</p>
+<p>
+  <strong>And the arrays lose where it counts.</strong> Our own API's two questions are
+  slower (a page of events 11.6 against 9.0 ms; a whole page read 12.7 against 8.4 ms),
+  because they read six lists instead of three maps.
+</p>
+<p>
+  <strong>The semantics differ too</strong>, and that is a decision, not a detail:
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>a missing key</th><th>the same key twice</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>EAV</strong></td><td>no row</td><td>the later one wins</td></tr>
+      <tr><td><strong>map</strong></td><td>NULL (<strong>ClickHouse: 0</strong>)</td><td><strong>an error</strong> (one key, one value)</td></tr>
+      <tr><td><strong>arrays</strong></td><td>NULL (the position is not found)</td><td><strong>both are kept</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+<h2>Why three types of map, and what it costs the SQL user</h2>
+<p>
+  The maps are not one map of strings: <strong>there are three</strong>, one per value type
+  (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>), so
+  the value keeps its type.
+</p>
+<p>
+  <strong>What that buys</strong>:
+</p>
+<ul>
+  <li><strong>a number is a number and a date is a date</strong>, so a report can compare
+  them without turning them into text first;</li>
+  <li><strong>the type is in the schema</strong>, so the dialect is the same on four engines
+  (ClickHouse <code>Map(String, …)</code> · DuckDB <code>MAP(VARCHAR, …)</code> ·
+  PostgreSQL <code>JSONB</code> · SQLite <code>TEXT</code>).</li>
+</ul>
+<p>
+  <strong>What it costs</strong>:
+</p>
+<ul>
+  <li><strong>the SQL user has to know the type.</strong>
+  <code>props_number['price'] &gt; 100</code> and <code>props_string['plan'] = 'pro'</code>
+  are different questions, and a filter that spans both has to say which one it means.
+  <strong>That is real friction, and we chose it.</strong></li>
+  <li><strong>and it is a choice that belongs to a different period.</strong> Plausible chose
+  <code>varchar, varchar</code> — <strong>every value is a string, the type is gone</strong>.
+  That is not a mistake, it is a different period: when we chose three maps, the main
+  consumer of the data was an <strong>AI agent</strong> (which reads the shape, not a
+  hand-written <code>WHERE</code> clause), and Plausible's choice was made when the
+  consumer was a human writing SQL.</li>
+</ul>
+<p>
+  <strong>Our trade is the types</strong>: we keep them, so the SQL user has to know them,
+  because the main consumer is an agent. <strong>Their trade is the values</strong>: they are
+  strings, so the SQL user does not have to know — and the agent gets the strings.
+</p>
+<p>
+  <strong>And the engines do not agree about a missing key.</strong> ClickHouse returns
+  <strong>0</strong>, not NULL, so a filter must add <code>mapContains</code>, or the rows
+  without that key are counted as zero (there is a test for it). And PostgreSQL's
+  <code>JSONB</code> <strong>drops the type</strong> and its GIN index only helps
+  containment, <strong>not comparisons of values</strong> — that is PostgreSQL's price.
+</p>
+<h2>One integer answers two questions, and the domain is 0–4</h2>
+<p>
+  The fact table has a column that says <strong>whether a row has properties</strong>. It is
+  an integer, and it says <strong>which level</strong>: <strong>0 none · 1 event · 2
+  session · 3 visit</strong>. There is a second column, <code>props_mask</code>, which is
+  <strong>always 0 for now</strong> — <strong>it is the site's own acceleration bits, and
+  it is empty on purpose</strong>.
+</p>
+<p>
+  <strong>Why one integer instead of a boolean plus an integer</strong> (7.34M rows, 5% with
+  properties, the properties scattered):
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>layout</th><th>the hot tier</th><th>the cold tier</th><th>"has properties"</th><th>"the session-level rows"</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>boolean + int</td><td>3,158,016 B</td><td>760,546 B</td><td>2.30 ms</td><td>2.57 ms</td></tr>
+      <tr><td><strong>0-4 int + int</strong></td><td><strong>2,633,728 B</strong></td><td><strong>531,012 B</strong></td><td><strong>1.96 ms</strong></td><td><strong>1.66 ms</strong></td></tr>
+      <tr><td>packed into one int (the level in the low bits, the flag in the high bits)</td><td>2,633,728 B</td><td>518,930 B</td><td>2.01 ms</td><td>2.20 ms (level filter)</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  The middle row is the winner on both sizes and both filters. <strong>One integer answers
+  two questions</strong> — "has properties" is <code>&gt; 0</code>, "which level" is
+  <code>= 2</code> — and <strong>that is 35% faster than two filters</strong> (one filter
+  against two) when the properties are scattered. (When they are clustered, the two are
+  equal.) The price: <code>has_props</code> is no longer a boolean, and the docs have to
+  fix the 0-4 domain.
+</p>
+<p>
+  <strong>And one mechanism that decided the layout</strong>: the dimension being filtered
+  must be <strong>its own column, with a small domain</strong>. Pack it into another
+  column's bits and the filter degrades into a <strong>bit test</strong>, which the row
+  groups cannot skip: <code>(x &amp; 3) = 2</code> took 2.20 ms against
+  <code>x = 2</code>'s 1.71 ms — <strong>29% slower</strong>.
+</p>
+<p>
+  <strong>And why <code>props_mask</code> is added now, while it is still empty</strong>: a
+  column added later is <strong>NULL</strong> on the old shards, and <code>NULL &amp; 8</code>
+  is NULL, not 0, so <strong>the acceleration's bit test would silently drop the historical
+  rows</strong>. So it is added now, not when it has something to say.
+</p>
+<p>
+  <strong>And a note on the domain</strong>: it stopped at {0, 1} for a while — boolean wins
+  on the disk (0.109 against 0.216 B/row in the hot tier) and the integer only wins on the
+  filter (1.11 against 1.50 ms, at the edge of the noise). So <strong>the criterion is not
+  "how big is the domain", it is "will it grow"</strong>, and the migration is lossless
+  (TRUE → 1, FALSE → 0), so the type can change whenever. What should be done now is the
+  <code>props_mask</code> column, and its reason (NULL) has nothing to do with the domain.
+</p>
+<h2>What to take away</h2>
+<ol>
+  <li><strong>The EAV table wins every read question and loses on everything else</strong> —
+  it is not the storage layer; it is <strong>a view to derive later</strong>.</li>
+  <li><strong>Three maps beat six arrays</strong> — the same on the disk, faster to write,
+  faster for a full-page read — and on ClickHouse they win <strong>1.7×</strong> once the
+  codec is right. <strong>The arrays are Plausible's shape</strong>, which is why we
+  measured them rather than guessing.</li>
+  <li><strong>The types are worth their friction</strong> — because a report should not
+  turn a number into text to compare it, and because the main consumer here is an agent.
+  <strong>Plausible chose strings, in a different period, for a different consumer.</strong></li>
+  <li><strong>A flag that will be filtered on must be its own column with a small
+  domain</strong>, and the column that will hold bits <strong>must exist before the bits
+  do</strong> — otherwise <code>NULL &amp; 8</code> quietly loses your history.</li>
+</ol>
+<h2>Caveats</h2>
+<p>
+  1,000,000 events and 690,000 property rows for the three-way comparison; 7,340,000 rows
+  for the flag layouts. Our DuckDB 2.0, a 128 MB limit, two threads, the median of 3×5
+  runs. <strong>A single run is not a number</strong> — and we once called "25% slower" a
+  conclusion that turned out to be 6% when we re-measured.
+</p>
+<p>
+  <strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em>
+  prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms,
+  map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so <strong>EAV's filter is
+  7–10× faster not because of pruning, but because it reads two columns of a narrow
+  table.</strong>
+</p>
+<p>
+  The method is written out in this article; the raw output is in the
+  <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>
+  folder of the public repository.
+</p>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

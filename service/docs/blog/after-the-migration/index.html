@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>After the migration — what umami's data weighs once it is in ours</title>
-<meta name="description" content="Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami's own tables.">
+<title>Moving a umami database across — yes, and here is what it weighs</title>
+<meta name="description" content="Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami&#x27;s own tables.">
 <link rel="canonical" href="https://sumimi.dev/blog/after-the-migration/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="After the migration — what umami's data weighs once it is in ours">
-<meta property="og:description" content="Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami's own tables.">
+<meta property="og:title" content="Moving a umami database across — yes, and here is what it weighs">
+<meta property="og:description" content="Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami&#x27;s own tables.">
 <meta property="og:url" content="https://sumimi.dev/blog/after-the-migration/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="After the migration — what umami's data weighs once it is in ours">
-<meta name="twitter:description" content="Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami's own tables.">
+<meta name="twitter:title" content="Moving a umami database across — yes, and here is what it weighs">
+<meta name="twitter:description" content="Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami&#x27;s own tables.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "After the migration — what umami's data weighs once it is in ours", "description": "Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami's own tables.", "url": "https://sumimi.dev/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "After the migration — what umami's data weighs once it is in ours", "item": "https://sumimi.dev/blog/after-the-migration/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Moving a umami database across — yes, and here is what it weighs", "description": "Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +165 MB, −217 MB and −130 MB — and 43% smaller than umami's own tables.", "url": "https://sumimi.dev/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Moving a umami database across — yes, and here is what it weighs", "item": "https://sumimi.dev/blog/after-the-migration/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/after-the-migration/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/after-the-migration/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/after-the-migration/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,19 +59,26 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">After the migration — what umami's data weighs once it is in ours</h1>
+      <h1 class="page-title">Moving a umami database across — yes, and here is what it weighs</h1>
       <p class="page-lede">
-        Our feature list follows umami's, so the question people ask is the obvious
-one: <strong>can I just bring my umami database across, and what will it weigh
-afterwards?</strong> This is the measurement of that — on a real umami, not a
-fixture.
+        You are running umami and you want out of it. The obvious first question is whether the
+        history can come with you — and the second is what it will weigh once it has. Both have
+        measured answers: <strong>yes, and 43% smaller than umami's own tables</strong>, with 51
+        columns against umami's 26.
       </p>
     </div>
 
     <article class="post-body">
-      <h2>The umami we measured: eight sites, three and a half years</h2>
       <p>
-        A local <strong>umami v2.20.2 on PostgreSQL 15.20</strong>, snapshot of 2026-11-27, <strong>eight sites</strong>. The table is the inventory of that snapshot: how much of what there is, and the two gaps in it.
+        This is the measurement behind that answer, on a real umami database rather than a
+        generated sample — eight sites, three and a half years, 7,344,377 events.
+      </p>
+
+      <h2>What was measured</h2>
+      <p>
+        A local <strong>umami v2.20.2 on PostgreSQL 15.20</strong>, snapshot of 2026-11-27,
+        <strong>eight sites</strong>. The table below is the inventory of that snapshot: how much
+        of what there is, and the two gaps in it.
       </p>
       <div class="table-wrap">
         <table>
@@ -87,9 +94,12 @@ fixture.
           </tbody>
         </table>
       </div>
-      <h2>Three levers, in this order</h2>
+      <h2>Three levers, in the order they apply</h2>
       <p>
-        Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD. The four rows are four states of the same data, and the letters are how the three levers are counted below: <strong>A → B</strong> is lever one (the shape), <strong>B → B'</strong> is lever three (the row order), and <strong>B' → C</strong> is lever two (the ids).
+        Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD. The four rows
+        are four states of the same data, and the letters are how the three levers are counted
+        below: <strong>A → B</strong> is lever one (the shape), <strong>B → B'</strong> is lever
+        three (the row order), and <strong>B' → C</strong> is lever two (the ids).
       </p>
       <div class="table-wrap">
         <table>
@@ -104,27 +114,41 @@ fixture.
           </tbody>
         </table>
       </div>
+      <p>
+        Read it as a budget. The reshape <strong>adds</strong> 165 MB, the row order
+        <strong>takes back</strong> 130 MB of that, and the id rewrite <strong>takes back more
+        than the reshape cost</strong> — 217 MB. The three numbers are the article.
+      </p>
       <h3>Lever one, A → B: the shape makes it bigger</h3>
       <p>
-        <strong>A → B is +22.2 bytes a row (+165 MB, +43%).</strong> That is not a mistake — it is the price of our shape:
+        <strong>A → B is +22.2 bytes a row (+165 MB, +43%).</strong> That is not a mistake — it
+        is the price of our shape:
       </p>
       <ul>
         <li>umami stores the visitor's dimensions <strong>once</strong>, in a session table of 2.2M rows; <strong>we carry them on every event row</strong> — 7.3M of them;</li>
         <li>and we carry one more column (<code>session_start</code>).</li>
       </ul>
       <p>
-        <strong>Our shape is bigger on purpose</strong>: a report never has to reach for a second table. The price has to be paid back twice over, and it is.
+        <strong>Our shape is bigger on purpose</strong>: a report never has to reach for a second
+        table. The price has to be paid back twice over, and it is.
       </p>
       <h3>Lever three, B → B': the row order is free</h3>
       <p>
-        Same data, same columns, same ids — <strong>sorted by time</strong>: <strong>−8.5 bytes a row (−130 MB, −24%)</strong>.
+        Same data, same columns, same ids — <strong>sorted by time</strong>:
+        <strong>−8.5 bytes a row (−130 MB, −24%)</strong>. Nothing was removed and nothing was
+        added; the rows were only put in a different order.
       </p>
       <p>
-        <strong>One column explains most of it</strong>: <code>page_title</code> differs by 8.5 bytes a row on its own. <strong>The same titles, next to each other, are what ZSTD can actually compress</strong> — a high-cardinality text column only compresses when the values that repeat sit next to each other. <strong>And the same trick works on our cold tier's shards.</strong>
+        <strong>One column explains most of it</strong>: <code>page_title</code> differs by 8.5
+        bytes a row on its own. <strong>The same titles, next to each other, are what ZSTD can
+        actually compress</strong> — a high-cardinality text column only compresses when the
+        values that repeat sit next to each other. <strong>And the same trick works on our cold
+        tier's shards.</strong>
       </p>
       <h3>Lever two, B' → C: the ids are the saving</h3>
       <p>
-        The same three id columns, before and after: how many bytes each one takes on a row, and what the difference is.
+        The same three id columns, before and after: how many bytes each one takes on a row, and
+        what the difference is.
       </p>
       <div class="table-wrap">
         <table>
@@ -140,26 +164,38 @@ fixture.
         </table>
       </div>
       <p>
-        <strong>Ours are not random uuids.</strong> <code>event_id</code> and <code>visit_id</code> are a v8 uuid made of <strong>one random half per instance plus a dense counter</strong>, so the random half is the same on every row (the dictionary eats it) and the counter is dense (the engine's difference code eats it). umami's three are random uuids, <strong>and a random uuid does not compress</strong>.
+        <strong>Ours are not random uuids.</strong> <code>event_id</code> and <code>visit_id</code>
+        are a v8 uuid made of <strong>one random half per instance plus a dense counter</strong>, so
+        the random half is the same on every row (the dictionary eats it) and the counter is dense
+        (the engine's difference code eats it). The three ids in umami are random uuids,
+        <strong>and a random uuid does not compress</strong>.
       </p>
       <h3>The net: 43% smaller than umami, with 51 columns to its 26</h3>
       <p>
-        <strong>225.6 MB against umami's 397.6 MB — 43% smaller</strong>, and ours has <strong>51 columns</strong> against umami's 26.
+        <strong>225.6 MB against umami's 397.6 MB — 43% smaller</strong>, and ours has
+        <strong>51 columns</strong> against umami's 26. That is table against table, both sides
+        exported as Parquet, which is the only comparison in this article where the two sides
+        hold the same thing.
       </p>
+      <h2>The id rewrite is cheap; the shape is what costs</h2>
       <p>
-        <strong>The answer to the question we set out to answer</strong>: the id rewrite <strong>can</strong> be done cheaply, and it saves more than the reshape costs — <strong>+165 MB for the shape, −217 MB for the ids, and −130 MB for the order on top.</strong>
-      </p>
-      <h2>The rewrite is cheap; the shape is what we paid for</h2>
-      <p>
-        The rewrite is <strong>two <code>row_number()</code>s and the first 8 bytes of an md5</strong>:
+        The rewrite that produces the 217 MB saving is <strong>two <code>row_number()</code>s
+        and the first 8 bytes of an md5</strong>:
       </p>
       <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
       <p>
-        <strong>The supposedly expensive transformation is the cheap one.</strong> What was expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports never have to reach for a second table.
+        <strong>The supposedly expensive transformation is the cheap one.</strong> What was
+        expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports
+        never have to reach for a second table. So the useful question is never "can we afford to
+        rewrite the ids" — it is "should the shape have been different".
       </p>
-      <h2>The whole thing, end to end: three byte counts for the same 7.3M rows</h2>
+      <h2>Where the imported rows land, and what that weighs</h2>
       <p>
-        Then the import itself: the rows land in the <strong>cold tier</strong>, as a <strong>standard Iceberg table</strong> — not a private format, with the field ids Iceberg asks for. The three rows below are <strong>three byte counts of the same 7,344,377 rows, and they measure different things</strong>: the cold tier on the disk, umami's live PostgreSQL database, and the same data as a ZSTD Parquet file.
+        The import puts the rows in the <strong>cold tier</strong>, as a <strong>standard Iceberg
+        table</strong> — not a private format, with the field ids Iceberg asks for. The three rows
+        below are <strong>three byte counts of the same 7,344,377 rows, and they measure different
+        things</strong>: the cold tier on the disk, umami's live PostgreSQL database, and the same
+        data as a ZSTD Parquet file.
       </p>
       <div class="table-wrap">
         <table>
@@ -174,16 +210,24 @@ fixture.
         </table>
       </div>
       <p>
-        <strong>That 37.5% gap is the engine's writer, not our design</strong>: DuckDB's Iceberg writer only offers Snappy, and our own writer writes ZSTD. The Snappy copy is 37.5% bigger than the ZSTD one, and it will be fixed when the engine's writer can be told what to do.
+        <strong>That 37.5% gap is the engine's writer, not our design</strong>: DuckDB's Iceberg
+        writer only offers Snappy, and our own writer writes ZSTD. The Snappy copy is 37.5% bigger
+        than the ZSTD one, and it will be fixed when the engine's writer can be told what to do.
       </p>
       <p>
-        <strong>The numbers come out identical, item by item</strong>: 2,878,342 page views · 642,990 visitors · 1,350,876 visits · 990,269 bounces · 53.58 s average — <strong>the same as umami's</strong>.
+        <strong>The numbers come out identical, item by item</strong>: 2,878,342 page views ·
+        642,990 visitors · 1,350,876 visits · 990,269 bounces · 53.58 s average — <strong>the
+        same as umami's</strong>.
       </p>
       <p>
-        <strong>Four kinds of reader can open it</strong>: our own reports (the command line too: <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> → 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg.
+        <strong>Four kinds of reader can open it</strong>: our own reports (the command line too:
+        <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> → 2,878,342) ·
+        DuckDB · pyiceberg · anything that speaks Iceberg.
       </p>
       <p>
-        And <strong>the product's path has no "convert the Parquet into a DuckDB file" step</strong>: the imported rows go where old rows go — the cold tier — and the hot tier's file does not hold them.
+        And <strong>the product's path has no "convert the Parquet into a DuckDB file" step</strong>:
+        the imported rows go where old rows go — the cold tier — and the hot tier's file does not
+        hold them.
       </p>
       <h2>What the rewrite costs, said plainly</h2>
       <ul>
@@ -191,24 +235,21 @@ fixture.
         <li><strong>The rewritten <code>event_id</code> / <code>visit_id</code> belong to <em>this</em> instance</strong>, so they are only meaningful here — which is what our ids are defined to be.</li>
         <li><strong><code>session_id</code> is the first 8 bytes of an md5</strong>, not our own hash, so <strong>the same visitor must still line up before and after the migration</strong>, and <strong>the mapping table is the only thing that can do that</strong>.</li>
       </ul>
-      <h2>What we take away</h2>
+      <h2>What to take away</h2>
       <ol>
         <li><strong>A migrated database's size is decided by three levers</strong>: the shape, the ids, and the row order. Ours: <strong>+165 MB, −217 MB, −130 MB</strong>.</li>
         <li><strong>The shape is the expensive one, and it is bought on purpose</strong> — a report never reaches for a second table.</li>
         <li><strong>The rewrite is cheap</strong> (8.4 seconds for 7.3M rows), so the question is never "can we afford to rewrite the ids" but "should the shape have been different".</li>
         <li><strong>The order is free</strong>: the same reasoning that took 8.5% off our Parquet shards takes 24% off a migrated database.</li>
       </ol>
-      <p>
-        The method behind this article is written up in <a href="/blog/version-by-version/">version by version</a>.
-      </p>
       <h2>What these numbers do and do not cover</h2>
       <ul>
         <li><strong>Two different comparisons, and they are not the same one.</strong> 397.6 MB against 225.6 MB is <strong>table against table</strong> (both as Parquet) → 43% smaller. The 12.96 GB against 310 MB is <strong>database against database</strong> (umami's live PostgreSQL, with its indexes, its materialized summaries and its dead space, against our cold tier) → 41.8× smaller. Only the first one is apples to apples.</li>
         <li><strong>The properties were not on this data</strong> (umami's <code>event_data</code> had zero rows), so the property mapping needs another sample.</li>
         <li><strong>2.6% of the visitors have no session row</strong>, so their dimensions are empty after the import (in an older snapshot it was 15% — the newer data is much better).</li>
-        <li>The measuring tools are private; every number here was measured on the machine above, and the method is written down in the post itself.</li>
+        <li>The method is written up in <a href="/blog/version-by-version/">version by version</a>; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.</li>
       </ul>
-</article>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

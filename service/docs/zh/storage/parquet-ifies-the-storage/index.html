@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>那条原理</h2>
       <p>
         行式存储写得快读得慢，列式存储写得慢读得快。<strong>而热数据占的空间是临时的</strong> —— 热层只留最近几天，然后被封走
@@ -75,27 +74,37 @@
         <strong>所以两个可以合起来</strong>：<strong>热的那几天在行式存储里</strong>（写得快，事务便宜），
         <strong>历史在 Parquet 里</strong>（压得狠，是标准格式），<strong>查询在列式引擎里</strong>，两边一起读
       </p>
-      <h2>它从哪儿来</h2>
+      <h2>那个数</h2>
       <p>
-        我们把那做成了一个实验 —— <em>sumimi-lite</em> —— <strong>而数是好的</strong>：SQLite 写得比 DuckDB 快 3.2–4.2 倍，而历史在 0.03 s 内读完。<strong>我们没有发货</strong>：checkpoint 的选择很要紧，而且 SQLite 的短板在热数据与自定义查询上太明显 ——
-        索引能覆盖常规查询，自定义查询很难用索引加速
+        我们把那种做法做成了一个实验，<strong>而数是好的</strong>：<strong>SQLite 写得比 DuckDB 快 3.2–4.2 倍</strong>，
+        负载下内存<strong>少六倍</strong>，而历史在 <strong>0.03 s</strong> 内读完 —— 盘上 52.9 MB 的 Parquet，由 DuckDB 读
+      </p>
+      <p>
+        赢在写路径上：SQLite 的写是一次 WAL 追加（5.3 µs/行，对 DuckDB 的 19.6 µs），因为 checkpoint —— 也就是把行压成列式行组的那个时刻 —— 被搬离了写路径，变成一个批处理作业
+      </p>
+      <h2>它在产品里落在哪</h2>
+      <p>
+        那个模式本身没有发货：checkpoint 的选择很要紧，而且 SQLite 的短板在热数据与自定义查询上太明显 ——
+        索引能覆盖常规查询，自定义查询很难用索引加速，而它的读<strong>慢 15 倍</strong>（一个 summary：1,714 ms 对 DuckDB 的 114 ms）
       </p>
       <p>
         我们从它那里留下的是那个想法：<strong>存储可以 Parquet 化</strong>。那变成了冷层 —— 同样那些 Parquet 分片，由产品自己写，就地读
       </p>
+      <h2>想看完整实验</h2>
       <p>
-        <a href="../../../blog/sumimi-lite/">那一篇实验报告</a>有那三个数、那个机制与放弃的两个理由。<strong>这一页替代它里面的 sumimi-lite 那一章</strong> —— 只讲那条规矩与冷层的来处，讲完就停
+        那三个数、那个机制与放弃的两个理由，在
+        <a href="../../blog/sumimi-lite/">《我们试过「SQLite 热写 + Parquet 历史」—— 它更快，但我们没有用它》</a>那一篇。
+        这一页只讲那条规矩与冷层的来处；我们动过的每一个旋钮，在那一篇里
       </p>
 
       <p class="post-foot">
         六条原理。上一条是<a href="../append-only-is-the-dividend/">追加数据才是列式存储赢的那笔红利</a>；
         下一条是<a href="../the-unit-is-the-lever/">时间列的单位是杠杆</a>
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

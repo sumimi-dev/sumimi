@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The shape is written once</title>
-<meta name="description" content="Every engine fills in its own spelling of the same shape — so the product is one product with four configurations, and moving from one engine to another is a change of backend, not a rewrite.">
+<meta name="description" content="The schema, the write path, the read path, the migration and the cold tier are written once; each engine contributes one line — how it spells a column.">
 <link rel="canonical" href="https://sumimi.dev/storage/the-shape-is-written-once/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="The shape is written once">
-<meta property="og:description" content="Every engine fills in its own spelling of the same shape — so the product is one product with four configurations, and moving from one engine to another is a change of backend, not a rewrite.">
+<meta property="og:description" content="The schema, the write path, the read path, the migration and the cold tier are written once; each engine contributes one line — how it spells a column.">
 <meta property="og:url" content="https://sumimi.dev/storage/the-shape-is-written-once/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The shape is written once">
-<meta name="twitter:description" content="Every engine fills in its own spelling of the same shape — so the product is one product with four configurations, and moving from one engine to another is a change of backend, not a rewrite.">
+<meta name="twitter:description" content="The schema, the write path, the read path, the migration and the cold tier are written once; each engine contributes one line — how it spells a column.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The shape is written once", "description": "Every engine fills in its own spelling of the same shape — so the product is one product with four configurations, and moving from one engine to another is a change of backend, not a rewrite.", "url": "https://sumimi.dev/storage/the-shape-is-written-once/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/the-shape-is-written-once/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The shape is written once", "description": "The schema, the write path, the read path, the migration and the cold tier are written once; each engine contributes one line — how it spells a column.", "url": "https://sumimi.dev/storage/the-shape-is-written-once/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/the-shape-is-written-once/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The shape is written once", "item": "https://sumimi.dev/storage/the-shape-is-written-once/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-shape-is-written-once/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-shape-is-written-once/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-shape-is-written-once/">
 <meta name="color-scheme" content="light dark">
@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>The principle</h2>
       <p>
         The schema, the write path, the read path, the migration and the cold
@@ -74,6 +73,7 @@
         engine contributes one thing: <strong>how that engine spells a
         column</strong>.
       </p>
+      <h2>The number</h2>
       <p>
         The table below is that one contribution, per engine. The third column
         is the engine version the spelling was measured against, because the
@@ -97,7 +97,6 @@
         them — <code>MAP</code>, <code>TEXT</code>, <code>JSONB</code> and
         <code>Map(String, …)</code> are four spellings of one shape.
       </p>
-      <h2>What it buys</h2>
       <p>
         <strong>The numbers are the same on all four engines</strong> — the
         conformance tests prove it, row by row. And because the shape is
@@ -105,7 +104,7 @@
         of backend, not a rewrite</strong>: the same schema, the same reports,
         the same numbers.
       </p>
-      <h2>What it costs</h2>
+      <h2>Where it lands in the product</h2>
       <p>
         One shape has to serve four engines, so it cannot be the richest shape
         any of them could hold. PostgreSQL's property columns are
@@ -113,11 +112,12 @@
         cannot use its index to compare values — <strong>that is PostgreSQL's
         price</strong>, and it is written down rather than hidden.
       </p>
+      <h2>Where the full experiment is</h2>
       <p>
-        <a href="../../blog/why-four-backends/">The experiment report</a> has
-        the four backends side by side, with what each one costs.
-        <strong>This page replaces its four-backends chapter</strong> — it
-        states the shape and the price of sharing it, and stops there.
+        The four backends side by side, with what each one costs, are in
+        <a href="../../blog/why-four-backends/">Four storage backends — when to use which, and what each one costs</a>.
+        This page states the shape and the price of sharing it; the experiment
+        there shows the round every number came out of.
       </p>
 
       <p class="post-foot">
@@ -126,8 +126,7 @@
         the next one is
         <a href="../append-only-is-the-dividend/">append-only data is where the column store wins</a>.
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
       Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to

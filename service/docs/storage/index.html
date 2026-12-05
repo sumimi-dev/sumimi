@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The storage principles</title>
-<meta name="description" content="Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.">
+<title>Six principles for storing web-analytics data</title>
+<meta name="description" content="Six rules for storing website analytics on a small disk, each one with the measurement behind it: row order, indexes versus shape, one shared schema, append-only data, Parquet history, and the unit of a timestamp.">
 <link rel="canonical" href="https://sumimi.dev/storage/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Blog — notes on building Sumimi">
-<meta property="og:description" content="Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.">
-<meta property="og:url" content="https://sumimi.dev/blog/">
+<meta property="og:title" content="Six principles for storing web-analytics data">
+<meta property="og:description" content="Six rules for storing website analytics on a small disk, each one with the measurement behind it: row order, indexes versus shape, one shared schema, append-only data, Parquet history, and the unit of a timestamp.">
+<meta property="og:url" content="https://sumimi.dev/storage/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Blog — notes on building Sumimi">
-<meta name="twitter:description" content="Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.">
+<meta name="twitter:title" content="Six principles for storing web-analytics data">
+<meta name="twitter:description" content="Six rules for storing website analytics on a small disk, each one with the measurement behind it: row order, indexes versus shape, one shared schema, append-only data, Parquet history, and the unit of a timestamp.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Blog", "name": "The Sumimi blog", "url": "https://sumimi.dev/blog/", "description": "Notes from building Sumimi: the story behind the decisions, the measurements behind the numbers, and the data itself — with the method written down.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Blog — Sumimi", "item": "https://sumimi.dev/blog/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Blog", "name": "The Sumimi blog", "url": "https://sumimi.dev/storage/", "description": "Six rules for storing website analytics on a small disk, each one with the measurement behind it: row order, indexes versus shape, one shared schema, append-only data, Parquet history, and the unit of a timestamp.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Six principles for storing web-analytics data", "item": "https://sumimi.dev/storage/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../assets/style.css">
@@ -53,44 +53,82 @@
 
 <main id="main">
   <div class="wrap">
-    <h1 class="page-title">The storage principles</h1>
-    <p class="page-lede">
-      What we believe about the shape of the data, why it is true, and the number that shows it — each one links to the experiment report that measured it.
+<h1 class="page-title">Six principles for storing web-analytics data</h1>
+<p class="page-lede">
+  A website analytics product stores data that only ever grows. That one fact decides most
+  of what follows: how the rows are ordered, what gets an index, what shape the schema has,
+  where the history lives, and how a timestamp is written down. These are the six rules we
+  work by, and each one has a number behind it.
+</p>
+
+<h2>The six principles</h2>
+<p>
+  Each page states the rule, says why it is true, and gives the measurement. The six can be
+  read in order — each one follows from the one before it.
+</p>
+<ul class="post-list">
+  <li class="post-item">
+    <h3><a href="/storage/order-is-the-lever/">Order is the lever on compression</a></h3>
+    <p>
+      A column store compresses by looking at what sits next to what, so the order you
+      write your rows in is part of the data's shape. On the same rows a different key was
+      worth <strong>8.5%</strong> of a Parquet shard — and only 1.6% of a DuckDB file,
+      because its dictionaries and bit-packing do not reward adjacency.
     </p>
-      <h2>The principles</h2>
-      <p>
-        Six of them. Each one states what we believe, why it is true, and the
-        number that shows it — and links to the experiment report that measured
-        it. Each page also links to the one before it and the one after it, so
-        the six can be read as a ring.
-      </p>
-      <ul class="post-list">
-        <li class="post-item">
-          <h3><a href="/storage/order-is-the-lever/">Order is the lever on compression</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/storage/the-storage-does-not-bend/">The storage does not bend to the analysis demands</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/storage/the-shape-is-written-once/">The shape is written once</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/storage/append-only-is-the-dividend/">Append-only data is where the column store wins</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/storage/parquet-ifies-the-storage/">The storage problem can be solved by Parquet-ifying it</a></h3>
-        </li>
-        <li class="post-item">
-          <h3><a href="/storage/the-unit-is-the-lever/">The unit of a timestamp is the lever, not its precision</a></h3>
-        </li>
-      </ul>
-      <p>
-        <a href="../blog/">The experiment reports</a> — the blog holds the
-        measurements; these pages hold the principles.
-      </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/storage/the-storage-does-not-bend/">The storage does not bend to the analysis demands</a></h3>
+    <p>
+      Nobody can enumerate the reports a product will be asked for. So the storage keeps one
+      fixed shape and the demands are served by indexes, which sit beside the data and
+      change nothing about how it is stored. The price of that choice: the shape that is
+      97.3% smaller on disk filters about ten times slower.
+    </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/storage/the-shape-is-written-once/">The shape is written once</a></h3>
+    <p>
+      The same rows have to live in DuckDB, SQLite, PostgreSQL and ClickHouse, and the
+      reports must give the same answers on all four. That works because the schema, the
+      write path and the read path are written once, and each engine contributes only one
+      line: how that engine spells a column. Switching backend is then a change of engine,
+      not a rewrite.
+    </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/storage/append-only-is-the-dividend/">Append-only data is where the column store wins</a></h3>
+    <p>
+      A row store repeats a value every time it appears and carries a per-row overhead; a
+      column store compresses that repetition instead. The advantage only exists for data
+      that is never updated or deleted — which is exactly what an event table is. Same
+      rows, one round: 50.8 MB on DuckDB, 1,110.6 MB on PostgreSQL.
+    </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/storage/parquet-ifies-the-storage/">The storage problem can be solved by Parquet-ifying it</a></h3>
+    <p>
+      A row store writes fast and reads slowly; a column store writes slowly and reads
+      fast. The hot tier only holds the last few days, so the two can be combined: the
+      recent days in a row store, the history in Parquet, and the queries in the columnar
+      engine over both.
+    </p>
+  </li>
+  <li class="post-item">
+    <h3><a href="/storage/the-unit-is-the-lever/">The unit of a timestamp is the lever, not its precision</a></h3>
+    <p>
+      Truncating a timestamp to milliseconds saves not one byte. Changing its unit to
+      milliseconds takes ten whole bits off the packed width and saves a third of the
+      column — on the whole instance, 9.2% of the disk, with the query times unchanged.
+    </p>
+  </li>
+</ul>
+
+<p>
+  The measurements behind each rule are in the <a href="../blog/">blog</a> — one experiment
+  per rule, with the method, the traps and the numbers that did not come out as expected.
+</p>
   </div>
 </main>
-
 
 <footer class="site-footer">
   <div class="wrap">

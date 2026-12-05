@@ -66,7 +66,6 @@
     </div>
 
     <article class="post-body">
-
       <h2>那条原理</h2>
       <p>
         每个存事件的产品，最后都会被问一个没人计划过的报表。那些需求<strong>是发散的</strong>：列不出来，也猜不到
@@ -95,27 +94,28 @@
       <p>
         那三个 map 列<strong>小了 97.3%</strong>，而属性过滤<strong>慢了大约十倍</strong> —— 0.6 ms 对 6.5 ms。这就是那笔交换：能装下所有未来提问的形状，是每一个碰到单个属性的查询都要付钱的那一个
       </p>
-      <h2>它的价钱</h2>
+      <h2>它在产品里落在哪</h2>
       <p>
         固定的形状回答不了每一个问题。我们的 <code>has_props</code> 那一列与三个带类型的属性 map 就是那个妥协：按属性值筛的报表读的是事实表的那一列 map（6.5 ms），而不是那张窄表的两个列（0.6 ms）。<strong>那笔亏记在账上</strong>。而它该被付回来的地方是第二层（宽表打底 + 轻量聚合视图）
       </p>
-      <h2>它买到什么</h2>
       <p>
         同一条规矩也是为什么列保住类型。数是数，日期是日期。报表不用把它变成文本再比。而带类型的列，索引才是真的索引
       </p>
+      <h2>想看完整实验</h2>
       <p>
-        <a href="../../../blog/where-the-properties-live/">那一篇实验报告</a>有那个决定背后的四个故事与选它的那些数。<strong>这一页替代它里面的属性形状那一章</strong> —— 只讲那条规矩与那笔交换，讲完就停
+        那个决定背后的四个故事与选它的那些数，在
+        <a href="../../blog/where-the-properties-live/">《属性放哪 —— 一个决定里的四个故事》</a>那一篇。
+        这一页只讲那条规矩与那笔交换；每一种形状怎么量的，在那一篇里
       </p>
 
       <p class="post-foot">
         六条原理。上一条是<a href="../order-is-the-lever/">顺序是压缩的杠杆</a>；
         下一条是<a href="../the-shape-is-written-once/">形状只写一次</a>
       </p>
-
-</article>
+    </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>

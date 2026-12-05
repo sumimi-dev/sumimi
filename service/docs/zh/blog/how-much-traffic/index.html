@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>一台 1 vCPU 的机器能吃下多少流量？</title>
-<meta name="description" content="68 MB 加上每秒 1 000 个请求 7.8 MB —— 然后五处修复把这条曲线压平了，限制从内存换成了 CPU。四个实测数字：内存、分配器、网络、闸门。">
+<title>一台 512 MB / 1 vCPU 的服务器能接多少流量？</title>
+<meta name="description" content="实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；走真实网络跑每秒 1.5 万。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/how-much-traffic/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="一台 1 vCPU 的机器能吃下多少流量？">
-<meta property="og:description" content="68 MB 加上每秒 1 000 个请求 7.8 MB —— 然后五处修复把这条曲线压平了，限制从内存换成了 CPU。四个实测数字：内存、分配器、网络、闸门。">
+<meta property="og:title" content="一台 512 MB / 1 vCPU 的服务器能接多少流量？">
+<meta property="og:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；走真实网络跑每秒 1.5 万。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/how-much-traffic/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="一台 1 vCPU 的机器能吃下多少流量？">
-<meta name="twitter:description" content="68 MB 加上每秒 1 000 个请求 7.8 MB —— 然后五处修复把这条曲线压平了，限制从内存换成了 CPU。四个实测数字：内存、分配器、网络、闸门。">
+<meta name="twitter:title" content="一台 512 MB / 1 vCPU 的服务器能接多少流量？">
+<meta name="twitter:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；走真实网络跑每秒 1.5 万。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一台 1 vCPU 的机器能吃下多少流量？", "description": "68 MB 加上每秒 1 000 个请求 7.8 MB —— 然后五处修复把这条曲线压平了，限制从内存换成了 CPU。四个实测数字：内存、分配器、网络、闸门。", "url": "https://sumimi.dev/zh/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一台 1 vCPU 的机器能吃下多少流量？", "item": "https://sumimi.dev/zh/blog/how-much-traffic/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一台 512 MB / 1 vCPU 的服务器能接多少流量？", "description": "实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；走真实网络跑每秒 1.5 万。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。", "url": "https://sumimi.dev/zh/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一台 512 MB / 1 vCPU 的服务器能接多少流量？", "item": "https://sumimi.dev/zh/blog/how-much-traffic/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/how-much-traffic/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/how-much-traffic/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/how-much-traffic/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -59,15 +59,21 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-09">2026年11月9日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">一台 1 vCPU 的机器能吃下多少流量？</h1>
+      <h1 class="page-title">一台 512 MB / 1 vCPU 的服务器能接多少流量？</h1>
       <p class="page-lede">
-        很长时间里，答案是一条含两个数的规则：68 MB，加上每秒 1 000 个请求 7.8 MB。后来五处修复
-        把这条曲线压平了，答案也换了形状 —— 内存不再是限制，CPU 接了班。
+        在一台 512 MB、单核的机器上，服务器在每秒 <strong>2 万个请求</strong> 时占
+        <strong>182 MB</strong> —— 比承诺低 74 MB，而且再往上加流量它也不涨了。
+        走真实网络的话，跑<strong>每秒 1.5 万个</strong>。这一篇是这些数背后的实测：
+        怎么量的、每个数各值多少，以及第一次把数弄错的那两个坑。
       </p>
     </div>
 
     <article class="post-body">
-      <h2>这一篇回答的问题：每秒能接多少请求</h2>
+      <p>
+        下面是这些数怎么量的、每个数各值多少，以及第一次把数弄错的那两个坑。
+      </p>
+
+      <h2>那个问题，换成你用得上的数</h2>
       <p>
         Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，
         <strong>在 1 GB 的机器上待在 512 MB 以内</strong>。这种承诺只有能换算成访客数才有用。
@@ -92,7 +98,7 @@
         <li>
           <strong>服务器自己报自己的峰值。</strong> 确切的最高水位线来自
           <code>/proc/self/status</code>（<code>VmHWM</code>）—— 进程自己的数，不是父进程对它的
-          猜测。报告里会写明是在哪台机器上量的，所以脱离机器的数不算数。
+          猜测。每份报告都会写明是在哪台机器上量的，所以脱离机器的数不算数。
         </li>
         <li>
           <strong>每一行都用一台新服务器。</strong> 承诺说的是峰值，所以每个点都是<em>那个</em>
@@ -103,18 +109,18 @@
         </li>
       </ul>
 
-      <h2>我们出发时的那条规则：68 MB 加上每秒 1 000 个请求 7.8 MB</h2>
+      <h2>它取代的那条规则：68 MB 加上每秒 1 000 个请求 7.8 MB</h2>
       <p>
-        第一台机器给出的是一条干净的直线：<strong>峰值 ≈ 68 MB + 每秒 1 000 个请求 7.8 MB</strong>。
+        第一台机器给出的是一条干净的直线：<strong>峰值 &asymp; 68 MB + 每秒 1 000 个请求 7.8 MB</strong>。
         引擎只占其中 2–12 MB。剩下的是采集路径和分配器。
       </p>
       <p>
-        一台机器是一个观察，不是一条规律 —— 两个点证明不了一条规则，那两点也可能是巧合。所以我们
-        在三台 CPU 不同的机器上量了，这条规则在三台上都成立。同样的速率下，它们占一样的内存。
+        一台机器是一个观察，不是一条规律 —— 两个点证明不了一条规则，那两点也可能是巧合。在三台
+        CPU 不同的机器上量了，这条规则在三台上都成立。同样的速率下，它们占一样的内存。
         CPU 更强不等于内存更少；它意味着<strong>同样的内存能顶更高的速率</strong>。
       </p>
       <p>
-        然后我们开始找内存到底去哪了，找到了五处。最大的一处不在任何人会猜的地方：
+        然后开始找内存到底去哪了，找到了五处。最大的一处不在任何人会猜的地方：
       </p>
       <ul>
         <li>
@@ -209,7 +215,7 @@
       </div>
       <p>
         代价是每个大块一次系统调用：页还回来了，但 CPU 得为此付钱。在那台 2 vCPU 的机器上量的，
-        那是<strong>大约 5% 的吞吐</strong> —— 19 724 → 18 665 请求每秒。它是个旋钮，不是白捡的
+        那是<strong>大约 5% 的吞吐</strong> —— 19 724 &rarr; 18 665 请求每秒。它是个旋钮，不是白捡的
         便宜。Docker 镜像里已经设上了；裸机部署应该在环境文件里设。
       </p>
       <h3>为什么上面那张表只信 Linux</h3>
@@ -217,7 +223,7 @@
         在 macOS 上这个设置一点用都没有 —— 那是 Apple 的分配器，不是 glibc 的 —— 而服务器在那边
         跑得好好的，只是不需要这个帮手。这也是为什么<strong>那张表只信 Linux</strong>：macOS 上的
         峰值是内核的 <code>ru_maxrss</code>，它把共享页也算进去，同一个二进制在每秒 5 000 请求下，
-        这一轮量到 104 MB，下一轮量到 133 MB。Linux 上的重复测量误差在 ±2 MB。
+        这一轮量到 104 MB，下一轮量到 133 MB。Linux 上的重复测量误差在 &plusmn;2 MB。
       </p>
 
       <h2>跟机器有关吗：一样的内存，不同的天花板</h2>
@@ -363,20 +369,20 @@
         <code>ru_maxrss</code>、共享容器的 <code>/proc/meminfo</code> —— 都会给你一个错的答案。
       </p>
       <p>
-        完整方法、四个限制和那些表在<a href="../../memory/">内存与容量</a>那一份参考里；背后的设计
-        在仓库里的 <code>MEMORY.md</code>，报告本身公开发在
+        完整方法、四个限制和那些表在<a href="../../memory/">内存与容量</a>那一份参考里；原始报告
+        公开发在
         <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a>
-        —— 包括那些结果出乎我们意料的。
+        —— 包括那些结果出乎意料的。
       </p>
 
       <p class="post-foot">
-        这是三篇里的第三篇。第一篇是<a href="../leaving-umami/">这东西为什么存在</a>；第二篇是
-        <a href="../why-duckdb/">为什么是 DuckDB</a>。
+        相关的另一篇：<a href="../why-duckdb/">为什么该用列式引擎</a>是同一个问题的存储那一面 ——
+        多一次浏览在那里要 55.6 字节，在行式存储上要 4 750 字节。
       </p>
     </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>
