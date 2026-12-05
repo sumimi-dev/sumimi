@@ -15,7 +15,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta property="article:published_time" content="2026-12-05">
+<meta property="article:published_time" content="2026-12-04">
 <meta property="article:author" content="Sumimi 数咪咪">
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="What a sort key is worth — DuckDB against ClickHouse, on the same rows">
 <meta name="twitter:description" content="We lost to ClickHouse on disk, and the cause was not the engine: it was the order the rows were written in. Reordering the key won us 8.5% — and the same key is worth only 1.6% in DuckDB's own storage.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "What a sort key is worth — DuckDB against ClickHouse, on the same rows", "description": "We lost to ClickHouse on disk, and the cause was not the engine: it was the order the rows were written in. Reordering the key won us 8.5% — and the same key is worth only 1.6% in DuckDB's own storage.", "url": "https://sumimi.dev/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-sort-key/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "What a sort key is worth — DuckDB against ClickHouse, on the same rows", "description": "We lost to ClickHouse on disk, and the cause was not the engine: it was the order the rows were written in. Reordering the key won us 8.5% — and the same key is worth only 1.6% in DuckDB's own storage.", "url": "https://sumimi.dev/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "What a sort key is worth — DuckDB against ClickHouse, on the same rows", "item": "https://sumimi.dev/blog/the-sort-key/"}]}</script>
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -54,7 +54,7 @@
   <div class="wrap">
 
     <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>12 min read</span></p>
+      <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span></p>
       <h1 class="page-title">What a sort key is worth — DuckDB against ClickHouse, on the same rows</h1>
       <p class="page-lede">
         The headline number is 8.5%: reordering the rows of our Parquet shards made them that much smaller, and put 99.9% of the visits in one piece. The more interesting number is <em>where it does not work</em> — the same key is worth 1.6% in DuckDB's own storage.
