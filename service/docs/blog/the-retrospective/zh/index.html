@@ -130,12 +130,12 @@
             <tr><th></th><th>那条理念</th><th>出自</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>①</strong></td><td><strong>顺序是压缩的杠杆</strong> —— 相关才有高密度 ⇒ ⇒ 键是数据库里最便宜的一样东西</td><td><a href="/blog/the-sort-key/">01</a> · D-079</td></tr>
-            <tr><td><strong>②</strong></td><td><strong>存储不迁就分析需求</strong> —— 因为<strong>分析需求是发散的</strong> ⇒ ⇒ ⇒ 用<strong>索引</strong>满足（索引加在数据旁边，不改数据本身）</td><td><a href="/blog/version-by-version/">04</a> · D-080</td></tr>
-            <tr><td><strong>③</strong></td><td><strong>形状只写一次</strong> —— 每个引擎只填自己那一行拼法 ⇒ ⇒ ⇒ 于是<strong>迁移是换个后端，不是重写</strong></td><td><a href="/blog/where-the-properties-live/">06</a> · <a href="/blog/why-four-backends/">07</a></td></tr>
-            <tr><td><strong>④</strong></td><td><strong>列式的红利来自「追加数据的不变性」</strong> ⇒ ⇒ ⇒ 而我们付的是<strong>用不上的灵活性</strong>的钱</td><td><a href="/blog/why-four-backends/">07</a></td></tr>
-            <tr><td><strong>⑤</strong></td><td><strong>存储的问题可以用 Parquet 化解决</strong> —— 热的那一份是临时的 ⇒ ⇒ ⇒ 而<strong>排序后置到冷层生成时</strong></td><td><a href="/blog/sumimi-lite/">08</a> · <a href="/blog/the-sort-key/">01</a></td></tr>
-            <tr><td><strong>⑥</strong></td><td><strong>时间列的单位是杠杆，值的精度不是</strong></td><td><a href="/blog/duckdb-compression/">02</a></td></tr>
+            <tr><td><strong>①</strong></td><td><strong><a href="https://sumimi.dev/storage/order-is-the-lever/zh/">顺序是压缩的杠杆</a></strong> —— 相关才有高密度 ⇒ ⇒ 键是数据库里最便宜的一样东西</td><td><a href="/blog/the-sort-key/">01</a> · D-079</td></tr>
+            <tr><td><strong>②</strong></td><td><strong><a href="https://sumimi.dev/storage/the-storage-does-not-bend/zh/">存储不迁就分析需求</a></strong> —— 因为<strong>分析需求是发散的</strong> ⇒ ⇒ ⇒ 用<strong>索引</strong>满足（索引加在数据旁边，不改数据本身）</td><td><a href="/blog/version-by-version/">04</a> · D-080</td></tr>
+            <tr><td><strong>③</strong></td><td><strong><a href="https://sumimi.dev/storage/the-shape-is-written-once/zh/">形状只写一次</a></strong> —— 每个引擎只填自己那一行拼法 ⇒ ⇒ ⇒ 于是<strong>迁移是换个后端，不是重写</strong></td><td><a href="/blog/where-the-properties-live/">06</a> · <a href="/blog/why-four-backends/">07</a></td></tr>
+            <tr><td><strong>④</strong></td><td><strong><a href="https://sumimi.dev/storage/append-only-is-the-dividend/zh/">列式的红利来自「追加数据的不变性」</a></strong> ⇒ ⇒ ⇒ 而我们付的是<strong>用不上的灵活性</strong>的钱</td><td><a href="/blog/why-four-backends/">07</a></td></tr>
+            <tr><td><strong>⑤</strong></td><td><strong><a href="https://sumimi.dev/storage/parquet-ifies-the-storage/zh/">存储的问题可以用 Parquet 化解决</a></strong> —— 热的那一份是临时的 ⇒ ⇒ ⇒ 而<strong>排序后置到冷层生成时</strong></td><td><a href="/blog/sumimi-lite/">08</a> · <a href="/blog/the-sort-key/">01</a></td></tr>
+            <tr><td><strong>⑥</strong></td><td><strong><a href="https://sumimi.dev/storage/the-unit-is-the-lever/zh/">时间列的单位是杠杆，值的精度不是</a></strong></td><td><a href="/blog/duckdb-compression/">02</a></td></tr>
           </tbody>
         </table>
       </div>
