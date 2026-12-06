@@ -70,6 +70,16 @@
         is 3 times faster in PostgreSQL. This article is about where that trade comes
         from, so you can predict it for your own traffic before you pick a store.
       </p>
+      <p class="page-lede">
+        <strong>Three things to know before you read the numbers.</strong> Sumimi is a
+        self-hosted website analytics product, and the event data can live in
+        <strong>DuckDB, SQLite, PostgreSQL or ClickHouse</strong> — four backends, one
+        schema. The <strong>cold tier</strong> is the piece that moves old days out of the
+        live database and into Parquet files beside it; the 50.8 MB above is
+        <strong>DuckDB plus that Parquet cold tier</strong>. And the two ratios are against
+        <strong>our own PostgreSQL backend</strong> in the same round — 22&times; on the disk,
+        16&times; on the summary read — not against a theoretical row store.
+      </p>
       </div>
 
     <article class="post-body">
@@ -80,10 +90,12 @@
 </p>
 <p>
   This article answers it with one round of measurements on one dataset. The short version:
-  <strong>the engine is worth more than the tuning</strong> — the same rows, the same
-  schema and the same report code take 22 times the disk in a row store, and read 16 times
-  slower. Below are the numbers, the mechanism behind them, a table that turns them into
-  <em>your</em> disk usage, and the two numbers that will decide your case.
+  <strong>look at the shape first, then at the engine.</strong> The shape of your event table
+  is worth more than the choice of engine, and the choice of engine is worth more than any
+  tuning — the same rows, the same schema and the same report code take 22 times the disk
+  in a row store, and read 16 times slower. Below are the numbers, the mechanism behind them,
+  a table that turns them into <em>your</em> disk usage, and the two numbers that will decide
+  your case.
 </p>
 <h2>The measurement: one dataset, seven stores, one round</h2>
 <p>
@@ -204,6 +216,15 @@
   not the reports. It is what each engine does with a row.
 </p>
 <p>
+  <strong>Two numbers, because the 22× is two things.</strong> Against DuckDB's own file
+  (121.4 MB, hot tier only) PostgreSQL is <strong>9.1&times;</strong> bigger — that is the
+  engine difference alone, on the same rows and the same schema. The <strong>22&times;</strong>
+  in the headline also includes <strong>moving the history into Parquet</strong>, which is a
+  format decision rather than an engine one: 121.4 MB to 50.8 MB is the cold tier doing its
+  work. <strong>So 9.1&times; is the engine, and the other factor of about 2.4 is the
+  format.</strong>
+</p>
+<p>
   PostgreSQL is a <strong>row store</strong>: it stores rows the way rows are stored, one
   page of rows at a time. Three consequences follow, and all three are visible in the
   numbers above.
@@ -248,6 +269,14 @@
   <strong>about twenty times the bytes</strong> for the same information.
 </p>
 <p>
+  <strong>Which column, and where 0.83 comes from.</strong> It is the <code>visit_id</code>
+  column. The 0.83 B/row is the <strong>measured size of that one column</strong> in the
+  DuckDB store, divided by the row count — the column's own compressed bytes, not the file's
+  and not the row's. It is below one byte because the column is bit-packed: the counter in
+  the low bits is narrow, so a whole value costs a fraction of the 16 bytes it takes as a
+  raw UUID.
+</p>
+<p>
   That is the whole mechanism in one sentence: <strong>a row store repeats the cost of a
   value once per row, while a column store can compress a value once per column
   segment.</strong> When your data is 2,767,665 rows of mostly-repeating strings and
@@ -280,7 +309,11 @@
 <p>
   <strong>And it reads 16× slower.</strong> The summary takes 1,860 ms against 114 ms,
   because a summary over a row store has to touch every row, while a column store reads
-  one column at a time and skips the rest.
+  <strong>one column's values as a continuous run</strong> — the values of one column sit
+  next to each other in the file, so the engine reads them in one sweep, and each run can
+  be compressed as a unit. <strong>A summary query reads several columns, and it reads all
+  of them; what it does not do is walk the rows one at a time, pulling a value out of each
+  row and carrying a row header along with it.</strong>
 </p>
 <p>
   <strong>So the trade is one line long: a row store writes your rows and reads them one
@@ -312,6 +345,15 @@
   saving is larger than any difference between engines.
 </p>
 <p>
+  <strong>How much of the 3× is that?</strong> <strong>The properties are the whole of it.</strong>
+  The two PostgreSQL stores differ by 3× on the disk (1,110.6 MB against 3,406.0 MB), and
+  the property table is where that difference sits: the separate properties table is the
+  large one, and moving the properties inline is what took it down. The session table is
+  the second difference, and it is much smaller. <strong>So: same engine, same rows, and
+  the properties alone account for the gap</strong> — the engine was never the variable
+  between these two.
+</p>
+<p>
   The practical reading for a reader of this article: <strong>before you blame the engine,
   check what your events look like.</strong> A separate properties table is the single
   biggest size mistake available to an analytics schema, and it is invisible until you
@@ -320,13 +362,14 @@
 </p>
 <h2>What to take away</h2>
 <ol>
-  <li><strong>The engine is worth more than the tuning.</strong> The same rows, the same
-  schema, the same reports: 22× on the disk between a row store and a column store.</li>
-  <li><strong>A row store used as a column store pays for it twice</strong> — once in the
-  per-row overhead, once in the scans.</li>
   <li><strong>The shape of the data matters more than the shape of the engine.</strong> Two
   PostgreSQL installations differ by 3× on the same rows, and the reason is the properties
   table, not the version.</li>
+  <li><strong>The engine is worth more than the tuning.</strong> The same rows, the same
+  schema, the same reports: 9.1× on the disk between a row store and a column store on
+  its own, and 22× once the Parquet cold tier is in the picture too.</li>
+  <li><strong>A row store used as a column store pays for it twice</strong> — once in the
+  per-row overhead, once in the scans.</li>
   <li><strong>PostgreSQL's write advantage is real</strong> (11.0 s against 35.1 s)
   <strong>and it is the wrong advantage for a dashboard</strong>: 16× slower reads is what
   a panel actually feels.</li>
@@ -397,9 +440,23 @@
   multi-line dump, so the retention window, the backend and
   <code>cold_interval_secs</code> are all in there.
 </p>
+<h3>4 · Where the write-path batch size is set</h3>
+<p>
+  <strong>The check:</strong> the collector's batch size is a setting in the resolved
+  configuration, and <code>sumimi config</code> prints it in the same dump as everything
+  else. It is <code>max_batch</code> — <code>SUMIMI_MAX_BATCH</code> in the environment
+  file — and it is the maximum number of events the write path carries in one batch.
+  <strong>That is the "100 small batches" column in the table above</strong>, and it is the
+  one number that describes what a live site feels like.
+</p>
 <h3>What you should decide</h3>
 <ul>
-  <li><strong>If your disk is fine and your reads are fine</strong> — do nothing. The
+  <li><strong>Set a retention window first.</strong> It is the one lever that caps the disk
+  regardless of which engine you run, and it costs you nothing to set. It is
+  <code>SUMIMI_RETENTION_DAYS</code> in the environment file — <code>.env</code> next to the
+  Sumimi service on a default install — and it is enforced by <code>sumimi prune</code>.
+  <a href="../../self-host/">The self-hosting guide</a> has the deployment.</li>
+  <li><strong>If your disk is fine and your reads are fine</strong> — do nothing else. The
   difference in this article only matters once you are near the limit.</li>
   <li><strong>If the disk is the constraint</strong> — the two things to check are the
   shape of your event table and the shape of your id column, in that order. They are worth
@@ -407,11 +464,6 @@
   <li><strong>If the reads are the constraint</strong> — a panel that takes seconds to
   open is a row store reading itself one row at a time. That is the 16× in the table, and
   no amount of index tuning on a row store closes it.</li>
-  <li><strong>Either way, set a retention window.</strong> It is the one lever that caps
-  the disk regardless of which engine you run — <code>SUMIMI_RETENTION_DAYS</code> in the
-  environment file, enforced by <code>sumimi prune</code>.
-  <a href="../../self-host/">The self-hosting guide</a> has the deployment.
-  </li>
 </ul>
     </article>
 

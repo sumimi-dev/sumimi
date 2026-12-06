@@ -62,9 +62,12 @@
       <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 13 分钟</span></p>
       <h1 class="page-title">事件属性放哪 —— 三种存法与各自的代价</h1>
       <p class="page-lede">
-        属性放在哪儿，一次定三件事：<strong>盘上小 97%、写快 33%，以及读的时候要不要
-        join。</strong>值得比较的有三种形状 —— <strong>EAV 表</strong>、<strong>map
-        列</strong>、<strong>平行数组</strong> —— 下面是各自的代价，都是量出来的。
+        属性放在哪儿，一次定三件事：<strong>属性那部分在盘上占多少、写花多少时间，以及读的时候
+        要不要 join。</strong>盘上，属性内联而不是单独一张表，<strong>属性那部分小 97%</strong>。
+        写上，<strong>空 map 比 NULL 慢 33%</strong> —— 而 NULL <strong>还是比 EAV 表写得快</strong>，
+        所以 map 这个形状在写时间上赢的是另一个 map 形状，不是 EAV。值得比较的有三种形状 ——
+        <strong>EAV 表</strong>（一行一个属性，键与值各占列）、<strong>map 列</strong>、
+        <strong>平行数组</strong> —— 下面是各自的代价，都是量出来的。
       </p>
       </div>
 
@@ -96,21 +99,34 @@
   三个可能值的标志列取值范围就小；能取任意字符串的就不是。）</li>
 </ol>
 <p>
-  <strong>读不参与这个决定</strong> —— 而下面那张读数表与这句话并不矛盾。它不是矛盾：把那张表
-  读成<em>我们知道什么</em>，而不是<em>什么定了这个决定</em>。
+  <strong>读不参与这个决定</strong> —— 即使 EAV 表赢下我们量过的每一个读。这里把实话写全：
+  <strong>EAV 在读上完胜</strong>，而且那个差距很大 —— 七个问题里有些快一个数量级。
+  <strong>而它还是输掉了这个决定</strong>，因为读不是你要为之付费的东西，也不是会把你弄爆的东西。
+  盘是你要付的，而 join 的内存是会把你的查询弄爆的；两样都不是读。所以选 EAV 而不是内联那两种
+  形状的判据<strong>不是「它读得更快」</strong> —— 它这一项赢，赢完还是输。判据是
+  <strong>你付不付得起那份盘与那个 join</strong>：盘紧了，或者 join 才是撑爆你查询内存的那件事，
+  那么内联那两种形状赢，哪怕每一次读都变慢。
 </p>
 <p>
   这里把推理写开。<strong>没有人能列出一个产品会被问到的所有报表。</strong> 用户会点哪些
   过滤、会要哪些分组、会想按哪些属性切片 —— 那个清单没法预先知道；而为一个特定的报表去设计
   存储形状，等于把那个报表冻进数据里，下一个报表依然无处可去。所以我们没有为任何一个读来
   设计形状，而是<strong>把存储固定下来</strong> —— 一张宽表，属性内联在里面 —— 把读放到
-  <strong>第二层</strong>：上面挂派生视图，以后要加就加，不必改数据是怎么存的。
+  <strong>第二层</strong> —— 在事实表之上再挂一层派生出来的视图与聚合，以后要加就加，不必改数据是怎么存的。
 </p>
 <p>
   <strong>所以你要问的不是「哪种形状读得最快」，而是「你实际会问哪五个问题」。</strong>
   把它写下来：面板跑得最多的五个报表、你真正用的五个过滤、你真正会切的五个属性。那个清单
   是有限的，而且是你自己的 —— 那就是你的第二层要伺候的那些读。下面那张表告诉你基座形状对
   每一类读要付多少，所以你看得出这个差距在你的量级上重不重要。
+</p>
+<p>
+  <strong>那个清单在实践中长什么样。</strong>一个小店，那五个页面可能是 <code>/</code>、
+  <code>/pricing</code>、<code>/cart</code>、<code>/checkout</code> 与
+  <code>/thank-you</code>；那五个过滤可能是 <code>country</code>、<code>device</code>、
+  <code>referrer</code>、<code>plan</code> 与一段日期范围；那五个属性可能是
+  <code>price</code>、<code>plan</code>、<code>variant</code>、<code>coupon</code> 与
+  <code>order_id</code>。写下你自己的那五个 —— 重点不在上面这几个，而在于这个清单短到写得出来。
 </p>
 <p>
   下面每一条都是照 1、2、3 量的。
@@ -179,6 +195,12 @@
 </div>
 <p>
   这三行是各候选的属性那部分。数组与 map 在盘上一样，而两者都比 EAV 表<strong>小 97%</strong>。
+</p>
+<p>
+  <strong>那个 97% 是不含偏移的口径。</strong>它是拿 map 自己的值那 375,063 B 去比，而不是拿
+  表里括号里写的 375,063 B 加 146,852 B 的偏移与有效性去比。那些偏移是每个列表的账 —— 每个列表
+  从哪儿开始、哪些条目有效 —— 它们是文件的一部分，但不是属性值的一部分。<strong>如果把偏移也算进去，
+  map 是 375,063 + 146,852 = 521,915 B 对 13,880,845 B，那是小 96.2% 而不是 97%。</strong>
 </p>
 <p>
   <strong>「我只有一两个属性值，一个月也就几百个事件，这样值得吗？」</strong> 短答：
@@ -292,8 +314,11 @@
   拿到的是字符串。
 </p>
 <p>
-  <strong>而引擎之间对缺键并不一致。</strong> ClickHouse 返回 <strong>0</strong> 而不是 NULL，于是
-  过滤必须加 <code>mapContains</code>，否则那些没有这个 key 的行被当成 0 算进来（那个有测试守着）。
+  <strong>而引擎之间对缺键并不一致。</strong> ClickHouse 返回 <strong>0</strong> 而不是 NULL，
+  而这有一句要说准的话：<strong>缺 key 的行在数值比较下被正确排除</strong> —— 它回来是
+  <code>0</code>，而 <code>0 &gt; 100</code> 是假 —— <strong>但在 <code>= 0</code>、
+  <code>IS NULL</code> 以及任何存在性判断下会出错。</strong>所以在 ClickHouse 上过滤得先写
+  <code>mapContains(props_number, 'price')</code>（那个有测试守着，所以它不会悄悄地坏掉）。
 </p>
 <p>
   <strong>为什么只有 ClickHouse：</strong> 它的 <code>Map</code> 列每一列的值类型是定死的，而
@@ -301,11 +326,7 @@
   可返回，于是它返回那个类型的零 —— <code>0</code>，或者字符串 map 的 <code>''</code>。
   另外三个都有办法说「没有」：DuckDB 的 <code>MAP</code> 与 SQLite 的 <code>TEXT</code>
   返回 NULL，PostgreSQL 的 <code>JSONB</code> 返回 JSON 的 <code>null</code>。ClickHouse 的
-  map 取值接口没有这个选项。<strong>实际后果：</strong>在 ClickHouse 上，
-  <code>props_number['price'] &gt; 100</code> 这样一个过滤本身是不够的 —— 缺
-  <code>price</code> 这个 key 的行会回来成 <code>0</code>，被比较正确地排除掉；但因为别的原因
-  缺 key 的行就漏了，所以过滤得先写 <code>mapContains(props_number, 'price')</code>。那个有
-  测试守着，所以它不会悄悄地坏掉。
+  map 取值接口没有这个选项。
 </p>
 <p>
   而 PostgreSQL 的 <code>JSONB</code> <strong>丢掉类型</strong>，GIN 索引只帮 containment，
@@ -348,6 +369,12 @@
   <strong>还有一条机制定了那个布局</strong>：<strong>被筛的那一维必须自己一列、取值范围要小</strong>。
   把它打包进别的列的位里，过滤就退化成<strong>位测试</strong>，而行组跳不掉：<code>(x &amp; 3) = 2</code>
   要 1.42 ms，<code>x = 2</code> 要 1.03 ms —— <strong>慢 38%</strong>。
+</p>
+<p>
+  <strong>两个不同的比较，不是同一个数。</strong>那个 25.5% 是<strong>一条过滤对两条过滤</strong>，
+  在同一个布局里 —— 一条能对着一个列表达出来的过滤。那个 38% 是<strong>同一个过滤的两种写法</strong>，
+  <code>x = 2</code> 对 <code>(x &amp; 3) = 2</code>，在打包那个布局里。一个说的是你问几个问题，
+  另一个说的是那一列怎么摆。
 </p>
 <p>
   <strong>而 <code>props_mask</code> 为什么现在就加（它还空着）</strong>：以后加的列在旧分片上是
@@ -431,9 +458,10 @@
 </p>
 <ul>
   <li><strong>我们那种形状</strong> —— 三个属性列是事件行上的
-  <code>props_string</code>、<code>props_number</code>、<code>props_date</code>。在报表里，
-  <code>sum(props_string)</code> 或者 <code>approx_count_distinct(props_string['plan'])</code>
-  就够看出这一列的体积。</li>
+  <code>props_string</code>、<code>props_number</code>、<code>props_date</code>。
+  <code>approx_count_distinct(props_string['plan'])</code> 告诉你一个属性取多少个不同的值，
+  <code>sum(map_keys(props_string))</code> 告诉你这一列一共装了多少条 —— 这两个数就够你把它的体积
+  估出来。</li>
   <li><strong>EAV 形状</strong> —— 属性是它们自己的一张表；行数就是你的属性条数，每一条在分开的
   列里带着一个键与一个值。</li>
 </ul>

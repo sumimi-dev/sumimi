@@ -105,6 +105,8 @@
           <tr><td>Export a report</td><td><code>sumimi export &lt;website-id&gt; pages --format csv</code></td></tr>
           <tr><td>Fill a database with demo traffic</td><td><code>sumimi seed --db ./sumimi.duckdb</code></td></tr>
           <tr><td>Enforce retention / delete a site</td><td><code>sumimi prune</code>, <code>sumimi erase</code></td></tr>
+          <tr><td>Give the dead space back</td><td><code>sumimi compact</code></td></tr>
+          <tr><td>Import Search Console rows</td><td><code>sumimi gsc import gsc.csv --website &lt;id&gt;</code>, <code>sumimi gsc list --website &lt;id&gt;</code></td></tr>
           <tr><td>Store the credentials for a server</td><td><code>sumimi login &lt;url&gt;</code></td></tr>
           <tr><td>Bring another system's data in</td><td><code>sumimi migrate umami --pg postgresql://…</code>, <code>sumimi migrate plausible --clickhouse http://…</code></td></tr>
         </tbody>
@@ -141,10 +143,11 @@
       </table>
     </div>
     <p>
-      Three subcommands are local-only, because they touch the database file itself rather
+      Four subcommands are local-only, because they touch the database file itself rather
       than the data in it: <code>seed</code> (writes demo traffic), <code>prune</code>
-      (enforces the retention window) and <code>erase</code> (deletes a website). And
-      <code>websites</code> needs a running server — ask it over HTTP.
+      (enforces the retention window), <code>erase</code> (deletes a website) and
+      <code>migrate</code> (reads another system's database and writes the rows into this
+      instance's cold tier).
     </p>
     <pre class="shell"><code><span class="cmt"># read a database file</span>
 sumimi summary --db /var/lib/sumimi/sumimi.duckdb 3f2a...
@@ -195,8 +198,9 @@ sumimi summary --url http://127.0.0.1:3999 --token eyJhbGciOi... 3f2a...</code><
     <h2>Commands</h2>
 
     <h3><code>websites</code></h3>
-    <p>List the websites known to a running server.</p>
-    <pre class="shell"><code>sumimi websites --url http://127.0.0.1:3999 --username admin --password '...'</code></pre>
+    <p>List the websites of the instance — from a database file or from a running server.</p>
+    <pre class="shell"><code>sumimi websites --db /var/lib/sumimi/sumimi.duckdb
+sumimi websites --url http://127.0.0.1:3999 --username admin --password '...'</code></pre>
     <pre class="shell"><code>ID                                    NAME          DOMAIN       CREATED
 ------------------------------------  ------------  -----------  --------------------------
 3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071  My Blog       blog.example.com  2026-01-12
@@ -418,6 +422,41 @@ sumimi prune --db /var/lib/sumimi/sumimi.duckdb 3f2a...</code></pre>
       It asks for confirmation unless <code>--yes</code> is given. Like <code>prune</code>,
       this is local-only. To erase a website while the server is running, call
       <code>DELETE /api/websites/:id</code> against the API instead.
+    </p>
+
+    <h3><code>compact</code></h3>
+    <p>
+      Give the dead space back. The files are copied and swapped in: the tables are written
+      into a new file, and the new file takes the place of the old one when the copy is done.
+      DuckDB never returns the blocks a delete or an update frees, so a file that has been
+      written and rewritten keeps them.
+    </p>
+    <pre class="shell"><code><span class="cmt"># every file of the instance</span>
+sumimi compact --db /var/lib/sumimi/sumimi.duckdb
+
+<span class="cmt"># just one website's file</span>
+sumimi compact --db /var/lib/sumimi/sumimi.duckdb 3f2a...
+
+<span class="cmt"># even when there is little to gain</span>
+sumimi compact --db /var/lib/sumimi/sumimi.duckdb --force</code></pre>
+    <p>
+      Less than a megabyte of dead space, and less than a twentieth of the file, means
+      there is nothing worth the copy — because the copy reads the whole file and writes
+      it again. <code>--force</code> does it anyway. The command prints the size before
+      and after, and how much was given back.
+    </p>
+
+    <h3><code>gsc import</code>, <code>gsc list</code></h3>
+    <p>
+      The Google Search Console import: <code>sumimi gsc import</code> reads an export from
+      the Search Console and writes its rows into a website, and <code>sumimi gsc list</code>
+      shows what was imported. The export is a CSV file, and the website is required —
+      <code>--website</code> takes the website id.
+    </p>
+    <pre class="shell"><code>sumimi gsc import gsc.csv --website 3f2a...
+sumimi gsc list --website 3f2a...</code></pre>
+    <p>
+      <code>gsc list</code> shows 20 rows by default; <code>--limit</code> changes that.
     </p>
 
     <h3><code>channels</code>, <code>subdivisions</code>, <code>cities</code>, <code>hosts</code>, <code>tags</code></h3>

@@ -61,11 +61,16 @@
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>13 min read</span></p>
       <h1 class="page-title">Where event properties live — three ways to store them, and what each one costs</h1>
       <p class="page-lede">
-        Where you put the properties decides three things at once: <strong>97% of the space
-        on the disk, 33% of the write time, and whether a read has to join.</strong> Three
-        shapes are worth knowing — <strong>an EAV table</strong>, <strong>map
-        columns</strong>, <strong>parallel arrays</strong> — and here is what each one
-        costs, measured.
+        Where you put the properties decides three things at once: <strong>the properties'
+        part of the disk, the write time, and whether a read has to join.</strong> On the
+        disk, <strong>the properties' part is 97% smaller</strong> when they are inline
+        rather than in their own table. On the write, <strong>an empty map costs 33% more
+        than a NULL</strong> — and a NULL is still <strong>faster to write than the EAV
+        table</strong>, so the map shape does not win on write time against EAV, it wins
+        against the other map shape. Three shapes are worth knowing — <strong>an EAV
+        table</strong> (one row per property, with the key and the value in columns),
+        <strong>map columns</strong>, <strong>parallel arrays</strong> — and here is what
+        each one costs, measured.
       </p>
       </div>
 
@@ -104,9 +109,16 @@
   three possible values has a small range; one that can be any string does not.)</li>
 </ol>
 <p>
-  <strong>Reading does not take part in this decision — and the table below is not a
-  contradiction of that.</strong> It is not: read the table as <em>what we know</em>, not as
-  <em>what decided it</em>.
+  <strong>Reading does not take part in this decision — even though the EAV table wins
+  every read we measured.</strong> Here is the whole truth in one paragraph. <strong>EAV wins
+  the reads outright</strong>, and the gap is large: an order of magnitude on some of the
+  seven questions. <strong>And it still loses the decision</strong>, because a read is not
+  what you are sizing for and not what you are paying for. The disk is what you pay for,
+  and the join's memory is what breaks your queries; neither is a read. So the criterion
+  for choosing EAV over the inline shapes is <strong>not "it reads faster"</strong> — it
+  wins that, and it still loses. The criterion is <strong>whether you can afford the disk
+  and the join</strong>: if the disk is tight, or if the join is what blows up your query
+  memory, the inline shapes win even though every read gets slower.
 </p>
 <p>
   Here is the reasoning, spelled out. <strong>Nobody can enumerate the reports a product
@@ -115,7 +127,8 @@
   storage shape designed for one particular report freezes that report into the data while
   the next one still has nowhere to go. So we did not design the shape for any read. What
   we did instead is keep the storage fixed — a wide table with the properties inline — and
-  put the reads in a <strong>second layer</strong>: views derived on top, which can be
+  put the reads in a <strong>second layer</strong> — a layer of views and aggregates
+  derived on top of the fact table, which can be
   added later without touching how the data is stored.
 </p>
 <p>
@@ -125,6 +138,15 @@
   That list is finite, and it is yours. Those are the reads your second layer has to
   serve. The measurement below tells you what the base shape costs for each kind of read,
   so you can see whether the gap matters at your scale.
+</p>
+<p>
+  <strong>What that list looks like in practice.</strong> For a small shop, the five pages
+  might be <code>/</code>, <code>/pricing</code>, <code>/cart</code>, <code>/checkout</code>
+  and <code>/thank-you</code>; the five filters might be <code>country</code>,
+  <code>device</code>, <code>referrer</code>, <code>plan</code> and a date range; and the
+  five properties might be <code>price</code>, <code>plan</code>, <code>variant</code>,
+  <code>coupon</code> and <code>order_id</code>. Write your own five of each — the point
+  is not the ones above, it is that the list is short enough to write down.
 </p>
 <p>
   Everything below is measured against 1, 2 and 3.
@@ -200,6 +222,15 @@
 <p>
   The three rows hold the properties' part of each candidate. The arrays and the map are
   the same on the disk, and both are <strong>97% smaller than the EAV table</strong>.
+</p>
+<p>
+  <strong>The 97% is the offsets-excluded figure.</strong> It is computed against the
+  375,063 B of the map's own values, not against the 375,063 B plus the 146,852 B of
+  offsets and validity the table lists in brackets. Those offsets are the per-list
+  bookkeeping — where each list starts and which entries are valid — and they are part of
+  the file, but they are not part of the properties' values. <strong>If you count the
+  offsets too, the map is 375,063 + 146,852 = 521,915 B against 13,880,845 B, which is
+  96.2% smaller rather than 97%.</strong>
 </p>
 <p>
   <strong>"I only have one or two property values, and a few hundred events a month — is
@@ -329,8 +360,13 @@
 </p>
 <p>
   <strong>And the engines do not agree about a missing key.</strong> ClickHouse returns
-  <strong>0</strong>, not NULL, so a filter must add <code>mapContains</code>, or the rows
-  without that key are counted as zero (there is a test for it).
+  <strong>0</strong>, not NULL, and that has one consequence to state precisely: <strong>a
+  row with a missing key is correctly excluded by a numeric comparison</strong> — it comes
+  back as <code>0</code>, and <code>0 &gt; 100</code> is false — <strong>but it goes wrong
+  under <code>= 0</code>, under <code>IS NULL</code>, and under any existence check.</strong>
+  So on ClickHouse a filter has to say
+  <code>mapContains(props_number, 'price')</code> first (there is a test that checks this,
+  so it cannot rot silently).
 </p>
 <p>
   <strong>Why only ClickHouse:</strong> its <code>Map</code> columns have a fixed value type
@@ -339,12 +375,7 @@
   <code>0</code>, or <code>''</code> for a string map. The other three have a way to say
   "absent": DuckDB's <code>MAP</code> and SQLite's <code>TEXT</code> return NULL, and
   PostgreSQL's <code>JSONB</code> returns JSON <code>null</code>. ClickHouse's map lookup
-  API does not have that option. <strong>The practical consequence:</strong> on ClickHouse
-  a filter like <code>props_number['price'] &gt; 100</code> alone is not enough — the rows
-  that have no <code>price</code> key come back as <code>0</code> and are correctly
-  excluded by the comparison, but rows whose key is missing for other reasons would not be,
-  so the filter has to say <code>mapContains(props_number, 'price')</code> first. There is a
-  test that checks this, so it cannot rot silently.
+  API does not have that option.
 </p>
 <p>
   And PostgreSQL's <code>JSONB</code> <strong>drops the type</strong> and its GIN index only
@@ -395,6 +426,13 @@
   another column's bits and the filter degrades into a <strong>bit test</strong>, which the
   row groups cannot skip: <code>(x &amp; 3) = 2</code> took 1.42 ms against
   <code>x = 2</code>'s 1.03 ms — <strong>38% slower</strong>.
+</p>
+<p>
+  <strong>Two different comparisons, and they are not the same number.</strong> The 25.5% is
+  <strong>one filter against two filters</strong>, in the same layout — a filter you can
+  express against one column. The 38% is <strong>the same filter written two ways</strong>,
+  <code>x = 2</code> against <code>(x &amp; 3) = 2</code>, in the packed layout. One is about
+  how many questions you ask; the other is about how the column is laid out.
 </p>
 <p>
   <strong>And why <code>props_mask</code> is added now, while it is still empty</strong>: a
@@ -475,7 +513,7 @@
   then <code>&gt; 20</code> is a comparison of numbers.</li>
   <li><strong>a date</strong> (<code>2026-11-26</code>) — a date column, so a range filter
   compares dates.</li>
-  <li><strong>anything else</strong> (<code>pro</code>, <code>/pricing</code>) — a string
+  <li><strong>Everything else</strong> (<code>pro</code>, <code>/pricing</code>) — a string
   column.</li>
 </ul>
 <p>
@@ -495,9 +533,9 @@
 <ul>
   <li><strong>our shape</strong> — the three property columns are
   <code>props_string</code>, <code>props_number</code> and <code>props_date</code> on the
-  event row. In a report, <code>sum(props_string)</code> or
-  <code>approx_count_distinct(props_string['plan'])</code> is enough to see the size of the
-  column.</li>
+  event row. <code>approx_count_distinct(props_string['plan'])</code> tells you how many
+  distinct values a property takes, and <code>sum(map_keys(props_string))</code> tells you
+  how many entries the column holds in total — the two numbers you need to size it.</li>
   <li><strong>the EAV shape</strong> — the properties are their own table; the row count is
   the number of properties you have, and each one carries a key and a value in separate
   columns.</li>

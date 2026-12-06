@@ -72,11 +72,12 @@
 
     <article class="post-body">
       <p>
-        <strong>如果你跑的是一个产品而不是在写引擎，这一篇里只有两件事是你的，其余都不是。</strong>那两件是：
-        <strong>别花时间去调压缩参数，也别为了省空间去截短时间戳</strong> —— 截短值一点都省不下来。
-        真正管用的那个杠杆 —— 时间戳存毫秒而不是微秒 —— 需要一张你不拥有的表，所以
+        <strong>这一篇写给两类人。</strong>如果你是<strong>跑产品的人</strong>，这一篇里只有两件事是你的，
+        其余都不是：<strong>别花时间去调压缩参数，也别为了省空间去截短时间戳</strong> —— 截短值一点都
+        省不下来。真正管用的那个杠杆 —— 时间戳存毫秒而不是微秒 —— 需要一张你不拥有的表，所以
         <a href="#what-you-can-check-yourself">最后一节</a>说的是：怎么查出你现在是哪个单位，
-        以及改不了的时候该怎么办。
+        以及改不了的时候该怎么办。如果你是<strong>写引擎的人</strong>，机制与量测都在这一段之后的
+        几节里。
       </p>
 
       <h2>这个旋钮承诺什么，它能给出什么</h2>
@@ -113,7 +114,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>列</th><th>引擎自己选的（B/行）</th><th>逐列旋钮能给的最好（B/行）</th><th>差多少</th></tr>
+            <tr><th>列</th><th>引擎自己选的（B/行）</th><th>你能点名的最好方法（B/行）</th><th>差多少</th></tr>
           </thead>
           <tbody>
             <tr><td><code>browser</code>（VARCHAR）</td><td><strong>0.85</strong></td><td>zstd 6.82</td><td>8.0 倍</td></tr>
@@ -131,6 +132,12 @@
         中间那两列是一个比较：左边是白拿的，右边是你能点名的任何方法里最好的一个，两边都是每行多少字节。
         在字符串那几列上，引擎的自动选择比<strong>你唯一能写的那个替代方案</strong>小 <strong>8 倍</strong>；
         在时间戳与 UUID 那几列上，最好的方法只能追平它。
+      </p>
+      <p>
+        <strong>那四行上，点名最好的方法只能追平引擎 —— 因为引擎用的就是它。</strong>时间戳与 UUID
+        那一列「你能点名的最好方法」是 <code>bitpacking</code>，而引擎自己在那些列上选的就是位打包。
+        所以那里没有差距可追：点它买到的正是你本来就有的东西。而在字符串那几列上，你能点名的最好是
+        <code>zstd</code>，引擎自己的选择是 <code>DICT_FSST</code> —— 一个你根本没法手写的压法。
       </p>
       <p>
         <strong>显式指定的压法一次都没赢</strong> —— 51 列里一次都没有。而
@@ -181,6 +188,13 @@
       <p>
         DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>那一段里值的区间跨度</strong>。
         机制就这一句，而它带来两个你能动手的后果。
+      </p>
+      <p>
+        <strong>有一处细节要说准：位宽是逐段算的，不是整列算一次。</strong>段是行组里的一段值，
+        <strong>每一段按它自己那一段里的值域定自己的位宽</strong>。段很小：一个行组大约是 122,000 行，
+        在这份流量上一段覆盖的是几分钟的墙上时间。几分钟的微秒大约是 10<sup>8</sup> 微秒 ——
+        差不多 27 位；几分钟的毫秒大约是 10<sup>5</sup> 毫秒 —— 差不多 17 位。下面那张表里的
+        31.8 位与 21.2 位就是这么来的，而这就是为什么位宽不是列的性质，而是每一段里数据的性质。
       </p>
       <p>
         <strong>单位是杠杆。</strong> 一毫秒跨的区间比一微秒小一千倍，所以用毫秒存的一列，每个值少要
@@ -236,9 +250,11 @@
       </div>
       <p>
         <strong>盘上</strong>是文件的大小。<strong>真的用了</strong>是扣掉死块之后的那个数 —— 死块是文件里
-        写过、现在没有被数据占用的空间。按这个读法，<strong>盘上少 11.0 MB（−9.2%）</strong>，而查询没有
-        变慢 —— summary 67/70 ms 对 66/62 ms，pages 7/7 对 7/6，sessions 25/24 对 24/22，
-        都在这台机器的噪声之内。
+        写过、现在没有被数据占用的空间。<strong>两个百分数，两个分母：</strong>按文件大小，
+        119.8 MB 到 108.8 MB 是<strong>少 11.0 MB，−9.2%</strong>；按数据本身，
+        93.6 MB 到 84.9 MB 是<strong>少 8.7 MB，−9.3%</strong>。那个 9.2% 是<strong>含死块</strong>的
+        口径，也是你要买盘时该看的那个。而查询没有变慢 —— summary 67/70 ms 对 66/62 ms，
+        pages 7/7 对 7/6，sessions 25/24 对 24/22，都在这台机器的噪声之内。
       </p>
       <p>
         那张表里的死块长在<strong>每个站自己的文件</strong>上 —— 就是写路径一直追加的那几份。主文件只有
@@ -279,6 +295,10 @@
         主文件（<code>sumimi/data.duckdb</code>）只有站清单与账本；事件行住在
         <code>sumimi/data.duckdb.sites/</code> 里每个站一份的文件中。挑一个，对着它跑：
       </p>
+      <p>
+        <strong>把表名换成你自己的事件表名。</strong>下面那条查询问的是 <code>website_event</code>；
+        如果你的事件表叫别的名字，就把 <code>table_name</code> 那个条件换成它。
+      </p>
       <pre><code>ls /var/lib/sumimi/sumimi/data.duckdb.sites/
 # s_&lt;站&gt;_&lt;哈希&gt;.duckdb
 
@@ -293,7 +313,9 @@ duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duc
       </p>
       <p>
         <strong>如果你跑的是一个产品、改不了 schema 呢？</strong>那诚实的回答是：这个杠杆不属于你。但
-        <em>属于</em>你的那两件事照样成立：
+        <em>属于</em>你的那两件事照样成立。特别是：<strong>如果你跑的是 Sumimi，那个时间列已经是最差的
+        那一档</strong> —— 它是 <code>TIMESTAMP</code>，微秒 —— <strong>而 Sumimi 里没有任何设置能改它。</strong>
+        这一篇对你有用的是下面那两条禁止项，不是换单位这件事。
       </p>
       <ul>
         <li><strong>别在压缩参数上花时间。</strong>量测没有含糊：每一个能选的列上，引擎自己的选择都是最好的。没有哪个设置等着你去找到。</li>
@@ -322,6 +344,11 @@ duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duc
       <p>
         这也是时间列单位那件事换个说法：<strong>9.2%</strong>，就整个实例而言。而每次页面浏览 21 字节与
         50 字节之间的差距，是一个比压法更大的杠杆 —— 并且它不需要你改一张表。
+      </p>
+      <p>
+        <strong>另外两个杠杆在另外两篇里。</strong>行的顺序能省多少盘，在<a
+        href="../the-sort-key/">排序键那篇</a>；事件属性放哪儿 —— 那通常是一个事件表里更大的那一块 ——
+        在<a href="../where-the-properties-live/">属性放哪那篇</a>。
       </p>
 
       <h2>这些数的边界</h2>

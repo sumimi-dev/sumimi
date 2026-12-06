@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>四个存储后端 —— 什么时候用哪个，以及它们各自的价钱</title>
+<title>Sumimi 可以用四种方式存你的分析数据 —— DuckDB、ClickHouse、PostgreSQL、SQLite：怎么选</title>
 <meta name="description" content="同一批行装进 DuckDB、ClickHouse、PostgreSQL、SQLite：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端的场景、代价与换的时机。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/why-four-backends/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="四个存储后端 —— 什么时候用哪个，以及它们各自的价钱">
+<meta property="og:title" content="Sumimi 可以用四种方式存你的分析数据 —— DuckDB、ClickHouse、PostgreSQL、SQLite：怎么选">
 <meta property="og:description" content="同一批行装进 DuckDB、ClickHouse、PostgreSQL、SQLite：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端的场景、代价与换的时机。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/why-four-backends/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="四个存储后端 —— 什么时候用哪个，以及它们各自的价钱">
+<meta name="twitter:title" content="Sumimi 可以用四种方式存你的分析数据 —— DuckDB、ClickHouse、PostgreSQL、SQLite：怎么选">
 <meta name="twitter:description" content="同一批行装进 DuckDB、ClickHouse、PostgreSQL、SQLite：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端的场景、代价与换的时机。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "四个存储后端 —— 什么时候用哪个，以及它们各自的价钱", "description": "同一批行装进 DuckDB、ClickHouse、PostgreSQL、SQLite：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端的场景、代价与换的时机。", "url": "https://sumimi.dev/zh/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "四个存储后端 —— 什么时候用哪个，以及它们各自的价钱", "item": "https://sumimi.dev/zh/blog/why-four-backends/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Sumimi 可以用四种方式存你的分析数据 —— DuckDB、ClickHouse、PostgreSQL、SQLite：怎么选", "description": "同一批行装进 DuckDB、ClickHouse、PostgreSQL、SQLite：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端的场景、代价与换的时机。", "url": "https://sumimi.dev/zh/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Sumimi 可以用四种方式存你的分析数据 —— DuckDB、ClickHouse、PostgreSQL、SQLite：怎么选", "item": "https://sumimi.dev/zh/blog/why-four-backends/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-four-backends/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-four-backends/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-four-backends/">
 <meta name="color-scheme" content="light dark">
@@ -60,7 +60,7 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
-      <h1 class="page-title">四个存储后端 —— 什么时候用哪个，以及它们各自的价钱</h1>
+      <h1 class="page-title">Sumimi 可以用四种方式存你的分析数据 —— DuckDB、ClickHouse、PostgreSQL、SQLite：怎么选</h1>
       <p class="page-lede">
         默认是 DuckDB，另外三个各有各的用处。这一篇给每个后端标出它的场景、它的代价，以及<strong>什么时候该换</strong> —— 每个数都是实测的。
       </p>
@@ -209,16 +209,16 @@
       <tr><th>你一天的浏览</th><th>一年大概占盘（冷层关着）</th><th>一年大概占盘（冷层开着）</th></tr>
     </thead>
     <tbody>
-      <tr><td><strong>100 次</strong></td><td><strong>约 1.8 MB</strong></td><td><strong>约 0.77 MB</strong></td></tr>
-      <tr><td><strong>10 000 次</strong></td><td><strong>约 183 MB</strong></td><td><strong>约 77 MB</strong></td></tr>
+      <tr><td><strong>100 次</strong></td><td><strong>约 1.7 MB</strong></td><td><strong>约 0.73 MB</strong></td></tr>
+      <tr><td><strong>10 000 次</strong></td><td><strong>约 174 MB</strong></td><td><strong>约 73 MB</strong></td></tr>
     </tbody>
   </table>
 </div>
 <p>
   算的是<strong>行本身占的盘</strong>，不含索引、不含 SQLite 的管理元数据、不含日志，也<strong>不含你自己写的那些
   不算浏览的浏览量</strong>。你现在有多少页面浏览，面板上就有那个数；乘上去就是一年。
-  <strong>40 GB 的盘、按每浏览 50 字节算，大约是 220 万次页面浏览能放一年</strong>（不开冷层），
-  开冷层则是约 520 万次。
+  <strong>40 GB 的盘、按每浏览 50 字节算，撑得住一年 220 万次页面浏览的流量</strong>（每天约 6 000 次）
+  <strong>（不开冷层）</strong>，开冷层则是约 520 万次。
 </p>
 
 <h2>ClickHouse：读最贵也最快的那一头</h2>
@@ -253,7 +253,7 @@
 </p>
 <p>
   <strong>什么时候该用它：</strong> 你已经有一个 PostgreSQL 在跑，且你更在意「少一个组件」而不是「少 21.9 倍的盘」。
-  如果你的盘是紧的，<strong>那 21.9 倍就是这笔交易的全貌</strong> —— 同样那 244 万次页面浏览，一百多万字节换成五万字节。
+  如果你的盘是紧的，<strong>那 21.9 倍就是这笔交易的全貌</strong> —— 同样那 244 万次页面浏览，<strong>1.1 GB 换成 50.8 MB</strong>。
 </p>
 
 <h2>SQLite：一个普通文件，代价在读上</h2>
@@ -318,10 +318,10 @@
       <tr><th>后端</th><th>什么时候用它</th><th>它要你付的</th></tr>
     </thead>
     <tbody>
-      <tr><td><strong>DuckDB</strong></td><td><strong>默认。盘紧、要小批写快、不想多跑一个数据库</strong></td><td>summary 比 ClickHouse 慢 4.3 倍；聚合时内存随时间范围长大，要压上限</td></tr>
+      <tr><td><strong>DuckDB</strong></td><td><strong>默认。盘紧、要小批写快、不想多跑一个数据库</strong></td><td>summary 比 ClickHouse 慢 5.7 倍（开了冷层：114 ms 对 20 ms）；只用热层是慢 4.3 倍（87 ms）；聚合时内存随时间范围长大，要压上限</td></tr>
       <tr><td><strong>ClickHouse</strong></td><td>站点大到<strong>读</strong>成为痛的那一头（几千万行往上的量级）</td><td>小批写慢 12 倍（1,025 s 对 88 s）—— 拿写入换读取</td></tr>
-      <tr><td><strong>PostgreSQL</strong></td><td><strong>你已经在跑一个集群</strong>，少一个组件比少 21.9 倍的盘重要</td><td><strong>存储是 DuckDB 那一档的 21.9 倍</strong> · 读比 DuckDB 慢 16 倍</td></tr>
-      <tr><td><strong>SQLite</strong></td><td>要一个<strong>普通数据库文件</strong>；或者写很多、读很少，且能接受面板变慢</td><td>读慢 15 倍 · 索引救不了自定义查询</td></tr>
+      <tr><td><strong>PostgreSQL</strong></td><td><strong>你已经在跑一个集群</strong>，少一个组件比少 21.9 倍的盘重要</td><td><strong>存储是 DuckDB 那一档的 21.9 倍</strong>（1,110.6 MB 对 50.8 MB）· 读比 DuckDB 慢 16 倍（summary 1 860 ms 对 114 ms）</td></tr>
+      <tr><td><strong>SQLite</strong></td><td>要一个<strong>普通数据库文件</strong>；或者写很多、读很少，且能接受面板变慢</td><td>读慢 15 倍（summary 1 714 ms 对 114 ms）· 索引救不了自定义查询</td></tr>
     </tbody>
   </table>
 </div>

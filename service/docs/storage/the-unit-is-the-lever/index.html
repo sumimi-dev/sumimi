@@ -124,7 +124,9 @@
         fit together: the bits are what one packed segment costs, and the bytes are
         what that segment costs on the disk. <strong>10.6 fewer bits is about
         1.33 fewer bytes</strong>, because the packed bits are written into
-        64-bit words — 10.6 bits out of a word is roughly a third of a byte.
+        64-bit words — <strong>10.6 bits ÷ 64 bits a word ≈ 0.166 bytes</strong>;
+        the 1.33 bytes actually saved is more than that, because the packed
+        segment boundaries line up with the words.
         That is why <code>created_at</code> goes from 31.8 bits to 21.2, and
         from 3.98 bytes to 2.65.
       </p>

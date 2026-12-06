@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>一台 512 MB / 1 vCPU 的服务器能接多少流量？</title>
-<meta name="description" content="实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；走真实网络跑每秒 1.5 万。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
+<meta name="description" content="实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；单核走真实网络跑每秒 8 千。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/how-much-traffic/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="一台 512 MB / 1 vCPU 的服务器能接多少流量？">
-<meta property="og:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；走真实网络跑每秒 1.5 万。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
+<meta property="og:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；单核走真实网络跑每秒 8 千。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/how-much-traffic/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="一台 512 MB / 1 vCPU 的服务器能接多少流量？">
-<meta name="twitter:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；走真实网络跑每秒 1.5 万。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
+<meta name="twitter:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；单核走真实网络跑每秒 8 千。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一台 512 MB / 1 vCPU 的服务器能接多少流量？", "description": "实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；走真实网络跑每秒 1.5 万。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。", "url": "https://sumimi.dev/zh/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一台 512 MB / 1 vCPU 的服务器能接多少流量？", "description": "实测答案：512 MB 的机器上每秒 2 万个请求，182 MB；单核走真实网络跑每秒 8 千。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。", "url": "https://sumimi.dev/zh/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一台 512 MB / 1 vCPU 的服务器能接多少流量？", "item": "https://sumimi.dev/zh/blog/how-much-traffic/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/how-much-traffic/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/how-much-traffic/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/how-much-traffic/">
 <meta name="color-scheme" content="light dark">
@@ -61,23 +61,30 @@
       <p class="post-meta"><time datetime="2026-11-09">2026年11月9日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">一台 512 MB / 1 vCPU 的服务器能接多少流量？</h1>
       <p class="page-lede">
-        在一台 512 MB、单核的机器上，服务器在每秒 <strong>2 万个请求</strong> 时占
+        在一台 512 MB 的机器上，服务器在每秒 <strong>2 万个请求</strong> 时占
         <strong>182 MB</strong> —— 比承诺低 74 MB，而且再往上加流量它也不涨了。
-        走真实网络的话，跑<strong>每秒 1.5 万个</strong>。这一篇是这些数背后的实测：
-        怎么量的、每个数各值多少，以及第一次把数弄错的那两个坑。
+        <strong>这个数是在一台 2 vCPU 的机器上量的</strong>；单核的天花板是从它推算出来的，
+        约 <strong>10 000/s</strong>。走真实网络的话，跑<strong>每秒 8 千个</strong>。这一篇是这些数
+        背后的实测：怎么量的、每个数各值多少，以及第一次把数弄错的那两个坑。
       </p>
     </div>
 
     <article class="post-body">
+      <p>
+        <strong>一个请求就是浏览器发过来的一个统计上报</strong> —— 你的页面往统计接口发的一个
+        beacon。下面有一张表，把你的站每天多少浏览换算成每秒多少请求。
+      </p>
       <p>
         下面是这些数怎么量的、每个数各值多少，以及第一次把数弄错的那两个坑。
       </p>
       <p>
         <strong>先说两个词，下面每张表都在用它们。</strong><strong>档</strong>是服务器给自己定的内存
         预算，只有两档：<strong>最小档</strong>（1 vCPU / 512 MB 的机器，整个进程待在 256 MB 以内）和
-        <strong>推荐档</strong>（1 vCPU / 1 GB 的机器，待在 512 MB 以内）。服务器按自己看得见的内存
+        <strong>推荐档</strong>（1 vCPU / 1 GB 的机器，待在 512 MB 以内）。说白了：
+        <strong>内存 ≤ 512 MB 的机器落在最小档，≤ 1 GB 的落在推荐档</strong>。服务器按自己看得见的内存
         选档，所以<strong>如果你什么都没设，你落在的就是这台机器的内存对应的那一档</strong> ——
-        而你可以改掉它。<strong>闸门</strong>是采集口前那道速率限制：每秒放行那么多请求，其余的用一个
+        而你可以改掉它。<strong>在 512 MB 的 VPS 上你不用设什么</strong>：怎么算它都落在某一档里。
+        <strong>闸门</strong>是采集口前那道速率限制：每秒放行那么多请求，其余的用一个
         <code>503</code> 打回去。
       </p>
 
@@ -145,7 +152,9 @@
       </div>
       <p>
         说成人话：最小档承诺的那 256 MB，在这张表的每一个速率上都够；而在这一档的默认值每秒
-        20 000 请求上，还剩下 74 MB 余量。
+        20 000 请求上，还剩下 74 MB 余量。<strong>那句话里要看清机器：这些峰值来自一台 2 vCPU 的
+        机器</strong>，内存那条规则就是在它上面量的。这一篇里单核的那些数是从它推出来的，
+        不是在单核机器上量出来的。
       </p>
       <div class="callout tip">
         <p class="callout-title">
@@ -326,8 +335,10 @@
         通过公网、每秒 5 000 时，<strong>0.7% 的请求超时</strong>（75 000 个里的 529 个），走回环则是零。
       </p>
       <p>
-        这就是为什么真正该跑的数是<strong>最小档 15 000/s、推荐档 30 000/s</strong>：内存那些数是
-        走回环量的，一点余量都没有，而网络要吃掉其中大约五分之一。
+        这就是为什么真正该跑的数是<strong>单核机器 8 000/s</strong> —— 最小档与推荐档都一样，
+        因为两档都是单核机器，而限制是核：内存那些数是
+        走回环量的，一点余量都没有，而网络要吃掉其中大约五分之一。<strong>30 000/s 只在多核机器上
+        成立</strong>；一台 1 GB / 1 vCPU 的机器走真实网络，跟 512 MB 那台一样是 8 000/s。
       </p>
 
       <h2>拒绝为什么是一种功能</h2>
@@ -337,14 +348,20 @@
         速率、峰值、被拒掉的请求数、最后的队列深度。看第三列 —— 这张表要说的就是它。
       </p>
       <p>
+        <strong>这张表只量了最小档。</strong>推荐档没有对应的一行，所以你要从自己的 CPU 数去推：
+        这张表里的天花板是最小档那个默认的 20 000/s，而同一条公式（每 128 MB 的数据库预算对应
+        每秒 20 000 个请求）给推荐档的内存那一侧是 40 000/s —— 但走真实网络、单核的话，两档都落到
+        大约 8 000/s。
+      </p>
+      <p>
         <strong>设它的那份环境变量是 <code>SUMIMI_MAX_ADMIT_RPS</code></strong>，而且默认就是开的：
         服务器按自己看得见的内存算出来，<strong>每 128 MB 的数据库预算对应每秒 20 000 个请求</strong>。
         所以 512 MB 的机器什么都不用设就是 20 000/s，1 GB 的是 40 000/s。
-        <strong>512 MB 的机器，请设成 15 000</strong> —— 那是走真实网络还站得住的数，也是这一篇里
+        <strong>单核的机器，请设成 8 000</strong> —— 那是走真实网络还站得住的数，也是这一篇里
         最值得你自己动手设的一个数：
       </p>
       <pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env —— systemd 那条路</span>
-SUMIMI_MAX_ADMIT_RPS=15000
+SUMIMI_MAX_ADMIT_RPS=8000
 MALLOC_MMAP_THRESHOLD_=65536</code></pre>
       <p>
         <strong>那个文件放哪，取决于你怎么跑。</strong>systemd 底下它是那个 unit 的
@@ -472,26 +489,30 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 
       <h2>从每秒请求数，换到你自己站的流量</h2>
       <p>
-        「每秒 15 000 个请求」不是一个你能想得出来的数。这里是换算，趁你买机器之前先看一遍。
+        「每秒 8 000 个请求」不是一个你能想得出来的数。这里是换算，趁你买机器之前先看一遍。
+      </p>
+      <p>
+        <strong>表里按一次访问平均 2.44 次页面浏览算</strong> —— 那是量测数据集里的比例 ——
+        并且把一天的流量平均摊在二十四小时里。
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>你的站</th><th>换成每秒多少请求</th><th>对照 15 000/s 的天花板</th></tr>
+            <tr><th>你的站</th><th>每天多少访问</th><th>换成每秒多少请求</th><th>对照 8 000/s 的天花板</th></tr>
           </thead>
           <tbody>
-            <tr><td>每天 100 次访问</td><td>0.0012 /s</td><td>大约千万分之一</td></tr>
-            <tr><td>每天 500 次访问</td><td>0.0058 /s</td><td>大约二百五十万分之一</td></tr>
-            <tr><td>每天 5 000 次访问</td><td>0.058 /s</td><td>大约二十五万分之一</td></tr>
-            <tr><td>每天 10 万次访问</td><td>1.16 /s</td><td>大约一万三千分之一</td></tr>
-            <tr><td>忙的时候：一小时 10 000 次访问</td><td>2.8 /s</td><td>大约五千分之一</td></tr>
+            <tr><td>一个小博客</td><td>每天 100 次访问</td><td>0.0012 /s</td><td>大约六百五十万分之一</td></tr>
+            <tr><td>一个个人博客</td><td>每天 500 次访问</td><td>0.0058 /s</td><td>大约一百五十万分之一</td></tr>
+            <tr><td>一个小站</td><td>每天 5 000 次访问</td><td>0.058 /s</td><td>大约十四万分之一</td></tr>
+            <tr><td>一个热闹的站</td><td>每天 10 万次访问</td><td>1.16 /s</td><td>大约七千分之一</td></tr>
+            <tr><td>忙的时候</td><td>一小时 10 000 次访问</td><td>2.8 /s</td><td>大约三千分之一</td></tr>
           </tbody>
         </table>
       </div>
       <p>
         <strong>一个普通的小站离天花板远得很。</strong>一个每天 500 次浏览的个人博客要的是每秒
         0.006 个请求，摊在二十四小时里；就算它们全部挤在同一秒到，服务器也只用掉预算的一个
-        四舍五入误差。15 000/s 这个数不是你够不着的目标 —— 它是机器开始拒绝的那一点，而你的站和
+        四舍五入误差。8 000/s 这个数不是你够不着的目标 —— 它是机器开始拒绝的那一点，而你的站和
         那一点之间隔着四到六个数量级。
       </p>
       <p>
@@ -508,12 +529,13 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
       <ul>
         <li>
           <strong>一台 512 MB / 1 vCPU 的机器</strong>光靠内存就能扛每秒 20 000 个请求 ——
-          实测占掉 182 MB —— 承诺给它的 256 MB 里还剩 74 MB。走真实网络的话，跑
-          <strong>15 000/s</strong>。
+          实测（在一台 2 vCPU 的机器上）占掉 182 MB —— 承诺给它的 256 MB 里还剩 74 MB。
+          单核走真实网络的话，跑 <strong>8 000/s</strong>。
         </li>
         <li>
-          <strong>一台 1 GB / 1 vCPU 的机器</strong>预算翻倍，所以天花板也翻倍到 40 000/s，
-          走真实网络的安全值是 <strong>30 000/s</strong>。
+          <strong>一台 1 GB / 1 vCPU 的机器</strong>内存预算翻倍，所以内存那一侧的天花板也翻倍到
+          40 000/s —— 但它还是一个核，所以走真实网络时跟 512 MB 那台一样是 <strong>8 000/s</strong>。
+          <strong>30 000/s 只在多核机器上成立。</strong>
         </li>
         <li>
           <strong>限制是 CPU，不是内存。</strong> 一台 2 vCPU 的 EPYC 大约跑到 19 700 请求每秒
@@ -523,10 +545,12 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
         </li>
         <li>
           <strong>你自己的站离这些数远得很。</strong> 每天 500 次访问是每秒 0.006 个请求 ——
-          天花板的二百五十万分之一。一个普通站点和「机器开始拒绝」那一点之间，隔着四到六个数量级。
+          天花板的大约一百五十万分之一。一个普通站点和「机器开始拒绝」那一点之间，隔着四到六个数量级。
         </li>
         <li>
-          <strong>先满的是盘。</strong> 每秒 15 000 次浏览是一天 <strong>13 亿次</strong> —— 按 DuckDB 那一档每浏览 50 字节算（这是历史还在 DuckDB 自己文件里那一轮的数；开了冷层把历史折进 Parquet 之后，每次浏览是 23 字节，同样的流量是一天 30 GB），那是<strong>一天大约 65 GB</strong> 的行，一年 24 TB。
+          <strong>先满的是盘。</strong> 每秒 15 000 次浏览是一天 <strong>13 亿次</strong> —— 按开着冷层
+          把历史折进 Parquet 之后每浏览 21 字节算（同样的流量按 23 字节算是 30 GB），
+          那是<strong>一天大约 27 GB</strong> 的行，一年 10 TB。
           想留的历史留着，剩下的交给保留窗口和 <code>sumimi prune</code>，另外记得做备份。
         </li>
       </ul>

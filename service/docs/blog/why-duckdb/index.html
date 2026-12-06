@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Why a website analytics database should be columnar, not a general-purpose one</title>
-<meta name="description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB. Where the difference comes from, and why the fact table carries no index.">
+<title>Why a website analytics database should be columnar: 85&times; on synthetic data, 50&times; on a real site</title>
+<meta name="description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85&times; on synthetic data, about 50&times; on a real site. Where the difference comes from, and why the fact table carries no index.">
 <link rel="canonical" href="https://sumimi.dev/blog/why-duckdb/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Why a website analytics database should be columnar, not a general-purpose one">
-<meta property="og:description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB. Where the difference comes from, and why the fact table carries no index.">
+<meta property="og:title" content="Why a website analytics database should be columnar: 85&times; on synthetic data, 50&times; on a real site">
+<meta property="og:description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85&times; on synthetic data, about 50&times; on a real site. Where the difference comes from, and why the fact table carries no index.">
 <meta property="og:url" content="https://sumimi.dev/blog/why-duckdb/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Why a website analytics database should be columnar, not a general-purpose one">
-<meta name="twitter:description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB. Where the difference comes from, and why the fact table carries no index.">
+<meta name="twitter:title" content="Why a website analytics database should be columnar: 85&times; on synthetic data, 50&times; on a real site">
+<meta name="twitter:description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85&times; on synthetic data, about 50&times; on a real site. Where the difference comes from, and why the fact table carries no index.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why a website analytics database should be columnar, not a general-purpose one", "description": "The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB. Where the difference comes from, and why the fact table carries no index.", "url": "https://sumimi.dev/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Why a website analytics database should be columnar, not a general-purpose one", "item": "https://sumimi.dev/blog/why-duckdb/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why a website analytics database should be columnar: 85× on synthetic data, 50× on a real site", "description": "The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site. Where the difference comes from, and why the fact table carries no index.", "url": "https://sumimi.dev/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Why a website analytics database should be columnar: 85× on synthetic data, 50× on a real site", "item": "https://sumimi.dev/blog/why-duckdb/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,20 +59,23 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-06">6 November 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">Why a website analytics database should be columnar, not a general-purpose one</h1>
+      <h1 class="page-title">Why a website analytics database should be columnar: 85&times; on synthetic data, 50&times; on a real site</h1>
       <p class="page-lede">
-        One more page view costs <strong>4 750 bytes</strong> on a row store and
-        <strong>55.6 bytes</strong> on a columnar engine — the same rows, the same 26
-        fields, 85&times; the space. That difference is what decides whether a small disk
-        holds a year of history or a month, so it is worth knowing where it comes from:
-        it is not the compression, and not the columnar layout alone.
+        <strong>Switching to a columnar engine does not change your frontend or your tracking
+        script</strong> — we implement the Umami API, so the same snippet keeps working. What it does
+        change is the space: one more page view costs <strong>4 750 bytes</strong> on a row store and
+        <strong>55.6 bytes</strong> on a columnar engine — the same rows, the same 26 fields. That is
+        <strong>85&times; on synthetic data, and about 50&times; on a real site</strong>. The difference
+        decides whether a small disk holds a year of history or a month, so it is worth knowing where
+        it comes from: not the compression, and not the columnar layout alone.
       </p>
     </div>
 
     <article class="post-body">
       <p>
-        <strong>Which number should you take away?</strong> The <strong>85&times;</strong> — the marginal
-        cost of one more page view. The other multiples in this post (50, 23, 28, 61) are the same
+        <strong>Which number should you take away?</strong> The <strong>85&times;</strong> on synthetic
+        data and the <strong>about 50&times;</strong> on a real site — the marginal cost of one more
+        page view. The other multiples in this post (50, 23, 28, 61) are the same
         finding cut at different edges: the same traffic, the same rows, the same two stores. If you are
         sizing a disk, the slope is the number that matters, because that is what your next month of
         traffic adds. The <a href="#what-you-can-check-yourself">last section</a> turns it into your own
@@ -122,6 +125,16 @@
         Put in plain words: one more page view costs PostgreSQL 4 750 bytes and DuckDB 55.6
         bytes, so <strong>85&times;</strong>. In the raw files, the same 100 000 page views are
         453 MB on PostgreSQL and 4.8 MB on DuckDB.
+      </p>
+      <p>
+        <strong>And which one you should quote: 85&times;, or about 50&times;.</strong> The 85&times;
+        above is the <strong>marginal cost on synthetic data with identical IDs</strong>. On a
+        <strong>real site</strong> — with the 36-character UUIDs a server actually issues, and URLs
+        and titles that repeat the way yours do — the same measurement comes out at about
+        <strong>50&times;</strong>. The difference is the identifier format and how much your URLs and
+        titles repeat. <strong>So promise 50–85&times;, and say which one you mean.</strong> The
+        <a href="#what-you-can-check-yourself">last section</a> shows how to work out roughly where
+        your own site sits in that range.
       </p>
       <p>
         <strong>Keep the two calibers apart.</strong> Those two numbers are <strong>marginal
@@ -306,7 +319,8 @@
           <strong>~1 GB memory budget</strong> — at 128 MB, 256 MB and 512 MB it runs out of
           memory, and chunking does not save it: it dies at the 13-millionth row. The same rows
           into a table <em>without</em> one need <strong>128 MB</strong>, which is the budget
-          the server already uses.
+          the server already uses. <strong>That 1 GB is the peak of a bulk import, not the
+          resident size</strong> — a server taking requests one at a time does not sit at 1 GB.
         </p>
         <p>
           That is the whole argument. An index on a table that is only ever appended to buys
@@ -326,7 +340,8 @@
           <strong>A columnar engine instead of a row store.</strong> This is where the
           marginal cost drops from 4 750 B to 55.6 B per page view. It is also where most of
           the 68% of PostgreSQL's space that goes to indexes comes from, because a row store
-          needs the indexes and a column store does not.
+          needs the indexes and a column store does not. <strong>That 68% is the fixed dataset's
+          index share</strong>; the index share of the marginal-cost round was not measured on its own.
         </li>
         <li>
           <strong>No indexes on the fact table.</strong> DuckDB's zonemaps already prune the
@@ -342,8 +357,10 @@
         Together they are why <strong>a year of a million page views <em>a day</em> takes 18 GB instead of 510 GB</strong> — and why the panels answer in milliseconds instead of seconds.
       </p>
       <p>
-        One sentence to keep: <strong>the 85&times; is not the compression, and it is not the
-        columnar layout alone — it is the indexes.</strong>
+        One sentence to keep: <strong>the 85&times; is the columnar layout and the indexes together</strong>
+        — not the compression, and not the layout alone. <strong>On the fixed dataset, indexes are
+        68% of PostgreSQL's space</strong>; the index share of the marginal-cost round was not
+        measured on its own.
       </p>
       <p>
         And one thing to reproduce it: measure the marginal cost, not the file size. Take a
@@ -405,8 +422,9 @@
         On Sumimi the file is right there:
       </p>
       <pre><code>ls -la /var/lib/sumimi/sumimi/
-# data.duckdb          ← the main file: the sites and the bookkeeping
-# data.duckdb.sites/   ← one file per site: the events live here</code></pre>
+# data.duckdb          ← the file that holds the site list and the settings
+# data.duckdb.sites/   ← one file per site: the event data lives here,
+#                        and this is the one you most likely want to look at</code></pre>
       <p>
         Those are the defaults: the instance directory is <code>sumimi/</code> (<code>SUMIMI_DIR</code> or
         <code>--dir</code>) and the data file inside it is <code>data.duckdb</code>. If you named your
@@ -433,13 +451,9 @@
       </p>
 
       <p class="post-foot">
-        <strong>On the caliber of the 85&times;.</strong> There are two honest numbers here and they
-        are not the same. On synthetic data with identical IDs the marginal cost is 85&times;; on
-        <strong>real site data</strong>, with the 36-character UUIDs a server actually issues, it is
-        about <strong>50&times;</strong>. The difference is the identifier format and how much your URLs
-        and titles repeat — so promise <strong>50–85&times;</strong>, and say which one you mean. A
-        later round (2026-12-01, v0.7.0) measured the <strong>whole database</strong> rather than the
-        marginal cost, with one million visits on one machine: the same traffic took 3 406 MB on
+        <strong>A later round, in a different caliber.</strong> The numbers above are the marginal
+        cost; a later round (2026-12-01, v0.7.0) measured the <strong>whole database</strong>
+        instead, with one million visits on one machine: the same traffic took 3 406 MB on
         Umami v3 + PostgreSQL, <strong>121.9 MB on DuckDB</strong> (28&times;), and
         <strong>55.6 MB</strong> with the archive job on (61&times;). The panels followed the storage —
         a summary took 996 ms on PostgreSQL and 55 ms on DuckDB. The <a href="../../">home page</a>

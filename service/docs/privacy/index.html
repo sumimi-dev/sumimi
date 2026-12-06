@@ -89,9 +89,10 @@
         and user agent are <strong>not</strong> stored — what is kept is a one-way hash of the
         two, and that hash <em>is</em> the visitor's identifier; what else is kept are the
         readings (region, city, browser, system, device). Set <code>SUMIMI_STORE_RAW=1</code>
-        to keep the raw address and the raw user agent as well. Query strings are kept by
-        default, because the marketing parameters live in them — set
-        <code>SUMIMI_KEEP_QUERY=0</code> to drop them. Do Not Track and Global Privacy Control
+        to keep the raw address and the raw user agent as well. Query strings are
+        <strong>dropped</strong> by default — the marketing parameters are parsed out of them
+        either way — so set <code>SUMIMI_KEEP_QUERY=1</code> to keep the raw query string
+        itself. Do Not Track and Global Privacy Control
         are sent by default; put <code>data-do-not-track="true"</code> on the script to honour
         them. Geography recorded only if you configure an edge header or download a
         geolocation database. The service makes no outbound call that carries your data away —
@@ -564,7 +565,7 @@ curl -X DELETE https://analytics.example.com/api/websites/3f2a... \
           <tr><td>User agent</td><td><span class="pill no">not stored raw</span> — only its readings; <code>SUMIMI_STORE_RAW=1</code> keeps it</td></tr>
           <tr><td>Visitor identifier</td><td>a one-way hash of the address, the user agent and the site — sixteen bytes, never rotated</td></tr>
           <tr><td>Session identifier</td><td>sixteen bytes — a hash of the visitor and the second the session began</td></tr>
-          <tr><td>URL query strings</td><td>kept by default; <code>SUMIMI_KEEP_QUERY=0</code> drops them</td></tr>
+          <tr><td>URL query strings</td><td><strong>dropped</strong> by default (the marketing parameters are still parsed out of them); <code>SUMIMI_KEEP_QUERY=1</code> keeps the raw query string</td></tr>
           <tr><td>Do Not Track</td><td>sent by default; <code>data-do-not-track="true"</code> honours it</td></tr>
           <tr><td>Global Privacy Control</td><td>sent by default; <code>data-do-not-track="true"</code> honours it</td></tr>
           <tr><td>Geography</td><td>only from a configured edge header or a database you downloaded, else nothing</td></tr>

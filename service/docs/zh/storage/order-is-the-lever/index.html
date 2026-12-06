@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>顺序是压缩的杠杆</title>
-<meta name="description" content="相关的行要挨着放：列式存储的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
+<meta name="description" content="相关的行要挨着放：列式存储的字典与游程奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
 <link rel="canonical" href="https://sumimi.dev/zh/storage/order-is-the-lever/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="顺序是压缩的杠杆">
-<meta property="og:description" content="相关的行要挨着放：列式存储的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
+<meta property="og:description" content="相关的行要挨着放：列式存储的字典与游程奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
 <meta property="og:url" content="https://sumimi.dev/zh/storage/order-is-the-lever/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="顺序是压缩的杠杆">
-<meta name="twitter:description" content="相关的行要挨着放：列式存储的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
+<meta name="twitter:description" content="相关的行要挨着放：列式存储的字典与游程奖赏挨着的值，而排序键是数据库里最便宜的一样东西。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "顺序是压缩的杠杆", "description": "相关的行要挨着放：列式存储的字典与位打包奖赏挨着的值，而排序键是数据库里最便宜的一样东西。", "url": "https://sumimi.dev/zh/storage/order-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/order-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "顺序是压缩的杠杆", "description": "相关的行要挨着放：列式存储的字典与游程奖赏挨着的值，而排序键是数据库里最便宜的一样东西。", "url": "https://sumimi.dev/zh/storage/order-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/order-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "顺序是压缩的杠杆", "item": "https://sumimi.dev/zh/storage/order-is-the-lever/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/order-is-the-lever/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/order-is-the-lever/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/order-is-the-lever/">
 <meta name="color-scheme" content="light dark">
@@ -82,14 +82,14 @@
         </li>
       </ul>
       <p>
-        三种都<strong>奖赏挨在一起的相似值</strong>
+        其中两种<strong>奖赏挨在一起的相似值</strong> —— 字典与游程。<strong>位打包不奖赏</strong>：它的位宽只由<strong>这一段里的值域</strong>决定，而那是跟邻接不同的一件事（见<a href="../the-unit-is-the-lever/">时间戳的单位才是杠杆</a>）。所以同一把键在 DuckDB 上只剩游程那一份收益
       </p>
       <p>
         <strong>所以行写下去的顺序是数据形状的一部分</strong>。<strong>而键是数据库里最便宜的一样东西</strong>。别的设计都给不了这么多、这么便宜
       </p>
       <h2>那个数</h2>
       <p>
-        同样的行 · 同样的列 · 只换了键：<strong>19.1 → 17.5 B/行</strong>（−8.5%）。而<strong>访问成串 24.0% → 99.9%</strong>
+        同样的行 · 同样的列 · 只换了键：<strong>19.1 → 17.5 B/行</strong>（−8.5%）。而<strong>访问成串 24.0% → 99.9%</strong>。这是两个数，不是同一个数：<strong>17.5</strong> 是键换对之后<strong>每一行</strong>的价钱，而 <strong>8.5%</strong> 是<strong>整个分片</strong>因此小了多少
       </p>
       <p>
         <strong>访问成串</strong>是这个意思：同一次访问的那些行在文件里挨着连成一段，所以读一次访问只要读一段连续的字节。它是文件摆法的性质，不是数据的性质 —— 而动的就是这个数

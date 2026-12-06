@@ -409,8 +409,10 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
       <li><code>SUMIMI_STORE_COORDINATES</code> —— 要不要存这次访问的经纬度。
         默认<strong>关</strong>；存的是地区、一级行政区和城市，报表也是按它们分组。</li>
       <li><code>SUMIMI_STORE_WEB_VITALS</code> —— 要不要存 web vitals（LCP、INP、
-        CLS、FCP、TTFB）。默认<strong>开</strong> —— 它们是站点自己的性能；设成
-        <code>0</code> 就不存（Plausible 没这东西）。</li>
+        CLS、FCP、TTFB）。默认<strong>关</strong>。关着的时候，页面隐藏时那个浏览照样照发，
+        只是丢掉这五个 vitals 字段，那次浏览照样记下来，只是不带它们。默认关是因为 vitals
+        是站点自己的性能，不是每个安装都要留的东西；设成 <code>1</code> 就存（Plausible
+        没这东西）。</li>
       <li><code>SUMIMI_STORE_SESSION_START</code> —— 要不要在每一行上都存这次会话的
         起点。默认<strong>开</strong>：访问时长就是从这儿开始算的。</li>
       <li><code>SUMIMI_STORE_LANGUAGE</code> —— 要不要存访客的语言。默认<strong>开</strong>
@@ -530,10 +532,15 @@ curl -s -X POST http://127.0.0.1:3000/api/websites \
       提供。
     </p>
     <p>
-      你也可以直接从数据库文件里读同一批数：
+      你也可以直接从数据库文件里读同一批数。站号是服务器给你的那个完整 uuid ——
+      跑 <code>sumimi websites</code> 能列出这个实例里所有站的 id：
     </p>
-    <pre class="shell"><code>sumimi summary --db ~/sumimi/data.duckdb 3f2a...
-sumimi pages --db ~/sumimi/data.duckdb 3f2a... --limit 10</code></pre>
+    <pre class="shell"><code><span class="cmt"># 这个实例里所有站的 id</span>
+sumimi websites --db ~/sumimi/data.duckdb
+
+<span class="cmt"># 然后读数</span>
+sumimi summary --db ~/sumimi/data.duckdb 3f2a1b6c-9d4e-4a71-8f0c-2e5b7d9a1c34
+sumimi pages --db ~/sumimi/data.duckdb 3f2a1b6c-9d4e-4a71-8f0c-2e5b7d9a1c34 --limit 10</code></pre>
     <p>
       <a href="../cli/">命令行参考</a>列着每一个子命令和每一个参数。
     </p>

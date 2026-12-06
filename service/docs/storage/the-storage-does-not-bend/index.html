@@ -109,11 +109,12 @@
         </table>
       </div>
       <p>
-        The map columns are <strong>97.3% smaller</strong>, and the property
-        filter is <strong>about ten times slower</strong> — 0.6 ms against
-        6.5 ms. That is the trade in one table: the shape that fits every
-        future question is the one that pays on every query that touches one
-        property.
+        The same batch of properties: <strong>97.3% smaller on the disk</strong>,
+        and <strong>about ten times slower to query by property value</strong> —
+        0.6 ms against 6.5 ms. These two numbers point in opposite directions
+        — one of them saves space, the other one costs queries. That is the
+        trade in one table: the shape that fits every future question is the one
+        that pays on every query that touches one property.
       </p>
       <h2>How big that is, in absolute terms</h2>
       <p>
@@ -162,10 +163,21 @@
         loss is on the record</strong>.
       </p>
       <p>
-        <code>has_props</code> is a single integer column on the event row: it
-        says whether that row carries any properties at all. It lets a report
-        skip the rows that carry none, and the property reports are built on
-        it.
+        <code>has_props</code> is a single integer column on the event row — and
+        it is a <strong>level</strong>, not a flag. <strong>0</strong> means
+        the row carries no properties at all; <strong>1</strong> means the
+        properties are the event's; <strong>2</strong> means they are the
+        session's; <strong>3</strong> means they are the visit's. The name is
+        still true — a row has properties exactly when the value is not zero —
+        but the level is only known after that. It lets a report skip the rows
+        that carry none, and the property reports are built on it.
+      </p>
+      <p>
+        Beside it sits <code>props_mask</code>: <strong>the site's own
+        acceleration bits</strong>, and it is <strong>0 on every row today</strong>.
+        It is there from the start because a column added later is NULL in the
+        shards that are already written — and <code>NULL &amp; 8</code> is NULL,
+        not 0, so the bit test would drop the old rows from the answer.
       </p>
       <p>
         <strong>The second layer</strong> is what this trade is meant to be paid

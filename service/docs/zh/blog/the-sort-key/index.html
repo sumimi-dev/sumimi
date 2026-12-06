@@ -129,6 +129,14 @@
         的时候挨着。数据本身一点没变，变的只是顺序。
       </p>
       <p>
+        <strong>那两行要分开读 —— 它们来自两轮不同的量测。</strong>前两行是<strong>键实验那一轮</strong>：
+        同一个写器、同一个格式，只改行的顺序，量的是键实验那份数据。第三行（整个实例）是
+        <strong>四种放法对照那一轮</strong>：同一个实例在后面一轮用产品现在的 schema、连归档作业自己的
+        Parquet 分片一起重新量了一次。<strong>两轮共享同一份数据，但不共享 schema，所以实例那一行
+        不能拿分片那几行去减。</strong>特别是，<strong>55.7 MB 到 50.6 MB 是 −9.2%</strong>，而它
+        <em>不是</em>分片那个 8.5%：分片那个数是单看改键，而实例那个数还带着两轮之间的 schema 变化。
+      </p>
+      <p>
         值得看的是实例那一行：<strong>55.7 MB 对 50.6 MB</strong> —— 存储这件事到这儿就收口了。ClickHouse
         不在这张表里，因为它跟这张表不可比：量改键那一轮里，ClickHouse 自己的文件是
         <strong>80.0 MB</strong>，那一轮在下面有它自己的位置。
@@ -244,6 +252,11 @@
         编码存「这个值，重复这么多次」，所以同一个值挨着自己才便宜。只有第三种在乎什么是挨着的 ——
         这就是为什么排序在 DuckDB 的文件里几乎没买到什么，在 Parquet 里却买到 8.5%。
       </p>
+      <p>
+        <strong>那个解释里有一处诚实的缺口。</strong>上面这个说法是「只有游程吃邻接」—— 但我们没有量
+        过这三种编码各占多少字节，所以说不清那 8.5% 里有多少来自游程、有多少来自别的编码读列段的
+        方式不同。<strong>机制是一个解释，不是一次测量</strong>；测量是那个 8.5%。
+      </p>
 
       <h2 id="where-the-difference-sits-column-by-column">差在哪一列</h2>
       <p>
@@ -275,6 +288,12 @@
         最后一行是各列加起来：<strong>17.40 对 28.31</strong>。ClickHouse 整个文件是
         <strong>28.9 字节/行</strong> —— 两者之间的差是文件自己的开销，不是更多的数据。
       </p>
+      <p>
+        <strong>那是两种不同的口径，加不到同一个数上。</strong>28.31 B/行是<strong>各列压好之后
+        的字节加起来</strong>；28.9 B/行是<strong>整个文件</strong>，它还带着文件头、行组索引与块
+        粒度。所以 28.31 &times; 2,767,665 行大约是 78.3 MB 的列数据，而装着它的那个文件量出来是
+        <strong>80.0 MB</strong> —— 多出来的 1.7 MB 是文件自己的开销，不是更多的数据。
+      </p>
 
       <h2>让文件比它里面的行更大的另一件事</h2>
       <p>
@@ -286,8 +305,14 @@
 453           339          114          262144</code></pre>
       <p>
         <strong>total_blocks 是这个文件被分成的块数；free_blocks 是已经用不上、但还没有还给文件系统的那一部分。</strong>
-        所以<strong>四分之一的块是空的</strong>。同一批行，一次写进一个新文件只要 322 块、空的 0 个 ——
-        43.4 B/行对 30.5。
+        所以<strong>四分之一的块是空的</strong>。同一批行，一次写进一个新文件只要 322 块、空的 0 个。
+      </p>
+      <p>
+        <strong>这里有两个「省了多少」的数，而它们的单位不同。</strong><strong>453 块对 322 块</strong>
+        数的是<strong>块</strong>：新文件少用 29% 的块，因为死块没有了。<strong>43.4 对 30.5 B/行</strong>
+        数的是<strong>字节</strong>：新文件每行少 <strong>30%</strong>。两个数都不是从对方推出来的 ——
+        块是 256 KB 的单位，每行字节是数据的单位 —— 而且都不含文件自己的开销。所以读它们的时候
+        是「少 29% 的块」与「少 30% 的字节」，而不是同一个数的两种说法。
       </p>
       <p>
         <strong>量哪个文件是有讲究的。</strong>死块长在<strong>每个站自己的文件</strong>上 —— 就是写路径一直追加
@@ -295,7 +320,8 @@
         <code>sumimi/data.duckdb.sites/</code> 里的 <code>s_*.duckdb</code> 上，不是主文件。
       </p>
       <p>
-        <code>VACUUM</code> 不会让文件变小。<strong>重写会</strong>，而在这些文件上重写值 <strong>30%</strong>。
+        <code>VACUUM</code> 不会让文件变小。<strong>重写会</strong>，而在这些文件上重写值
+        <strong>26%</strong> —— 118.4 MB 变成 88.0 MB。
       </p>
       <p>
         <strong>批的大小不是那个杠杆。</strong> 同一批行，不同的批：
@@ -347,6 +373,10 @@
         50.8 MB（−58%）</strong>，而 top pages 从 10 毫秒变成 25 毫秒。
       </p>
       <p>
+        <strong>右边那一列要读成「换过去之后的样子」。</strong>每一行都是一种配置；Ducking 加
+        Parquet 冷层那一行是你把老的那几天封成 Parquet <em>之后</em>的样子，不是你一开始的样子。
+      </p>
+      <p>
         这笔账一句话就是：<strong>存储少一半多，而查询是要付代价的 —— 但不是每一条查询付同样的代价。</strong>
         summary 查询从 87 毫秒变成 114 毫秒，那是<strong>慢 1.3 倍</strong>。top pages 从 10 毫秒变成 25 毫秒，
         那是<strong>慢 2.5 倍</strong> —— 2.5 倍说的是它，而它才是面板上要紧的那一条。存储这一侧已经定了。
@@ -359,13 +389,20 @@
         <li><strong>如果是 Parquet —— 对象存储上、Iceberg 表里、或者一层冷层 —— 排序键值大约 8%。</strong>把一个实体的行放在一起，然后量一量；量一次很便宜。</li>
         <li><strong>如果是 DuckDB 自己的文件，别指望太多。</strong> 在那里重排只买到大约 1.6%。把同一份历史搬进 Parquet 买到的多得多 —— 我们的数是 30.5 对 17.5 B/行。</li>
         <li><strong>量文件，不要量行数。</strong> <code>pragma_database_size()</code> 把死块摆出来，行数不会。那个热文件比它的内容大 30%，数多少行都看不出来。要跑在站文件上 —— 死块在那里。</li>
-        <li><strong>把重写算进预算。</strong> 把 DuckDB 的文件重写成一个新文件要回了 30%。我们试过的别的都没有 —— 更大的追加批没有，<code>VACUUM</code> 也没有。</li>
+        <li><strong>把重写算进预算。</strong> 把 DuckDB 的文件重写成一个新文件要回了 26% —— 118.4 MB 变成 88.0 MB。我们试过的别的都没有 —— 更大的追加批没有，<code>VACUUM</code> 也没有。</li>
+        <li><strong>从 Umami 或 Plausible 来？</strong>键不是加在已经旧形状的行上的 —— 你得把那些行
+        按新形状搬过来。<code>sumimi migrate</code> 在你自己的实例里做这件事，不用下载；<a
+        href="../after-the-migration/">迁移之后那篇</a>讲它产出什么。</li>
       </ol>
 
       <h2 id="what-you-can-check-yourself">你可以自己查什么</h2>
       <p>
         三件事：<strong>你的历史数据放在哪种格式里</strong>、<strong>你的盘上有多少是死空间</strong>、
         以及<strong>这对你要买的盘意味着什么</strong>。
+      </p>
+      <p>
+        <strong>下面这些命令都以装好 Sumimi 为前提</strong> —— <code>sumimi --help</code> 列的是全量，
+        这一篇里的每条命令都在里面。
       </p>
 
       <h3>1 · 你的历史数据放在哪种格式里</h3>
@@ -384,7 +421,11 @@
       </p>
       <p>
         <strong>如果 <code>data.duckdb.cold/</code> 在、里面也有分片，那你的历史就在 Parquet 里</strong> ——
-        排序键在那儿值大约 8%。里面的路径比「一天一个目录」还深一层：是
+        排序键在那儿值大约 8%。<strong>如果那个目录不在或者是空的，这一节剩下的部分可以跳过</strong>：
+        没有 Parquet 可排，剩下的只有第 2 问里的死空间检查。
+      </p>
+      <p>
+        里面的路径比「一天一个目录」还深一层：是
         <strong>一站一天一个目录</strong>，上面还有一层 schema 版本：
       </p>
       <pre><code>data.duckdb.cold/v18/&lt;站&gt;/part=&lt;日期&gt;/&lt;表&gt;.sumimi.&lt;起&gt;.&lt;止&gt;.parquet</code></pre>
@@ -433,6 +474,11 @@
         每天的页面浏览次数乘上每次页面浏览的字节数，就是你要占的盘。下面这些是这一篇里量过的每次页面浏览
         成本 —— 开着冷层 21 字节，只用 DuckDB 自己的文件 50 字节，Umami + PostgreSQL 1 396 字节 ——
         那份数据集上盘上实际占的字节：
+      </p>
+      <p>
+        <strong>我自己的页面浏览数在哪儿看？</strong>面板的概览页上就有你正在看的那段时间的数；命令
+        行上 <code>sumimi summary &lt;site-id&gt; --from 365d</code> 打出的是同样那个数，只是范围是
+        最近 365 天。
       </p>
       <p>
         <strong>单位是页面浏览，不是访问。</strong>我们那份数据是 999,890 次访问与 2,439,233 次页面浏览 ——

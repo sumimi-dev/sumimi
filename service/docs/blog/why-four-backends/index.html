@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Four storage backends — when to use which, and what each one costs</title>
+<title>Sumimi can store your analytics data four ways — DuckDB, ClickHouse, PostgreSQL, SQLite: how to choose</title>
 <meta name="description" content="The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), a summary 4.3x faster against 15x slower. What each backend is for, what it costs, and when to switch.">
 <link rel="canonical" href="https://sumimi.dev/blog/why-four-backends/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Four storage backends — when to use which, and what each one costs">
+<meta property="og:title" content="Sumimi can store your analytics data four ways — DuckDB, ClickHouse, PostgreSQL, SQLite: how to choose">
 <meta property="og:description" content="The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), a summary 4.3x faster against 15x slower. What each backend is for, what it costs, and when to switch.">
 <meta property="og:url" content="https://sumimi.dev/blog/why-four-backends/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Four storage backends — when to use which, and what each one costs">
+<meta name="twitter:title" content="Sumimi can store your analytics data four ways — DuckDB, ClickHouse, PostgreSQL, SQLite: how to choose">
 <meta name="twitter:description" content="The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), a summary 4.3x faster against 15x slower. What each backend is for, what it costs, and when to switch.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Four storage backends — when to use which, and what each one costs", "description": "The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), a summary 4.3x faster against 15x slower. What each backend is for, what it costs, and when to switch.", "url": "https://sumimi.dev/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Four storage backends — when to use which, and what each one costs", "item": "https://sumimi.dev/blog/why-four-backends/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Sumimi can store your analytics data four ways — DuckDB, ClickHouse, PostgreSQL, SQLite: how to choose", "description": "The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), a summary 4.3x faster against 15x slower. What each backend is for, what it costs, and when to switch.", "url": "https://sumimi.dev/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Sumimi can store your analytics data four ways — DuckDB, ClickHouse, PostgreSQL, SQLite: how to choose", "item": "https://sumimi.dev/blog/why-four-backends/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-four-backends/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-four-backends/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-four-backends/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,7 +59,7 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
-      <h1 class="page-title">Four storage backends — when to use which, and what each one costs</h1>
+      <h1 class="page-title">Sumimi can store your analytics data four ways — DuckDB, ClickHouse, PostgreSQL, SQLite: how to choose</h1>
       <p class="page-lede">
         DuckDB is the default, and the other three are each there for a reason. This post gives every backend its scenario, its cost, and <strong>when it is worth switching</strong> — every number measured.
       </p>
@@ -244,17 +244,17 @@
       <tr><th>Your page views a day</th><th>About this much disk a year (cold tier off)</th><th>About this much disk a year (cold tier on)</th></tr>
     </thead>
     <tbody>
-      <tr><td><strong>100</strong></td><td><strong>about 1.8 MB</strong></td><td><strong>about 0.77 MB</strong></td></tr>
-      <tr><td><strong>10 000</strong></td><td><strong>about 183 MB</strong></td><td><strong>about 77 MB</strong></td></tr>
+      <tr><td><strong>100</strong></td><td><strong>about 1.7 MB</strong></td><td><strong>about 0.73 MB</strong></td></tr>
+      <tr><td><strong>10 000</strong></td><td><strong>about 174 MB</strong></td><td><strong>about 73 MB</strong></td></tr>
     </tbody>
   </table>
 </div>
 <p>
   That is <strong>the rows themselves</strong> — no indexes, no SQLite management metadata, no log,
   and none of the custom events you write yourself. Your dashboard already holds the number of
-  page views you have; multiply it and that is your year. <strong>A 40 GB disk holds about
-  2.2 million page views for a year</strong> at 50 bytes a page view with the cold tier off, or
-  about <strong>5.2 million</strong> with it on.
+  page views you have; multiply it and that is your year. <strong>A 40 GB disk, at 50 bytes a page
+  view, carries a year of 2.2 million page views</strong> (about 6 000 a day) <strong>with the cold
+  tier off</strong>, and about <strong>5.2 million</strong> with it on.
 </p>
 
 <h2>ClickHouse: the expensive end, and the fast one</h2>
@@ -300,7 +300,7 @@
 <p>
   <strong>When to use it:</strong> you already run a PostgreSQL, and "one fewer component" matters
   more to you than "21.9× less disk". If your disk is tight, <strong>that 21.9× is the whole
-  trade</strong> — the same 2.44 million page views, 1.1 MB where DuckDB needs 50 KB.
+  trade</strong> — the same 2.44 million page views, <strong>1.1 GB where DuckDB needs 50.8 MB</strong>.
 </p>
 
 <h2>SQLite: an ordinary file, and the price is on the read side</h2>
@@ -379,10 +379,10 @@
       <tr><th>backend</th><th>when to use it</th><th>what it costs you</th></tr>
     </thead>
     <tbody>
-      <tr><td><strong>DuckDB</strong></td><td><strong>The default. A tight disk, fast small batches, no extra database to run</strong></td><td>the summary is 4.3× slower than ClickHouse's; memory grows with the range of an aggregate, so the limit has to be set</td></tr>
+      <tr><td><strong>DuckDB</strong></td><td><strong>The default. A tight disk, fast small batches, no extra database to run</strong></td><td>the summary is 5.7× slower than ClickHouse's with the cold tier on (114 ms against 20 ms); with the cold tier off it is 4.3× (87 ms); memory grows with the range of an aggregate, so the limit has to be set</td></tr>
       <tr><td><strong>ClickHouse</strong></td><td>when the site has grown and <strong>reads</strong> are the pain (tens of millions of rows)</td><td>small batches 12× slower (1,025 s against 88 s) — it trades writes for reads</td></tr>
-      <tr><td><strong>PostgreSQL</strong></td><td><strong>you already run a cluster</strong>, and one fewer component beats 21.9× less disk</td><td><strong>21.9× the storage</strong> of our DuckDB tier · reads 16× slower than DuckDB's</td></tr>
-      <tr><td><strong>SQLite</strong></td><td>you want an <strong>ordinary database file</strong>; or many writes and few reads, and a slower panel is acceptable</td><td>reads 15× slower · indexes cannot save a custom query</td></tr>
+      <tr><td><strong>PostgreSQL</strong></td><td><strong>you already run a cluster</strong>, and one fewer component beats 21.9× less disk</td><td><strong>21.9× the storage</strong> of our DuckDB tier (1,110.6 MB against 50.8 MB) · reads 16× slower than DuckDB's (a summary in 1,860 ms against 114 ms)</td></tr>
+      <tr><td><strong>SQLite</strong></td><td>you want an <strong>ordinary database file</strong>; or many writes and few reads, and a slower panel is acceptable</td><td>reads 15× slower (a summary in 1,714 ms against 114 ms) · indexes cannot save a custom query</td></tr>
     </tbody>
   </table>
 </div>

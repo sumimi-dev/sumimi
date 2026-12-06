@@ -70,6 +70,11 @@
 
     <article class="post-body">
       <p>
+        <strong>Umami is an open-source website analytics tool.</strong> This post is about a
+        different open-source tool of the same kind, <strong>Sumimi</strong>, and why someone
+        would move from Umami to it.
+      </p>
+      <p>
         This post is about what to do about it, what it costs, and why the two symptoms are
         one problem rather than two.
       </p>
@@ -164,11 +169,17 @@
           What the number actually is
         </p>
         <p>
-          Fifteen months became seven years on the box this started from. The measured factor
-          is larger than that — <strong>50–85&times;</strong> less space, depending on how
-          repetitive your URLs and titles are — and the sites in question sit at the
-          conservative end of that range. The point is not the multiplier; the point is that
-          the disk stopped being the thing you think about.
+          <strong>One line: your PostgreSQL disk ÷ 50 is roughly what the same history weighs
+          after the move.</strong>
+        </p>
+        <p>
+          Fifteen months became seven years on the box this started from. <strong>That seven
+          years is a concrete result measured on that machine</strong> — it is how much time
+          the disk could hold, <strong>not a space multiple converted into time</strong>. The
+          measured factor is larger than that — <strong>50–85&times;</strong> less space,
+          depending on how repetitive your URLs and titles are — and the sites in question sit
+          at the conservative end of that range. The point is not the multiplier; the point is
+          that the disk stopped being the thing you think about.
         </p>
         <p>
           <strong>Where the range comes from:</strong> the 85&times; is the marginal cost of one
@@ -181,8 +192,8 @@
         </p>
         <p>
           <strong>These are three calibers, and none of them substitutes for another.</strong>
-          "Fifteen months became seven years" is a <strong>fixed history translated into
-          time</strong> on one disk; the 28&times; on the home page is the <strong>whole
+          "Fifteen months became seven years" is a <strong>concrete result measured on that
+          machine</strong>, on one disk; the 28&times; on the home page is the <strong>whole
           database</strong> against Umami; and the 50–85&times; here is the <strong>marginal</strong>
           cost of a row. Read each against the thing it measures.
         </p>
@@ -223,9 +234,14 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
         </li>
         <li>
           <strong>Do the arithmetic, roughly.</strong> Take the total from step one and divide
-          it by <strong>50 to 85</strong> — the measured range, with 50 for repetitive data and
-          85 for the marginal cost of one more row. That is roughly what the same history
-            would weigh here.
+          it by <strong>50</strong> — that gives a rough estimate of what the same history
+          weighs after the move. Then, if your URLs are mostly unique (step two), use
+          <strong>85</strong> instead of 50; if they repeat a lot, stay at 50.
+          <p>
+            <strong>This is a rough estimate: two different calibers are being mixed</strong> —
+            the total on your disk divided by a marginal-cost ratio — so the error can be a
+            factor of several either way.
+          </p>
           <p>
             <strong>Concretely: if your PostgreSQL is 14 GB and you have six months of history,
             the same history lands somewhere between 170 MB and 280 MB</strong> — and a 20 GB
@@ -380,9 +396,10 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
           <pre class="shell"><code>du -sh /var/lib/postgresql/
 df -h /</code></pre>
           <p>
-            That is the number you divide by 50 or 85. And if the answer is "my disk is fine,
-            actually", then the case for switching is the other symptom: the panel that stops
-            when you click it.
+            That is the number you divide by 50 (or by 85 if your URLs are mostly unique) to
+            get a rough estimate of the weight after the move. And if the answer is "my disk is
+            fine, actually", then the case for switching is the other symptom: the panel that
+            stops when you click it.
           </p>
         </li>
       </ol>

@@ -61,10 +61,14 @@
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
       <h1 class="page-title">How the storage changed version by version — what each change saved on disk, and what it cost</h1>
       <p class="page-lede">
+        <strong>This is a ledger for people who self-host: from v0.5 to v0.8, how much each release
+        took off the disk, and what it charged for that.</strong>
         <strong>Each release of ours changed one thing about the shape of the data</strong>, and each one was
         measured before it was made — including the change that made things worse. Here is the running
         total: <strong>v0.5 → v0.8</strong>, six changes, the bytes each one took off the disk, and the
-        price each one charged.
+        price each one charged. <strong>And the version you are running today you can look up yourself —
+        the rows carry it in the <code>ver</code> column (the same column this page keeps coming back
+        to).</strong>
       </p>
     </div>
 
@@ -236,15 +240,18 @@
           <tbody>
             <tr><td><strong>the Parquet shard</strong></td><td>19.1 B/row</td><td><strong>17.5 B/row (−8.5%)</strong></td></tr>
             <tr><td><strong>the visits in one piece</strong></td><td>24.0%</td><td><strong>99.9%</strong></td></tr>
-            <tr><td><strong>our DuckDB + cold tier</strong></td><td>55.7 MB</td><td><strong>50.6 MB</strong></td></tr>
+            <tr><td><strong>our DuckDB + cold tier</strong></td><td>55.7 MB</td><td><strong>50.6 MB (−9.2%)</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>The key is worth about a tenth of the shard.</strong> All three rows of that table
-        are the key-change round; the 50.8 MB of the four-way comparison is a different round and
-        is not comparable with them. The rest of that story — including
-        why the same key is worth 1.6% in DuckDB's own storage — is in
+        <strong>The key is worth about a tenth of the shard.</strong> <strong>The first row and the
+        third row are two different things</strong>: the first is the bytes of one Parquet shard,
+        the third is the whole instance with the cold tier on. All three rows are the key-change
+        round, but they are measured on different objects — so the two percentages are not the same
+        measurement and neither one is the other. The 50.8 MB of the four-way comparison is a
+        different round again and is not comparable with any of them. The rest of that story —
+        including why the same key is worth 1.6% in DuckDB's own storage — is in
         <a href="/blog/the-sort-key/">the sort key article</a>.
       </p>
 
@@ -290,7 +297,7 @@
             <tr><td><strong>v0.5.4</strong></td><td>a file per site</td><td>the breakdown query 4.8 → 0.6 ms, the cache 211 → 39 MB</td></tr>
             <tr><td><strong>v0.6</strong></td><td>the id layout</td><td>the row 44.44 → 16.26 bytes (<strong>−63%</strong>)</td></tr>
             <tr><td><strong>v0.7</strong></td><td>the properties into the row</td><td>the properties −97.3%, the write 9.43 → 8.81 s, the property filter 0.6 → 6.5 ms (<strong>the loss</strong>)</td></tr>
-            <tr><td><strong>v0.8</strong></td><td>the vocabulary, then the key</td><td>the cold tier −8.5%, the instance 55.7 → 50.6 MB</td></tr>
+            <tr><td><strong>v0.8</strong></td><td>the vocabulary, then the key</td><td>the Parquet shard −8.5%, the instance 55.7 → 50.6 MB (−9.2%)</td></tr>
             <tr><td><strong>v0.9</strong></td><td>the reads (indexes)</td><td><strong>not released yet</strong></td></tr>
           </tbody>
         </table>
@@ -335,7 +342,8 @@
           is near <strong>50 bytes</strong> — <strong>and the difference is the cold tier not being
           on</strong>.</li>
         <li><strong>Compare it with the numbers on this page</strong>: in the v0.8 shape,
-          <strong>2.44 million page views is about 50.8 MB</strong> (the last row of the table above).
+          <strong>2.44 million page views is about 50.8 MB</strong> (the DuckDB + cold tier row of the
+          four-backend comparison).
           <strong>If yours is much bigger, it is usually because the cold tier is off, or because old
           rows of an older shape are still in there.</strong></li>
       </ul>
@@ -343,7 +351,9 @@
       <ul>
         <li><strong>The event row carries a <code>ver</code> column</strong> — since v0.6 it holds the
           version string of the deployment that wrote the row. <strong>To know which shape your data grew
-          into, read that column.</strong></li>
+          into, read that column.</strong> It lives in the site's own file under
+          <code>sumimi/data.duckdb.sites/</code>, so one <code>SELECT ver, count(*) … GROUP BY ver</code>
+          over that file answers it for one site.</li>
         <li><strong>A tier is a choice you make when you measure, not a switch in the product</strong> —
           there is no "I am in the full tier" inside your instance. <strong>What you can see is
           <code>ver</code>, which is when your rows were written.</strong></li>

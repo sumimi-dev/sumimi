@@ -72,13 +72,14 @@
 
     <article class="post-body">
       <p>
-        <strong>If you run a product rather than build one, two things in this post are yours and the rest
-        is not.</strong> The two: <strong>do not spend time tuning compression parameters, and do not
-        truncate timestamps to save space</strong> — truncating the values saves exactly nothing. The
-        lever that does work — storing timestamps in milliseconds rather than microseconds — needs a
-        schema you do not own, so the
+        <strong>This article is for two kinds of reader.</strong> If you <strong>run the product</strong>,
+        two things in this post are yours and the rest is not: <strong>do not spend time tuning
+        compression parameters, and do not truncate timestamps to save space</strong> — truncating the
+        values saves exactly nothing. The lever that does work — storing timestamps in milliseconds
+        rather than microseconds — needs a schema you do not own, so the
         <a href="#what-you-can-check-yourself">last section</a> says how to find out which unit you are
-        on, and what to do about it if you cannot change it.
+        on, and what to do about it if you cannot change it. If you <strong>write the engine</strong>,
+        the mechanism and the measurements are in the sections after this one.
       </p>
 
       <h2>What the knob promises, and what it can deliver</h2>
@@ -120,7 +121,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>column</th><th>the engine's own choice (B/row)</th><th>the best a knob can give (B/row)</th><th>the gap</th></tr>
+            <tr><th>column</th><th>the engine's own choice (B/row)</th><th>the best you can name (B/row)</th><th>the gap</th></tr>
           </thead>
           <tbody>
             <tr><td><code>browser</code> (VARCHAR)</td><td><strong>0.85</strong></td><td>zstd 6.82</td><td>8.0×</td></tr>
@@ -139,6 +140,14 @@
         best any method you are allowed to name can do, and both are bytes per row. On the string columns
         the engine's automatic pick is <strong>8× smaller</strong> than the only alternative you are allowed to write;
         on the timestamps and the UUIDs the best method you can name only ties it.
+      </p>
+      <p>
+        <strong>On those four rows, naming the best method only ties the engine — because the
+        engine is already using it.</strong> The "best you can name" for a timestamp or a UUID is
+        <code>bitpacking</code>, and the engine's own choice on those columns is bit-packing too.
+        So there is no gap to close: pointing at it buys you exactly what you already have. On
+        the string columns the best you can name is <code>zstd</code>, and the engine's own
+        choice is <code>DICT_FSST</code> — a method you cannot write by hand at all.
       </p>
       <p>
         <strong>The explicit method never won once</strong> — not on any of the 51. And
@@ -195,6 +204,17 @@
         DuckDB's timestamp columns are <strong>bit-packed</strong>, and the width of a segment is
         <strong>the range of values inside it</strong>. That is the whole mechanism, and it has two
         consequences you can act on.
+      </p>
+      <p>
+        <strong>One detail worth being precise about: the width is computed segment by segment,
+        not for the whole column.</strong> A segment is a chunk of a row group's values, and
+        <strong>each segment gets its own width from the range of the values inside that
+        segment</strong>. The ranges are small: a row group holds on the order of 122,000 rows,
+        and on this traffic one segment covers a few minutes of wall-clock time. A few minutes
+        of microseconds is about 10<sup>8</sup> microseconds — roughly 27 bits — and a few
+        minutes of milliseconds is about 10<sup>5</sup> milliseconds — roughly 17 bits. That
+        is where the 31.8 bits and 21.2 bits in the table below come from, and it is why the
+        width is not a property of the column but of the data inside each segment.
       </p>
       <p>
         <strong>The unit is the lever.</strong> A millisecond spans a thousand times less range than a
@@ -256,8 +276,11 @@
       <p>
         <strong>On the disk</strong> is the size of the file. <strong>Really used</strong> is that figure
         with the dead blocks taken out — dead blocks being the space inside the file that was written once
-        and is no longer occupied by data. On that reading,
-        <strong>11.0 MB less on the disk (−9.2%)</strong>, and the queries did not get slower — summary
+        and is no longer occupied by data. <strong>Two percentages, two denominators:</strong> on the
+        file size, 119.8 MB to 108.8 MB is <strong>11.0 MB less, −9.2%</strong>; on the data only,
+        93.6 MB to 84.9 MB is <strong>8.7 MB less, −9.3%</strong>. The 9.2% is the figure that
+        includes the dead blocks, and it is the one that matters for the disk you buy. And the
+        queries did not get slower — summary
         67/70 ms against 66/62 ms, pages 7/7 against 7/6, sessions 25/24 against 24/22, all inside this
         machine's noise.
       </p>
@@ -308,6 +331,11 @@
         in one file per site, under <code>sumimi/data.duckdb.sites/</code>. Pick one and run the query
         against it:
       </p>
+      <p>
+        <strong>Replace the table name with your own event table's name.</strong> The query below
+        asks about <code>website_event</code>; if your event table is called something else, put
+        that name in the <code>table_name</code> clause instead.
+      </p>
       <pre><code>ls /var/lib/sumimi/sumimi/data.duckdb.sites/
 # s_&lt;site&gt;_&lt;hash&gt;.duckdb
 
@@ -323,7 +351,11 @@ duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duck
       </p>
       <p>
         <strong>And if you run a product you cannot change the schema?</strong> Then the honest answer is
-        that this lever is not yours, and the two things that <em>are</em> yours still hold:
+        that this lever is not yours, and the two things that <em>are</em> yours still hold. In
+        particular: <strong>if you run Sumimi, the timestamp column is already on the worst of the
+        three tiers</strong> — it is <code>TIMESTAMP</code>, microseconds — <strong>and there is no
+        setting in Sumimi that changes it.</strong> What is useful to you in this article is the two
+        prohibitions below, not the unit change.
       </p>
       <ul>
         <li><strong>Do not spend time on compression parameters.</strong> The measurement is unambiguous: the engine's own choice was the best on every column where a choice was possible. There is no setting to find.</li>
@@ -356,6 +388,12 @@ duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duck
         Which is another way of saying what the timestamp unit is worth: <strong>9.2%</strong> of the
         instance. The difference between 21 bytes per page view and 50 is a bigger lever than the codec,
         and it is also the one that does not need you to change a schema.
+      </p>
+      <p>
+        <strong>Two more levers are in the other articles.</strong> How much disk the row order
+        saves is in <a href="../the-sort-key/">the sort key</a>; where the event properties live —
+        and that is usually the bigger part of an event table — is in
+        <a href="../where-the-properties-live/">where the properties live</a>.
       </p>
 
       <h2>What these numbers do and do not cover</h2>

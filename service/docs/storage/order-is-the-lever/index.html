@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order is the lever on compression</title>
-<meta name="description" content="Related rows pack together: a column store&#x27;s dictionary and bit-packing reward the rows that belong together — and a sort key is the cheapest thing in a database to change.">
+<meta name="description" content="Related rows pack together: a column store&#x27;s dictionary and run-length encoding reward the rows that belong together — and a sort key is the cheapest thing in a database to change.">
 <link rel="canonical" href="https://sumimi.dev/storage/order-is-the-lever/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Order is the lever on compression">
-<meta property="og:description" content="Related rows pack together: a column store&#x27;s dictionary and bit-packing reward the rows that belong together — and a sort key is the cheapest thing in a database to change.">
+<meta property="og:description" content="Related rows pack together: a column store&#x27;s dictionary and run-length encoding reward the rows that belong together — and a sort key is the cheapest thing in a database to change.">
 <meta property="og:url" content="https://sumimi.dev/storage/order-is-the-lever/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Order is the lever on compression">
-<meta name="twitter:description" content="Related rows pack together: a column store&#x27;s dictionary and bit-packing reward the rows that belong together — and a sort key is the cheapest thing in a database to change.">
+<meta name="twitter:description" content="Related rows pack together: a column store&#x27;s dictionary and run-length encoding reward the rows that belong together — and a sort key is the cheapest thing in a database to change.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Order is the lever on compression", "description": "Related rows pack together: a column store's dictionary and bit-packing reward the rows that belong together — and a sort key is the cheapest thing in a database to change.", "url": "https://sumimi.dev/storage/order-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/order-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Order is the lever on compression", "description": "Related rows pack together: a column store's dictionary and run-length encoding reward the rows that belong together — and a sort key is the cheapest thing in a database to change.", "url": "https://sumimi.dev/storage/order-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/order-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Order is the lever on compression", "item": "https://sumimi.dev/storage/order-is-the-lever/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/order-is-the-lever/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/order-is-the-lever/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/order-is-the-lever/">
 <meta name="color-scheme" content="light dark">
@@ -87,8 +87,14 @@
         </li>
       </ul>
       <p>
-        All three reward <strong>values that are alike sitting close
-        together</strong>.
+        Two of them reward <strong>values that are alike sitting close
+        together</strong> — the dictionary and the run-length encoding.
+        <strong>Bit-packing does not</strong>: its width is decided by the
+        range of the values <em>inside one segment</em>, and that is a
+        different thing from adjacency (see
+        <a href="../the-unit-is-the-lever/">the unit of a timestamp is the
+        lever</a>). So the same key in DuckDB keeps only the run-length
+        gain.
       </p>
       <p>
         So the order the rows are written in is part of the data's shape — and
@@ -99,7 +105,10 @@
       <p>
         The same rows in the same columns, only the key changed:
         <strong>19.1 → 17.5 bytes a row</strong> (−8.5%), and the visits went
-        from 24.0% to <strong>99.9%</strong> sitting in one piece.
+        from 24.0% to <strong>99.9%</strong> sitting in one piece. Two figures,
+        and they are not the same figure: <strong>17.5</strong> is what the
+        <strong>row</strong> costs once the key is right, and <strong>8.5%</strong>
+        is how much the <strong>whole shard</strong> shrank as a result.
       </p>
       <p>
         <strong>A visit in one piece</strong> means this: the rows belonging to

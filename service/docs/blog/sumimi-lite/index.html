@@ -61,6 +61,9 @@
       <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
       <h1 class="page-title">We tried “SQLite hot writes + Parquet history” — it is faster, and we did not put it into production</h1>
       <p class="page-lede">
+        <strong>What you are running today is the landed version of this experiment — the cold tier.</strong>
+        This post is about the half we tried and did not ship, and about what that unshipped thing
+        taught us.
         <strong>We built that setup, and we measured it. The numbers were good, and we did not put it into production.</strong> And the most valuable thing about it was not the setup itself, but the sentence it gave us: <strong>the storage layer can be solved by Parquet-ifying it</strong>.
       </p>
     </div>
@@ -188,16 +191,18 @@
   <strong>The two accounts line up</strong>: the write path goes from <strong>30 µs/row</strong>
   down to <strong>5.7 µs/row</strong>, and the checkpoint moves into a batch job at
   <strong>3.8 µs/row</strong> (measured: sealing 2,767,665 rows into the cold tier took 10.4 s).
-  <strong>Both roads together are cheaper than today's 30 µs/row.</strong>
+  <strong>Both roads together come to 9.5 µs/row — less than a third of today's 30 µs/row.</strong>
 </p>
 <p>
-  <strong>One note on the numbers, because they come from two different rounds.</strong> The
-  <code>14–30 µs</code> and <code>5.7 µs</code> in this section are from the round that
-  measured the mode itself. The table of knobs further down is from a <strong>separate
-  round</strong> that measured the write path on its own (five runs, median of each). The
-  same quantity lands close in both — DuckDB's write at <strong>19.6 µs/row</strong> there,
-  SQLite at <strong>5.3</strong> — but they are not the same measurement, so do not subtract
-  one from the other.
+  <strong>One note on the numbers, because they come from two different rounds, and this is the
+  one place a reader can trip.</strong> The <code>14–30 µs</code> and <code>5.7 µs</code> in
+  this section are from the round that measured the mode itself, and the account above is
+  <strong>that round's 30 → 9.5</strong>. The table of knobs further down is from a
+  <strong>separate round</strong> that measured the write path on its own (five runs, median of
+  each), and its account is <strong>19.6 → 9.1</strong>. The same quantity lands close in both —
+  DuckDB's write at <strong>19.6 µs/row</strong> there, SQLite at <strong>5.3</strong> — but they
+  are not the same measurement, so do not subtract one from the other, and do not mix the two
+  rounds' numbers in one sum.
 </p>
 <p>
   And there is a second consequence, which is the deeper one: <strong>the shards are
@@ -242,7 +247,8 @@
   <strong>5.3 µs/row</strong> plus the export at <strong>3.8 µs/row</strong> is
   <strong>9.1 µs/row</strong> — against DuckDB's <strong>19.6 µs/row</strong> today. That is
   the whole trade in one line: <strong>the two roads together are less than half of
-  today's one.</strong>
+  today's one.</strong> <strong>This is the second round's account (19.6 → 9.1); the one in
+  section ③ is the first round's (30 → 9.5).</strong>
 </p>
 
 <h2>Why we did not put it into production</h2>
@@ -373,11 +379,14 @@
 <p>
   <strong>The check:</strong> look at how often your collector flushes.
   <code>SUMIMI_FLUSH_INTERVAL_SECS</code> and <code>SUMIMI_MAX_BATCH</code> in the
-  environment file set it. <strong>The mechanism here says that the cost of a write is partly
-  a fixed per-batch cost</strong> — the engine's own flush of what it has buffered. If your
-  batches are very small, you pay that fixed cost very often. That is the knob this article
-  is really about, and it is worth measuring on your own traffic before you change anything
-  else.
+  environment file set it. <strong>Where that file is depends on how you run Sumimi</strong>:
+  under systemd it is the unit's <code>EnvironmentFile=</code> line — the shipped deployment
+  points it at <code>/etc/sumimi/sumimi.env</code> — and under Docker Compose it is the
+  service's <code>environment:</code> block. <strong>The mechanism here says that the cost of
+  a write is partly a fixed per-batch cost</strong> — the engine's own flush of what it has
+  buffered. If your batches are very small, you pay that fixed cost very often. That is the knob
+  this article is really about, and it is worth measuring on your own traffic before you change
+  anything else.
 </p>
 <h3>3 · What is your read/write ratio, in numbers?</h3>
 <p>
@@ -385,8 +394,8 @@
 </p>
 <ul>
   <li><strong>the writes</strong> — the events per day, or the requests per second your
-  collector handles. <code>sumimi summary &lt;website-id&gt; --from 7d</code> against a copy of
-  the database gives you the visits; <strong>the events are not in the main file</strong> —
+  collector handles. Run <code>sumimi summary &lt;website-id&gt; --from 7d</code> against a copy of
+  the database and it gives you the visits; <strong>the events are not in the main file</strong> —
   they are in the site's own file under <code>sumimi/data.duckdb.sites/</code>
   (<code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>), so pick that file and count its rows.</li>
   <li><strong>the reads</strong> — how many people open the panel, and how often. This one is

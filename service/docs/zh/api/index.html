@@ -155,6 +155,12 @@
           <code>payload</code> 里；它的值可以是站点 id，也可以是站点域名。payload 里带
           <code>name</code> 和 <code>data</code> 对象的，记为一次自定义事件。
         </p>
+        <p>
+          <strong>你认识这个访客用的身份</strong>放在 payload 里，字段名是 <code>id</code>（我们的）
+          或 <code>distinctId</code>（Umami 的）—— 你自己的用户 id、租户 id、设备 id。
+          它<strong>原样存下来</strong>：这是你的 id，不是访客的 —— 访客那一侧是哈希过的
+          （访客 id 仍然由服务端推导出来，两者分开存）。
+        </p>
         <p>响应：成功是 <code>200</code>，请求体不合法或站点不存在是 <code>400</code>。</p>
       </div>
     </details>
@@ -179,7 +185,6 @@
               <tr><td><code>url</code>、<code>referrer</code>、<code>hostname</code>、<code>title</code>、<code>language</code>、<code>screen</code></td><td>常见的那几个 payload 字段。</td></tr>
               <tr><td><code>name</code></td><td>自定义事件的名字。</td></tr>
               <tr><td><code>sessionId</code></td><td>客户端自己给的会话 id。只有看起来像 id 的时候才收 —— 字母、数字和 <code>-_.@:/</code> —— 随便什么用户输入都收。</td></tr>
-              <tr><td><code>id</code></td><td>你<em>自己</em>认识这个访客用的身份 —— 你自己的用户 id、租户 id、设备 id（Umami 叫它 <code>distinct_id</code>，这个名字这里也收）。<strong>原样存下来</strong>：这是你的 id，不是访客的 —— 访客那一侧是哈希过的（访客 id 仍然由服务端推导出来，两者分开存）。</td></tr>
               <tr><td><code>data</code></td><td>Base64 编码的 JSON。解码后原样存。</td></tr>
             </tbody>
           </table>
@@ -194,16 +199,46 @@
         <pre class="shell"><code>curl -s https://analytics.example.com/api/heartbeat</code></pre>
         <pre class="shell"><code>{
   "ok": true,
-  "version": "0.1.0",
+  "version": "0.8.0",
   "uptimeSeconds": 86400,
   "queued": 12,
   "dropped": 0,
-  "websites": 3
+  "websites": 3,
+  "duckdbMemoryBytes": 67108864,
+  "duckdbMemoryLimit": "128MB",
+  "duckdbMemoryLimitEffective": "119.5 MiB",
+  "duckdbThreads": 1,
+  "flushes": 1042,
+  "flushP50Ms": 3,
+  "flushP99Ms": 18,
+  "flushMaxMs": 141,
+  "databaseSizeBytes": 2147483648,
+  "inflightRequests": 2,
+  "inflightBytes": 268,
+  "refusedRate": 0,
+  "refusedInflight": 0,
+  "refusedBody": 0,
+  "admitRps": 20000,
+  "rssBytes": 210000000,
+  "peakRssBytes": 274000000,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) CPU E5-2686 v4 @ 2.30GHz",
+    "cores": 1,
+    "ramBytes": 536870912,
+    "ramLimitBytes": 536870912,
+    "os": "linux",
+    "arch": "x86_64"
+  }
 }</code></pre>
         <p>
           <code>queued</code> 是有多少事件正排在写缓冲里等着；<code>dropped</code>
           统计的是因为队列溢出被丢掉的事件。<code>dropped</code> 不是零，说明服务器曾经过载，
           扔掉了缓冲里最老的那批事件 —— 详见<a href="../faq/">常见问题</a>。
+        </p>
+        <p>
+          三个 <code>refused*</code> 计数器说的是准入门挡下了什么：按速率、按同时在途太多、按请求体太大。
+          内存那几个数（<code>duckdbMemoryBytes</code>、<code>rssBytes</code>、<code>peakRssBytes</code>）
+          就是<a href="../memory/">内存那页</a>讲的东西
         </p>
       </div>
     </details>
@@ -587,7 +622,7 @@
     </details>
 
     <details class="endpoint">
-      <summary><span class="method get">POST</span> <span class="endpoint-path">/api/snapshots</span></summary>
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/snapshots</span></summary>
       <div class="endpoint-body">
         <p>
           给一份报表起个名字存下来。报表是<em>现在</em>跑的，问题跟答案都存下来 —— 所以存下来
@@ -601,11 +636,14 @@
               "startAt": 1772323200000, "endAt": 1772409600000 }
   }'</code></pre>
         <p>
-          <code>report</code> 是 <code>summary</code>、<code>timeseries</code>、
-          <code>pages</code>、<code>referrers</code>、<code>browsers</code>、
-          <code>os</code>、<code>devices</code>、<code>regions</code>、
-          <code>languages</code>、<code>screens</code>、<code>events</code>、
-          <code>sessions</code> 或 <code>eventLog</code> 之一。
+          <code>report</code> 是十八种报表之一 —— <code>summary</code>、
+          <code>timeseries</code>、<code>pages</code>、<code>referrers</code>、
+          <code>browsers</code>、<code>os</code>、<code>devices</code>、
+          <code>regions</code>、<code>subdivisions</code>、<code>cities</code>、
+          <code>languages</code>、<code>screens</code>、<code>channels</code>、
+          <code>hosts</code>、<code>events</code>、<code>tags</code>、
+          <code>queryParameters</code> 或 <code>sessions</code>。
+          完整的那一份就是 <code>GET /api/websites/:id/stats/{dimension}</code> 接受的东西
         </p>
       </div>
     </details>

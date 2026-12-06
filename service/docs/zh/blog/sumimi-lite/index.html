@@ -62,6 +62,8 @@
       <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
       <h1 class="page-title">我们试过「SQLite 热写 + Parquet 历史」—— 它更快，但我们没有上线</h1>
       <p class="page-lede">
+        <strong>你今天用的就是它的落地版 —— 冷层。</strong>
+        这一篇讲我们试过但没上线的那一半，以及那个没上线的东西教给了我们什么。
         <strong>我们把这个写法做出来，也真的测了。数是好的，我们没有上线。</strong> 而它最值钱的地方不是那个写法本身，是它给我们的那句话：<strong>存储这一层可以用 Parquet 化解决</strong>。
       </p>
     </div>
@@ -163,14 +165,15 @@
   <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong> —— 所以是 <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列式存储的、只追加的分片）。<strong>它是批作业，不在写路径上</strong>，所以<strong>写路径一次都不付 checkpoint 的钱</strong>。
 </p>
 <p>
-  <strong>两笔账正好对上</strong>：写路径从 <strong>30 µs/行</strong>降到 <strong>5.7 µs/行</strong>，checkpoint 挪进批作业，<strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）。<strong>两条路加起来比今天的 30 µs/行还少。</strong>
+  <strong>两笔账正好对上</strong>：写路径从 <strong>30 µs/行</strong>降到 <strong>5.7 µs/行</strong>，checkpoint 挪进批作业，<strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）。<strong>两条路加起来是 9.5 µs/行 —— 不到今天 30 µs/行的三分之一。</strong>
 </p>
 <p>
-  <strong>关于这些数，有一点要说明，因为它们来自两轮不同的量测。</strong> 这一节里的
-  <code>14~30 µs</code> 与 <code>5.7 µs</code> 来自量那个模式本身的那一轮。下面那张旋钮表
-  来自<strong>另一轮</strong> —— 它单独量写路径（每个变体 5 轮取中位）。同一个量在两轮里落
-  得挺近 —— DuckDB 的写在那一轮是 <strong>19.6 µs/行</strong>，SQLite 是
-  <strong>5.3</strong> —— 但它们不是同一次量测，所以<strong>不要拿一个去减另一个</strong>。
+  <strong>关于这些数，有一点要说明，因为它们来自两轮不同的量测，而这里是读者最容易绊一下的地方。</strong>
+  这一节里的 <code>14~30 µs</code> 与 <code>5.7 µs</code> 来自量那个模式本身的那一轮，
+  上面那道账就是<strong>那一轮的 30 → 9.5</strong>。下面那张旋钮表来自<strong>另一轮</strong> ——
+  它单独量写路径（每个变体 5 轮取中位），而它的账是 <strong>19.6 → 9.1</strong>。
+  同一个量在两轮里落得挺近 —— DuckDB 的写在那一轮是 <strong>19.6 µs/行</strong>，SQLite 是
+  <strong>5.3</strong> —— 但它们不是同一次量测，所以<strong>不要拿一个去减另一个，也不要把两轮的数混进同一道加法</strong>。
 </p>
 <p>
   还有第二层意思，比上面那层更深：<strong>分片是 Parquet</strong> —— 那是真正的存储（2.77 M 行 52.9 MB） —— 所以<strong>热的那一份是临时的</strong>，而这就是「以 Parquet 为核心存储」那句话的意思：热数据占的空间是临时的，所以写的时候可以少压一点。
@@ -204,7 +207,7 @@
   <strong>用这一轮的数，同样那道算术：</strong>SQLite 的写 <strong>5.3 µs/行</strong>加上导出的
   <strong>3.8 µs/行</strong>，是 <strong>9.1 µs/行</strong> —— 而今天 DuckDB 是
   <strong>19.6 µs/行</strong>。整笔交易就是这一行：<strong>两条路加起来，还不到今天一条路的
-  一半。</strong>
+  一半。</strong><strong>这是第二轮的那笔账（19.6 → 9.1）；③ 节里那一笔是第一轮的（30 → 9.5）。</strong>
 </p>
 
 <h2>为什么我们没有上线</h2>
@@ -299,6 +302,9 @@
 <p>
   <strong>怎么查：</strong> 看你的收集器多久刷一次。环境文件里的
   <code>SUMIMI_FLUSH_INTERVAL_SECS</code> 与 <code>SUMIMI_MAX_BATCH</code> 定这件事。
+  <strong>那个环境文件在哪，取决于你怎么跑 Sumimi</strong>：systemd 底下是 unit 里的
+  <code>EnvironmentFile=</code> 那一行（随包发的那份部署指向 <code>/etc/sumimi/sumimi.env</code>），
+  Docker Compose 底下是那个服务的 <code>environment:</code> 那一块。
   <strong>这一篇的机制说的是：一次写的代价里有一部分是每批都要付的固定开销</strong> ——
   引擎把自己缓冲的东西落盘。你的批越小，那个固定开销付得越勤。<strong>这才是这一篇真正在讲的那
   个旋钮</strong>，而它在改别的任何东西之前，值得先在你自己的流量上量一量。

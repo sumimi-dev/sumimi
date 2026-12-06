@@ -101,7 +101,7 @@
       DuckDB's memory limit is what makes 512 MB viable. Set it explicitly if you want to be
       sure:
     </p>
-    <pre class="shell"><code>SUMIMI_DUCKDB_MEMORY_LIMIT=256MB</code></pre>
+    <pre class="shell"><code>SUMIMI_DUCKDB_MEMORY_LIMIT=128MB</code></pre>
     <p>
       And set this one too — it is not a Sumimi setting, and it is worth more than all the
       others together:
@@ -174,7 +174,7 @@ sudo chmod 0750 /var/lib/sumimi</code></pre>
     <h3>2. Install the executable</h3>
     <pre class="shell"><code><span class="cmt"># download and unpack the release archive</span>
 cd /tmp
-curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.gz | tar xz
+curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.xz | tar xJ
 
 <span class="cmt"># install the one executable — that is all there is to do</span>
 sudo install -m 0755 sumimi /usr/local/bin/
@@ -455,7 +455,7 @@ cp -a /var/backups/sumimi/sites-20260115T033000Z /var/lib/sumimi/data.sites
 cp -a /var/backups/sumimi/instance-20260115T033000Z.sqlite /var/lib/sumimi/instance.sqlite
 chown -R sumimi:sumimi /var/lib/sumimi/data.duckdb /var/lib/sumimi/data.sites /var/lib/sumimi/instance.sqlite
 sumimi service start --dir /var/lib/sumimi
-curl -s http://127.0.0.1:3000/api/heartbeat</code></pre>
+curl -s http://127.0.0.1:$SUMIMI_PORT/api/heartbeat</code></pre>
 
     <h2>Option C: let systemd manage it</h2>
     <p>
@@ -485,7 +485,7 @@ SUMIMI_ADMIN_PASSWORD=replace-me-with-a-long-passphrase
 SUMIMI_RETENTION_DAYS=365
 
 <span class="cmt"># stay inside a 512 MB box</span>
-SUMIMI_DUCKDB_MEMORY_LIMIT=256MB
+SUMIMI_DUCKDB_MEMORY_LIMIT=128MB
 SUMIMI_MAX_QUEUE=100000
 SUMIMI_FLUSH_INTERVAL_SECS=2
 
@@ -574,7 +574,7 @@ sudo systemctl status sumimi</code></pre>
     </p>
     <pre class="shell"><code><span class="cmt"># download the new release</span>
 cd /tmp
-curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.gz | tar xz
+curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.xz | tar xJ
 
 <span class="cmt"># stop, replace, start</span>
 sumimi service stop --dir /var/lib/sumimi

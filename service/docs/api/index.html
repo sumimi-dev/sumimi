@@ -157,6 +157,13 @@
           <code>payload</code>; it may be a website id or a website domain. A payload with a
           <code>name</code> and a <code>data</code> object records a custom event.
         </p>
+        <p>
+          The <strong>identity you know the visitor by</strong> goes in the payload as
+          <code>id</code> (ours) or <code>distinctId</code> (Umami's) — your own user id, a
+          tenant id, a device id. It is <strong>stored as it was sent</strong>: it is your own
+          id, not the visitor's — the visitor's side is hashed instead (the visitor id stays
+          server-derived, and the two are kept apart).
+        </p>
         <p>Responses: <code>200</code> on success, <code>400</code> for an invalid body or an unknown website.</p>
       </div>
     </details>
@@ -181,7 +188,6 @@
               <tr><td><code>url</code>, <code>referrer</code>, <code>hostname</code>, <code>title</code>, <code>language</code>, <code>screen</code></td><td>The usual payload fields.</td></tr>
               <tr><td><code>name</code></td><td>Custom event name.</td></tr>
               <tr><td><code>sessionId</code></td><td>A client-supplied session id. Only accepted if it looks like an id — letters, digits and <code>-_.@:/</code> — never arbitrary user input.</td></tr>
-              <tr><td><code>id</code></td><td>The identity <em>you</em> know the visitor by — your own user id, a tenant id, a device id (Umami calls it <code>distinct_id</code>, and its name is accepted here too). <strong>Stored as it was sent</strong>: it is your own id, not the visitor's — the visitor's side is hashed instead (the visitor id stays server-derived, and the two are kept apart).</td></tr>
               <tr><td><code>data</code></td><td>Base64-encoded JSON. Decoded and stored as-is.</td></tr>
             </tbody>
           </table>
@@ -196,17 +202,48 @@
         <pre class="shell"><code>curl -s https://analytics.example.com/api/heartbeat</code></pre>
         <pre class="shell"><code>{
   "ok": true,
-  "version": "0.1.0",
+  "version": "0.8.0",
   "uptimeSeconds": 86400,
   "queued": 12,
   "dropped": 0,
-  "websites": 3
+  "websites": 3,
+  "duckdbMemoryBytes": 67108864,
+  "duckdbMemoryLimit": "128MB",
+  "duckdbMemoryLimitEffective": "119.5 MiB",
+  "duckdbThreads": 1,
+  "flushes": 1042,
+  "flushP50Ms": 3,
+  "flushP99Ms": 18,
+  "flushMaxMs": 141,
+  "databaseSizeBytes": 2147483648,
+  "inflightRequests": 2,
+  "inflightBytes": 268,
+  "refusedRate": 0,
+  "refusedInflight": 0,
+  "refusedBody": 0,
+  "admitRps": 20000,
+  "rssBytes": 210000000,
+  "peakRssBytes": 274000000,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) CPU E5-2686 v4 @ 2.30GHz",
+    "cores": 1,
+    "ramBytes": 536870912,
+    "ramLimitBytes": 536870912,
+    "os": "linux",
+    "arch": "x86_64"
+  }
 }</code></pre>
         <p>
           <code>queued</code> is how many events are waiting in the write buffer; <code>dropped</code>
           counts events discarded because the queue overflowed. A non-zero <code>dropped</code>
           means the server was overloaded and shed the oldest buffered events — see the
           <a href="../faq/">FAQ</a>.
+        </p>
+        <p>
+          The three <code>refused*</code> counters say what the admission gate turned away:
+          by rate, by too many in flight, by a body too large. The memory figures
+          (<code>duckdbMemoryBytes</code>, <code>rssBytes</code>, <code>peakRssBytes</code>) are
+          what the <a href="../memory/">memory page</a> talks about.
         </p>
       </div>
     </details>
@@ -605,7 +642,7 @@
     </details>
 
     <details class="endpoint">
-      <summary><span class="method get">POST</span> <span class="endpoint-path">/api/snapshots</span></summary>
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/snapshots</span></summary>
       <div class="endpoint-body">
         <p>
           Save a report under a name. The report is run <em>now</em>, and both the
@@ -620,11 +657,14 @@
               "startAt": 1772323200000, "endAt": 1772409600000 }
   }'</code></pre>
         <p>
-          <code>report</code> is one of <code>summary</code>, <code>timeseries</code>,
-          <code>pages</code>, <code>referrers</code>, <code>browsers</code>,
-          <code>os</code>, <code>devices</code>, <code>regions</code>,
-          <code>languages</code>, <code>screens</code>, <code>events</code>,
-          <code>sessions</code> or <code>eventLog</code>.
+          <code>report</code> is one of the eighteen reports — <code>summary</code>,
+          <code>timeseries</code>, <code>pages</code>, <code>referrers</code>,
+          <code>browsers</code>, <code>os</code>, <code>devices</code>,
+          <code>regions</code>, <code>subdivisions</code>, <code>cities</code>,
+          <code>languages</code>, <code>screens</code>, <code>channels</code>,
+          <code>hosts</code>, <code>events</code>, <code>tags</code>,
+          <code>queryParameters</code> or <code>sessions</code>. The full list is what
+          <code>GET /api/websites/:id/stats/{dimension}</code> takes.
         </p>
       </div>
     </details>

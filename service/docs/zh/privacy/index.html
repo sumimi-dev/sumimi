@@ -85,8 +85,8 @@
         没有 Cookie。没有 <code>localStorage</code>。没有指纹。访客的 IP 地址和 user agent
         <strong>不</strong>存 —— 留下来的是这两者的单向哈希，而那个哈希<em>就是</em>访客的标识；另外留下的就是
         那些读数（地区、城市、浏览器、系统、设备）。设成 <code>SUMIMI_STORE_RAW=1</code> 可以把原始地址和
-        原始 user agent 也留着。查询串默认留着，因为营销参数就在里面 —— 设成 <code>SUMIMI_KEEP_QUERY=0</code>
-        就可以丢掉。Do Not Track 和 Global Privacy Control 默认都尊重；给脚本加上
+        原始 user agent 也留着。查询串默认<strong>丢掉</strong> —— 营销参数照样从里面解析出来 —— 所以设成 <code>SUMIMI_KEEP_QUERY=1</code>
+        才留原文。Do Not Track 和 Global Privacy Control 默认都尊重；给脚本加上
         <code>data-do-not-track="true"</code> 就会尊重它们。地理信息只有在你配了边缘请求头或者下载了地理定位
         数据库时才会记。这个服务不做任何把你的数据带出去的对外调用 —— 只有你要求的可用性检查，以及你开了
         <code>--ssl</code> 时的证书。保留期是一个由你控制的设置。
@@ -497,7 +497,7 @@ curl -X DELETE https://analytics.example.com/api/websites/3f2a... \
           <tr><td>User agent</td><td><span class="pill no">不存原串</span> —— 只留它的读数；<code>SUMIMI_STORE_RAW=1</code> 可以留着</td></tr>
           <tr><td>访客标识</td><td>地址、user agent 和站点三者的一个单向哈希 —— 十六字节，从不轮换</td></tr>
           <tr><td>会话标识</td><td>十六字节 —— 访客和会话开始那一秒的一个哈希</td></tr>
-          <tr><td>URL 查询串</td><td>默认留着；<code>SUMIMI_KEEP_QUERY=0</code> 丢掉它们</td></tr>
+          <tr><td>URL 查询串</td><td>默认<strong>丢掉</strong>（营销参数照样解析出来）；<code>SUMIMI_KEEP_QUERY=1</code> 才留原文</td></tr>
           <tr><td>Do Not Track</td><td>默认尊重；<code>data-do-not-track="true"</code> 生效</td></tr>
           <tr><td>Global Privacy Control</td><td>默认尊重；<code>data-do-not-track="true"</code> 生效</td></tr>
           <tr><td>地理信息</td><td>只来自配好的边缘请求头或你下载的数据库，否则什么都没有</td></tr>

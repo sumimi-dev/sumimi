@@ -102,6 +102,8 @@
           <tr><td>导出一份报表</td><td><code>sumimi export &lt;website-id&gt; pages --format csv</code></td></tr>
           <tr><td>给数据库灌一批演示流量</td><td><code>sumimi seed --db ./sumimi.duckdb</code></td></tr>
           <tr><td>执行保留期 / 删掉一个站</td><td><code>sumimi prune</code>、<code>sumimi erase</code></td></tr>
+          <tr><td>把死空间还回来</td><td><code>sumimi compact</code></td></tr>
+          <tr><td>导入 Search Console 的行</td><td><code>sumimi gsc import gsc.csv --website &lt;id&gt;</code>、<code>sumimi gsc list --website &lt;id&gt;</code></td></tr>
           <tr><td>存下某个服务器的凭据</td><td><code>sumimi login &lt;url&gt;</code></td></tr>
           <tr><td>把别的系统的数据搬进来</td><td><code>sumimi migrate umami --pg postgresql://…</code>、<code>sumimi migrate plausible --clickhouse http://…</code></td></tr>
         </tbody>
@@ -137,10 +139,10 @@
       </table>
     </div>
     <p>
-      有三个子命令只能本地跑，因为它们动的是数据库文件本身，不是文件里的数据：
+      有四个子命令只能本地跑，因为它们动的是数据库文件本身，不是文件里的数据：
       <code>seed</code>（写入演示流量）、<code>prune</code>
-      （执行保留窗口）和 <code>erase</code>（删掉一个站点）。而
-      <code>websites</code> 需要一个跑着的服务器 —— 走 HTTP 问它。
+      （执行保留窗口）、<code>erase</code>（删掉一个站点）和
+      <code>migrate</code>（读另一个系统的数据库，把那些行写进本实例的冷层）。
     </p>
     <pre class="shell"><code><span class="cmt"># 读一个数据库文件</span>
 sumimi summary --db /var/lib/sumimi/sumimi.duckdb 3f2a...
@@ -189,8 +191,9 @@ sumimi summary --url http://127.0.0.1:3999 --token eyJhbGciOi... 3f2a...</code><
     <h2>命令</h2>
 
     <h3><code>websites</code></h3>
-    <p>列出跑着的服务器知道的那些站点。</p>
-    <pre class="shell"><code>sumimi websites --url http://127.0.0.1:3999 --username admin --password '...'</code></pre>
+    <p>列出这个实例的那些站点 —— 从数据库文件读，或者问一个跑着的服务器。</p>
+    <pre class="shell"><code>sumimi websites --db /var/lib/sumimi/sumimi.duckdb
+sumimi websites --url http://127.0.0.1:3999 --username admin --password '...'</code></pre>
     <pre class="shell"><code>ID                                    NAME          DOMAIN       CREATED
 ------------------------------------  ------------  -----------  --------------------------
 3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071  My Blog       blog.example.com  2026-01-12
@@ -398,6 +401,36 @@ sumimi prune --db /var/lib/sumimi/sumimi.duckdb 3f2a...</code></pre>
       除非给了 <code>--yes</code>，否则它会问一次确认。跟 <code>prune</code> 一样，
       这个只能本地跑。服务器开着的时候要删一个站点，就去调
       <code>DELETE /api/websites/:id</code>。
+    </p>
+
+    <h3><code>compact</code></h3>
+    <p>
+      把死空间还回来。它是复制一份再换上去：那些表被写进一个新文件，复制完成之后新文件替掉老文件。
+      DuckDB 从不把删掉或改掉的那部分块还回来，所以一个写过又改过的文件就一直带着它们
+    </p>
+    <pre class="shell"><code><span class="cmt"># 实例的每一个文件</span>
+sumimi compact --db /var/lib/sumimi/sumimi.duckdb
+
+<span class="cmt"># 只做某一个站的文件</span>
+sumimi compact --db /var/lib/sumimi/sumimi.duckdb 3f2a...
+
+<span class="cmt"># 就算没什么可省的也照做</span>
+sumimi compact --db /var/lib/sumimi/sumimi.duckdb --force</code></pre>
+    <p>
+      死空间不到一兆字节，而且不到文件的二十分之一，就不值得复制 —— 因为复制要把整个文件读一遍再写一遍。
+      <code>--force</code> 会不管这些照做。命令会打出复制前后的大小，以及还回来多少
+    </p>
+
+    <h3><code>gsc import</code>、<code>gsc list</code></h3>
+    <p>
+      Search Console 的导入：<code>sumimi gsc import</code> 读一份 Search Console 的导出，把那些行写进一个站；
+      <code>sumimi gsc list</code> 列出已经导入的东西。导出是一个 CSV 文件，站是必填的 ——
+      <code>--website</code> 拿站号
+    </p>
+    <pre class="shell"><code>sumimi gsc import gsc.csv --website 3f2a...
+sumimi gsc list --website 3f2a...</code></pre>
+    <p>
+      <code>gsc list</code> 默认显示 20 行；<code>--limit</code> 能改
     </p>
 
     <h3><code>channels</code>、<code>subdivisions</code>、<code>cities</code>、<code>hosts</code>、<code>tags</code></h3>

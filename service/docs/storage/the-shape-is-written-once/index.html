@@ -132,16 +132,22 @@
         codec the same column takes 2,355,659 B instead of 559,022 B.
       </p>
       <p>
-        <strong>The numbers are the same on all four engines</strong> — the
-        <strong>conformance tests</strong> prove it, row by row. A conformance
-        test here means one suite of reports run against a backend with the same
-        data, and the answers compared line by line with <strong>the truth</strong>
-        — a truth the dataset computes for itself in plain Rust. <strong>The
-        backends are not compared with each other</strong>: a test that only
-        compares two of them proves they agree, and both could be wrong in the
-        same way. And because the shape is shared, <strong>moving a customer from
-        DuckDB to ClickHouse is a change of backend, not a rewrite</strong>:
-        the same schema, the same reports, the same numbers.
+        <strong>The same batch of data gives the same batch of rows on all four
+        engines</strong> — the <strong>conformance tests</strong> prove it, row
+        by row. A conformance test here means one suite of reports run against
+        a backend with the same data, and the answers compared line by line with
+        <strong>the truth</strong> — a truth the dataset computes for itself in
+        plain Rust. <strong>The backends are not compared with each other</strong>:
+        a test that only compares two of them proves they agree, and both could
+        be wrong in the same way. And because the shape is shared, <strong>moving
+        a customer from DuckDB to ClickHouse is a change of backend, not a
+        rewrite</strong>: the same schema, the same reports, the same numbers.
+      </p>
+      <p>
+        <strong>The same query, though, is not necessarily as fast on all
+        four</strong> — the rows can be the same while the time to get them
+        differs. PostgreSQL's <code>JSONB</code> is the example: the same
+        answer, a different price to get it.
       </p>
       <h2 id="where-it-lands">Where it lands in the product</h2>
       <p>

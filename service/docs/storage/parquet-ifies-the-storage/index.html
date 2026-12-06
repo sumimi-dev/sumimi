@@ -106,9 +106,11 @@
         The mode itself was not shipped: the checkpoint has to be chosen
         carefully, and SQLite's shortcomings are too obvious for hot data and
         for custom queries — indexes cover the regular queries, but a custom
-        query is very hard to accelerate with indexes, and its reads are 15×
-        slower (the overview panel — the one that shows page views, visitors
-        and the time series: 1,714 ms against DuckDB's 114 ms).
+        query is very hard to accelerate with indexes, and <strong>its reads are
+        15× slower</strong> (the overview panel — the one that shows page views,
+        visitors and the time series: 1,714 ms against DuckDB's 114 ms).
+        <strong>The regular queries are covered by the indexes and do not have
+        that gap</strong> — the 15× is the price of the custom ones.
       </p>
       <p>
         What we kept from it was the idea: <strong>the storage can be

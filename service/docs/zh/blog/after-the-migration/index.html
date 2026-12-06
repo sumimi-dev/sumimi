@@ -78,6 +78,14 @@
         本地 <strong>umami v2.20.2 · PostgreSQL 15.20</strong> · 快照 2026-11-27 ·
         <strong>八个站</strong>。下面这张表是那份快照的清单：有多少什么，以及它里面的两个缺口。
       </p>
+      <p>
+        <strong>两个贯穿全文的词，先用白话说</strong>。<strong>一次页面浏览</strong>就是打开一页。
+        <strong>一个自定义事件</strong>是<strong>你自己</strong>决定记下来的东西 —— 「加入购物车」「注册」——
+        名字是你给的；它不是一次页面浏览，也不算进页面浏览那个数。<strong>一位访客</strong>是那个人；
+        <strong>一次访问</strong>是那个人一段连续的活动。<strong>umami 的叫法把这两个反过来了</strong>：
+        umami 的 <code>session_id</code> 是访客，它的 <code>visit_id</code> 是那段活动。
+        <strong>这一篇沿用 umami 的叫法</strong>，因为那就是你马上要读的那张表里的名字。
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -113,7 +121,7 @@
         </table>
       </div>
       <p>
-        这张表当预算看：<strong>改形状多花 163 MB，行序把它拿回 133 MB，而 id rewrite 拿回的比形状花掉的多</strong> ——
+        这张表当预算看：<strong>改形状多花 163 MB，行序拿回其中 133 MB（82%），而 id rewrite 拿回的比形状花掉的多</strong> ——
         202 MB。这三个数就是这一篇。
       </p>
       <h3>第一步 · 形状：它让库变大</h3>
@@ -129,10 +137,15 @@
       <p>
         <strong>我们的形状更大是故意的</strong> —— 报表<strong>永远不用去够第二张表</strong>。<strong>那笔价钱要赚两倍回来，而它赚回来了</strong>。
       </p>
-      <h3>第二步 · 行序：它是白得的</h3>
+      <h3>第二步 · 行序：它把钱拿回来</h3>
       <p>
         同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−18.1 B/行（−133 MB，−23.7%）</strong>。
         什么都没删，什么都没加，<strong>只是把行换了个顺序摆</strong>。
+      </p>
+      <p>
+        <strong>那个 23.7% 是与前一步比</strong> —— 与改形状之后剩下的 560.7 MB 比 ——
+        <strong>所以它是行序在搬过来的库上拿回来的那一份</strong>。同样的道理在我们的 Parquet 分片上值
+        <strong>8.5%</strong>，但那是另一个对象上的另一次量测，两个百分数说的不是同一件事。
       </p>
       <p>
         <strong>一列就解释了大半</strong>：<code>page_title</code> 那一列自己就差 8.5 B/行。<strong>同样的标题挨在一起，才是 ZSTD 压得动的东西</strong> ——
@@ -141,6 +154,18 @@
       <h3>第三步 · id：省下的那一笔</h3>
       <p>
         同样那三列 id，改之前与改之后：每一列一行占多少字节，差在哪里。
+      </p>
+      <p>
+        <strong>三列各是一样什么东西，用白话说</strong>：<strong>一个事件</strong>就是一行 —— 一次页面浏览
+        或一个自定义事件。<strong>一次访问</strong>是一位访客在站上的一段连续活动，那一段的行共用一个 id。
+        <strong>一个会话</strong>是这位访客这个人，跨着多次访问：它是「同一个人」的那个 id，umami 把它
+        放在自己那张 <code>session</code> 表里。<strong>umami 那三个都是随机 uuid</strong> —— 每一个 16 个字节。
+      </p>
+      <p>
+        <strong>而那张表里的字节是压过之后的值，不是原值。</strong>
+        <code>event_id</code> 是 16.00 B/行，因为每行一个全新的随机 uuid 一点都压不动。
+        <code>visit_id</code> 与 <code>session_id</code> 是 10.00 与 10.07 B/行，因为它们是重复的 ——
+        同一次访问或同一个会话的每一行带着同一个值 —— 字典吃掉了那 16 个字节里的大部分，但没吃干净。
       </p>
       <div class="table-wrap">
         <table>
@@ -265,7 +290,12 @@
       </ul>
       <h2>怎么搬</h2>
       <p>
-        <strong>一条命令，也不需要在机器上装第二个数据库</strong> ——
+        <strong>命令之前，有一件事得先备好</strong>：<strong>在 umami 那个库上建一个能读
+        <code>website_event</code> 表与 <code>session</code> 表的账号</strong>。导入要 session 行与要事件行
+        一样多 —— 访客的维度就在那儿 —— 所以一个只看得见事件的账号，访客是搬不过来的。
+      </p>
+      <p>
+        <strong>然后是一条命令，也不需要在机器上装第二个数据库</strong> ——
         产品自己的引擎直接去问你的源库（PostgreSQL 走 DuckDB 的 PostgreSQL 扩展，ClickHouse 走它的 HTTP 接口），
         读出来、算好形状、写进实例的冷层：
       </p>
@@ -289,7 +319,7 @@
         <li><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 · id · 行序。我们的数：<strong>+163 MB、−133 MB、−202 MB</strong>。</li>
         <li><strong>形状是贵的那个，而它是故意买贵的</strong> —— 报表永远不用去够第二张表。</li>
         <li><strong>rewrite 便宜</strong>（7.3M 行 8.4 秒），所以要问的从来不是「rewrite 划不划算」，而是「形状本来该怎么长」。</li>
-        <li><strong>行序是白得的</strong>：那个给我们的 Parquet 分片省下 8.5% 的道理，<strong>给搬过来的库省下 24%</strong>。</li>
+        <li><strong>行序把钱拿回来</strong>：在搬过来的库上，它省下第一步花掉的那一份的 23.7%（同样的道理在我们的 Parquet 分片上值 8.5% —— 那是另一个对象上的另一次量测）。</li>
       </ol>
       <h2>你可以自己查什么</h2>
       <p>

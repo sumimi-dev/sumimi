@@ -80,6 +80,16 @@
         <strong>eight sites</strong>. The table below is the inventory of that snapshot: how much
         of what there is, and the two gaps in it.
       </p>
+      <p>
+        <strong>Two words used throughout, in plain terms.</strong> A <strong>page view</strong> is
+        one page load. A <strong>custom event</strong> is something <em>you</em> decided to record
+        yourself — "added to cart", "signed up" — with a name you give it; it is not a page load,
+        and it does not appear in the page-view count. A <strong>visitor</strong> is the person;
+        a <strong>visit</strong> is one continuous run of that person's activity. <strong>Umami's
+        names put those the other way round</strong>: umami's <code>session_id</code> is the
+        visitor and its <code>visit_id</code> is the run of activity. <strong>This article keeps
+        umami's names</strong>, because they are the names in the table you are about to read.
+      </p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -117,8 +127,9 @@
       </div>
       <p>
         Read it as a budget. The reshape <strong>adds</strong> 163 MB, the row order
-        <strong>takes back</strong> 133 MB of that, and the id rewrite <strong>takes back more
-        than the reshape cost</strong> — 202 MB. The three numbers are the article.
+        <strong>takes back 133 MB of that</strong> (82% of the 163), and the id rewrite
+        <strong>takes back more than the reshape cost</strong> — 202 MB. The three numbers are
+        the article.
       </p>
       <h3>Step one, the shape: it makes the database bigger</h3>
       <p>
@@ -136,11 +147,18 @@
         <strong>Our shape is bigger on purpose</strong>: a report never has to reach for a second
         table. The price has to be paid back twice over, and it is.
       </p>
-      <h3>Step two, the row order: it is free</h3>
+      <h3>Step two, the row order: it takes the money back</h3>
       <p>
         Same data, same columns, same ids — <strong>sorted by time</strong>:
         <strong>−18.1 bytes a row (−133 MB, −23.7%)</strong>. Nothing was removed and nothing was
         added; the rows were only put in a different order.
+      </p>
+      <p>
+        <strong>The 23.7% is against the step before it</strong> — the 560.7 MB the reshape left
+        behind — so <strong>it is what the row order gives back on the migrated database</strong>.
+        The same reasoning is worth <strong>8.5%</strong> on our own Parquet shards, but that is a
+        different measurement on a different object, and the two percentages do not describe the
+        same thing.
       </p>
       <p>
         <strong>One column explains most of it</strong>: <code>page_title</code> differs by 8.5
@@ -153,6 +171,21 @@
       <p>
         The same three id columns, before and after: how many bytes each one takes on a row, and
         what the difference is.
+      </p>
+      <p>
+        <strong>Three words for the three columns, because they are three different things.</strong>
+        <strong>An event</strong> is one row — one page view or one custom event.
+        <strong>A visit</strong> is one visitor's time on the site: a run of events that share an
+        id. <strong>A session</strong> is the visitor themselves, across visits: it is the id that
+        says "the same person", and it is what umami keeps in its own <code>session</code> table.
+        <strong>All three of umami's are random uuids</strong> — 16 raw bytes each.
+      </p>
+      <p>
+        <strong>And the bytes in that table are the compressed ones, not the raw ones.</strong>
+        <code>event_id</code> comes out at 16.00 B/row because a fresh random uuid on every row
+        compresses to nothing. <code>visit_id</code> and <code>session_id</code> come out at 10.00
+        and 10.07 B/row because they repeat — every row of the same visit or session carries the
+        same value — so the dictionary eats most of the 16 bytes, but not all of them.
       </p>
       <div class="table-wrap">
         <table>
@@ -305,7 +338,14 @@
       </ul>
       <h2>How to do the move</h2>
       <p>
-        <strong>One command, and no second database to install on the machine</strong> —
+        <strong>Before the command, one thing has to be in place</strong>: <strong>an account on
+        your umami database that can read both the <code>website_event</code> table and the
+        <code>session</code> table.</strong> The import needs the session rows as much as it needs
+        the event rows — that is where the visitor's dimensions live — so an account that can only
+        see the events will not carry the visitors over with them.
+      </p>
+      <p>
+        <strong>Then one command, and no second database to install on the machine</strong> —
         the product's own engine asks your source database directly (PostgreSQL through DuckDB's
         PostgreSQL extension, ClickHouse over its HTTP interface), reads it, computes the shape and
         writes it into the instance's cold tier:
@@ -335,7 +375,7 @@
         <li><strong>A migrated database's size is decided by three levers</strong>: the shape, the ids, and the row order. Ours: <strong>+163 MB, −133 MB, −202 MB</strong>.</li>
         <li><strong>The shape is the expensive one, and it is bought on purpose</strong> — a report never reaches for a second table.</li>
         <li><strong>The rewrite is cheap</strong> (8.4 seconds for 7.3M rows), so the question is never "can we afford to rewrite the ids" but "should the shape have been different".</li>
-        <li><strong>The order is free</strong>: the same reasoning that took 8.5% off our Parquet shards takes 24% off a migrated database.</li>
+        <li><strong>The row order takes the money back</strong>: on the migrated database it saves 23.7% of what step one left behind (the same reasoning is worth 8.5% on our own Parquet shards — a different measurement, on a different object).</li>
       </ol>
       <h2>What you can check yourself</h2>
       <p>

@@ -89,8 +89,9 @@
       an open-source alternative to Umami: the official Umami dashboard and the Umami tracker
       work against it unchanged. What differs is the packaging — Sumimi ships as a
       self-contained service whose instance is one directory (a DuckDB file for the events, a
-      small SQLite file for the accounts) and needs no external database, no PostgreSQL
-      and no ClickHouse — and the privacy defaults, which are cookieless by construction.
+      small SQLite file for the accounts) and <strong>needs no external database by
+      default</strong> — PostgreSQL and ClickHouse are there as options, not as requirements —
+      and the privacy defaults, which are cookieless by construction.
     </p>
     <p>
       Sumimi is not affiliated with, endorsed by or sponsored by the Umami project, and no
@@ -509,6 +510,11 @@ sumimi serve --db ./demo.duckdb --port 3000</code></pre>
       In the standard output, which systemd captures:
     </p>
     <pre class="shell"><code>sudo journalctl -u sumimi -f</code></pre>
+    <p>
+      If you started it with <code>sumimi service start</code> instead of systemd, the log is
+      a file in the instance directory — <code>&lt;dir&gt;/service/log</code>:
+    </p>
+    <pre class="shell"><code>tail -f ~/sumimi/service/log</code></pre>
     <p>
       Access logs record the method, the path, the status and the duration. Query strings are
       stripped from logged paths and request bodies are never logged.

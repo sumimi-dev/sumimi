@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>网站分析的数据库，为什么该是列式的而不是通用型的</title>
+<title>网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍</title>
 <meta name="description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="网站分析的数据库，为什么该是列式的而不是通用型的">
+<meta property="og:title" content="网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍">
 <meta property="og:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="网站分析的数据库，为什么该是列式的而不是通用型的">
+<meta name="twitter:title" content="网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍">
 <meta name="twitter:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "网站分析的数据库，为什么该是列式的而不是通用型的", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "网站分析的数据库，为什么该是列式的而不是通用型的", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -59,10 +59,12 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">网站分析的数据库，为什么该是列式的而不是通用型的</h1>
+      <h1 class="page-title">网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍</h1>
       <p class="page-lede">
-        多一次浏览，在行式存储上要花 <strong>4 750 字节</strong>，在列式引擎上只要
-        <strong>55.6 字节</strong> —— 同样的行、同样的 26 个字段，差 85 倍。这个差别决定了
+        <strong>换成列式引擎不用改你的前端与埋点脚本</strong> —— 我们实现了 Umami 的接口，
+        同一段脚本照样能用。变的是空间：多一次浏览，在行式存储上要花 <strong>4 750 字节</strong>，
+        在列式引擎上只要 <strong>55.6 字节</strong> —— 同样的行、同样的 26 个字段。
+        <strong>合成数据上这是 85 倍，真实站点上大约 50 倍。</strong>这个差别决定了
         一块小盘上是装一年的历史还是装一个月，所以值得知道它从哪来：它既不是压缩带来的，
         也不单是列式布局带来的。
       </p>
@@ -70,7 +72,8 @@
 
     <article class="post-body">
       <p>
-        <strong>你该记住哪一个数？</strong><strong>85 倍</strong> —— 每多一次浏览的边际成本。这一篇里
+        <strong>你该记住哪一个数？</strong><strong>合成数据上的 85 倍</strong>，<strong>真实站点上大约
+        50 倍</strong> —— 每多一次浏览的边际成本。这一篇里
         别的倍数（50、23、28、61）是同一件事的不同切法：同样的流量、同样的行、同样的两个存储。
         如果你在给盘算账，斜率才是要紧的那个数，因为那是你的下一个月流量要加上的东西。
         <a href="#what-you-can-check-yourself">最后一节</a>把它变成你自己的数。
@@ -115,6 +118,14 @@
         说成人话：多一次页面浏览，PostgreSQL 要花 4 750 字节，DuckDB 要花 55.6 字节，所以是
         <strong>85 倍</strong>。在原始文件里，同样 100 000 次页面浏览在 PostgreSQL 上是 453 MB，在
         DuckDB 上是 4.8 MB。
+      </p>
+      <p>
+        <strong>那么你该引用哪一个：85 倍，还是大约 50 倍？</strong>上面那个 85 倍是
+        <strong>id 完全相同的合成数据上的边际成本</strong>。在<strong>真实站点</strong>上 ——
+        用服务器实际发出来的那种 36 字符 UUID，用你的 URL 和标题实际重复的程度 —— 同样的量测
+        出来大约是 <strong>50 倍</strong>。差别出在标识符的格式，以及你的 URL 和标题重复到什么
+        程度。<strong>所以承诺 50–85 倍，并且说清你指的是哪一个。</strong>
+        <a href="#what-you-can-check-yourself">最后一节</a>告诉你怎么大致判断自己的站在这个区间的哪一头。
       </p>
       <p>
         <strong>两种口径要分清。</strong>上面这两个数是<strong>边际成本</strong> —— 体积曲线的斜率，固定开销
@@ -276,7 +287,8 @@
           把同样的行批量灌进一张<em>带</em>主键的表，需要<strong>大约 1 GB 的内存预算</strong> ——
           在 128 MB、256 MB、512 MB 上都会内存不够，而且分批也救不了：它死在第 1300 万行。
           同样的行进一张<em>不带</em>主键的表，只要 <strong>128 MB</strong>，正好是服务器本来就在
-          用的预算。
+          用的预算。<strong>那 1 GB 是批量导入的峰值，不是常驻占用</strong> —— 一个一次接一个请求
+          的服务器不会一直待在 1 GB 上。
         </p>
         <p>
           整个论证就是这些。在一张只追加的表上挂索引，买不到能量出来的速度，却造出一条只有在
@@ -293,6 +305,7 @@
         <li>
           <strong>用列式引擎代替行式存储。</strong> 边际成本就是在这儿从 4 750 B 掉到 55.6 B 的。
           PostgreSQL 那 68% 的空间被索引吃掉，也是因为行式存储需要索引、列式存储不需要。
+          <strong>那个 68% 是固定数据集上的索引占比</strong>；边际成本那一轮的索引占比没有单独量。
         </li>
         <li>
           <strong>事实表上不留索引。</strong> DuckDB 的 <code>zonemap</code> 本来就能剪枝，查询计划跟 PostgreSQL
@@ -308,7 +321,9 @@
         —— 也是面板用毫秒而不是秒来回答的原因。
       </p>
       <p>
-        一句话记住：<strong>85 倍不是压缩，也不是单靠列式布局 —— 它是索引。</strong>
+        一句话记住：<strong>85 倍是列存与索引一起给的</strong> —— 不是压缩，也不是单靠列式布局。
+        <strong>在固定数据集上，索引占 PostgreSQL 空间的 68%</strong>；边际成本那一轮的索引占比
+        没有单独量。
       </p>
       <p>
         还有一件可以照着做的：量边际成本，不要量文件大小。在每个引擎上各取一个小数据集和一个大
@@ -323,11 +338,8 @@
       </p>
 
       <p class="post-foot">
-        <strong>关于 85 倍的口径。</strong>这里有两个诚实的数，不是同一回事。在 id 完全相同的合成
-        数据上，边际成本是 85 倍；在<strong>真实站点数据</strong>上，用服务器实际发出来的那种
-        36 字符 UUID，是大约 <strong>50 倍</strong>。差别出在标识符的格式，以及你的 URL 和标题重复到
-        什么程度 —— 所以<strong>承诺 50–85 倍，并且说清你指的是哪一个</strong>。后来还有一轮实测
-        （2026-12-01，v0.7.0）量的是<strong>整个数据库</strong>而不是边际成本，在一台机器上灌了
+        <strong>后来还有一轮，量的是另一种口径。</strong>上面的数是边际成本；后来一轮实测
+        （2026-12-01，v0.7.0）量的是<strong>整个数据库</strong>，在一台机器上灌了
         一百万次访问：同样的流量在 Umami v3 + PostgreSQL 上占 3 406 MB，在 DuckDB 上是
         <strong>121.9 MB</strong>（28 倍），开了归档作业是 <strong>55.6 MB</strong>（61 倍）。
         面板跟着存储走 —— 一次汇总在 PostgreSQL 上要 996 ms，在 DuckDB 上 55 ms。
@@ -374,8 +386,9 @@
         上文件就在那儿：
       </p>
       <pre><code>ls -la /var/lib/sumimi/sumimi/
-# data.duckdb          ← 主文件：站清单与账本
-# data.duckdb.sites/   ← 每个站一个文件：事件行在这里</code></pre>
+# data.duckdb          ← 记站点信息和设置的文件
+# data.duckdb.sites/   ← 每个站的事件数据在这里，
+#                        你要找的多半是这个</code></pre>
       <p>
         这两个名字是默认值：实例目录是 <code>sumimi/</code>（<code>SUMIMI_DIR</code> 或
         <code>--dir</code>），里面的数据文件叫 <code>data.duckdb</code>。如果你的文件另有名字，那个

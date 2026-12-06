@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How much traffic can a 512 MB / 1 vCPU server take?</title>
-<meta name="description" content="The measured answer: 20 000 requests a second on a 512 MB box, 15 000 over a real network. The memory rule, the allocator knob, the network&#x27;s fifth, and the two measurement traps.">
+<meta name="description" content="The measured answer: 20 000 requests a second on a 512 MB box, about 8 000 over a real network on one core. The memory rule, the allocator knob, the network&#x27;s fifth, and the two measurement traps.">
 <link rel="canonical" href="https://sumimi.dev/blog/how-much-traffic/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="How much traffic can a 512 MB / 1 vCPU server take?">
-<meta property="og:description" content="The measured answer: 20 000 requests a second on a 512 MB box, 15 000 over a real network. The memory rule, the allocator knob, the network&#x27;s fifth, and the two measurement traps.">
+<meta property="og:description" content="The measured answer: 20 000 requests a second on a 512 MB box, about 8 000 over a real network on one core. The memory rule, the allocator knob, the network&#x27;s fifth, and the two measurement traps.">
 <meta property="og:url" content="https://sumimi.dev/blog/how-much-traffic/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="How much traffic can a 512 MB / 1 vCPU server take?">
-<meta name="twitter:description" content="The measured answer: 20 000 requests a second on a 512 MB box, 15 000 over a real network. The memory rule, the allocator knob, the network&#x27;s fifth, and the two measurement traps.">
+<meta name="twitter:description" content="The measured answer: 20 000 requests a second on a 512 MB box, about 8 000 over a real network on one core. The memory rule, the allocator knob, the network&#x27;s fifth, and the two measurement traps.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How much traffic can a 512 MB / 1 vCPU server take?", "description": "The measured answer: 20 000 requests a second on a 512 MB box, 15 000 over a real network. The memory rule, the allocator knob, the network's fifth, and the two measurement traps.", "url": "https://sumimi.dev/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How much traffic can a 512 MB / 1 vCPU server take?", "description": "The measured answer: 20 000 requests a second on a 512 MB box, about 8 000 over a real network on one core. The memory rule, the allocator knob, the network's fifth, and the two measurement traps.", "url": "https://sumimi.dev/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "How much traffic can a 512 MB / 1 vCPU server take?", "item": "https://sumimi.dev/blog/how-much-traffic/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/how-much-traffic/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/how-much-traffic/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/how-much-traffic/">
 <meta name="color-scheme" content="light dark">
@@ -61,15 +61,22 @@
       <p class="post-meta"><time datetime="2026-11-09">9 November 2026</time><span>9 min read</span></p>
       <h1 class="page-title">How much traffic can a 512 MB / 1 vCPU server take?</h1>
       <p class="page-lede">
-        On a 512 MB box with one core, the server holds <strong>182 MB at 20 000 requests a
-        second</strong> — 74 MB under the promise, and the number stops growing from there.
-        Over a real network, run it at <strong>15 000 a second</strong>. This post is the
-        measurement behind those numbers: how they were taken, what each one is worth, and
-        the two traps that made them wrong the first time round.
+        On a 512 MB box, the server holds <strong>182 MB at 20 000 requests a second</strong> —
+        74 MB under the promise, and the number stops growing from there. <strong>That was
+        measured on a 2 vCPU machine</strong>; the single-core ceiling is derived from it, at
+        about <strong>10 000/s</strong>. Over a real network, run it at <strong>8 000 a
+        second</strong>. This post is the measurement behind those numbers: how they were
+        taken, what each one is worth, and the two traps that made them wrong the first time
+        round.
       </p>
     </div>
 
     <article class="post-body">
+      <p>
+        <strong>A request is one statistic report from the browser</strong> — a beacon your page
+        fires at the analytics endpoint. There is a table below that turns your own site's
+        daily traffic into the requests per second that number means.
+      </p>
       <p>
         Here is how the numbers were taken, what each one is worth, and the two traps that
         made them wrong the first time round.
@@ -78,10 +85,14 @@
         <strong>Two words first, because the tables below use them everywhere.</strong> A
         <strong>tier</strong> is the memory budget the server sizes itself to, and there are
         only two: <strong>minimum</strong> (a 1 vCPU / 512 MB box, the process stays under
-        256 MB) and <strong>recommended</strong> (a 1 vCPU / 1 GB box, under 512 MB). The
+        256 MB) and <strong>recommended</strong> (a 1 vCPU / 1 GB box, under 512 MB). In plain
+        terms: <strong>a box with 512 MB of RAM or less lands on the minimum tier, and a box
+        with 1 GB or less lands on the recommended tier</strong>. The
         server picks the tier from the memory it can see, so <strong>if you have not set
         anything, you are on the tier your box's RAM puts you on</strong> — and you can
-        override it. The <strong>gate</strong> is the rate limit in front of the collector: the
+        override it. <strong>On a 512 MB VPS there is nothing to set</strong>: whichever way you
+        count it, that box belongs to one tier or the other. The <strong>gate</strong> is the
+        rate limit in front of the collector: the
         server admits that many requests a second and refuses the rest with a
         <code>503</code>.
       </p>
@@ -159,7 +170,10 @@
       </div>
       <p>
         In plain words: the minimum tier's 256 MB promise is met at every rate on this table,
-        and at the tier's default rate of 20 000/s there are still 74 MB to spare.
+        and at the tier's default rate of 20 000/s there are still 74 MB to spare. <strong>Read
+        the machine in that sentence: these peaks come from a 2 vCPU box</strong>, which is the
+        machine the memory rule was measured on. The single-core numbers in this post are
+        derived from it, not measured on it.
       </p>
       <div class="callout tip">
         <p class="callout-title">
@@ -369,9 +383,12 @@
         loopback.
       </p>
       <p>
-        This is why the numbers to run are <strong>15 000/s on the minimum tier and 30 000/s
-        on the recommended one</strong>: the memory figures were taken over loopback, so they
-        carry no margin, and the network takes about a fifth of it.
+        This is why the numbers to run are <strong>8 000/s on a 1 vCPU box</strong> — for the
+        minimum tier and for the recommended one alike, because both are single-core machines
+        and the limit is the core: the memory figures were taken over loopback, so they carry
+        no margin, and the network takes about a fifth of it. <strong>30 000/s only holds on a
+        multi-core box</strong>; a 1 GB / 1 vCPU machine runs at the same 8 000/s as a 512 MB
+        one.
       </p>
 
       <h2>Why refusing traffic is a feature</h2>
@@ -383,16 +400,24 @@
         is the point of the table.
       </p>
       <p>
+        <strong>This table only covers the minimum tier.</strong> There is no matching row for
+        the recommended tier, so read your own number off the CPU count instead: the ceiling
+        in this table is the gate's default of 20 000/s on the minimum tier, and the same
+        formula (20 000/s per 128 MB of the database's budget) gives the recommended tier
+        40 000/s on the memory side — but over a real network on one core, both come down to
+        about 8 000/s.
+      </p>
+      <p>
         <strong>The variable that sets it is <code>SUMIMI_MAX_ADMIT_RPS</code></strong>, and it
         is on by default: the server works it out from the memory it has, at
         <strong>20 000 requests a second for every 128 MB of the database's budget</strong>.
         So a 512 MB box gets 20 000/s and a 1 GB box gets 40 000/s without you doing
-        anything. <strong>On a 512 MB box, set it to 15 000</strong> — that is the number
+        anything. <strong>On a single-core box, set it to 8 000</strong> — that is the number
         that holds over a real network, and it is the one number in this post worth setting
         yourself:
       </p>
       <pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env — the systemd deployment</span>
-SUMIMI_MAX_ADMIT_RPS=15000
+SUMIMI_MAX_ADMIT_RPS=8000
 MALLOC_MMAP_THRESHOLD_=65536</code></pre>
       <p>
         <strong>Where that file goes depends on how you run it.</strong> Under systemd it is
@@ -538,20 +563,25 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 
       <h2>From requests a second to your own traffic</h2>
       <p>
-        "Fifteen thousand requests a second" is not a thing you can picture. Here is the
+        "Eight thousand requests a second" is not a thing you can picture. Here is the
         translation, and it is worth doing before you buy a bigger box.
+      </p>
+      <p>
+        <strong>The table assumes one visit carries 2.44 page views on average</strong> — the
+        ratio in the measurement dataset — and spreads the day's traffic evenly over
+        twenty-four hours.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Your site</th><th>What that is in requests a second</th><th>Against the 15 000/s ceiling</th></tr>
+            <tr><th>Your site</th><th>How many visits a day</th><th>That is, in requests a second</th><th>Against the 8 000/s ceiling</th></tr>
           </thead>
           <tbody>
-            <tr><td>100 visits a day</td><td>0.0012 /s</td><td>about a thirteen-millionth</td></tr>
-            <tr><td>500 visits a day</td><td>0.0058 /s</td><td>about a two-and-a-half-millionth</td></tr>
-            <tr><td>5 000 visits a day</td><td>0.058 /s</td><td>about a quarter of a millionth</td></tr>
-            <tr><td>100 000 visits a day</td><td>1.16 /s</td><td>about a thirteen-thousandth</td></tr>
-            <tr><td>a busy hour: 10 000 visits in an hour</td><td>2.8 /s</td><td>about a five-thousandth</td></tr>
+            <tr><td>a tiny blog</td><td>100 visits a day</td><td>0.0012 /s</td><td>about a six-and-a-half-millionth</td></tr>
+            <tr><td>a personal blog</td><td>500 visits a day</td><td>0.0058 /s</td><td>about a one-and-a-half-millionth</td></tr>
+            <tr><td>a small site</td><td>5 000 visits a day</td><td>0.058 /s</td><td>about a hundred-and-forty-thousandth</td></tr>
+            <tr><td>a busy site</td><td>100 000 visits a day</td><td>1.16 /s</td><td>about a seven-thousandth</td></tr>
+            <tr><td>a busy hour</td><td>10 000 visits in an hour</td><td>2.8 /s</td><td>about a three-thousandth</td></tr>
           </tbody>
         </table>
       </div>
@@ -559,7 +589,7 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
         <strong>An ordinary small site is nowhere near the ceiling.</strong> A personal blog
         with 500 views a day asks for 0.006 requests a second, spread across twenty-four
         hours; even if every one of them arrived in the same second, the server would be
-        using a rounding error of its budget. The 15 000/s number is not a target you are
+        using a rounding error of its budget. The 8 000/s number is not a target you are
         failing to reach — it is the point at which the machine starts refusing, and the
         distance between your site and that point is four to six orders of magnitude.
       </p>
@@ -580,12 +610,14 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
       <ul>
         <li>
           <strong>A 512 MB / 1 vCPU box</strong> holds 20 000 requests a second on memory
-          alone — measured, 182 MB of the 256 MB it is promised, 74 MB to spare. Over a real
-          network, run it at <strong>15 000/s</strong>.
+          alone — measured on a 2 vCPU machine, 182 MB of the 256 MB it is promised, 74 MB to
+          spare. Over a real network on one core, run it at <strong>8 000/s</strong>.
         </li>
         <li>
-          <strong>A 1 GB / 1 vCPU box</strong> has twice the budget, so the ceiling doubles
-          to 40 000/s and the safe number over a real network is <strong>30 000/s</strong>.
+          <strong>A 1 GB / 1 vCPU box</strong> has twice the memory budget, so the ceiling
+          doubles to 40 000/s on the memory side — but it is still one core, so over a real
+          network it runs at the same <strong>8 000/s</strong> as the 512 MB box. <strong>30 000/s
+          only holds on a multi-core machine.</strong>
         </li>
         <li>
           <strong>The CPU is the limit, not the memory.</strong> A 2 vCPU EPYC box served
@@ -597,17 +629,16 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
         </li>
         <li>
           <strong>Your own site is far below all of these.</strong> 500 views a day is
-          0.006 requests a second — a two-and-a-half-millionth of the ceiling. The distance
+          0.006 requests a second — about a one-and-a-half-millionth of the ceiling. The distance
           between an ordinary site and the point where the machine starts refusing is four
           to six orders of magnitude.
         </li>
         <li>
           <strong>The disk fills first.</strong> 15 000 page views a second is 1.3 <strong>billion</strong> a
-          day — at the 50 bytes a view our DuckDB tier needs (the measured figure from the
-          round where the history was still in DuckDB's own file; with the cold tier folding
-          it into Parquet, a view costs 23 bytes and the same traffic is 30 GB a day), that is
-          <strong>about 65 GB a
-          day</strong> of rows, or 24 TB a year. Keep the history you want, let the
+          day — at the 21 bytes a view our DuckDB tier needs (with the cold tier folding the
+          history into Parquet; the same traffic was 30 GB a day at 23 bytes), that is
+          <strong>about 27 GB a
+          day</strong> of rows, or 10 TB a year. Keep the history you want, let the
           retention window and <code>sumimi prune</code> do the rest, and keep a backup.
         </li>
       </ul>

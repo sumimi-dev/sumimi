@@ -85,8 +85,8 @@
     <p>
       Sumimi 是一个独立的开源项目，实现了 Umami v2 的 HTTP API。它是 Umami 的一个开源替代品：
       Umami 官方面板和 Umami 采集器对着它都能原样工作。不同的是打包方式 —— Sumimi 是一个自成一体的服务，
-      一个实例就是一个目录（事件的 DuckDB 文件，账号的小 SQLite 文件），不需要外部数据库，不需要 PostgreSQL，
-      也不需要 ClickHouse —— 还有隐私默认值，从设计上就是无 Cookie 的。
+      一个实例就是一个目录（事件的 DuckDB 文件，账号的小 SQLite 文件），<strong>默认不需要外部数据库</strong> ——
+      PostgreSQL 和 ClickHouse 是可选的后端，不是必需的东西 —— 还有隐私默认值，从设计上就是无 Cookie 的。
     </p>
     <p>
       Sumimi 与 Umami 项目没有关联，没有得到它的认可，也没有它的赞助；Umami 的任何素材 —— logo、图、代码、
@@ -428,6 +428,11 @@ sumimi serve --db ./demo.duckdb --port 3000</code></pre>
       在标准输出里，systemd 会把它收走：
     </p>
     <pre class="shell"><code>sudo journalctl -u sumimi -f</code></pre>
+    <p>
+      如果你用的是 <code>sumimi service start</code> 而不是 systemd，日志是实例目录里的一个文件 ——
+      <code>&lt;目录&gt;/service/log</code>：
+    </p>
+    <pre class="shell"><code>tail -f ~/sumimi/service/log</code></pre>
     <p>
       访问日志记方法、路径、状态和耗时。查询串会从记下来的路径里剥掉，请求体永远不记。
     </p>

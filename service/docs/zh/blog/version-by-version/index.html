@@ -62,9 +62,11 @@
       <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 11 分钟</span></p>
       <h1 class="page-title">存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么</h1>
       <p class="page-lede">
+        <strong>这是一份给自托管用户看的账：从第 0.5 版到 0.8 版，每一版在盘上省了多少、付了什么代价。</strong>
         <strong>我们的每一版只改数据形状里的一件事</strong>，而<strong>每一件都在动手之前量过</strong> ——
         包括那一次让事情变差的改动。这里是累计起来的那笔账：<strong>v0.5 → v0.8</strong>，六次改动，
-        每次从盘上拿掉多少字节，又付了什么价钱。
+        每次从盘上拿掉多少字节，又付了什么价钱。<strong>你现在装的版本可以自己查 ——
+        每一行都带着 <code>ver</code> 那一列（这一篇反复回到它）。</strong>
       </p>
     </div>
 
@@ -216,14 +218,17 @@
           <tbody>
             <tr><td><strong>Parquet 分片</strong></td><td>19.1 B/行</td><td><strong>17.5 B/行（−8.5%）</strong></td></tr>
             <tr><td><strong>访问成串</strong></td><td>24.0%</td><td><strong>99.9%</strong></td></tr>
-            <tr><td><strong>我们的 DuckDB + 冷层</strong></td><td>55.7 MB</td><td><strong>50.6 MB</strong></td></tr>
+            <tr><td><strong>我们的 DuckDB + 冷层</strong></td><td>55.7 MB</td><td><strong>50.6 MB（−9.2%）</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>那个键值分片的十分之一左右</strong>。那张表的三行都是改键那一轮的数；四后端对照里的 50.8 MB
-        是另一轮，两者不能逐项比。那个故事的其余部分（<strong>为什么同一个键在 DuckDB 自己的
-        存储里只值 1.6%</strong>）在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里。
+        <strong>那个键值分片的十分之一左右</strong>。<strong>第一行与第三行量的是两样不同的东西</strong>：
+        第一行是一个 Parquet 分片的字节，第三行是开了冷层的整个实例。那张表的三行都是改键那一轮的数，
+        但<strong>它们量在不同的对象上，所以那两个百分数不是同一次量测，谁也不是谁</strong>。
+        四后端对照里的 50.8 MB 又是另一轮，与它们都不能逐项比。那个故事的其余部分
+        （<strong>为什么同一个键在 DuckDB 自己的存储里只值 1.6%</strong>）在
+        <a href="/zh/blog/the-sort-key/">排序键那一篇</a>里。
       </p>
 
       <h2>v0.9 —— 读：还没发布，方向已经定了</h2>
@@ -263,7 +268,7 @@
             <tr><td><strong>v0.5.4</strong></td><td>一个站一个文件</td><td>breakdown 4.8 → 0.6 ms · 缓存 211 → 39 MB</td></tr>
             <tr><td><strong>v0.6</strong></td><td>id 的布局</td><td>那一行 44.44 → 16.26 字节（<strong>−63%</strong>）</td></tr>
             <tr><td><strong>v0.7</strong></td><td>属性搬回行里</td><td>属性 −97.3% · 写 9.43 → 8.81 s · 属性过滤 0.6 → 6.5 ms（<strong>那一处是亏的</strong>）</td></tr>
-            <tr><td><strong>v0.8</strong></td><td>词汇，然后是键</td><td>冷层 −8.5% · 实例 55.7 → 50.6 MB</td></tr>
+            <tr><td><strong>v0.8</strong></td><td>词汇，然后是键</td><td>Parquet 分片 −8.5% · 实例 55.7 → 50.6 MB（−9.2%）</td></tr>
             <tr><td><strong>v0.9</strong></td><td>读（索引）</td><td><strong>还没发布</strong></td></tr>
           </tbody>
         </table>
@@ -303,12 +308,15 @@
           默认的 DuckDB + 冷层应该在 <strong>21 字节</strong>附近；<strong>不开冷层</strong>的话是
           <strong>50 字节</strong>附近 —— <strong>差的那一半就是冷层还没开</strong>。</li>
         <li><strong>对照这一页的数</strong>：v0.8 的形状下，<strong>244 万次页面浏览约 50.8 MB</strong>
-          （就是上面那张表的最后一行）。<strong>你的数如果比它大很多，多半是冷层没开或者历史里还有旧形状的行。</strong></li>
+          （四后端对照里「我们的 DuckDB + Parquet 冷层」那一行）。
+          <strong>你的数如果比它大很多，多半是冷层没开或者历史里还有旧形状的行。</strong></li>
       </ul>
       <h3>二 · 我怎么知道我处在哪一档</h3>
       <ul>
         <li><strong>事件行里有一列 <code>ver</code></strong> —— 从 v0.6 起，它带着写下这一行的那个版本的版本号。
-          <strong>你要知道自己的数据是哪个形状长成的，看这一列就知道。</strong></li>
+          <strong>你要知道自己的数据是哪个形状长成的，看这一列就知道。</strong>
+          它在站自己的文件里（<code>sumimi/data.duckdb.sites/</code>），
+          对那个文件跑一次 <code>SELECT ver, count(*) … GROUP BY ver</code> 就能答一个站。</li>
         <li><strong>档（tier）是你量测时的选择，不是产品里的一个开关</strong> —— 你在产品里看不到「我在 full 档」。
           <strong>你能看到的是 <code>ver</code>，也就是你的行是什么时候写的。</strong></li>
       </ul>
