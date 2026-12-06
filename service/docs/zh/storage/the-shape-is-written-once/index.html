@@ -135,7 +135,7 @@
         <li>
           <strong>该做什么决定</strong>：没有理由就别离开 DuckDB。PostgreSQL 是共享的那一个 —— 几个实例写进同一个库；
           ClickHouse 是几千万行以上那一个；SQLite 是一个普通文件，好几个读的人可以同时打开。对照在
-          <a href="../../blog/why-four-backends/">《四个存储后端 —— 什么时候用哪个》</a>那一篇
+          <a href="../../blog/why-four-backends/">《Sumimi 可以用四种方式存你的分析数据 —— DuckDB、ClickHouse、PostgreSQL、SQLite：怎么选》</a>那一篇
         </li>
         <li>
           <strong>换之前该查什么</strong>：你依赖的报表里有没有按属性值筛的。如果有，那就是 PostgreSQL 那个 <code>JSONB</code> 处理得更差的那类查询
@@ -144,7 +144,7 @@
       <h2>想看完整实验</h2>
       <p>
         四个后端并排，与各自付什么，在
-        <a href="../../blog/why-four-backends/">《四个存储后端 —— 什么时候用哪个，以及它们各自的价钱》</a>那一篇。
+        <a href="../../blog/why-four-backends/">《Sumimi 可以用四种方式存你的分析数据 —— DuckDB、ClickHouse、PostgreSQL、SQLite：怎么选》</a>那一篇。
         这一页只讲那个形状与共用它的价钱；每个数出自哪一轮，在那一篇里
       </p>
 

@@ -65,7 +65,8 @@
         PostgreSQL.</strong> (The DuckDB number is the one <strong>with the Parquet cold tier
         on</strong>; the hot tier alone is 121.4 MB.) That is a factor of 22 for the same data,
         the same reports and
-        the same machine. And it is not only the disk: a summary query answers in
+        the same machine — <strong>of which the engine alone is 9.1&times;</strong>. And it is not
+        only the disk: a summary query answers in
         <strong>114 ms against 1,860 ms</strong> — 16 times slower — while the bulk load
         is 3 times faster in PostgreSQL. This article is about where that trade comes
         from, so you can predict it for your own traffic before you pick a store.
@@ -387,7 +388,7 @@
 </p>
 <h2>What you can check yourself</h2>
 <p>
-  The three questions you need answered before any of this changes what you run.
+  The four questions you need answered before any of this changes what you run.
 </p>
 <h3>1 · Which shape is your event table in?</h3>
 <p>

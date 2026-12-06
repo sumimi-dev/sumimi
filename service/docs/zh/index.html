@@ -131,7 +131,7 @@
   实测在<a href="blog/why-duckdb/">为什么是 DuckDB</a>：同样一份数据，整个库比 Umami 跑在
   PostgreSQL 上小 <strong>28 倍</strong>，而面板上那个要一秒的查询，在这里是毫秒。
   十五个月的历史变成同一块盘上的七年。确切的倍数取决于你的 URL 与标题有多重复 ——
-  整个库是 28 倍，单行的边际成本更多，<a href="blog/why-duckdb/">为什么是 DuckDB</a>那篇讲的就是这个 ——
+  整个库是 28 倍，单行的边际成本更多，<a href="blog/why-duckdb/">为什么是 DuckDB</a> 那篇讲的就是这个 ——
   但盘不再是你要操心的事。
 </p>
 <p>
@@ -195,7 +195,7 @@
 
 <h2>留多久，在哪改</h2>
 <p>
-  保留窗口就是<strong>Sumimi 保留多少天历史</strong>。它按部署设置，而
+  保留窗口就是 <strong>Sumimi 保留多少天历史</strong>。它按部署设置，而
   <code>sumimi prune</code> 用它决定删什么
 </p>
 <ul>
@@ -411,7 +411,7 @@
   </p>
   <p>
     很长一段时间的规矩是 <strong>68 MB + 每 1000 请求/秒 7.8 MB</strong> ——
-    峰值随流量涨，因为分配器留着每个请求的页。改过七处之后曲线是<strong>平的</strong>：
+    峰值随流量涨，因为分配器留着每个请求的页。改过五处之后曲线是<strong>平的</strong>：
     5 000 一秒 110 MB，10 000 一秒 115 MB，而 <strong>20 000 还是 40 000 都是 182 MB</strong>。
     内存不再是小机器的瓶颈。<strong>瓶颈是 CPU</strong> ——
     超过一个核能解析的量，流量会被带着 <code>Retry-After</code> 拒掉而不是排队，峰值不动。
@@ -424,19 +424,19 @@
   </p>
   <p>
     <code>MALLOC_MMAP_THRESHOLD_=65536</code> 让 glibc 把大块的页还给操作系统而不是留着。
-    在同一台服务器、同样的速率、其它什么都不变的情况下量的：峰值 <strong>−12% 到 −21%</strong>。
+    在同一台服务器、同样的速率、其它什么都不变的情况下量的：峰值 <strong>−17% 到 −23%</strong>。
     代价是每个大块一次系统调用，大约是吞吐的 <strong>5%</strong>。
     它是一个旋钮，不是白捡的便宜 —— 镜像里设了它，裸机部署也应该设。
   </p>
 </div>
 <ul class="stats">
   <li>
-    <span class="stat-value">15 000 /s</span>
-    <span class="stat-label"><strong>512 MB</strong> 机器上的安全速率 —— 内存能装下 20 000/s 还余 74 MB，而公网比回环大概多耗 20% 内存</span>
+    <span class="stat-value">8 000 /s</span>
+    <span class="stat-label"><strong>512 MB</strong> 机器上的安全速率 —— 单核走真实网络该跑的数，而公网比回环大概多耗 20% 内存</span>
   </li>
   <li>
-    <span class="stat-value">30 000 /s</span>
-    <span class="stat-label"><strong>1 GB</strong> 机器上的安全速率 —— 预算翻倍，天花板也跟着翻倍</span>
+    <span class="stat-value">8 000 /s</span>
+    <span class="stat-label"><strong>1 GB</strong> 机器上的安全速率 —— 内存预算翻倍，但走真实网络时一个核仍然是那个极限</span>
   </li>
   <li>
     <span class="stat-value">~19 700 /s</span>
@@ -524,7 +524,7 @@
 <p>
   这个差距不是细节：PostgreSQL 在一张只追加的表上把 <strong>68% 的空间花在索引</strong>上，
   而列式存储引擎压的是重复。这些数是怎么量的 —— 以及量的时候有哪些坑 ——
-  在<a href="blog/why-duckdb/">为什么是 DuckDB</a>与<a href="blog/how-much-traffic/">小机器能接多少流量</a>两篇里。
+  在<a href="blog/why-duckdb/">为什么是 DuckDB</a> 与<a href="blog/how-much-traffic/">小机器能接多少流量</a>两篇里。
 </p>
 
 <h2>接下来去哪</h2>

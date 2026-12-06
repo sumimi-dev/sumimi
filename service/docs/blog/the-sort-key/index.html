@@ -176,17 +176,18 @@
       </p>
       <ul>
         <li><strong>8.5% on the Parquet shard</strong> — 19.1 → 17.5 bytes/row;</li>
-        <li><strong>13% on ClickHouse</strong> — 147.6 MB → 128.2 MB, in the key experiment.</li>
+        <li><strong>1.58&times; on the ClickHouse side</strong> — its own file at 80.0 MB against our
+        Parquet cold tier's 50.6 MB, on the same rows.</li>
       </ul>
       <p>
-        <strong>Those two rounds are not the same measurement, and this is where the two sets of numbers
-        in this post come from.</strong> The 147.6 MB above is the <strong>key experiment round</strong>: a
-        single ClickHouse instance on the key dataset, before and after the key change. The 55.7 MB and
-        the 50.6 MB in the first table are the <strong>four-way comparison round</strong> — the same
-        instance measured again in a later round, on the current product schema, with the
+        <strong>Those two numbers are not the same measurement, and this is where the two sets of numbers
+        in this post come from.</strong> The 80.0 MB and the 50.6 MB are the <strong>current-schema
+        round</strong>: the column store measured with the product's
         <a href="#where-the-difference-sits-column-by-column">current column layout</a> and the archive
-        job's own Parquet shards. The later round's numbers are the smaller ones, because the schema
-        changed between the two rounds; the key experiment's 147.6 MB is the older, larger figure.
+        job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first table are the
+        <strong>four-way comparison round</strong> — the same instance measured again in a later round,
+        on the current product schema, with the archive job's own Parquet shards. The later round's
+        numbers are the smaller ones, because the schema changed between the two rounds.
         Anywhere a number appears below, the round it came from is named.
       </p>
       <p>
@@ -331,9 +332,9 @@
         <strong>Those are two different units, and they do not add up to the same thing.</strong>
         28.31 B/row is the <strong>sum of the compressed column bytes</strong>; 28.9 B/row is the
         <strong>whole file</strong>, which also carries the file header, the row-group indexes
-        and the block granularity. So 28.31 &times; 2,767,665 rows is about 78.3 MB of column
+        and the block granularity. So 28.31 &times; 2,767,665 rows is about 78.4 MB of column
         data, and the file that holds it measures <strong>80.0 MB</strong> — the extra
-        1.7 MB is the file's own overhead, not more data.
+        1.6 MB is the file's own overhead, not more data.
       </p>
 
       <h2>The other thing that makes a file bigger than its rows</h2>
@@ -574,7 +575,7 @@
       <h2>What these numbers do and do not cover</h2>
       <ul>
         <li><strong>One dataset, one machine</strong>: 2,767,665 rows · 56 columns · three sites · DuckDB 2.0.1 (macOS / arm64).</li>
-        <li><strong>Three rounds, and they are named where they appear</strong>: the key experiment (147.6 MB → 128.2 MB), the four-way comparison (55.7 MB, 65.7 MB, 121.4 MB, 50.8 MB), and the current-schema run (80.0 MB against 50.6 MB, 28.9 B/row for ClickHouse). Only the first two share a dataset; the third has the current schema and is not comparable with them line by line.</li>
+        <li><strong>Two rounds, and they are named where they appear</strong>: the four-way comparison (55.7 MB, 65.7 MB, 121.4 MB, 50.8 MB) and the current-schema run (80.0 MB against 50.6 MB, 28.9 B/row for ClickHouse). The second has the current schema and is not comparable with the first line by line.</li>
         <li>The Parquet side was written with ZSTD; the DuckDB side uses the engine's own per-column choices.</li>
         <li><strong>Which internal step frees the blocks, we did not establish</strong> — the appender's row-group handling, or the WAL checkpoint. What we do know: <strong>a rewrite gives them back and a bigger batch does not</strong>.</li>
         <li>The method is written up in <a href="/blog/version-by-version/">version by version</a>; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05"><code>benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05</code></a> folder of the public repository.</li>

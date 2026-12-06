@@ -82,7 +82,7 @@
         <strong>在数字之前还有一件事，因为那才是你要做的决定。</strong>如果你要从 Umami 搬过来：
         Umami 的事实表叫 <code>website_event</code>，我们的也叫这个 —— 同一个名字指同一件东西，
         所以从 Umami 过来的一行能直接放进我们这张表，两张表可以当一张读。
-        <a href="../leaving-umami/">离开 Umami</a>那一篇是这一篇的另一半：一个越用越大的 Umami
+        <a href="../leaving-umami/">离开 Umami</a> 那一篇是这一篇的另一半：一个越用越大的 Umami
         装在机器上，看起来是什么样子。
       </p>
       <p>
@@ -250,7 +250,7 @@
 
       <h2>事实表为什么一个索引都不留</h2>
       <p>
-        DuckDB 有<strong>zonemap</strong> —— 每一列、每个行组一份 min 和一份 max —— 而且它跟着数据白送。
+        DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min 和一份 max —— 而且它跟着数据白送。
         zonemap 是让引擎整段跳过数据的东西：如果你要的行都在 10:00 之后，那么每个 max 早于 10:00 的
         行组连打开都不用打开就跳过了。在这张表上它已经够了：查询计划跟 PostgreSQL 的一模一样，
         扫描时间也一模一样（2 000 000 行，0.005 s）。

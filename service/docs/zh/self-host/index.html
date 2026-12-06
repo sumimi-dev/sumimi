@@ -295,6 +295,12 @@ sumimi serve --dir /var/lib/sumimi \
       那就在前面放一个。服务器绑在 <code>127.0.0.1</code> 上，
       所以外网直接碰不到它；代理负责终结 TLS，再转发明文 HTTP。
     </p>
+    <p>
+      下面的配置转发到 <strong>3999</strong> 端口，所以服务器要起在那个端口上 ——
+      默认是 3000，而代理指错端口正是这个方案唯一会踩的坑：
+    </p>
+    <pre class="shell"><code>sumimi service stop --dir /var/lib/sumimi
+sumimi service start --dir /var/lib/sumimi --port 3999</code></pre>
     <h4>Caddy</h4>
     <p>
       Caddy 自己就能拿到并续期 Let's Encrypt 的证书 —— 不用 cron，不用 certbot。

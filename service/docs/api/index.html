@@ -311,7 +311,8 @@
     "createdAt": "2026-01-15T03:30:00",
     "updatedAt": "2026-01-15T03:30:00",
     "retentionDays": 365,
-    "regionHeader": null
+    "regionHeader": null,
+    "settings": {}
   }
 ]</code></pre>
       </div>
@@ -337,8 +338,28 @@
   "domain": "blog.example.com",
   "createdAt": "2026-01-15T03:30:00",
   "updatedAt": "2026-01-15T03:30:00",
-  "retentionDays": 365
+  "retentionDays": 365,
+  "settings": {}
 }</code></pre>
+        <p>
+          <code>settings</code> is the site's own set of switches — the per-site overrides of
+          the instance's defaults. It is always in the response, empty when the site sets
+          nothing. A switch that is <strong>absent</strong> inherits the instance's default, so
+          you only name the ones you want to change; <code>null</code> means the same as
+          absent. The switch names are
+          <code>store_raw</code>, <code>store_titles</code>,
+          <code>store_referrer_path</code>, <code>store_referrer_query</code>,
+          <code>keep_query</code>, <code>store_click_ids</code>,
+          <code>store_coordinates</code>, <code>store_web_vitals</code>,
+          <code>store_session_start</code>, <code>store_language</code>,
+          <code>store_screen</code> and <code>session_scope</code> — a name the server does not
+          know is rejected with <code>400</code>.
+        </p>
+        <pre class="shell"><code><span class="cmt"># a site that keeps the raw address and the page title</span>
+curl -X POST https://analytics.example.com/api/websites \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"My Blog","settings":{"store_raw":false,"store_titles":false}}'</code></pre>
         <p><code>409</code> if a website with that domain already exists.</p>
       </div>
     </details>
@@ -365,6 +386,9 @@
           <code>retentionDays</code> is <code>0</code> for "keep forever". <code>regionHeader</code>
           names the request header that carries the region code; omit it to keep the current
           setting. A <code>null</code> value does not clear it — the header stays as it was.
+          <code>settings</code> <strong>replaces</strong> the whole switch object: send
+          <code>{}</code> or <code>null</code> to put every switch back to the instance's
+          default.
         </p>
       </div>
     </details>
@@ -399,6 +423,7 @@
           <tr><td><code>offset</code></td><td>integer</td><td>Rows to skip, for pagination.</td></tr>
           <tr><td><code>event</code></td><td>string</td><td>Filter by event name. Accepted by the events breakdown and the events list.</td></tr>
           <tr><td><code>query</code></td><td>string</td><td>Substring filter on the event data. Accepted by the events list only.</td></tr>
+          <tr><td><code>markers</code></td><td>string</td><td>The kinds of <strong>marked</strong> traffic to count anyway, comma-separated — <code>dev</code>, <code>test</code>, <code>bot-ai</code>, <code>bot-se</code>, <code>bot-social</code>, <code>bot-other</code>. Marked traffic is <strong>not</strong> part of the numbers by default, so this is how you include it. A group counts all the kinds in it (<code>bot-ai</code> covers OpenAI, Anthropic, Perplexity and Apple); a name the server does not know counts nothing.</td></tr>
         </tbody>
       </table>
     </div>
@@ -495,7 +520,9 @@
         <p>
           The <code>pages</code> breakdown also returns the URL in a <code>url</code> field; the
           <code>timeseries</code> breakdown also returns the bucket start in a
-          <code>date</code> field. Other breakdowns return <code>name</code> and
+          <code>date</code> field; the <code>query-parameters</code> breakdown returns
+          <code>name</code>, <code>value</code> and <code>count</code>. The other breakdowns
+          return <code>name</code> and
           <code>value</code> only.
         </p>
       </div>
@@ -514,9 +541,11 @@
     "createdAt": "2026-01-15T03:30:00",
     "updatedAt": "2026-01-15T03:42:10",
     "hostname": "blog.example.com",
+    "channel": "search",
     "url": "/posts/hello",
     "title": "Hello",
     "referrer": "https://news.example.com/",
+    "referrerPath": "/articles/one",
     "entryUrl": "/posts/hello",
     "browser": "Chrome",
     "os": "Linux",
@@ -533,7 +562,9 @@
         <p>
           A session row holds the <em>latest</em> view of a session and is updated in place;
           events are append-only. There is no IP address field, because no IP address is
-          stored.
+          stored. <code>channel</code> is where the visit came from (direct, search, social,
+          email, ads) and <code>referrerPath</code> is the path of the referring page — both
+          are only there if the referrer had one.
         </p>
       </div>
     </details>
@@ -574,7 +605,7 @@
       <div class="endpoint-body">
         <p>What happened in this instance, newest first.</p>
         <pre class="shell"><code>curl -H "authorization: Bearer $TOKEN" \
-  'http://127.0.0.1:3999/api/logs?kind=import&amp;limit=20'</code></pre>
+  'http://127.0.0.1:3000/api/logs?kind=import&amp;limit=20'</code></pre>
         <pre class="shell"><code>[
   {
     "at": "2026-03-01T12:00:00",
@@ -597,7 +628,7 @@
           lands in one transaction, so a dump that fails halfway does not leave half a
           week of rows behind.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/gsc/import \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/gsc/import \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{
     "website": "3f2a1b4c-...",
@@ -649,7 +680,7 @@
           question and the answer are stored — so a saved report is a saved
           <strong>question</strong>, not a saved number.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/snapshots \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/snapshots \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{
     "name": "monday",
@@ -706,7 +737,7 @@
           the numbers that came back. So the answer cannot disagree with the dashboard,
           it cannot invent a number, and it needs no API key: nothing leaves the box.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/chat/sessions/9f1c.../ask \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/chat/sessions/9f1c.../ask \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "question": "why did traffic drop last week?" }'</code></pre>
         <pre class="shell"><code>{
@@ -736,7 +767,7 @@
           The same assistant, without the conversation: one question, one answer, nothing
           written down. It is what the MCP server calls.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/websites/3f2a.../ask \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../ask \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "question": "how many visitors in the last 30 days?" }'</code></pre>
         <pre class="shell"><code>{
@@ -758,7 +789,7 @@
           one; <code>GET /api/teams/:id</code> returns one and <code>DELETE</code> removes it
           along with its memberships.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/teams \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/teams \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "name": "Marketing" }'</code></pre>
       </div>
@@ -777,7 +808,7 @@
           <strong>instance</strong> role. Putting an account in a team never takes its
           instance rights away, and taking it out never gives it any back.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/teams/7a2e.../members \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/teams/7a2e.../members \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "username": "alice", "role": "viewer" }'</code></pre>
       </div>
@@ -814,7 +845,7 @@
           <code>8.8.8.8:53</code>), so "the site is down" and "this machine has no
           internet" are never confused.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/websites/3f2a.../uptime/check \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../uptime/check \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "timeout": 10 }'</code></pre>
       </div>
@@ -828,7 +859,7 @@
           the login page, the API. The website's own domain is always watched;
           these are the others.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/websites/3f2a.../uptime/endpoints \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../uptime/endpoints \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "url": "https://example.com/health" }'</code></pre>
         <p>
@@ -860,26 +891,26 @@
       Log in, create a website, send a hit and read the statistics back — end to end:
     </p>
     <pre class="shell"><code><span class="cmt"># 1. log in</span>
-TOKEN=$(curl -s -X POST http://127.0.0.1:3999/api/login \
+TOKEN=$(curl -s -X POST http://127.0.0.1:3000/api/login \
   -H 'content-type: application/json' \
   -d '{"username":"admin","password":"a-long-passphrase"}' \
   | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 
 <span class="cmt"># 2. create a website</span>
-SITE=$(curl -s -X POST http://127.0.0.1:3999/api/websites \
+SITE=$(curl -s -X POST http://127.0.0.1:3000/api/websites \
   -H 'content-type: application/json' \
   -H "authorization: Bearer $TOKEN" \
   -d '{"name":"My Blog","domain":"blog.example.com"}' \
   | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
 
 <span class="cmt"># 3. send a page view</span>
-curl -s -X POST http://127.0.0.1:3999/api/send \
+curl -s -X POST http://127.0.0.1:3000/api/send \
   -H 'content-type: application/json' \
   -d "{\"type\":\"event\",\"website\":\"$SITE\",\"payload\":{\"url\":\"/hello\"}}"
 
 <span class="cmt"># 4. read the numbers</span>
 sleep 3
-curl -s "http://127.0.0.1:3999/api/websites/$SITE/stats" \
+curl -s "http://127.0.0.1:3000/api/websites/$SITE/stats" \
   -H "authorization: Bearer $TOKEN"</code></pre>
 
     <p class="footnote">

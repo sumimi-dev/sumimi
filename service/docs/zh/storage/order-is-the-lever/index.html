@@ -107,7 +107,7 @@
         Parquet 是个标准的列式文件格式，所以 DuckDB · Spark · Polars · pandas 都读得了它
       </p>
       <p>
-        冷层的分片按 <code>(日, visit_id, event_id)</code> 写：日第一位（它是固定的秒数，分区与过滤都对它友好）·
+        冷层的分片按 <code>（日，visit_id，event_id）</code> 写：日第一位（它是固定的秒数，分区与过滤都对它友好）·
         然后访问（把一次访问的行聚起来）· 然后事件（访问之内再排序）。有一个测试守着它
       </p>
       <p>

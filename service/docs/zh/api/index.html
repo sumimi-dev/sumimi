@@ -304,7 +304,8 @@
     "createdAt": "2026-01-15T03:30:00",
     "updatedAt": "2026-01-15T03:30:00",
     "retentionDays": 365,
-    "regionHeader": null
+    "regionHeader": null,
+    "settings": {}
   }
 ]</code></pre>
       </div>
@@ -329,8 +330,24 @@
   "domain": "blog.example.com",
   "createdAt": "2026-01-15T03:30:00",
   "updatedAt": "2026-01-15T03:30:00",
-  "retentionDays": 365
+  "retentionDays": 365,
+  "settings": {}
 }</code></pre>
+        <p>
+          <code>settings</code> 是这个站自己的一组开关 —— 站点对实例默认值的逐项覆盖。它总在响应里，
+          站点什么都没设的时候就是空的。<strong>没出现</strong>的开关沿用实例默认值，所以只写你想改的那几个；
+          <code>null</code> 与不写一样。开关的名字是
+          <code>store_raw</code>、<code>store_titles</code>、<code>store_referrer_path</code>、
+          <code>store_referrer_query</code>、<code>keep_query</code>、<code>store_click_ids</code>、
+          <code>store_coordinates</code>、<code>store_web_vitals</code>、
+          <code>store_session_start</code>、<code>store_language</code>、<code>store_screen</code>
+          和 <code>session_scope</code> —— 服务器不认识的开关名会被 <code>400</code> 挡掉。
+        </p>
+        <pre class="shell"><code><span class="cmt"># 一个不存原始地址也不存页面标题的站点</span>
+curl -X POST https://analytics.example.com/api/websites \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"My Blog","settings":{"store_raw":false,"store_titles":false}}'</code></pre>
         <p>这个域名已经有站点了就返回 <code>409</code>。</p>
       </div>
     </details>
@@ -356,7 +373,8 @@
         <p>
           <code>retentionDays</code> 是 <code>0</code> 表示「永久保留」。<code>regionHeader</code>
           写的是承载区域码的那个请求头；不写就保持当前设置。填 <code>null</code> 并不会清掉它 ——
-          那个头还按原来的来。
+          那个头还按原来的来。<code>settings</code> 是<strong>整个替换</strong>那组开关：发
+          <code>{}</code> 或 <code>null</code> 就把每一个开关都放回实例默认值。
         </p>
       </div>
     </details>
@@ -390,6 +408,7 @@
           <tr><td><code>offset</code></td><td>整数</td><td>跳过多少行，用于翻页。</td></tr>
           <tr><td><code>event</code></td><td>字符串</td><td>按事件名过滤。事件分解和事件列表都收。</td></tr>
           <tr><td><code>query</code></td><td>字符串</td><td>对事件数据做子串过滤。只有事件列表收。</td></tr>
+          <tr><td><code>markers</code></td><td>字符串</td><td>要照样算进去的<strong>被标记</strong>流量，逗号分隔 —— <code>dev</code>、<code>test</code>、<code>bot-ai</code>、<code>bot-se</code>、<code>bot-social</code>、<code>bot-other</code>。被标记的流量<strong>默认不计入</strong>这些数字，所以要靠这个参数把它放进来。一个组算它里面所有的种类（<code>bot-ai</code> 覆盖 OpenAI · Anthropic · Perplexity · Apple）；服务器不认识的字什么都不算。</td></tr>
         </tbody>
       </table>
     </div>
@@ -479,7 +498,8 @@
 ]</code></pre>
         <p>
           <code>pages</code> 分解还会在 <code>url</code> 字段里给出 URL；<code>timeseries</code>
-          分解还会在 <code>date</code> 字段里给出这个桶的起点。其余分解只返回
+          分解还会在 <code>date</code> 字段里给出这个桶的起点；<code>query-parameters</code>
+          分解返回 <code>name</code>、<code>value</code> 和 <code>count</code>。其余分解只返回
           <code>name</code> 和 <code>value</code>。
         </p>
       </div>
@@ -498,9 +518,11 @@
     "createdAt": "2026-01-15T03:30:00",
     "updatedAt": "2026-01-15T03:42:10",
     "hostname": "blog.example.com",
+    "channel": "search",
     "url": "/posts/hello",
     "title": "Hello",
     "referrer": "https://news.example.com/",
+    "referrerPath": "/articles/one",
     "entryUrl": "/posts/hello",
     "browser": "Chrome",
     "os": "Linux",
@@ -516,7 +538,9 @@
 ]</code></pre>
         <p>
           一行会话记录存的是这个会话<em>最新</em>那一次浏览，是原地更新的；事件是只追加的。
-          没有 IP 地址字段，因为根本不存 IP 地址。
+          没有 IP 地址字段，因为根本不存 IP 地址。<code>channel</code> 是这次访问的来源
+          （direct · search · social · email · ads），<code>referrerPath</code> 是来源页的路径 ——
+          两者只有来源页里有的时候才有。
         </p>
       </div>
     </details>
@@ -555,7 +579,7 @@
       <div class="endpoint-body">
         <p>这个实例里发生过什么，最新的在最前面。</p>
         <pre class="shell"><code>curl -H "authorization: Bearer $TOKEN" \
-  'http://127.0.0.1:3999/api/logs?kind=import&amp;limit=20'</code></pre>
+  'http://127.0.0.1:3000/api/logs?kind=import&amp;limit=20'</code></pre>
         <pre class="shell"><code>[
   {
     "at": "2026-03-01T12:00:00",
@@ -577,7 +601,7 @@
           导入一份 Search Console 导出。<strong>要么全进要么全不进</strong>：整个文件在同一个
           事务里落地，所以一个中途失败的导出不留下半周的残行。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/gsc/import \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/gsc/import \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{
     "website": "3f2a1b4c-...",
@@ -628,7 +652,7 @@
           给一份报表起个名字存下来。报表是<em>现在</em>跑的，问题跟答案都存下来 —— 所以存下来
           的是一份保存的<strong>问题</strong>，不是一个保存的数字。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/snapshots \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/snapshots \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{
     "name": "monday",
@@ -683,7 +707,7 @@
           答案从回来的那些数字里写出来。所以答案不会跟面板对不上，不会编出数字来，也不需要
           API key：什么都没有离开这台机器。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/chat/sessions/9f1c.../ask \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/chat/sessions/9f1c.../ask \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "question": "why did traffic drop last week?" }'</code></pre>
         <pre class="shell"><code>{
@@ -711,7 +735,7 @@
         <p>
           同一个助手，只是没有对话：一个问题，一个答案，什么都不记下来。MCP 服务器调的就是它。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/websites/3f2a.../ask \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../ask \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "question": "how many visitors in the last 30 days?" }'</code></pre>
         <pre class="shell"><code>{
@@ -732,7 +756,7 @@
           这个实例的团队。<code>GET</code> 把它们列出来，<code>POST</code> 建一个；
           <code>GET /api/teams/:id</code> 返回一个，<code>DELETE</code> 把它连同成员一起删掉。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/teams \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/teams \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "name": "Marketing" }'</code></pre>
       </div>
@@ -750,7 +774,7 @@
           <strong>团队</strong>角色写在成员关系上；账号自己保留它的<strong>实例</strong>角色。
           把一个账号放进团队从来不会拿走它的实例权限，把它拿出来也不会给它加回去。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/teams/7a2e.../members \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/teams/7a2e.../members \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "username": "alice", "role": "viewer" }'</code></pre>
       </div>
@@ -784,7 +808,7 @@
           检查失败的时候还会问两个参照物（<code>bing.com</code> 和
           <code>8.8.8.8:53</code>），所以「站挂了」和「这台机器没网」不会搞混。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/websites/3f2a.../uptime/check \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../uptime/check \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "timeout": 10 }'</code></pre>
       </div>
@@ -797,7 +821,7 @@
           一个站点的<strong>额外</strong>接口 —— 健康检查、登录页、API。站点自己的域名一直
           在看着，这些是另外的那些。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3999/api/websites/3f2a.../uptime/endpoints \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../uptime/endpoints \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{ "url": "https://example.com/health" }'</code></pre>
         <p>
@@ -829,26 +853,26 @@
       登录、建一个站点、发一次上报、再把统计读回来 —— 一条龙：
     </p>
     <pre class="shell"><code><span class="cmt"># 1. 登录</span>
-TOKEN=$(curl -s -X POST http://127.0.0.1:3999/api/login \
+TOKEN=$(curl -s -X POST http://127.0.0.1:3000/api/login \
   -H 'content-type: application/json' \
   -d '{"username":"admin","password":"a-long-passphrase"}' \
   | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 
 <span class="cmt"># 2. 建一个站点</span>
-SITE=$(curl -s -X POST http://127.0.0.1:3999/api/websites \
+SITE=$(curl -s -X POST http://127.0.0.1:3000/api/websites \
   -H 'content-type: application/json' \
   -H "authorization: Bearer $TOKEN" \
   -d '{"name":"My Blog","domain":"blog.example.com"}' \
   | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
 
 <span class="cmt"># 3. 发一次页面浏览</span>
-curl -s -X POST http://127.0.0.1:3999/api/send \
+curl -s -X POST http://127.0.0.1:3000/api/send \
   -H 'content-type: application/json' \
   -d "{\"type\":\"event\",\"website\":\"$SITE\",\"payload\":{\"url\":\"/hello\"}}"
 
 <span class="cmt"># 4. 把数字读出来</span>
 sleep 3
-curl -s "http://127.0.0.1:3999/api/websites/$SITE/stats" \
+curl -s "http://127.0.0.1:3000/api/websites/$SITE/stats" \
   -H "authorization: Bearer $TOKEN"</code></pre>
 
     <p class="footnote">

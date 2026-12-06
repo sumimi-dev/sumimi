@@ -161,15 +161,16 @@
       </p>
       <ul>
         <li><strong>Parquet 分片上 8.5%</strong> —— 19.1 → 17.5 B/行；</li>
-        <li><strong>ClickHouse 那一侧 13%</strong> —— 147.6 MB → 128.2 MB，键实验那一轮。</li>
+        <li><strong>ClickHouse 那一侧 1.58 倍</strong> —— 它自己的文件 80.0 MB，对我们的 Parquet 冷层
+        50.6 MB，同样的那批行。</li>
       </ul>
       <p>
-        <strong>这两轮不是同一次测量，而这一篇里两套数就是从这儿来的。</strong>上面那个 147.6 MB 来自
-        <strong>键实验那一轮</strong>：改键之前与之后的同一个 ClickHouse 实例。前面第一张表里的
-        55.7 MB 与 50.6 MB 来自<strong>四种放法对照那一轮</strong> —— 同一个实例在后面一轮里用产品
-        现在的 schema、现在的<a href="#where-the-difference-sits-column-by-column">列形状</a>，以及
-        归档作业自己的 Parquet 分片，重新量了一次。后面这一轮的数更小，因为两轮之间 schema 变了；
-        键实验那一轮的 147.6 MB 是更早、更大的那个数。下面每个数出现的地方，都标着它来自哪一轮。
+        <strong>这两个数不是同一次测量，而这一篇里两套数就是从这儿来的。</strong>上面那个 80.0 MB 与
+        50.6 MB 来自<strong>用现在的 schema 那一轮</strong>：那个列式存储是用产品现在的
+        <a href="#where-the-difference-sits-column-by-column">列形状</a>，以及归档作业自己的 Parquet
+        分片量出来的。前面第一张表里的 55.7 MB 与 50.6 MB 来自<strong>四种放法对照那一轮</strong> ——
+        同一个实例在后面一轮里用产品现在的 schema、连归档作业自己的 Parquet 分片一起重新量了一次。
+        后面这一轮的数更小，因为两轮之间 schema 变了。下面每个数出现的地方，都标着它来自哪一轮。
       </p>
       <p>
         这个数就是那个窍门的价钱，而把它用在 Parquet 那一侧，正是存储上的差距被抹平的那一步：
@@ -504,7 +505,7 @@
       <h2>这些数的边界</h2>
       <ul>
         <li><strong>一份数据，一台机器</strong>：2,767,665 行 · 56 列 · 三个站 · DuckDB 2.0.1（macOS / arm64）。</li>
-        <li><strong>三轮，各自出现在哪儿标着哪儿</strong>：键实验（147.6 MB → 128.2 MB）、四种放法对照（55.7 MB、65.7 MB、121.4 MB、50.8 MB）、现在 schema 那一轮（80.0 MB 对 50.6 MB，ClickHouse 28.9 B/行）。只有前两轮共享同一份数据；第三轮用的是现在的 schema，不能跟它们逐行对照。</li>
+        <li><strong>两轮，各自出现在哪儿标着哪儿</strong>：四种放法对照（55.7 MB、65.7 MB、121.4 MB、50.8 MB）、现在 schema 那一轮（80.0 MB 对 50.6 MB，ClickHouse 28.9 B/行）。后一轮用的是现在的 schema，不能跟前一轮逐行对照。</li>
         <li>Parquet 那一侧用 ZSTD；DuckDB 那一侧用引擎自己的逐列选择。</li>
         <li><strong>是哪一步把块放出来的，我们没有查清</strong> —— Appender 的行组处理，还是 WAL 的 checkpoint。知道的是：<strong>重写能要回来，更大的批要不回来</strong>。</li>
         <li>方法写在<a href="/zh/blog/version-by-version/">按版本走那一篇</a>里；原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05"><code>benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05</code></a> 目录里。</li>

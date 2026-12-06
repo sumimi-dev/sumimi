@@ -549,7 +549,7 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
         </li>
         <li>
           <strong>先满的是盘。</strong> 每秒 15 000 次浏览是一天 <strong>13 亿次</strong> —— 按开着冷层
-          把历史折进 Parquet 之后每浏览 21 字节算（同样的流量按 23 字节算是 30 GB），
+          把历史折进 Parquet 之后每浏览 21 字节算，
           那是<strong>一天大约 27 GB</strong> 的行，一年 10 TB。
           想留的历史留着，剩下的交给保留窗口和 <code>sumimi prune</code>，另外记得做备份。
         </li>

@@ -95,7 +95,7 @@
 
     <h3>我需要一个域名吗？</h3>
     <p>
-      不需要。你可以跑在 <code>http://localhost:3999</code> 上，从一个本地站点采数据。只有当你想把它公开
+      不需要。你可以跑在 <code>http://localhost:3000</code> 上，从一个本地站点采数据。只有当你想把它公开
       提供服务时才需要域名和 TLS，而那又要求你统计的站点不在 <code>localhost</code> 上 —— 浏览器会拒绝向
       不安全的源发混合内容请求。
     </p>
@@ -103,8 +103,8 @@
     <h3>系统要求是什么？</h3>
     <p>
       一台 64 位的 Linux 机器（或者 macOS），1 vCPU，512 MB 内存，再留点磁盘给程序和数据库。数据库随你的
-      流量长大，但一直不大：一次浏览也就几十个字节。DuckDB 默认带一个显式的 256 MB 内存上限，所以 512 MB 的
-      小机器扛得住。
+      流量长大，但一直不大：一次浏览也就几十个字节。DuckDB 默认带一个显式的内存上限 —— 机器内存的四分之一，
+      上限 256 MB —— 所以 512 MB 的小机器拿到的是 <strong>128 MB</strong>，扛得住。
     </p>
 
     <h3>为什么是 DuckDB，不是 SQLite 或 PostgreSQL？</h3>
@@ -194,7 +194,7 @@
     <ul>
       <li><strong>采集器（<code>sumimi.js</code>）</strong> —— 就是放在你自己网站上的那个脚本 —— 被编译进了服务器
         二进制，永远由服务器自己在 <code>/sumimi.js</code> 提供。不管你怎么配，它都在。</li>
-      <li><strong>面板前端（<code>sumimi-app.js</code> 和 <code>sumimi.css</code>）</strong> —— 就是你登录进去看的
+      <li><strong>面板前端（<code>sumimi-app.js</code> 和 <code>sumami.css</code>）</strong> —— 就是你登录进去看的
         那些页面 —— <em>不在</em>二进制里。后端在 <code>/</code> 上给一个极小的 HTML 外壳，指向前端的 base URL，
         默认是 <code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>。jsDelivr 直接供这个公开的
         GitHub 仓库，所以前端永远是最新的，服务器也就保持小。</li>
@@ -202,7 +202,13 @@
     <p>
       在隔离网络的机器上，设成 <code>SUMIMI_APP_URL=/app</code>：后端就改为从自己的 <code>js/</code> 目录提供
       那两个前端文件。不管怎么设，它们也都能直接访问：<code>/app/sumimi-app.js</code> 和
-      <code>/app/sumimi.css</code>。
+      <code>/app/sumami.css</code>。
+    </p>
+    <p>
+      有一件事要知道：后端给的那个 HTML 外壳要的是 <code>/sumimi.css</code>，而那个文件名是
+      <code>sumami.css</code> —— 盘上是，CDN 上也是。所以样式表两种情况下都 404，面板是没有样式
+      的；让它能用的是那个 JavaScript。想把样式找回来，就把 <code>SUMIMI_APP_URL</code> 指到一个
+      用外壳要的那个名字提供文件的基地址上。
     </p>
 
     <h2>安装</h2>
@@ -273,7 +279,9 @@ sumimi service status --dir ~/sumimi</code></pre>
     <p>
       发行包里还带了 <code>sumimi-server</code> 和 <code>sumimi-client</code> 两个指向 <code>sumimi</code> 的
       符号链接，给喜欢显式名字的人 —— 程序按被调用的名字切换模式。没有别的东西要下载。这个包里还有
-      <code>js/</code>（采集器和面板前端）和 <code>docs/</code>（就是这个文档站）。
+      <code>js/</code>（面板前端：<code>sumimi-app.js</code> 与 <code>sumami.css</code>）和
+      <code>docs/</code>（就是这个文档站）。采集器不在那个目录里 —— 它被编进了二进制，在
+      <code>/sumimi.js</code> 上提供。
     </p>
 
     <h3>没有网站我怎么试？</h3>
@@ -453,9 +461,10 @@ sumimi serve --db ./demo.duckdb --port 3000</code></pre>
 
     <h3>为什么没有地区数据？</h3>
     <p>
-      因为 Sumimi 没有 geo-IP 数据库，也从不查一个。地区只有在服务器前面的代理设了一个包含它的请求头时才会被记下来 ——
-      比如 <code>CF-IPCountry</code> —— 而那个请求头名你要写在 <code>SUMIMI_REGION_HEADER</code> 里。
-      没有它，就一点地理信息都不记。
+      因为 Sumimi 不带 geo-IP 数据库，服务器也不会自己去下载。地区只有两种情况下会被记下来：服务器前面的代理
+      设了一个包含它的请求头 —— 比如 <code>CF-IPCountry</code> —— 而那个请求头名你要写在
+      <code>SUMIMI_REGION_HEADER</code> 里；或者你自己用 <code>sumimi geoip download</code> 把地理库
+      下载下来，服务器再去里面查。两种都没有，就一点地理信息都不记。
     </p>
 
     <h3>我要是把邮箱地址放进自定义事件里会怎样？</h3>
@@ -495,8 +504,9 @@ sumimi serve --db ./demo.duckdb --port 3000</code></pre>
     <h3>命令行会写我的数据库吗？会改东西吗？</h3>
     <p>
       除非你让它写，不会。文件以只读方式打开，只有三个例外：<code>prune</code> 强制执行保留窗口，
-      <code>erase</code> 删掉一个网站的数据，<code>seed</code> 写入合成的演示流量。<code>prune</code> 和
-      <code>erase</code> 都会先问一声。它们谁都不会去动服务器当前正开着的那个数据库文件。
+      <code>erase</code> 删掉一个网站的数据，<code>seed</code> 写入合成的演示流量。只有
+      <code>erase</code> 会先问一声 —— 它把网站 id 打出来，要你照着输回去（<code>--yes</code> 跳过这一步）；
+      <code>prune</code> 直接执行。它们谁都不会去动服务器当前正开着的那个数据库文件。
     </p>
 
     <h3>命令行和 API 返回的数字一样吗？</h3>

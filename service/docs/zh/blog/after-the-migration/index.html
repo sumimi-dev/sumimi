@@ -93,7 +93,7 @@
           </thead>
           <tbody>
             <tr><td><strong>事件</strong></td><td><strong>7,344,377</strong> = 7,325,792 次浏览 + 18,585 个自定义事件</td></tr>
-            <tr><td><strong>访客 / 会话</strong></td><td>2,307,917 个不同的 <code>session_id</code> · 4,600,970 个不同的 <code>visit_id</code></td></tr>
+            <tr><td><strong>访客 / 访问</strong></td><td>2,307,917 个不同的 <code>session_id</code> · 4,600,970 个不同的 <code>visit_id</code></td></tr>
             <tr><td><strong>时间</strong></td><td>2023-03-09 → 2026-11-27</td></tr>
             <tr><td><strong>属性与收入</strong></td><td><strong>0 行</strong> —— <strong>属性那一段映射在这份数据上验不了</strong>（要另找样本）</td></tr>
             <tr><td><strong>session 表的缺口</strong></td><td>事件里出现过的访客中 <strong>60,957 个（2.6%）没有对应的 session 行</strong> —— 导入后那些行的维度是空的</td></tr>
@@ -105,7 +105,7 @@
         下面全是<strong>同一批 7,344,377 行</strong>，导成 Parquet（ZSTD）。四行是同一份数据的四种状态，
         依次是<strong>三步改造</strong>：<strong>第一步：形状</strong>（换成我们的表结构）、
         <strong>第二步：行序</strong>（按时间排序）、<strong>第三步：id</strong>（换成我们那种 id）。
-        每一步的号数就是下面三节的号数。
+        下面三节的编号就是这三步的编号。
       </p>
       <div class="table-wrap">
         <table>
@@ -122,7 +122,8 @@
       </div>
       <p>
         这张表当预算看：<strong>改形状多花 163 MB，行序拿回其中 133 MB（82%），而 id rewrite 拿回的比形状花掉的多</strong> ——
-        202 MB。这三个数就是这一篇。
+        202 MB。这三个数就是这一篇。<strong>这三个数都是按那张表的四个状态算出来的</strong>
+        （397.6 → 560.7 → 427.7 → 225.6 MB），不是一个个单独量出来的。
       </p>
       <h3>第一步 · 形状：它让库变大</h3>
       <p>
@@ -305,7 +306,7 @@
         第一次跑、第一次用到它时会被取下来。之后它就在机器上了，这条命令要用的别的东西也都已经在。
       </p>
       <p>
-        <strong>要停多久？</strong> 我们量过的这份库是<strong>七个站 · 730 万行 · 55 秒</strong>搬完
+        <strong>要停多久？</strong> 我们量过的这份库是<strong>八个站 · 730 万行 · 55 秒</strong>搬完
         （读源库、算形状、写 Iceberg 表，全都在这 55 秒里）。<strong>你的库多大，时间就按那个量级走</strong> ——
         百万行那个量级是<strong>十几秒到一分钟</strong>，不是几小时。
         <strong>umami 的服务在这段时间里可以继续跑</strong>；要拿一份完全静止的快照，就先自己停一下 umami。
@@ -349,7 +350,7 @@
       <h3>三 · 该做什么决定</h3>
       <ul>
         <li><strong>先备份 umami</strong> —— 迁移是单向的，退路是那份快照。</li>
-        <li><strong>想对账：自己造那张映射表</strong>（2,307,917 访客 + 4,600,970 会话）。
+        <li><strong>想对账：自己造那张映射表</strong>（2,307,917 访客 + 4,600,970 访问）。
           <strong>导入命令不会替你导出那两张表</strong> —— 得从 umami 那一边自己造。
           <code>session_id</code> 那一半能造（重算那个 md5）；<strong><code>event_id</code> 与
           <code>visit_id</code> 造不出来</strong> —— 它们被重新编号过，umami 的原值没有留下，

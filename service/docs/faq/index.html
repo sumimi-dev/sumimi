@@ -100,7 +100,7 @@
 
     <h3>Do I need a domain?</h3>
     <p>
-      No. You can run it on <code>http://localhost:3999</code> and collect data from a local
+      No. You can run it on <code>http://localhost:3000</code> and collect data from a local
       site. A domain and TLS are only needed if you want to serve it publicly, which in turn
       is needed if the sites you measure are not on <code>localhost</code> — a browser will
       refuse a mixed-content request to an insecure origin.
@@ -110,7 +110,8 @@
     <p>
       A 64-bit Linux box (or macOS), 1 vCPU, 512 MB of RAM and some disk for the programs and
       the database. The database grows with your traffic but stays small: a page view is a few
-      dozen bytes. DuckDB runs with an explicit 256 MB memory limit by default so a 512 MB box
+      dozen bytes. DuckDB runs with an explicit memory limit by default — a quarter of the
+      machine's RAM, capped at 256 MB — so a 512 MB box gets <strong>128 MB</strong> and
       survives.
     </p>
 
@@ -224,7 +225,7 @@
         website — is compiled into the server binary and always served by the server itself at
         <code>/sumimi.js</code>. It is always available, whatever you configure.</li>
       <li><strong>The dashboard frontend (<code>sumimi-app.js</code> and
-        <code>sumimi.css</code>)</strong> — the pages you log into — is <em>not</em> in the
+        <code>sumami.css</code>)</strong> — the pages you log into — is <em>not</em> in the
         binary. The backend serves a tiny HTML shell at <code>/</code> that points at the
         frontend's base URL, which defaults to
         <code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>. jsDelivr serves this
@@ -234,8 +235,15 @@
     <p>
       On an air-gapped machine, set <code>SUMIMI_APP_URL=/app</code>: the backend then serves
       the two frontend files from its own <code>js/</code> directory instead. They are also
-      reachable directly at <code>/app/sumimi-app.js</code> and <code>/app/sumimi.css</code>
+      reachable directly at <code>/app/sumimi-app.js</code> and <code>/app/sumami.css</code>
       either way.
+    </p>
+    <p>
+      One thing to know: the HTML shell the backend serves asks for <code>/sumimi.css</code>,
+      but the file is named <code>sumami.css</code> — on disk and on the CDN alike. So the
+      stylesheet 404s either way and the dashboard runs unstyled; the JavaScript is what
+      makes it work. Point <code>SUMIMI_APP_URL</code> at a base that serves the file under
+      the name the shell asks for if you want the styling back.
     </p>
 
     <h2>Installation</h2>
@@ -316,8 +324,10 @@ sumimi service status --dir ~/sumimi</code></pre>
       The release archive also ships <code>sumimi-server</code> and <code>sumimi-client</code>
       as symlinks to <code>sumimi</code>, for people who prefer the explicit names — the
       program switches mode by the name it was invoked under. There is nothing extra to
-      download. The archive also contains <code>js/</code> (the tracker and the dashboard
-      frontend) and <code>docs/</code> (this documentation site).
+      download. The archive also contains <code>js/</code> (the dashboard frontend:
+      <code>sumimi-app.js</code> and <code>sumami.css</code>) and <code>docs/</code> (this
+      documentation site). The tracker is not in that directory — it is compiled into the
+      binary and served at <code>/sumimi.js</code>.
     </p>
 
     <h3>How do I try it without a website?</h3>
@@ -539,10 +549,12 @@ sumimi serve --db ./demo.duckdb --port 3000</code></pre>
 
     <h3>Why is there no region data?</h3>
     <p>
-      Because Sumimi has no geo-IP database and never looks one up. A region is recorded only
-      if a proxy in front of the server sets a header containing it — <code>CF-IPCountry</code>,
-      for example — and you name that header in <code>SUMIMI_REGION_HEADER</code>. Without
-      that, no geography is recorded at all.
+      Because no geo-IP database ships with Sumimi and the server never downloads one. A region
+      is recorded only in one of two ways: a proxy in front of the server sets a header
+      containing it — <code>CF-IPCountry</code>, for example — and you name that header in
+      <code>SUMIMI_REGION_HEADER</code>; or you download the database yourself with
+      <code>sumimi geoip download</code>, and the server then looks the address up in it.
+      Without either of those, no geography is recorded at all.
     </p>
 
     <h3>What happens if I put an email address in a custom event?</h3>
@@ -592,8 +604,10 @@ sumimi serve --db ./demo.duckdb --port 3000</code></pre>
     <p>
       Not unless you ask it to. The file is opened read-only, with three exceptions:
       <code>prune</code> enforces the retention window, <code>erase</code> deletes a
-      website's data and <code>seed</code> writes synthetic demo traffic. <code>prune</code>
-      and <code>erase</code> ask for confirmation. None of them ever touches a database file
+      website's data and <code>seed</code> writes synthetic demo traffic. Only
+      <code>erase</code> asks for confirmation — it prints the website id and wants you to
+      type it back (<code>--yes</code> skips that); <code>prune</code> runs straight away.
+      None of them ever touches a database file
       that the server currently has open.
     </p>
 

@@ -93,19 +93,19 @@
           <tr><th>我想……</th><th>命令</th></tr>
         </thead>
         <tbody>
-          <tr><td>跑服务器</td><td><code>sumimi serve --db ./sumimi.duckdb --port 3000</code></td></tr>
+          <tr><td>跑服务器</td><td><code>sumimi serve --db ./sumimi/data.duckdb --port 3000</code></td></tr>
           <tr><td>管理管理员账号</td><td><code>sumimi admin --username admin</code></td></tr>
           <tr><td>打印解析后的配置</td><td><code>sumimi config</code></td></tr>
           <tr><td>分析一个数据库</td><td><code>sumimi summary &lt;website-id&gt; --from 7d</code></td></tr>
-          <tr><td>把流量拆开看</td><td><code>sumimi pages</code>、<code>sumimi referrers</code>、<code>sumimi browsers</code>、<code>sumimi os</code>、<code>sumimi devices</code>、<code>sumimi regions</code>、<code>sumimi languages</code>、<code>sumimi screens</code></td></tr>
+          <tr><td>把流量拆开看</td><td><code>sumimi pages</code>、<code>sumimi referrers</code>、<code>sumimi browsers</code>、<code>sumimi os</code>、<code>sumimi devices</code>、<code>sumimi regions</code>、<code>sumimi subdivisions</code>、<code>sumimi cities</code>、<code>sumimi languages</code>、<code>sumimi screens</code>、<code>sumimi channels</code>、<code>sumimi hosts</code>、<code>sumimi tags</code>、<code>sumimi query-parameters</code></td></tr>
           <tr><td>看原始记录</td><td><code>sumimi events</code>、<code>sumimi sessions</code>、<code>sumimi timeseries</code></td></tr>
           <tr><td>导出一份报表</td><td><code>sumimi export &lt;website-id&gt; pages --format csv</code></td></tr>
-          <tr><td>给数据库灌一批演示流量</td><td><code>sumimi seed --db ./sumimi.duckdb</code></td></tr>
+          <tr><td>给数据库灌一批演示流量</td><td><code>sumimi seed --db ./sumimi/data.duckdb</code></td></tr>
           <tr><td>执行保留期 / 删掉一个站</td><td><code>sumimi prune</code>、<code>sumimi erase</code></td></tr>
           <tr><td>把死空间还回来</td><td><code>sumimi compact</code></td></tr>
           <tr><td>导入 Search Console 的行</td><td><code>sumimi gsc import gsc.csv --website &lt;id&gt;</code>、<code>sumimi gsc list --website &lt;id&gt;</code></td></tr>
           <tr><td>存下某个服务器的凭据</td><td><code>sumimi login &lt;url&gt;</code></td></tr>
-          <tr><td>把别的系统的数据搬进来</td><td><code>sumimi migrate umami --pg postgresql://…</code>、<code>sumimi migrate plausible --clickhouse http://…</code></td></tr>
+          <tr><td>把别的系统的数据搬进来</td><td><code>sumimi migrate umami --pg postgresql://…</code>、<code>sumimi migrate plausible --clickhouse http://… --pg postgresql://…</code></td></tr>
         </tbody>
       </table>
     </div>
@@ -127,8 +127,8 @@
         <tbody>
           <tr>
             <td>本地文件</td>
-            <td><code>--db &lt;path&gt;</code><br>（默认 <code>./sumimi.duckdb</code>）</td>
-            <td>文件以只读方式打开。<code>prune</code>、<code>erase</code> 和 <code>seed</code> 会以读写方式打开。</td>
+            <td><code>--db &lt;path&gt;</code><br>（默认 <code>&lt;dir&gt;/data.duckdb</code>）</td>
+            <td>文件以只读方式打开。<code>prune</code>、<code>erase</code>、<code>compact</code> 和 <code>seed</code> 会以读写方式打开。</td>
           </tr>
           <tr>
             <td>HTTP API</td>
@@ -139,19 +139,20 @@
       </table>
     </div>
     <p>
-      有四个子命令只能本地跑，因为它们动的是数据库文件本身，不是文件里的数据：
+      有五个子命令只能本地跑，因为它们动的是数据库文件本身，不是文件里的数据：
       <code>seed</code>（写入演示流量）、<code>prune</code>
-      （执行保留窗口）、<code>erase</code>（删掉一个站点）和
+      （执行保留窗口）、<code>erase</code>（删掉一个站点）、
+      <code>compact</code>（把文件复制一份再换上去）和
       <code>migrate</code>（读另一个系统的数据库，把那些行写进本实例的冷层）。
     </p>
     <pre class="shell"><code><span class="cmt"># 读一个数据库文件</span>
 sumimi summary --db /var/lib/sumimi/sumimi.duckdb 3f2a...
 
 <span class="cmt"># 或者跟一个跑着的服务器说话</span>
-sumimi summary --url http://127.0.0.1:3999 --username admin --password '...' 3f2a...
+sumimi summary --url http://127.0.0.1:3000 --username admin --password '...' 3f2a...
 
 <span class="cmt"># 用你手上已经有的 token</span>
-sumimi summary --url http://127.0.0.1:3999 --token eyJhbGciOi... 3f2a...</code></pre>
+sumimi summary --url http://127.0.0.1:3000 --token eyJhbGciOi... 3f2a...</code></pre>
     <p>
       HTTP 模式下，命令向服务器要数字；本地模式下，它直接对着文件跑<em>同一段</em>查询。
       这两者不是互相的近似值 —— 是同一段查询代码，所以数字是一致出来的，不是约定出来的。
@@ -164,7 +165,9 @@ sumimi summary --url http://127.0.0.1:3999 --token eyJhbGciOi... 3f2a...</code><
           <tr><th>参数</th><th>含义</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>--db &lt;path&gt;</code></td><td>要读的数据库文件（本地模式）。默认 <code>./sumimi.duckdb</code>。事件放在 <code>&lt;path&gt;.sites/</code> 里，一个站一个文件，就在它旁边。</td></tr>
+          <tr><td><code>--db &lt;path&gt;</code></td><td>要读的数据库文件（本地模式）。默认 <code>&lt;dir&gt;/data.duckdb</code> —— <code>--dir</code> 取默认值时就是 <code>sumimi/data.duckdb</code>。事件放在 <code>&lt;path&gt;.sites/</code> 里，一个站一个文件，就在它旁边。</td></tr>
+          <tr><td><code>--dir &lt;path&gt;</code></td><td>实例目录：账号、日志、导入和缓存都在里面。默认 <code>sumimi</code>。</td></tr>
+          <tr><td><code>--backend &lt;name&gt;</code></td><td>数据引擎：<code>duckdb</code>（默认）、<code>sqlite</code>、<code>postgres</code> 或 <code>clickhouse</code>。四者存同样的表、答同样的报表。选 <code>postgres</code> 和 <code>clickhouse</code> 时数据库不是文件，地址由 <code>SUMIMI_POSTGRES_URL</code> 和 <code>SUMIMI_CLICKHOUSE_URL</code> 给出。</td></tr>
           <tr><td><code>--url &lt;url&gt;</code></td><td>跑着的服务器的根 URL（HTTP 模式）。</td></tr>
           <tr><td><code>--token &lt;token&gt;</code></td><td>HTTP 模式用的 bearer token。绕过凭据缓存。</td></tr>
           <tr><td><code>--username &lt;name&gt;</code></td><td>HTTP 模式用的管理员用户名。</td></tr>
@@ -185,7 +188,8 @@ sumimi summary --url http://127.0.0.1:3999 --token eyJhbGciOi... 3f2a...</code><
     <p>
       跟来源有关的那些选项都有对应的环境变量：
       <code>SUMIMI_DB</code>、<code>SUMIMI_URL</code>、<code>SUMIMI_TOKEN</code>、
-      <code>SUMIMI_ADMIN_USER</code> 和 <code>SUMIMI_ADMIN_PASSWORD</code>。
+      <code>SUMIMI_ADMIN_USER</code>、<code>SUMIMI_ADMIN_PASSWORD</code>、
+      <code>SUMIMI_DIR</code> 和 <code>SUMIMI_BACKEND</code>。
     </p>
 
     <h2>命令</h2>
@@ -193,7 +197,7 @@ sumimi summary --url http://127.0.0.1:3999 --token eyJhbGciOi... 3f2a...</code><
     <h3><code>websites</code></h3>
     <p>列出这个实例的那些站点 —— 从数据库文件读，或者问一个跑着的服务器。</p>
     <pre class="shell"><code>sumimi websites --db /var/lib/sumimi/sumimi.duckdb
-sumimi websites --url http://127.0.0.1:3999 --username admin --password '...'</code></pre>
+sumimi websites --url http://127.0.0.1:3000 --username admin --password '...'</code></pre>
     <pre class="shell"><code>ID                                    NAME          DOMAIN       CREATED
 ------------------------------------  ------------  -----------  --------------------------
 3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071  My Blog       blog.example.com  2026-01-12
@@ -203,7 +207,7 @@ sumimi websites --url http://127.0.0.1:3999 --username admin --password '...'</c
     <p>
       一个窗口里的那几个头条数字：页面浏览、访客、访问、跳出和平均访问时长。
     </p>
-    <pre class="shell"><code>sumimi summary --db ./sumimi.duckdb 3f2a... --from 7d</code></pre>
+    <pre class="shell"><code>sumimi summary --db ./sumimi/data.duckdb 3f2a... --from 7d</code></pre>
     <pre class="shell"><code>METRIC              VALUE
 ------------------  -----
 Pageviews           1523
@@ -214,7 +218,7 @@ Visit duration (s)    84</code></pre>
 
     <h3><code>pages</code></h3>
     <p>访问最多的路径。</p>
-    <pre class="shell"><code>sumimi pages --db ./sumimi.duckdb 3f2a... --limit 5</code></pre>
+    <pre class="shell"><code>sumimi pages --db ./sumimi/data.duckdb 3f2a... --limit 5</code></pre>
     <pre class="shell"><code>NAME                                VALUE
 ----------------------------------  -----
 /posts/hello                          312
@@ -223,7 +227,7 @@ Visit duration (s)    84</code></pre>
 
     <h3><code>referrers</code></h3>
     <p>流量是从哪儿来的。</p>
-    <pre class="shell"><code>sumimi referrers --db ./sumimi.duckdb 3f2a...</code></pre>
+    <pre class="shell"><code>sumimi referrers --db ./sumimi/data.duckdb 3f2a...</code></pre>
     <pre class="shell"><code>NAME                             VALUE
 -------------------------------  -----
 (direct)                         223
@@ -239,16 +243,16 @@ https://duckduckgo.com/          104</code></pre>
       <code>os</code>、<code>devices</code>、<code>regions</code>、
       <code>languages</code> 和 <code>screens</code>。它们收一样的参数，打印一样的表格形状。
     </p>
-    <pre class="shell"><code>sumimi browsers  --db ./sumimi.duckdb 3f2a...
-sumimi os       --db ./sumimi.duckdb 3f2a...
-sumimi devices  --db ./sumimi.duckdb 3f2a...
-sumimi regions --db ./sumimi.duckdb 3f2a...</code></pre>
+    <pre class="shell"><code>sumimi browsers  --db ./sumimi/data.duckdb 3f2a...
+sumimi os       --db ./sumimi/data.duckdb 3f2a...
+sumimi devices  --db ./sumimi/data.duckdb 3f2a...
+sumimi regions --db ./sumimi/data.duckdb 3f2a...</code></pre>
 
     <h3><code>events</code></h3>
     <p>
       自定义事件，按名字分组计数 —— 跟 <code>/stats/events</code> 接口返回的分解一样。
     </p>
-    <pre class="shell"><code>sumimi events --db ./sumimi.duckdb 3f2a...</code></pre>
+    <pre class="shell"><code>sumimi events --db ./sumimi/data.duckdb 3f2a...</code></pre>
     <pre class="shell"><code>NAME                  VALUE
 --------------------  -----
 newsletter_subscribe  34
@@ -261,11 +265,11 @@ download              8</code></pre>
 
     <h3><code>sessions</code></h3>
     <p>会话日志，最新的在最前面。</p>
-    <pre class="shell"><code>sumimi sessions --db ./sumimi.duckdb 3f2a... --limit 3</code></pre>
+    <pre class="shell"><code>sumimi sessions --db ./sumimi/data.duckdb 3f2a... --limit 3</code></pre>
 
     <h3><code>timeseries</code></h3>
     <p>页面浏览随时间的变化，按窗口给按小时或按天。</p>
-    <pre class="shell"><code>sumimi timeseries --db ./sumimi.duckdb 3f2a... --from 30d</code></pre>
+    <pre class="shell"><code>sumimi timeseries --db ./sumimi/data.duckdb 3f2a... --from 30d</code></pre>
     <pre class="shell"><code>DATE                  VIEWS
 --------------------  -----
 2026-10-25T00:00:00Z    31
@@ -274,8 +278,8 @@ download              8</code></pre>
 
     <h3><code>export</code></h3>
     <p>把一个站的数据导出成 JSON 或 CSV。</p>
-    <pre class="shell"><code>sumimi export --db ./sumimi.duckdb 3f2a... pages --format csv > traffic.csv
-sumimi export --db ./sumimi.duckdb 3f2a... summary --format json > traffic.json</code></pre>
+    <pre class="shell"><code>sumimi export --db ./sumimi/data.duckdb 3f2a... pages --format csv > traffic.csv
+sumimi export --db ./sumimi/data.duckdb 3f2a... summary --format json > traffic.json</code></pre>
     <p>
       报表名跟在站点 id 后面，指明要导出什么：<code>summary</code>、
       <code>pages</code>、<code>referrers</code>、<code>browsers</code>、<code>events</code>、
@@ -303,9 +307,11 @@ sumimi export --db ./sumimi.duckdb 3f2a... summary --format json > traffic.json<
       给数据库灌一批<strong>合成的</strong>演示流量，这样你不用把真站指过去也能看看面板 ——
       或者看看它的演示。数据全是编出来的：编的域名、编的访客、编的流量形状。
     </p>
-    <pre class="shell"><code>sumimi seed --db ./sumimi.duckdb --days 30 --visitors 140 \
+    <pre class="shell"><code>sumimi seed --db ./sumimi/data.duckdb --days 30 --visitors 140 \
   --website "Example Blog" --domain example.com</code></pre>
-    <pre class="shell"><code>seeded 3992 sessions and 724 events
+    <pre class="shell"><code>seeded 3992 page views and 724 events
+seed: 11935966404845305857
+as of: 2026-01-15T00:00:00
 website: e00f7a9b-ab5c-46ac-8293-f28541b85172
 start the server and open the dashboard to see it</code></pre>
     <div class="table-wrap">
@@ -314,11 +320,14 @@ start the server and open the dashboard to see it</code></pre>
           <tr><th>参数</th><th>默认</th><th>含义</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>--db &lt;path&gt;</code></td><td><code>./sumimi.duckdb</code></td><td>要写进去的数据库文件。不存在就建一个。</td></tr>
+          <tr><td><code>--db &lt;path&gt;</code></td><td><code>&lt;dir&gt;/data.duckdb</code></td><td>要写进去的数据库文件。不存在就建一个。</td></tr>
           <tr><td><code>--days &lt;n&gt;</code></td><td><code>30</code></td><td>生成多少天的历史。</td></tr>
           <tr><td><code>--visitors &lt;n&gt;</code></td><td><code>120</code></td><td>大概每天多少访客。</td></tr>
           <tr><td><code>--website &lt;name&gt;</code></td><td><code>Example Blog</code></td><td>要灌数据的那个站的名字。没有就建一个。</td></tr>
           <tr><td><code>--domain &lt;domain&gt;</code></td><td><code>example.com</code></td><td>被灌数据的那个站的域名。</td></tr>
+          <tr><td><code>--seed &lt;n&gt;</code></td><td><code>11935966404845305857</code></td><td>生成器的种子。同样的种子加同样的 as-of，给出同样的行。</td></tr>
+          <tr><td><code>--as-of &lt;moment&gt;</code></td><td>运行 seed 的那一刻</td><td>生成的历史截至什么时候：<code>YYYY-MM-DD</code>（UTC 零点）或一个 RFC 3339 时间。钉住它，同样的种子每次给出同样的行。</td></tr>
+          <tr><td><code>--replace</code></td><td>关</td><td>新行写进去之前，要不要先把这个站原来的行删掉。</td></tr>
         </tbody>
       </table>
     </div>
@@ -342,10 +351,9 @@ start the server and open the dashboard to see it</code></pre>
       下载<strong>地理位置数据库</strong>，这样服务器才能算出访客在哪儿：地区、一级行政区、城市和坐标。
     </p>
     <pre class="shell"><code>sumimi geoip download</code></pre>
-    <pre class="shell"><code>[sumimi] downloading https://download.db-ip.com/free/dbip-city-lite-2026-11.mmdb.gz
-[sumimi] wrote ./sumimi/geoip/DBIP-Lite.mmdb (121.0 MB)
-[sumimi] the download was 57.3 MB
-[sumimi] the server holds the file in memory: about 121.0 MB
+    <pre class="shell"><code>[sumimi] wrote ./sumimi/geoip/DBIP-Lite.mmdb (60.2 MB)
+[sumimi] the download was 12.4 MB
+[sumimi] the server holds the file in memory: about 60.2 MB
 [sumimi] the geolocation is ready — restart the server to use it
 [sumimi] Geolocation data by DB-IP (https://db-ip.com), under the Creative Commons BY 4.0 licence.</code></pre>
     <div class="table-wrap">
@@ -354,8 +362,8 @@ start the server and open the dashboard to see it</code></pre>
           <tr><th>参数</th><th>默认</th><th>含义</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>--region</code></td><td>off</td><td>小的那个数据库：只有地区。体积是十分之一，小机器能整个放进内存里。</td></tr>
-          <tr><td><code>--dir &lt;path&gt;</code></td><td><code>./sumimi</code></td><td>实例目录。数据库落在 <code>&lt;path&gt;/geoip/</code>。</td></tr>
+          <tr><td><code>--region</code></td><td>off</td><td>小的那个数据库：只有地区。落成 <code>DBIP-Lite-Country.mmdb</code>，体积大约是十分之一 —— 小机器能整个放进内存里的就是它。</td></tr>
+          <tr><td><code>--dir &lt;path&gt;</code></td><td><code>sumimi</code></td><td>实例目录。数据库落在 <code>&lt;path&gt;/geoip/</code>。</td></tr>
         </tbody>
       </table>
     </div>
@@ -363,6 +371,11 @@ start the server and open the dashboard to see it</code></pre>
       这个数据库是 <strong>DB-IP Lite</strong>，<strong>mmdb 格式</strong> ——
       跟 MaxMind 用的是同一个格式。它不随 Sumimi 一起发：它有几十兆，而且每个月都会过时，
       所以下载这件事是站主自己的活儿。
+    </p>
+    <p>
+      城市库（<code>DBIP-Lite.mmdb</code>）大约 <strong>60 MB</strong>，地区库
+      （<code>DBIP-Lite-Country.mmdb</code>）大约 <strong>4 MB</strong>。命令会打出写进去的
+      体积和下载的体积：下载的是压缩过的，落在盘上的不是。
     </p>
     <p>
       服务器启动的时候从实例目录里读它。<strong>没有它，什么都查不到</strong> ——
@@ -438,15 +451,15 @@ sumimi gsc list --website 3f2a...</code></pre>
       其余的分解：流量渠道（direct、Search、Social、email、paidAds、referral、affiliate、sms、llm、Shopping、Video）、
       访客的一级行政区和城市、站点的主机名，还有自定义事件的标签。它们的参数跟别的报表一样。
     </p>
-    <pre class="shell"><code>sumimi channels --db ./sumimi.duckdb 3f2a...
-sumimi subdivisions  --db ./sumimi.duckdb 3f2a...
-sumimi cities   --db ./sumimi.duckdb 3f2a...
-sumimi hosts    --db ./sumimi.duckdb 3f2a...
-sumimi tags     --db ./sumimi.duckdb 3f2a...</code></pre>
+    <pre class="shell"><code>sumimi channels --db ./sumimi/data.duckdb 3f2a...
+sumimi subdivisions  --db ./sumimi/data.duckdb 3f2a...
+sumimi cities   --db ./sumimi/data.duckdb 3f2a...
+sumimi hosts    --db ./sumimi/data.duckdb 3f2a...
+sumimi tags     --db ./sumimi/data.duckdb 3f2a...</code></pre>
     <p>
       <code>sumimi query-parameters</code> 给出被访问页面的查询参数，按名字和按取值统计。
     </p>
-    <pre class="shell"><code>sumimi query-parameters --db ./sumimi.duckdb 3f2a...</code></pre>
+    <pre class="shell"><code>sumimi query-parameters --db ./sumimi/data.duckdb 3f2a...</code></pre>
 
     <h3><code>uptime</code></h3>
     <p>
@@ -515,7 +528,7 @@ log:       /home/you/sumimi/service/log</code></pre>
       问一个服务器要它的心跳。退出码就是答案：应答了是零，没应答是一。这是容器健康检查用的。
     </p>
     <pre class="shell"><code>$ sumimi ping --url http://127.0.0.1:3000
-http://127.0.0.1:3000 is up (version 0.4.1)</code></pre>
+http://127.0.0.1:3000 is up (version 0.8.0)</code></pre>
 
     <h2>MCP 服务器</h2>
     <p>
@@ -545,13 +558,13 @@ http://127.0.0.1:3000 is up (version 0.4.1)</code></pre>
       </tbody>
     </table>
     <pre class="shell"><code><span class="cmt"># 对着一个跑着的服务器</span>
-sumimi mcp --url http://127.0.0.1:3999 --token '...'
+sumimi mcp --url http://127.0.0.1:3000 --token '...'
 
 <span class="cmt"># 对着一个本地数据库（服务器占用它时是只读的）</span>
 sumimi mcp --db ./sumimi/data.duckdb
 
 <span class="cmt"># 在客户端里注册它</span>
-claude mcp add sumimi -- sumimi mcp --url http://127.0.0.1:3999 --token '...'</code></pre>
+claude mcp add sumimi -- sumimi mcp --url http://127.0.0.1:3000 --token '...'</code></pre>
     <p>
       <strong>没有写入类的工具</strong>：它不会建站点、不会改设置、不会裁数据、不会删任何东西。
       这个服务器能看、能数、能记 —— 别的都不会。它返回的每个数字都来自面板跑的那些同一批报表，
@@ -562,7 +575,7 @@ claude mcp add sumimi -- sumimi mcp --url http://127.0.0.1:3999 --token '...'</c
     <p>
       每个命令都收 <code>--json</code>，写脚本的时候要的就是它：
     </p>
-    <pre class="shell"><code>sumimi pages --db ./sumimi.duckdb 3f2a... --json | jq '.[0].url'</code></pre>
+    <pre class="shell"><code>sumimi pages --db ./sumimi/data.duckdb 3f2a... --json | jq '.[0].url'</code></pre>
     <pre class="shell"><code>[
   {
     "name": "/posts/hello",
@@ -582,15 +595,15 @@ claude mcp add sumimi -- sumimi mcp --url http://127.0.0.1:3999 --token '...'</c
       token 会缓存在 <code>~/.config/sumimi/credentials.json</code>，权限 <code>0600</code>，
       之后的命令就不用再输一遍密码。传 <code>--token</code> 可以完全绕过这个缓存。
     </p>
-    <pre class="shell"><code>sumimi summary --url http://127.0.0.1:3999 --username admin --password '...' 3f2a...
-sumimi summary --url http://127.0.0.1:3999 3f2a...   <span class="cmt"># 用的是缓存里的 token</span></code></pre>
+    <pre class="shell"><code>sumimi summary --url http://127.0.0.1:3000 --username admin --password '...' 3f2a...
+sumimi summary --url http://127.0.0.1:3000 3f2a...   <span class="cmt"># 用的是缓存里的 token</span></code></pre>
     <p>
       <code>login</code> 子命令做的是同一件事，只是提前做：它拿凭据跟服务器对一遍，然后存起来。
     </p>
-    <pre class="shell"><code>sumimi login http://127.0.0.1:3999 --username admin
+    <pre class="shell"><code>sumimi login http://127.0.0.1:3000 --username admin
 <span class="cmt"># 省略 --password 时会交互式地问密码</span>
 credentials saved to /home/you/.config/sumimi/credentials.json
-logged in to http://127.0.0.1:3999</code></pre>
+logged in to http://127.0.0.1:3000</code></pre>
 
     <h2>安全规则</h2>
     <ul>
@@ -606,17 +619,17 @@ logged in to http://127.0.0.1:3999</code></pre>
 
     <h2>例子</h2>
     <h3>昨天访问最多的页面</h3>
-    <pre class="shell"><code>sumimi pages --db ./sumimi.duckdb 3f2a... --from 2026-01-14 --to 2026-01-15</code></pre>
+    <pre class="shell"><code>sumimi pages --db ./sumimi/data.duckdb 3f2a... --from 2026-01-14 --to 2026-01-15</code></pre>
 
     <h3>导出一份周报 CSV</h3>
-    <pre class="shell"><code>sumimi export --db ./sumimi.duckdb 3f2a... pages --format csv --from 30d > last-30-days.csv</code></pre>
+    <pre class="shell"><code>sumimi export --db ./sumimi/data.duckdb 3f2a... pages --format csv --from 30d > last-30-days.csv</code></pre>
 
     <h3>数每天的独立访客</h3>
-    <pre class="shell"><code>sumimi timeseries --db ./sumimi.duckdb 3f2a... --from 7d --json | jq 'map(.value)'</code></pre>
+    <pre class="shell"><code>sumimi timeseries --db ./sumimi/data.duckdb 3f2a... --from 7d --json | jq 'map(.value)'</code></pre>
 
     <h3>盘一盘一个跑着的服务器</h3>
-    <pre class="shell"><code>sumimi websites --url http://127.0.0.1:3999 --username admin --password '...'
-sumimi summary --url http://127.0.0.1:3999 --username admin --password '...' 3f2a... --from 30d</code></pre>
+    <pre class="shell"><code>sumimi websites --url http://127.0.0.1:3000 --username admin --password '...'
+sumimi summary --url http://127.0.0.1:3000 --username admin --password '...' 3f2a... --from 30d</code></pre>
 
     <h3>一个可以看看的演示数据库</h3>
     <pre class="shell"><code><span class="cmt"># 写数据库的时候服务器必须停着</span>

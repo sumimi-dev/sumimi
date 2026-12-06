@@ -63,8 +63,8 @@
       <h1 class="page-title">存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么</h1>
       <p class="page-lede">
         <strong>这是一份给自托管用户看的账：从第 0.5 版到 0.8 版，每一版在盘上省了多少、付了什么代价。</strong>
-        <strong>我们的每一版只改数据形状里的一件事</strong>，而<strong>每一件都在动手之前量过</strong> ——
-        包括那一次让事情变差的改动。这里是累计起来的那笔账：<strong>v0.5 → v0.8</strong>，六次改动，
+        <strong>我们的每一版改的是数据形状里的一件事（v0.8 一次改了不止一件）</strong>，而<strong>每一件都在动手之前量过</strong> ——
+        包括那一次让事情变差的改动。这里是累计起来的那笔账：<strong>v0.5 → v0.8</strong>，五个版本，
         每次从盘上拿掉多少字节，又付了什么价钱。<strong>你现在装的版本可以自己查 ——
         每一行都带着 <code>ver</code> 那一列（这一篇反复回到它）。</strong>
       </p>
@@ -191,6 +191,11 @@
         那张小表的两个列；在 map 上过滤要读事实表的那一列。
       </p>
       <p>
+        <strong>那张表里的百分数是对着 EAV 属性表算的</strong> —— 同样的属性放在它们自己的一张表里。
+        若对着 ClickHouse <strong>默认的 LZ4</strong> 那个形状算（2,355,659 B），三个 map 是
+        <strong>559,022 B，−76.3%</strong>。两个分母，两个数；都是同一轮量出来的。
+      </p>
+      <p>
         而<strong>写也从一个请求变成一个</strong>。
       </p>
 
@@ -202,7 +207,7 @@
         <li><strong><code>user_id</code> → <code>distinct_id</code></strong> —— 站主自己的那个 id
         <strong>按发来的样子存</strong>，不再存成它的哈希（Umami 那个名字也照收）；</li>
         <li><strong><code>country</code> / <code>region</code> → <code>region</code> /
-        <code>subdivision</code></strong> —— 地理那三列不再替地方下判断，<strong>码按地理库给的存</strong>；</li>
+        <code>subdivision</code></strong> —— 那几列地理列不再替地方下判断，<strong>码按地理库给的存</strong>；</li>
         <li><strong><code>has_props</code> 变成一个整数</strong> —— 属性在<strong>哪一层</strong>
         （0 没有 · 1 事件 · 2 会话 · 3 访问），外加一个 <code>props_mask</code> 列，给站自己的加速位留着。</li>
       </ul>

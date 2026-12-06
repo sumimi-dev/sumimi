@@ -93,8 +93,8 @@
 </ul>
 <p>
   This article measures all three on the same 1,000,000 events, and then covers two things
-  that come out of the choice: the three map types, and the flag column that has to be its
-  own column. If you are designing an analytics schema, the numbers here are the ones to
+  that come out of the choice: the three map types, and the flag column that has to stand
+  alone. If you are designing an analytics schema, the numbers here are the ones to
   argue with.
 </p>
 <h2>The four lines every candidate was measured against</h2>
@@ -446,7 +446,7 @@
 <p>
   <strong>And a note on the range of values</strong>: it stopped at {0, 1} for a while —
   boolean wins on the disk (0.109 against 0.216 B/row in the hot tier) and the integer only
-  wins on the filter (1.11 against 1.50 ms, at the edge of the noise). So <strong>the
+  wins on the filter (1.10 against 1.50 ms, at the edge of the noise). So <strong>the
   criterion is not "how many values can it take", it is "will it grow"</strong>, and the
   migration is lossless (TRUE → 1, FALSE → 0), so the type can change whenever.
 </p>

@@ -98,7 +98,7 @@
   </p>
   <p>
     <strong>四 · <a href="how-much-traffic/">《一台 512 MB / 1 vCPU 的服务器能接多少流量？》</a></strong> ——
-    量出来的天花板、那个内存旋钮，以及让第一个答案错掉的两��坑
+    量出来的天花板、那个内存旋钮，以及让第一个答案错掉的那两个坑
   </p>
   <p>
     <strong>五 · <a href="duckdb-compression/">《压缩能不能逐列指定？在我们 51 列上，引擎全赢》</a></strong> ——
@@ -121,7 +121,7 @@
 <ul class="post-list">
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
-    <h2><a href="the-retrospective/">我们存储里的六条原则</a></h2>
+    <h2><a href="the-retrospective/">我们关于分析数据存储的六条主张（附实测数）</a></h2>
     <p>
       <strong>读完你会知道</strong>我们关于分析数据的形状信什么、哪个数证明每一条，
       以及能拿哪一条去对着量它的那个实验查。
@@ -159,15 +159,15 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
-    <h2><a href="why-four-backends/">我们提供四个存储后端 —— 什么时候用哪个</a></h2>
+    <h2><a href="why-four-backends/">Sumimi 可以用四种方式存你的分析数据 —— DuckDB、ClickHouse、PostgreSQL、SQLite：怎么选</a></h2>
     <p>
-      <strong>读完你会知道</strong>DuckDB · ClickHouse · PostgreSQL · SQLite 各自是干什么用的、
+      <strong>读完你会知道</strong> DuckDB · ClickHouse · PostgreSQL · SQLite 各自是干什么用的、
       要你付什么，以及换过去值不值。
     </p>
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
-    <h2><a href="sumimi-lite/">我们试过「SQLite 热写 + Parquet 历史」—— 更快，但我们没有用它</a></h2>
+    <h2><a href="sumimi-lite/">我们试过「SQLite 热写 + Parquet 历史」—— 它更快，但我们没有上线</a></h2>
     <p>
       <strong>读完你会知道</strong>写得比 DuckDB 快 3.2–4.2 倍是可以做到的、
       我们为什么没有那样做，以及我们最后还是留下了那个想法。
@@ -175,7 +175,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
-    <h2><a href="duckdb-compression/">压缩能不能逐列指定？在我们 51 列上，引擎全赢</a></h2>
+    <h2><a href="duckdb-compression/">DuckDB 的逐列压缩旋钮一次都没赢过引擎 —— 真正有用的是时间列的单位</a></h2>
     <p>
       <strong>读完你会知道</strong>逐列的压缩旋钮不值得动，
       而真正管用的是你时间戳的单位。
@@ -183,7 +183,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
-    <h2><a href="duckdb-vs-postgresql/">同一批行，50.8 MB 对 1,110.6 MB —— 存储引擎买到了什么</a></h2>
+    <h2><a href="duckdb-vs-postgresql/">同一份流量装进 DuckDB 与 PostgreSQL —— 要多少盘、要多少时间</a></h2>
     <p>
       <strong>读完你会知道</strong>那个头条数与它背后的机制：
       四个引擎、同样那 2,767,665 个事件行、一台机器、一轮量出来，以及 PostgreSQL 赢的那一栏。
@@ -199,7 +199,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
-    <h2><a href="why-duckdb/">网站分析的数据库，为什么该是列式的而不是通用型的</a></h2>
+    <h2><a href="why-duckdb/">网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍</a></h2>
     <p>
       <strong>读完你会知道</strong>两个引擎之间那个体积差到底从哪来 ——
       而答案不是「压缩」，而是「在一张只追加的表上不留索引」。

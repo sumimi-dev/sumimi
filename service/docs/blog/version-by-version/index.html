@@ -63,9 +63,10 @@
       <p class="page-lede">
         <strong>This is a ledger for people who self-host: from v0.5 to v0.8, how much each release
         took off the disk, and what it charged for that.</strong>
-        <strong>Each release of ours changed one thing about the shape of the data</strong>, and each one was
+        <strong>Each release of ours changed one thing about the shape of the data (v0.8 changed more than
+        one)</strong>, and each one was
         measured before it was made — including the change that made things worse. Here is the running
-        total: <strong>v0.5 → v0.8</strong>, six changes, the bytes each one took off the disk, and the
+        total: <strong>v0.5 → v0.8</strong>, five versions, the bytes each one took off the disk, and the
         price each one charged. <strong>And the version you are running today you can look up yourself —
         the rows carry it in the <code>ver</code> column (the same column this page keeps coming back
         to).</strong>
@@ -207,6 +208,12 @@
         <strong>Two of the three are wins and one is a loss, and the loss is the known one</strong>: the
         property table was narrow, so a filter over it read two columns of a small table; over the maps it
         reads the map column of the fact table.
+      </p>
+      <p>
+        <strong>The percentages in that table are against the EAV property table</strong> — the same
+        properties in their own table. Measured against ClickHouse's <strong>default LZ4</strong> shape
+        instead (2,355,659 B), the three maps are <strong>559,022 B, −76.3%</strong>. Two denominators,
+        two numbers; both are the same round.
       </p>
       <p>
         The write is also one request instead of two.

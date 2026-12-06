@@ -163,7 +163,7 @@ docker run -d --name sumimi -p 3000:3000 -v sumimi-data:/data sumimi:local</code
         <tbody>
           <tr><td><code>sumimi</code></td><td>那一个可执行文件：分析服务器（采集 API、统计 API、认证、仪表盘外壳和采集器）加上分析命令行。一个自包含的可执行文件 —— DuckDB 编译在里面。<code>sumimi serve …</code> 起服务器，其余子命令都是分析器。</td></tr>
           <tr><td><code>sumimi-server</code><br><code>sumimi-client</code></td><td>指向 <code>sumimi</code> 的符号链接，给喜欢写明确名字的人用。程序靠被调用的名字决定自己的模式，所以 <code>sumimi-server serve</code> 和 <code>sumimi-client summary</code> 都能跑。没有别的东西要下载。</td></tr>
-          <tr><td><code>js/</code></td><td>仪表盘前端文件（<code>sumimi-app.js</code>、<code>sumimi.css</code>）和一份采集器副本。前端默认走 CDN，你设了 <code>SUMIMI_APP_URL=/app</code> 就从这里出；采集器本身编进了服务器二进制，永远由后端提供。</td></tr>
+          <tr><td><code>js/</code></td><td>仪表盘前端文件：<code>sumimi-app.js</code> 与 <code>sumami.css</code>（文件名是 <code>sumami</code>，不是 <code>sumimi</code>）。这个目录里<strong>没有采集器</strong> —— 采集器编进了服务器二进制，永远由后端在 <code>/sumimi.js</code> 上提供。前端默认走 CDN，你设了 <code>SUMIMI_APP_URL=/app</code> 就从这里出。</td></tr>
           <tr><td><code>docs/</code></td><td>这份文档站，由服务器在 <code>/docs</code> 上提供。</td></tr>
         </tbody>
       </table>
@@ -182,8 +182,18 @@ ls -l</code></pre>
     </p>
 
     <h3>Windows</h3>
-    <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-windows-amd64.zip -o sumimi.zip
+    <p>
+      Windows 的压缩包按发行版本命名，所以版本号是文件名的一部分 —— 它们没有不带版本号的别名。
+    </p>
+    <pre class="shell"><code><span class="cmt"># x86-64 那份；ARM64 那份是 sumimi-v0.8.0-Windows-aarch64.zip</span>
+curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-v0.8.0-Windows-x86_64.zip -o sumimi.zip
 Expand-Archive sumimi.zip</code></pre>
+    <p>
+      包里有 <code>sumimi.exe</code>、<code>js/</code> 与 <code>docs/</code> 两个目录、
+      <code>extensions/</code> 目录和许可文件。Windows 上没有 <code>sumimi-server</code> /
+      <code>sumimi-client</code> 那两个符号链接 —— 跑 <code>sumimi.exe serve</code> 是服务器，
+      其他子命令是命令行。
+    </p>
 
     <h3>从源码编译</h3>
     <p>
@@ -437,12 +447,15 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         <code>instance</code>（一个实例里的几个站可以合并），或者你自己写的词
         （共用这个词的站可以合并，不管它们跑在哪儿）。</li>
       <li><code>SUMIMI_APP_URL</code> —— 仪表盘前端（<code>sumimi-app.js</code> 和
-        <code>sumimi.css</code>）的基地址。它默认是
+        <code>sumami.css</code>）的基地址。它默认是
         <code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>，所以前端
         默认走 CDN，后端只发一个很小的 HTML 外壳。设成 <code>/app</code> 就改成由后端
         自己 <code>js/</code> 目录里的文件提供前端 —— 隔离网络的机器上要这么配，
         容器镜像也是这么干的。采集器（<code>sumimi.js</code>）由后端自己提供，这个
-        设置管不着它。</li>
+        设置管不着它。<strong>有一处不一致要知道</strong>：那个 HTML 外壳要的是
+        <code>sumimi.css</code>，而文件名是 <code>sumami.css</code>，所以样式表会 404，
+        面板没有样式 —— 想把样式找回来，就把 <code>SUMIMI_APP_URL</code> 指到一个用外壳要的
+        那个名字提供文件的基地址上。</li>
     </ul>
     <p>
       还有几个环境变量调的是进程而不是数据：

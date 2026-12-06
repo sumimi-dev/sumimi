@@ -313,6 +313,13 @@ sumimi serve --dir /var/lib/sumimi \
       reasons, put one in front. The server binds to <code>127.0.0.1</code>, so nothing on
       the internet can reach it directly; the proxy terminates TLS and forwards plain HTTP.
     </p>
+    <p>
+      The configurations below forward to port <strong>3999</strong>, so start the server on
+      that port — the default is 3000, and a proxy pointing at the wrong port is the one
+      mistake this option has:
+    </p>
+    <pre class="shell"><code>sumimi service stop --dir /var/lib/sumimi
+sumimi service start --dir /var/lib/sumimi --port 3999</code></pre>
     <h4>Caddy</h4>
     <p>
       Caddy obtains and renews a Let's Encrypt certificate on its own — no cron, no certbot.

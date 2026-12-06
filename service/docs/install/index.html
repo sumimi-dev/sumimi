@@ -168,7 +168,7 @@ docker run -d --name sumimi -p 3000:3000 -v sumimi-data:/data sumimi:local</code
         <tbody>
           <tr><td><code>sumimi</code></td><td>The one executable: the analytics server (collection API, statistics API, authentication, the dashboard shell and the tracker) and the analysis CLI. A self-contained executable — DuckDB is compiled into it. <code>sumimi serve …</code> runs the server, every other subcommand is the analyser.</td></tr>
           <tr><td><code>sumimi-server</code><br><code>sumimi-client</code></td><td>Symlinks to <code>sumimi</code>, for people who prefer the explicit name. The program decides its mode by the name it was invoked under, so <code>sumimi-server serve</code> and <code>sumimi-client summary</code> both work. There is nothing extra to download.</td></tr>
-          <tr><td><code>js/</code></td><td>The dashboard frontend files (<code>sumimi-app.js</code>, <code>sumimi.css</code>) and a copy of the tracker. The frontend is served from a CDN by default, and from here when you set <code>SUMIMI_APP_URL=/app</code>; the tracker itself is compiled into the server binary and always served by the backend.</td></tr>
+          <tr><td><code>js/</code></td><td>The dashboard frontend files: <code>sumimi-app.js</code> and <code>sumami.css</code> (the file is named <code>sumami</code>, not <code>sumimi</code>). There is <strong>no tracker</strong> in this directory — the tracker is compiled into the server binary and always served by the backend at <code>/sumimi.js</code>. The frontend is served from a CDN by default, and from here when you set <code>SUMIMI_APP_URL=/app</code>.</td></tr>
           <tr><td><code>docs/</code></td><td>This documentation site, served by the server at <code>/docs</code>.</td></tr>
         </tbody>
       </table>
@@ -187,8 +187,19 @@ ls -l</code></pre>
     </p>
 
     <h3>Windows</h3>
-    <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-windows-amd64.zip -o sumimi.zip
+    <p>
+      The Windows archives are named after the release, so the version is part of the file
+      name. There is no unversioned alias for them.
+    </p>
+    <pre class="shell"><code><span class="cmt"># the x86-64 build; the ARM64 one is sumimi-v0.8.0-Windows-aarch64.zip</span>
+curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-v0.8.0-Windows-x86_64.zip -o sumimi.zip
 Expand-Archive sumimi.zip</code></pre>
+    <p>
+      The archive holds <code>sumimi.exe</code>, the <code>js/</code> and <code>docs/</code>
+      directories, the <code>extensions/</code> directory and the licence files. There are no
+      <code>sumimi-server</code> / <code>sumimi-client</code> symlinks on Windows — run
+      <code>sumimi.exe serve</code> for the server and the other subcommands for the CLI.
+    </p>
 
     <h3>Build from source</h3>
     <p>
@@ -466,13 +477,17 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         merged), or a word of your own (the sites that share it may be merged, wherever they
         run).</li>
       <li><code>SUMIMI_APP_URL</code> — base URL of the dashboard frontend
-        (<code>sumimi-app.js</code> and <code>sumimi.css</code>). It defaults to
+        (<code>sumimi-app.js</code> and <code>sumami.css</code>). It defaults to
         <code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>, so the frontend is
         served from a CDN out of the box and the backend only ships a tiny HTML shell. Set it
         to <code>/app</code> to serve the frontend from the backend's own <code>js/</code>
         directory instead — that is what you want on an air-gapped machine, and what the
         container image does. The tracker (<code>sumimi.js</code>) is served by the backend
-        itself and is unaffected by this setting.</li>
+        itself and is unaffected by this setting. <strong>One inconsistency to know about</strong>:
+        the HTML shell asks for <code>sumimi.css</code> while the file is named
+        <code>sumami.css</code>, so the stylesheet 404s and the dashboard runs unstyled —
+        point <code>SUMIMI_APP_URL</code> at a base that serves it under the name the shell
+        asks for if you want the styling back.</li>
     </ul>
     <p>
       A few more environment variables tune the process rather than the data:

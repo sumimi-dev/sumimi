@@ -97,7 +97,7 @@
           </thead>
           <tbody>
             <tr><td><strong>events</strong></td><td><strong>7,344,377</strong> = 7,325,792 page views + 18,585 custom events</td></tr>
-            <tr><td><strong>visitors / sessions</strong></td><td>2,307,917 distinct <code>session_id</code> · 4,600,970 distinct <code>visit_id</code></td></tr>
+            <tr><td><strong>visitors / visits</strong></td><td>2,307,917 distinct <code>session_id</code> · 4,600,970 distinct <code>visit_id</code></td></tr>
             <tr><td><strong>the period</strong></td><td>2023-03-09 → 2026-11-27</td></tr>
             <tr><td><strong>the properties and the revenue</strong></td><td><strong>zero rows</strong> — the property mapping cannot be checked on this data (it needs another sample)</td></tr>
             <tr><td><strong>a hole in the session table</strong></td><td>60,957 of the visitors in the events (2.6%) have <strong>no</strong> session row — their dimensions are empty after the import</td></tr>
@@ -129,7 +129,8 @@
         Read it as a budget. The reshape <strong>adds</strong> 163 MB, the row order
         <strong>takes back 133 MB of that</strong> (82% of the 163), and the id rewrite
         <strong>takes back more than the reshape cost</strong> — 202 MB. The three numbers are
-        the article.
+        the article. <strong>All three are computed from the four states in that table</strong>
+        (397.6 → 560.7 → 427.7 → 225.6 MB), not measured one at a time.
       </p>
       <h3>Step one, the shape: it makes the database bigger</h3>
       <p>
@@ -417,7 +418,7 @@
         <li><strong>Back up umami first</strong> — the move is one-way, and the way back is that
           snapshot.</li>
         <li><strong>Wanting to reconcile: derive the mapping yourself</strong> (2,307,917
-          visitors + 4,600,970 sessions). <strong>The import command does not export those tables
+          visitors + 4,600,970 visits). <strong>The import command does not export those tables
           for you</strong> — you build them from umami's own side. The <code>session_id</code> side
           can be derived by recomputing the md5; <strong><code>event_id</code> and
           <code>visit_id</code> cannot be</strong> — they were renumbered and umami's original

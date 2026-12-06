@@ -458,7 +458,7 @@
   <p>
     For a long time the rule was <strong>68 MB + 7.8 MB per 1 000 requests a second</strong>
     — the peak grew with the traffic, because the allocator kept the pages of every
-    request. Seven fixes later the curve is <strong>flat</strong>: 110 MB at 5 000 a
+    request. Five fixes later the curve is <strong>flat</strong>: 110 MB at 5 000 a
     second, 115 MB at 10 000, and <strong>182 MB whether you offer 20 000 or 40 000</strong>.
     The memory is no longer what limits a small box. <strong>The CPU is</strong> — past
     what a core can parse, the traffic is refused with a <code>Retry-After</code> rather
@@ -473,7 +473,7 @@
   <p>
     <code>MALLOC_MMAP_THRESHOLD_=65536</code> tells glibc to give the pages of a large
     block back to the operating system instead of keeping them. Measured on the same
-    server, at the same rate, changing nothing else: <strong>−12% to −21% of the peak</strong>.
+    server, at the same rate, changing nothing else: <strong>−17% to −23% of the peak</strong>.
     The cost is a syscall per large block, which is <strong>about 5% of the throughput</strong>.
     It is a knob, not a free win — the Docker image sets it, and a bare-metal deployment
     should set it too.
@@ -481,12 +481,12 @@
 </div>
 <ul class="stats">
   <li>
-    <span class="stat-value">15 000 /s</span>
-    <span class="stat-label">the safe rate on a <strong>512 MB</strong> box — the memory holds 20 000/s with 74 MB to spare, and the public internet costs about 20% more memory than loopback</span>
+    <span class="stat-value">8 000 /s</span>
+    <span class="stat-label">the safe rate on a <strong>512 MB</strong> box — the number a single core holds over a real network, where the public internet costs about 20% more memory than loopback</span>
   </li>
   <li>
-    <span class="stat-value">30 000 /s</span>
-    <span class="stat-label">the safe rate on a <strong>1 GB</strong> box — the budget doubles, so the ceiling doubles with it</span>
+    <span class="stat-value">8 000 /s</span>
+    <span class="stat-label">the safe rate on a <strong>1 GB</strong> box — the memory budget doubles, but one core is still the limit over a real network</span>
   </li>
   <li>
     <span class="stat-value">~19 700 /s</span>

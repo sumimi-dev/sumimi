@@ -77,10 +77,9 @@
   slower. Put those two numbers next to each other and one idea follows naturally.
 </p>
 <p>
-  <strong>We built that idea, and we measured it.</strong> The numbers were good, and we did not
-  put it into production. <strong>And the most valuable thing about it was not the mode itself,
-  but the sentence it gave us: the storage layer can be solved by Parquet-ifying it</strong> —
-  which later became the cold tier you are running today.
+  <strong>And the most valuable thing about it was not the mode itself, but the sentence it gave
+  us: the storage layer can be solved by Parquet-ifying it</strong> — which later became the
+  cold tier you are running today.
 </p>
 <p>
   This post covers three things: what that setup looks like, what we measured, and why we did not
@@ -293,7 +292,7 @@
 <p>
   <strong>So the trade is: the write path is allowed to be slow, and the read path is not.</strong>
   A visitor's event can take 30 µs to write; nobody notices. A panel's summary cannot take
-  1,860 ms; everybody notices. <strong>That is why the answer is DuckDB and not SQLite</strong>
+  1,860 ms (the PostgreSQL figure); everybody notices. <strong>That is why the answer is DuckDB and not SQLite</strong>
   — SQLite writes 3.7× faster (against DuckDB as it runs today) and holds six times less
   memory, and its read is 15× slower,
   and on a site where people open the panel all day long, 15× slower on the read is the one
