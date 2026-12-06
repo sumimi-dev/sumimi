@@ -102,7 +102,7 @@
       </p>
       <h2>它在产品里落在哪</h2>
       <p>
-        一个 <strong>Parquet 分片</strong>是<strong>冷层</strong>里的一个 Parquet 文件 —— 冷层就是老的那几天，写在你 DuckDB 文件的旁边，一天一个分片，写一次就再也不改。
+        一个 <strong>Parquet 分片</strong>是<strong>冷层</strong>里的一个 Parquet 文件 —— 冷层就是老的那几天，写在你 DuckDB 文件的旁边，一个站一天一个分片，写一次就再也不改。
         在你机器上它就是 <code>&lt;你的数据库路径&gt;.cold/</code> 底下的一个文件；
         Parquet 是个标准的列式文件格式，所以 DuckDB · Spark · Polars · pandas 都读得了它
       </p>

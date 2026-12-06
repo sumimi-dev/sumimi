@@ -118,7 +118,8 @@
 <h2>EAV 表赢下每一个读，输掉其余一切</h2>
 <p>
   EAV 表有一个非常好的性质：<strong>它是窄的。</strong> 读一个属性值只读那张小表的两个列，
-  于是我们量过的每一个读的问题，它都赢：
+  于是我们量过的每一个读的问题，它都赢。<strong>下面七行全部来自同一轮</strong> —— 100 万事件 ·
+  69 万属性行 · 产品的 DuckDB 2.0 · 限 128 MB · 两线程 · 中位数 3×5：
 </p>
 <div class="table-wrap">
   <table>
@@ -137,8 +138,7 @@
   </table>
 </div>
 <p>
-  一行一行读：七个问里有六个，EAV 是最快的那一个，有时候快一个数量级。那两个例外是「碰每一行
-  事件的属性」而不是「碰一个属性值」的问。
+  一行一行读：<strong>七个问里，EAV 全是最快的那一列</strong>，有时候快一个数量级。
 </p>
 <p>
   而它要付三笔价钱：
@@ -227,8 +227,8 @@
 </ol>
 <p>
   <strong>数组就是 Plausible 的形状</strong>（<code>meta.key[]</code> + <code>meta.value[]</code>，
-  它在生产里跑着），而<strong>在 ClickHouse 上数组比 map 小 2.5 倍</strong>（946,184 B 对
-  2,355,711 B）。那是数组唯一赢的一栏。<strong>但一个带着 ZSTD(3) 的 map</strong>（map 的默认
+  它在生产里跑着），而<strong>在 ClickHouse 上数组比 map 小 2.5 倍</strong>（946,181 B 对
+  2,355,659 B）。那是数组唯一赢的一栏。<strong>但一个带着 ZSTD(3) 的 map</strong>（map 的默认
   codec 是 LZ4）那是 <strong>559,022 B</strong>，所以<strong>配对了 codec，map 在 ClickHouse 上
   也比数组小 1.7 倍</strong>。
 </p>
@@ -312,7 +312,7 @@
   <strong>帮不了值的比较</strong> —— 那是 PG 的价钱，也是「把属性存成一份 JSON 文档、而不是
   三个带类型的列」这一件事的价钱。
 </p>
-<h2>一个整数答两个问题，而取值范围是 0–4</h2>
+<h2>一个整数答两个问题，而取值范围是 0–3</h2>
 <p>
   <strong>如果你还没有第二层，这一节可以跳过。</strong> 它讲的是一列说<strong>这一行有没有
   属性</strong>的列，外加一列<strong>现在恒为 0</strong>的列。这两列的存在是为了让一个
@@ -332,22 +332,22 @@
       <tr><th>布局</th><th>热层</th><th>冷层</th><th>「有没有属性」</th><th>「会话级的那几行」</th></tr>
     </thead>
     <tbody>
-      <tr><td>boolean + int</td><td>3,158,016 B</td><td>760,546 B</td><td>2.30 ms</td><td>2.57 ms</td></tr>
-      <tr><td><strong>0-4 int + int</strong></td><td><strong>2,633,728 B</strong></td><td><strong>531,012 B</strong></td><td><strong>1.96 ms</strong></td><td><strong>1.66 ms</strong></td></tr>
-      <tr><td>打包成一个 int（低位层级 · 高位 flag）</td><td>2,633,728 B</td><td>518,930 B</td><td>2.01 ms</td><td>2.20 ms（层级筛选）</td></tr>
+      <tr><td>boolean + int</td><td>3,158,016 B</td><td>760,546 B</td><td>1.61 ms</td><td>1.09 ms</td></tr>
+      <tr><td><strong>0-3 int + int</strong></td><td><strong>2,633,728 B</strong></td><td><strong>531,012 B</strong></td><td><strong>1.20 ms</strong></td><td><strong>1.03 ms</strong></td></tr>
+      <tr><td>打包成一个 int（低位层级 · 高位 flag）</td><td>2,633,728 B</td><td>518,930 B</td><td>1.15 ms</td><td>1.42 ms（层级筛选）</td></tr>
     </tbody>
   </table>
 </div>
 <p>
   中间那一行在两个体积与两个过滤上都赢。<strong>一个整数答两个问题</strong>（「有没有属性」=
   <code>&gt; 0</code>，「哪一层」= <code>= 2</code>）—— <strong>属性散着的时候，那比两条过滤快
-  35%</strong>（一条过滤对两条过滤）。（聚着的时候两者持平。）代价：<code>has_props</code> 不再是
-  布尔，文档要写死 0-4 这个取值范围。
+  25.5%</strong>（一条过滤对两条过滤）。（聚着的时候两者持平。）代价：<code>has_props</code> 不再是
+  布尔，文档要写死 0-3 这个取值范围。
 </p>
 <p>
   <strong>还有一条机制定了那个布局</strong>：<strong>被筛的那一维必须自己一列、取值范围要小</strong>。
   把它打包进别的列的位里，过滤就退化成<strong>位测试</strong>，而行组跳不掉：<code>(x &amp; 3) = 2</code>
-  要 2.20 ms，<code>x = 2</code> 要 1.71 ms —— <strong>慢 29%</strong>。
+  要 1.42 ms，<code>x = 2</code> 要 1.03 ms —— <strong>慢 38%</strong>。
 </p>
 <p>
   <strong>而 <code>props_mask</code> 为什么现在就加（它还空着）</strong>：以后加的列在旧分片上是
@@ -378,7 +378,8 @@
 </ol>
 <h2>这些数的边界</h2>
 <p>
-  三个候选的对照：量的是 100 万事件 · 69 万属性行；标志的三个布局：量的是 734 万行。产品的
+  三个候选的对照：量的是 100 万事件 · 69 万属性行（读数表、盘上那张表与写上那张表都来自那一轮）；
+  标志的三个布局：量的是 734 万行。产品的
   DuckDB 2.0 · 限 128 MB · 两线程 · <strong>中位数 3×5</strong>。<strong>单跑一次的数不算数</strong>
   —— （我曾把「慢 25%」当结论，复量后是 6%）。
 </p>
@@ -424,7 +425,9 @@
 <h3>3 · 你的盘上有多少是属性？</h3>
 <p>
   <strong>怎么查：</strong> DuckDB 那一份，对数据库文件 <code>ls -lh</code>、对数据目录
-  <code>du -sh</code>。然后在它里面看某一列的体积：
+  <code>du -sh</code>。<strong>但事件不在那个文件里</strong> —— 主文件只有站点表与账本，
+  事件在每个站自己的文件里：<code>sumimi/data.duckdb.sites/</code>（文件名是
+  <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>），所以挑一个站的文件，在它里面看列的体积：
 </p>
 <ul>
   <li><strong>我们那种形状</strong> —— 三个属性列是事件行上的
@@ -439,7 +442,7 @@
   <strong>那就别动它</strong> —— 它是最快的读法，那是真的资产。当下面任何一条成立时，把属性
   搬回内联：盘紧了；join 的内存是把你查询弄爆的那件事；或者同一个事件行你要写不止一次。
   命令在 <a href="../../../cli/">CLI 那一份参考</a>里；<code>sumimi events</code> 看原始行，
-  <code>sumimi config</code> 打印表结构与你所在的后端。
+  <code>sumimi config</code> 打印整份生效的配置 —— 表结构、后端与保留窗口都在那一份 dump 里。
 </p>
     </article>
 

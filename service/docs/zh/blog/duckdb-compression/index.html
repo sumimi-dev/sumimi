@@ -122,8 +122,8 @@
             <tr><td><code>session_id</code>（BLOB）</td><td><strong>4.93</strong></td><td>zstd 9.00</td><td>1.8 倍</td></tr>
             <tr><td><code>created_at</code>（TIMESTAMP）</td><td><strong>3.98</strong></td><td>bitpacking 3.98</td><td>平</td></tr>
             <tr><td><code>session_start</code>（TIMESTAMP）</td><td><strong>4.74</strong></td><td>bitpacking 4.74</td><td>平</td></tr>
-            <tr><td><code>visit_id</code>（UUID）</td><td><strong>1.85</strong></td><td>bitpacking 1.85</td><td>平</td></tr>
-            <tr><td><code>event_id</code>（UUID）</td><td><strong>1.16</strong></td><td>bitpacking 1.16</td><td>平</td></tr>
+            <tr><td><code>visit_id</code>（UUID）</td><td><strong>3.03</strong></td><td>bitpacking 3.03</td><td>平</td></tr>
+            <tr><td><code>event_id</code>（UUID）</td><td><strong>1.89</strong></td><td>bitpacking 1.89</td><td>平</td></tr>
           </tbody>
         </table>
       </div>
@@ -226,7 +226,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th></th><th>盘上</th><th>真的用了</th><th>死块</th></tr>
+            <tr><th>时间列的形状</th><th>盘上</th><th>真的用了</th><th>死块</th></tr>
           </thead>
           <tbody>
             <tr><td><code>TIMESTAMP</code>（微秒）</td><td>119.8 MB</td><td>93.6 MB</td><td>26.3 MB</td></tr>
@@ -239,6 +239,10 @@
         写过、现在没有被数据占用的空间。按这个读法，<strong>盘上少 11.0 MB（−9.2%）</strong>，而查询没有
         变慢 —— summary 67/70 ms 对 66/62 ms，pages 7/7 对 7/6，sessions 25/24 对 24/22，
         都在这台机器的噪声之内。
+      </p>
+      <p>
+        那张表里的死块长在<strong>每个站自己的文件</strong>上 —— 就是写路径一直追加的那几份。主文件只有
+        站清单与账本，几乎不写。
       </p>
       <p>
         所以：<strong>先定单位，再定压法</strong>，而单位要定在用户真正要的那一档。
@@ -271,9 +275,14 @@
       <h2 id="what-you-can-check-yourself">你可以自己查什么</h2>
       <p>
         <strong>我的时间戳是哪个单位？</strong>这一篇里只有这件事值得你去查，因为它是唯一真正能改变结果的
-        杠杆。对着自己的文件跑一条查询就行：
+        杠杆。对着自己的文件跑一条查询就行 —— 但要留意是哪个文件：事件行<strong>不在</strong>主文件里。
+        主文件（<code>sumimi/data.duckdb</code>）只有站清单与账本；事件行住在
+        <code>sumimi/data.duckdb.sites/</code> 里每个站一份的文件中。挑一个，对着它跑：
       </p>
-      <pre><code>duckdb /var/lib/sumimi/sumimi.duckdb
+      <pre><code>ls /var/lib/sumimi/sumimi/data.duckdb.sites/
+# s_&lt;站&gt;_&lt;哈希&gt;.duckdb
+
+duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duckdb
 # D SELECT column_name, data_type FROM information_schema.columns
 #   WHERE table_name = 'website_event' AND column_name = 'created_at';
 #   created_at  TIMESTAMP</code></pre>
@@ -292,7 +301,7 @@
       </ul>
       <p>
         <strong>你还能控制的是保留多少历史</strong>，而那是比这一篇所有数都大的杠杆。保留窗口的设置在
-        <a href="../../../memory/">内存与容量</a>那一份参考里；量过的每次浏览成本是：
+        <a href="../../../memory/">内存与容量</a>那一份参考里；每次页面浏览的成本见下表：
       </p>
       <div class="table-wrap">
         <table>
@@ -300,19 +309,24 @@
             <tr><th>你的流量</th><th>Umami + PostgreSQL</th><th>Sumimi，只用 DuckDB</th><th>Sumimi，开着冷层</th></tr>
           </thead>
           <tbody>
-            <tr><td>每天 100 次浏览</td><td>一年 173 MB</td><td>一年 1.8 MB</td><td>一年 0.8 MB</td></tr>
-            <tr><td>每天 10 000 次浏览</td><td>一年 17.3 GB</td><td>一年 183 MB</td><td>一年 77 MB</td></tr>
+            <tr><td>每天 100 次浏览</td><td>一年 51 MB</td><td>一年 1.8 MB</td><td>一年 0.77 MB</td></tr>
+            <tr><td>每天 10 000 次浏览</td><td>一年 5.1 GB</td><td>一年 183 MB</td><td>一年 77 MB</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        这也是时间列单位那件事换个说法：<strong>9.2%</strong>，就整个实例而言。而 21 字节与 50 字节之间的
-        差距，是一个比压法更大的杠杆 —— 并且它不需要你改一张表。
+        <strong>单位是页面浏览，不是访问。</strong>我们那份数据是 999,890 次访问与 2,439,233 次页面浏览 ——
+        一次访问 2.44 次页面浏览 —— 所以这些数要乘的是你自己的页面浏览次数。Umami 那一列是整库口径：
+        2,439,233 次页面浏览占 3 406.0 MB，也就是每次 1 396 字节。
+      </p>
+      <p>
+        这也是时间列单位那件事换个说法：<strong>9.2%</strong>，就整个实例而言。而每次页面浏览 21 字节与
+        50 字节之间的差距，是一个比压法更大的杠杆 —— 并且它不需要你改一张表。
       </p>
 
       <h2>这些数的边界</h2>
       <ul>
-        <li><strong>一份数据，一台机器</strong>：2,767,665 行 · 56 列 · DuckDB 2.0.1（macOS / arm64）。</li>
+        <li><strong>一份数据，一台机器</strong>：2,767,665 行 · 56 列 · 999,890 次访问 · 2,439,233 次页面浏览 · DuckDB 2.0.1（macOS / arm64）。</li>
         <li>只量了<strong>能写的那几种</strong>。那几个只读的没有量（写不出来）。</li>
         <li>数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 目录里。</li>
       </ul>

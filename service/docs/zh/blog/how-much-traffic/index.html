@@ -343,9 +343,14 @@
         <strong>512 MB 的机器，请设成 15 000</strong> —— 那是走真实网络还站得住的数，也是这一篇里
         最值得你自己动手设的一个数：
       </p>
-      <pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env</span>
+      <pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env —— systemd 那条路</span>
 SUMIMI_MAX_ADMIT_RPS=15000
 MALLOC_MMAP_THRESHOLD_=65536</code></pre>
+      <p>
+        <strong>那个文件放哪，取决于你怎么跑。</strong>systemd 底下它是那个 unit 的
+        <code>EnvironmentFile=</code>；Docker Compose 底下它是 <code>environment:</code> 那一块。
+        <strong>不管哪条路，都要重启服务器才生效</strong> —— 这些变量是启动时读的，不是每个请求读一次。
+      </p>
       <p>
         设成 <code>0</code> 是把闸门关掉，在小机器上这不是好主意：一个从不说不的服务器就是一个会把
         内存用光的服务器。流量冲高的时候，正是这道闸门让内存停在原地，而不是把机器一起拖走。
@@ -413,6 +418,15 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
             别的东西，不是服务器的。<strong>不要用 <code>ps</code> 或 <code>top</code> 读这个数</strong> ——
             那正是上面那个坑，它会给你一个父进程的数。
           </p>
+          <p>
+            <strong>一个坑：<code>pidof sumimi</code> 可能返回两个进程。</strong>
+            在 <code>sumimi service start</code> 底下有一个监管进程和一个服务器，两个都叫
+            <code>sumimi</code> —— 所以第一个 pid 可能是监管进程的，它的 <code>VmHWM</code>
+            偏低，什么也说明不了服务器的。<strong>服务器的 pid 要从
+            <code>sumimi service status</code> 里拿</strong>，它打印成 <code>server:</code> 那一行：
+          </p>
+          <pre class="shell"><code>sumimi service status
+cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep VmHWM</code></pre>
         </li>
         <li>
           <strong>同一个数，走 HTTP 拿，不用碰进程。</strong> 服务器会把自己的计数器发出来，
@@ -426,6 +440,12 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
             最老的那些缓冲事件扔了，也就是说它被压垮了。如果 <code>dropped</code> 在往上走，就把
             <code>SUMIMI_MAX_ADMIT_RPS</code> 调小。
           </p>
+          <p>
+            同一个 heartbeat 里也带着内存本身：<strong><code>peakRssBytes</code> 是峰值</strong> ——
+            跟内存预算对着断言的就是它，那个该信的数；而 <code>rssBytes</code> 是进程现在正占着多少。
+            在 Linux 上 <code>peakRssBytes</code> 是 <code>/proc</code> 里的精确值，
+            别的平台它是一个下界。
+          </p>
         </li>
         <li>
           <strong>你是不是已经贴着天花板了 —— 不用量什么。</strong> 超过闸门的请求，服务器用一个
@@ -436,6 +456,12 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
             服务器预期的数：机器还有余量就把 <code>SUMIMI_MAX_ADMIT_RPS</code> 调高，否则就留着，
             接受这些拒绝。
           </p>
+          <p>
+            <strong>上面那条命令是 systemd 那条路上的。</strong>默认的
+            <code>sumimi service start</code> 把服务器的输出写进文件 ——
+            <code>&lt;实例目录&gt;/service/log</code> —— 所以在那边读：
+          </p>
+          <pre class="shell"><code>grep -i '503\|refused\|retry-after' /var/lib/sumimi/service/log | tail -20</code></pre>
         </li>
       </ol>
       <p>

@@ -91,7 +91,7 @@
       </p>
       <p>
         Two words you will meet more than once. The <strong>cold tier</strong> is history kept as Parquet
-        shards — one file per day — beside the DuckDB file that holds the recent days; the
+        shards — one directory per site per day — beside the DuckDB file that holds the recent days; the
         <strong>hot tier</strong> is that DuckDB file. And a <strong>visit in one piece</strong> means
         this: all the rows of one visit sit next to each other in the file, with no other visit's rows
         between them. That is a property you can see for yourself — sort the file by row position and
@@ -101,6 +101,13 @@
         Everything below was measured on one dataset: <strong>three sites, 45 days, 1,000,000 visits,
         2,767,665 event rows, 56 columns</strong>, written by a production write path, on one machine
         running DuckDB 2.0.1 (macOS / arm64).
+      </p>
+      <p>
+        <strong>One unit, said out loud, because every per-view number in this post is one.</strong>
+        That dataset is <strong>999,890 visits and 2,439,233 page views</strong> — one visit is
+        <strong>2.44 page views</strong> on average. Every cost below is
+        <strong>per page view</strong>, not per visit. Multiply your own traffic accordingly: if you
+        are counting visits, multiply by 2.44 first.
       </p>
 
       <h2>The number to start with: 8.5% of a Parquet shard</h2>
@@ -122,7 +129,6 @@
             <tr><td><strong>the Parquet shard</strong></td><td>19.1 bytes/row</td><td><strong>17.5 bytes/row</strong> (−8.5%)</td></tr>
             <tr><td><strong>a visit's rows sit together</strong></td><td>24.0% of the time</td><td><strong>99.9%</strong></td></tr>
             <tr><td><strong>the whole instance</strong></td><td>55.7 MB</td><td><strong>50.6 MB</strong></td></tr>
-            <tr><td><strong>ClickHouse, same rows</strong></td><td>50.9 MB</td><td>50.9 MB</td></tr>
           </tbody>
         </table>
       </div>
@@ -132,8 +138,10 @@
         data changed. Only its order.
       </p>
       <p>
-        The instance row is the one to notice: <strong>50.6 MB against 50.9 MB</strong> — the storage
-        question closes there. ClickHouse did not move, because its key was already the good shape.
+        The instance row is the one to notice: <strong>55.7 MB against 50.6 MB</strong> — the storage
+        question closes there. ClickHouse is not in this table because it is not comparable with it:
+        ClickHouse's own file in the round that measured the key change was
+        <strong>80.0 MB</strong>, and that round has its own place below.
       </p>
       <h3>Why that key</h3>
       <p>
@@ -161,8 +169,8 @@
       <p>
         <strong>Those two rounds are not the same measurement, and this is where the two sets of numbers
         in this post come from.</strong> The 147.6 MB above is the <strong>key experiment round</strong>: a
-        single ClickHouse instance on the key dataset, before and after the key change. The 50.9 MB and
-        the 55.7 MB in the first table are the <strong>four-way comparison round</strong> — the same
+        single ClickHouse instance on the key dataset, before and after the key change. The 55.7 MB and
+        the 50.6 MB in the first table are the <strong>four-way comparison round</strong> — the same
         instance measured again in a later round, on the current product schema, with the
         <a href="#where-the-difference-sits-column-by-column">current column layout</a> and the archive
         job's own Parquet shards. The later round's numbers are the smaller ones, because the schema
@@ -206,7 +214,7 @@
             <tr><td>19.1</td><td><code>created_at</code> (arrival order)</td></tr>
             <tr><td><strong>17.5</strong></td><td><strong><code>(day, visit_id, event_id)</code></strong></td></tr>
             <tr><td><strong>17.5</strong></td><td><strong>ClickHouse's key, our writer</strong></td></tr>
-            <tr><td>18.4</td><td>ClickHouse's own file</td></tr>
+            <tr><td>28.9</td><td>ClickHouse's own file</td></tr>
           </tbody>
         </table>
       </div>
@@ -214,6 +222,11 @@
         <strong>Two different keys land on the same 17.5.</strong> The gain is not the format, and not the
         engine — it is the key, and only the key. A key is the cheapest thing in a database to change:
         one clause, no migration, no rewrite of the query layer.
+      </p>
+      <p>
+        Read the last row as the counter-example: ClickHouse's own file is <strong>28.9 bytes/row</strong>
+        on the same rows — its own storage, with its own key already in place, is <strong>65% bigger</strong>
+        than the same rows written by our writer under ClickHouse's own key.
       </p>
 
       <h2>The exception: the same key is worth 1.6% in DuckDB's own files</h2>
@@ -289,6 +302,11 @@
         the timestamp and the event id</strong>; both have known cheaper shapes, which is a separate
         question from the key.
       </p>
+      <p>
+        The last row is the sum of the columns, <strong>17.40 against 28.31</strong>. The whole
+        ClickHouse file is <strong>28.9 bytes/row</strong> — the difference between the two is the
+        file's own overhead, not more data.
+      </p>
 
       <h2>The other thing that makes a file bigger than its rows</h2>
       <p>
@@ -304,6 +322,13 @@
         that is no longer used but has not been given back to the filesystem.</strong> So a quarter of the
         blocks are free. The same rows, written once into a fresh file, take 322 blocks with none free —
         43.4 bytes/row against 30.5.
+      </p>
+      <p>
+        <strong>Which file you measure matters.</strong> The dead blocks live on the
+        <strong>per-site files</strong> — the ones the write path appends to. The main file
+        (<code>sumimi/data.duckdb</code>) holds only the site list and the bookkeeping, and it is barely
+        written at all. Run the command below on one of the
+        <code>sumimi/data.duckdb.sites/s_*.duckdb</code> files, not on the main one.
       </p>
       <p>
         <code>VACUUM</code> does not shrink the file. A rewrite does, and on these files a rewrite was
@@ -340,17 +365,18 @@
         In one full round on the dataset above (1,000,000 visits · 2,767,665 rows, one machine), the four
         ways of holding the same rows came out like this. <strong>100 small batches</strong> means the
         rows written a hundred times over in small chunks — the way real traffic arrives, rather than one
-        bulk write.
+        bulk write. The per-page-view column is per page view, not per visit: our dataset is
+        999,890 visits and 2,439,233 page views.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>how the rows are held</th><th>on the disk</th><th>per view</th><th>100 small batches</th><th>summary query</th></tr>
+            <tr><th>how the rows are held</th><th>on the disk</th><th>per page view</th><th>100 small batches</th><th>summary query</th><th>top pages</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>ClickHouse</strong></td><td>65.7 MB</td><td>27 B</td><td>1,025.2 s</td><td><strong>20 ms</strong></td></tr>
-            <tr><td><strong>DuckDB's own file</strong></td><td>121.4 MB</td><td>50 B</td><td><strong>98.2 s</strong></td><td>87 ms</td></tr>
-            <tr><td><strong>DuckDB plus a Parquet cold tier</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>88.1 s</td><td>114 ms</td></tr>
+            <tr><td><strong>ClickHouse</strong></td><td>65.7 MB</td><td>27 B</td><td>1,025.2 s</td><td><strong>20 ms</strong></td><td>19 ms</td></tr>
+            <tr><td><strong>DuckDB's own file</strong></td><td>121.4 MB</td><td>50 B</td><td><strong>98.2 s</strong></td><td>87 ms</td><td><strong>10 ms</strong></td></tr>
+            <tr><td><strong>DuckDB plus a Parquet cold tier</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
           </tbody>
         </table>
       </div>
@@ -363,9 +389,12 @@
         from 121.4 MB to 50.8 MB (−58%)</strong> while the top-pages query went from 10 ms to 25 ms.
       </p>
       <p>
-        That is the trade in one line: <strong>storage down by more than half, queries about two and a half
-        times slower</strong>. The storage side is settled. The query side is where the work went, and
-        for a column store the way to buy it back is an index.
+        That is the trade in one line: <strong>storage down by more than half, and the queries pay for
+        it — but not all of them by the same amount.</strong> The summary query went from 87 ms to 114 ms,
+        which is <strong>1.3&times; slower</strong>. The top-pages query went from 10 ms to 25 ms, which
+        is <strong>2.5&times; slower</strong> — that is where the 2.5&times; comes from, and it is the
+        one that matters for a panel. The storage side is settled. The query side is where the work went,
+        and for a column store the way to buy it back is an index.
       </p>
 
       <h2>What to do with this</h2>
@@ -373,7 +402,7 @@
         <li><strong>Find out what is holding your history</strong> — one directory listing answers it, and the <a href="#what-you-can-check-yourself">next section</a> has the command.</li>
         <li><strong>If it is Parquet — on object storage, in an Iceberg table, as a cold tier — the sort key is worth about 8%.</strong> Put one entity's rows next to each other and measure it; the measurement is cheap.</li>
         <li><strong>If it is DuckDB's own file, do not expect much.</strong> Reordering buys about 1.6% there. Moving the same history to Parquet buys far more — 30.5 against 17.5 bytes/row in our numbers.</li>
-        <li><strong>Measure the file, not the row count.</strong> <code>pragma_database_size()</code> shows the dead blocks; a row count does not. The hot file was 30% bigger than its contents and no amount of counting rows would have said so.</li>
+        <li><strong>Measure the file, not the row count.</strong> <code>pragma_database_size()</code> shows the dead blocks; a row count does not. The hot file was 30% bigger than its contents and no amount of counting rows would have said so. Run it on a per-site file — that is where the dead blocks are.</li>
         <li><strong>Budget for a rewrite.</strong> Rewriting a DuckDB file into a new one gave back 30%. Nothing else we tried did — not a bigger append batch, not <code>VACUUM</code>.</li>
       </ol>
 
@@ -388,22 +417,34 @@
         Your instance is one directory. Beside the main <code>.duckdb</code> file there are two
         directories, and they tell you the answer without any of this post's theory:
       </p>
-      <pre><code>ls -la /var/lib/sumimi/
-# sumimi.duckdb          ← the hot tier: the recent days
-# sumimi.duckdb.sites/   ← one file per site, still the hot tier
-# sumimi.duckdb.cold/    ← the cold tier: Parquet shards, one directory per day</code></pre>
+      <pre><code>ls -la /var/lib/sumimi/sumimi/
+# data.duckdb          ← the hot tier: the recent days
+# data.duckdb.sites/   ← one file per site, still the hot tier
+# data.duckdb.cold/    ← the cold tier: Parquet shards</code></pre>
       <p>
-        <strong>If <code>sumimi.duckdb.cold/</code> exists and has shards in it, your history is in
-        Parquet</strong> — and the sort key is worth about 8% there. Inside it, the shards are named
-        <code>&lt;table&gt;.sumimi.&lt;start&gt;.&lt;end&gt;.parquet</code> under a <code>part=&lt;date&gt;/</code>
-        directory, one per day:
+        Those names are the defaults: the instance directory is <code>sumimi/</code> (set by
+        <code>SUMIMI_DIR</code> or <code>--dir</code>) and the data file inside it is
+        <code>data.duckdb</code>. If you named your file something else, the two directories are named
+        after it — <code>&lt;your file&gt;.sites/</code> and <code>&lt;your file&gt;.cold/</code>.
       </p>
-      <pre><code>find /var/lib/sumimi/sumimi.duckdb.cold/ -name '*.parquet' | head</code></pre>
+      <p>
+        <strong>If <code>data.duckdb.cold/</code> exists and has shards in it, your history is in
+        Parquet</strong> — and the sort key is worth about 8% there. The path inside it is deeper than
+        one directory per day: it is <strong>one directory per site per day</strong>, under a schema
+        version level:
+      </p>
+      <pre><code>data.duckdb.cold/v18/&lt;site&gt;/part=&lt;date&gt;/&lt;table&gt;.sumimi.&lt;start&gt;.&lt;end&gt;.parquet</code></pre>
+      <p>
+        <code>v18</code> is the schema version, and it is a level of the path on purpose: the shards of one
+        version share one schema. So the command that finds them is:
+      </p>
+      <pre><code>find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
       <p>
         <strong>If that directory is missing or empty, all of your history is in DuckDB's own file</strong>,
         and reordering buys about 1.6% — there is nothing to chase there. You can check whether the cold
-        tier is switched on with <code>sumimi config</code>: the <code>cold_interval_secs</code> line is
-        the sealing clock, and it is <code>0</code> when the cold tier is off, which is the default.
+        tier is switched on with <code>sumimi config</code>: it prints the whole configuration as a
+        Rust debug dump — dozens of lines — and the one to read is <code>cold_interval_secs</code>, the
+        sealing clock. It is <code>0</code> when the cold tier is off, which is the default.
       </p>
 
       <h3>2 · How much of your disk is dead space</h3>
@@ -412,15 +453,26 @@
         with the data inside it, and tells you whether there is anything to gain. It rewrites the file
         only when there is:
       </p>
-      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi.duckdb
-# sumimi.duckdb: 118.4 MB on the disk, 86.1 MB of data — nothing to gain
-# sumimi.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</code></pre>
+      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+# data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain
+# data.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</code></pre>
       <p>
         The first line is the check: <strong>"nothing to gain"</strong> means your file is tight and there
         is no dead space to reclaim. The second is the rewrite — the one thing that gives dead blocks
-        back. The same numbers are visible without rewriting anything, through DuckDB itself:
+        back.
       </p>
-      <pre><code>duckdb /var/lib/sumimi/sumimi.duckdb
+      <p>
+        <strong>When do you get which line?</strong> The rewrite is worth its cost only when there is
+        something to take, so <code>sumimi compact</code> prints <em>nothing to gain</em> when the dead
+        space is <strong>under 1 MB and under 5% of the file</strong> — a tight file is left alone. The
+        second line above is a file with 30% dead space: that one is rewritten. If you want the rewrite
+        anyway, <code>--force</code> does it.
+      </p>
+      <p>
+        The same numbers are visible without rewriting anything, through DuckDB itself — and remember
+        that the dead blocks are on the <strong>per-site files</strong>, so run it on one of those:
+      </p>
+      <pre><code>duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duckdb
 # D SELECT total_blocks, used_blocks, free_blocks, block_size
 #   FROM pragma_database_size();</code></pre>
       <p>
@@ -430,10 +482,15 @@
 
       <h3>3 · What that means for the disk you are buying</h3>
       <p>
-        Multiply your daily page views by the per-view cost and you have the disk you will need. The
-        per-view figures below are the measured ones from this post — 21 bytes with the cold tier on,
+        Multiply your daily page views by the per-page-view cost and you have the disk you will need. The
+        figures below are the measured ones from this post — 21 bytes with the cold tier on,
         50 bytes with DuckDB's own file alone, and 1 396 bytes on Umami + PostgreSQL — what the disk
         actually took on our dataset:
+      </p>
+      <p>
+        <strong>The unit is the page view, not the visit.</strong> Our dataset was 999,890 visits and
+        2,439,233 page views — 2.44 page views to a visit — so these per-page-view figures are what you
+        multiply your own page views by.
       </p>
       <div class="table-wrap">
         <table>
@@ -455,7 +512,7 @@
       <h2>What these numbers do and do not cover</h2>
       <ul>
         <li><strong>One dataset, one machine</strong>: 2,767,665 rows · 56 columns · three sites · DuckDB 2.0.1 (macOS / arm64).</li>
-        <li><strong>Three rounds, and they are named where they appear</strong>: the key experiment (147.6 MB → 128.2 MB), the four-way comparison (55.7 MB, 65.7 MB, 121.4 MB, 50.8 MB), and the current-schema run (80.0 MB against 50.6 MB). Only the first two share a dataset; the third has the current schema and is not comparable with them line by line.</li>
+        <li><strong>Three rounds, and they are named where they appear</strong>: the key experiment (147.6 MB → 128.2 MB), the four-way comparison (55.7 MB, 65.7 MB, 121.4 MB, 50.8 MB), and the current-schema run (80.0 MB against 50.6 MB, 28.9 B/row for ClickHouse). Only the first two share a dataset; the third has the current schema and is not comparable with them line by line.</li>
         <li>The Parquet side was written with ZSTD; the DuckDB side uses the engine's own per-column choices.</li>
         <li><strong>Which internal step frees the blocks, we did not establish</strong> — the appender's row-group handling, or the WAL checkpoint. What we do know: <strong>a rewrite gives them back and a bigger batch does not</strong>.</li>
         <li>The method is written up in <a href="/blog/version-by-version/">version by version</a>; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05"><code>benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05</code></a> folder of the public repository.</li>

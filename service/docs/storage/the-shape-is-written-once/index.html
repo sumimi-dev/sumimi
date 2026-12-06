@@ -134,9 +134,12 @@
       <p>
         <strong>The numbers are the same on all four engines</strong> — the
         <strong>conformance tests</strong> prove it, row by row. A conformance
-        test here means one suite of reports run against all four backends with
-        the same data, and the answers compared line by line; they have to
-        match. And because the shape is shared, <strong>moving a customer from
+        test here means one suite of reports run against a backend with the same
+        data, and the answers compared line by line with <strong>the truth</strong>
+        — a truth the dataset computes for itself in plain Rust. <strong>The
+        backends are not compared with each other</strong>: a test that only
+        compares two of them proves they agree, and both could be wrong in the
+        same way. And because the shape is shared, <strong>moving a customer from
         DuckDB to ClickHouse is a change of backend, not a rewrite</strong>:
         the same schema, the same reports, the same numbers.
       </p>
@@ -159,7 +162,9 @@
         <li>
           <strong>To look:</strong> <code>sumimi config</code> prints the
           resolved configuration, including the backend you are on. The default
-          is <code>duckdb</code>.
+          is <code>duckdb</code>. <strong>The output is one big Rust debug
+          dump</strong>, not a few tidy lines — read the field you want out of
+          it.
         </li>
         <li>
           <strong>To decide:</strong> stay on DuckDB unless you have a reason.

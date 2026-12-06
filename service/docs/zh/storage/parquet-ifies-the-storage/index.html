@@ -72,7 +72,7 @@
       </p>
       <p>
         <strong>热层</strong>是最近几天的数据，一个站一个 DuckDB 文件 —— 查询第一个找的就是它。
-        <strong>冷层</strong>是老的那几天，写成放在它旁边的 <strong>Parquet 分片</strong>：一天一个 Parquet 文件，写一次就再也不改。
+        <strong>冷层</strong>是老的那几天，写成放在它旁边的 <strong>Parquet 分片</strong>：一个站一天一个 Parquet 文件，写一次就再也不改。
         Parquet 是个标准的列式文件格式，所以 DuckDB · Spark · Polars · pandas 都打得开一个分片
       </p>
       <p>
@@ -102,12 +102,12 @@
       </p>
       <h2>作为使用者，这条对你意味着什么</h2>
       <p>
-        <strong>你属于哪一种</strong>是同一个问题：你的实例目录里有没有一个 <code>.cold</code> 目录？没有，说明你的历史全在热层里，你付的是每次浏览 50 B；
+        <strong>你属于哪一种</strong>是同一个问题：你的实例目录里有没有一个 <code>.cold</code> 目录？没有，说明你的历史全在热层里，你付的是每次页面浏览 50 B；
         有，说明比宽限期更老的那几天已经在 Parquet 里了
       </p>
       <ul>
         <li>
-          <strong>怎么看</strong>：列一下你的实例目录。结尾 <code>.duckdb</code> 的是热层，旁边的、以 <code>.cold</code> 结尾的目录里是分片，一天一个 <code>part=&lt;日期&gt;</code> 目录
+          <strong>怎么看</strong>：列一下你的实例目录。结尾 <code>.duckdb</code> 的是热层，旁边的、以 <code>.cold</code> 结尾的目录里是分片 —— 里面先是 schema 版本那一层，然后一个站一个目录，再一天一个 <code>part=&lt;日期&gt;</code> 目录
         </li>
         <li>
           <strong>能不能自己打开那些分片</strong>：能 —— 一个分片就是一个普通的 Parquet 文件。<code>duckdb</code> 能直接读，任何能读 Parquet 的工具都行

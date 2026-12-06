@@ -127,7 +127,7 @@
   </table>
 </div>
 <p>
-  <strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍），而它负载下<strong>内存少六倍</strong>（33 MB 对 DuckDB 的 214 MB，三年历史 · 20,000/s）。<strong>「把写压到极低」这件事，SQLite 那一半已经有了。</strong>
+  <strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍），而它负载下<strong>内存少六倍</strong> —— 20,000/s 时的写入峰值是 <strong>33 MB 对 DuckDB 的 214 MB</strong>。<strong>历史是同一笔账的另两行：三年历史在盘上是 372 MB 对 DuckDB 的 3,086 MB。</strong><strong>「把写压到极低」这件事，SQLite 那一半已经有了。</strong>
 </p>
 <h3>② 历史那一半是最省的一组</h3>
 <p>
@@ -198,7 +198,7 @@
   </table>
 </div>
 <p>
-  <strong>压缩不是那笔账</strong>，<strong>而旋钮最多买 27%</strong> —— 所以 <strong>SQLite 还是快 2.7 倍</strong>。<strong>要再快，就得把 checkpoint 挪出写路径</strong> —— 而导出正是它。
+  <strong>压缩不是那笔账</strong>，<strong>而旋钮最多买 27%</strong> —— 所以 <strong>SQLite 还是比今天的 DuckDB 快 3.7 倍</strong>（5.3 对 19.6 µs/行），比调完 WAL 那个旋钮的那一行快 <strong>2.7 倍</strong>（5.3 对 14.4）。<strong>要再快，就得把 checkpoint 挪出写路径</strong> —— 而导出正是它。
 </p>
 <p>
   <strong>用这一轮的数，同样那道算术：</strong>SQLite 的写 <strong>5.3 µs/行</strong>加上导出的
@@ -235,7 +235,7 @@
 <p>
   <strong>所以那笔取舍是：写路径可以慢，读路径不行。</strong> 一个访客的事件写 30 µs，没有
   人会注意；一个面板的 summary 花 1 860 ms，人人都会注意。<strong>这就是答案是 DuckDB 而不是
-  SQLite 的原因</strong> —— SQLite 写快 2.7 倍、内存少六倍，而它的读慢 15 倍；在一个人们
+  SQLite 的原因</strong> —— SQLite 写快 3.7 倍（对今天的 DuckDB 那一行）、内存少六倍，而它的读慢 15 倍；在一个人们
   整天开着面板的站上，读慢 15 倍才是那个会被感觉到的。
 </p>
 <p>
@@ -275,7 +275,7 @@
 
 <h2>这些数的边界</h2>
 <p>
-  写的那些数是<strong>一轮 · 一台机器</strong>（aligned 档 —— 各引擎拿到的是同一形状的活），内存那两个数是另一轮（三年历史 · 20,000/s），导出的代价是第三轮（封口 2,767,665 行 10.4 s），旋钮那张表是第四轮（5 轮取中位）。<strong>每个比法都在它自己那一轮里。</strong>
+  写的那些数是<strong>一轮 · 一台机器</strong>（aligned 档 —— 各引擎拿到的是同一形状的活），内存那几个数是另一轮（20,000/s 时的写入峰值 33 MB 对 214 MB；三年历史在盘上是 372 MB 对 3,086 MB），导出的代价是第三轮（封口 2,767,665 行 10.4 s），旋钮那张表是第四轮（5 轮取中位）。<strong>每个比法都在它自己那一轮里。</strong>
   这就是为什么写路径在一节里是 <code>14~30 µs</code>、在另一节里是 <code>19.6 µs</code>：
   同一个量，两次不同的量测，靠近但不相同。
 </p>
@@ -289,9 +289,10 @@
 </p>
 <h3>1 · 你的热库是什么形状，是行式存储还是列式存储？</h3>
 <p>
-  <strong>怎么查：</strong> <code>sumimi config</code> 打印生效的配置，后端也在里面。DuckDB
-  那一份是一个文件 <code>sumimi.duckdb</code>；开了冷层的话，它旁边还有一个 Parquet 分片
-  的目录。无论哪种，热的那一份都是临时的、历史都是 Parquet ——
+  <strong>怎么查：</strong> <code>sumimi config</code> 把整份生效的配置打成一份多行的 dump ——
+  后端、保留窗口与 <code>cold_interval_secs</code> 都在里面。默认的 DuckDB 装法，实例目录是
+  <code>sumimi/</code>，里面一个文件 <code>sumimi/data.duckdb</code>；开了冷层的话，它旁边还有
+  一个 Parquet 分片的目录（<code>sumimi/data.duckdb.cold/</code>）。无论哪种，热的那一份都是临时的、历史都是 Parquet ——
   <strong>这正是这一篇的想法，已经落地了。</strong>
 </p>
 <h3>2 · 你的写是不是每次都自己落一次盘？</h3>
@@ -308,7 +309,9 @@
 </p>
 <ul>
   <li><strong>写</strong> —— 每天的事件数，或者收集口每秒处理多少请求。对着数据库的副本跑
-  <code>sumimi summary &lt;website-id&gt; --from 7d</code> 给你访问数；事件数在同一个库里。</li>
+  <code>sumimi summary &lt;website-id&gt; --from 7d</code> 给你访问数；<strong>事件不在主文件里</strong> ——
+  它们在站自己的文件里：<code>sumimi/data.duckdb.sites/</code>
+  （<code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>），所以挑那个文件数它的行。</li>
   <li><strong>读</strong> —— 有多少人打开面板、多久一次。这个数产品里没有，因为产品看不见它 ——
   自己数：面板自己的访问日志，或者反向代理的。</li>
 </ul>

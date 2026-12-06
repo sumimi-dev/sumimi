@@ -75,8 +75,8 @@
         <strong>先说那条决定你能不能换的事实：Sumimi 实现了 Umami v2 的 HTTP API。</strong>
         官方的 Umami 面板和官方的 Umami 埋点脚本，对着它<strong>不用改就能用</strong> ——
         前端和埋点你原样留着，换掉的只是背后的东西。已有的数据也有迁移命令
-        （<code>sumimi migrate umami</code>），不用重写。下面讲的是存储引擎换掉之后，
-        同样的活会变成什么样。
+        （<code>sumimi migrate umami --pg &lt;url&gt;</code> —— 旧库的 URL 是必填的），不用重写。
+        下面讲的是存储引擎换掉之后，同样的活会变成什么样。
       </p>
 
       <h2>事情发生的那台机器</h2>
@@ -158,6 +158,12 @@
           （每个值都不一样）是 204.6 字节。<strong>决定你在哪一端的是 URL 和标题。</strong>
           下面那一节告诉你怎么大致判断自己的站在哪儿。
         </p>
+        <p>
+          <strong>这三个数是三种口径，谁也替代不了谁。</strong>
+          「十五个月变七年」是<strong>把一份固定的历史换算成时间</strong>，落在那块具体的盘上；
+          首页那个 28 倍是<strong>整个库</strong>对 Umami；而这里的 50–85 倍是<strong>边际</strong>成本。
+          每一个都要对着它量的那个东西读。
+        </p>
       </div>
 
       <h2>怎么自己判断能省多少</h2>
@@ -201,7 +207,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
       </ol>
       <p>
         要是你根本不想算这个账：<strong>搬一份过去看看。</strong>
-        <code>sumimi migrate umami</code> 读你现有的库，不会改它，而
+        <code>sumimi migrate umami --pg &lt;url&gt;</code> 读你现有的库，不会改它，而
         <a href="../after-the-migration/">别人的库搬进来之后有多重</a>那一篇有实测。
       </p>
 
@@ -267,7 +273,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
       </p>
       <ol>
         <li>
-          <strong>把已有的历史搬过去。</strong>你不用从零开始：<code>sumimi migrate umami</code>
+          <strong>把已有的历史搬过去。</strong>你不用从零开始：<code>sumimi migrate umami --pg &lt;url&gt;</code>
           读旧的 PostgreSQL 库并写进我们这边，而
           <a href="../after-the-migration/">别人的库搬进来之后有多重</a>那一篇有实测。
           <em>在</em>你把旧的东西停掉<em>之前</em>做这一步，而且旧库一直留着，直到新的跑上了几天。

@@ -134,6 +134,12 @@
   整个库是 28 倍，单行的边际成本更多，<a href="blog/why-duckdb/">为什么是 DuckDB</a>那篇讲的就是这个 ——
   但盘不再是你要操心的事。
 </p>
+<p>
+  <strong>三个数，三种口径。</strong>28 倍是<strong>整个库</strong>对 Umami；
+  单行的边际成本那个数<strong>更大</strong>，因为它把固定开销去掉了；
+  而「十五个月变七年」是<strong>把一份固定的历史换算成时间</strong>，落在一块具体的盘上。
+  这三个是三种不同的量法，谁也替代不了谁。
+</p>
 
 <h2>按我自己的流量算盘</h2>
 <p>
@@ -156,8 +162,8 @@
   </table>
 </div>
 <p>
-  那是<strong>只有热层</strong>的数 —— 最近几天的数据，一个站一个 DuckDB 文件，<strong>每次浏览 50 字节</strong>。
-  <strong>冷层</strong>是老的那几天，写成放在那个文件旁边的 <strong>Parquet 分片</strong>，<strong>每次浏览 23 字节</strong>：
+  那是<strong>只有热层</strong>的数 —— 最近几天的数据，一个站一个 DuckDB 文件，<strong>每次页面浏览 50 字节</strong>。
+  <strong>冷层</strong>是老的那几天，写成放在那个文件旁边的 <strong>Parquet 分片</strong>，<strong>每次页面浏览 21 字节</strong>：
 </p>
 <div class="table-wrap">
   <table>
@@ -172,7 +178,7 @@
 </div>
 <p>
   <strong>这两层用的词：</strong><strong>热层</strong>是最近几天的数据 —— 查询第一个找的就是它，一个站一个 DuckDB 文件。
-  <strong>冷层</strong>是老的那几天，存成 <strong>Parquet 分片</strong>：一天一个 Parquet 文件，写一次就再也不改，
+  <strong>冷层</strong>是老的那几天，存成 <strong>Parquet 分片</strong>：一个站一天一个 Parquet 文件，写一次就再也不改，
   放在你 DuckDB 文件旁边的一个目录里。Parquet 是个标准的列式格式，DuckDB · Spark · Polars · pandas 都打得开一个分片。
   <strong>冷层默认是关的</strong> —— 它是一个后台作业，靠设 <code>SUMIMI_COLD_INTERVAL_SECS</code> 打开，
   默认的 <code>0</code> 意思是它从不运行
@@ -180,6 +186,11 @@
 <p>
   上面那些字节数与这页下面那些表是同一轮量的：<strong>100 万次访问、一台机器、v0.7.0</strong>。
   你自己的 URL 与标题有多重复会移动这个数 —— 500 个长 URL 的站比 5 万个的站重复得多，也就压得更狠
+</p>
+<p>
+  <strong>乘之前先看单位。</strong>那一轮是 <strong>999,890 次访问，里面有 2,439,233 次页面浏览</strong> ——
+  一次访问大约带 2.44 次浏览。<strong>这一页的每一个字节数都是「每次页面浏览」的</strong>，
+  所以要乘你的是浏览数而不是访问数；拿访问数去乘，盘会多算 2.44 倍
 </p>
 
 <h2>留多久，在哪改</h2>
@@ -190,7 +201,10 @@
 <ul>
   <li>
     <strong>在哪改</strong>：环境变量 <code>SUMIMI_RETENTION_DAYS</code>，或者服务器上的
-    <code>--retention-days &lt;n&gt;</code> 这个参数
+    <code>--retention-days &lt;n&gt;</code> 这个参数。
+    <strong>这两个都是建站的时候读的</strong> —— 它们把那个数字写进这个站自己的行里，
+    之后这个站就一直是它。<strong>已经建好的站保留它建站时的那个窗口</strong>，
+    要改只能在面板里改那个站
   </li>
   <li>
     <strong>默认多久</strong>：<strong>0 —— 永远留着</strong>。不设数字，就什么都不删
@@ -198,6 +212,11 @@
   <li>
     <strong>怎么生效</strong>：<code>sumimi prune</code> 删掉比窗口更老的行。
     那是一条你手动跑的命令，不是自己跑起来的作业 —— 所以你不问，它就不删
+  </li>
+  <li>
+    <strong>它不碰什么</strong>：<strong>prune 只删热层</strong> —— 那个站自己 DuckDB 文件里的行。
+    冷层的 Parquet 分片今天不会按年龄删除；如果冷层开着，老的分片还在盘上，
+    要自己清
   </li>
 </ul>
 <p>
@@ -218,17 +237,17 @@
     <tbody>
       <tr>
         <td>事件 —— 一个站一个文件</td>
-        <td><code>&lt;db&gt;.sites/</code></td>
+        <td><code>sumimi/data.duckdb.sites/</code></td>
         <td><strong>N 个文件</strong>，在一个目录里</td>
       </tr>
       <tr>
         <td>冷层 —— 那些 Parquet 分片</td>
-        <td><code>&lt;db&gt;.cold/</code></td>
+        <td><code>sumimi/data.duckdb.cold/v18/</code></td>
         <td><strong>一个目录</strong>，一个站一个子目录</td>
       </tr>
       <tr>
         <td>站、账号与日志</td>
-        <td><code>&lt;db&gt;</code> 与 <code>instance.sqlite</code></td>
+        <td><code>sumimi/data.duckdb</code> 与 <code>instance.sqlite</code></td>
         <td>各一个文件</td>
       </tr>
       <tr>
@@ -239,6 +258,13 @@
     </tbody>
   </table>
 </div>
+<p>
+  上面是默认的名字：实例目录是 <code>sumimi/</code>（用 <code>SUMIMI_DIR</code> 或 <code>--dir</code> 改），
+  里面的数据文件叫 <code>data.duckdb</code>。
+  <strong>上面每一个名字都是从那个数据文件的名字推出来的</strong> —— 你给文件换个名字，
+  旁边的目录就跟着换名字。冷层那条路径还多一层：schema 版本（<code>v18</code>）、
+  然后一个站一个目录、再一天一个目录
+</p>
 <p>
   所以「要备份什么」的答案是<strong>一个目录</strong> —— 那个实例目录。
   里面的文件数跟着站数长，要记住的事情数不长。拷之前先把服务停掉，拷贝才是一致的；
@@ -430,8 +456,14 @@
 <h2>起初的那些数</h2>
 <p>
   同一份流量，两种存法与两种服务法 —— Umami v3 跑在 PostgreSQL 上，与 Sumimi 跑在 DuckDB 上。
-  一百万次访问（2,767,665 行）、一台机器、每个轮一遍、字段相同：
+  一百万次访问（2,767,665 行）、一台机器、每个轮一遍、字段相同。
 </p>
+<p>
+  <strong>这些数来自两轮，所以分成两张表。</strong>行是同一批、机器是同一台，
+  但中间冷层的写法和 ClickHouse 的形状变了 —— 所以<strong>一张表里的数不能与另一张表里的数比</strong>，
+  每张表只跟自己比。
+</p>
+<h3>第一轮 · 2026 年 12 月 1 日</h3>
 <div class="table-wrap">
   <table>
     <thead>
@@ -444,7 +476,7 @@
     </thead>
     <tbody>
       <tr><td>占多少盘</td><td>3,406 MB</td><td><strong>121.9 MB</strong></td><td><strong>55.6 MB</strong></td></tr>
-      <tr><td>每次浏览</td><td>1,396 B</td><td><strong>50 B</strong></td><td><strong>23 B</strong></td></tr>
+      <tr><td>每次页面浏览</td><td>1,396 B</td><td><strong>50 B</strong></td><td><strong>23 B</strong></td></tr>
       <tr><td>批量写</td><td>87.1 s</td><td><strong>17.2 s</strong></td><td>26.7 s</td></tr>
       <tr><td>每次 100 条地写</td><td>112.2 s</td><td><strong>71.1 s</strong></td><td>70.7 s</td></tr>
       <tr><td>summary 面板</td><td>996 ms</td><td><strong>55 ms</strong></td><td>80 ms</td></tr>
@@ -453,9 +485,41 @@
   </table>
 </div>
 <p>
-  整个库<strong>小 28 倍</strong> —— 而面板跟着存储走：在 PostgreSQL 上要一秒的查询在这里是毫秒。
-  第三列开着<strong>冷层</strong>：它把比几天更老的那几天搬进 Parquet 分片并从热文件里删掉，
+  这一轮整个库<strong>小 28 倍</strong> —— 3,406 MB 对 121.9 MB —— 而面板跟着存储走：
+  在 PostgreSQL 上要一秒的查询在这里是毫秒。第三列开着<strong>冷层</strong>：
+  它把比几天更老的那几天搬进 Parquet 分片并从热文件里删掉，
   报表把分片与热行一起读。它今天是默认关的。
+</p>
+<h3>第二轮 · 2026 年 12 月 5 日</h3>
+<p>
+  还是同一批数据，这次是冷层学会了按能压缩的顺序写分片之后。Umami 那一列是同一个测量，
+  两个 DuckDB 列是现在的数。
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>量的是什么</th>
+        <th>Umami v3<br>PostgreSQL</th>
+        <th>Sumimi<br>DuckDB</th>
+        <th>Sumimi + 冷层<br>DuckDB</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>占多少盘</td><td>3,406 MB</td><td><strong>121.4 MB</strong></td><td><strong>50.8 MB</strong></td></tr>
+      <tr><td>每次页面浏览</td><td>1,396 B</td><td><strong>50 B</strong></td><td><strong>21 B</strong></td></tr>
+      <tr><td>批量写</td><td>87.1 s</td><td><strong>20.6 s</strong></td><td>35.1 s</td></tr>
+      <tr><td>每次 100 条地写</td><td>112.2 s</td><td>98.2 s</td><td>88.1 s</td></tr>
+      <tr><td>summary 面板</td><td>996 ms</td><td><strong>87 ms</strong></td><td>114 ms</td></tr>
+      <tr><td>top pages 面板</td><td>1,995 ms</td><td><strong>10 ms</strong></td><td>25 ms</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  这一轮整个库<strong>小 67 倍</strong> —— 3,406 MB 对开着冷层的 50.8 MB。
+  <strong>这两个倍数不是同一个口径</strong>：28 倍比的是整个库，67 倍比的是开着冷层的整个库，
+  而每次页面浏览 21 B 对 1,396 B 是<strong>边际</strong>成本。
+  <strong>每一个都要对着它自己那一列读，不要混着用。</strong>
 </p>
 <p>
   这个差距不是细节：PostgreSQL 在一张只追加的表上把 <strong>68% 的空间花在索引</strong>上，

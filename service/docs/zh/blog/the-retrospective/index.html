@@ -104,8 +104,9 @@
 <p>
   第一行里有两个词要先解释。<strong>冷层</strong>是历史数据待的那一层：老数据放在
   <strong>Parquet 分片</strong>里（Parquet 格式的表切出来的一个文件），<strong>热层</strong>是
-  最近几天的数据，还在服务器写入的那个 DuckDB 文件里。而<strong>一百万次访问</strong>就是一百万次
-  浏览 —— 这一篇里每个数都是拿这个单位量的，你可以按自己的站缩放。
+  最近几天的数据，还在服务器写入的那个 DuckDB 文件里。而<strong>一百万次访问不等于一百万次页面浏览</strong>：
+  那一轮的一百万次访问里有 <strong>2,439,233 次页面浏览</strong> —— 一次访问大约 2.44 次。
+  <strong>这一篇的每一个字节数都是「每次页面浏览」的</strong>，所以按你的浏览数缩放，不是按访问数。
 </p>
 <div class="table-wrap">
   <table>
@@ -117,7 +118,7 @@
         <td><strong>存储</strong></td>
         <td>存储做到极致</td>
         <td><strong>第一</strong> —— 存储先做</td>
-        <td>一百万次访问，DuckDB 加冷层是 <strong>50.8 MB</strong>，PostgreSQL 是 <strong>1,110.6 MB</strong>，差 21.9 倍</td>
+        <td>一百万次访问，DuckDB 加冷层是 <strong>50.8 MB</strong>，PostgreSQL 是 <strong>1,110.6 MB</strong>，差 21.9 倍；对 ClickHouse 的 <strong>65.7 MB</strong>，同一轮只要少 <strong>1.3 倍</strong></td>
         <td>行写下去之前先排好序；历史以 Parquet 分片存</td>
       </tr>
       <tr>
@@ -185,7 +186,7 @@
         <td><strong>③</strong></td>
         <td><a href="/zh/storage/the-shape-is-written-once/">形状只写一次</a></td>
         <td>同一批行要活在 DuckDB、SQLite、PostgreSQL、ClickHouse 四个引擎里，四个引擎只贡献<strong>各自那一种拼法</strong>，于是迁移是换个后端，不是重写</td>
-        <td>四个后端的 conformance 测试（同一套报表，逐行比对）证明四个引擎对得上；代价写明在付账的地方：PostgreSQL 那边属性列是 <code>JSONB</code>，类型和值比较上的损失。<strong>对从不换存储的人来说：这一条就是「升级只是升级，不是迁移」的理由</strong> —— 你手上的行还是那些行，在每一个版本里</td>
+        <td>conformance 测试证明了这一点：每个后端各自跟一份「真值」逐行比对 —— 那份真值是数据用普通 Rust 自己算出来的，<strong>不是后端之间互比</strong>，因为只比两个后端只能证明它们彼此一致，而它们可能错得一模一样；代价写明在付账的地方：PostgreSQL 那边属性列是 <code>JSONB</code>，类型和值比较上的损失。<strong>对从不换存储的人来说：这一条就是「升级只是升级，不是迁移」的理由</strong> —— 你手上的行还是那些行，在每一个版本里</td>
         <td><a href="/zh/blog/why-four-backends/">四个存储后端</a></td>
       </tr>
       <tr>
@@ -234,8 +235,9 @@
 <h2>你的流量，你的盘</h2>
 <p>
   上面那些数都是拿<strong>一百万次访问</strong>量的，那比一个个人博客一年看到的都多。这里把同一场
-  量测缩到你的尺度。那一轮里一百万次访问在开着冷层的情况下占了 <strong>50.8 MB</strong> ——
-  也就是<strong>每次访问大约 51 字节</strong>在盘上，其余的都按这个比例走。
+  量测缩到你的尺度。那一轮的一百万次访问里有 <strong>2,439,233 次页面浏览</strong>，
+  在开着冷层的情况下占了 <strong>50.8 MB</strong> ——
+  也就是<strong>每次页面浏览大约 21 字节</strong>在盘上，其余的都按这个比例走。
 </p>
 <div class="table-wrap">
   <table>
@@ -243,22 +245,22 @@
           <tr><th>你的站</th><th>一年这样跑</th><th>20 GB 的盘能装多久</th></tr>
         </thead>
         <tbody>
-          <tr><td>每天 100 次浏览</td><td><strong>1.8 MB</strong></td><td>一万年以上</td></tr>
-          <tr><td>每天 500 次浏览</td><td><strong>9.1 MB</strong></td><td>两千年以上</td></tr>
-          <tr><td>每天 1 000 次浏览</td><td><strong>18 MB</strong></td><td>一千年左右</td></tr>
-          <tr><td>每天 10 000 次浏览</td><td><strong>183 MB</strong></td><td>一百年左右</td></tr>
+          <tr><td>每天 100 次浏览</td><td><strong>0.73 MB</strong></td><td>两万八千年以上</td></tr>
+          <tr><td>每天 500 次浏览</td><td><strong>3.7 MB</strong></td><td>五千六百年以上</td></tr>
+          <tr><td>每天 1 000 次浏览</td><td><strong>7.3 MB</strong></td><td>两千八百年左右</td></tr>
+          <tr><td>每天 10 000 次浏览</td><td><strong>73 MB</strong></td><td>二百八十年左右</td></tr>
         </tbody>
       </table>
 </div>
 <p>
   最后那几个数是故意写成这样的荒谬样子：它们是「什么都不删」的前提下算出来的，而这正是要说明的事。
-  <strong>对一个普通站点来说，小 VPS 的盘不是问题</strong> —— 一个每天 500 次浏览的个人博客一年写 9 MB。
+  <strong>对一个普通站点来说，小 VPS 的盘不是问题</strong> —— 一个每天 500 次浏览的个人博客一年写不到 4 MB。
   把盘写满的是爬虫、机器人循环，或者流量大一百倍的站。如果你的数在这张表的下半部分，
   半夜把你叫醒的不会是盘，只会是<a href="/zh/blog/how-much-traffic/">内存</a>。
 </p>
 <p>
   这个算术有两点前提。这是<strong>开着冷层的 DuckDB</strong>那一轮的数字；<strong>在同一轮里，
-  同样的一百万次访问在历史还没折进冷层之前占的是 120.1 MB</strong> —— 所以如果你的历史还在
+  同样的一百万次访问在历史还没折进冷层之前占的是 121.4 MB</strong> —— 所以如果你的历史还在
   DuckDB 自己的文件里，第三列要乘 2.4 而不是乘 1。<strong>新装的实例就是这个样子</strong>，
   因为冷层默认是关的（<code>SUMIMI_COLD_INTERVAL_SECS=0</code>）。另外它只算行 —— 索引和
   操作系统自己占的文件不在里面。
@@ -286,12 +288,14 @@
 </p>
 <ol>
   <li>
-    <strong>你的历史到底占了多少盘。</strong>数据是一个目录、一个站一个文件：
+    <strong>你的历史到底占了多少盘。</strong>数据是一个目录、一个站一个文件。
+    那些站文件<strong>平铺</strong>在同一个目录里，名字是
+    <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> —— 底下没有子目录：
     <pre class="shell"><code>du -sh /var/lib/sumimi/
-du -sh /var/lib/sumimi/data.sites/*/</code></pre>
+du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
     <p>
-      把第二个数除以 <code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的浏览数，你就有
-      自己的<strong>每次浏览多少字节</strong> —— 这一整篇讲的就是这个数。我们开着冷层是 51 字节；
+      把第二个数除以 <code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的<strong>页面浏览数</strong>，你就有
+      自己的<strong>每次页面浏览多少字节</strong> —— 这一整篇讲的就是这个数。我们开着冷层是 21 字节；
       如果你的是三百，说明你的部署里存了比行更多的东西。
     </p>
   </li>
@@ -299,7 +303,7 @@ du -sh /var/lib/sumimi/data.sites/*/</code></pre>
     <strong>你的历史是在 Parquet 里，还是还在 DuckDB 自己的文件里</strong> —— 这决定了主张①对你
     值 8.5% 还是 1.6%：
     <pre class="shell"><code>find /var/lib/sumimi -name '*.parquet' | head
-ls -R /var/lib/sumimi/data.sites/ | head -30</code></pre>
+ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
     <p>
       数据目录里有 Parquet 文件，说明冷层开着，你该按 8.5% 预期。如果全是一个
       <code>.duckdb</code> 文件，你看到的是 DuckDB 自己的存储，同一个改动值 1.6%。
@@ -312,7 +316,8 @@ ls -R /var/lib/sumimi/data.sites/ | head -30</code></pre>
   -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
     <p>
       如果每条事件回来就带着自己的属性（在 <code>data</code> 字段里），那是内联在行里的
-      （主张②小的那一头）；如果还要再查一次才看得到，那就是在另一张表里（大的那一头）。
+      （主张②小的那一头）。<strong>今天只有这一种形状</strong> —— 属性永远是内联在事件行里的，
+      一次调用就够。
     </p>
   </li>
 </ol>

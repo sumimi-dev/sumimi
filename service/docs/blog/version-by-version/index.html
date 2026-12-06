@@ -193,7 +193,7 @@
           </thead>
           <tbody>
             <tr><td><strong>on disk (DuckDB)</strong></td><td>13,880,845 B</td><td><strong>375,063 B (−97.3%)</strong></td></tr>
-            <tr><td><strong>on disk (ClickHouse)</strong></td><td>18,849,104 B</td><td><strong>559,022 B (−70%)</strong></td></tr>
+            <tr><td><strong>on disk (ClickHouse)</strong></td><td>18,849,104 B</td><td><strong>559,022 B (−97.0%)</strong></td></tr>
             <tr><td><strong>the write</strong></td><td>9.43 s</td><td><strong>8.81 s</strong></td></tr>
             <tr><td>a report that filters by a property</td><td>0.6 ms</td><td>6.5 ms</td></tr>
           </tbody>
@@ -236,20 +236,23 @@
           <tbody>
             <tr><td><strong>the Parquet shard</strong></td><td>19.1 B/row</td><td><strong>17.5 B/row (−8.5%)</strong></td></tr>
             <tr><td><strong>the visits in one piece</strong></td><td>24.0%</td><td><strong>99.9%</strong></td></tr>
-            <tr><td><strong>our DuckDB + cold tier</strong></td><td>55.6 MB</td><td><strong>50.8 MB</strong></td></tr>
+            <tr><td><strong>our DuckDB + cold tier</strong></td><td>55.7 MB</td><td><strong>50.6 MB</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        <strong>The key is worth about a tenth of the shard.</strong> The rest of that story — including
+        <strong>The key is worth about a tenth of the shard.</strong> All three rows of that table
+        are the key-change round; the 50.8 MB of the four-way comparison is a different round and
+        is not comparable with them. The rest of that story — including
         why the same key is worth 1.6% in DuckDB's own storage — is in
         <a href="/blog/the-sort-key/">the sort key article</a>.
       </p>
 
       <h2>v0.9 — the reads: not released yet, but the direction is set</h2>
       <p>
-        The cold tier is a trade made on purpose: <strong>about half the storage for queries that are two
-        and a half times slower.</strong> The storage side is won; the query side is not.
+        The cold tier is a trade made on purpose: <strong>about half the storage for slower queries</strong>
+        — a summary 1.3× slower (87 ms → 114 ms), a top-pages report 2.5× slower (10 ms → 25 ms).
+        The storage side is won; the query side is not.
       </p>
       <p>
         <strong>v0.9 is about the reads, and it has not been released</strong> (as of today the latest
@@ -268,7 +271,7 @@
         <strong>there is no timetable and no measured speed-up yet</strong>. <strong>The numbers you can
         count on today are still the ones in the table on this page</strong> — do not take any single
         version's pair and extrapolate v0.9 from it. <strong>If the reads are too slow right now</strong>,
-        the thing you can do today is switch to ClickHouse (reads 5–6× faster, writes 12× slower) — see
+        the thing you can do today is switch to ClickHouse (a summary 4.3× faster, writes 12× slower) — see
         <a href="/blog/why-four-backends/">the four storage backends</a>.
       </p>
 
@@ -287,7 +290,7 @@
             <tr><td><strong>v0.5.4</strong></td><td>a file per site</td><td>the breakdown query 4.8 → 0.6 ms, the cache 211 → 39 MB</td></tr>
             <tr><td><strong>v0.6</strong></td><td>the id layout</td><td>the row 44.44 → 16.26 bytes (<strong>−63%</strong>)</td></tr>
             <tr><td><strong>v0.7</strong></td><td>the properties into the row</td><td>the properties −97.3%, the write 9.43 → 8.81 s, the property filter 0.6 → 6.5 ms (<strong>the loss</strong>)</td></tr>
-            <tr><td><strong>v0.8</strong></td><td>the vocabulary, then the key</td><td>the cold tier −8.5%, the instance 55.6 → 50.8 MB</td></tr>
+            <tr><td><strong>v0.8</strong></td><td>the vocabulary, then the key</td><td>the cold tier −8.5%, the instance 55.7 → 50.6 MB</td></tr>
             <tr><td><strong>v0.9</strong></td><td>the reads (indexes)</td><td><strong>not released yet</strong></td></tr>
           </tbody>
         </table>
@@ -321,17 +324,18 @@
       <h3>One · how heavy my disk really is</h3>
       <ul>
         <li><strong>Look at the files</strong>: the data file is in the instance directory,
-          <code>./sumimi.duckdb</code> by default, and the events themselves sit beside it in
-          <code>./sumimi.duckdb.sites/</code> (one file per site).
-          <code>du -sh &lt;instance directory&gt;/sumimi.duckdb.sites/</code> is your row storage.</li>
-        <li><strong>Turn it into "bytes per view"</strong>: <code>sumimi summary &lt;site&gt; --from 365d</code>
-          gives you a year of page views (<code>sumimi websites</code> lists the site ids first).
-          <strong>Disk ÷ page views = your own "per view".</strong> The default DuckDB with the cold
+          <code>sumimi/data.duckdb</code> by default, and the events themselves sit beside it in
+          <code>sumimi/data.duckdb.sites/</code> (one file per site).
+          <code>du -sh &lt;instance directory&gt;/sumimi/data.duckdb.sites/</code> is your row storage.</li>
+        <li><strong>Turn it into "bytes per page view"</strong>: <code>sumimi summary &lt;site&gt; --from 365d</code>
+          gives you a year of page views — the <strong>Pageviews</strong> line, not the
+          <strong>Views</strong> one (<code>sumimi websites</code> lists the site ids first).
+          <strong>Disk ÷ page views = your own "per page view".</strong> The default DuckDB with the cold
           tier on should land near <strong>21 bytes</strong>; <strong>with the cold tier off</strong> it
           is near <strong>50 bytes</strong> — <strong>and the difference is the cold tier not being
           on</strong>.</li>
         <li><strong>Compare it with the numbers on this page</strong>: in the v0.8 shape,
-          <strong>a million visits is about 50.8 MB</strong> (the last row of the table above).
+          <strong>2.44 million page views is about 50.8 MB</strong> (the last row of the table above).
           <strong>If yours is much bigger, it is usually because the cold tier is off, or because old
           rows of an older shape are still in there.</strong></li>
       </ul>
@@ -354,7 +358,7 @@
           table). <strong>If you are not going to filter by properties, this does not affect you.</strong></li>
         <li><strong>If the reads are too slow, do not wait for v0.9</strong>: it is not released and
           there is no measured speed-up. <strong>What you can do today is switch to ClickHouse</strong>
-          (reads 5–6× faster, writes 12× slower), or turn the cold tier on and accept slower reads
+          (a summary 4.3× faster, writes 12× slower), or turn the cold tier on and accept slower reads
           — <strong>both are trades with the price on them.</strong></li>
         <li><strong>If you want to know what each release still owes</strong>: every release note
           carries its own numbers, in the

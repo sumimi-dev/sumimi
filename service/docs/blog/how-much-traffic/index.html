@@ -391,9 +391,15 @@
         that holds over a real network, and it is the one number in this post worth setting
         yourself:
       </p>
-      <pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env</span>
+      <pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env — the systemd deployment</span>
 SUMIMI_MAX_ADMIT_RPS=15000
 MALLOC_MMAP_THRESHOLD_=65536</code></pre>
+      <p>
+        <strong>Where that file goes depends on how you run it.</strong> Under systemd it is
+        the unit's <code>EnvironmentFile=</code>; under Docker Compose it is the
+        <code>environment:</code> block. <strong>Either way the server has to be restarted
+        for it to take</strong> — the variables are read at start-up, not per request.
+      </p>
       <p>
         Setting it to <code>0</code> turns the gate off, which is a bad idea on a small box:
         a server that never says no is a server that runs out of memory. If the traffic
@@ -470,6 +476,16 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
             <code>top</code></strong> — that is the trap above, and it will give you a
             parent's number.
           </p>
+          <p>
+            <strong>One catch: <code>pidof sumimi</code> can return two processes.</strong>
+            Under <code>sumimi service start</code> there is a supervisor and a server, and
+            both are called <code>sumimi</code> — so the first pid may be the supervisor's,
+            whose <code>VmHWM</code> is lower and tells you nothing about the server. <strong>Take
+            the server's pid from <code>sumimi service status</code></strong>, which prints it
+            as <code>server:</code>:
+          </p>
+          <pre class="shell"><code>sumimi service status
+cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep VmHWM</code></pre>
         </li>
         <li>
           <strong>The same number, over HTTP, without touching the process.</strong> The
@@ -485,6 +501,13 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
             means it was overloaded. If <code>dropped</code> is climbing, lower
             <code>SUMIMI_MAX_ADMIT_RPS</code>.
           </p>
+          <p>
+            The heartbeat also carries the memory itself: <strong><code>peakRssBytes</code>
+            is the peak</strong> — the same high-water mark the memory budgets are asserted
+            against, and the number to believe — and <code>rssBytes</code> is what the process
+            is holding right now. On Linux <code>peakRssBytes</code> is the exact
+            <code>/proc</code> figure; elsewhere it is a lower bound.
+          </p>
         </li>
         <li>
           <strong>Whether you are near the ceiling, without measuring anything.</strong> The
@@ -497,6 +520,12 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
             raise <code>SUMIMI_MAX_ADMIT_RPS</code> if the machine has room, or leave it and
             accept the refusals.
           </p>
+          <p>
+            <strong>That command is for the systemd deployment.</strong> Under the default
+            <code>sumimi service start</code> the server's output goes to a file instead —
+            <code>&lt;instance dir&gt;/service/log</code> — so read it there:
+          </p>
+          <pre class="shell"><code>grep -i '503\|refused\|retry-after' /var/lib/sumimi/service/log | tail -20</code></pre>
         </li>
       </ol>
       <p>

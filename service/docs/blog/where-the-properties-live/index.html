@@ -133,7 +133,9 @@
 <p>
   The EAV table has one great property: <strong>it is narrow.</strong> A filter that reads
   one property value reads two columns of a small table, and it wins every read question
-  we measured:
+  we measured. <strong>All seven rows below are from one round</strong> — 1,000,000 events,
+  690,000 property rows, the product's DuckDB 2.0, a 128 MB limit, two threads, the median
+  of 3×5 runs:
 </p>
 <div class="table-wrap">
   <table>
@@ -152,9 +154,8 @@
   </table>
 </div>
 <p>
-  Read it row by row: on six of the seven questions the EAV table is the fastest column,
-  sometimes by an order of magnitude. The two exceptions are the questions that touch every
-  event's properties rather than one property value.
+  Read it row by row: <strong>on all seven questions the EAV table is the fastest column</strong>,
+  sometimes by an order of magnitude.
 </p>
 <p>
   And it has three prices:
@@ -254,7 +255,7 @@
 <p>
   <strong>The arrays are Plausible's shape</strong> (<code>meta.key[]</code> +
   <code>meta.value[]</code>, and it runs in production), and <strong>on ClickHouse the
-  arrays are 2.5× smaller than the map</strong> (946,184 B against 2,355,711 B). That is
+  arrays are 2.5× smaller than the map</strong> (946,181 B against 2,355,659 B). That is
   the one column the arrays win. <strong>But a map carrying ZSTD(3)</strong> (the default
   codec of a map is LZ4) brings it to <strong>559,022 B</strong>, so <strong>with the
   right codec the map is 1.7× smaller than the arrays on ClickHouse too</strong>.
@@ -351,7 +352,7 @@
   price, and it is the price of the one backend that stores the properties as a single
   JSON document rather than as three typed columns.
 </p>
-<h2>One integer answers two questions, and the range of values is 0–4</h2>
+<h2>One integer answers two questions, and the range of values is 0–3</h2>
 <p>
   <strong>If you have no second layer yet, skip this section.</strong> It is about a column
   that says <strong>whether a row has properties</strong>, and a second column that is
@@ -374,26 +375,26 @@
       <tr><th>layout</th><th>the hot tier</th><th>the cold tier</th><th>"has properties"</th><th>"the session-level rows"</th></tr>
     </thead>
     <tbody>
-      <tr><td>boolean + int</td><td>3,158,016 B</td><td>760,546 B</td><td>2.30 ms</td><td>2.57 ms</td></tr>
-      <tr><td><strong>0-4 int + int</strong></td><td><strong>2,633,728 B</strong></td><td><strong>531,012 B</strong></td><td><strong>1.96 ms</strong></td><td><strong>1.66 ms</strong></td></tr>
-      <tr><td>packed into one int (the level in the low bits, the flag in the high bits)</td><td>2,633,728 B</td><td>518,930 B</td><td>2.01 ms</td><td>2.20 ms (level filter)</td></tr>
+      <tr><td>boolean + int</td><td>3,158,016 B</td><td>760,546 B</td><td>1.61 ms</td><td>1.09 ms</td></tr>
+      <tr><td><strong>0-3 int + int</strong></td><td><strong>2,633,728 B</strong></td><td><strong>531,012 B</strong></td><td><strong>1.20 ms</strong></td><td><strong>1.03 ms</strong></td></tr>
+      <tr><td>packed into one int (the level in the low bits, the flag in the high bits)</td><td>2,633,728 B</td><td>518,930 B</td><td>1.15 ms</td><td>1.42 ms (level filter)</td></tr>
     </tbody>
   </table>
 </div>
 <p>
   The middle row is the winner on both sizes and both filters. <strong>One integer answers
   two questions</strong> — "has properties" is <code>&gt; 0</code>, "which level" is
-  <code>= 2</code> — and <strong>that is 35% faster than two filters</strong> (one filter
+  <code>= 2</code> — and <strong>that is 25.5% faster than two filters</strong> (one filter
   against two) when the properties are scattered. (When they are clustered, the two are
   equal.) The price: <code>has_props</code> is no longer a boolean, and the docs have to
-  fix the 0-4 range of values.
+  fix the 0-3 range of values.
 </p>
 <p>
   <strong>And one mechanism that decided the layout</strong>: the dimension being filtered
   must be <strong>its own column, with a small range of values</strong>. Pack it into
   another column's bits and the filter degrades into a <strong>bit test</strong>, which the
-  row groups cannot skip: <code>(x &amp; 3) = 2</code> took 2.20 ms against
-  <code>x = 2</code>'s 1.71 ms — <strong>29% slower</strong>.
+  row groups cannot skip: <code>(x &amp; 3) = 2</code> took 1.42 ms against
+  <code>x = 2</code>'s 1.03 ms — <strong>38% slower</strong>.
 </p>
 <p>
   <strong>And why <code>props_mask</code> is added now, while it is still empty</strong>: a
@@ -430,7 +431,8 @@
 </ol>
 <h2>Caveats</h2>
 <p>
-  1,000,000 events and 690,000 property rows for the three-way comparison; 7,340,000 rows
+  1,000,000 events and 690,000 property rows for the three-way comparison (the read table,
+  the disk table and the write table are all from that one round); 7,340,000 rows
   for the flag layouts. Our DuckDB 2.0, a 128 MB limit, two threads, the median of 3×5
   runs. <strong>A single run is not a number</strong> — and we once called "25% slower" a
   conclusion that turned out to be 6% when we re-measured.
@@ -484,7 +486,11 @@
 <h3>3 · How much of your disk is the properties?</h3>
 <p>
   <strong>The check:</strong> for a DuckDB install, <code>ls -lh</code> on the database file
-  and <code>du -sh</code> on the data directory. Then look at one column's cost inside it:
+  and <code>du -sh</code> on the data directory. <strong>Note that the events are not in
+  that file</strong> — the main file holds only the site list and the bookkeeping, and each
+  site has its own file in <code>sumimi/data.duckdb.sites/</code> (named
+  <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>), so pick the site's file and read the columns
+  inside it. Then look at one column's cost:
 </p>
 <ul>
   <li><strong>our shape</strong> — the three property columns are
@@ -503,7 +509,8 @@
   the disk is tight; the join's memory is the thing that blows up your queries; or you
   need to write the same event row more than once. <a href="../../cli/">The CLI
   reference</a> has the commands; <code>sumimi events</code> shows the raw rows, and
-  <code>sumimi config</code> prints the schema and the backend you are on.
+  <code>sumimi config</code> prints the whole resolved configuration — the schema, the
+  backend and the retention window are all in that one dump.
 </p>
     </article>
 

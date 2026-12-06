@@ -63,6 +63,7 @@
       <h1 class="page-title">同一份流量装进 DuckDB 与 PostgreSQL —— 要多少盘、要多少时间</h1>
       <p class="page-lede">
         <strong>同一批行：装进 DuckDB 是盘上 50.8 MB，装进 PostgreSQL 是 1,110.6 MB。</strong>
+        （DuckDB 那个数是<strong>开着 Parquet 冷层</strong>的；只靠热层是 121.4 MB。）
         同样的数据、同样的报表、同一台机器，那是 22 倍。而且不只是盘：一个 summary 查询在一边是
         <strong>114 ms，在另一边是 1,860 ms</strong> —— 慢 16 倍；而批量写则是 PostgreSQL 快
         3 倍。这一篇讲那笔取舍从哪儿来，好让你在选存储之前，先能按自己的流量估出它。
@@ -86,6 +87,14 @@
   同一批行装进七种存储，同一台机器，一轮量完。<strong>这一篇里的每个数都来自那一轮</strong>
   —— 2026-12-01 那一轮，「default」档（记分牌那一档：地址与 agent 哈希 · vitals 关）。
   别的轮次量出不一样的数时，本文会写明。下面那张表是这一轮的全貌，七种存储里的五种：
+</p>
+<p>
+  <strong>有一个单位要分清楚，因为下面两张表的除数不一样。</strong>那一轮里有
+  <strong>999,890 次访问与 2,439,233 次页面浏览</strong> —— 约<strong>每次访问 2.44 次页面
+  浏览</strong>（一次访问是一次页浏览加上你站上发的那些自定义事件）。<strong>「每页浏览」</strong>
+  那一列除的是那 <strong>2,439,233 次页面浏览</strong>；第二张表的<strong>「每次访问的
+  字节」</strong>除的是<strong>999,890 次访问</strong>。拿你自己的访问数去算，就要用第二列；
+  拿你自己的页浏览数去算，就要用第一列。
 </p>
 <div class="table-wrap">
   <table>
@@ -118,18 +127,20 @@
       <tr><th>存储</th><th>每次访问的字节</th><th>每天 100 次访问<br>（一年）</th><th>每天 10 000 次访问<br>（一年）</th></tr>
     </thead>
     <tbody>
-      <tr><td><strong>我们的 DuckDB + Parquet 冷层</strong></td><td><strong>53 B</strong></td><td><strong>1.9 MB</strong></td><td><strong>185 MB</strong></td></tr>
-      <tr><td>我们的 DuckDB（热库自己扛）</td><td>127 B</td><td>4.4 MB</td><td>443 MB</td></tr>
-      <tr><td>我们的 SQLite</td><td>1 124 B</td><td>39 MB</td><td>3 913 MB</td></tr>
-      <tr><td><strong>我们的 PostgreSQL</strong></td><td><strong>1 165 B</strong></td><td><strong>41 MB</strong></td><td><strong>4 054 MB</strong></td></tr>
-      <tr><td><strong>umami v3（PostgreSQL）</strong></td><td><strong>3 571 B</strong></td><td><strong>124 MB</strong></td><td><strong>12 432 MB</strong></td></tr>
+      <tr><td><strong>我们的 DuckDB + Parquet 冷层</strong></td><td><strong>50.8 B</strong></td><td><strong>1.9 MB</strong></td><td><strong>185 MB</strong></td></tr>
+      <tr><td>我们的 DuckDB（热库自己扛）</td><td>121.4 B</td><td>4.4 MB</td><td>443 MB</td></tr>
+      <tr><td>我们的 SQLite</td><td>1 072 B</td><td>39 MB</td><td>3 913 MB</td></tr>
+      <tr><td><strong>我们的 PostgreSQL</strong></td><td><strong>1 110.6 B</strong></td><td><strong>41 MB</strong></td><td><strong>4 054 MB</strong></td></tr>
+      <tr><td><strong>umami v3（PostgreSQL）</strong></td><td><strong>3 406 B</strong></td><td><strong>124 MB</strong></td><td><strong>12 432 MB</strong></td></tr>
     </tbody>
   </table>
 </div>
 <p>
   有两点要说清楚，因为这样的表只值它的算术那么多。<strong>第一，单位是「访问」</strong> ——
   一次访问是一次页浏览加上你站上发的那些自定义事件；量出这些数的那一轮每次访问产生 2.77 行
-  事件，所以自定义事件发得多的站会更费盘。<strong>第二，这张表算的是「留下来的历史」。</strong>
+  事件，所以自定义事件发得多的站会更费盘。<strong>而且注意这张表除的是访问、第一张表除的是页
+  浏览</strong>：999,890 次访问对 2,439,233 次页面浏览，所以同样的字节在这里落在更小的数上。
+  <strong>第二，这张表算的是「留下来的历史」。</strong>
   它假设你什么都留着；保留窗口会把盘封在（你的流量 × 窗口长度）之内，而冷层只有在你让老的
   那些天封成 Parquet 时才省得下来。
 </p>
@@ -164,7 +175,7 @@
 </p>
 <h2>那 22 倍从哪儿来：把行式存储当列式存储用</h2>
 <p>
-  PostgreSQL 最后落在<strong>每行 455 字节</strong>。DuckDB 装着同样的行、同样的表，最后落在
+  PostgreSQL 最后落在<strong>每次页面浏览 455 字节</strong>。DuckDB 装着同样的行、同样的表，最后落在
   每页浏览 21 字节。这个差不是调优出来的，也不是报表造成的 —— 它是每个引擎<strong>拿一行怎么办</strong>
   的差别。
 </p>
@@ -192,14 +203,15 @@
   字符串，或者别的看起来随机的东西（<code>3f9a2c81-…</code>），那是贵的那一种；如果是
   一个往上数的小整数 —— <code>1</code>、<code>2</code>、<code>3</code>，同一个会话里连着
   一串 <code>4</code> —— 那是便宜的那一种。在我们这个产品里那两列 id 是
-  <code>session_id</code> 与 <code>visit_id</code>，它们是计数器不是 UUID；DuckDB 那一行数
-  能这么低，靠的就是这个选择。
+  <code>session_id</code> 与 <code>visit_id</code>。<strong><code>visit_id</code> 就是一个
+  UUID</strong> —— 但不是随机的那个：<strong>它的高位每一行都一样，低位是一个稠密计数器</strong>，
+  而这个形状正是列式存储压得动的。<code>session_id</code> 是 8 字节的 blob。DuckDB 那一行数
+  能这么低，靠的就是这个形状。
 </p>
 <p>
-  在 DuckDB 里那个计数器是 <strong>0.39 B/行</strong> —— 位打包压到了不到一个字节。在
-  PostgreSQL 里同一个 id 是<strong>行里的 16 字节 UUID</strong> ——
-  <strong>同样的信息，大约四十倍的字节</strong>。（一千倍是 16 字节对 1 字节的未压缩比；列式
-  存储比那还省，因为它连计数器一起压了。）
+  在 DuckDB 里那一列 id 是 <strong>0.83 B/行</strong> —— 恒定的高位不要钱，稠密的计数器被位打包
+  压到了不到一个字节。在 PostgreSQL 里同一个 id 是<strong>行里的 16 字节 UUID</strong>，而且
+  不压缩 —— <strong>同样的信息，大约二十倍的字节</strong>。
 </p>
 <p>
   整个机制就是这一句：<strong>行式存储把一个值的代价按行重复付，而列式存储能按列段把它压
@@ -271,7 +283,8 @@
 </ol>
 <h2>这些数的边界</h2>
 <p>
-  一轮，一台机器（macOS / arm64）：100 万次访问 · 2,767,665 行 · 56 列。DuckDB 那一格
+  一轮，一台机器（macOS / arm64）：100 万次访问（实得 999,890 次）· 2,767,665 行 · 2,439,233
+  次页面浏览 · 56 列。DuckDB 那一格
   <strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 MB（每页浏览 50 B），<strong>仍然
   比我们的 PostgreSQL 后端小 9 倍</strong>。那 22 倍是 1,110.6 ÷ 50.8 = 21.9，四舍五入到整数。
   方法写在这一篇里，原始输出在公开仓的
@@ -296,10 +309,11 @@
 </p>
 <h3>2 · 你的 id 列是哪种形状？</h3>
 <p>
-  <strong>读一个 <code>session_id</code> 或 <code>visit_id</code> 的值。</strong> UUID 或者
-  十六进制字符串是贵的那一种（16 字节，压不动）；往上数的小整数是便宜的那一种（位打包到不到
-  一个字节）。如果 id 是你自己写的，<strong>这一条你自己就能改</strong> —— 计数器不是随机数，
-  它就是「下一个数」，我们自己的表结构就是这么写的。
+  <strong>读一个 <code>session_id</code> 或 <code>visit_id</code> 的值。</strong> 每次都不一样的
+  UUID 或者十六进制字符串是贵的那一种（16 字节，压不动）；往上数的小整数是便宜的那一种（位打包到
+  不到一个字节）。<strong>高位恒定、低位是稠密计数器的 UUID 也是便宜的那一种</strong> ——
+  我们自己的 <code>visit_id</code> 就是这个。如果 id 是你自己写的，<strong>这一条你自己就能改</strong>
+  —— 计数器不是随机数，它就是「下一个数」。
 </p>
 <h3>3 · 你现在到底占了多少盘，有多少是历史？</h3>
 <p>
@@ -307,16 +321,18 @@
 </p>
 <ul>
   <li><strong>大小</strong> —— 对数据库文件 <code>ls -lh</code>，或者对数据目录
-  <code>du -sh</code>。DuckDB 那一份的热库文件是 <code>sumimi.duckdb</code>；开了冷层的话，
-  它旁边还有一个 Parquet 分片的目录。</li>
+  <code>du -sh</code>。默认的 DuckDB 装法，实例目录是 <code>sumimi/</code>，里面的热库文件是
+  <code>sumimi/data.duckdb</code>；开了冷层的话，它旁边还有一个 Parquet 分片的目录
+  （<code>sumimi/data.duckdb.cold/</code>）。你给自己的文件起了别的名字，冷层目录就跟着那个名字。</li>
   <li><strong>流量</strong> —— 面板上自己那个「访问数」，取同一段时间；或者对着数据库的副本跑
-  <code>sumimi summary &lt;website-id&gt; --from 365d</code>。</li>
+  <code>sumimi summary &lt;website-id&gt; --from 365d</code>。<strong>那个数是访问数，不是页浏览
+  数</strong> —— 而那正是上面第二张表用的单位，所以两边对得上。</li>
 </ul>
 <p>
   <strong>然后相除：</strong> 盘上的字节 ÷ 访问数。那就是你自己每次访问多少字节，拿它跟上面
   那张表的第二列比，就知道你站在哪一边、换过去要花多少。剩下的命令在
-  <a href="../../../cli/">CLI 那一份参考</a>里；<code>sumimi config</code> 会打印生效的配置，
-  保留窗口与后端都在里面。
+  <a href="../../../cli/">CLI 那一份参考</a>里；<code>sumimi config</code> 会打印生效的配置 ——
+  整份、多行的一份 dump，保留窗口、后端与 <code>cold_interval_secs</code> 都在里面。
 </p>
 <h3>你该做什么决定</h3>
 <ul>

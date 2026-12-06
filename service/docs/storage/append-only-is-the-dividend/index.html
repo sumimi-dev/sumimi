@@ -94,7 +94,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>The backend</th><th>On the disk</th><th>Per view</th></tr>
+            <tr><th>The backend</th><th>On the disk</th><th>Per page view</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>DuckDB + cold tier</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td></tr>
@@ -108,8 +108,14 @@
         <strong>Read the first row with the rest of the table in mind:</strong>
         that row has the <strong>cold tier on</strong> — the older days written
         out as Parquet shards — while the other rows do not. DuckDB on its own,
-        with only the hot tier, takes 121.4 MB and 50 B a view. So the row
+        with only the hot tier, takes 121.4 MB and 50 B a page view. So the row
         above is the best case, not the like-for-like one.
+      </p>
+      <p>
+        <strong>The unit is a page view, and the visits are not the same thing.</strong>
+        Those 1,000,000 visits carried <strong>2,439,233 page views</strong> — about
+        2.44 each. Multiply your own page views by the third column; multiplying by
+        your visits instead overstates the disk by that same factor.
       </p>
       <p>
         Same rows, same machine, one round. <strong>Our data does not use what a
@@ -156,7 +162,7 @@
         <strong>The test is one question:</strong> does your data ever get
         updated or deleted? If not, a column store is the right shape and the
         saving is real. If part of it does, keep that part out of the event
-        rows — you keep the 50 B a view and you lose nothing.
+        rows — you keep the 50 B a page view and you lose nothing.
       </p>
       <ul>
         <li>
@@ -167,8 +173,8 @@
         <li>
           <strong>To check the size:</strong> the site file on disk, next to
           your database, holds the hot tier. Its size divided by your page
-          views is your own "bytes a view" — the number in this table, measured
-          on your data instead of ours.
+          views is your own "bytes a page view" — the number in this table,
+          measured on your data instead of ours.
         </li>
         <li>
           <strong>To decide:</strong> if you are writing your own events into

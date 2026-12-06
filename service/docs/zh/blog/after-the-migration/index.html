@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>把 umami 的库搬过来 —— 搬得动，搬完有多重</title>
-<meta name="description" content="决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +165 MB、−217 MB 与 −130 MB —— 比 umami 自己的表小 43%。">
+<meta name="description" content="决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +163 MB、−133 MB 与 −202 MB —— 比 umami 自己的表小 43%。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/after-the-migration/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="把 umami 的库搬过来 —— 搬得动，搬完有多重">
-<meta property="og:description" content="决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +165 MB、−217 MB 与 −130 MB —— 比 umami 自己的表小 43%。">
+<meta property="og:description" content="决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +163 MB、−133 MB 与 −202 MB —— 比 umami 自己的表小 43%。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/after-the-migration/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="把 umami 的库搬过来 —— 搬得动，搬完有多重">
-<meta name="twitter:description" content="决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +165 MB、−217 MB 与 −130 MB —— 比 umami 自己的表小 43%。">
+<meta name="twitter:description" content="决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +163 MB、−133 MB 与 −202 MB —— 比 umami 自己的表小 43%。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "把 umami 的库搬过来 —— 搬得动，搬完有多重", "description": "决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +165 MB、−217 MB 与 −130 MB —— 比 umami 自己的表小 43%。", "url": "https://sumimi.dev/zh/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "把 umami 的库搬过来 —— 搬得动，搬完有多重", "description": "决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +163 MB、−133 MB 与 −202 MB —— 比 umami 自己的表小 43%。", "url": "https://sumimi.dev/zh/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "把 umami 的库搬过来 —— 搬得动，搬完有多重", "item": "https://sumimi.dev/zh/blog/after-the-migration/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/after-the-migration/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/after-the-migration/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/after-the-migration/">
@@ -113,12 +113,12 @@
         </table>
       </div>
       <p>
-        这张表当预算看：<strong>改形状多花 165 MB，行序把它拿回 130 MB，而 id rewrite 拿回的比形状花掉的多</strong> ——
-        217 MB。这三个数就是这一篇。
+        这张表当预算看：<strong>改形状多花 163 MB，行序把它拿回 133 MB，而 id rewrite 拿回的比形状花掉的多</strong> ——
+        202 MB。这三个数就是这一篇。
       </p>
       <h3>第一步 · 形状：它让库变大</h3>
       <p>
-        <strong>第一步是 +22.2 B/行（+165 MB，+43%）</strong>。那不是错，那是我们形状的价钱：
+        <strong>第一步是 +22.2 B/行（+163 MB，+41.0%）</strong>。那不是错，那是我们形状的价钱：
       </p>
       <ul>
         <li>umami 把访客的维度<strong>只存一次</strong>（session 表 2.2M 行），<strong>我们把它带在每一个事件行上</strong>（7.3M 行）；</li>
@@ -131,7 +131,7 @@
       </p>
       <h3>第二步 · 行序：它是白得的</h3>
       <p>
-        同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−8.5 B/行（−130 MB，−24%）</strong>。
+        同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−18.1 B/行（−133 MB，−23.7%）</strong>。
         什么都没删，什么都没加，<strong>只是把行换了个顺序摆</strong>。
       </p>
       <p>
@@ -160,6 +160,13 @@
         <strong>随机半每行都一样</strong>（字典吃得下），<strong>计数器是稠密的</strong>（引擎的差分码吃得下）。umami 那三个是随机 uuid，
         <strong>而随机 uuid 压不动</strong>。
       </p>
+      <p>
+        <strong>这里有一个数跟上面那张表对不上，值得说清楚。</strong> 三列 id 单独看每行省下 <strong>29.59 字节</strong>，
+        乘上 7,344,377 行是 <strong>217 MB</strong>。<strong>而第三步实际只兑现了 202 MB</strong> ——
+        中间那 15 MB 不是四舍五入。<strong>这两个数量的是不同的东西</strong>：id 表量的是三列各自占的字节，
+        第三步量的是整个文件，所以文件那一头省下来的更少。
+        <strong>要问「文件小了多少」用 202 MB，要问「id 小了多少」用每行 29.59 字节。</strong>
+      </p>
       <h3>净结果：比 umami 小 43%，而列数是 51 对 26</h3>
       <p>
         <strong>225.6 MB 对 umami 的 397.6 MB —— 小 43%</strong>，而我们那一份是 <strong>51 列</strong>，umami 26 列。
@@ -167,7 +174,7 @@
       </p>
       <h2>id rewrite 便宜，贵的是形状</h2>
       <p>
-        <strong>省下那 217 MB 的 rewrite 只要 8.4 秒</strong>（7,344,377 行）—— 实现上是两个
+        <strong>省下那 202 MB 的 rewrite 只要 8.4 秒</strong>（7,344,377 行）—— 实现上是两个
         <code>row_number()</code> 加一个 md5 的前 8 字节。
         <strong>对要迁移的你来说，只需要知道这一句：它不构成阻碍，不构成停机时间。</strong>
       </p>
@@ -185,6 +192,13 @@
         <strong>Iceberg 是一种表格式的标准</strong>（像 Parquet 之于数据文件那样，它规定的是「表」长什么样：
         有哪些列、每列的字段 id 是多少）；落成标准的 Iceberg 表意味着<strong>不是我们的私有格式</strong>，
         别的工具也读得动。
+      </p>
+      <p>
+        <strong>具体落在哪：</strong>
+        <code>sumimi/data.duckdb.cold/v18/&lt;站&gt;/iceberg/website_event/data/</code> ——
+        冷层里那个站自己的目录下面，Iceberg 表的 <code>data/</code> 文件夹里，元数据在旁边。
+        <strong>最上面那层版本（<code>v18</code>）是 schema 版本</strong>，
+        所以将来 schema 一变，冷层另起一层，而不是把两套 schema 混在一个目录里。
       </p>
       <p>
         下面三行是<strong>同一批 7,344,377 行的三种字节数，而它们量的是不同的东西</strong>：
@@ -224,29 +238,42 @@
       </p>
       <h2>我现在该预期多大</h2>
       <p>
-        <strong>你拿到的会比上面那个数大 37.5%。</strong>
-        上面冷层那一行的 310 MB 是按 ZSTD 算的；而导入这条路上，DuckDB 的 Iceberg 写器只会用 Snappy ——
-        <strong>Snappy 那份比 ZSTD 那份大 37.5%</strong>（也就是说大约 427 MB，而不是 310 MB）。
-        <strong>那是引擎的写器限制，不是我们的设计</strong>：我们自己写的那些冷层分片用的就是 ZSTD，
-        等引擎的写器能被人指定压缩算法了，这条路会跟着变小。
+        <strong>就按上面那个数 —— 没有额外的加成。</strong>
+        上面冷层那一行的 310 MB 是按 ZSTD 算的，<strong>而导入这条路写的也是 ZSTD</strong>（level 9）：
+        导入产出的那些 Iceberg 表，与我们自己写的那些冷层分片压得一样。
+        <strong>所以你拿到的就是大约 310 MB，不会更多。</strong>
       </p>
       <h2>rewrite 的代价，说清楚</h2>
       <ul>
-        <li><strong>重写后的 id 与 umami 的不再一一对应</strong>。要对上账就得留映射：2,307,917 访客 + 4,600,970 会话 → <strong>两张小表</strong>（可以导出）。</li>
+        <li><strong>重写后的 id 与 umami 的不再一一对应</strong>。三个里有两个能自己对回去，一个不能：
+          <ul>
+            <li><strong><code>session_id</code> 是能重算出来的</strong> —— 它是 umami 那个 <code>session_id</code> 的
+              md5 的前 8 个字节，所以拿着 umami 的原值就能算出我们的值，两边自己对得上。</li>
+            <li><strong><code>event_id</code> 与 <code>visit_id</code> 不能</strong>。它们是为这个实例重新编号的计数器，
+              <strong>umami 的原值没有留下</strong>，也没有可重算的东西。</li>
+          </ul>
+        </li>
+        <li><strong>导入命令不产出那两张对照表。</strong> <code>sumimi migrate umami</code> 写完行、打印一份摘要，
+          它<strong>不会导出访客对访客、会话对会话的表</strong>。<strong>所以你要跟 umami 的账对上，
+          映射得自己从 umami 那一边造出来</strong> —— 而且只有 <code>session_id</code> 那一半能造（重算那个 md5）。</li>
         <li><strong>重写后的 <code>event_id</code> / <code>visit_id</code> 是「这个实例的」</strong>，只在这个实例里有意义 —— 而那本来就是我们 id 的定义。</li>
         <li><strong><code>session_id</code> 被换成了另一个值，但不是随机的</strong> ——
           实现细节是：<strong>它是 umami 那个 session id 的 md5 的前 8 个字节</strong>（不是我们自己的哈希办法）。
           <strong>对你的意义是：同一个访客在迁移前后仍然是对得上的</strong>（因为它是从同一个原值算出来的，
           不是新编的），<strong>但它跟 umami 那个值本身不是一一对应的</strong> ——
-          要跟 umami 的账对上，唯一能用的还是那张映射表。</li>
+          要跟 umami 的账对上，得自己重算那个 md5。</li>
       </ul>
       <h2>怎么搬</h2>
       <p>
-        <strong>一条命令，不需要下载任何东西，也不需要在机器上装第二个数据库</strong> ——
+        <strong>一条命令，也不需要在机器上装第二个数据库</strong> ——
         产品自己的引擎直接去问你的源库（PostgreSQL 走 DuckDB 的 PostgreSQL 扩展，ClickHouse 走它的 HTTP 接口），
         读出来、算好形状、写进实例的冷层：
       </p>
       <pre><code>sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
+      <p>
+        <strong>只有一样东西要下载，而且只在第一次：</strong>DuckDB 的 <code>postgres</code> 扩展 ——
+        第一次跑、第一次用到它时会被取下来。之后它就在机器上了，这条命令要用的别的东西也都已经在。
+      </p>
       <p>
         <strong>要停多久？</strong> 我们量过的这份库是<strong>七个站 · 730 万行 · 55 秒</strong>搬完
         （读源库、算形状、写 Iceberg 表，全都在这 55 秒里）。<strong>你的库多大，时间就按那个量级走</strong> ——
@@ -255,11 +282,11 @@
       </p>
       <p>
         <strong>迁移是单向的</strong>：id 被重写了，所以<strong>没有「退回去」这一步</strong> ——
-        退路是<strong>umami 自己那份快照</strong>（迁移前先备份）。<strong>要跟 umami 对账，就导出那两张映射表</strong>。
+        退路是<strong>umami 自己那份快照</strong>（迁移前先备份）。
       </p>
       <h2>能带走什么</h2>
       <ol>
-        <li><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 · id · 行序。我们的数：<strong>+165 MB、−217 MB、−130 MB</strong>。</li>
+        <li><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 · id · 行序。我们的数：<strong>+163 MB、−133 MB、−202 MB</strong>。</li>
         <li><strong>形状是贵的那个，而它是故意买贵的</strong> —— 报表永远不用去够第二张表。</li>
         <li><strong>rewrite 便宜</strong>（7.3M 行 8.4 秒），所以要问的从来不是「rewrite 划不划算」，而是「形状本来该怎么长」。</li>
         <li><strong>行序是白得的</strong>：那个给我们的 Parquet 分片省下 8.5% 的道理，<strong>给搬过来的库省下 24%</strong>。</li>
@@ -284,18 +311,19 @@
           我们量过的那一份：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒。</li>
         <li><strong>抽查一个站</strong>：<code>sumimi websites</code> 列出所有站 id，
           <strong>每一个站都该与 umami 那边对得上</strong>（我们量过的那份是八个站逐项相同）。</li>
-        <li><strong>看盘</strong>：<code>du -sh</code> 一下实例目录里的冷层目录，
-          <strong>并按上面那个 37.5% 打个大数</strong>（引擎的写器现在只给 Snappy）。</li>
+        <li><strong>看盘</strong>：<code>du -sh</code> 一下实例目录里的冷层目录。
+          <strong>导入这条路写的是 ZSTD，所以这一篇里的那个数就是你该拿到的数</strong> —— 不用再往上加。</li>
         <li><strong>属性要自己验</strong>：<strong>这一块我们没有测过</strong>（那份 umami 库的 <code>event_data</code> 是 0 行）。
           <strong>你的库如果有属性，搬完自己核一遍</strong> —— 这是你最该自己检查的一项。</li>
       </ul>
       <h3>三 · 该做什么决定</h3>
       <ul>
         <li><strong>先备份 umami</strong> —— 迁移是单向的，退路是那份快照。</li>
-        <li><strong>想对账：导出那两张映射表</strong>（2,307,917 访客 + 4,600,970 会话）。
-          <strong>不导出的话，迁移前后的 id 就再也对不上了</strong>；而且
-          <code>event_id</code> 与 <code>visit_id</code> 只在这个实例里有意义 ——
-          <strong>以后再迁一次，这张映射表就废了。</strong></li>
+        <li><strong>想对账：自己造那张映射表</strong>（2,307,917 访客 + 4,600,970 会话）。
+          <strong>导入命令不会替你导出那两张表</strong> —— 得从 umami 那一边自己造。
+          <code>session_id</code> 那一半能造（重算那个 md5）；<strong><code>event_id</code> 与
+          <code>visit_id</code> 造不出来</strong> —— 它们被重新编号过，umami 的原值没有留下，
+          而且本来就只在这个实例里有意义。</li>
         <li><strong>担心盘：别忘了导入的行在冷层</strong>，而<strong>冷层的读比热层慢一截</strong>。
           面板会不会因此变慢，取决于你查的时间范围有多少落在冷层里 —— 迁完自己量一次
           <code>sumimi summary</code> 的耗时。</li>
@@ -311,7 +339,11 @@
           <strong>只有第一个是对等的</strong>。</li>
         <li><strong>这份数据里没有属性</strong>（umami 的 <code>event_data</code> 是 0 行），所以属性的映射要另找样本。</li>
         <li><strong>2.6% 的访客没有 session 行</strong>，所以导入后那些维度是空的（旧快照是 15% —— 新数据好得多）。</li>
-        <li><strong>冷层那一行是按 ZSTD 算的</strong>；导入这条路现在只会写 Snappy，所以<strong>你要预期大 37.5%</strong>。</li>
+        <li><strong>冷层那一行是按 ZSTD 算的，而导入这条路写的也是 ZSTD</strong>（level 9），
+          所以<strong>那一行就是导入产出的那个数</strong> —— 不用为它再加什么。</li>
+        <li><strong>导入的行落在</strong>
+          <code>&lt;数据文件&gt;.cold/v&lt;schema 版本&gt;/&lt;站&gt;/iceberg/website_event/data/</code>
+          —— 冷层里那个站自己的目录下面，Iceberg 表的 <code>data/</code> 文件夹里，元数据在旁边。</li>
         <li>方法写在<a href="/zh/blog/version-by-version/">按版本走那一篇</a>里；原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里。</li>
       </ul>
     </article>

@@ -136,8 +136,10 @@
 </div>
 <p>
   <strong>SQLite writes 3.2–4.2× faster than DuckDB</strong> (4.2× on the bulk load, 3.2× on the
-  small batches), and it holds <strong>six times less memory</strong> under load (33 MB against
-  DuckDB's 214 MB, three years of history at 20,000/s). <strong>"Push the write down as far as it
+  small batches), and it holds <strong>six times less memory</strong> under load — the write peak
+  at 20,000/s is <strong>33 MB against DuckDB's 214 MB</strong>. <strong>The history is a
+  different row of the same ledger: three years of history on the disk is 372 MB against
+  DuckDB's 3,086 MB.</strong> <strong>"Push the write down as far as it
   goes" — SQLite already had that half.</strong>
 </p>
 <h3>② The history half is the cheapest we have</h3>
@@ -230,7 +232,9 @@
 </div>
 <p>
   <strong>Compression is not that account</strong>, and <strong>the knobs only buy 27%</strong> — so
-  <strong>SQLite is still 2.7× faster</strong>. <strong>To get faster you have to move the
+  <strong>SQLite is still 3.7× faster</strong> than DuckDB as it runs today (19.6 against 5.3
+  µs/row), or <strong>2.7× faster</strong> than the WAL knob turned (14.4 against 5.3).
+  <strong>To get faster you have to move the
   checkpoint off the write path</strong>, which is exactly what the export is.
 </p>
 <p>
@@ -284,7 +288,8 @@
   <strong>So the trade is: the write path is allowed to be slow, and the read path is not.</strong>
   A visitor's event can take 30 µs to write; nobody notices. A panel's summary cannot take
   1,860 ms; everybody notices. <strong>That is why the answer is DuckDB and not SQLite</strong>
-  — SQLite writes 2.7× faster and holds six times less memory, and its read is 15× slower,
+  — SQLite writes 3.7× faster (against DuckDB as it runs today) and holds six times less
+  memory, and its read is 15× slower,
   and on a site where people open the panel all day long, 15× slower on the read is the one
   that shows up.
 </p>
@@ -336,7 +341,8 @@
 <h2>The limits of these numbers</h2>
 <p>
   The write numbers are one round on one machine (the aligned tier); the memory numbers are
-  another (three years of history, 20,000/s); the export cost is a third (sealing 2,767,665 rows
+  another (the write peak at 20,000/s is 33 MB against 214 MB; the three years of history on
+  the disk is 372 MB against 3,086 MB); the export cost is a third (sealing 2,767,665 rows
   in 10.4 s); and the table of knobs is a fourth (five runs, median of each). <strong>Each
   comparison is inside its own round.</strong> That is why the write path appears at
   <code>14–30 µs</code> in one section and at <code>19.6 µs</code> in another: the same
@@ -354,9 +360,12 @@
 </p>
 <h3>1 · Which shape is your hot store, and is it a row store or a column store?</h3>
 <p>
-  <strong>The check:</strong> <code>sumimi config</code> prints the resolved configuration,
-  including the backend. A DuckDB install has one file, <code>sumimi.duckdb</code>; with the
-  cold tier on there is a directory of Parquet shards beside it. Either way the hot copy is
+  <strong>The check:</strong> <code>sumimi config</code> prints the whole resolved
+  configuration as one multi-line dump — the backend, the retention window and
+  <code>cold_interval_secs</code> are all in there. A default DuckDB install has the instance
+  directory <code>sumimi/</code> and one file in it, <code>sumimi/data.duckdb</code>; with the
+  cold tier on there is a directory of Parquet shards beside it
+  (<code>sumimi/data.duckdb.cold/</code>). Either way the hot copy is
   temporary and the history is Parquet — <strong>which is this article's idea, already
   landed.</strong>
 </p>
@@ -377,7 +386,9 @@
 <ul>
   <li><strong>the writes</strong> — the events per day, or the requests per second your
   collector handles. <code>sumimi summary &lt;website-id&gt; --from 7d</code> against a copy of
-  the database gives you the visits; the events are in the same database.</li>
+  the database gives you the visits; <strong>the events are not in the main file</strong> —
+  they are in the site's own file under <code>sumimi/data.duckdb.sites/</code>
+  (<code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>), so pick that file and count its rows.</li>
   <li><strong>the reads</strong> — how many people open the panel, and how often. This one is
   not in the product, because the product cannot see it. Count it yourself: the panel's own
   access log, or the reverse proxy's.</li>

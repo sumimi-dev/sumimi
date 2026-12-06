@@ -112,7 +112,8 @@
         它不是类型的一部分，是那一列的压缩设置。它在这一列的体积上也值 4.2 倍：用 ClickHouse 默认的编码，同一列要 2,355,659 B，而不是 559,022 B
       </p>
       <p>
-        <strong>四个引擎的数是一样的</strong>。<strong>一致性测试</strong>（conformance 测试：拿同一批数据在四个后端上跑同一套报表，把答案逐行对着比，必须一样）逐行证明它。
+        <strong>四个引擎的数是一样的</strong>。<strong>一致性测试</strong>（conformance 测试：拿同一批数据在某个后端上跑同一套报表，把答案逐行跟<strong>真值</strong>对着比 —— 真值是那份数据用普通 Rust 自己算出来的）逐行证明它。
+        <strong>后端之间不互比</strong>：只比两个后端只能证明它们彼此一致，而它们可能错得一模一样。
         而因为形状是共用的，<strong>把客户从 DuckDB 换到 ClickHouse 是换个后端，不是重写</strong>：同一套 schema，同一套报表，同一套数
       </p>
       <h2 id="where-it-lands">它在产品里落在哪</h2>
@@ -125,7 +126,8 @@
       </p>
       <ul>
         <li>
-          <strong>怎么看</strong>：<code>sumimi config</code> 打印解析出来的配置，包括你在哪个后端上。默认是 <code>duckdb</code>
+          <strong>怎么看</strong>：<code>sumimi config</code> 打印解析出来的配置，包括你在哪个后端上。默认是 <code>duckdb</code>。
+          <strong>输出是一整份 Rust 的 debug 转储</strong>，不是几行整齐的东西 —— 你要的字段要从里面找出来
         </li>
         <li>
           <strong>该做什么决定</strong>：没有理由就别离开 DuckDB。PostgreSQL 是共享的那一个 —— 几个实例写进同一个库；

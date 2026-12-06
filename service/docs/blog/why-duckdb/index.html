@@ -114,9 +114,24 @@
         </table>
       </div>
       <p>
+        <strong>The unit is the page view.</strong> Our dataset is 999,890 visits and 2,439,233 page
+        views — 2.44 page views to a visit — so every per-page-view figure in this post is per page
+        view, not per visit.
+      </p>
+      <p>
         Put in plain words: one more page view costs PostgreSQL 4 750 bytes and DuckDB 55.6
         bytes, so <strong>85&times;</strong>. In the raw files, the same 100 000 page views are
         453 MB on PostgreSQL and 4.8 MB on DuckDB.
+      </p>
+      <p>
+        <strong>Keep the two calibers apart.</strong> Those two numbers are <strong>marginal
+        costs</strong> — the slope of the size curve, with the fixed overhead removed. Later in
+        this post, and in the table at the end, two other numbers appear: <strong>1 396 B</strong>
+        for Umami + PostgreSQL and <strong>50 B</strong> for Sumimi + DuckDB. Those are
+        <strong>whole-database figures</strong> — the total on the disk divided by the page
+        views in it — so they carry the fixed overhead and they are not comparable with the
+        4 750 B and 55.6 B above. Same two stores, two different questions: the slope answers
+        "what does my next month cost?", the total answers "what does my disk look like now?".
       </p>
       <p>
         That comparison is only worth anything if the two sides hold the same data, so we
@@ -223,6 +238,8 @@
             <tr><td>referrers</td><td>2.1 ms</td><td>68.7 ms</td><td>33&times;</td></tr>
             <tr><td>browsers</td><td>3.8 ms</td><td>120.3 ms</td><td>32&times;</td></tr>
             <tr><td>countries</td><td>3.7 ms</td><td>115.3 ms</td><td>31&times;</td></tr>
+            <tr><td>sessions (50)</td><td>6.2 ms</td><td><strong>2.2 ms</strong></td><td>SQLite 2.9&times; faster</td></tr>
+            <tr><td>event log (50)</td><td>2.5 ms</td><td><strong>0.1 ms</strong></td><td>SQLite 25&times; faster</td></tr>
             <tr><td>the file on disk</td><td>6.8 MB</td><td>77.8 MB</td><td>11&times;</td></tr>
           </tbody>
         </table>
@@ -230,6 +247,12 @@
       <p>
         In plain words: the panels answer in milliseconds on DuckDB and in tens to hundreds of
         milliseconds on SQLite, and the file underneath is 11&times; smaller too.
+      </p>
+      <p>
+        <strong>The last two rows are the exceptions, and they are worth stating.</strong> Sessions and
+        the event log are the two places where <strong>SQLite is faster</strong> — a row store answers
+        a small keyed lookup without scanning a column. That is the trade in the other direction: a row
+        store wins on point lookups, a column store wins on aggregates over many rows.
       </p>
       <p>
         SQLite is not the villain here — it is the other end of the same trade-off. It is a
@@ -261,7 +284,7 @@
             <tr><th>The table</th><th>The disk</th><th>The write</th><th>The query</th></tr>
           </thead>
           <tbody>
-            <tr><td>with a primary key</td><td>+1.0 MB (+10.5 B per view)</td><td>+9%</td><td>the same (0.92–1.07&times; — within the &plusmn;8% measurement noise, consistent with the 0.92–1.07&times; spread)</td></tr>
+            <tr><td>with a primary key</td><td>+1.0 MB (+10.5 B per page view)</td><td>+9%</td><td>the same (0.92–1.07&times; — within the &plusmn;8% measurement noise, consistent with the 0.92–1.07&times; spread)</td></tr>
             <tr><td>without one</td><td>—</td><td>—</td><td>the same</td></tr>
           </tbody>
         </table>
@@ -288,7 +311,9 @@
         <p>
           That is the whole argument. An index on a table that is only ever appended to buys
           no measurable speed, and it creates a path that only explodes on a 512 MB box, only
-          at scale. It also costs about 7% of the disk. The index came out.
+          at scale. It also costs <strong>15% of the disk on synthetic data and 9.5% on real
+          site data</strong> — the same +10.5 bytes per page view, a bigger share of a
+          smaller file. The index came out.
         </p>
       </div>
 
@@ -338,9 +363,16 @@
       <h2 id="what-you-can-check-yourself">What you can check yourself</h2>
       <p>
         <strong>What your traffic actually costs on the disk.</strong> Multiply your daily page views
-        by the per-view cost and you have the answer. The per-view figures below are the measured ones
-        from this post — 1 396 bytes on Umami + PostgreSQL, and 50 bytes on Sumimi + DuckDB — what the disk
-        actually took on our dataset:
+        by the per-page-view cost and you have the answer. The per-page-view figures below are the
+        measured ones from this post — 1 396 bytes on Umami + PostgreSQL, and 50 bytes on Sumimi +
+        DuckDB — what the disk actually took on our dataset:
+      </p>
+      <p>
+        <strong>Two things about those numbers.</strong> They are the <strong>whole-database caliber</strong>
+        (the total on the disk divided by the page views in it), not the marginal cost of 4 750 B and
+        55.6 B earlier in this post. And the unit is the <strong>page view</strong>: our dataset was
+        999,890 visits and 2,439,233 page views — 2.44 page views to a visit — so these figures are
+        what you multiply your own page views by.
       </p>
       <div class="table-wrap">
         <table>
@@ -372,16 +404,27 @@
         fixed overhead gets out of the way, and it is the only way two stores' numbers are comparable.
         On Sumimi the file is right there:
       </p>
-      <pre><code>ls -la /var/lib/sumimi/
-# sumimi.duckdb          ← the main file
-# sumimi.duckdb.sites/   ← one file per site</code></pre>
+      <pre><code>ls -la /var/lib/sumimi/sumimi/
+# data.duckdb          ← the main file: the sites and the bookkeeping
+# data.duckdb.sites/   ← one file per site: the events live here</code></pre>
+      <p>
+        Those are the defaults: the instance directory is <code>sumimi/</code> (<code>SUMIMI_DIR</code> or
+        <code>--dir</code>) and the data file inside it is <code>data.duckdb</code>. If you named your
+        file something else, the directory is named after it.
+      </p>
       <p>
         Two files, two sizes, two row counts — that is the slope. And
         <code>sumimi compact</code> is the command that tells you whether the file is bigger than its
         contents, which is the other half of what "marginal cost" leaves out:
       </p>
-      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi.duckdb
-# sumimi.duckdb: 118.4 MB on the disk, 86.1 MB of data — nothing to gain</code></pre>
+      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+# data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain</code></pre>
+      <p>
+        <strong>"Nothing to gain"</strong> means the file is tight: <code>sumimi compact</code> prints
+        that when the dead space is under 1 MB and under 5% of the file, and leaves it alone. The dead
+        blocks themselves are on the <strong>per-site files</strong>, which is where the write path
+        appends.
+      </p>
       <p>
         The
         <a href="../the-sort-key/">sort key</a> post is where the dead-space half of that is written

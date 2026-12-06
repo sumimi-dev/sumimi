@@ -86,8 +86,8 @@
         取决于你的历史放在哪个格式里，而两个常用答案之间差着五倍。
       </p>
       <p>
-        有两个词你会碰到好几次。<strong>冷层</strong>是历史数据单独存成的 Parquet 分片 —— 一天一个
-        文件 —— 放在装最近几天数据的那个 DuckDB 文件旁边；那个 DuckDB 文件叫<strong>热层</strong>。
+        有两个词你会碰到好几次。<strong>冷层</strong>是历史数据单独存成的 Parquet 分片 —— 一站一天一个
+        目录 —— 放在装最近几天数据的那个 DuckDB 文件旁边；那个 DuckDB 文件叫<strong>热层</strong>。
         而<strong>访问成串</strong>是说这件事：一次访问的所有行在文件里挨着放，中间不夹着别的访问的
         行。这是你自己能看出来的性质 —— 按行在文件里的位置排序，检查那些 visit id 是不是成串地
         出现。
@@ -95,6 +95,12 @@
       <p>
         下面所有的数都量在同一份数据上：<strong>三个站 · 45 天 · 一百万次访问 · 2,767,665 行 · 56 列</strong>，
         由产品的写路径写出来，一台机器，DuckDB 2.0.1（macOS / arm64）。
+      </p>
+      <p>
+        <strong>有一个单位要说在前面，因为这一篇里每一个「每次浏览」的数都是它。</strong>那份数据是
+        <strong>999,890 次访问与 2,439,233 次页面浏览</strong> —— 一次访问平均是
+        <strong>2.44 次页面浏览</strong>。下面每一个每次浏览的成本都是<strong>每次页面浏览</strong>，
+        不是每次访问。拿自己的流量去乘之前先换算：如果你数的是访问次数，先乘 2.44。
       </p>
 
       <h2>先看那个数：Parquet 分片上的 8.5%</h2>
@@ -115,7 +121,6 @@
             <tr><td><strong>Parquet 分片</strong></td><td>19.1 B/行</td><td><strong>17.5 B/行</strong>（−8.5%）</td></tr>
             <tr><td><strong>一次访问的行挨在一起</strong></td><td>24.0% 的时间</td><td><strong>99.9%</strong></td></tr>
             <tr><td><strong>整个实例</strong></td><td>55.7 MB</td><td><strong>50.6 MB</strong></td></tr>
-            <tr><td><strong>ClickHouse，同一批行</strong></td><td>50.9 MB</td><td>50.9 MB</td></tr>
           </tbody>
         </table>
       </div>
@@ -124,8 +129,9 @@
         的时候挨着。数据本身一点没变，变的只是顺序。
       </p>
       <p>
-        值得看的是实例那一行：<strong>50.6 MB 对 50.9 MB</strong> —— 存储这件事到这儿就收口了。ClickHouse
-        那边没动，因为它的键本来就是好形状。
+        值得看的是实例那一行：<strong>55.7 MB 对 50.6 MB</strong> —— 存储这件事到这儿就收口了。ClickHouse
+        不在这张表里，因为它跟这张表不可比：量改键那一轮里，ClickHouse 自己的文件是
+        <strong>80.0 MB</strong>，那一轮在下面有它自己的位置。
       </p>
       <h3>为什么是这把键</h3>
       <p>
@@ -152,7 +158,7 @@
       <p>
         <strong>这两轮不是同一次测量，而这一篇里两套数就是从这儿来的。</strong>上面那个 147.6 MB 来自
         <strong>键实验那一轮</strong>：改键之前与之后的同一个 ClickHouse 实例。前面第一张表里的
-        50.9 MB 与 55.7 MB 来自<strong>四种放法对照那一轮</strong> —— 同一个实例在后面一轮里用产品
+        55.7 MB 与 50.6 MB 来自<strong>四种放法对照那一轮</strong> —— 同一个实例在后面一轮里用产品
         现在的 schema、现在的<a href="#where-the-difference-sits-column-by-column">列形状</a>，以及
         归档作业自己的 Parquet 分片，重新量了一次。后面这一轮的数更小，因为两轮之间 schema 变了；
         键实验那一轮的 147.6 MB 是更早、更大的那个数。下面每个数出现的地方，都标着它来自哪一轮。
@@ -189,13 +195,17 @@
             <tr><td>19.1</td><td><code>created_at</code>（到达序）</td></tr>
             <tr><td><strong>17.5</strong></td><td><strong><code>(day, visit_id, event_id)</code></strong></td></tr>
             <tr><td><strong>17.5</strong></td><td><strong>ClickHouse 的键，我们的写器</strong></td></tr>
-            <tr><td>18.4</td><td>ClickHouse 自己的文件</td></tr>
+            <tr><td>28.9</td><td>ClickHouse 自己的文件</td></tr>
           </tbody>
         </table>
       </div>
       <p>
         <strong>两个不同的键，落在同一个 17.5 上。</strong> 收益不是格式给的，也不是引擎给的 —— 是键给的，
         而且只是键给的。键是数据库里最便宜的一样东西：一个从句，没有迁移，不用动查询层。
+      </p>
+      <p>
+        最后一行是反例：同样那批行，ClickHouse 自己的文件是 <strong>28.9 字节/行</strong> —— 它自己的存储、
+        键本来就是好形状，却比我们的写器用它自己的键写出来的同一批行<strong>大了 65%</strong>。
       </p>
 
       <h2>那个例外：同一个键在 DuckDB 自己的文件里值 1.6%</h2>
@@ -261,6 +271,10 @@
         钱，而 DuckDB 的有效位几乎不要钱。而<strong>这里最贵的两列是时间列与事件 id</strong>；它们都有已知的
         更省的形状，那是与键分开的另一个问题。
       </p>
+      <p>
+        最后一行是各列加起来：<strong>17.40 对 28.31</strong>。ClickHouse 整个文件是
+        <strong>28.9 字节/行</strong> —— 两者之间的差是文件自己的开销，不是更多的数据。
+      </p>
 
       <h2>让文件比它里面的行更大的另一件事</h2>
       <p>
@@ -274,6 +288,11 @@
         <strong>total_blocks 是这个文件被分成的块数；free_blocks 是已经用不上、但还没有还给文件系统的那一部分。</strong>
         所以<strong>四分之一的块是空的</strong>。同一批行，一次写进一个新文件只要 322 块、空的 0 个 ——
         43.4 B/行对 30.5。
+      </p>
+      <p>
+        <strong>量哪个文件是有讲究的。</strong>死块长在<strong>每个站自己的文件</strong>上 —— 就是写路径一直追加
+        的那几份。主文件（<code>sumimi/data.duckdb</code>）只有站清单与账本，几乎不写。下面那条命令要跑在
+        <code>sumimi/data.duckdb.sites/</code> 里的 <code>s_*.duckdb</code> 上，不是主文件。
       </p>
       <p>
         <code>VACUUM</code> 不会让文件变小。<strong>重写会</strong>，而在这些文件上重写值 <strong>30%</strong>。
@@ -306,17 +325,18 @@
       <p>
         在上面那份数据上完整跑一轮（1,000,000 访问 · 2,767,665 行 · 一台机器），同样那批行有四种放法。
         <strong>100 次小批写</strong>指的是把同样的行分一百次小批量写进去 —— 真实流量到达的样子，而不是
-        一次批量写完。
+        一次批量写完。那一列是<strong>每次页面浏览</strong>，不是每次访问：我们那份数据是 999,890 次访问与
+        2,439,233 次页面浏览。
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>行怎么放</th><th>盘上</th><th>每浏览</th><th>100 次小批写</th><th>summary 查询</th></tr>
+            <tr><th>行怎么放</th><th>盘上</th><th>每次页面浏览</th><th>100 次小批写</th><th>summary 查询</th><th>top pages</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>ClickHouse</strong></td><td>65.7 MB</td><td>27 B</td><td>1,025.2 s</td><td><strong>20 ms</strong></td></tr>
-            <tr><td><strong>DuckDB 自己的文件</strong></td><td>121.4 MB</td><td>50 B</td><td><strong>98.2 s</strong></td><td>87 ms</td></tr>
-            <tr><td><strong>DuckDB 加一层 Parquet 冷层</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>88.1 s</td><td>114 ms</td></tr>
+            <tr><td><strong>ClickHouse</strong></td><td>65.7 MB</td><td>27 B</td><td>1,025.2 s</td><td><strong>20 ms</strong></td><td>19 ms</td></tr>
+            <tr><td><strong>DuckDB 自己的文件</strong></td><td>121.4 MB</td><td>50 B</td><td><strong>98.2 s</strong></td><td>87 ms</td><td><strong>10 ms</strong></td></tr>
+            <tr><td><strong>DuckDB 加一层 Parquet 冷层</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td><td>88.1 s</td><td>114 ms</td><td>25 ms</td></tr>
           </tbody>
         </table>
       </div>
@@ -327,8 +347,10 @@
         50.8 MB（−58%）</strong>，而 top pages 从 10 毫秒变成 25 毫秒。
       </p>
       <p>
-        这笔账一句话就是：<strong>存储少一半多，查询慢两倍半</strong>。存储这一侧已经定了。查询这一侧是活儿
-        落在那儿 —— 而对 ClickHouse 这样的列式存储来说，把那部分买回来的办法是索引。
+        这笔账一句话就是：<strong>存储少一半多，而查询是要付代价的 —— 但不是每一条查询付同样的代价。</strong>
+        summary 查询从 87 毫秒变成 114 毫秒，那是<strong>慢 1.3 倍</strong>。top pages 从 10 毫秒变成 25 毫秒，
+        那是<strong>慢 2.5 倍</strong> —— 2.5 倍说的是它，而它才是面板上要紧的那一条。存储这一侧已经定了。
+        查询这一侧是活儿落在那儿 —— 而对 ClickHouse 这样的列式存储来说，把那部分买回来的办法是索引。
       </p>
 
       <h2>你可以怎么做</h2>
@@ -336,7 +358,7 @@
         <li><strong>先搞清楚你的历史放在哪</strong> —— 一次目录列举就有答案，命令在<a href="#what-you-can-check-yourself">下一节</a>。</li>
         <li><strong>如果是 Parquet —— 对象存储上、Iceberg 表里、或者一层冷层 —— 排序键值大约 8%。</strong>把一个实体的行放在一起，然后量一量；量一次很便宜。</li>
         <li><strong>如果是 DuckDB 自己的文件，别指望太多。</strong> 在那里重排只买到大约 1.6%。把同一份历史搬进 Parquet 买到的多得多 —— 我们的数是 30.5 对 17.5 B/行。</li>
-        <li><strong>量文件，不要量行数。</strong> <code>pragma_database_size()</code> 把死块摆出来，行数不会。那个热文件比它的内容大 30%，数多少行都看不出来。</li>
+        <li><strong>量文件，不要量行数。</strong> <code>pragma_database_size()</code> 把死块摆出来，行数不会。那个热文件比它的内容大 30%，数多少行都看不出来。要跑在站文件上 —— 死块在那里。</li>
         <li><strong>把重写算进预算。</strong> 把 DuckDB 的文件重写成一个新文件要回了 30%。我们试过的别的都没有 —— 更大的追加批没有，<code>VACUUM</code> 也没有。</li>
       </ol>
 
@@ -351,21 +373,31 @@
         你的实例是一个目录。在主 <code>.duckdb</code> 文件旁边有两个目录，它们不靠这一篇的理论就能告诉你
         答案：
       </p>
-      <pre><code>ls -la /var/lib/sumimi/
-# sumimi.duckdb          ← 热层：最近几天
-# sumimi.duckdb.sites/   ← 每个站一个文件，还是热层
-# sumimi.duckdb.cold/    ← 冷层：Parquet 分片，一天一个目录</code></pre>
+      <pre><code>ls -la /var/lib/sumimi/sumimi/
+# data.duckdb          ← 热层：最近几天
+# data.duckdb.sites/   ← 每个站一个文件，还是热层
+# data.duckdb.cold/    ← 冷层：Parquet 分片</code></pre>
       <p>
-        <strong>如果 <code>sumimi.duckdb.cold/</code> 在、里面也有分片，那你的历史就在 Parquet 里</strong> ——
-        排序键在那儿值大约 8%。里面那些分片的名字是
-        <code>&lt;表&gt;.sumimi.&lt;起&gt;.&lt;止&gt;.parquet</code>，放在一个 <code>part=&lt;日期&gt;/</code>
-        目录底下，一天一个：
+        这两个名字是默认值：实例目录是 <code>sumimi/</code>（由 <code>SUMIMI_DIR</code> 或
+        <code>--dir</code> 定），里面的数据文件叫 <code>data.duckdb</code>。如果你的文件另有名字，那两个
+        目录就跟着它走 —— <code>&lt;你的文件&gt;.sites/</code> 与 <code>&lt;你的文件&gt;.cold/</code>。
       </p>
-      <pre><code>find /var/lib/sumimi/sumimi.duckdb.cold/ -name '*.parquet' | head</code></pre>
+      <p>
+        <strong>如果 <code>data.duckdb.cold/</code> 在、里面也有分片，那你的历史就在 Parquet 里</strong> ——
+        排序键在那儿值大约 8%。里面的路径比「一天一个目录」还深一层：是
+        <strong>一站一天一个目录</strong>，上面还有一层 schema 版本：
+      </p>
+      <pre><code>data.duckdb.cold/v18/&lt;站&gt;/part=&lt;日期&gt;/&lt;表&gt;.sumimi.&lt;起&gt;.&lt;止&gt;.parquet</code></pre>
+      <p>
+        <code>v18</code> 是 schema 版本，它作为路径的一层是有意的：同一版本的那些分片共用一套 schema。
+        所以找它们的命令是：
+      </p>
+      <pre><code>find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
       <p>
         <strong>如果那个目录不在、或者是空的，你的全部历史都在 DuckDB 自己的文件里</strong>，重排只买到
-        大约 1.6% —— 那一侧没什么可追的。冷层开没开可以用 <code>sumimi config</code> 看：
-        <code>cold_interval_secs</code> 那一行是封分片的时钟，它是 <code>0</code> 就是关着的，而默认就是关。
+        大约 1.6% —— 那一侧没什么可追的。冷层开没开可以用 <code>sumimi config</code> 看：它把整份配置
+        按 Rust 的调试格式打出来 —— 几十行 —— 要读的是 <code>cold_interval_secs</code> 那一行，它是封分片的
+        时钟。它是 <code>0</code> 就是关着的，而默认就是关。
       </p>
 
       <h3>2 · 你的盘上有多少是死空间</h3>
@@ -373,14 +405,23 @@
         回答这件事就一条命令 —— <code>sumimi compact</code> —— 它量文件，跟里面的数据比，然后告诉你值不值得
         收。只有值得的时候它才重写：
       </p>
-      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi.duckdb
-# sumimi.duckdb: 118.4 MB on the disk, 86.1 MB of data — nothing to gain
-# sumimi.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</code></pre>
+      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+# data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain
+# data.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</code></pre>
       <p>
         第一行就是检查：<strong>「nothing to gain」</strong>就是说你的文件是紧的，没有死空间可收。第二行是
-        重写 —— 唯一能把死块要回来的那件事。不重写也能看到同样的数，用 DuckDB 自己就能看：
+        重写 —— 唯一能把死块要回来的那件事。
       </p>
-      <pre><code>duckdb /var/lib/sumimi/sumimi.duckdb
+      <p>
+        <strong>什么时候出现哪一行？</strong>重写要花一次整份拷贝，所以 <code>sumimi compact</code> 只在死空间
+        <strong>不到 1 MB 而且不到文件的 5%</strong> 时才打印 <em>nothing to gain</em> —— 紧的文件原样放过。
+        上面第二行是一个有 30% 死空间的文件：那个会被重写。想无条件重写就用 <code>--force</code>。
+      </p>
+      <p>
+        不重写也能看到同样的数，用 DuckDB 自己就能看 —— 记住死块长在<strong>每个站自己的文件</strong>上，
+        所以要跑在那一类文件上：
+      </p>
+      <pre><code>duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duckdb
 # D SELECT total_blocks, used_blocks, free_blocks, block_size
 #   FROM pragma_database_size();</code></pre>
       <p>
@@ -389,8 +430,13 @@
 
       <h3>3 · 这对你要买的盘意味着什么</h3>
       <p>
-        每天的浏览次数乘上每次浏览的字节数，就是你要占的盘。下面这些是这一篇里量过的每次浏览成本 ——
-        开着冷层 21 字节，只用 DuckDB 自己的文件 50 字节，Umami + PostgreSQL 1 396 字节 —— 那份数据集上盘上实际占的字节：
+        每天的页面浏览次数乘上每次页面浏览的字节数，就是你要占的盘。下面这些是这一篇里量过的每次页面浏览
+        成本 —— 开着冷层 21 字节，只用 DuckDB 自己的文件 50 字节，Umami + PostgreSQL 1 396 字节 ——
+        那份数据集上盘上实际占的字节：
+      </p>
+      <p>
+        <strong>单位是页面浏览，不是访问。</strong>我们那份数据是 999,890 次访问与 2,439,233 次页面浏览 ——
+        一次访问 2.44 次页面浏览 —— 所以这些数要乘的是你自己的页面浏览次数。
       </p>
       <div class="table-wrap">
         <table>
@@ -412,7 +458,7 @@
       <h2>这些数的边界</h2>
       <ul>
         <li><strong>一份数据，一台机器</strong>：2,767,665 行 · 56 列 · 三个站 · DuckDB 2.0.1（macOS / arm64）。</li>
-        <li><strong>三轮，各自出现在哪儿标着哪儿</strong>：键实验（147.6 MB → 128.2 MB）、四种放法对照（55.7 MB、65.7 MB、121.4 MB、50.8 MB）、现在 schema 那一轮（80.0 MB 对 50.6 MB）。只有前两轮共享同一份数据；第三轮用的是现在的 schema，不能跟它们逐行对照。</li>
+        <li><strong>三轮，各自出现在哪儿标着哪儿</strong>：键实验（147.6 MB → 128.2 MB）、四种放法对照（55.7 MB、65.7 MB、121.4 MB、50.8 MB）、现在 schema 那一轮（80.0 MB 对 50.6 MB，ClickHouse 28.9 B/行）。只有前两轮共享同一份数据；第三轮用的是现在的 schema，不能跟它们逐行对照。</li>
         <li>Parquet 那一侧用 ZSTD；DuckDB 那一侧用引擎自己的逐列选择。</li>
         <li><strong>是哪一步把块放出来的，我们没有查清</strong> —— Appender 的行组处理，还是 WAL 的 checkpoint。知道的是：<strong>重写能要回来，更大的批要不回来</strong>。</li>
         <li>方法写在<a href="/zh/blog/version-by-version/">按版本走那一篇</a>里；原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05"><code>benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05</code></a> 目录里。</li>

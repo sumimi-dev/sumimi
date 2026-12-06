@@ -141,6 +141,14 @@
   what <a href="blog/why-duckdb/">why DuckDB</a> goes into — but the disk stopped being the
   thing you have to think about.
 </p>
+<p>
+  <strong>Three numbers, three calibers.</strong> The 28&times; is the
+  <strong>whole database</strong> against Umami; the figure on the marginal cost of a
+  single row is <strong>larger</strong>, because it strips the fixed overhead out; and
+  "fifteen months became seven years" is a <strong>fixed history translated into
+  time</strong> on one particular disk. They are three different measures and none of them
+  substitutes for another.
+</p>
 
 <h2>What your own traffic costs</h2>
 <p>
@@ -168,7 +176,7 @@
   That is the <strong>hot tier</strong> on its own — the recent days, in one
   DuckDB file per site, at <strong>50 bytes a page view</strong>. The
   <strong>cold tier</strong> is the older days, written out as
-  <strong>Parquet shards</strong> beside that file, at <strong>23 bytes a
+  <strong>Parquet shards</strong> beside that file, at <strong>21 bytes a
   page view</strong>:
 </p>
 <div class="table-wrap">
@@ -186,11 +194,11 @@
   <strong>The words those two layers use:</strong> the <strong>hot tier</strong>
   is the recent days — the first place a query looks, one DuckDB file per
   site. The <strong>cold tier</strong> is the older days, kept as
-  <strong>Parquet shards</strong>: one Parquet file per day, written once and
-  never rewritten, sitting in a directory beside your DuckDB file. Parquet is
-  a standard columnar format, so DuckDB, Spark, Polars and pandas can all
-  open a shard. <strong>The cold tier is off by default</strong> — it is a
-  background job you switch on with
+  <strong>Parquet shards</strong>: one Parquet file per site per day, written
+  once and never rewritten, sitting in a directory beside your DuckDB file.
+  Parquet is a standard columnar format, so DuckDB, Spark, Polars and pandas
+  can all open a shard. <strong>The cold tier is off by default</strong> — it is
+  a background job you switch on with
   <code>SUMIMI_COLD_INTERVAL_SECS</code>, and <code>0</code> (the default)
   means it never runs.
 </p>
@@ -199,6 +207,13 @@
   page: <strong>1,000,000 visits, one machine, v0.7.0</strong>. How much your
   own URLs and titles repeat moves the number — a site with 500 long URLs
   repeats more, and compresses better, than a site with 50 000 of them.
+</p>
+<p>
+  <strong>Read the unit before you multiply by your own number.</strong> That round
+  was <strong>999,890 visits, and 2,439,233 page views</strong> inside them — a
+  visit carried about 2.44 page views. <strong>Every byte figure on this page is
+  per page view</strong>, so multiply by your page views, not by your visits;
+  multiplying by visits overstates the disk by that same factor of 2.44.
 </p>
 
 <h2>How long you keep it, and where you change that</h2>
@@ -211,7 +226,11 @@
   <li>
     <strong>Where you set it:</strong> the environment variable
     <code>SUMIMI_RETENTION_DAYS</code>, or the flag
-    <code>--retention-days &lt;n&gt;</code> on the server.
+    <code>--retention-days &lt;n&gt;</code> on the server. <strong>Both are read
+    when a site is created</strong> — they write the number into that site's
+    own row, and the site keeps it from then on. <strong>An existing site keeps
+    the window it was created with</strong>, so to change one you set it in the
+    dashboard, on that site.
   </li>
   <li>
     <strong>What it defaults to:</strong> <strong>0 — keep everything</strong>.
@@ -221,6 +240,12 @@
     <strong>How it is applied:</strong> <code>sumimi prune</code> deletes the
     rows older than the window. It is a command you run, not a job that runs
     by itself — so nothing disappears without you asking.
+  </li>
+  <li>
+    <strong>What it does not touch:</strong> <strong>prune only deletes the hot
+    tier</strong> — the rows in the site's own DuckDB file. The cold tier's
+    Parquet shards are not deleted by age today; if the cold tier is on, the
+    old shards stay on the disk until you remove them yourself.
   </li>
 </ul>
 <p>
@@ -245,17 +270,17 @@
     <tbody>
       <tr>
         <td>the events — one file per site</td>
-        <td><code>&lt;db&gt;.sites/</code></td>
+        <td><code>sumimi/data.duckdb.sites/</code></td>
         <td><strong>N files</strong>, in one directory</td>
       </tr>
       <tr>
         <td>the cold tier — the Parquet shards</td>
-        <td><code>&lt;db&gt;.cold/</code></td>
+        <td><code>sumimi/data.duckdb.cold/v18/</code></td>
         <td><strong>one directory</strong>, one subdirectory per site</td>
       </tr>
       <tr>
         <td>the sites, the accounts, the log</td>
-        <td><code>&lt;db&gt;</code> and <code>instance.sqlite</code></td>
+        <td><code>sumimi/data.duckdb</code> and <code>instance.sqlite</code></td>
         <td>one file each</td>
       </tr>
       <tr>
@@ -266,6 +291,14 @@
     </tbody>
   </table>
 </div>
+<p>
+  Those are the default names: the instance directory is <code>sumimi/</code> (set it with
+  <code>SUMIMI_DIR</code> or <code>--dir</code>) and the data file inside it is
+  <code>data.duckdb</code>. <strong>Every name above is derived from the data file's
+  name</strong> — give your file a different name and the directories beside it are
+  called that instead. The cold tier's path has one more level: the schema version
+  (<code>v18</code>), then one directory per site, then one per day.
+</p>
 <p>
   So the answer to "what do I back up" is <strong>one directory</strong> — the
   instance directory — and the number of files inside it grows with the
@@ -478,8 +511,15 @@
 <p>
   The same traffic, stored and served two ways — Umami v3 on PostgreSQL, and Sumimi on
   DuckDB. One million visits (2,767,665 rows), one machine, one turn each, the same
-  fields:
+  fields.
 </p>
+<p>
+  <strong>These numbers come from two different rounds, so they are in two tables.</strong>
+  The rows are the same and the machine is the same, but the cold tier's write path and
+  the ClickHouse shape changed between them — so <strong>a figure from one table does not
+  compare against a figure in the other</strong>. Each table compares only within itself.
+</p>
+<h3>Round 1 — 1 December 2026</h3>
 <div class="table-wrap">
   <table>
     <thead>
@@ -501,11 +541,46 @@
   </table>
 </div>
 <p>
-  That is <strong>28× less space</strong> for the whole database — and the panels follow the
-  storage: a query that took a second on PostgreSQL takes milliseconds here. The third
-  column is with the <strong>cold tier</strong> on: it moves the days that are older than
-  a couple of days into Parquet shards and drops them from the hot file, and the reports
-  read the shards and the hot rows together. It is off by default today.
+  <strong>28&times; less space</strong> for the whole database in this round — 3,406 MB
+  against 121.9 MB — and the panels follow the storage: a query that took a second on
+  PostgreSQL takes milliseconds here. The third column is with the <strong>cold tier</strong>
+  on: it moves the days that are older than a couple of days into Parquet shards and drops
+  them from the hot file, and the reports read the shards and the hot rows together. It is
+  off by default today.
+</p>
+<h3>Round 2 — 5 December 2026</h3>
+<p>
+  The same dataset again, after the cold tier learned to write its shards in the order
+  that compresses. The Umami column is the same measurement; the two DuckDB columns are
+  the current numbers.
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>the measurement</th>
+        <th>Umami v3<br>PostgreSQL</th>
+        <th>Sumimi<br>DuckDB</th>
+        <th>Sumimi + cold tier<br>DuckDB</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>the disk it takes</td><td>3,406 MB</td><td><strong>121.4 MB</strong></td><td><strong>50.8 MB</strong></td></tr>
+      <tr><td>per page view</td><td>1,396 B</td><td><strong>50 B</strong></td><td><strong>21 B</strong></td></tr>
+      <tr><td>writing it, in bulk</td><td>87.1 s</td><td><strong>20.6 s</strong></td><td>35.1 s</td></tr>
+      <tr><td>writing it, 100 hits at a time</td><td>112.2 s</td><td>98.2 s</td><td>88.1 s</td></tr>
+      <tr><td>the summary panel</td><td>996 ms</td><td><strong>87 ms</strong></td><td>114 ms</td></tr>
+      <tr><td>the top pages panel</td><td>1,995 ms</td><td><strong>10 ms</strong></td><td>25 ms</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  <strong>67&times; less space</strong> for the whole database in this round — 3,406 MB
+  against 50.8 MB with the cold tier on. The two multipliers are <strong>not the same
+  measure</strong>: the 28&times; compares the whole database, the 67&times; compares
+  the whole database with the cold tier on, and the 21 B a page view is a
+  <strong>marginal</strong> figure against 1,396 B. <strong>Read each one against the
+  column it belongs to, and do not mix them.</strong>
 </p>
 <p>
   The gap is not a detail: PostgreSQL spends

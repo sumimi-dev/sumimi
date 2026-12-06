@@ -79,7 +79,8 @@
         official Umami tracker both work against it unchanged — you keep your frontend and your
         tracking snippet and you replace only what is behind them. There is no rewrite, and
         there is a migration command for the data you already have
-        (<code>sumimi migrate umami</code>). Everything below is about what the storage
+        (<code>sumimi migrate umami --pg &lt;url&gt;</code> — the old database's URL is
+        required). Everything below is about what the storage
         engine does to the same workload.
       </p>
 
@@ -178,6 +179,13 @@
           title that decide which end you are at.</strong> The section below tells you how to
           find out roughly where your own site sits.
         </p>
+        <p>
+          <strong>These are three calibers, and none of them substitutes for another.</strong>
+          "Fifteen months became seven years" is a <strong>fixed history translated into
+          time</strong> on one disk; the 28&times; on the home page is the <strong>whole
+          database</strong> against Umami; and the 50–85&times; here is the <strong>marginal</strong>
+          cost of a row. Read each against the thing it measures.
+        </p>
       </div>
 
       <h2>How to judge for yourself how much you would save</h2>
@@ -229,7 +237,8 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
       </ol>
       <p>
         And if you would rather not do the arithmetic at all: <strong>migrate a copy and
-        look.</strong> The <code>sumimi migrate umami</code> command reads your existing
+        look.</strong> The <code>sumimi migrate umami --pg &lt;url&gt;</code> command reads
+        your existing
         database without changing it, and
         <a href="../after-the-migration/">what a migrated database weighs</a> has the
         measurements.
@@ -310,7 +319,8 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
       <ol>
         <li>
           <strong>Move your existing history across.</strong> You are not starting from zero:
-          <code>sumimi migrate umami</code> reads the old PostgreSQL database and writes it
+          <code>sumimi migrate umami --pg &lt;url&gt;</code> reads the old PostgreSQL
+          database and writes it
           into ours, and <a href="../after-the-migration/">what a migrated database weighs</a>
           has the measurements. Do this <em>before</em> you turn anything off, and keep the old
           database until the new one has been running for a few days.

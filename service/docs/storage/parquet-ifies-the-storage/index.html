@@ -77,7 +77,7 @@
         <strong>The hot tier</strong> is the recent days, in one DuckDB file per
         site — the first place a query looks. <strong>The cold tier</strong> is
         the older days, written out as <strong>Parquet shards</strong> beside
-        it: one Parquet file per day, written once and never rewritten.
+        it: one Parquet file per site per day, written once and never rewritten.
         Parquet is a standard columnar file format, so DuckDB, Spark, Polars
         and pandas can all open a shard.
       </p>
@@ -128,14 +128,15 @@
       <p>
         <strong>Which one you are on</strong> is one question: does your instance
         directory hold a <code>.cold</code> directory? If it does not, your
-        history is all in the hot tier and you are paying 50 B a view; if it
+        history is all in the hot tier and you are paying 50 B a page view; if it
         does, the days older than the grace period are in Parquet.
       </p>
       <ul>
         <li>
           <strong>To look:</strong> list your instance directory. The
           <code>.duckdb</code> files are the hot tier; the directory beside
-          them with <code>.cold</code> on the end holds the shards, one
+          them with <code>.cold</code> on the end holds the shards — inside it
+          a level for the schema version, then one directory per site, then one
           <code>part=&lt;day&gt;</code> directory per day.
         </li>
         <li>

@@ -110,8 +110,10 @@
   Two words in that first row need defining. The <strong>cold tier</strong> is the layer where history
   lives: the older data sits in <strong>Parquet shards</strong> (one file per Parquet-format table
   slice), while the <strong>hot tier</strong> is the last few days, still in the DuckDB file the
-  server writes into. And a <strong>million visits</strong> is a million page views — the unit every
-  number in this article is measured in, so you can scale it to your own site.
+  server writes into. And <strong>a million visits is not a million page views</strong>: that
+  round's million visits carried <strong>2,439,233 page views</strong> — about 2.44 each.
+  <strong>Every byte figure in this article is per page view</strong>, so scale it by your page
+  views, not by your visits.
 </p>
 <div class="table-wrap">
   <table>
@@ -123,7 +125,7 @@
         <td><strong>Storage</strong></td>
         <td>storage taken as far as it goes</td>
         <td><strong>1st</strong> — storage first</td>
-        <td>a million visits: DuckDB with the cold tier is <strong>50.8 MB</strong>, PostgreSQL is <strong>1,110.6 MB</strong> — 21.9&times;</td>
+        <td>a million visits: DuckDB with the cold tier is <strong>50.8 MB</strong>, PostgreSQL is <strong>1,110.6 MB</strong> — 21.9&times;. Against ClickHouse's <strong>65.7 MB</strong> the same round needs only <strong>1.3&times;</strong> less</td>
         <td>the rows are sorted before they are written; history lives in Parquet shards</td>
       </tr>
       <tr>
@@ -194,7 +196,7 @@
         <td><strong>③</strong></td>
         <td><a href="/storage/the-shape-is-written-once/">The shape is written once</a></td>
         <td>the same rows have to live in DuckDB, SQLite, PostgreSQL and ClickHouse, and each engine contributes <strong>only its own spelling</strong> — so a migration is a change of backend, not a rewrite</td>
-        <td>the conformance tests (four backends, one set of reports, compared row by row) prove the four engines agree; the cost is written down where it is paid: PostgreSQL's property columns are <code>JSONB</code>, which drops the value's type. <strong>For someone who never changes the storage: this is the reason an upgrade is an upgrade and not a migration.</strong> The rows you have are the rows you keep, in every version</td>
+        <td>the conformance tests prove it: each backend is compared row by row against a truth the dataset computes for itself in plain Rust — <strong>not backend against backend</strong>, because a test that only compares two of them proves they agree and both could be wrong the same way; the cost is written down where it is paid: PostgreSQL's property columns are <code>JSONB</code>, which drops the value's type. <strong>For someone who never changes the storage: this is the reason an upgrade is an upgrade and not a migration.</strong> The rows you have are the rows you keep, in every version</td>
         <td><a href="/blog/why-four-backends/">Why four backends</a></td>
       </tr>
       <tr>
@@ -247,9 +249,10 @@
 <h2>Your traffic, and your disk</h2>
 <p>
   The numbers above are measured in <strong>a million visits</strong>, which is a lot more than a
-  personal blog sees in a year. Here is the same measurement scaled down to you. One million
-  visits in that round took <strong>50.8 MB</strong> with the cold tier on — so
-  <strong>about 51 bytes on the disk per visit</strong>, and everything scales from there.
+  personal blog sees in a year. Here is the same measurement scaled down to you. That round's
+  million visits carried <strong>2,439,233 page views</strong> and took
+  <strong>50.8 MB</strong> with the cold tier on — so
+  <strong>about 21 bytes on the disk per page view</strong>, and everything scales from there.
 </p>
 <div class="table-wrap">
   <table>
@@ -257,25 +260,25 @@
           <tr><th>Your site</th><th>A year of it</th><th>What a 20 GB disk holds</th></tr>
         </thead>
         <tbody>
-          <tr><td>100 page views a day</td><td><strong>1.8 MB</strong></td><td>more than 10 000 years</td></tr>
-          <tr><td>500 page views a day</td><td><strong>9.1 MB</strong></td><td>more than 2 000 years</td></tr>
-          <tr><td>1 000 page views a day</td><td><strong>18 MB</strong></td><td>about 1 100 years</td></tr>
-          <tr><td>10 000 page views a day</td><td><strong>183 MB</strong></td><td>about 110 years</td></tr>
+          <tr><td>100 page views a day</td><td><strong>0.73 MB</strong></td><td>more than 28 000 years</td></tr>
+          <tr><td>500 page views a day</td><td><strong>3.7 MB</strong></td><td>more than 5 600 years</td></tr>
+          <tr><td>1 000 page views a day</td><td><strong>7.3 MB</strong></td><td>about 2 800 years</td></tr>
+          <tr><td>10 000 page views a day</td><td><strong>73 MB</strong></td><td>about 280 years</td></tr>
         </tbody>
       </table>
 </div>
 <p>
   Those last numbers are deliberately absurd: they are what you get if nothing ever deletes
   anything, which is the point. <strong>The disk on a small VPS is not the problem for an
-  ordinary site</strong> — a personal blog with 500 views a day writes 9 MB a year. What fills
-  a disk is a crawler, a bot loop, or a site with a hundred times the traffic. If your
+  ordinary site</strong> — a personal blog with 500 views a day writes under 4 MB a year. What
+  fills a disk is a crawler, a bot loop, or a site with a hundred times the traffic. If your
   numbers look like the bottom of this table, your disk will not be what wakes you up at
   night; the <a href="/blog/how-much-traffic/">memory</a> will.
 </p>
 <p>
   Two caveats on the arithmetic. This is the <strong>DuckDB-with-the-cold-tier</strong> number
   from one measurement round; <strong>in that same round, the same million visits took
-  120.1 MB before the history was folded into the cold tier</strong> — so if your history is
+  121.4 MB before the history was folded into the cold tier</strong> — so if your history is
   still in DuckDB's own file, multiply the third column by 2.4 instead. That is the state of
   a <strong>fresh install</strong>, because the cold tier is off by default
   (<code>SUMIMI_COLD_INTERVAL_SECS=0</code>). And it counts the rows only — the indexes and
@@ -306,22 +309,23 @@
 <ol>
   <li>
     <strong>How much disk your history is actually taking.</strong> The data is one directory and
-    one file per site:
+    one file per site. The site files sit <strong>flat</strong> in one directory, named
+    <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> — there are no subdirectories under it:
     <pre class="shell"><code>du -sh /var/lib/sumimi/
-du -sh /var/lib/sumimi/data.sites/*/</code></pre>
+du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
     <p>
-      Divide the second number by the number of views in
+      Divide the second number by the number of <strong>page views</strong> in
       <code>sumimi summary &lt;site-id&gt; --from 30d</code> and you have your own
-      <strong>bytes per view</strong> — the number this whole article is about. Ours is 51 bytes
-      with the cold tier on; if yours is three hundred, something in your deployment is storing
-      more than the rows.
+      <strong>bytes per page view</strong> — the number this whole article is about. Ours is
+      21 bytes with the cold tier on; if yours is three hundred, something in your deployment is
+      storing more than the rows.
     </p>
   </li>
   <li>
     <strong>Whether your history is in Parquet or still in DuckDB's own file</strong> — because
     that decides whether claim ① is worth 8.5% or 1.6% to you:
     <pre class="shell"><code>find /var/lib/sumimi -name '*.parquet' | head
-ls -R /var/lib/sumimi/data.sites/ | head -30</code></pre>
+ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
     <p>
       Parquet files under the data directory mean the cold tier is on and 8.5% is the number to
       expect. If everything is one <code>.duckdb</code> file, you are looking at DuckDB's own
@@ -336,8 +340,9 @@ ls -R /var/lib/sumimi/data.sites/ | head -30</code></pre>
   -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
     <p>
       If each event comes back with its properties already attached in a <code>data</code>
-      object, they are inlined in the row (the small side of claim ②). If a second call is
-      needed to see them, they are in a table of their own (the large side).
+      object, they are inlined in the row (the small side of claim ②). <strong>That is the
+      only shape there is today</strong> — the properties are always inlined in the event row,
+      so one call is all it takes.
     </p>
   </li>
 </ol>

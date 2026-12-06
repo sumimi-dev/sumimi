@@ -99,7 +99,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>引擎</th><th>每次浏览的边际成本</th></tr>
+            <tr><th>引擎</th><th>每次页面浏览的边际成本</th></tr>
           </thead>
           <tbody>
             <tr><td>Umami + PostgreSQL</td><td><strong>4 750 B</strong></td></tr>
@@ -108,9 +108,21 @@
         </table>
       </div>
       <p>
-        说成人话：多一次浏览，PostgreSQL 要花 4 750 字节，DuckDB 要花 55.6 字节，所以是
-        <strong>85 倍</strong>。在原始文件里，同样 100 000 次浏览在 PostgreSQL 上是 453 MB，在
+        <strong>单位是页面浏览。</strong>我们那份数据是 999,890 次访问与 2,439,233 次页面浏览 ——
+        一次访问 2.44 次页面浏览 —— 所以这一篇里每一个每次页面浏览的数都是每次页面浏览，不是每次访问。
+      </p>
+      <p>
+        说成人话：多一次页面浏览，PostgreSQL 要花 4 750 字节，DuckDB 要花 55.6 字节，所以是
+        <strong>85 倍</strong>。在原始文件里，同样 100 000 次页面浏览在 PostgreSQL 上是 453 MB，在
         DuckDB 上是 4.8 MB。
+      </p>
+      <p>
+        <strong>两种口径要分清。</strong>上面这两个数是<strong>边际成本</strong> —— 体积曲线的斜率，固定开销
+        已经去掉。而这一篇后面、以及末尾那张表里还会出现另外两个数：Umami + PostgreSQL
+        <strong>1 396 字节</strong>、Sumimi + DuckDB <strong>50 字节</strong>。那两个是
+        <strong>整库口径</strong> —— 盘上占的字节除以里面的页面浏览数 —— 所以它们带着那份固定开销，
+        跟上面的 4 750 B 和 55.6 B <strong>不能直接比</strong>。同样是那两个存储，两个不同的问题：
+        斜率答的是「我下个月要多花多少」，整库答的是「我现在的盘长什么样」。
       </p>
       <p>
         这个比法只有在两边装的是同样的数据时才成立，所以我们核过：同样 26 个字段，逐个用 MD5
@@ -205,12 +217,19 @@
             <tr><td>referrers</td><td>2.1 ms</td><td>68.7 ms</td><td>33 倍</td></tr>
             <tr><td>browsers</td><td>3.8 ms</td><td>120.3 ms</td><td>32 倍</td></tr>
             <tr><td>countries</td><td>3.7 ms</td><td>115.3 ms</td><td>31 倍</td></tr>
+            <tr><td>sessions（50）</td><td>6.2 ms</td><td><strong>2.2 ms</strong></td><td>SQLite 快 2.9 倍</td></tr>
+            <tr><td>event log（50）</td><td>2.5 ms</td><td><strong>0.1 ms</strong></td><td>SQLite 快 25 倍</td></tr>
             <tr><td>盘上的文件</td><td>6.8 MB</td><td>77.8 MB</td><td>11 倍</td></tr>
           </tbody>
         </table>
       </div>
       <p>
         说成人话：面板在 DuckDB 上是毫秒级，在 SQLite 上是几十到几百毫秒，底下的文件也小 11 倍。
+      </p>
+      <p>
+        <strong>最后两行是例外，而例外值得说清。</strong>会话与事件日志是 <strong>SQLite 更快</strong>的两处 ——
+        行式存储答一个小小的按键查找不用扫一列。那是反过来的那笔取舍：行式存储赢在点查，列式存储赢在
+        很多行上的聚合。
       </p>
       <p>
         SQLite 在这里不是反派 —— 它是同一个取舍的另一头。它是一个带页缓存的行式存储，是个好
@@ -237,7 +256,7 @@
             <tr><th>表</th><th>磁盘</th><th>写入</th><th>查询</th></tr>
           </thead>
           <tbody>
-            <tr><td>带主键</td><td>+1.0 MB（每次浏览 +10.5 B）</td><td>+9%</td><td>一样（0.92–1.07 倍 —— 落在 ±8% 的测量噪声内，与 0.92–1.07 倍的波动一致）</td></tr>
+            <tr><td>带主键</td><td>+1.0 MB（每次页面浏览 +10.5 B）</td><td>+9%</td><td>一样（0.92–1.07 倍 —— 落在 ±8% 的测量噪声内，与 0.92–1.07 倍的波动一致）</td></tr>
             <tr><td>不带主键</td><td>—</td><td>—</td><td>一样</td></tr>
           </tbody>
         </table>
@@ -261,7 +280,8 @@
         </p>
         <p>
           整个论证就是这些。在一张只追加的表上挂索引，买不到能量出来的速度，却造出一条只有在
-          一台 512 MB 的机器上、而且只有到量之后才会爆的路。它还多吃掉大约 7% 的盘。索引拿掉了。
+          一台 512 MB 的机器上、而且只有到量之后才会爆的路。它还多吃掉<strong>合成数据上 15%、真实站点
+          数据上 9.5% 的盘</strong> —— 都是每次页面浏览多 10.5 字节，在更小的文件上是更大的份额。索引拿掉了。
         </p>
       </div>
 
@@ -316,9 +336,15 @@
 
       <h2 id="what-you-can-check-yourself">你可以自己查什么</h2>
       <p>
-        <strong>你的流量到底在盘上花多少钱。</strong>每天的浏览次数乘上每次浏览的字节数就是答案。下面
-        这些是这一篇里量过的每次浏览成本 —— Umami + PostgreSQL 4 750 字节，Sumimi + DuckDB
-        55.6 字节：
+        <strong>你的流量到底在盘上花多少钱。</strong>每天的页面浏览次数乘上每次页面浏览的字节数就是答案。
+        下面这些是这一篇里量过的每次页面浏览成本 —— Umami + PostgreSQL 1 396 字节，Sumimi + DuckDB
+        50 字节：
+      </p>
+      <p>
+        <strong>那两个数有两件事要说清。</strong>它们是<strong>整库口径</strong>（盘上占的字节除以里面的页面
+        浏览数），不是这一篇前面那个 4 750 B 与 55.6 B 的<strong>边际成本</strong>。而单位是
+        <strong>页面浏览</strong>：我们那份数据是 999,890 次访问与 2,439,233 次页面浏览 —— 一次访问 2.44
+        次页面浏览 —— 所以这些数要乘的是你自己的页面浏览次数。
       </p>
       <div class="table-wrap">
         <table>
@@ -347,15 +373,25 @@
         行数画一下，读那个斜率。固定开销就是这样被消掉的，也是这样两个存储的数才可比。在 Sumimi
         上文件就在那儿：
       </p>
-      <pre><code>ls -la /var/lib/sumimi/
-# sumimi.duckdb          ← 主文件
-# sumimi.duckdb.sites/   ← 每个站一个文件</code></pre>
+      <pre><code>ls -la /var/lib/sumimi/sumimi/
+# data.duckdb          ← 主文件：站清单与账本
+# data.duckdb.sites/   ← 每个站一个文件：事件行在这里</code></pre>
+      <p>
+        这两个名字是默认值：实例目录是 <code>sumimi/</code>（<code>SUMIMI_DIR</code> 或
+        <code>--dir</code>），里面的数据文件叫 <code>data.duckdb</code>。如果你的文件另有名字，那个
+        目录就跟着它走。
+      </p>
       <p>
         两个文件、两个大小、两个行数 —— 这就是斜率。而 <code>sumimi compact</code> 是那条告诉你
         「文件是不是比它里面的内容大」的命令，也就是「边际成本」之外的那一半：
       </p>
-      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi.duckdb
-# sumimi.duckdb: 118.4 MB on the disk, 86.1 MB of data — nothing to gain</code></pre>
+      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+# data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain</code></pre>
+      <p>
+        <strong>「nothing to gain」</strong>是说文件是紧的：<code>sumimi compact</code> 在死空间不到 1 MB
+        而且不到文件的 5% 时才打这一句，并且原样放过。死块本身长在<strong>每个站自己的文件</strong>上 ——
+        写路径一直追加的那几份。
+      </p>
       <p>
         死空间那一半写在<a href="../the-sort-key/">排序键</a>那一篇里，逐列那一半写在
         <a href="../duckdb-compression/">压缩</a>那一篇里。

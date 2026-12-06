@@ -125,7 +125,7 @@
       A row store repeats a value every time it appears and carries a per-row overhead; a
       column store compresses that repetition instead. The advantage only exists for data
       that is never updated or deleted — which is exactly what an event table is. Same
-      rows, one round: 50.8 MB on DuckDB, 1,110.6 MB on PostgreSQL.
+      rows, one round: 50.8 MB on DuckDB with the cold tier on, 1,110.6 MB on PostgreSQL.
       <br><strong>As a user:</strong> the test is one question — does your data ever get
       rewritten? If not, take the saving; if part of it does, keep that part out of the
       event rows.
