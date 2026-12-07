@@ -96,6 +96,10 @@ def lastmod(page):
     The **file's** timestamp is not it: in a checkout every file carries the
     moment it was written, so a fresh checkout would say "every page changed
     today" ⇒ ⇒ Google would think the whole site is new every time.
+
+    A page that is **not in this repository's history** — the Parquet section
+    lives in its own repository and is copied in here — falls back to the date
+    the page itself carries.
     """
     try:
         stamp = subprocess.run(
@@ -108,9 +112,20 @@ def lastmod(page):
     except (subprocess.CalledProcessError, FileNotFoundError):
         stamp = ""
     if not stamp:
-        # No history (a shallow checkout, or the file is not committed yet).
-        return "1970-01-01"
+        # No history here (a shallow checkout, or the file is not committed
+        # yet) ⇒ the page's own date, if it has one.
+        return page_date(page) or "1970-01-01"
     return stamp[:10]
+
+
+def page_date(page):
+    """The date a page carries, the way the page shows it."""
+    try:
+        text = (DOCS / page / "index.html").read_text()
+    except OSError:
+        return ""
+    match = re.search(r'<time datetime="(\d{4}-\d{2}-\d{2})"', text)
+    return match.group(1) if match else ""
 
 
 def render():
