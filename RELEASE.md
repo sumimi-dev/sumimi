@@ -1,0 +1,120 @@
+# Releasing Sumimi
+
+**One version, two repositories, six artefacts, one container image.**
+
+This is the whole procedure. It is written down so that a release is a command, not a
+question — `scripts/release.sh` runs the mechanical parts, and everything below says
+what it does and where it can go wrong.
+
+---
+
+## What a release is
+
+| | |
+|---|---|
+| **the public repo** (`sumimi-dev/sumimi`) | the tag `v0.9.0`, the release page, the six artefacts, the container image |
+| **the private repo** (`sumimi-dev/sumimi-pro`) | the branch `release/v0.9.0`, the tag `v0.9.0`, **the same version number** |
+| **the tracker** | `@sumimi/tracker` on npm and `@ljh/sumimi` on JSR — published by their workflows when their own version changes (it is `0.3.0` and it changes only when the tracker does) |
+| **crates.io** | **not part of a release** — the published crates are the `0.3.x` line and stay there until someone says otherwise |
+
+---
+
+## The steps
+
+### 0 · Before the tag — the four checks
+
+```bash
+cargo metadata --locked --format-version 1 >/dev/null   # the lock file is in sync
+cargo test --workspace                                   # green
+cargo clippy --workspace --all-targets -- -D warnings    # clean
+ls .github/release-notes/v0.9.0.md                       # the notes exist
+```
+
+**The lock file check is the one that killed a release.** The v0.8.0 container image was
+never built: `cargo build --locked` inside the Dockerfile refused to touch a lock file
+that did not match the workspace, so the workflow failed and `:latest` stayed on v0.7.0.
+**Check it before the tag, not after.**
+
+### 1 · The version
+
+```bash
+scripts/release.sh prep 0.9.0
+```
+
+It writes the version into the workspace `Cargo.toml` and into the `Cargo.lock`
+entries of the workspace members, and tells you the notes file is missing if it is.
+
+### 2 · The notes
+
+`.github/release-notes/v0.9.0.md` — what this release brings, with the numbers that
+were measured for it, and what an instance has to do to upgrade. **The notes are the
+release's own text**: the tag's name is the version and the workflow picks the notes
+up from that file.
+
+### 3 · The tag — this starts everything
+
+```bash
+git tag v0.9.0 && git push origin v0.9.0
+```
+
+The tag push triggers two workflows:
+
+| workflow | what it makes | how long |
+|---|---|---|
+| **Release** (`.github/workflows/release.yml`) | the six artefacts (macOS, Linux, Windows × arm64/x64) and the release page | ~30 min (each runner compiles DuckDB) |
+| **The container image** (`publish-container.yml`) | `ghcr.io/sumimi-dev/sumimi:<version>` and `:latest` | ~5 min |
+
+### 4 · The private repo — the same version, a branch of its own
+
+```bash
+git -C ../sumimi-pro checkout -b release/v0.9.0 main
+# the version follows the product's
+git -C ../sumimi-pro tag v0.9.0 && git -C ../sumimi-pro push origin release/v0.9.0 v0.9.0
+```
+
+**The two repositories report the same version number** — the product's version, not a
+number of their own.
+
+### 5 · Verify — before telling anyone
+
+```bash
+gh release view v0.9.0 --repo sumimi-dev/sumimi            # the page and the six assets
+docker run --rm ghcr.io/sumimi-dev/sumimi:v0.9.0 --version # the image really runs
+```
+
+---
+
+## The local fast path
+
+**The release does not have to wait for CI** (six runners each compiling DuckDB from
+source is half an hour of wall clock). The local builds are:
+
+```bash
+cargo zigbuild --release --target <target> -p sumimi --bin sumimi
+gh release upload v0.9.0 sumimi-v0.9.0-<os>-<arch>.tar.xz
+```
+
+**Two traps**:
+
+1. **The Linux artefacts must be built in the target architecture's container.** A
+   zig-cross-compiled DuckDB **segfaults when it writes Parquet** — it dies in the cold
+   tier's sealing (`COPY … TO … FORMAT PARQUET`), so the Rust half is fine and the C++
+   half is not. Build the Linux ones natively:
+   `docker run --platform linux/arm64 … public.ecr.aws/docker/library/ubuntu:24.04`
+   (**this machine does not reach Docker Hub; the ECR images are the ones that work**).
+2. **Windows only comes from CI** — `windows-msvc` needs Microsoft's libraries and
+   `windows-gnu` needs the runtime bundled.
+
+**Keep the CI workflow** — it is the fallback and the only source of the Windows
+artefacts. It is not the only path.
+
+---
+
+## The traps that cost us a release
+
+| the trap | what it did |
+|---|---|
+| **the lock file out of sync at the tag** | the v0.8.0 container image was never built; `:latest` stayed on v0.7.0 |
+| **a zig-built DuckDB on Linux** | segfaults when it writes Parquet ⇒ the artefact is broken and nothing says so |
+| **the version in one repository only** | the two repositories report different versions |
+| **the notes written after the tag** | the release page falls back to a bare file list |
