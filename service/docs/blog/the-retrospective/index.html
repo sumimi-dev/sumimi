@@ -199,7 +199,7 @@
         <td><strong>①</strong></td>
         <td><a href="/storage/order-is-the-lever/">Order is the lever on compression</a></td>
         <td>a column store compresses by looking at the values it holds, so <strong>the order the rows are written in is part of the data's shape</strong> — and the key is the cheapest thing in a database to change: a clause in a <code>CREATE TABLE</code>, not a migration</td>
-        <td>same rows, same columns, one key changed: the Parquet shard goes <strong>19.1 → 17.5 bytes a row (−8.5%)</strong>, and the visits go from 24.0% to 99.9% sitting in one piece. <strong>Which number to expect: 8.5% if your history is in Parquet, 1.6% if it is still in DuckDB's own file.</strong> The cold tier is <strong>off by default</strong> (<code>SUMIMI_COLD_INTERVAL_SECS=0</code>), so a fresh install is on 1.6% until you turn it on <em>(one dataset, one key changed — conditions in the linked article)</em></td>
+        <td>same rows, same columns, one key changed: the Parquet shard goes <strong>19.1 → 17.5 bytes a row (−8.5%)</strong>, and the visits go from 24.0% to 99.9% sitting in one piece. <strong>Which number to expect: 8.5% if your history is in Parquet, 1.6% if it is still in DuckDB's own file.</strong> The cold tier is <strong>on by default</strong> (<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>), so a fresh install is on 8.5% <em>(one dataset, one key changed — conditions in the linked article)</em></td>
         <td><a href="/blog/the-sort-key/">What a sort key is worth</a></td>
       </tr>
       <tr>
@@ -297,8 +297,8 @@
   from one measurement round; <strong>in that same round, the same million visits took
   121.4 MB before the history was folded into the cold tier</strong> — so if your history is
   still in DuckDB's own file, multiply the third column by 2.4 instead. That is the state of
-  a <strong>fresh install</strong>, because the cold tier is off by default
-  (<code>SUMIMI_COLD_INTERVAL_SECS=0</code>). And it counts the rows only — the indexes and
+  an install whose cold tier is switched off (<code>SUMIMI_COLD_INTERVAL_SECS=0</code>) — the
+  default is <code>3600</code>, so a fresh install is on the smaller number. And it counts the rows only — the indexes and
   the operating system's own files are not in it.
 </p>
 

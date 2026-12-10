@@ -120,11 +120,13 @@
         written by the product itself and read in place.
       </p>
       <p>
-        <strong>The cold tier is off by default.</strong> It is a background
-        job, switched on by setting <code>SUMIMI_COLD_INTERVAL_SECS</code> to
-        an interval in seconds — <code>0</code>, the default, means it never
-        runs, and the rows stay in the hot tier. The rows it moves are the ones
-        older than <code>SUMIMI_COLD_GRACE_DAYS</code> days (default 2).
+        <strong>The cold tier is on by default.</strong> It is a background
+        job on its own clock: every hour the days that are due are sealed into
+        shards and the rows leave the hot tier, so the disk holds your traffic
+        at the smaller size without you asking for it. The rows it moves are
+        the ones older than <code>SUMIMI_COLD_GRACE_DAYS</code> days (default
+        2). Set <code>SUMIMI_COLD_INTERVAL_SECS</code> to <code>0</code> and it
+        never runs.
       </p>
       <h2>What this means for you</h2>
       <p>

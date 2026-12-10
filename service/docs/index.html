@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sumimi — self-hosted web analytics for a cheap VPS</title>
-<meta name="description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.">
+<meta name="description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.">
 <link rel="canonical" href="https://sumimi.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta property="og:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.">
+<meta property="og:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.">
 <meta property="og:url" content="https://sumimi.dev/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,10 +18,10 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta name="twitter:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.">
+<meta name="twitter:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.8.0", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 28× less disk than Umami on PostgreSQL, and no outbound call that carries your data away.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.8.0", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/style.css">
@@ -61,10 +61,13 @@
           <p class="tagline">Count kitties popping into my websites.</p>
           <p class="tagline-cn">A self-hosted web analytics service that fits on a cheap VPS.</p>
           <p class="lede">
-            One executable and one directory of DuckDB files. It serves its own tracker and
-            dashboard, stores the last few years of your traffic in a fraction of the disk,
-            and makes no outbound call that carries your data away — no account, no bill,
-            nothing that phones home.
+            <strong>57.5× less disk than Umami</strong> — fifteen months of history becomes
+            seven years on the same disk. A panel query that took a second takes
+            milliseconds. <strong>20,000 requests a second inside 256 MB</strong> — it runs on a
+            512&nbsp;MB box, the $5-a-month VPS you already pay for. One executable and one
+            directory of DuckDB files: it serves its own tracker and dashboard, keeps the last
+            few years of your traffic in a fraction of the disk, and makes no outbound call
+            that carries your data away — no account, no bill, nothing that phones home.
           </p>
           <ul class="badges">
             <li><strong>Rust</strong> + Axum + Tokio</li>
@@ -133,21 +136,13 @@
   install, secure and upgrade.
 </p>
 <p>
-  The measurements are in <a href="blog/why-duckdb/">why DuckDB</a>: on the same data the
-  whole database takes <strong>28× less space</strong> than Umami on PostgreSQL, and a
-  panel query that took a second takes milliseconds. Fifteen months of history became
-  seven years on the same disk. How repeatable your URLs and titles are decides the exact
-  factor — 28× for the whole database, more on the marginal cost of a single row, which is
-  what <a href="blog/why-duckdb/">why DuckDB</a> goes into — but the disk stopped being the
+  The measurements are in <a href="blog/why-duckdb/">why DuckDB</a>: on a <strong>real
+  Umami PostgreSQL database</strong>, the same traffic takes <strong>57.5× less
+  space</strong> here — 12.96&nbsp;GB becomes 225.6&nbsp;MB — and a panel query that took a
+  second takes milliseconds. Fifteen months of history became seven years on the same
+  disk. How repeatable your URLs and titles are decides the exact factor, and
+  <a href="blog/why-duckdb/">why DuckDB</a> goes into it — but the disk stopped being the
   thing you have to think about.
-</p>
-<p>
-  <strong>Three numbers, three calibers.</strong> The 28&times; is the
-  <strong>whole database</strong> against Umami; the figure on the marginal cost of a
-  single row is <strong>larger</strong>, because it strips the fixed overhead out; and
-  "fifteen months became seven years" is a <strong>fixed history translated into
-  time</strong> on one particular disk. They are three different measures and none of them
-  substitutes for another.
 </p>
 
 <h2>What your own traffic costs</h2>
@@ -164,29 +159,29 @@
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th>Your traffic</th><th>Page views a year</th><th>On the disk a year</th><th>Ten years</th><th>A 40 GB disk lasts</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><strong>100 page views a day</strong></td><td>36 500</td><td><strong>1.8 MB</strong></td><td>18 MB</td><td>longer than the disk exists</td></tr>
-      <tr><td><strong>10 000 page views a day</strong></td><td>3 650 000</td><td><strong>183 MB</strong></td><td>1.8 GB</td><td>about 220 years</td></tr>
-    </tbody>
-  </table>
-</div>
-<p>
-  That is the <strong>hot tier</strong> on its own — the recent days, in one
-  DuckDB file per site, at <strong>50 bytes a page view</strong>. The
-  <strong>cold tier</strong> is the older days, written out as
-  <strong>Parquet shards</strong> beside that file, at <strong>21 bytes a
-  page view</strong>:
-</p>
-<div class="table-wrap">
-  <table>
-    <thead>
       <tr><th>Your traffic</th><th>On the disk a year</th><th>Ten years</th><th>A 40 GB disk lasts</th></tr>
     </thead>
     <tbody>
       <tr><td><strong>100 page views a day</strong></td><td><strong>0.77 MB</strong></td><td>7.7 MB</td><td>longer than the disk exists</td></tr>
       <tr><td><strong>10 000 page views a day</strong></td><td><strong>77 MB</strong></td><td>0.77 GB</td><td>about 520 years</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  That is what you get out of the box. The <strong>cold tier</strong> — the older days,
+  written out as <strong>Parquet shards</strong> beside the data file, at <strong>21 bytes a
+  page view</strong> — runs on its own clock: every hour the days that are due are sealed,
+  checked, and the rows leave the hot file. If you would rather keep everything in one
+  DuckDB file, the <strong>hot tier</strong> alone is <strong>50 bytes a page view</strong>:
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Your traffic</th><th>Page views a year</th><th>On the disk a year</th><th>Ten years</th><th>A 40 GB disk lasts</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>100 page views a day</strong></td><td>36 500</td><td><strong>1.8 MB</strong></td><td>18 MB</td><td>longer than the disk exists</td></tr>
+      <tr><td><strong>10 000 page views a day</strong></td><td>3 650 000</td><td><strong>183 MB</strong></td><td>1.8 GB</td><td>about 220 years</td></tr>
     </tbody>
   </table>
 </div>
@@ -197,10 +192,9 @@
   <strong>Parquet shards</strong>: one Parquet file per site per day, written
   once and never rewritten, sitting in a directory beside your DuckDB file.
   Parquet is a standard columnar format, so DuckDB, Spark, Polars and pandas
-  can all open a shard. <strong>The cold tier is off by default</strong> — it is
-  a background job you switch on with
-  <code>SUMIMI_COLD_INTERVAL_SECS</code>, and <code>0</code> (the default)
-  means it never runs.
+  can all open a shard. <strong>It is on by default</strong> — a background job
+  that seals the days that are due, every hour. Set
+  <code>SUMIMI_COLD_INTERVAL_SECS=0</code> and it never runs.
 </p>
 <p>
   The bytes above are from the same round as the tables further down this
@@ -242,10 +236,9 @@
     by itself — so nothing disappears without you asking.
   </li>
   <li>
-    <strong>What it does not touch:</strong> <strong>prune only deletes the hot
-    tier</strong> — the rows in the site's own DuckDB file. The cold tier's
-    Parquet shards are not deleted by age today; if the cold tier is on, the
-    old shards stay on the disk until you remove them yourself.
+    <strong>What it covers:</strong> <strong>both tiers</strong> — the rows in
+    the site's own DuckDB file and the Parquet shards beside it. A day that is
+    out of the window is out of the disk, wherever it is written.
   </li>
 </ul>
 <p>
@@ -546,7 +539,7 @@
   PostgreSQL takes milliseconds here. The third column is with the <strong>cold tier</strong>
   on: it moves the days that are older than a couple of days into Parquet shards and drops
   them from the hot file, and the reports read the shards and the hot rows together. It is
-  off by default today.
+  on by default today.
 </p>
 <h3>Round 2 — 5 December 2026</h3>
 <p>
@@ -576,11 +569,11 @@
 </div>
 <p>
   <strong>67&times; less space</strong> for the whole database in this round — 3,406 MB
-  against 50.8 MB with the cold tier on. The two multipliers are <strong>not the same
-  measure</strong>: the 28&times; compares the whole database, the 67&times; compares
-  the whole database with the cold tier on, and the 21 B a page view is a
-  <strong>marginal</strong> figure against 1,396 B. <strong>Read each one against the
-  column it belongs to, and do not mix them.</strong>
+  against 50.8 MB with the cold tier on, which is what a fresh install gives you. The two
+  multipliers are <strong>not the same measure</strong>: the 28&times; compares the whole
+  database, the 67&times; compares the whole database with the cold tier on, and the 21 B
+  a page view is a <strong>marginal</strong> figure against 1,396 B. <strong>Read each
+  one against the column it belongs to, and do not mix them.</strong>
 </p>
 <p>
   The gap is not a detail: PostgreSQL spends

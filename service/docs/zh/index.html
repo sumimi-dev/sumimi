@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sumimi 数咪咪 —— 装得进便宜 VPS 的自托管网站分析</title>
-<meta name="description" content="装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 28 倍的盘，而且没有任何一个把你的数据带走的对外请求。">
+<meta name="description" content="装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 57.5 倍的盘，而且没有任何一个把你的数据带走的对外请求。">
 <link rel="canonical" href="https://sumimi.dev/zh/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Sumimi 数咪咪 —— 装得进便宜 VPS 的自托管网站分析">
-<meta property="og:description" content="装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 28 倍的盘，而且没有任何一个把你的数据带走的对外请求。">
+<meta property="og:description" content="装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 57.5 倍的盘，而且没有任何一个把你的数据带走的对外请求。">
 <meta property="og:url" content="https://sumimi.dev/zh/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,10 +18,10 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Sumimi 数咪咪 —— 装得进便宜 VPS 的自托管网站分析">
-<meta name="twitter:description" content="装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 28 倍的盘，而且没有任何一个把你的数据带走的对外请求。">
+<meta name="twitter:description" content="装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 57.5 倍的盘，而且没有任何一个把你的数据带走的对外请求。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/zh/", "description": "装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 28 倍的盘，而且没有任何一个把你的数据带走的对外请求。", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.8.0", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "inLanguage": "zh-CN"}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/zh/", "description": "装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 28 倍的盘，而且没有任何一个把你的数据带走的对外请求。", "inLanguage": "zh-CN", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/zh/", "description": "装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 57.5 倍的盘，而且没有任何一个把你的数据带走的对外请求。", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.8.0", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "inLanguage": "zh-CN"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/zh/", "description": "装进 1 vCPU / 512 MB VPS 的自托管网站分析：一个二进制、一个 DuckDB 文件目录，比 Umami 跑在 PostgreSQL 上省 57.5 倍的盘，而且没有任何一个把你的数据带走的对外请求。", "inLanguage": "zh-CN", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../assets/style.css">
@@ -62,7 +62,11 @@
           <p class="tagline">数一数有多少猫跑进我的网站。</p>
           <p class="tagline-cn">一个装得进便宜 VPS 的自托管网站分析服务。</p>
           <p class="lede">
-            一个可执行文件，一个 DuckDB 文件目录。它自带采集器与面板，把你几年的流量装进小得多的盘里，
+            <strong>比 Umami 少 57.5 倍的盘</strong> —— 同一块盘上，十五个月的历史变成七年。
+            面板上要一秒的查询，在这里是毫秒。
+            <strong>256 MB 内存里每秒 2 万个请求</strong> —— 512 MB 的机器就够，
+            就是你每月付 5 美元的那台 VPS。一个可执行文件，一个 DuckDB 文件目录：
+            它自带采集器与面板，把你几年的流量装进小得多的盘里，
             而且不向外发任何一个把你的数据带走的请求 —— 没有账号，没有账单，没有任何会打电话回家的东西。
           </p>
           <ul class="badges">
@@ -128,17 +132,12 @@
   一个编进二进制里的列式引擎，而不是一个你要装、要加固、要升级的数据库服务器。
 </p>
 <p>
-  实测在<a href="blog/why-duckdb/">为什么是 DuckDB</a>：同样一份数据，整个库比 Umami 跑在
-  PostgreSQL 上小 <strong>28 倍</strong>，而面板上那个要一秒的查询，在这里是毫秒。
+  实测在<a href="blog/why-duckdb/">为什么是 DuckDB</a>：在一个<strong>真的 Umami PostgreSQL 库</strong>上，
+  同样一份数据，整个库小 <strong>57.5 倍</strong>（12.96 GB 变成 225.6 MB），
+  而面板上那个要一秒的查询，在这里是毫秒。
   十五个月的历史变成同一块盘上的七年。确切的倍数取决于你的 URL 与标题有多重复 ——
-  整个库是 28 倍，单行的边际成本更多，<a href="blog/why-duckdb/">为什么是 DuckDB</a> 那篇讲的就是这个 ——
+  <a href="blog/why-duckdb/">为什么是 DuckDB</a> 那篇讲的就是这个 ——
   但盘不再是你要操心的事。
-</p>
-<p>
-  <strong>三个数，三种口径。</strong>28 倍是<strong>整个库</strong>对 Umami；
-  单行的边际成本那个数<strong>更大</strong>，因为它把固定开销去掉了；
-  而「十五个月变七年」是<strong>把一份固定的历史换算成时间</strong>，落在一块具体的盘上。
-  这三个是三种不同的量法，谁也替代不了谁。
 </p>
 
 <h2>按我自己的流量算盘</h2>
@@ -153,21 +152,6 @@
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th>你的流量</th><th>一年多少次浏览</th><th>一年占多少盘</th><th>十年</th><th>一块 40 GB 的盘能撑</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><strong>每天 100 次浏览</strong></td><td>36 500</td><td><strong>1.8 MB</strong></td><td>18 MB</td><td>比这块盘活得久</td></tr>
-      <tr><td><strong>每天 10 000 次浏览</strong></td><td>3 650 000</td><td><strong>183 MB</strong></td><td>1.8 GB</td><td>大约 220 年</td></tr>
-    </tbody>
-  </table>
-</div>
-<p>
-  那是<strong>只有热层</strong>的数 —— 最近几天的数据，一个站一个 DuckDB 文件，<strong>每次页面浏览 50 字节</strong>。
-  <strong>冷层</strong>是老的那几天，写成放在那个文件旁边的 <strong>Parquet 分片</strong>，<strong>每次页面浏览 21 字节</strong>：
-</p>
-<div class="table-wrap">
-  <table>
-    <thead>
       <tr><th>你的流量</th><th>一年占多少盘</th><th>十年</th><th>一块 40 GB 的盘能撑</th></tr>
     </thead>
     <tbody>
@@ -177,11 +161,28 @@
   </table>
 </div>
 <p>
+  这是装完就有的数。<strong>冷层</strong> —— 老的那几天，写成放在数据文件旁边的 <strong>Parquet 分片</strong>，
+  <strong>每次页面浏览 21 字节</strong> —— 它自己走表：每个小时把到期的那几天封好、校验，
+  那些行离开热文件。若你想把一切都留在一个 DuckDB 文件里，<strong>只有热层</strong>是
+  <strong>每次页面浏览 50 字节</strong>：
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>你的流量</th><th>一年多少次浏览</th><th>一年占多少盘</th><th>十年</th><th>一块 40 GB 的盘能撑</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>每天 100 次浏览</strong></td><td>36 500</td><td><strong>1.8 MB</strong></td><td>18 MB</td><td>比这块盘活得久</td></tr>
+      <tr><td><strong>每天 10 000 次浏览</strong></td><td>3 650 000</td><td><strong>183 MB</strong></td><td>1.8 GB</td><td>大约 220 年</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>
   <strong>这两层用的词：</strong><strong>热层</strong>是最近几天的数据 —— 查询第一个找的就是它，一个站一个 DuckDB 文件。
   <strong>冷层</strong>是老的那几天，存成 <strong>Parquet 分片</strong>：一个站一天一个 Parquet 文件，写一次就再也不改，
   放在你 DuckDB 文件旁边的一个目录里。Parquet 是个标准的列式格式，DuckDB · Spark · Polars · pandas 都打得开一个分片。
-  <strong>冷层默认是关的</strong> —— 它是一个后台作业，靠设 <code>SUMIMI_COLD_INTERVAL_SECS</code> 打开，
-  默认的 <code>0</code> 意思是它从不运行
+  <strong>它默认就是开的</strong> —— 一个后台作业，每小时把到期的那几天封起来。
+  设 <code>SUMIMI_COLD_INTERVAL_SECS=0</code> 它才从不运行
 </p>
 <p>
   上面那些字节数与这页下面那些表是同一轮量的：<strong>100 万次访问、一台机器、v0.7.0</strong>。
@@ -214,9 +215,8 @@
     那是一条你手动跑的命令，不是自己跑起来的作业 —— 所以你不问，它就不删
   </li>
   <li>
-    <strong>它不碰什么</strong>：<strong>prune 只删热层</strong> —— 那个站自己 DuckDB 文件里的行。
-    冷层的 Parquet 分片今天不会按年龄删除；如果冷层开着，老的分片还在盘上，
-    要自己清
+    <strong>它管到哪</strong>：<strong>两层都管</strong> —— 那个站自己 DuckDB 文件里的行，
+    以及它旁边的 Parquet 分片。出了窗口的那一天，无论写在哪里，都不在盘上了
   </li>
 </ul>
 <p>

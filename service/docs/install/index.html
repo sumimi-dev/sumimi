@@ -139,13 +139,13 @@
     <div class="callout tip">
       <p class="callout-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-        The image is not published yet
+        If the pull is refused — the package is not public — build it yourself
       </p>
       <p>
-        The workflow that publishes it is in the repository
+        The workflow that publishes the image is in the repository
         (<code>.github/workflows/publish-container.yml</code>) and runs on every release tag.
-        Until the first tag has gone through, build it yourself — it takes a while the first
-        time, because DuckDB is compiled from source:
+        If the pull is refused, or the image is older than the release you want, build it
+        yourself — it takes a while the first time, because DuckDB is compiled from source:
       </p>
       <pre class="shell"><code>docker build -t sumimi:local .
 docker run -d --name sumimi -p 3000:3000 -v sumimi-data:/data sumimi:local</code></pre>

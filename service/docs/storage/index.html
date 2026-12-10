@@ -140,9 +140,9 @@
       fast. The hot tier only holds the last few days, so the two can be combined: the
       recent days in a row store, the history in Parquet, and the queries in the columnar
       engine over both.
-      <br><strong>As a user:</strong> the cold tier is off by default and it is worth
-      turning on when the disk, not the CPU, is what limits you. You can open its shards
-      yourself — they are ordinary Parquet files.
+      <br><strong>As a user:</strong> the cold tier is on by default — your disk holds the
+      traffic at the smaller size without you asking for it — and you can open its shards
+      yourself: they are ordinary Parquet files.
     </p>
   </li>
   <li class="post-item">

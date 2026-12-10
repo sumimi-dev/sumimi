@@ -73,8 +73,8 @@
 </p>
 <ul>
   <li><strong>冷层（cold tier）</strong>：历史数据单独存成 Parquet 分片（Parquet 格式的一个文件）的那一层。
-    <strong>热层</strong>是最近几天的数据，它住在一个 DuckDB 文件里。<strong>冷层默认是关的</strong> —— 默认安装里，
-    全部数据都在热层那个文件里。</li>
+    <strong>热层</strong>是最近几天的数据，它住在一个 DuckDB 文件里。<strong>冷层默认是开的</strong> —— 到期的那几天
+    就封成分片，所以默认安装里历史是以小的那一份留在盘上。</li>
   <li><strong>档（tier）</strong>：量测的时候用哪一套配置与数据集。这篇文章的数来自<strong>一轮</strong>（一轮 = 同一批行、
     同一台机器、同一套配置量一遍）；「full 档」「default 档」「aligned 档」是三轮不同的配置，<strong>彼此不可比</strong>。</li>
   <li><strong>小批写 / 100 次小批写</strong>：模拟真实流量的写法 —— 把同一批事件<strong>拆成 100 次小批量的写</strong>。
@@ -161,10 +161,11 @@
   <strong>什么时候该换走：</strong> 你的盘不是问题，但「打开面板要等」是问题 —— summary 快 4.3 倍，那是 ClickHouse 的活，见下一节。
 </p>
 
-<h2>怎么把冷层打开</h2>
+<h2>冷层怎么跑</h2>
 <p>
-  <strong>冷层默认是关的</strong>（<code>SUMIMI_COLD_INTERVAL_SECS</code> 默认 <code>0</code>，意思是那个封口作业不启动），
-  所以默认安装里你看到的盘占用是<strong>热层那个数</strong>。要省盘，把这个环境变量设成非零：
+  <strong>冷层默认是开的</strong>（<code>SUMIMI_COLD_INTERVAL_SECS</code> 默认 <code>3600</code>），
+  所以默认安装里历史已经是以小的那一份留在盘上：每个小时封一次，到期的那几天变成 Parquet 分片。
+  把这个环境变量设成 <code>0</code>，那个封口作业就不启动 —— 行留在热层里，盘是大的那一份：
 </p>
 <div class="table-wrap">
   <table>
@@ -172,7 +173,7 @@
       <tr><th>环境变量</th><th>默认</th><th>是什么</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>SUMIMI_COLD_INTERVAL_SECS</code></td><td><code>0</code>（关）</td><td><strong>打开冷层的就是它</strong>。设成 <code>3600</code> 就是每小时封一次：把到期的那些天写成 Parquet 分片，读完校验过之后，热层里那些天的行删掉。</td></tr>
+      <tr><td><code>SUMIMI_COLD_INTERVAL_SECS</code></td><td><code>3600</code>（开）</td><td><strong>冷层多久封一次。</strong>每小时封一次：把到期的那些天写成 Parquet 分片，读完校验过之后，热层里那些天的行删掉。设成 <code>0</code> 它就从不运行。</td></tr>
       <tr><td><code>SUMIMI_COLD_GRACE_DAYS</code></td><td><code>2</code></td><td>一天留几天不封（默认 2 天）。因为行上带的是客户端的时钟，「昨天」的行可能今天才到，留两天它们还在热层里，报表才不会漏。</td></tr>
       <tr><td><code>SUMIMI_COLD_SOURCE</code></td><td><code>local</code></td><td>分片放在哪：<code>local</code>（默认，跟着数据文件）或 <code>remote</code>（放在对象存储里，配合 <code>SUMIMI_COLD_URL</code>）。</td></tr>
     </tbody>
@@ -333,8 +334,8 @@
 <h2>你能带走的四件事</h2>
 <ol>
   <li><strong>默认是 DuckDB。</strong> 一个文件、不用起服务、盘上最省、小批写最快；绝大多数站点不需要别的。</li>
-  <li><strong>该换的信号是「读慢」，不是「磁盘不够」。</strong> 磁盘不够就先开冷层（省 58% 的行存储）——
-    <strong>冷层默认是关的</strong>，加一个环境变量 <code>SUMIMI_COLD_INTERVAL_SECS=3600</code> 就开；
+  <li><strong>该换的信号是「读慢」，不是「磁盘不够」。</strong> 磁盘不够就用冷层（省 58% 的行存储）——
+    <strong>它默认就是开的</strong>，所以那已经是你的现状；设 <code>SUMIMI_COLD_INTERVAL_SECS=0</code> 才关掉它；
     那通常就够了；换 ClickHouse 是等查询真的开始被感觉到的时候。</li>
   <li><strong>PostgreSQL 的 21.9 倍是这笔交易的全貌</strong>，不是它的缺陷 —— 它换来的是「你不用再装一个数据库」。你的盘紧不紧，决定了这笔交易对你值不值。</li>
   <li><strong>SQLite 的代价是读，不是写。</strong> 它是最快的写者、最省内存的那个，但报表读慢 15 倍，而那修不了。</li>
@@ -385,8 +386,8 @@
   <li><strong>要留多久：<code>SUMIMI_RETENTION_DAYS</code></strong>（默认 <code>0</code>，意思是永远保留）。
     设成天数之后，<code>sumimi prune</code> 会把比它老的数据删掉。<strong>它只给新建的站定默认值</strong> ——
     已经存在的站，保留窗口存在它自己那一列里，只能在面板里改；读它用
-    <code>SELECT id, retention_days FROM website</code>。<strong>冷层默认关着，也就是说你不设保留窗口、
-    又不开冷层的话，数据是只涨不落的。</strong></li>
+    <code>SELECT id, retention_days FROM website</code>。<strong>不设保留窗口，
+    数据就是只涨不落的</strong> —— 设一个，<code>sumimi prune</code> 会把两层的旧数据都清掉。</strong></li>
 </ul>
     </article>
 

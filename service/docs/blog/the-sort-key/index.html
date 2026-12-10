@@ -501,7 +501,7 @@
         and reordering buys about 1.6% — there is nothing to chase there. You can check whether the cold
         tier is switched on with <code>sumimi config</code>: it prints the whole configuration as a
         Rust debug dump — dozens of lines — and the one to read is <code>cold_interval_secs</code>, the
-        sealing clock. It is <code>0</code> when the cold tier is off, which is the default.
+        sealing clock. It is <code>0</code> when the cold tier is off; the default is <code>3600</code>, so the tier runs.
       </p>
 
       <h3>2 · How much of your disk is dead space</h3>

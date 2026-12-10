@@ -98,8 +98,8 @@
         那变成了冷层 —— 同样那些 Parquet 分片，由产品自己写，就地读
       </p>
       <p>
-        <strong>冷层默认是关的。</strong>它是一个后台作业，靠设 <code>SUMIMI_COLD_INTERVAL_SECS</code> 为一个秒数打开 ——
-        默认的 <code>0</code> 意思是它从不运行，行就留在热层里。它搬走的，是比 <code>SUMIMI_COLD_GRACE_DAYS</code> 天更老的那部分（默认 2 天）
+        <strong>冷层默认是开的。</strong>它是一个后台作业，自己走表：每个小时把到期的那几天封成
+        分片、校验，那些行离开热文件 —— 盘上装的就是小的那一份。它搬走的，是比 <code>SUMIMI_COLD_GRACE_DAYS</code> 天更老的那部分（默认 2 天）
       </p>
       <h2>作为使用者，这条对你意味着什么</h2>
       <p>

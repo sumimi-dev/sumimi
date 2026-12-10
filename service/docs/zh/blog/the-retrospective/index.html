@@ -186,7 +186,7 @@
         <td><strong>①</strong></td>
         <td><a href="/zh/storage/order-is-the-lever/">顺序是压缩的杠杆</a></td>
         <td>列存是看着列里的值来压的，所以<strong>行写下去的顺序是数据形状的一部分</strong>，而键是数据库里最便宜的一样东西 —— 它是 CREATE TABLE 里的一个从句，不是一次迁移</td>
-        <td>同一批行、同一批列，只换一把键：Parquet 分片 <strong>19.1 → 17.5 字节一行（−8.5%）</strong>，visits 从 24.0% 到 99.9% 挤成一段。<strong>你该按哪个数预期：历史在 Parquet 里是 8.5%，还在 DuckDB 自己的文件里是 1.6%。</strong>冷层<strong>默认是关的</strong>（<code>SUMIMI_COLD_INTERVAL_SECS=0</code>），所以新装的实例在你打开它之前是 1.6% <em>（一个数据集，只换一把键 —— 条件在链接那篇里）</em></td>
+        <td>同一批行、同一批列，只换一把键：Parquet 分片 <strong>19.1 → 17.5 字节一行（−8.5%）</strong>，visits 从 24.0% 到 99.9% 挤成一段。<strong>你该按哪个数预期：历史在 Parquet 里是 8.5%，还在 DuckDB 自己的文件里是 1.6%。</strong>冷层<strong>默认是开的</strong>（<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>），所以新装的实例是 8.5% <em>（一个数据集，只换一把键 —— 条件在链接那篇里）</em></td>
         <td><a href="/zh/blog/the-sort-key/">排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6%</a></td>
       </tr>
       <tr>
@@ -275,8 +275,8 @@
 <p>
   这个算术有两点前提。这是<strong>开着冷层的 DuckDB</strong>那一轮的数字；<strong>在同一轮里，
   同样的一百万次访问在历史还没折进冷层之前占的是 121.4 MB</strong> —— 所以如果你的历史还在
-  DuckDB 自己的文件里，第三列要乘 2.4 而不是乘 1。<strong>新装的实例就是这个样子</strong>，
-  因为冷层默认是关的（<code>SUMIMI_COLD_INTERVAL_SECS=0</code>）。另外它只算行 —— 索引和
+  DuckDB 自己的文件里，第三列要乘 2.4 而不是乘 1。<strong>冷层被关掉的实例才是这个样子</strong>
+  （<code>SUMIMI_COLD_INTERVAL_SECS=0</code>；默认是 <code>3600</code>，所以新装的实例是小的那个数）。另外它只算行 —— 索引和
   操作系统自己占的文件不在里面。
 </p>
 

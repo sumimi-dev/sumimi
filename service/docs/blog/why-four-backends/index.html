@@ -73,8 +73,8 @@
 <ul>
   <li><strong>The cold tier</strong> — the layer where the older history is stored as Parquet shards
   (a Parquet shard is one file in the Parquet format). <strong>The hot tier</strong> is the recent
-  days, living in one DuckDB file. <strong>The cold tier is off by default</strong> — in a default
-  install every row is in that one hot file.</li>
+  days, living in one DuckDB file. <strong>The cold tier is on by default</strong> — the days that
+  are due become shards, so a default install keeps the history at the small size.</li>
   <li><strong>A tier</strong> — which configuration and dataset a measurement was taken with. The
   numbers in this post come from <strong>one round</strong> (one round = the same rows, the same
   machine, the same configuration, measured once); "full", "default" and "aligned" are three
@@ -186,12 +186,13 @@
   open" is — and a summary that answers 4.3× faster is ClickHouse's job, which is the next section.
 </p>
 
-<h2>How to turn the cold tier on</h2>
+<h2>How the cold tier runs</h2>
 <p>
-  <strong>The cold tier is off by default</strong> (<code>SUMIMI_COLD_INTERVAL_SECS</code> defaults to
-  <code>0</code>, which means the sealing job never starts), so in a default install what you see on
-  the disk is <strong>the hot tier's number</strong>. To save the disk, set that variable to
-  something other than zero:
+  <strong>The cold tier is on by default</strong> (<code>SUMIMI_COLD_INTERVAL_SECS</code> defaults to
+  <code>3600</code>), so a default install already keeps the history at the small size: the tier
+  is sealed every hour, and the days that are due become Parquet shards. Set the variable to
+  <code>0</code> and the sealing job never starts — the rows stay in the hot file, and the disk
+  is the bigger one:
 </p>
 <div class="table-wrap">
   <table>
@@ -199,16 +200,16 @@
       <tr><th>Environment variable</th><th>Default</th><th>What it is</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>SUMIMI_COLD_INTERVAL_SECS</code></td><td><code>0</code> (off)</td><td><strong>This is the one that turns the cold tier on.</strong> Set it to <code>3600</code> and the tier is sealed every hour: the days that are due become Parquet shards, and once a shard has been read back and checked, those days' rows are deleted from the hot tier.</td></tr>
+      <tr><td><code>SUMIMI_COLD_INTERVAL_SECS</code></td><td><code>3600</code> (on)</td><td><strong>How often the tier is sealed.</strong> Every hour the days that are due become Parquet shards, and once a shard has been read back and checked, those days' rows are deleted from the hot tier. Set it to <code>0</code> and the tier never runs.</td></tr>
       <tr><td><code>SUMIMI_COLD_GRACE_DAYS</code></td><td><code>2</code></td><td>How many days stay open before they are sealed (two by default). The rows carry the client's clock, so a row of "yesterday" can turn up today; leaving the day open keeps those rows in the hot tier so no report misses them.</td></tr>
       <tr><td><code>SUMIMI_COLD_SOURCE</code></td><td><code>local</code></td><td>Where the shards live: <code>local</code> (the default, beside the data file) or <code>remote</code> (in an object store, with <code>SUMIMI_COLD_URL</code>).</td></tr>
     </tbody>
   </table>
 </div>
 <p>
-  The smallest step is to add <code>SUMIMI_COLD_INTERVAL_SECS=3600</code> to the service process and
-  restart it. <strong>Put it where the service reads its environment</strong> — in a systemd unit
-  that is a <code>Environment=SUMIMI_COLD_INTERVAL_SECS=3600</code> line under
+  To change it, set <code>SUMIMI_COLD_INTERVAL_SECS</code> to <code>0</code> in the service
+  process and restart it. <strong>Put it where the service reads its environment</strong> — in a systemd unit
+  that is a <code>Environment=SUMIMI_COLD_INTERVAL_SECS=0</code> line under
   <code>[Service]</code>; in a compose file it is the <code>environment:</code> key of the
   service. <strong>Then restart the service</strong> — the setting is read at start-up, so
   editing the file alone does nothing.
@@ -397,7 +398,7 @@
 <h2>What you can take away</h2>
 <ol>
   <li><strong>DuckDB is the default.</strong> One file, no server, the smallest on the disk, the fastest on small batches — most sites need nothing else.</li>
-  <li><strong>The signal to switch is "the reads are slow", not "the disk is full".</strong> If the disk is full, turn on the cold tier first (58% less off the row storage) — <strong>the cold tier is off by default</strong>, and one environment variable, <code>SUMIMI_COLD_INTERVAL_SECS=3600</code>, turns it on. That is usually enough; ClickHouse is for when the queries really start to be felt.</li>
+  <li><strong>The signal to switch is "the reads are slow", not "the disk is full".</strong> If the disk is full, the cold tier is the answer (58% less off the row storage) — <strong>it is on by default</strong>, so that is already the case; set <code>SUMIMI_COLD_INTERVAL_SECS=0</code> to turn it off. That is usually enough; ClickHouse is for when the queries really start to be felt.</li>
   <li><strong>PostgreSQL's 21.9× is the whole trade, not a defect</strong> — what it buys you is not having to run a second database. Whether that is worth it depends on how tight your disk is.</li>
   <li><strong>SQLite's cost is on the read side, not the write side.</strong> It is the fastest writer and the smallest in memory, but the reports read 15× slower, and that cannot be tuned away.</li>
 </ol>
@@ -455,7 +456,7 @@
 <h3>Three · what I should decide</h3>
 <ul>
   <li><strong>A tight disk: turn the cold tier on first.</strong> Add
-    <code>SUMIMI_COLD_INTERVAL_SECS=3600</code> and restart; 58% off the row storage.
+    the cold tier is on by default; 58% off the row storage, with nothing to change.
     <strong>That is not a backend change, it is one environment variable.</strong></li>
   <li><strong>A slow panel: only then consider ClickHouse</strong>, and check your write volume
     first: ClickHouse's small batches are 12× slower, trading writes for reads.</li>
@@ -463,8 +464,8 @@
     which means keep forever). Set it to a number of days and <code>sumimi prune</code> deletes what
     is older. <strong>It only sets the default for sites created afterwards</strong> — an existing
     site keeps the window in its own column, and that one can only be changed in the panel. Read it
-    with <code>SELECT id, retention_days FROM website</code>. <strong>With the cold tier off by
-    default, no retention window means your data only grows.</strong></li>
+    with <code>SELECT id, retention_days FROM website</code>. <strong>No retention window means your data only
+    grows</strong> — set one, and <code>sumimi prune</code> takes the rows out of both tiers.</strong></li>
 </ul>
     </article>
 
