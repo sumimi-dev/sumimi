@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sumimi — self-hosted web analytics for a cheap VPS</title>
-<meta name="description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.">
+<meta name="description" content="The web analytics that fits on the VPS you already pay for: 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk — panels that open in milliseconds, and no account, no bill, no outbound call that carries your data away.">
 <link rel="canonical" href="https://sumimi.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta property="og:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.">
+<meta property="og:description" content="The web analytics that fits on the VPS you already pay for: 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk — panels that open in milliseconds, and no account, no bill, no outbound call that carries your data away.">
 <meta property="og:url" content="https://sumimi.dev/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,10 +18,10 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta name="twitter:description" content="Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.">
+<meta name="twitter:description" content="The web analytics that fits on the VPS you already pay for: 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk — panels that open in milliseconds, and no account, no bill, no outbound call that carries your data away.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.8.0", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "Self-hosted web analytics that fits on a 1 vCPU / 512 MB VPS: one binary, one DuckDB file directory, 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk, and no outbound call that carries your data away.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "The web analytics that fits on the VPS you already pay for: 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk — panels that open in milliseconds, and no account, no bill, no outbound call that carries your data away.", "applicationCategory": "BusinessApplication", "operatingSystem": "Linux, macOS, Windows", "softwareVersion": "0.8.0", "license": "https://www.apache.org/licenses/LICENSE-2.0", "codeRepository": "https://github.com/sumimi-dev/sumimi", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Sumimi", "alternateName": "数咪咪", "url": "https://sumimi.dev/", "description": "The web analytics that fits on the VPS you already pay for: 57.5× less disk than Umami — fifteen months of history becomes seven years on the same disk — panels that open in milliseconds, and no account, no bill, no outbound call that carries your data away.", "inLanguage": "en", "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪"}}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/style.css">
@@ -59,15 +59,14 @@
         <div>
           <h1>Sumimi</h1>
           <p class="tagline">Count kitties popping into my websites.</p>
-          <p class="tagline-cn">A self-hosted web analytics service that fits on a cheap VPS.</p>
+          <p class="tagline-cn">Web analytics that fits on the VPS you already pay for — and a disk that stops filling up.</p>
           <p class="lede">
-            <strong>57.5× less disk than Umami</strong> — fifteen months of history becomes
-            seven years on the same disk. A panel query that took a second takes
-            milliseconds. <strong>20,000 requests a second inside 256 MB</strong> — it runs on a
-            512&nbsp;MB box, the $5-a-month VPS you already pay for. One executable and one
-            directory of DuckDB files: it serves its own tracker and dashboard, keeps the last
-            few years of your traffic in a fraction of the disk, and makes no outbound call
-            that carries your data away — no account, no bill, nothing that phones home.
+            <strong>Fifteen months of history becomes seven years on the same disk</strong> —
+            57.5× less of it than Umami. <strong>Your panels open in milliseconds</strong>, not
+            seconds. <strong>20,000 events a second inside 256&nbsp;MB</strong>: it runs on a
+            $5-a-month box. One executable, one directory, no database server to install or
+            upgrade — and nothing leaves your server: no account, no bill, no outbound call that
+            carries your data away.
           </p>
           <ul class="badges">
             <li><strong>Rust</strong> + Axum + Tokio</li>
@@ -300,7 +299,7 @@
   back up, because the executable is self-contained.
 </p>
 
-<h2>What it turned into</h2>
+<h2>What you get</h2>
 <p>
   A single executable that is both the server and the analysis CLI. It speaks the
   <strong>Umami v2 HTTP API</strong>, so the official Umami dashboard and the existing
@@ -500,7 +499,7 @@
   <a href="memory/">memory and capacity</a> page.
 </p>
 
-<h2>The numbers that started it</h2>
+<h2>The numbers behind the claim</h2>
 <p>
   The same traffic, stored and served two ways — Umami v3 on PostgreSQL, and Sumimi on
   DuckDB. One million visits (2,767,665 rows), one machine, one turn each, the same
