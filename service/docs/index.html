@@ -576,9 +576,9 @@
   one against the column it belongs to, and do not mix them.</strong>
 </p>
 <p>
-  The gap is not a detail: PostgreSQL spends
-  <strong>68% of its space on indexes</strong> on a table that is only ever appended to,
-  and a columnar engine compresses the repetition instead. How each of these numbers was
+  The gap is not a detail: on a real Umami install, PostgreSQL spends
+  <strong>83% of its space on indexes</strong> — 10.78 GB of 12.96 GB, on tables that are
+  only ever appended to — and a columnar engine compresses the repetition instead. How each of these numbers was
   measured — and what the measurement traps were — is in
   <a href="blog/why-duckdb/">why DuckDB</a> and
   <a href="blog/how-much-traffic/">how much traffic a small box takes</a>.

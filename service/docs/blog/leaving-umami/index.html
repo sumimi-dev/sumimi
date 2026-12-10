@@ -116,7 +116,8 @@
         few months you notice the box is unhappy, look at what has grown, and prune by hand.
         Umami stores every page view in PostgreSQL — one row per view, in a table with about
         thirty columns — and on top of that it maintains <strong>thirty indexes</strong>.
-        Measured on a real dataset: <strong>68% of the space was indexes</strong>.
+        Measured on that database: <strong>83% of the space was indexes</strong> — 10.78 GB
+        of the 12.96 GB it takes.
       </p>
       <p>
         And here is what made it impossible to plan around: analytics data is
