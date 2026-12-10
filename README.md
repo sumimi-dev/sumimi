@@ -1,7 +1,7 @@
 # Sumimi (数咪咪)
 
 > **Web analytics that runs on a $5-a-month VPS.**
-> **Fifteen months of history becomes seven years on the same disk — 57.5× less of it than Umami.**
+> **57.5× less disk than Umami — the same traffic, 12.96 GB against 225.6 MB.**
 
 Every analytics tool eventually hits the same two walls. The disk fills up and never gives the
 space back, because traffic only ever grows. And every click on the dashboard re-aggregates
@@ -13,7 +13,9 @@ one directory. No database server, no Redis, no cloud account, no telemetry. The
 
 - **57.5× less disk than Umami.** The same traffic in a live Umami PostgreSQL database takes
   **12.96 GB**; here it takes **225.6 MB** — the older days are sealed into a compact
-  Parquet archive on their own, and the reports read both sides as one table.
+  Parquet archive on their own, and the reports read both sides as one table. On a 20 GB
+  disk running a few small sites, the history that filled fifteen months now fills seven
+  years: the disk stopped being the thing you have to think about.
 - **Panels that open in milliseconds.** The query that took a second in the panel takes
   milliseconds here — the engine reads the one column the panel needs and ignores the rest.
 - **20,000 requests a second inside 256 MB.** It runs on a 512 MB box: the $5-a-month VPS you
