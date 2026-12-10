@@ -443,3 +443,42 @@ fn the_shards_group_the_visits() {
         "the two visits should sit in one piece each — the file holds {visits:?}"
     );
 }
+
+/// **The retention window reaches the cold tier.**
+///
+/// **The window is about the disk, not about the file** ⇒ ⇒ a day that is out
+/// of the window is out of the disk, wherever it is written ⇒ ⇒ the shards go
+/// with the hot rows.
+#[test]
+fn the_retention_window_takes_the_shards_too() {
+    let directory = Temp::new("cold-prune");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    // **A site that keeps one day of history.**
+    let site = db.create_website("Example", None, 1, None).unwrap();
+    db.write_batch(&old_hits(&site.id)).unwrap();
+
+    // **The days are sealed and published** —— the rows are in the shards now.
+    let sealed = db.seal_cold(0).unwrap();
+    for (site_id, day) in &sealed.days {
+        db.finish_cold(site_id, *day, &sealed.shards).unwrap();
+    }
+    assert!(db.cold().has_shards(&site.id), "the shards should be there");
+
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(7));
+    let before = db.summary(&query).unwrap();
+    assert_eq!(before.pageviews, 10, "the ten hits should be there");
+
+    // **The prune** —— the window is one day, the hits are three days old.
+    db.prune(None).unwrap();
+
+    // **The shards are gone** —— the disk is the window, not just the file.
+    assert!(
+        !db.cold().has_shards(&site.id),
+        "the shards should have gone with the window"
+    );
+    let after = db.summary(&query).unwrap();
+    assert_eq!(
+        after.pageviews, 0,
+        "the rows that are out of the window are not counted any more"
+    );
+}

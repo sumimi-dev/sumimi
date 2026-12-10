@@ -234,9 +234,12 @@ pub struct Config {
     pub uptime_timeout_secs: u64,
     /// How often the cold tier is sealed, in seconds.
     ///
-    /// **The cold tier is off by default** (`0`) ⇒ ⇒ the rows stay in the hot
-    /// tier until somebody asks for the archive. Turning it on is one env
-    /// var: the seal runs on that clock and the merge rides along with it.
+    /// **The cold tier is on by default** — every hour the days that are due
+    /// become Parquet shards and the hot rows of those days go ⇒ ⇒ the disk
+    /// holds the traffic at its small size without anybody asking for it.
+    ///
+    /// `0` turns it off: the rows stay in the hot tier, one file per site,
+    /// and the disk is the bigger one.
     pub cold_interval_secs: u64,
     /// How often the complete weeks are merged into one shard each, in
     /// seconds.
@@ -535,15 +538,16 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(10);
 
-        // The cold tier: **off by default** — the rows stay in the hot tier
-        // until somebody turns the archive on.
+        // The cold tier: **on by default** — the seal runs every hour and the
+        // days that are due become Parquet shards, so the disk holds the
+        // traffic at its small size without anybody asking for it.
         let cold_source = env_any("SUMIMI_COLD_SOURCE")
             .and_then(|value| ColdSource::parse(&value))
             .unwrap_or(ColdSource::Local);
         let cold_url = env_any("SUMIMI_COLD_URL");
         let cold_interval_secs = env_any("SUMIMI_COLD_INTERVAL_SECS")
             .and_then(|v| v.parse().ok())
-            .unwrap_or(0);
+            .unwrap_or(3600);
         let cold_grace_days = env_any("SUMIMI_COLD_GRACE_DAYS")
             .and_then(|v| v.parse().ok())
             .unwrap_or(2)

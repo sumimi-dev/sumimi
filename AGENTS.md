@@ -88,6 +88,8 @@ The defaults are chosen for the deployment target, not for a workstation:
 | `SUMIMI_SESSION_KEY_FILE` | — | A file holding the owner's own key, when `SUMIMI_SESSION_KEY=custom`. The safer form: the value does not sit in the environment. |
 | `SUMIMI_SESSION_ROTATION` | **never** | When the key is replaced: `never` (a visitor's identifier is the same across days) or a period such as `day`, `7d`, `30d`. Only a key the instance made can be replaced. |
 | `SUMIMI_SESSION_SCOPE` | **site** | The scope a visitor id is derived in, when a site says nothing: `site` (the same visitor on two of your sites has two identifiers), `instance`, or a word of your own. |
+| `SUMIMI_COLD_INTERVAL_SECS` | **3600** | How often the cold tier is sealed. **On by default**: every hour the days that are due become Parquet shards beside the data file, and their rows leave the hot file — the reports read both sides as one table, so the disk holds the traffic at 21 B a page view instead of 50. `0` turns it off (the rows stay in the hot tier, one file per site). **Only the DuckDB backend has a cold tier** ⇒ ⇒ the other backends do nothing. |
+| `SUMIMI_COLD_GRACE_DAYS` | **2** | How many days stay open before they are sealed. The rows carry the client's clock, so a row of "yesterday" can turn up today; leaving the day open keeps those rows hot so no report misses them. |
 
 Measured on 10M and 100M row tables (`cli/examples/scale.rs`, event-row schema,
 128 MB DuckDB limit, the production thread derivation — 2 threads on a 128 MB budget):

@@ -817,6 +817,11 @@ fn key_of_table(key: &str) -> &str {
     name.split('.').next().unwrap_or(name)
 }
 
+/// The days a part holds.
+///
+/// **Seven** — the natural week, the grid the parts are named by.
+pub const PART_DAYS: i64 = 7;
+
 /// The first day of the part a day belongs to.
 ///
 /// The part is the unit the merge works in and the unit the hive partition
@@ -824,6 +829,81 @@ fn key_of_table(key: &str) -> &str {
 /// Sunday (the natural week, for now).
 pub fn part_start(day: NaiveDate) -> NaiveDate {
     day - Duration::days(day.weekday().num_days_from_monday() as i64)
+}
+
+/// Delete the shards of a site whose rows are all older than the given moment.
+///
+/// **A shard carries its own range in its name** — the day it was sealed for,
+/// or the week it was merged into ⇒ ⇒ so the granularity is the shard's, not
+/// the window's ⇒ ⇒ a day that is out of the window goes, and a week that
+/// straddles it stays.
+///
+/// The reports read the shards through a glob ⇒ ⇒ a shard that is gone is a
+/// shard the reports do not see ⇒ ⇒ the days in it are simply not there any
+/// more — which is what the retention window asked for.
+pub fn delete_shards_before(
+    cold: &Cold,
+    site: &str,
+    before: NaiveDateTime,
+) -> Result<Vec<PathBuf>> {
+    let mut removed = Vec::new();
+    let cutoff = before.and_utc().timestamp();
+    let directory = cold.site_dir(site);
+    if !directory.is_dir() {
+        return Ok(removed);
+    }
+    for entry in
+        std::fs::read_dir(&directory).with_context(|| format!("reading {}", directory.display()))?
+    {
+        let entry = entry?;
+        let part = entry.path();
+        if !part.is_dir() {
+            continue;
+        }
+        for shard in
+            std::fs::read_dir(&part).with_context(|| format!("reading {}", part.display()))?
+        {
+            let shard = shard?;
+            let path = shard.path();
+            if path.extension().and_then(|extension| extension.to_str()) != Some("parquet") {
+                continue;
+            }
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let Some(end) = shard_end(&name) else {
+                continue;
+            };
+            if end > cutoff {
+                continue;
+            }
+            std::fs::remove_file(&path)?;
+            removed.push(path);
+        }
+        // The part goes when it holds nothing any more.
+        if std::fs::read_dir(&part)?.next().is_none() {
+            std::fs::remove_dir(&part)?;
+        }
+    }
+    // **The marker goes with the last shard** — it says there is something to
+    // read, and there is not any more.
+    if removed.is_empty() || cold.published_keys(site)?.is_empty() {
+        let marker = cold.site_dir(site).join(MARKER);
+        if marker.is_file() {
+            std::fs::remove_file(marker)?;
+        }
+    }
+    Ok(removed)
+}
+
+/// The end of the range a shard carries, in seconds since the epoch.
+///
+/// The name is `{table}.sumimi.{start}.{end}.parquet` ⇒ ⇒ the end is the
+/// second number.
+fn shard_end(name: &str) -> Option<i64> {
+    let stem = name.strip_suffix(".parquet")?;
+    let mut parts = stem.rsplit('.');
+    let end = parts.next()?.parse::<i64>().ok()?;
+    parts.next()?;
+    Some(end)
 }
 
 /// One shard that was written.

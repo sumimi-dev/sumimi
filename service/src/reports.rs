@@ -410,7 +410,14 @@ impl Storage for Db {
     }
 
     fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
-        self.with_write(|conn| prune(conn, website, self.layout()))
+        let removed = self.with_write(|conn| prune(conn, website, self.layout()))?;
+        // **The cold tier's shards go with the hot rows.** The window covers
+        // both tiers ⇒ ⇒ a day that is out of the window is out of the disk,
+        // wherever it is written.
+        for (site, cutoff) in self.with_read(|conn| prune_cutoffs(conn, website))? {
+            crate::cold::delete_shards_before(self.cold(), &site, cutoff)?;
+        }
+        Ok(removed)
     }
 
     fn seal_cold(&self, grace_days: i64) -> Result<crate::cold::Sealed> {
@@ -1089,14 +1096,15 @@ fn delete_before(
     Ok((events, revenue))
 }
 
-/// Delete data that is older than the retention window of its website.
-fn prune(conn: &Connection, website: Option<&str>, layout: Layout) -> Result<(u64, u64)> {
-    let mut events = 0u64;
-    let mut revenue = 0u64;
+/// The sites that have a retention window, and the moment their history ends.
+///
+/// **The window is per site** ⇒ ⇒ the cutoffs are collected first ⇒ ⇒ the
+/// deletion itself must not run while a cursor is open on the same table.
+fn prune_cutoffs(
+    conn: &Connection,
+    website: Option<&str>,
+) -> Result<Vec<(String, NaiveDateTime)>> {
     let now = crate::db::now();
-
-    // Collect the (website, cutoff) pairs first: the deletion itself must not run
-    // while a cursor is open on the same table.
     let mut cutoffs: Vec<(String, NaiveDateTime)> = Vec::new();
     {
         let mut stmt = conn.prepare(
@@ -1111,16 +1119,23 @@ fn prune(conn: &Connection, website: Option<&str>, layout: Layout) -> Result<(u6
             }
         }
     }
+    Ok(cutoffs)
+}
 
-    for (id, cutoff) in &cutoffs {
-        let (events_table, revenue_table) = tables(layout, id);
+/// Delete data that is older than the retention window of its website.
+fn prune(conn: &Connection, website: Option<&str>, layout: Layout) -> Result<(u64, u64)> {
+    let mut events = 0u64;
+    let mut revenue = 0u64;
+
+    for (id, cutoff) in prune_cutoffs(conn, website)? {
+        let (events_table, revenue_table) = tables(layout, &id);
         revenue += conn.execute(
             &format!("DELETE FROM {revenue_table} WHERE website_id = ? AND created_at < ?"),
-            duckdb::params![id, *cutoff],
+            duckdb::params![id, cutoff],
         )? as u64;
         events += conn.execute(
             &format!("DELETE FROM {events_table} WHERE website_id = ? AND created_at < ?"),
-            duckdb::params![id, *cutoff],
+            duckdb::params![id, cutoff],
         )? as u64;
     }
     Ok((events, revenue))
