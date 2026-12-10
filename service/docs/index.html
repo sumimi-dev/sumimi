@@ -118,7 +118,7 @@
   The first is <strong>the disk</strong>. Analytic data only ever grows: almost everything
   that arrives is new, and almost nothing is ever updated or deleted. A database that keeps
   every page view in a row-per-page-view table, with indexes on top, will fill a 20 GB disk
-  in two years — and it will not hand the space back. You end up pruning by hand,
+  in fifteen months — and it will not hand the space back. You end up pruning by hand,
   which is not a plan, it is a chore.
 </p>
 <p>
@@ -138,8 +138,8 @@
   The measurements are in <a href="blog/why-duckdb/">why DuckDB</a>: on a <strong>real
   Umami PostgreSQL database</strong>, the same traffic takes <strong>57.5× less
   space</strong> here — 12.96&nbsp;GB becomes 225.6&nbsp;MB — and a panel query that took a
-  second takes milliseconds. <strong>On a 20 GB disk running a few small sites, the two years
-  of history that used to fill it now take a hundred.</strong> How repeatable your URLs and
+  second takes milliseconds. <strong>On a 20 GB disk running a few small sites, the fifteen months
+  of history that used to fill it now take seventy-two years.</strong> How repeatable your URLs and
   titles are decides the exact factor, and
   <a href="blog/why-duckdb/">why DuckDB</a> goes into it — but the disk stopped being the
   thing you have to think about.

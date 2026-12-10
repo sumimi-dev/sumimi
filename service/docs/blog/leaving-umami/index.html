@@ -158,8 +158,8 @@
       </p>
       <p>
         So the question stops being "which analytics tool should I use" and becomes "which
-        storage engine". If the same 20 GB disk could hold <strong>a hundred years of history
-        instead of two</strong>, then the pruning chore would disappear — and
+        storage engine". If the same 20 GB disk could hold <strong>seventy-two years of
+        history instead of fifteen months</strong>, then the pruning chore would disappear — and
         something else would appear in its place: a history long enough to be worth reading.
       </p>
       <div class="callout tip">
@@ -172,13 +172,11 @@
           after the move.</strong>
         </p>
         <p>
-          <strong>On a 20 GB disk running a few small sites, the two years of history that
-          used to fill it now take a hundred.</strong> The measured factor is larger than that
-          — <strong>50–85&times;</strong> less space, depending on how repetitive your URLs
-          and titles are — and the sites in question sit at the conservative end of that range.
-          <strong>How much time the space buys depends on whether your traffic grows</strong>:
-          on one real box, where that site's traffic grew several-fold a year, the same
-          50&times; turned fifteen months into seven years. The point is not the
+          <strong>On a 20 GB disk running a few small sites, the fifteen months of history
+          that used to fill it now take seventy-two years</strong> — fifteen months times the
+          57.5&times; the whole database takes. The factor moves with how repetitive your URLs
+          and titles are: <strong>50&times;</strong> at the conservative end, 85&times; at the
+          other, and the sites in question sit at the conservative end. The point is not the
           multiplier; the point is that the disk stopped being the thing you think about.
         </p>
         <p>
@@ -192,8 +190,8 @@
         </p>
         <p>
           <strong>These are three calibers, and none of them substitutes for another.</strong>
-          "Two years became a hundred" is <strong>the space factor applied to one disk</strong>
-          — how much history that disk holds; the 28&times; on the home page is the
+          "Fifteen months became seventy-two years" is <strong>the space factor applied to one
+          disk</strong> — how much history that disk holds; the 28&times; on the home page is the
           <strong>whole database</strong> against Umami; and the 50–85&times; here is the
           <strong>marginal</strong> cost of a row. Read each against the thing it measures.
         </p>
@@ -245,7 +243,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
           <p>
             <strong>Concretely: if your PostgreSQL is 14 GB and you have six months of history,
             the same history lands somewhere between 170 MB and 280 MB</strong> — and a 20 GB
-            disk that held two years now holds a hundred. The point is not the exact figure;
+            disk that held fifteen months now holds seventy-two years. The point is not the exact figure;
             the point is that the pruning chore disappears and the disk stops being a thing
             you think about.
           </p>
@@ -312,8 +310,8 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
       </p>
       <ul>
         <li>
-          <strong>The disk.</strong> It stopped being the thing you think about. A hundred
-          years of history now fit where two years used to, and the pruning chore went away
+          <strong>The disk.</strong> It stopped being the thing you think about. Seventy-two
+          years of history now fit where fifteen months used to, and the pruning chore went away
           with them.
         </li>
         <li>
