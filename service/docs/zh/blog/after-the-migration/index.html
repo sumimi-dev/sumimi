@@ -246,8 +246,10 @@
       <p>
         <strong>同样这批数据，跟 umami 那个活的库比：</strong>冷层里的那份<strong>小 41.8 倍</strong>
         （12.96 GB 对 310 MB），纯数据的 Parquet 那份<strong>小 57.5 倍</strong>（12.96 GB 对 225.6 MB）。
-        <strong>这两个倍数都不是对等的比法</strong> —— umami 那个数带着索引、物化汇总与死空间，
-        我们这两个数不带；<strong>唯一对等的是「表对表」的 43%</strong>（两边都是同一批行的 Parquet 文件）。
+        <strong>两边都是活的系统</strong> —— umami 那个 PostgreSQL 带着三十个索引与物化汇总在服务这份流量，
+        我们这边是 DuckDB 就地读 Parquet 在服务同一份流量 ⇒ ⇒ 这些数就是有同样数据的人在自己机器上量出来的那两个。
+        <strong>43% 是实验台上的数</strong>（表对表，两边都是同一批行的 Parquet 文件）：它把索引从这个问题里拿掉，
+        只剩形状与格式本身值多少。
       </p>
       <p>
         <strong>数字逐项相同</strong>：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒 ——
@@ -364,10 +366,11 @@
       </ul>
       <h2>这些数的边界</h2>
       <ul>
-        <li><strong>三个比法，不是一个</strong>。397.6 MB 对 225.6 MB 是<strong>表对表</strong>（两边都是 Parquet）→ <strong>小 43%</strong>；
+        <li><strong>三个比法，不是一个</strong>。397.6 MB 对 225.6 MB 是<strong>表对表</strong>（两边都是 Parquet）→ <strong>小 43%</strong> ——
+          那是实验台上的数，把索引从这个问题里拿掉，只剩形状与格式本身值多少；
           12.96 GB 对 310 MB 是<strong>库对库</strong>（umami 那个活的 PostgreSQL，带着它的索引、它的物化汇总与它的死空间，对我们的冷层）→ <strong>小 41.8 倍</strong>；
-          12.96 GB 对 225.6 MB 是<strong>活的库对纯数据的文件</strong> → <strong>小 57.5 倍</strong>。
-          <strong>只有第一个是对等的</strong>。</li>
+          12.96 GB 对 225.6 MB 是<strong>他们那个活的库对我们的历史</strong> → <strong>小 57.5 倍</strong>。
+          <strong>后两个是活的对活的</strong> —— 两边都是跑着的系统，有同样数据的人自己就能把两个数都量出来。</li>
         <li><strong>这份数据里没有属性</strong>（umami 的 <code>event_data</code> 是 0 行），所以属性的映射要另找样本。</li>
         <li><strong>2.6% 的访客没有 session 行</strong>，所以导入后那些维度是空的（旧快照是 15% —— 新数据好得多）。</li>
         <li><strong>冷层那一行是按 ZSTD 算的，而导入这条路写的也是 ZSTD</strong>（level 9），

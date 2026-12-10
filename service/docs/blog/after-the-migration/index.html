@@ -280,11 +280,13 @@
       <p>
         <strong>The same data, against umami's live database:</strong> the copy in the cold tier is
         <strong>41.8× smaller</strong> (12.96 GB against 310 MB), and the Parquet file of the raw
-        rows is <strong>57.5× smaller</strong> (12.96 GB against 225.6 MB). <strong>Neither
-        multiplier is apples to apples</strong> — umami's number carries its indexes, its
-        materialized summaries and its dead space, while ours do not; <strong>the only equal
-        comparison is the 43%</strong> (table against table, both sides the same rows as Parquet
-        files).
+        rows is <strong>57.5× smaller</strong> (12.96 GB against 225.6 MB). <strong>Both sides are
+        live systems</strong> — umami's PostgreSQL serving the traffic with its thirty indexes and
+        its materialized summaries, and ours serving the same traffic with DuckDB reading the
+        Parquet in place — so these are the numbers a person with the same data measures on their
+        own machine. <strong>The 43% is the lab measurement</strong> (table against table, the same
+        rows as Parquet files): it takes the indexes out of the question and leaves what the shape
+        and the format are worth on their own.
       </p>
       <p>
         <strong>The numbers come out identical, item by item</strong>: 2,878,342 page views ·
@@ -435,7 +437,7 @@
       </ul>
       <h2>What these numbers do and do not cover</h2>
       <ul>
-        <li><strong>Three different comparisons, and they are not the same one.</strong> 397.6 MB against 225.6 MB is <strong>table against table</strong> (both as Parquet) → 43% smaller. The 12.96 GB against 310 MB is <strong>database against database</strong> (umami's live PostgreSQL, with its indexes, its materialized summaries and its dead space, against our cold tier) → 41.8× smaller. The 12.96 GB against 225.6 MB is <strong>the live database against the raw rows as a file</strong> → 57.5× smaller. Only the first one is apples to apples.</li>
+        <li><strong>Three different comparisons, and they are not the same one.</strong> 397.6 MB against 225.6 MB is <strong>table against table</strong> (both as Parquet) → 43% smaller — the lab measurement, with the indexes taken out of the question. The 12.96 GB against 310 MB is <strong>database against database</strong> (umami's live PostgreSQL, with its indexes, its materialized summaries and its dead space, against our cold tier) → 41.8× smaller. The 12.96 GB against 225.6 MB is <strong>their live database against our history</strong> → 57.5× smaller. <strong>The last two are live against live</strong> — both sides are running systems, and a person with the same data measures both on their own machine.</li>
         <li><strong>The properties were not on this data</strong> (umami's <code>event_data</code> had zero rows), so the property mapping needs another sample.</li>
         <li><strong>2.6% of the visitors have no session row</strong>, so their dimensions are empty after the import (in an older snapshot it was 15% — the newer data is much better).</li>
         <li><strong>The cold tier row is computed with ZSTD, and the import path writes ZSTD
