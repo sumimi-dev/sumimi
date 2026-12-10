@@ -14,7 +14,7 @@ one directory. No database server, no Redis, no cloud account, no telemetry. The
 - **57.5× less disk than Umami.** The same traffic in a live Umami PostgreSQL database takes
   **12.96 GB**; here it takes **225.6 MB** — the older days are sealed into a compact
   Parquet archive on their own, and the reports read both sides as one table. On a 20 GB
-  disk running a few small sites, the fifteen months of history that used to fill it now take
+  disk running a few small sites, the 1.25 years of history that used to fill it now take
   seventy-two years: the disk stopped being the thing you have to think about.
 - **Panels that open in milliseconds.** The query that took a second in the panel takes
   milliseconds here — the engine reads the one column the panel needs and ignores the rest.

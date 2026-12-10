@@ -159,7 +159,7 @@
       <p>
         So the question stops being "which analytics tool should I use" and becomes "which
         storage engine". If the same 20 GB disk could hold <strong>seventy-two years of
-        history instead of fifteen months</strong>, then the pruning chore would disappear — and
+        history instead of 1.25 years</strong>, then the pruning chore would disappear — and
         something else would appear in its place: a history long enough to be worth reading.
       </p>
       <div class="callout tip">
@@ -172,8 +172,8 @@
           after the move.</strong>
         </p>
         <p>
-          <strong>On a 20 GB disk running a few small sites, the fifteen months of history
-          that used to fill it now take seventy-two years</strong> — fifteen months times the
+          <strong>On a 20 GB disk running a few small sites, the 1.25 years of history
+          that used to fill it now take seventy-two years</strong> — 1.25 years times the
           57.5&times; the whole database takes. The factor moves with how repetitive your URLs
           and titles are: <strong>50&times;</strong> at the conservative end, 85&times; at the
           other, and the sites in question sit at the conservative end. The point is not the
@@ -190,7 +190,7 @@
         </p>
         <p>
           <strong>These are three calibers, and none of them substitutes for another.</strong>
-          "Fifteen months became seventy-two years" is <strong>the space factor applied to one
+          "1.25 years became seventy-two years" is <strong>the space factor applied to one
           disk</strong> — how much history that disk holds; the 28&times; on the home page is the
           <strong>whole database</strong> against Umami; and the 50–85&times; here is the
           <strong>marginal</strong> cost of a row. Read each against the thing it measures.
@@ -243,7 +243,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
           <p>
             <strong>Concretely: if your PostgreSQL is 14 GB and you have six months of history,
             the same history lands somewhere between 170 MB and 280 MB</strong> — and a 20 GB
-            disk that held fifteen months now holds seventy-two years. The point is not the exact figure;
+            disk that held 1.25 years now holds seventy-two years. The point is not the exact figure;
             the point is that the pruning chore disappears and the disk stops being a thing
             you think about.
           </p>
@@ -311,7 +311,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
       <ul>
         <li>
           <strong>The disk.</strong> It stopped being the thing you think about. Seventy-two
-          years of history now fit where fifteen months used to, and the pruning chore went away
+          years of history now fit where 1.25 years used to, and the pruning chore went away
           with them.
         </li>
         <li>
