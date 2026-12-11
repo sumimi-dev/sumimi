@@ -132,8 +132,8 @@
     <p><img src="https://x-cmd.com/draw?type=combo&title=The+report+over+a+range&labels=186+days%2C547+days&series=DuckDB+%28ms%29%3A1536%2C2017&series=SQLite+%28ms%29%3A9001%2C18868&line=how+many+times+slower%3A6%2C9&w=960&h=520" alt="The report over a range" width="760"></p>
     <p>
       <strong>And at the limit where the report no longer fits, the server refuses it.</strong>
-      These are three years of history — 8.9 million page views — read through the
-      <strong>cold tier</strong>, so the rows come out of Parquet shards. On the
+      These are three years of history — about a thousand visitors a day — read through
+      the <strong>cold tier</strong>, so the rows come out of Parquet shards. On the
       <strong>512 MB</strong> engine the report answers in 2.0 s; on the
       <strong>256 MB</strong> engine — the recommended tier — it does not fit and the
       server says so instead of guessing. <strong>SQLite answers at every limit</strong>
