@@ -79,8 +79,17 @@ number of their own.
 
 ```bash
 gh release view v0.9.0 --repo sumimi-dev/sumimi            # the page and the six assets
-docker run --rm ghcr.io/sumimi-dev/sumimi:v0.9.0 --version # the image really runs
+docker run --rm ghcr.io/sumimi-dev/sumimi:0.9.0 --version # the image really runs
 ```
+
+**The image's tags carry no `v`**: the semver pattern drops it, so the tags are `0.9.0`,
+`0.9` and `latest`. `ghcr.io/sumimi-dev/sumimi:v0.9.0` does not exist.
+
+**The image is amd64 only** — the container workflow builds it on an x64 runner, so on an
+arm64 host (half the cheap VPS plans, and every Apple Silicon machine) the pull fails and
+the **one-file install is the one that works**. Building the arm64 image too means a
+matrix over the native arm64 runner and merging the two manifests with
+`docker buildx imagetools create` — that is the next thing to do to the workflow.
 
 ---
 

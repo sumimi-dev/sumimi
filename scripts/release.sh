@@ -142,7 +142,8 @@ verify() {
     || die "the release is not there yet"
 
   note "the container image"
-  docker run --rm "ghcr.io/sumimi-dev/sumimi:$tag" --version \
+  # The image's tags carry no "v" — the semver pattern drops it.
+  docker run --rm "ghcr.io/sumimi-dev/sumimi:${tag#v}" --version \
     || die "the image does not run — look at the container workflow"
 }
 
