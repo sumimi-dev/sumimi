@@ -2,12 +2,25 @@
 #
 # The image is published on every release tag, next to the release archives:
 # the same product, in two shapes — a file to copy and a container to run.
+#
+# **Two platforms, two runners, one manifest.** Each platform is built on a runner of
+# its own architecture — DuckDB is compiled from source, and compiling it for the
+# target beats emulating it. Each one pushes **its own** tag, because two pushes to
+# the same tag means the last one wins and the other platform disappears. The two
+# are merged into a single manifest list afterwards, and that is what the tags
+# `0.9.0`, `0.9` and `latest` point at.
+#
+# **The tags carry no `v`** — the semver pattern drops it.
 name: The container image
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The tag to publish (v0.9.0)'
+        required: true
 
 permissions:
   contents: read
@@ -17,11 +30,28 @@ concurrency:
   group: container
   cancel-in-progress: false
 
+env:
+  # The tag being published: the tag on a tag push, the input by hand.
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
 jobs:
-  image:
-    name: Publish the image
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+  # ---------------------------------------------------------------------
+  # The build: one image per platform, each on a runner of its own.
+  # ---------------------------------------------------------------------
+  build:
+    name: The image (${{ matrix.suffix }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+            suffix: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            suffix: arm64
     steps:
       - uses: actions/checkout@v4
 
@@ -34,22 +64,67 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: The tags
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+      - name: The version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "$VERSION"
 
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # **This platform's own tag** — the merge job makes the shared ones.
+          tags: ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}-${{ matrix.suffix }}
+          labels: |
+            org.opencontainers.image.title=Sumimi
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+          platforms: ${{ matrix.platform }}
+          cache-from: type=gha,scope=${{ matrix.suffix }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.suffix }}
+
+  # ---------------------------------------------------------------------
+  # The merge: the two platforms into one manifest list.
+  # ---------------------------------------------------------------------
+  merge:
+    name: Publish the image
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to the registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The tags
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: The manifest list
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.version }}"
+          IMAGE="ghcr.io/${{ github.repository }}"
+          # **The three tags the product promises**: the version, the major.minor,
+          # and latest. Each one now points at both platforms.
+          docker buildx imagetools create \
+            --tag "$IMAGE:$VERSION" \
+            --tag "$IMAGE:${VERSION%.*}" \
+            --tag "$IMAGE:latest" \
+            "$IMAGE:$VERSION-amd64" \
+            "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
