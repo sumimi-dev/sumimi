@@ -20,17 +20,21 @@
 
 | tier | the machine | the engine's ceiling | **the whole process** must stay under |
 | --- | --- | ---: | ---: |
-| **minimum** | 1 vCPU / 512 MB | 128 MB | **256 MB** |
-| **recommended** | 1 vCPU / 1 GB | 256 MB | **512 MB** |
+| **minimum** | 1 vCPU / 512 MB | 256 MB | **512 MB** |
+| **recommended** | 1 vCPU / 1 GB | 512 MB | **1 GB** |
 
 Two things are true about that table, and the second one is the one people forget:
 
 1. **The number that matters is the process's peak RSS, not the engine's.** What a small
    box runs out of is *everything*: the code pages, the collector's strings, the queue, the
    pages the allocator keeps, and the engine's share.
-2. **The engine gets a quarter of the machine, not the whole of it.** The other three
-   quarters belong to the operating system, to the collector, to the queue and to the
+2. **The engine gets half of the machine, not the whole of it.** The other half
+   belongs to the operating system, to the collector, to the queue and to the
    allocator — and until recently **nobody was budgeting for those at all**.
+   The engine's limit is a **ceiling, not a reservation**: the engine may use up
+   to it, and does not hold it. **128 MB is the lowest limit we recommend**; how
+   much a box needs depends on how much history it has, so without knowing the
+   data volume there is no floor to promise.
 
 The promise is asserted, not hoped for: the daily CI job reads the exact high-water mark
 (`/proc/self/status`, `VmHWM`) on Linux and fails the build when the process outgrows its
@@ -41,7 +45,7 @@ box.
 | account | what it is | bounded by | measured |
 | --- | --- | --- | --- |
 | the binary and the stacks | the executable's text and data, the thread stacks | nothing (it is what it is) | 42 MB idle |
-| **the engine's buffer pool** | DuckDB's own buffer manager | `memory_limit` — `min(RAM/4, 256 MB)` | 0.5–7 MB |
+| **the engine's buffer pool** | DuckDB's own buffer manager | `memory_limit` — `RAM / 2` | 0.5–7 MB |
 | **the engine's other allocations** | the appender's rows, the WAL, DuckDB's internal allocator | **nothing we set** | unknown — see [#13](https://github.com/sumimi-dev/sumimi/issues/13) |
 | **the collector** | the HTTP collection path: the body, the JSON tree, the parsed hit | the admission gate (§5) | **the rate is the lever** — see §5 |
 | **the queue** | the hits waiting to be written | `SUMIMI_MAX_QUEUE` = 100 000 **rows** | ~5 MB of structs per 10 000 rows, plus the strings |
@@ -77,7 +81,7 @@ DuckDB has a strategy of its own, and the rule is to **design around it, not aga
 
 | DuckDB's rule | what it means for us |
 | --- | --- |
-| `memory_limit` bounds the **buffer pool**, not the data | the engine's share is a quarter of the machine, and we leave the rest alone |
+| `memory_limit` bounds the **buffer pool**, not the data | the engine's share is half of the machine, and we leave the rest alone |
 | a query **streams and spills** to disk | a long query does not need the box's RAM, it needs the box's disk |
 | the buffer is **flushed** back (`allocator_flush_threshold`, 32 MB) | DuckDB gives its own memory back; we have to give ours back too |
 | **one thread per 64 MB** of budget | a parallel aggregate builds one hash table per thread, so the thread count *is* a memory rule |
@@ -86,9 +90,9 @@ Our five lines are the same shape — one per account in §2:
 
 | | line | state |
 | --- | --- | --- |
-| **G1** | the engine's ceiling — `min(RAM/4, 256 MB)` | ✅ in place |
+| **G1** | the engine's ceiling — `RAM / 2` | ✅ in place |
 | **G2** | the write batch — `SUMIMI_MAX_BATCH` = 10 000 rows | ✅ in place, but counted in **rows**, not bytes |
-| **G3** | **the admission gate before the queue** — nothing may be parsed without a bound | ✅ **built and on** (`service/src/limits.rs`) — the knobs are adjustable, and the rate's **default is derived from the engine's budget**: 20 000/s per 128 MB (40 000/s at 256 MB). `SUMIMI_MAX_ADMIT_RPS` overrides it |
+| **G3** | **the admission gate before the queue** — nothing may be parsed without a bound | ✅ **built and on** (`service/src/limits.rs`) — the knobs are adjustable, and the rate's **default is derived from the machine's memory**: 20 000/s per 512 MB of it (40 000/s on a 1 GB box). `SUMIMI_MAX_ADMIT_RPS` overrides it |
 | **G4** | the queue's capacity — `SUMIMI_MAX_QUEUE` = 100 000 rows | ⚠ in place, but 100 000 rows is ~50 MB of structs **plus the strings**, and the strings are the bigger half |
 | **G5** | giving the allocator's pages back | ❌ missing (needs `malloc_trim`, which needs §5 rule 1 relaxed) |
 
@@ -101,7 +105,7 @@ breaks the product.
    the traffic brings".
 2. **A refusal must happen before the allocation it refuses.** Refusing after the work is
    done is not a limit; it is a delay.
-3. **The engine gets a quarter of the machine; the rest of the process has its own
+3. **The engine gets half of the machine; the rest of the process has its own
    budget**, and the two budgets are spent separately.
 4. **The peak, not the average.** A budget is about the high-water mark: the moment the
    process is largest is the moment the box dies.

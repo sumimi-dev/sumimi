@@ -96,11 +96,11 @@
       </table>
     </div>
     <p>
-      DuckDB gets a <strong>quarter</strong> of the machine, never more than 256 MB
-      even on a big box: its own default is 80% of RAM, which on a 512 MB VPS is
-      410 MB — enough to leave nothing for the operating system. The limit caps
-      the <em>buffer</em>, not the data: long queries stream and spill to disk
-      instead of growing.
+      DuckDB gets <strong>half</strong> of the machine: its own default is 80% of
+      RAM, which on a 512 MB VPS is 410 MB — enough to leave nothing for the
+      operating system. The limit caps the <em>buffer</em>, not the data: long
+      queries stream and spill to disk instead of growing. It is a ceiling, not a
+      reservation — the engine may use up to it, and does not hold it.
     </p>
     <p>
       The promise is checked, not hoped for: the project's CI measures the exact
@@ -362,8 +362,7 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
         rule for sizing a box is
         <strong>the engine's <code>memory_limit</code> plus about 50 MB, and not
         more than the tier</strong>. The default limit is **half** the machine's
-        RAM, capped at 512 MB — the other half is the page cache and the operating
-        system.
+        RAM — the other half is the page cache and the operating system.
       </p>
     <p><img src="https://x-cmd.com/draw?type=line&title=The+peak+against+the+engine%27s+limit&unit=MB&labels=64+MB%2C96+MB%2C128+MB%2C160+MB%2C256+MB&w=960&h=520&series=the+peak%3A154.1%2C183.9%2C239.9%2C283.6%2C319.1" alt="The peak against the engine's limit" width="760"></p>
     </div>

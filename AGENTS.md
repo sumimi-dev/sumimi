@@ -73,7 +73,7 @@ The defaults are chosen for the deployment target, not for a workstation:
 
 | Setting | Default | Why |
 | --- | --- | --- |
-| `SUMIMI_DUCKDB_MEMORY_LIMIT` | **min(512 MB, RAM / 2)** | DuckDB's own default is 80% of RAM — 410 MB on a 512 MB box, which would leave nothing for the OS. The limit caps the *buffer*, not the data: queries stream and spill to disk. A 512 MB box gets 256 MB, a 1 GB box gets 512 MB, and nothing gets more than 512 MB — the other half of the machine is the page cache and the operating system. |
+| `SUMIMI_DUCKDB_MEMORY_LIMIT` | **RAM / 2** | DuckDB's own default is 80% of RAM — 410 MB on a 512 MB box, which would leave nothing for the OS. The limit caps the *buffer*, not the data: queries stream and spill to disk. A 512 MB box gets 256 MB, a 1 GB box gets 512 MB, a 2 GB box gets 1 GB — the other half of the machine is the page cache and the operating system. It is a **ceiling, not a reservation**: the engine may use up to it, and does not hold it. The user may set it; **the lowest limit we recommend is 128 MB**, and how much a box needs depends on how much history it has — without knowing the data volume, no floor is safe to promise. |
 | `SUMIMI_DUCKDB_FLUSH_THRESHOLD` | 32 MB | DuckDB's default (128 MB) keeps that much freed memory before returning it to the OS. |
 | `SUMIMI_DUCKDB_TEMP_LIMIT` | 2 GB | A query that spills must not fill the disk. |
 | `SUMIMI_DUCKDB_THREADS` | auto (one per 64 MB of budget) | A parallel `COUNT(DISTINCT …)` builds **one hash table per thread**, so a query's memory scales with the thread count: at 10 threads a 5M-row summary query runs out of a 128 MB limit, at 2 threads it takes 154 ms. |

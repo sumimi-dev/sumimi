@@ -110,11 +110,20 @@ fn the_two_budgets_are_the_documented_ones() {
     assert_eq!(budget::RECOMMENDED_ENGINE, "512MB");
     assert_eq!(budget::RECOMMENDED_RSS, 1024 * 1024 * 1024);
 
-    // The engine's ceiling is half of the machine, capped at 512 MB.
+    // Each tier's engine ceiling is half of its machine — the rule the
+    // automatic default follows.
     assert_eq!(
-        sumimi_service::config::MEMORY_LIMIT_MAX,
-        budget::RECOMMENDED_RSS / 2
+        sumimi_service::config::parse_size(budget::MIN_ENGINE),
+        Some(budget::MIN_RSS / 2)
     );
+    assert_eq!(
+        sumimi_service::config::parse_size(budget::RECOMMENDED_ENGINE),
+        Some(budget::RECOMMENDED_RSS / 2)
+    );
+
+    // The lowest limit we recommend: it runs, but the long report does not
+    // fit under it.
+    assert_eq!(budget::LOWEST_ENGINE, "128MB");
 }
 
 /// The thread count follows the budget: a parallel `COUNT(DISTINCT …)` builds

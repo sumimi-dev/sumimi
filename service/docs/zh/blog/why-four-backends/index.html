@@ -154,8 +154,9 @@
   <strong>那是拿慢一些的查询换一半的盘</strong>，在小盘上这笔买卖通常很划算。
 </p>
 <p>
-  <strong>它的代价是内存，而那笔账写在你看得见的地方</strong>：DuckDB 跑聚合的时候内存会随时间范围长大，512 MB 的机器要显式压住上限
-  （<code>SUMIMI_DUCKDB_MEMORY_LIMIT</code>，默认 256 MB）。压住了以后，<strong>一个查不完的查询是慢，不是挂</strong> —— DuckDB 会溢写磁盘再答完。
+  <strong>它的代价是内存，而那笔账写在你看得见的地方</strong>：DuckDB 跑聚合的时候内存会随时间范围长大，
+  所以上限取机器内存的一半（<code>SUMIMI_DUCKDB_MEMORY_LIMIT</code> —— 512 MB 的机器上是 256 MB）。
+  压住了以后，<strong>一个查不完的查询大多是慢，不是挂</strong> —— DuckDB 会溢写磁盘再答完；只有边缘处那份长报表会被拒绝。
 </p>
 <p>
   <strong>什么时候该换走：</strong> 你的盘不是问题，但「打开面板要等」是问题 —— summary 快 4.3 倍，那是 ClickHouse 的活，见下一节。

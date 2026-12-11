@@ -111,8 +111,7 @@
       A 64-bit Linux box (or macOS), 1 vCPU, 512 MB of RAM and some disk for the programs and
       the database. The database grows with your traffic but stays small: a page view is a few
       dozen bytes. DuckDB runs with an explicit memory limit by default — half of the
-      machine's RAM, capped at 512 MB — so a 512 MB box gets <strong>256 MB</strong> and
-      survives.
+      machine's RAM — so a 512 MB box gets <strong>256 MB</strong> and survives.
     </p>
 
     <h3>Why DuckDB and not SQLite or PostgreSQL?</h3>
@@ -151,7 +150,7 @@
 
       <strong>What the limit decides is the speed, the process's peak, and — at the
       edge — whether the answer comes at all.</strong> DuckDB spills to disk rather than
-      failing, so a query that does not fit is slow, not fatal. The peak is the limit
+      failing, so most queries that do not fit are slow, not fatal. The peak is the limit
       plus about 60 MB, so the rule for sizing a box is <strong>the engine's
       <code>memory_limit</code> plus about 60 MB</strong>, and not more than the tier.
     </p>
@@ -177,17 +176,17 @@
     <p>
       <strong>The recommendation starts at 256 MB</strong> of engine — a 512 MB box,
       which is what the default hands you. <strong>128 MB is the lowest limit we
-      support</strong>, and it runs: the write path peaks at 168 MB with nothing
+      recommend</strong>, and it runs: the write path peaks at 168 MB with nothing
       dropped. <strong>How much you need depends on how much history you have</strong>
       — there is no floor without knowing the data volume. Below what your own history
       needs, the server refuses rather than guessing.
     </p>
     <p>
-      <strong>The answer is the same at every limit</strong> — the same page views,
-      the same visitors, the same bounces. DuckDB spills to disk and answers
-      anyway, so the limit is a <strong>trade</strong>: memory for time and disk.
-      At 64 MB the report is 5.5× slower than at 512 MB, and it needs 140 MB of
-      temporary disk to do it.
+      <strong>Below the limit where the report fits, the server refuses it</strong> —
+      it does not guess, and it does not answer half. That is the third cost of the
+      limit: memory buys time and disk, and past the edge it buys the answer at all.
+      On the history above, <strong>512 MB</strong> of engine answers in about a second;
+      below that the three-year report no longer fits.
     </p>
     <p>
       The spill is a <strong>peak, not growth</strong> — DuckDB deletes it when the
@@ -198,7 +197,7 @@
       <strong>failed</strong> report, not a slow one. Set the ceiling to what the
       disk can spare.
     </p>
-    <p><img src="https://x-cmd.com/draw?h=520&labels=512MB%2C256MB%2C128MB%2C64MB&line=the+report+%28s%29%3A0.133%2C0.187%2C0.384%2C0.734&series=the+peak+memory+%28MB%29%3A571.3%2C344.6%2C225.3%2C154.4&series=the+spill+on+disk+%28MB%29%3A0%2C27.3%2C97.8%2C140.6&title=The+limit+trades+memory+for+time+and+disk&type=combo&w=960" alt="The limit trades memory for time and disk" width="760"></p>
+    <p><img src="https://x-cmd.com/draw?type=bar&title=The+limit%27s+trade&labels=512+MB%2C256+MB%2C128+MB%2C64+MB&series=the+peak+memory+%28MB%29%3A539%2C347%2C200%2C131&series=the+spill+on+disk+%28MB%29%3A0%2C1%2C0%2C0.64&w=960&h=520" alt="The peak and the spill at each engine limit" width="760"></p>
 
     <h3>Can I use the official Umami dashboard?</h3>
     <p>

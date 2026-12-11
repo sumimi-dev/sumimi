@@ -95,9 +95,10 @@
       </table>
     </div>
     <p>
-      DuckDB 拿到机器的<strong>一半</strong>，即使在大机器上也不超过 512 MB：
+      DuckDB 拿到机器的<strong>一半</strong>：
       它自己的默认值是内存的 80%，在 512 MB 的 VPS 上就是 410 MB —— 一点都不给操作系统留。
       这个限制卡的是<em>缓冲区</em>，不是数据：长查询会流式处理并溢写到磁盘，而不是一直涨。
+      它是上限，不是预留：引擎可以用到这么多，但不会一直占着。
     </p>
     <p>
       这个承诺是被检查的，不是靠许愿：项目的 CI 每天在 Linux 上量出确切的高水位，
@@ -330,7 +331,7 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
         在 20 000/s 实测：244 MB 的上限峰值 215 MB，128 MB 是 178.8 MB，
         96 MB 是 148.6 MB，64 MB 是 108 MB。所以给机器定档的规矩是
         <strong>引擎的 <code>memory_limit</code> 再加约 50 MB，而且不超过那一档</strong>。
-        默认上限是机器内存的一半，钉死在 512 MB —— 另一半是页缓存与操作系统。
+        默认上限是机器内存的一半 —— 另一半是页缓存与操作系统。
       </p>
     <p><img src="https://x-cmd.com/draw?type=line&title=The+peak+against+the+engine%27s+limit&unit=MB&labels=64+MB%2C96+MB%2C128+MB%2C160+MB%2C256+MB&w=960&h=520&series=the+peak%3A154.1%2C183.9%2C239.9%2C283.6%2C319.1" alt="峰值对引擎上限" width="760"></p>
     </div>

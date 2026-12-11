@@ -97,9 +97,9 @@
       </table>
     </div>
     <p>
-      是 DuckDB 的内存上限让 512 MB 这件事可行。你想心里有底就显式设它：
+      是 DuckDB 的内存上限让 512 MB 这件事可行。默认是机器内存的一半；你想心里有底就显式设它：
     </p>
-    <pre class="shell"><code>SUMIMI_DUCKDB_MEMORY_LIMIT=128MB</code></pre>
+    <pre class="shell"><code>SUMIMI_DUCKDB_MEMORY_LIMIT=256MB</code></pre>
     <p>
       这个也要设 —— 它不是 Sumimi 的设置，而它比其它所有设置加起来都值钱：
     </p>
@@ -469,8 +469,8 @@ SUMIMI_ADMIN_PASSWORD=replace-me-with-a-long-passphrase
 <span class="cmt"># keep events for a year, then prune</span>
 SUMIMI_RETENTION_DAYS=365
 
-<span class="cmt"># stay inside a 512 MB box</span>
-SUMIMI_DUCKDB_MEMORY_LIMIT=128MB
+<span class="cmt"># stay inside a 512 MB box — the default is half of the machine's memory</span>
+SUMIMI_DUCKDB_MEMORY_LIMIT=256MB
 SUMIMI_MAX_QUEUE=100000
 SUMIMI_FLUSH_INTERVAL_SECS=2
 

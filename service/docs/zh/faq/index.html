@@ -103,8 +103,8 @@
     <h3>系统要求是什么？</h3>
     <p>
       一台 64 位的 Linux 机器（或者 macOS），1 vCPU，512 MB 内存，再留点磁盘给程序和数据库。数据库随你的
-      流量长大，但一直不大：一次浏览也就几十个字节。DuckDB 默认带一个显式的内存上限 —— 机器内存的四分之一，
-      上限 512 MB —— 所以 512 MB 的小机器拿到的是 <strong>256 MB</strong>，扛得住。
+      流量长大，但一直不大：一次浏览也就几十个字节。DuckDB 默认带一个显式的内存上限 —— 机器内存的一半 ——
+      所以 512 MB 的小机器拿到的是 <strong>256 MB</strong>，扛得住。
     </p>
 
     <h3>为什么是 DuckDB，不是 SQLite 或 PostgreSQL？</h3>
@@ -135,11 +135,10 @@
       DuckDB 在盘上和延迟上赢得很漂亮，却<strong>输在内存</strong>上：写入才是峰值，而一个长区间聚合的内存随区间
       涨（六个月 73 MB，三年 322 MB），SQLite 的却一直平在 54 MB。SQLite 是用秒换来的小身板，不是毫秒。
 
-      装不下的查询是<strong>慢，不是死</strong>：DuckDB 会溢写到磁盘，所以三年汇总在任何引擎上限下都答得出来 ——
-      64 MB 上限时是 691 ms，而不是 180 ms。上限决定的是速度和进程的峰值，而峰值大约是上限再加 60 MB。所以给
-      机器定尺寸的规则是<strong>引擎的 <code>memory_limit</code> 再加约 60 MB</strong>，而且不要超过那一档。
+      装不下的查询大多是<strong>慢，不是死</strong>：DuckDB 会溢写到磁盘。上限决定的是速度和进程的峰值，而峰值
+      大约是上限再加 60 MB。所以给机器定尺寸的规则是<strong>引擎的 <code>memory_limit</code> 再加约
+      60 MB</strong>，而且不要超过那一档。
       <strong>上限决定的是速度、进程的峰值，以及在边缘处答案出不来得出来。</strong>
-      DuckDB 会溢写到盘上而不是失败，所以装不下的查询是<strong>慢，不是死</strong>。
     </p>
     <p>
       上限还有<strong>第三</strong>笔代价，而且正是小机器会撞上的那一笔：<strong>磁盘</strong>。同一份历史、
@@ -160,14 +159,14 @@
     </div>
     <p>
       <strong>推荐从 256 MB 的引擎起</strong> —— 512 MB 的机器，默认给的就是这个。
-      <strong>128 MB 是我们支持的最低上限</strong>，而且跑得起来：写路径峰值 168 MB，0 丢弃。
+      <strong>128 MB 是我们建议的最低上限</strong>，而且跑得起来：写路径峰值 168 MB，0 丢弃。
       <strong>你需要多少，取决于你有多少历史</strong> —— 数据量不清楚就没有内存底线。
       低于你自己那份历史要的那个数，服务端直说，不猜。
     </p>
     <p>
-      <strong>每个上限的答案都一样</strong> —— 同样的浏览量，同样的访客，同样的跳出率。DuckDB 溢写到磁盘，
-      照样答得出来，所以这个上限是一笔<strong>交易</strong>：拿内存换时间和磁盘。在 64 MB 上，报表比 512 MB
-      慢 5.5 倍，而且要动用 140 MB 的临时磁盘才跑得完。
+      <strong>低到那份报表装不下时，服务端就拒绝</strong> —— 它不猜，也不答一半。这就是上限的第三笔代价：
+      内存买来的是时间和磁盘，过了那道坎，买来的还有「有没有答案」。
+      在上面那份历史上，<strong>512 MB</strong> 的引擎大约一秒答完；再往下，三年的报表就装不下了。
     </p>
     <p>
       溢写是<strong>峰值，不是增长</strong> —— 查询结束 DuckDB 就把它删掉。但那是磁盘，而服务器自己给它画的天花板是
@@ -175,7 +174,7 @@
       在一台 10 GB 的 VPS 上，一个查询就吃掉五分之一的磁盘 —— 而装不下的溢写换来的是一次<strong>失败</strong>的
       报表，不是一次慢的报表。把那个天花板设成磁盘能匀出来的量。
     </p>
-    <p><img src="https://x-cmd.com/draw?h=520&labels=512MB%2C256MB%2C128MB%2C64MB&line=the+report+%28s%29%3A0.133%2C0.187%2C0.384%2C0.734&series=the+peak+memory+%28MB%29%3A571.3%2C344.6%2C225.3%2C154.4&series=the+spill+on+disk+%28MB%29%3A0%2C27.3%2C97.8%2C140.6&title=The+limit+trades+memory+for+time+and+disk&type=combo&w=960" alt="上限拿内存换时间和磁盘" width="760"></p>
+    <p><img src="https://x-cmd.com/draw?type=bar&title=The+limit%27s+trade&labels=512+MB%2C256+MB%2C128+MB%2C64+MB&series=the+peak+memory+%28MB%29%3A539%2C347%2C200%2C131&series=the+spill+on+disk+%28MB%29%3A0%2C1%2C0%2C0.64&w=960&h=520" alt="每个引擎上限上的峰值与溢写" width="760"></p>
 
     <h3>我可以用 Umami 官方面板吗？</h3>
     <p>

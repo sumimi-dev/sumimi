@@ -461,11 +461,12 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
       还有几个环境变量调的是进程而不是数据：
     </p>
     <ul>
-      <li><code>SUMIMI_DUCKDB_MEMORY_LIMIT</code>（默认 <code>min(256MB, RAM / 4)</code>）——
-        DuckDB 的内存上限，单位是字节。512&nbsp;MB 的机器拿到 128&nbsp;MB，1&nbsp;GB
-        的机器拿到 256&nbsp;MB，谁都拿不到超过 256&nbsp;MB。这是上限，不是分配额：
-        在最小的受支持机器上整个进程保持在 256&nbsp;MB 以下，在 1&nbsp;GB 的机器上保持
-        在 512&nbsp;MB 以下 —— 每次 CI 跑都会断言这两条。</li>
+      <li><code>SUMIMI_DUCKDB_MEMORY_LIMIT</code>（默认 <code>RAM / 2</code>）——
+        DuckDB 的内存上限，单位是字节。512&nbsp;MB 的机器拿到 256&nbsp;MB，1&nbsp;GB
+        的机器拿到 512&nbsp;MB。这是上限，不是分配额：在最小的受支持机器上整个进程保持
+        在 512&nbsp;MB 以下，在 1&nbsp;GB 的机器上保持在 1&nbsp;GB 以下 —— 每次 CI 跑都会
+        断言这两条。你可以自己设；我们建议的下限是 128&nbsp;MB，到底要多少取决于你手里
+        有多少历史数据。</li>
       <li><code>SUMIMI_MAX_QUEUE</code>（默认 <code>100000</code>）—— 内存里最多能
         缓冲多少个事件，超了就丢最老的。</li>
       <li><code>SUMIMI_FLUSH_INTERVAL_SECS</code>（默认 <code>2</code>）—— 写入器

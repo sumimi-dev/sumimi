@@ -44,7 +44,8 @@ use sumimi_service::schema;
 /// The product's rule for "this row is a page view" (`storage::PAGEVIEWS`).
 const PAGEVIEWS: &str = "event_type NOT IN ('event', 'identify', 'performance')";
 
-/// The ceiling the product gives DuckDB (`config::MEMORY_LIMIT_MAX`).
+/// The engine ceiling these examples measure under — half of a 512 MB
+/// machine, which is the tier the product recommends for the smallest box.
 const PRODUCT_MEMORY_LIMIT: &str = "256MB";
 
 /// One shape of the event id.

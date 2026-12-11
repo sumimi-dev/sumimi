@@ -176,10 +176,10 @@
 </p>
 <p>
   <strong>Its cost is memory, and that bill shows up where you can see it</strong>: DuckDB's memory
-  grows with the range of an aggregate, so a 512 MB box needs the limit set explicitly
-  (<code>SUMIMI_DUCKDB_MEMORY_LIMIT</code>, 256 MB by default). With the limit set,
-  <strong>a query that does not fit is slow, not fatal</strong> — DuckDB spills to disk and
-  answers anyway.
+  grows with the range of an aggregate, so the limit is set to half of the machine's memory
+  (<code>SUMIMI_DUCKDB_MEMORY_LIMIT</code> — 256 MB on a 512 MB box). With the limit set,
+  <strong>a query that does not fit is usually slow, not fatal</strong> — DuckDB spills to disk and
+  answers anyway; only the long report at the edge is refused.
 </p>
 <p>
   <strong>When to move away:</strong> the disk is not your problem but "the panel takes a moment to

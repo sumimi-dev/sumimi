@@ -13,8 +13,8 @@
 //!   creates), the real `event_id` (the v8 layout), and the real report
 //!   queries (`query.rs`, verbatim);
 //! - **with real cardinality** (visitors repeat, visits belong to visitors);
-//! - **under the product's own memory ceiling** (`config.rs`: a quarter of
-//!   RAM, capped at 256 MB) — a machine with 128 GB of RAM never spills, and
+//! - **under the product's own memory ceiling** (`config.rs`: half of the
+//!   machine's RAM) — a machine with 128 GB of RAM never spills, and
 //!   spilling is where the memory question is decided;
 //! - **on the three axes the owner named**: disk, memory, cpu.
 //!
@@ -40,7 +40,8 @@ use sumimi_service::schema;
 /// The product's rule for "this row is a page view" (`storage::PAGEVIEWS`).
 const PAGEVIEWS: &str = "event_type NOT IN ('event', 'identify', 'performance')";
 
-/// The ceiling the product gives DuckDB (`config::MEMORY_LIMIT_MAX`).
+/// The engine ceiling these examples measure under — half of a 512 MB
+/// machine, which is the tier the product recommends for the smallest box.
 const PRODUCT_MEMORY_LIMIT: &str = "256MB";
 
 /// One shape of the two identity columns.
