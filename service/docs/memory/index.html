@@ -128,8 +128,19 @@
         </tbody>
       </table>
     </div>
-    <p><img src="https://x-cmd.com/draw?type=combo&title=The+four+axes&labels=DuckDB%2CSQLite&series=the+peak+memory+%28GB%29%3A0.34%2C0.05&series=the+data+on+disk+%28GB%29%3A0.36%2C3&line=the+longest+report+%28ms%29%3A206%2C23509&w=960&h=520" alt="The four axes: the sizes as bars, the latency as the line" width="760"></p>
-    <p><img src="https://x-cmd.com/draw?type=combo&title=The+report+over+a+range&labels=6+months%2C1+year%2C3+years&series=DuckDB+%28ms%29%3A94%2C193%2C206&series=SQLite+%28ms%29%3A13522%2C28824%2C23509&line=how+many+times+slower%3A144%2C149%2C114&w=960&h=520" alt="The report over a range" width="760"></p>
+    <p><img src="https://x-cmd.com/draw?type=combo&title=The+four+axes&labels=DuckDB%2CSQLite&series=the+peak+memory+%28GB%29%3A0.43%2C0.04&series=the+data+on+disk+%28GB%29%3A0.27%2C3.61&line=the+longest+report+%28ms%29%3A2017%2C20618&w=960&h=520" alt="The four axes: the sizes as bars, the latency as the line" width="760"></p>
+    <p><img src="https://x-cmd.com/draw?type=combo&title=The+report+over+a+range&labels=186+days%2C547+days&series=DuckDB+%28ms%29%3A1536%2C2017&series=SQLite+%28ms%29%3A9001%2C18868&line=how+many+times+slower%3A6%2C9&w=960&h=520" alt="The report over a range" width="760"></p>
+    <p>
+      <strong>And at the limit where the report no longer fits, the server refuses it.</strong>
+      These are three years of history — 8.9 million page views — read through the
+      <strong>cold tier</strong>, so the rows come out of Parquet shards. On the
+      <strong>512 MB</strong> engine the report answers in 2.0 s; on the
+      <strong>256 MB</strong> engine — the recommended tier — it does not fit and the
+      server says so instead of guessing. <strong>SQLite answers at every limit</strong>
+      (20.6 s over the same three years) because it reads the rows in place: it wins the
+      memory, DuckDB wins the disk by 13&times;, and the limit is what decides between
+      them.
+    </p>
 
     <div class="callout tip">
       <p class="callout-title">
