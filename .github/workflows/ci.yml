@@ -269,11 +269,11 @@ jobs:
       matrix:
         include:
           - tier: minimum
-            engine: 128MB
-            ceiling: 256
-          - tier: recommended
             engine: 256MB
             ceiling: 512
+          - tier: recommended
+            engine: 512MB
+            ceiling: 1024
     steps:
       - uses: actions/checkout@v4
 

@@ -54,24 +54,43 @@ prep() {
   note "the version in the workspace"
   # The workspace manifest, the dependency requirements of the members, and the
   # lock file's entries for them — one number, everywhere.
+  #
+  # **Only the workspace's own members.** A blanket `version = "0.x.y"` rewrite
+  # also hits the third-party dependencies that happen to carry a 0.x version
+  # (`object_store` is 0.12.5) — and a clobbered dependency is a lock file that
+  # no longer matches the workspace, which is the trap that cost us v0.8.0.
   python3 - "$REPO_ROOT" "$version" <<'PY'
 import re, sys
 root, version = sys.argv[1], sys.argv[2]
-targets = ["Cargo.toml", "sumimi/Cargo.toml", "cli/Cargo.toml", "service/Cargo.toml"]
-for name in targets:
+members = ("sumimi", "sumimi-cli", "sumimi-service", "sumimi-pro")
+
+# The workspace's own version: the one in `[workspace.package]`.
+path = f"{root}/Cargo.toml"
+text = open(path, encoding="utf-8").read()
+new = re.sub(r'(?m)^version = "0\.\d+\.\d+"', f'version = "{version}"', text, count=1)
+if new != text:
+    open(path, "w", encoding="utf-8").write(new)
+    print("  Cargo.toml")
+
+# The members: the requirement on a workspace member, and nothing else.
+for name in ("sumimi/Cargo.toml", "cli/Cargo.toml", "service/Cargo.toml"):
     path = f"{root}/{name}"
     try:
         text = open(path, encoding="utf-8").read()
     except FileNotFoundError:
         continue
-    new = re.sub(r'version(?:\.workspace)? = "0\.\d+\.\d+"', f'version = "{version}"', text)
-    new = new.replace('version = "0.8.0" }', f'version = "{version}" }}')
+    new = re.sub(
+        r'(?m)^((?:' + "|".join(members) + r') = \{[^}]*?version = )"0\.\d+\.\d+"',
+        r'\1"' + version + '"',
+        text,
+    )
     if new != text:
         open(path, "w", encoding="utf-8").write(new)
         print(f"  {name}")
+
 lock = f"{root}/Cargo.lock"
 text = open(lock, encoding="utf-8").read()
-new = re.sub(r'(name = "(sumimi|sumimi-cli|sumimi-service|sumimi-pro)"\nversion = )"0\.\d+\.\d+"',
+new = re.sub(r'(name = "(' + "|".join(members) + r')"\nversion = )"0\.\d+\.\d+"',
               r'\1"' + version + '"', text)
 if new != text:
     open(lock, "w", encoding="utf-8").write(new)
@@ -87,7 +106,13 @@ PY
 
   note "the private repository"
   if [ -d "$PRIVATE_REPO" ]; then
-    ( cd "$PRIVATE_REPO" && git checkout -b "release/$tag" main )
+    # The branch is the release's own — it is created once and then reused, so
+    # a second `prep` on the same version must not fail on it.
+    if git -C "$PRIVATE_REPO" rev-parse --verify "release/$tag" >/dev/null 2>&1; then
+      git -C "$PRIVATE_REPO" checkout "release/$tag"
+    else
+      git -C "$PRIVATE_REPO" checkout -b "release/$tag" main
+    fi
     python3 - "$PRIVATE_REPO" "$version" <<'PY'
 import re, sys
 root, version = sys.argv[1], sys.argv[2]
