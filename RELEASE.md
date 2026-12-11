@@ -117,6 +117,30 @@ gh release upload v0.9.0 sumimi-v0.9.0-<os>-<arch>.tar.xz
 **Keep the CI workflow** — it is the fallback and the only source of the Windows
 artefacts. It is not the only path.
 
+### The private edition has no runner
+
+**The private repository's Actions never start a job** — the job is created and fails in
+two seconds, with no runner (`runner_id: 0`). So the private edition's artefacts are
+built here, and uploaded by hand:
+
+```bash
+cargo build --release -p sumimi-pro --bin sumimi-pro-server          # arm64, native
+CC_x86_64_apple_darwin="clang -arch x86_64" \
+CXX_x86_64_apple_darwin="clang++ -arch x86_64" \
+AR_x86_64_apple_darwin="ar" \
+  cargo build --release --target x86_64-apple-darwin -p sumimi-pro --bin sumimi-pro-server
+gh release create v0.9.1 --repo sumimi-dev/sumimi-pro --title "Sumimi Pro v0.9.1" \
+  --notes-file .github/release-notes/v0.9.1.md dist/sumimi-pro-*.tar.xz
+```
+
+**`cargo zigbuild` does not work for macOS x64** — zig's `cc` does not know the bare
+`-dead_strip` rustc passes for an Apple target, and the link dies with *"unrecognized
+file extension"*. Apple's own clang does cross-compile: `-arch x86_64` on the C and C++
+compilers is all it takes.
+
+**And the bundle's two aliases must be symlinks** — `cp -r` on macOS dereferences them,
+and the archive then carries the binary twice (55 MB instead of 24 MB).
+
 ---
 
 ## The traps that cost us a release
@@ -127,3 +151,4 @@ artefacts. It is not the only path.
 | **a zig-built DuckDB on Linux** | segfaults when it writes Parquet ⇒ the artefact is broken and nothing says so |
 | **the version in one repository only** | the two repositories report different versions |
 | **the notes written after the tag** | the release page falls back to a bare file list |
+| **the prep script rewriting a dependency's version** | `object_store` is 0.12.5 and the script wrote 0.9.1 over it ⇒ the lock file no longer matched the workspace, and the container build would have refused |
