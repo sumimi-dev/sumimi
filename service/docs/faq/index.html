@@ -149,17 +149,17 @@
       at 54 MB. SQLite buys its small footprint with seconds instead of
       milliseconds.
 
-      A query that does not fit is <strong>slow, not fatal</strong>: DuckDB spills to
-      disk, so the three-year summary answers at every engine limit — at a 64 MB
-      limit in 691 ms instead of 180 ms. What the limit decides is the speed and
-      the process's peak, and the peak is the limit plus about 60 MB. So the rule
-      for sizing a box is <strong>the engine's <code>memory_limit</code> plus about
-      60 MB</strong>, and not more than the tier.
+      <strong>What the limit decides is the speed, the process's peak, and — at the
+      edge — whether the answer comes at all.</strong> DuckDB spills to disk rather than
+      failing, so a query that does not fit is slow, not fatal. The peak is the limit
+      plus about 60 MB, so the rule for sizing a box is <strong>the engine's
+      <code>memory_limit</code> plus about 60 MB</strong>, and not more than the tier.
     </p>
     <p>
       The limit has a <strong>third</strong> cost, and it is the one a small box
-      runs out of: <strong>disk</strong>. The same three-year history and the same
-      report, at four engine limits:
+      runs out of: <strong>disk</strong>. The same history and the same report, at
+      four engine limits — read through the cold tier, so the rows come out of the
+      Parquet shards:
     </p>
     <div class="table-wrap">
       <table>
@@ -167,13 +167,21 @@
           <tr><th>the engine's limit</th><th>the report</th><th>the peak memory</th><th>the spill on disk</th></tr>
         </thead>
         <tbody>
-          <tr><td>512 MB</td><td><strong>133 ms</strong></td><td>571 MB</td><td>0</td></tr>
-          <tr><td>256 MB</td><td>187 ms</td><td>344 MB</td><td>27 MB</td></tr>
-          <tr><td>128 MB</td><td>384 ms</td><td>225 MB</td><td>97 MB</td></tr>
-          <tr><td>64 MB</td><td>734 ms</td><td><strong>154 MB</strong></td><td>140 MB</td></tr>
+          <tr><td>512 MB</td><td><strong>1018 ms</strong></td><td>539 MB</td><td>0 KB</td></tr>
+          <tr><td>256 MB</td><td><strong>refused</strong></td><td>347 MB</td><td>1 MB</td></tr>
+          <tr><td>128 MB</td><td>refused</td><td>200 MB</td><td>0 KB</td></tr>
+          <tr><td>64 MB</td><td>refused</td><td>131 MB</td><td>640 KB</td></tr>
         </tbody>
       </table>
     </div>
+    <p>
+      <strong>The recommendation starts at 256 MB</strong> of engine — a 512 MB box,
+      which is what the default hands you. <strong>128 MB is the lowest limit we
+      support</strong>, and it runs: the write path peaks at 168 MB with nothing
+      dropped. <strong>How much you need depends on how much history you have</strong>
+      — there is no floor without knowing the data volume. Below what your own history
+      needs, the server refuses rather than guessing.
+    </p>
     <p>
       <strong>The answer is the same at every limit</strong> — the same page views,
       the same visitors, the same bounces. DuckDB spills to disk and answers
