@@ -89,13 +89,13 @@
           <tr><th>档位</th><th>机器</th><th>DuckDB 的上限</th><th>整个进程</th></tr>
         </thead>
         <tbody>
-          <tr><td>最低</td><td>1 vCPU / 512 MB</td><td>128 MB</td><td><strong>256 MB</strong></td></tr>
-          <tr><td>推荐</td><td>1 vCPU / 1 GB</td><td>256 MB</td><td><strong>512 MB</strong></td></tr>
+          <tr><td>最低</td><td>1 vCPU / 512 MB</td><td>256 MB</td><td><strong>512 MB</strong></td></tr>
+          <tr><td>推荐</td><td>1 vCPU / 1 GB</td><td>512 MB</td><td><strong>1 GB</strong></td></tr>
         </tbody>
       </table>
     </div>
     <p>
-      DuckDB 拿到机器的<strong>四分之一</strong>，即使在大机器上也不超过 256 MB：
+      DuckDB 拿到机器的<strong>一半</strong>，即使在大机器上也不超过 512 MB：
       它自己的默认值是内存的 80%，在 512 MB 的 VPS 上就是 410 MB —— 一点都不给操作系统留。
       这个限制卡的是<em>缓冲区</em>，不是数据：长查询会流式处理并溢写到磁盘，而不是一直涨。
     </p>
@@ -190,7 +190,7 @@
     <p>
       速率限制是唯一<strong>默认打开</strong>的那道，因为一台从不说不的机器就是一台会把内存耗光的机器。
       你不设它的时候，服务器会按自己有多少内存算出来：
-      <strong>数据库预算每 128 MB 对应每秒 20 000 个请求</strong> —— 那是机器刚好装满但还没过头的点。
+      <strong>机器每 512 MB 对应每秒 20 000 个请求</strong> —— 那是机器刚好装满但还没过头的点。
       你自己更清楚就自己设；设成 <code>0</code> 就是把限制关掉。
     </p>
     <p>要设的话，写在 systemd 单元文件旁边的环境文件里：</p>
@@ -321,8 +321,7 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
         在 20 000/s 实测：244 MB 的上限峰值 215 MB，128 MB 是 178.8 MB，
         96 MB 是 148.6 MB，64 MB 是 108 MB。所以给机器定档的规矩是
         <strong>引擎的 <code>memory_limit</code> 再加约 50 MB，而且不超过那一档</strong>。
-        默认上限是机器内存的四分之一，钉死在 256 MB —— 对它跑着的那台机器刚好；
-        机器小的话要显式设小。
+        默认上限是机器内存的一半，钉死在 512 MB —— 另一半是页缓存与操作系统。
       </p>
     <p><img src="https://x-cmd.com/draw?type=line&title=The+peak+against+the+engine%27s+limit&unit=MB&labels=64+MB%2C96+MB%2C128+MB%2C160+MB%2C256+MB&w=960&h=520&series=the+peak%3A154.1%2C183.9%2C239.9%2C283.6%2C319.1" alt="峰值对引擎上限" width="760"></p>
     </div>

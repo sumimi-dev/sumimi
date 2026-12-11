@@ -19,7 +19,7 @@ one directory. No database server, no Redis, no cloud account, no telemetry. The
 - **Panels that open in milliseconds.** The query that took a second in the panel takes
   milliseconds here — the engine reads the one column the panel needs and ignores the rest.
 - **20,000 requests a second inside 256 MB.** It runs on a 512 MB box: the $5-a-month VPS you
-  already pay for. The whole process stays under 256 MB, and CI checks that every day.
+  already pay for. The whole process stays under 512 MB, and CI checks that every day.
 - **Your Umami data comes with it.** `sumimi migrate umami --pg <url>` brings the history
   across; the dashboard and the tracker do not change at all.
 - **Privacy first.** No cookies, no fingerprinting, raw IP addresses are never stored — and

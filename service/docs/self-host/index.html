@@ -90,7 +90,7 @@
         </thead>
         <tbody>
           <tr><td>vCPU</td><td>1</td><td>Plenty. The server is idle between flushes.</td></tr>
-          <tr><td>RAM</td><td>512 MB</td><td>DuckDB is capped at 128 MB by default so the OOM killer stays away.</td></tr>
+          <tr><td>RAM</td><td>512 MB</td><td>DuckDB is capped at 256 MB by default so the OOM killer stays away.</td></tr>
           <tr><td>Disk</td><td>10 GB</td><td>The database is small; page views are a few dozen bytes each.</td></tr>
           <tr><td>OS</td><td>Debian 12 / Ubuntu 22.04+</td><td>Any Linux works. Alpine needs <code>libstdc++</code> and <code>libgcc</code>.</td></tr>
           <tr><td>Programs</td><td>one executable</td><td><code>sumimi</code> — the server and the analysis CLI in one program. Self-contained: DuckDB is compiled in.</td></tr>

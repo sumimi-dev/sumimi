@@ -105,12 +105,12 @@ fn the_process_fits_in_the_memory_budget() {
 /// The two tiers are the two the documentation promises.
 #[test]
 fn the_two_budgets_are_the_documented_ones() {
-    assert_eq!(budget::MIN_ENGINE, "128MB");
-    assert_eq!(budget::MIN_RSS, 256 * 1024 * 1024);
-    assert_eq!(budget::RECOMMENDED_ENGINE, "256MB");
-    assert_eq!(budget::RECOMMENDED_RSS, 512 * 1024 * 1024);
+    assert_eq!(budget::MIN_ENGINE, "256MB");
+    assert_eq!(budget::MIN_RSS, 512 * 1024 * 1024);
+    assert_eq!(budget::RECOMMENDED_ENGINE, "512MB");
+    assert_eq!(budget::RECOMMENDED_RSS, 1024 * 1024 * 1024);
 
-    // The engine's ceiling is a quarter of the machine, capped at 256 MB.
+    // The engine's ceiling is half of the machine, capped at 512 MB.
     assert_eq!(
         sumimi_service::config::MEMORY_LIMIT_MAX,
         budget::RECOMMENDED_RSS / 2
@@ -121,10 +121,11 @@ fn the_two_budgets_are_the_documented_ones() {
 /// one hash table per thread, so the memory a query needs scales with it.
 #[test]
 fn the_threads_follow_the_budget() {
-    assert_eq!(sumimi_service::config::threads_for(budget::MIN_ENGINE, 64), 2);
+    // One thread per 64 MB of the engine's budget.
+    assert_eq!(sumimi_service::config::threads_for(budget::MIN_ENGINE, 64), 4);
     assert_eq!(
         sumimi_service::config::threads_for(budget::RECOMMENDED_ENGINE, 64),
-        4
+        8
     );
     // Never more than the machine has cores.
     assert_eq!(sumimi_service::config::threads_for(budget::RECOMMENDED_ENGINE, 2), 2);

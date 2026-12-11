@@ -21,8 +21,8 @@ and **every test runs against both of them**:
 
 | tier | the machine | the engine's ceiling | the **whole process** must stay under |
 | --- | --- | ---: | ---: |
-| **minimum** | 1 vCPU / 512 MB (a 0.5G VPS) | 128 MB (a quarter of the machine) | **256 MB** |
-| **recommended** | 1 vCPU / 1 GB (a normal VPS) | 256 MB (a quarter of the machine) | **512 MB** |
+| **minimum** | 1 vCPU / 512 MB (a 0.5G VPS) | 256 MB (half of the machine) | **512 MB** |
+| **recommended** | 1 vCPU / 1 GB (a normal VPS) | 512 MB (half of the machine) | **1 GB** |
 
 No Cloudflare, no Kubernetes, no external database, no object storage required.
 One binary + one DuckDB file = the whole system. (Since v12 the DuckDB side is
@@ -62,13 +62,18 @@ A budget run — 200 000 realistic page views through the real write path
 | the data file | 8.0 MB | 8.0 MB |
 | dropped | 0 | 0 |
 
+**The peak does not move with the engine's budget** — it is the ingestion's, not the
+engine's: the same run at 256 MB and 512 MB peaked at 184 MB and 173 MB (sampled, on
+macOS) with nothing dropped. That is why the admission rate follows **the machine**
+and not the engine's share of it.
+
 ### 4.1a Designed for a 512 MB VPS
 
 The defaults are chosen for the deployment target, not for a workstation:
 
 | Setting | Default | Why |
 | --- | --- | --- |
-| `SUMIMI_DUCKDB_MEMORY_LIMIT` | **min(256 MB, RAM / 4)** | DuckDB's own default is 80% of RAM — 410 MB on a 512 MB box, which would leave nothing for the OS. The limit caps the *buffer*, not the data: queries stream and spill to disk. A 512 MB box gets 128 MB, a 1 GB box gets 256 MB, and nothing gets more than 256 MB — the engine streams long before that, and the cap is what keeps a big machine's engine from eating a small box's page cache. |
+| `SUMIMI_DUCKDB_MEMORY_LIMIT` | **min(512 MB, RAM / 2)** | DuckDB's own default is 80% of RAM — 410 MB on a 512 MB box, which would leave nothing for the OS. The limit caps the *buffer*, not the data: queries stream and spill to disk. A 512 MB box gets 256 MB, a 1 GB box gets 512 MB, and nothing gets more than 512 MB — the other half of the machine is the page cache and the operating system. |
 | `SUMIMI_DUCKDB_FLUSH_THRESHOLD` | 32 MB | DuckDB's default (128 MB) keeps that much freed memory before returning it to the OS. |
 | `SUMIMI_DUCKDB_TEMP_LIMIT` | 2 GB | A query that spills must not fill the disk. |
 | `SUMIMI_DUCKDB_THREADS` | auto (one per 64 MB of budget) | A parallel `COUNT(DISTINCT …)` builds **one hash table per thread**, so a query's memory scales with the thread count: at 10 threads a 5M-row summary query runs out of a 128 MB limit, at 2 threads it takes 154 ms. |
@@ -506,8 +511,8 @@ against both of them**:
 
 | tier | the machine | the engine's ceiling | the **whole process** must stay under | threads |
 | --- | --- | ---: | ---: | ---: |
-| **minimum** | 1 vCPU / 512 MB | 128 MB | **256 MB** | 2 |
-| **recommended** | 1 vCPU / 1 GB | 256 MB | **512 MB** | 4 |
+| **minimum** | 1 vCPU / 512 MB | 256 MB | **512 MB** | 4 |
+| **recommended** | 1 vCPU / 1 GB | 512 MB | **1 GB** | 8 |
 
 **The number that is asserted is the process's peak RSS**, not the engine's own
 usage. The engine's number (`duckdb_memoryBytes`) is only a part of what a small

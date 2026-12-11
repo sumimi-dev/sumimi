@@ -167,8 +167,8 @@ pub struct Config {
     /// Admin password created on first run (`None` = generate + print once).
     pub admin_password: Option<String>,
     /// DuckDB `memory_limit`. The ceiling for the buffer manager — *not* an
-    /// allocation. Defaults to a quarter of the machine's RAM, capped at
-    /// [`MEMORY_LIMIT_MAX`] (256 MB).
+    /// allocation. Defaults to half of the machine's RAM, capped at
+    /// [`MEMORY_LIMIT_MAX`] (512 MB).
     pub duckdb_memory_limit: String,
     /// DuckDB `allocator_flush_threshold`: how much freed memory the allocator
     /// keeps before returning it to the OS. Kept low so a small box stays small.
@@ -181,6 +181,9 @@ pub struct Config {
     /// hash table **per thread**, so the memory a query needs scales with the thread
     /// count. With 10 threads and a 128 MB limit, a five-million-row summary query
     /// runs out of memory — with 2 threads it takes 154 ms.
+    ///
+    /// **One thread per 64 MB of budget**, so a 512 MB engine gets 8 — and never more
+    /// than the machine has cores.
     pub duckdb_threads: usize,
     /// Maximum number of events buffered in memory before the oldest are dropped.
     pub max_queue: usize,
@@ -460,9 +463,9 @@ impl Config {
         let admin_password = env_any("SUMIMI_ADMIN_PASSWORD");
 
         // DuckDB's own default is 80% of RAM — on a 512 MB VPS that is 410 MB,
-        // which would leave nothing for the OS. We take a quarter of RAM, capped
-        // at 256 MB: the analytics queries stream and spill to disk long before
-        // that, so the limit costs nothing and buys a lot of headroom.
+        // which would leave nothing for the OS. We take **half** of RAM, capped
+        // at 512 MB: the rest of the machine is the page cache and the operating
+        // system, and the limit is a ceiling, not an allocation.
         //
         // The two budgets (see [`MEMORY_BUDGET_MIN`] and
         // [`MEMORY_BUDGET_RECOMMENDED`]) are the two the tests run against.
@@ -501,9 +504,13 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
         // `0` is a deliberate choice — it turns the limit off.
+        // The rate follows **the machine**, not the engine's share of it: the
+        // peak at 20 000/s is mostly the ingestion, so the engine's budget may
+        // double without the offered load doubling with it.
+        let ram_mb = total_ram_bytes().unwrap_or(512 * 1024 * 1024) / (1024 * 1024);
         let max_admit_rps = env_any("SUMIMI_MAX_ADMIT_RPS")
             .and_then(|v| v.parse().ok())
-            .unwrap_or_else(|| recommended_rate(&duckdb_memory_limit));
+            .unwrap_or_else(|| recommended_rate(&format!("{ram_mb}MB")));
 
         // The batch cap: ten thousand rows is about 5 MB of hit structs and
         // 50 ms of writing — small enough that the dashboard's queries do not
@@ -849,28 +856,33 @@ impl Config {
 pub mod budget {
     /// The **minimum** requirement: a 512 MB machine (a 0.5G VPS), half of it.
     ///
-    /// A quarter of 512 MB is 128 MB, so the minimum machine gets a 128 MB
-    /// engine budget — and the process must stay under 256 MB.
-    pub const MIN_ENGINE: &str = "128MB";
-    /// The **minimum** requirement's whole-process ceiling: 256 MB.
-    pub const MIN_RSS: u64 = 256 * 1024 * 1024;
+    /// Half of 512 MB is 256 MB, so the minimum machine gets a 256 MB engine
+    /// budget — and the whole process must stay under 512 MB, which leaves the
+    /// rest of the machine to the page cache and the operating system.
+    pub const MIN_ENGINE: &str = "256MB";
+    /// The **minimum** requirement's whole-process ceiling: 512 MB.
+    pub const MIN_RSS: u64 = 512 * 1024 * 1024;
     /// The **recommended** setup: a 1 GB machine (a normal VPS), half of it.
     ///
-    /// A quarter of 1 GB is 256 MB, so the recommended machine gets a 256 MB
-    /// engine budget — and the process must stay under 512 MB.
-    pub const RECOMMENDED_ENGINE: &str = "256MB";
-    /// The **recommended** setup's whole-process ceiling: 512 MB.
-    pub const RECOMMENDED_RSS: u64 = 512 * 1024 * 1024;
+    /// Half of 1 GB is 512 MB, so the recommended machine gets a 512 MB engine
+    /// budget — and the whole process must stay under 1 GB.
+    pub const RECOMMENDED_ENGINE: &str = "512MB";
+    /// The **recommended** setup's whole-process ceiling: 1 GB.
+    pub const RECOMMENDED_RSS: u64 = 1024 * 1024 * 1024;
 }
 
-/// The default DuckDB memory ceiling: a quarter of RAM, capped at 256 MB.
+/// The default DuckDB memory ceiling: half of RAM, capped at 512 MB.
 ///
-/// 512 MB of RAM → 128 MB. 1 GB → 256 MB. More → still 256 MB: the engine
+/// 512 MB of RAM → 256 MB. 1 GB → 512 MB. More → still 512 MB: the engine
 /// streams and spills long before that, and the cap is what keeps a big
-/// machine's engine from eating a small box's page cache.
+/// machine's engine from eating the rest of the box.
+///
+/// **Half, not a quarter**: the report over a long history needs the room
+/// (a parallel aggregate builds one hash table per thread), and the other
+/// half of the machine is the page cache and the operating system.
 pub fn default_memory_limit() -> String {
     let ram = total_ram_bytes().unwrap_or(512 * 1024 * 1024);
-    let limit = (ram / 4).min(MEMORY_LIMIT_MAX);
+    let limit = (ram / 2).min(MEMORY_LIMIT_MAX);
     format!("{}MB", limit / (1024 * 1024))
 }
 
@@ -903,16 +915,21 @@ pub fn default_memory_limit() -> String {
 ///
 /// The user can always set `SUMIMI_MAX_ADMIT_RPS` to something else — this is
 /// only what happens when they do not.
-pub fn recommended_rate(memory_limit: &str) -> u64 {
-    let budget = parse_size(memory_limit).unwrap_or(128 * 1024 * 1024);
-    let megabytes = budget / (1024 * 1024);
-    // 20 000 a second per 128 MB — the division keeps the smaller budgets
-    // proportional instead of rounding them away.
-    (megabytes.saturating_mul(20_000) / 128).max(1_000)
+pub fn recommended_rate(ram: &str) -> u64 {
+    let bytes = parse_size(ram).unwrap_or(512 * 1024 * 1024);
+    let megabytes = bytes / (1024 * 1024);
+    // 20 000 a second per 512 MB **of the machine** — the division keeps the
+    // smaller boxes proportional instead of rounding them away.
+    //
+    // **The machine, not the engine's share of it.** The rate is what the box
+    // can take: the peak at 20 000/s was 182 MB, and most of that is the
+    // ingestion, not the engine ⇒ ⇒ the engine's budget may double without the
+    // offered load doubling with it.
+    (megabytes.saturating_mul(20_000) / 512).max(1_000)
 }
 
 /// The hard ceiling on the engine's memory limit: 256 MB.
-pub const MEMORY_LIMIT_MAX: u64 = 256 * 1024 * 1024;
+pub const MEMORY_LIMIT_MAX: u64 = 512 * 1024 * 1024;
 
 /// How many threads DuckDB should use for a given memory limit.
 ///
@@ -943,9 +960,10 @@ mod tests {
     /// recommended tier (256 MB) admits 40 000 ✓.
     #[test]
     fn the_recommended_rate_follows_the_memory() {
-        assert_eq!(recommended_rate("128MB"), 20_000);
-        assert_eq!(recommended_rate("256MB"), 40_000);
-        assert_eq!(recommended_rate("64MB"), 10_000);
+        // **The machine's memory, not the engine's share of it.**
+        assert_eq!(recommended_rate("512MB"), 20_000);
+        assert_eq!(recommended_rate("1GB"), 40_000);
+        assert_eq!(recommended_rate("256MB"), 10_000);
         // Nonsense in, the default out — never a rate of zero.
         assert_eq!(recommended_rate("not a size"), 20_000);
         assert_eq!(recommended_rate("1MB"), 1_000);

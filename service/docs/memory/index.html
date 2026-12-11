@@ -90,8 +90,8 @@
           <tr><th>tier</th><th>the machine</th><th>DuckDB's ceiling</th><th>the whole process</th></tr>
         </thead>
         <tbody>
-          <tr><td>minimum</td><td>1 vCPU / 512 MB</td><td>128 MB</td><td><strong>256 MB</strong></td></tr>
-          <tr><td>recommended</td><td>1 vCPU / 1 GB</td><td>256 MB</td><td><strong>512 MB</strong></td></tr>
+          <tr><td>minimum</td><td>1 vCPU / 512 MB</td><td>256 MB</td><td><strong>512 MB</strong></td></tr>
+          <tr><td>recommended</td><td>1 vCPU / 1 GB</td><td>512 MB</td><td><strong>1 GB</strong></td></tr>
         </tbody>
       </table>
     </div>
@@ -134,9 +134,9 @@
       <strong>And at the limit where the report no longer fits, the server refuses it.</strong>
       These are three years of history — about a thousand visitors a day — read through
       the <strong>cold tier</strong>, so the rows come out of Parquet shards. On the
-      <strong>512 MB</strong> engine the report answers in 2.0 s; on the
-      <strong>256 MB</strong> engine — the recommended tier — it does not fit and the
-      server says so instead of guessing. <strong>SQLite answers at every limit</strong>
+      <strong>512 MB</strong> engine the report answers in 2.0 s; on a
+      <strong>256 MB</strong> engine it does not fit, and the server says so instead of
+      guessing. <strong>SQLite answers at every limit</strong>
       (20.6 s over the same three years) because it reads the rows in place: it wins the
       memory, DuckDB wins the disk by 13&times;, and the limit is what decides between
       them.
@@ -214,7 +214,7 @@
       The rate is the one that is <strong>on by default</strong>, because a box that
       never says no is a box that runs out of memory. When you do not set it, the
       server works it out from the memory it has: <strong>20 000 requests a second
-      for every 128 MB of the database's budget</strong> — the point where the box
+      for every 512 MB of the machine</strong> — the point where the box
       is full but not over. Set it yourself when you know better; set it to
       <code>0</code> to turn the limit off.
     </p>
@@ -361,9 +361,9 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
         215 MB, 128 MB at 178.8 MB, 96 MB at 148.6 MB, 64 MB at 108 MB. So the
         rule for sizing a box is
         <strong>the engine's <code>memory_limit</code> plus about 50 MB, and not
-        more than the tier</strong>. The default limit is a quarter of the machine's
-        RAM, capped at 256 MB — right for the box it runs on, and on a small box it
-        is set explicitly.
+        more than the tier</strong>. The default limit is **half** the machine's
+        RAM, capped at 512 MB — the other half is the page cache and the operating
+        system.
       </p>
     <p><img src="https://x-cmd.com/draw?type=line&title=The+peak+against+the+engine%27s+limit&unit=MB&labels=64+MB%2C96+MB%2C128+MB%2C160+MB%2C256+MB&w=960&h=520&series=the+peak%3A154.1%2C183.9%2C239.9%2C283.6%2C319.1" alt="The peak against the engine's limit" width="760"></p>
     </div>
