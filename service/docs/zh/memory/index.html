@@ -123,8 +123,17 @@
         </tbody>
       </table>
     </div>
-    <p><img src="https://x-cmd.com/draw?type=combo&title=The+four+axes&labels=DuckDB%2CSQLite&series=the+peak+memory+%28GB%29%3A0.34%2C0.05&series=the+data+on+disk+%28GB%29%3A0.36%2C3&line=the+longest+report+%28ms%29%3A206%2C23509&w=960&h=520" alt="四条轴：大小是柱状图，延迟是折线" width="760"></p>
-    <p><img src="https://x-cmd.com/draw?type=combo&title=The+report+over+a+range&labels=6+months%2C1+year%2C3+years&series=DuckDB+%28ms%29%3A94%2C193%2C206&series=SQLite+%28ms%29%3A13522%2C28824%2C23509&line=how+many+times+slower%3A144%2C149%2C114&w=960&h=520" alt="跨时间段的报表" width="760"></p>
+    <p><img src="https://x-cmd.com/draw?type=combo&title=The+four+axes&labels=DuckDB%2CSQLite&series=the+peak+memory+%28GB%29%3A0.6%2C0.06&series=the+data+on+disk+%28GB%29%3A0.27%2C3.61&line=the+longest+report+%28ms%29%3A1612%2C17105&w=960&h=520" alt="四条轴：大小是柱状图，延迟是折线" width="760"></p>
+    <p><img src="https://x-cmd.com/draw?type=combo&title=The+report+over+a+range&labels=186+days%2C547+days%2C1095+days&series=DuckDB+%28ms%29%3A1116%2C1552%2C1612&series=SQLite+%28ms%29%3A7655%2C16788%2C17105&line=how+many+times+slower%3A7%2C11%2C11&w=960&h=520" alt="跨时间段的报表" width="760"></p>
+
+    <p>
+      <strong>而报表装不下的那个限位上，服务端直说不行。</strong>
+      这里是三年的历史 —— 每天大约一千个访客 —— 走<strong>冷层</strong>读出来，也就是那些行来自
+      Parquet 分片。<strong>512 MB</strong> 的引擎上这份报表 1.6 秒答完；<strong>256 MB</strong>
+      的引擎上装不下，服务端直说，不猜。<strong>SQLite 在每个限位上都答得出来</strong>
+      （同样三年 17.1 秒），因为它就地读那些行：它赢内存，DuckDB 赢盘（13 倍），
+      限位决定的是这两者之间选谁。
+    </p>
 
     <div class="callout tip">
       <p class="callout-title">
