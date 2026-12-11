@@ -1152,3 +1152,272 @@ html[lang="zh-CN"] li {
   color: var(--fg-soft);
 }
 
+
+/* ============================================================ the landing page
+   The home page is a landing page, not an article: a promise, three numbers
+   with a picture each, and the two commands that install it. The vocabulary
+   is the one the draw service and the docs share — panels, cards, one idea
+   per block. */
+
+.display {
+  font-size: clamp(2.3rem, 6.2vw, 4.4rem);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+  margin: 0 0 0.35em;
+}
+
+.grad {
+  background: linear-gradient(96deg, var(--accent) 12%, #d97706 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-line {
+  font-size: clamp(1.1rem, 2.2vw, 1.5rem);
+  line-height: 1.45;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin: 0 0 1.1em;
+}
+
+.half {
+  display: block;
+}
+
+.half-warm {
+  color: var(--accent-fg);
+}
+
+.half-cool {
+  color: var(--fg);
+}
+
+.hero-sub {
+  max-width: 56ch;
+}
+
+.hero-why {
+  margin: 18px 0 0;
+  font-size: 12.5px;
+  color: var(--fg-faint);
+}
+
+.hero-why a {
+  color: inherit;
+}
+
+.hero-why a:hover {
+  color: var(--accent-fg);
+}
+
+.section-head {
+  max-width: 70ch;
+  margin-bottom: clamp(28px, 4vw, 48px);
+}
+
+.section-head h2 {
+  margin-bottom: 0.4em;
+}
+
+.section-head .lede {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--fg-soft);
+  font-size: 1.04rem;
+}
+
+/* ------------------------------------------------------------------ panels */
+
+.panel {
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 15px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-faint);
+  letter-spacing: 0.04em;
+}
+
+.panel-head .tag {
+  margin-left: auto;
+  border: 1px solid var(--accent-soft);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  color: var(--accent-fg);
+}
+
+.panel-body {
+  padding: 18px;
+}
+
+.chart-holder {
+  background: var(--bg-soft);
+  border-radius: 8px;
+  padding: 14px;
+  display: grid;
+  place-items: center;
+}
+
+.chart-holder img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart-holder a {
+  display: block;
+  width: 100%;
+}
+
+.chart-holder a:hover img {
+  opacity: 0.86;
+}
+
+/* ------------------------------------------------------------------- cards */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+}
+
+.card-shot {
+  padding: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-soft);
+  border-radius: 8px;
+}
+
+.card-shot img {
+  width: 100%;
+  height: auto;
+}
+
+.card-note {
+  margin-top: auto;
+  padding: 14px 16px 16px;
+  font-size: 0.94rem;
+  color: var(--fg-soft);
+  line-height: 1.55;
+}
+
+.card-note strong {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------- the case */
+
+.case-line {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  margin: 0 0 12px;
+  font-size: clamp(1.05rem, 1.8vw, 1.32rem);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.45;
+}
+
+.case-line.is-good {
+  color: var(--fg);
+}
+
+.case-line.is-bad {
+  color: var(--fg-faint);
+  font-weight: 600;
+}
+
+.case-mark {
+  flex: none;
+}
+
+.case-p {
+  font-size: 1rem;
+  color: var(--fg-soft);
+  margin: 0 0 0.6rem;
+  line-height: 1.65;
+  max-width: 74ch;
+}
+
+.case-p b {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ prompt */
+
+.prompt-box {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  overflow: hidden;
+}
+
+.prompt-box pre {
+  margin: 0;
+  padding: 16px 18px;
+  font-size: 0.84rem;
+  line-height: 1.7;
+  color: var(--code-fg);
+  overflow-x: auto;
+}
+
+/* -------------------------------------------------------------- the buttons */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-card);
+  color: var(--fg);
+  padding: 0.62rem 1.2rem;
+  border-radius: 999px;
+  font-size: 0.98rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.18s;
+}
+
+.btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn.is-primary:hover {
+  background: var(--accent-fg);
+  border-color: var(--accent-fg);
+  color: #fff;
+}
