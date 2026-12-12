@@ -214,6 +214,10 @@
     autoRefresh: true,
     /** The data of the site view, once it is loaded. */
     site: null,
+    /** The page on screen: `wall`, `site`, `settings`, `status` or `tv`. */
+    view: 'wall',
+    /** The left bar is hidden — the wall takes the whole window. */
+    sideOff: false,
     /** The information screen: one website, full window, meant for a TV. */
     tv: false,
     /** How often the information screen moves to the next website; 0 = never. */
@@ -228,15 +232,16 @@
     order: [],
     /** The instance's own health — the self-check. */
     status: null,
+    /** When the numbers last arrived (milliseconds) — the wall's truth. */
+    lastSuccess: 0,
+    /** The websites whose last load failed: they keep their old numbers. */
+    failed: {},
     /** Whether the self-check screen is open. */
     statusOpen: false
   };
 
   /** Root element; the backend's HTML shell provides `<div id="app">`. */
   var root = document.getElementById('app') || document.body;
-
-  /** The modal's root; created on demand. */
-  var modalRoot = null;
 
   /** The configuration layer's root; created on demand. */
   var configRoot = null;
@@ -520,6 +525,20 @@
         }
 
         if (response.status === 401) {
+          // **A silent refresh, once** ⇒ ⇒ ⇒ the token is refreshed and the
+          // request is retried ⇒ ⇒ ⇒ (a wall that sits for a week must not
+          // land on a login form nobody can fill in ✓ ⇒ ⇒ ⇒ and a hiccup
+          // that answers 401 once does not log anybody out ✓).
+          if (!opts._retried && state.token) {
+            return refreshToken().then(function (token) {
+              if (!token) throw new ApiError('Your session expired. Please sign in again.', 401);
+              state.token = token;
+              writeToken(token);
+              var retry = options || {};
+              retry._retried = true;
+              return request(path, retry);
+            });
+          }
           throw new ApiError('Your session expired. Please sign in again.', 401);
         }
 
@@ -700,6 +719,24 @@
     }
   }
 
+  /** Whether the bar on the left is hidden. */
+  function readSide() {
+    try {
+      return window.localStorage.getItem('sumimi.side') === 'off';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** Keep the bar's state on this machine. */
+  function writeSide() {
+    try {
+      window.localStorage.setItem('sumimi.side', state.sideOff ? 'off' : 'on');
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
   /**
    * Read the pinned theme: `dark` or `light`.
    *
@@ -757,6 +794,8 @@
     });
 
     if (params.site) state.openSiteId = params.site;
+    if (params.view) state.view = params.view;
+    if (state.view === 'tv') state.tv = true;
 
     // **The window in the URL belongs to whoever is on screen**: the site's,
     // when a site is open, and the wall's otherwise.
@@ -800,6 +839,7 @@
   function writeHashState() {
     var parts = [];
 
+    if (state.view && state.view !== 'wall') parts.push('view=' + state.view);
     if (state.tv) parts.push('view=tv');
     if (state.openSiteId) parts.push('site=' + encodeURIComponent(state.openSiteId));
     if (state.tvRotate) parts.push('rotate=' + state.tvRotate);
@@ -822,6 +862,20 @@
     if (hash !== window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search + hash);
     }
+  }
+
+  /**
+   * A new token, if the old one can be refreshed.
+   * @returns {Promise<string|null>}
+   */
+  function refreshToken() {
+    return request('/api/auth/refresh', { method: 'POST', auth: false, _retried: true })
+      .then(function (result) {
+        return result && result.token ? result.token : null;
+      })
+      .catch(function () {
+        return null;
+      });
   }
 
   // --- branding ------------------------------------------------------------
@@ -1061,57 +1115,20 @@
   function renderShell() {
     clear(root);
 
-    // The **marked** traffic — the bots, the developer's own clicks — is not
-    // part of the numbers. The dropdown asks for the kinds it wants to see:
-    // a group and the kinds in it.
-    //
-    // The groups are rebuilt every time the shell is rendered ⇒ the old ones
-    // are dropped first.
-    markerGroups = [];
-    var markedSelect = el('details', { class: 'marked-select', id: 'sumimi-markers' }, [
-      el('summary', {}, [el('span', { text: 'Marked' }), el('span', { class: 'marked-count', id: 'sumimi-marked-count' })]),
-      el('div', { class: 'marked-list' }, MARKER_GROUPS.map(function (group) {
-        var kinds = group.kinds || [{ kind: group.kind, label: group.label }];
-        var leaves = kinds.map(function (kind) { return kind.kind; });
-
-        var groupBox = el('input', { type: 'checkbox' });
-        var children = kinds.map(function (kind) {
-          var box = el('input', { type: 'checkbox' });
-          box.addEventListener('change', function () {
-            if (box.checked) {
-              if (state.markers.indexOf(kind.kind) === -1) state.markers.push(kind.kind);
-            } else {
-              state.markers = state.markers.filter(function (leaf) {
-                return leaf !== kind.kind;
-              });
-            }
-            syncMarkerBoxes();
-            syncMarkedCount();
-            reloadEverything();
-          });
-          return { box: box, leaf: kind.kind };
-        });
-
-        groupBox.addEventListener('change', function () {
-          // Picking the group picks all of its kinds; unpicking unpicks them.
-          state.markers = state.markers.filter(function (leaf) {
-            return leaves.indexOf(leaf) === -1;
-          });
-          if (groupBox.checked) state.markers = state.markers.concat(leaves);
-          syncMarkerBoxes();
-          syncMarkedCount();
-          reloadEverything();
-        });
-
-        markerGroups.push({ box: groupBox, leaves: leaves, children: children });
-
-        return el('div', { class: 'marked-group' }, [
-          el('label', { class: 'marked-item' }, [groupBox, group.label])
-        ].concat(children.map(function (child) {
-          return el('label', { class: 'marked-item marked-sub' }, [child.box, labelOf(child.leaf)]);
-        })));
-      }))
-    ]);
+    /**
+     * One of the navigation's links.
+     * @param {string} label
+     * @param {string} view  the page it goes to
+     * @returns {HTMLElement}
+     */
+    function navLink(label, view) {
+      return el('button', {
+        type: 'button',
+        class: 'side-link' + (state.view === view ? ' is-active' : ''),
+        'aria-current': state.view === view ? 'page' : null,
+        onclick: function () { go(view); }
+      }, [label]);
+    }
 
     var refreshButton = el('button', {
       type: 'button',
@@ -1178,39 +1195,68 @@
       text: state.user && state.user.username ? state.user.username : ''
     });
 
-    wallRoot = el('div', { class: 'wall' });
+    // **The wall's own node** ⇒ ⇒ ⇒ it survives the shell being rebuilt
+    // (which happens when the websites arrive ⇒ ⇒ ⇒ and the bar on the left
+    // has to learn about them ✓).
+    if (!wallRoot) wallRoot = el('div', { class: 'wall' });
+
+    // **The top bar is small on purpose** ⇒ ⇒ ⇒ (the bar on the left holds
+    // the navigation and the websites ⇒ ⇒ ⇒ and this one holds only what
+    // belongs to every page ⇒ ⇒ ⇒).
+    var toggle = el('button', {
+      type: 'button',
+      class: 'btn btn-icon side-toggle',
+      title: state.sideOff ? 'Show the bar' : 'Hide the bar',
+      'aria-label': state.sideOff ? 'Show the bar' : 'Hide the bar',
+      onclick: function () {
+        state.sideOff = !state.sideOff;
+        writeSide();
+        renderShell();
+      }
+    }, ['\u2630']);
 
     var header = el('header', { class: 'topbar' }, [
-      el('div', { class: 'brand' }, [pawLogo(),
-        el('span', { class: 'brand-name', text: 'Sumimi' })
-      ]),
-      el('div', { class: 'topbar-controls' }, [
-        el('div', { class: 'field field-inline' }, [
-          markedSelect
-        ])
-      ]),
+      toggle,
+      el('h1', { class: 'topbar-title', text: pageTitle() }),
       el('div', { class: 'topbar-right' }, [
-        el('button', {
-          type: 'button',
-          class: 'btn btn-sm',
-          title: "The instance's own health",
-          onclick: function () {
-            openStatus();
-          }
-        }, ['Status']),
-        el('button', {
-          type: 'button',
-          class: 'btn btn-sm',
-          title: "This instance's settings",
-          onclick: function () {
-            openInstance();
-          }
-        }, ['Instance']),
-        autoButton, refreshButton, themeButton, userName, logout
+        themeButton, userName, logout
       ])
     ]);
 
-    root.appendChild(el('div', { class: 'app-shell' + (state.tv ? ' is-tv' : '') }, [header, wallRoot]));
+    // **The bar on the left** — the navigation and the websites ⇒ ⇒ ⇒ it
+    // is the thing that *collects* the instance ⇒ ⇒ ⇒ (and it folds away, so
+    // the wall can take the whole window ⇒ ⇒ ⇒).
+    var side = el('aside', { class: 'side' }, [
+      el('div', { class: 'side-head' }, [
+        el('span', { class: 'brand' }, [
+          pawLogo(),
+          el('span', { class: 'brand-name', text: 'Sumimi' })
+        ])
+      ]),
+      el('div', { class: 'side-list' }, [
+        navLink('Wall', 'wall'),
+        navLink('Health', 'status'),
+        navLink('Settings', 'settings')
+      ]),
+      el('div', { class: 'side-list side-sites' }, [
+        el('p', { class: 'side-title', text: 'Websites' })
+      ].concat(state.websites.map(function (website) {
+        return el('button', {
+          type: 'button',
+          class: 'side-site' + (state.openSiteId === website.id ? ' is-active' : ''),
+          title: website.domain || website.name,
+          onclick: function () { openSite(website.id); }
+        }, [
+          el('span', { class: 'side-site-mark', text: (website.name || '?').charAt(0) }),
+          el('span', { class: 'side-site-name', text: website.name || website.domain || website.id })
+        ]);
+      })))
+    ]);
+
+    root.appendChild(el('div', { class: 'app-shell' + (state.tv ? ' is-tv' : '') }, [
+      header,
+      el('div', { class: 'shell' + (state.sideOff ? ' side-off' : '') }, [side, el('div', { class: 'content' }, [wallRoot])])
+    ]));
 
     root._sumimi = { themeButton: themeButton };
     syncRangeButtons();
@@ -1237,6 +1283,48 @@
   }
 
   // --- the order -------------------------------------------------------------
+
+  /**
+   * The form that adds a website.
+   *
+   * **The empty state says to add one ⇒ ⇒ ⇒ so the button is right there** ⇒
+   * ⇒ ⇒ (telling somebody to go and do it somewhere else is the same as not
+   * having it ✓ ⇒ ⇒ ⇒).
+   */
+  function newWebsiteForm() {
+    var nameInput = el('input', { type: 'text', class: 'field-input', placeholder: 'The name of the site' });
+    var domainInput = el('input', { type: 'text', class: 'field-input', placeholder: 'example.com' });
+    var note = el('p', { class: 'empty-hint' });
+
+    var add = el('button', {
+      type: 'button',
+      class: 'btn btn-primary',
+      onclick: function () {
+        var name = nameInput.value.trim();
+        if (!name) {
+          note.textContent = 'The site needs a name.';
+          return;
+        }
+        add.disabled = true;
+        note.textContent = 'Adding…';
+        request('/api/websites', {
+          method: 'POST',
+          body: { name: name, domain: domainInput.value.trim() || null }
+        }).then(function () {
+          loadWall();
+        }).catch(function (error) {
+          add.disabled = false;
+          note.textContent = errorMessage(error);
+        });
+      }
+    }, ['Add the website']);
+
+    return el('div', { class: 'new-site' }, [
+      el('div', { class: 'new-site-fields' }, [nameInput, domainInput]),
+      add,
+      note
+    ]);
+  }
 
   /**
    * The websites in the order the wall shows them.
@@ -1280,6 +1368,109 @@
       });
   }
 
+  /**
+   * The name of the page on screen — the top bar's title.
+   * @returns {string}
+   */
+  function pageTitle() {
+    if (state.tv) {
+      var website = findWebsite(state.openSiteId);
+      return website ? (website.name || website.domain || website.id) : 'The information screen';
+    }
+    if (state.view === 'status') return 'Health';
+    if (state.view === 'settings') {
+      var site = findWebsite(state.openSiteId);
+      return site ? (site.name || site.domain || site.id) : 'Settings';
+    }
+    if (state.view === 'site') {
+      var own = findWebsite(state.openSiteId);
+      return own ? (own.name || own.domain || own.id) : 'Websites';
+    }
+    return 'Websites';
+  }
+
+  /**
+   * Go to another page.
+   *
+   * **Every page has its own address** ⇒ ⇒ ⇒ (the browser's back button
+   * works ⇒ ⇒ ⇒ and a link can be shared ⇒ ⇒ ⇒).
+   * @param {string} view
+   */
+  function go(view) {
+    if (view === 'wall') {
+      closeSite();
+      return;
+    }
+    if (view === 'status') {
+      openStatus();
+      return;
+    }
+    if (view === 'settings') {
+      openInstance();
+      return;
+    }
+  }
+
+
+  /**
+   * The **marked** traffic — the bots, the developer's own clicks — is not
+   * part of the numbers. The dropdown asks for the kinds it wants to see: a
+   * group and the kinds in it.
+   */
+  function markedPicker() {
+    // The groups are rebuilt every time ⇒ the old ones are dropped first.
+    markerGroups = [];
+    var select = el('details', { class: 'marked-select', id: 'sumimi-markers' }, [
+      el('summary', {}, [
+        el('span', { text: 'Marked' }),
+        el('span', { class: 'marked-count', id: 'sumimi-marked-count' })
+      ]),
+      el('div', { class: 'marked-list' }, MARKER_GROUPS.map(function (group) {
+        var kinds = group.kinds || [{ kind: group.kind, label: group.label }];
+        var leaves = kinds.map(function (kind) { return kind.kind; });
+
+        var groupBox = el('input', { type: 'checkbox' });
+        var children = kinds.map(function (kind) {
+          var box = el('input', { type: 'checkbox' });
+          box.addEventListener('change', function () {
+            if (box.checked) {
+              if (state.markers.indexOf(kind.kind) === -1) state.markers.push(kind.kind);
+            } else {
+              state.markers = state.markers.filter(function (leaf) {
+                return leaf !== kind.kind;
+              });
+            }
+            syncMarkerBoxes();
+            syncMarkedCount();
+            reloadEverything();
+          });
+          return { box: box, leaf: kind.kind };
+        });
+
+        groupBox.addEventListener('change', function () {
+          // Picking the group picks all of its kinds; unpicking unpicks them.
+          state.markers = state.markers.filter(function (leaf) {
+            return leaves.indexOf(leaf) === -1;
+          });
+          if (groupBox.checked) state.markers = state.markers.concat(leaves);
+          syncMarkerBoxes();
+          syncMarkedCount();
+          reloadEverything();
+        });
+
+        markerGroups.push({ box: groupBox, leaves: leaves, children: children });
+
+        return el('div', { class: 'marked-group' }, [
+          el('label', { class: 'marked-item' }, [groupBox, group.label])
+        ].concat(children.map(function (child) {
+          return el('label', { class: 'marked-item marked-sub' }, [child.box, labelOf(child.leaf)]);
+        })));
+      }))
+    ]);
+
+    return select;
+  }
+
   // --- the wall ------------------------------------------------------------
 
   /**
@@ -1303,11 +1494,12 @@
         el('p', { class: 'wall-sub', id: 'sumimi-wall-sub', text: '' })
       ]),
       rangePicker(),
+      markedPicker(),
       el('div', { class: 'wall-tools' }, [
         el('div', { class: 'wall-status' }, [
           el('span', { id: 'sumimi-wall-live' }, [
             el('span', { class: 'lamp' }),
-            el('span', { text: 'Live' })
+            el('span', { class: 'lamp-word', text: 'Live' })
           ]),
           el('span', { id: 'sumimi-wall-slowest' }, [
             el('span', { text: 'Slowest ' }),
@@ -1336,6 +1528,8 @@
       ])
     ]);
 
+    // **The marked traffic** — it changes the numbers ⇒ ⇒ ⇒ so it belongs
+    // with the window, not with the page furniture ⇒ ⇒ ⇒.
     var grid = el('div', { class: 'wall-grid', 'data-cols': String(state.cols) });
 
     wallRoot.appendChild(head);
@@ -1344,7 +1538,8 @@
     if (!state.websites.length) {
       wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
         el('p', { class: 'empty-title', text: 'No websites yet' }),
-        el('p', { class: 'empty-hint', text: 'Create a website in Sumimi, then it shows up here.' })
+        el('p', { class: 'empty-hint', text: 'Add one, point the tracker at it, and the traffic shows up here.' }),
+        newWebsiteForm()
       ]));
       return;
     }
@@ -1365,8 +1560,11 @@
    * @returns {HTMLElement}
    */
   function siteScreen(website, data, index) {
+    var failed = !!state.failed[website.id];
+    var loading = !data;
+
     var screen = el('article', {
-      class: 'screen',
+      class: 'screen' + (failed ? ' is-stale' : '') + (loading ? ' is-loading' : ''),
       tabindex: '0',
       role: 'button',
       draggable: 'true',
@@ -1472,7 +1670,10 @@
     ].forEach(function (pair) {
       metrics.appendChild(el('div', { class: 'screen-metric' }, [
         el('p', { class: 'screen-label', text: pair[0] }),
-        el('p', { class: 'screen-value', text: num(pair[1] && pair[1].value) })
+        // **Nothing yet is a dash, not a zero** ⇒ ⇒ ⇒ (a wall that says 0
+        // before the first answer is lying ⇒ ⇒ ⇒ and a site with no traffic
+        // in the window is a different thing altogether ✓).
+        el('p', { class: 'screen-value', text: data ? num(pair[1] && pair[1].value) : '—' })
       ]));
     });
     screen.appendChild(metrics);
@@ -1482,6 +1683,13 @@
     lists.appendChild(miniList('Sources', data && data.referrers, 'name'));
     lists.appendChild(miniList('Regions', data && data.regions, 'name'));
     screen.appendChild(lists);
+
+    // **A panel that could not be loaded says so** ⇒ ⇒ ⇒ (it keeps the
+    // numbers it had ⇒ ⇒ ⇒ but they are marked as old ⇒ ⇒ ⇒ and nobody
+    // reads them as current ✓).
+    if (failed) {
+      screen.appendChild(el('p', { class: 'screen-stale', text: 'Not updated — the last attempt failed' }));
+    }
 
     return screen;
   }
@@ -1548,6 +1756,9 @@
         var settings = results[1];
         state.websites = Array.isArray(websites) ? websites : [];
         state.order = (settings && Array.isArray(settings.order)) ? settings.order : [];
+        // **The bar on the left learns about the websites** ⇒ ⇒ ⇒ (it is the
+        // place they are collected ⇒ ⇒ ⇒).
+        renderShell();
 
         // Keep the open site only if it is still there.
         if (state.openSiteId && !findWebsite(state.openSiteId)) {
@@ -1571,6 +1782,8 @@
         stopLoading();
         setWallState(false);
         lastLoad.total = Date.now() - started;
+        state.lastSuccess = Date.now();
+        syncLiveState();
         showTiming();
         loadStatus();
       })
@@ -1585,7 +1798,12 @@
         clear(wallRoot);
         wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
           el('p', { class: 'empty-title', text: 'Could not load the wall' }),
-          el('p', { class: 'empty-hint', text: errorMessage(error) })
+          el('p', { class: 'empty-hint', text: errorMessage(error) }),
+          el('button', {
+            type: 'button',
+            class: 'btn',
+            onclick: function () { loadWall(); }
+          }, ['Try again'])
         ]));
       });
   }
@@ -1621,11 +1839,19 @@
         referrers: results[3],
         regions: results[4]
       };
+      delete state.failed[website.id];
       paintWallSite(website);
     }).catch(function (error) {
       if (error instanceof ApiError && error.status === 401) {
         handleUnauthorized();
+        return;
       }
+      // **The failure is recorded** ⇒ ⇒ ⇒ the panel keeps its numbers and
+      // says they are old ⇒ ⇒ ⇒ (swallowing it would leave a green lamp
+      // over yesterday's numbers ✓ ⇒ ⇒ ⇒ which is the worst thing a wall
+      // can do ✓).
+      state.failed[website.id] = true;
+      paintWallSite(website);
     });
   }
 
@@ -1656,9 +1882,14 @@
   function startClock() {
     var tick = function () {
       var clock = document.getElementById('sumimi-clock');
-      if (!clock) return;
-      var now = new Date();
-      clock.textContent = now.toLocaleTimeString('en-GB', { hour12: false });
+      if (clock) {
+        var now = new Date();
+        clock.textContent = now.toLocaleTimeString('en-GB', { hour12: false });
+      }
+      // **The wall's own freshness** — it changes with the clock, not with
+      // the load ⇒ ⇒ ⇒ so a screen that stopped updating says so even when
+      // nothing else happens ✓.
+      syncLiveState();
     };
     tick();
     window.setInterval(tick, 1000);
@@ -1677,6 +1908,24 @@
     if (updated) {
       updated.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
     }
+  }
+
+  /**
+   * Whether the numbers on the wall are fresh.
+   *
+   * **A screen that quietly stops updating must stop saying "live"** ⇒ ⇒ ⇒
+   * (the lamp turns amber and the word changes ⇒ ⇒ ⇒ and nobody reads a
+   * number off a wall that thinks it is current ✓).
+   */
+  function syncLiveState() {
+    var live = document.getElementById('sumimi-wall-live');
+    if (!live) return;
+
+    var stale = state.lastSuccess > 0 && (Date.now() - state.lastSuccess) > 2 * REFRESH_MS;
+    var lamp = live.querySelector('.lamp');
+    if (lamp) lamp.classList.toggle('is-stale', stale);
+    var words = live.querySelector('.lamp-word');
+    if (words) words.textContent = stale ? 'Stale' : 'Live';
   }
 
   /**
@@ -1716,15 +1965,28 @@
       (state.websites.length === 1 ? ' website' : ' websites');
   }
 
-  /** Refresh the wall on a timer. */
+  /**
+   * Refresh on a timer.
+   *
+   * **Whatever is on screen refreshes** — the wall, the site view and the
+   * information screen alike ⇒ ⇒ (a screen that quietly stops updating while
+   * it still says "live" is the worst thing a wall can do ✓ ⇒ ⇒ ⇒ so the
+   * timer follows what is open ✓).
+   */
   function scheduleRefresh() {
     if (refreshTimer) {
       window.clearTimeout(refreshTimer);
       refreshTimer = null;
     }
-    if (!state.autoRefresh || state.openSiteId) return;
+    if (!state.autoRefresh) return;
     refreshTimer = window.setTimeout(function () {
-      loadWall();
+      if (state.tv) {
+        loadTv();
+      } else if (state.openSiteId) {
+        loadSite();
+      } else {
+        loadWall();
+      }
       scheduleRefresh();
     }, REFRESH_MS);
   }
@@ -1744,6 +2006,7 @@
     // The wall keeps its own window; the site brings its own.
     saveView(state.wallView);
     state.tv = true;
+    state.view = 'tv';
     state.openSiteId = siteId;
     useView(viewOf(siteId));
     writeHashState();
@@ -1757,6 +2020,7 @@
   function closeTv() {
     if (state.openSiteId) saveView(viewOf(state.openSiteId));
     state.tv = false;
+    state.view = 'wall';
     state.openSiteId = null;
     useView(state.wallView);
     writeHashState();
@@ -2057,6 +2321,8 @@
    */
   function openConfig(siteId) {
     closeConfig();
+    state.view = 'settings';
+    writeHashState();
 
     var website = findWebsite(siteId);
     if (!website) return;
@@ -2146,16 +2412,21 @@
       }
     }, ['Save']);
 
-    var card = el('div', { class: 'config-card', role: 'dialog', 'aria-modal': 'true' }, [
+    // **The configuration is a page** ⇒ ⇒ ⇒ (its own address ⇒ ⇒ ⇒ and
+    // nothing floats over anything ⇒ ⇒ ⇒).
+    clear(wallRoot);
+    wallRoot.className = 'wall is-settings';
+
+    var card = el('div', { class: 'config-card' }, [
       el('div', { class: 'config-head' }, [
         el('h2', { class: 'config-title', text: website.name || website.domain || website.id }),
         el('button', {
           type: 'button',
-          class: 'btn btn-icon',
-          title: 'Close',
-          'aria-label': 'Close',
+          class: 'btn btn-sm',
+          title: 'Back to the wall',
+          'aria-label': 'Back to the wall',
           onclick: function () { closeConfig(); }
-        }, ['\u2715'])
+        }, ['\u2190 Wall'])
       ]),
       el('div', { class: 'config-body' }, [
         el('section', { class: 'config-section' }, [
@@ -2192,22 +2463,16 @@
       ])
     ]);
 
-    var backdrop = el('div', {
-      class: 'modal-backdrop',
-      onclick: function (event) {
-        if (event.target === backdrop) closeConfig();
-      }
-    }, [card]);
-
-    document.body.appendChild(backdrop);
-    configRoot = backdrop;
+    wallRoot.appendChild(card);
+    configRoot = card;
   }
 
-  /** Close the configuration. */
+  /** Back to the wall. */
   function closeConfig() {
-    if (!configRoot) return;
-    configRoot.parentNode.removeChild(configRoot);
     configRoot = null;
+    state.view = 'wall';
+    writeHashState();
+    renderWall();
   }
 
   /**
@@ -2286,6 +2551,8 @@
    */
   function openInstance() {
     closeConfig();
+    state.view = 'settings';
+    writeHashState();
 
     var rows = [];
     var switchesBox = el('div', { class: 'config-switches' }, [
@@ -2346,16 +2613,21 @@
       }
     }, ['The defaults Umami has']);
 
-    var card = el('div', { class: 'config-card', role: 'dialog', 'aria-modal': 'true' }, [
+    // **The configuration is a page** ⇒ ⇒ ⇒ (its own address ⇒ ⇒ ⇒ and
+    // nothing floats over anything ⇒ ⇒ ⇒).
+    clear(wallRoot);
+    wallRoot.className = 'wall is-settings';
+
+    var card = el('div', { class: 'config-card' }, [
       el('div', { class: 'config-head' }, [
         el('h2', { class: 'config-title', text: 'This instance' }),
         el('button', {
           type: 'button',
-          class: 'btn btn-icon',
-          title: 'Close',
-          'aria-label': 'Close',
+          class: 'btn btn-sm',
+          title: 'Back to the wall',
+          'aria-label': 'Back to the wall',
           onclick: function () { closeConfig(); }
-        }, ['\u2715'])
+        }, ['\u2190 Wall'])
       ]),
       el('div', { class: 'config-body' }, [
         el('section', { class: 'config-section' }, [
@@ -2367,15 +2639,8 @@
       ])
     ]);
 
-    var backdrop = el('div', {
-      class: 'modal-backdrop',
-      onclick: function (event) {
-        if (event.target === backdrop) closeConfig();
-      }
-    }, [card]);
-
-    document.body.appendChild(backdrop);
-    configRoot = backdrop;
+    wallRoot.appendChild(card);
+    configRoot = card;
   }
 
   /**
@@ -2484,6 +2749,8 @@
    */
   function openStatus() {
     state.statusOpen = true;
+    state.view = 'status';
+    writeHashState();
     renderStatus();
     loadStatus().then(renderStatus);
   }
@@ -2491,7 +2758,8 @@
   /** Close the self-check. */
   function closeStatus() {
     state.statusOpen = false;
-    if (wallRoot) wallRoot.className = 'wall';
+    state.view = 'wall';
+    writeHashState();
     renderWall();
   }
 
@@ -2650,58 +2918,30 @@
     // The wall keeps its own window; the site brings its own.
     saveView(state.wallView);
     state.openSiteId = id;
+    state.view = 'site';
     useView(viewOf(id));
     writeHashState();
-    showModal();
+    renderSite();
     loadSite();
     scheduleRefresh();
   }
 
-  /** Close the site view. */
+  /** Back to the wall. */
   function closeSite() {
     if (state.openSiteId) saveView(viewOf(state.openSiteId));
     state.openSiteId = null;
     state.site = null;
+    state.view = 'wall';
     useView(state.wallView);
     writeHashState();
-    if (modalRoot) {
-      clear(modalRoot);
-      modalRoot.parentNode.removeChild(modalRoot);
-      modalRoot = null;
-    }
+    renderWall();
     scheduleRefresh();
-  }
-
-  /** Create the modal and put the site's name in it. */
-  function showModal() {
-    if (modalRoot) return;
-
-    var backdrop = el('div', {
-      class: 'modal-backdrop',
-      onclick: function (event) {
-        if (event.target === backdrop) closeSite();
-      }
-    });
-
-    var modal = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' });
-    var head = el('div', { class: 'modal-head' });
-    var body = el('div', { class: 'modal-body' });
-
-    modal.appendChild(head);
-    modal.appendChild(body);
-    backdrop.appendChild(modal);
-    document.body.appendChild(backdrop);
-
-    modalRoot = backdrop;
-    modalRoot._head = head;
-    modalRoot._body = body;
-    modalRoot._modal = modal;
   }
 
   /** Load everything the site view shows. */
   function loadSite() {
     var website = findWebsite(state.openSiteId);
-    if (!website || !modalRoot) return;
+    if (!website || !wallRoot) return;
 
     var id = encodeURIComponent(website.id);
     var query = statsQuery();
@@ -2764,11 +3004,17 @@
           handleUnauthorized();
           return;
         }
-        if (!modalRoot) return;
-        clear(modalRoot._body);
-        modalRoot._body.appendChild(el('div', { class: 'empty' }, [
+        if (!wallRoot) return;
+        clear(wallRoot);
+        wallRoot.className = 'wall is-site';
+        wallRoot.appendChild(el('div', { class: 'empty' }, [
           el('p', { class: 'empty-title', text: 'Could not load this website' }),
-          el('p', { class: 'empty-hint', text: errorMessage(error) })
+          el('p', { class: 'empty-hint', text: errorMessage(error) }),
+          el('button', {
+            type: 'button',
+            class: 'btn',
+            onclick: function () { loadSite(); }
+          }, ['Try again'])
         ]));
       });
   }
@@ -2777,15 +3023,23 @@
    * Render the site view inside the modal.
    */
   function renderSite() {
-    if (!modalRoot || !state.site) return;
+    if (!wallRoot || !state.site) return;
 
     var website = state.site.website;
     var data = state.site.data;
 
-    // --- the head ---
-    clear(modalRoot._head);
+    // **The site view is a page of its own** ⇒ ⇒ ⇒ (its own address ⇒ ⇒ ⇒
+    // and nothing floats over the wall ⇒ ⇒ ⇒).
+    clear(wallRoot);
+    wallRoot.className = 'wall is-site';
 
-    modalRoot._head.appendChild(el('div', { class: 'modal-title' }, [
+    var head = el('div', { class: 'page-head' });
+    var body = el('div', { class: 'page-body' });
+    wallRoot.appendChild(head);
+    wallRoot.appendChild(body);
+
+    // --- the head ---
+    head.appendChild(el('div', { class: 'page-title' }, [
       el('span', { class: 'screen-favicon', text: (website.name || '?').charAt(0) }),
       el('h2', { text: website.name || website.domain || website.id })
     ]));
@@ -2821,19 +3075,20 @@
       title: 'Fill the screen',
       'aria-label': 'Fill the screen',
       onclick: function () {
-        modalRoot._modal.classList.toggle('is-wide');
+        // **Wider or narrower** — the page's own measure, not a pane's.
+        if (wallRoot) wallRoot.classList.toggle('is-wide');
       }
     }, ['⤢']);
 
     var closeButton = el('button', {
       type: 'button',
-      class: 'btn btn-icon',
-      title: 'Close',
-      'aria-label': 'Close',
+      class: 'btn btn-sm',
+      title: 'Back to the wall',
+      'aria-label': 'Back to the wall',
       onclick: function () {
         closeSite();
       }
-    }, ['✕']);
+    }, ['← Wall']);
 
     var timing = el('span', {
       class: 'timing',
@@ -2862,7 +3117,7 @@
       }
     }, ['\u2699']);
 
-    modalRoot._head.appendChild(el('div', { class: 'modal-tools' }, [
+    head.appendChild(el('div', { class: 'page-tools' }, [
       rangePicker(),
       timing,
       compareButton,
@@ -2874,10 +3129,8 @@
     ]));
 
     // --- the body ---
-    clear(modalRoot._body);
-
-    var inner = el('div', { class: 'modal-body-inner' });
-    modalRoot._body.appendChild(inner);
+    var inner = el('div', { class: 'page-body-inner' });
+    body.appendChild(inner);
 
     // The filters that are in force.
     var filterBar = el('div', { class: 'filter-bar' });
@@ -3819,6 +4072,7 @@
   function enterDashboard() {
     applyTheme(readTheme());
     state.views = readViews();
+    state.sideOff = readSide();
     renderShell();
     readHashState();
     startClock();

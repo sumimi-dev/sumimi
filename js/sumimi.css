@@ -9,7 +9,7 @@
  *   * the **wall** (大屏) — a monitoring wall: every website is one panel on a
  *     single canvas, and the canvas is dark;
  *   * the **site view** (信息站) — the Umami-shaped detail view, opened over
- *     the wall in a centred modal.
+ *     the site view, each one at its own address.
  *
  * There is no page navigation anywhere: the wall and the site view are two
  * layers of one document.
@@ -956,7 +956,7 @@ p {
   min-width: 0;
   align-items: center;
   overflow: hidden;
-  font-size: 14.5px;
+  font-size: 17px;
   font-weight: 620;
   letter-spacing: 0.01em;
 }
@@ -1088,7 +1088,7 @@ p {
 
 .screen-value {
   font-family: var(--mono);
-  font-size: 19px;
+  font-size: 25px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.15;
@@ -1182,8 +1182,13 @@ p {
   overflow: hidden;
 }
 
-.app-shell.is-tv .topbar {
+.app-shell.is-tv .topbar,
+.app-shell.is-tv .side {
   display: none;
+}
+
+.app-shell.is-tv .shell {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .wall.is-tv {
@@ -1230,7 +1235,7 @@ p {
   margin-top: 2px;
   color: var(--text-faint);
   font-family: var(--mono);
-  font-size: clamp(11px, 0.85vw, 16px);
+  font-size: clamp(13px, 0.9vw, 18px);
 }
 
 .tv-window {
@@ -1240,7 +1245,7 @@ p {
   align-items: flex-end;
   gap: 4px;
   font-family: var(--mono);
-  font-size: clamp(11px, 0.9vw, 17px);
+  font-size: clamp(13px, 1vw, 19px);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -1280,7 +1285,7 @@ p {
 }
 
 .tv-chart .chart-axis {
-  font-size: clamp(10px, 0.75vw, 14px);
+  font-size: clamp(12px, 0.8vw, 15px);
 }
 
 .tv-chart .chart-dot {
@@ -1304,7 +1309,7 @@ p {
 .tv-label {
   color: var(--text-faint);
   font-family: var(--mono);
-  font-size: clamp(10px, 0.72vw, 14px);
+  font-size: clamp(13px, 0.85vw, 16px);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1354,7 +1359,7 @@ p {
   align-items: center;
   gap: 10px;
   padding: clamp(2px, 0.45vh, 6px) 0;
-  font-size: clamp(12px, 1vw, 19px);
+  font-size: clamp(15px, 1.1vw, 20px);
 }
 
 .tv-row-name {
@@ -1395,38 +1400,24 @@ p {
   font-size: 14px;
 }
 
-/* --- the modal ------------------------------------------------------------ */
+/* --- the pages ------------------------------------------------------------ */
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
+.page-head {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  padding: 22px;
-  background: rgba(3, 6, 12, 0.72);
-  backdrop-filter: blur(6px);
+  gap: 12px;
+  padding: 10px 0 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
 }
 
-.modal {
-  display: flex;
-  width: 100%;
-  max-width: 1180px;
-  max-height: calc(100vh - 44px);
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-3), 0 0 60px rgba(77, 157, 255, 0.08);
+.page-body {
+  padding-bottom: 40px;
 }
 
-.modal.is-wide {
-  max-width: 1560px;
-}
-
-.modal-head {
+.page-head {
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -1437,14 +1428,14 @@ p {
   border-bottom: 1px solid var(--border);
 }
 
-.modal-title {
+.page-title {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 9px;
 }
 
-.modal-title h2 {
+.page-title h2 {
   overflow: hidden;
   font-size: 15px;
   font-weight: 640;
@@ -1453,7 +1444,7 @@ p {
   white-space: nowrap;
 }
 
-.modal-tools {
+.page-tools {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -1462,13 +1453,13 @@ p {
   gap: 8px;
 }
 
-.modal-body {
+.page-body {
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.modal-body-inner {
+.page-body-inner {
   padding: 16px;
 }
 
@@ -2220,6 +2211,154 @@ p {
   gap: 8px;
   color: var(--text-muted);
   text-align: center;
+}
+
+
+/* --- the shell: the bar on the left, the content on the right --------------
+   The bar **collects** the instance — the pages and the websites — and it
+   folds away, so the wall can take the whole window. */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--side-w, 236px) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.shell.side-off {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.side {
+  min-width: 0;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  border-right: 1px solid var(--border);
+}
+
+.shell.side-off .side {
+  border-right: 0;
+}
+
+.side-head {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 9px 8px;
+}
+
+.side-sites {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.side-title {
+  padding: 8px 10px 4px;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.side-link,
+.side-site {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 550;
+  text-align: left;
+}
+
+.side-link {
+  height: 32px;
+}
+
+.side-site {
+  height: 30px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.side-link:hover,
+.side-site:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.side-link.is-active {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  color: var(--accent-fg);
+}
+
+.side-site.is-active {
+  background: var(--blue-soft);
+  color: var(--blue-fg);
+}
+
+.side-site-mark {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-3);
+  border-radius: 5px;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.side-site.is-active .side-site-mark {
+  background: var(--blue-soft);
+  color: var(--blue-fg);
+}
+
+.side-site-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The top bar is small on purpose: the bar on the left holds the
+   navigation and the websites. */
+.topbar-title {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.side-toggle {
+  font-size: 15px;
 }
 
 /* --- the load bar --------------------------------------------------------- */
