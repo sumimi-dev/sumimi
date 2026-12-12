@@ -417,10 +417,12 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         “how many AI crawlers came?” at all — with them dropped, that question has
         no answer for the past, only for what comes after.</li>
       <li><code>SUMIMI_KEEP_QUERY</code> — whether to store the query string of the
-        collected URLs. It is <strong>off</strong> by default — the marketing parameters
-        (UTM) are parsed out of it either way, and what is left over is where session
-        tokens and other personal data tend to be. Set it to <code>1</code> to keep the
-        raw query string (Umami keeps it).</li>
+        collected URLs. It is <strong>on</strong> by default — <strong>Umami keeps it
+        too</strong>, so an instance that came from Umami keeps collecting the same
+        thing and the numbers do not drift after the migration. The marketing
+        parameters (UTM) are parsed out of it either way, and what is left over is
+        where session tokens and other personal data tend to be. Set it to
+        <code>0</code> to drop the raw query string (Plausible drops it).</li>
       <li><code>SUMIMI_STORE_TITLES</code> — whether to store the page title. It is
         <strong>on</strong> by default — the title is the site's own content; set it to
         <code>0</code> to leave it out (Plausible does not collect it at all).</li>
@@ -429,14 +431,17 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         <code>0</code> to keep the host alone, which is what the referrer breakdown
         groups by anyway.</li>
       <li><code>SUMIMI_STORE_REFERRER_QUERY</code> — whether to store the referrer's
-        query. It is <strong>off</strong> by default — that is the part of the referrer
-        that can carry a person's data (session tokens, search terms), and it is what
-        Plausible drops. Set it to <code>1</code> to keep it.</li>
+        query. It is <strong>on</strong> by default — <strong>Umami keeps it too</strong>,
+        so an instance that came from Umami keeps collecting the same thing. It is the
+        part of the referrer that can carry a person's data (session tokens, search
+        terms), and it is what Plausible drops: set it to <code>0</code> to drop it.</li>
       <li><code>SUMIMI_STORE_CLICK_IDS</code> — whether to store the ad click ids'
-        <em>values</em> (<code>gclid</code> and the rest). It is <strong>off</strong> by
-        default: the value's only use is to tell a paid search from an organic one at the
-        moment of collection, and after that it is a person's identifier. Set it to
-        <code>1</code> to keep the values.</li>
+        <em>values</em> (<code>gclid</code> and the rest). It is <strong>on</strong> by
+        default, <strong>as in Umami</strong>, so that a migration does not change
+        what is collected. The value's only use is to tell a paid search from an
+        organic one at the moment of collection, and after that it is a person's
+        identifier — set it to <code>0</code> to drop the values (Plausible keeps only
+        the parameter's name).</li>
       <li><code>SUMIMI_STORE_COORDINATES</code> — whether to store the coordinates of the
         visit. It is <strong>off</strong> by default; the region, the subdivision and the city
         are stored instead, and they are what the reports group by.</li>

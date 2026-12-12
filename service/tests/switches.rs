@@ -183,18 +183,25 @@ async fn a_site_that_says_nothing_inherits_the_instance() {
     assert!(response.status().is_success());
     assert_eq!(written(&db, &facts("SELECT count(*) FROM website_event")).await, 1);
 
-    // **The instance's default is "as many features as possible, and private"**
-    // (the owner's call): what is the visitor's data is not kept — the query
-    // string, the click ids' values, the raw address and the agent — and what
-    // is the site's own data is kept: the title, the referrer's path, the
-    // language, the screen.
-    // **The web vitals are not kept either** — they are the largest thing
-    // stored per row (a third of the table, measured), and only a site that
-    // looks at them needs them.
+    // **The instance's default is the one Umami has** (the owner's call, and
+    // measured on a real Umami v2.20.2 instance): the title, the query string,
+    // the referrer's path and query, the language, the screen and the click
+    // ids' values are kept — so that an instance which came from Umami keeps
+    // collecting the same thing, and the numbers do not drift after the
+    // migration.
+    //
+    // **The raw address and the raw agent are not kept** — Umami keeps
+    // neither, and they are the visitor's. **The web vitals are not kept
+    // either** — they are the largest thing stored per row (a third of the
+    // table, measured), and only a site that looks at them needs them.
     assert_eq!(column(&db, "page_title").as_deref(), Some("The page"));
-    assert_eq!(column(&db, "gclid"), None);
-    assert_eq!(column(&db, "url_query"), None);
+    assert_eq!(column(&db, "gclid").as_deref(), Some("abc123"));
+    assert_eq!(
+        column(&db, "url_query").as_deref(),
+        Some("utm_source=news&gclid=abc123")
+    );
     assert_eq!(column(&db, "referrer_path").as_deref(), Some("/item"));
+    assert_eq!(column(&db, "referrer_query").as_deref(), Some("id=7"));
     assert_eq!(column(&db, "lcp"), None);
 }
 
@@ -352,4 +359,110 @@ async fn a_switch_that_is_not_ours_is_refused() {
         !response.status().is_success(),
         "a name that is not a switch must be refused"
     );
+}
+
+/// **The instance's own default is what the collection path obeys** — and the
+/// dashboard changes it without a restart.
+///
+/// The environment is where the default starts; what the dashboard sets is
+/// what the rows are.
+#[tokio::test]
+async fn the_instance_default_is_what_the_collection_path_obeys() {
+    let (app, db, _guard) = app("instance-default", r#"{}"#, |config| {
+        config.store_titles = true;
+    });
+
+    // The dashboard turns the instance's default off.
+    let answer = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri("/api/switches")
+                .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {}", token()))
+                .body(Body::from(r#"{"store_titles": false}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(answer.status(), 200);
+
+    // And the title is not kept, even though the deployment says it is.
+    let _ = app.clone().oneshot(request(&hit())).await.unwrap();
+    written(&db, &facts("SELECT COUNT(*) FROM website_event")).await;
+
+    let titles = db
+        .with_read(|conn| {
+            let mut stmt = conn.prepare(&facts(
+                "SELECT COUNT(*) FROM website_event WHERE page_title IS NOT NULL AND page_title <> ''",
+            ))?;
+            let mut rows = stmt.query([])?;
+            match rows.next()? {
+                Some(row) => Ok(row.get::<_, i64>(0)?),
+                None => Ok(0),
+            }
+        })
+        .unwrap();
+    assert_eq!(
+        titles, 0,
+        "the instance's default says the title is not kept, so it is not kept"
+    );
+}
+
+/// **A name we do not know is a mistake** — and it is caught at the door.
+#[tokio::test]
+async fn an_unknown_switch_is_refused() {
+    let (app, _db, _guard) = app("unknown-switch", r#"{}"#, |_| {});
+
+    let answer = app
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri("/api/switches")
+                .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {}", token()))
+                .body(Body::from(r#"{"nope": true}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(answer.status(), 400);
+}
+
+/// **The defaults are Umami's** — so that an instance which came from Umami
+/// collects the same thing, and the numbers do not drift after the migration.
+///
+/// Measured on a real Umami v2.20.2 instance (7.3 million events).
+#[test]
+fn the_defaults_are_umamis() {
+    let config = Config::from_env_and_flags(
+        sumimi_service::config::Paths::new(
+            Some(std::env::temp_dir()),
+            Some(std::env::temp_dir().join("sumimi.duckdb")),
+            "duckdb",
+        ),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+
+    // Umami keeps these.
+    assert!(config.store_titles, "Umami keeps the title");
+    assert!(config.keep_query, "Umami keeps the query string");
+    assert!(config.store_referrer_path, "Umami keeps the referrer's path");
+    assert!(config.store_referrer_query, "Umami keeps the referrer's query");
+    assert!(config.store_referrer_path, "Umami keeps the referrer's path");
+    assert!(config.store_click_ids, "Umami keeps the click ids' values");
+    assert!(config.store_language, "Umami keeps the language");
+    assert!(config.store_screen, "Umami keeps the screen");
+
+    // And Umami does not keep these.
+    assert!(!config.store_raw, "Umami keeps neither the address nor the agent");
+    assert!(!config.store_coordinates, "Umami has no coordinates");
+    assert!(!config.store_web_vitals, "Umami v2 has no web vitals");
 }

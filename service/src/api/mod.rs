@@ -86,6 +86,13 @@ pub struct AppState {
     pub writer: Writer,
     /// Runtime configuration.
     pub config: Arc<Config>,
+    /// **The instance's own switch defaults** — what a website that says
+    /// nothing about a switch gets.
+    ///
+    /// The environment is where they start; the dashboard may change them, and
+    /// what it sets is what the collection path reads (the environment's value
+    /// is the first one, not the last word).
+    pub switch_defaults: Arc<RwLock<serde_json::Map<String, serde_json::Value>>>,
     /// Secret used to sign JWTs and to derive session ids.
     pub jwt_secret: Arc<String>,
     /// Process start time.
@@ -111,6 +118,42 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// The value of one switch for a website.
+    ///
+    /// **The website's own wins.** Then the instance's default — which the
+    /// dashboard may have changed — and then the deployment's (the
+    /// environment), which is where the default starts.
+    pub fn switch(&self, settings: &serde_json::Value, name: &str) -> bool {
+        if let Some(own) = crate::settings::of(settings, name) {
+            return own;
+        }
+        let current = self
+            .switch_defaults
+            .read()
+            .ok()
+            .and_then(|map| map.get(name).cloned());
+        if let Some(flag) = current.as_ref().and_then(|value| value.as_bool()) {
+            return flag;
+        }
+        self.config.switch(settings, name)
+    }
+
+    /// The word switch for a website — the same three layers.
+    pub fn switch_word(&self, settings: &serde_json::Value, name: &str) -> Option<String> {
+        if let Some(own) = crate::settings::word(settings, name) {
+            return Some(own);
+        }
+        let current = self
+            .switch_defaults
+            .read()
+            .ok()
+            .and_then(|map| map.get(name).cloned());
+        if let Some(word) = current.as_ref().and_then(|value| value.as_str()) {
+            return Some(word.to_string());
+        }
+        self.config.switch_word(settings, name)
+    }
+
     /// Build the state.
     pub fn new(
         storage: Arc<dyn Storage>,
@@ -135,6 +178,7 @@ impl AppState {
             instance,
             writer,
             config,
+            switch_defaults: Arc::new(RwLock::new(serde_json::Map::new())),
             jwt_secret,
             started_at: Instant::now(),
             website_cache: Arc::new(RwLock::new(HashMap::new())),
@@ -314,7 +358,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/refresh", post(auth::refresh))
         .route("/api/me", get(auth::me))
         // --- websites ---
-        .route("/api/switches", get(websites::switches))
+        .route(
+            "/api/switches",
+            get(websites::switches).put(websites::put_switches),
+        )
         .route(
             "/api/dashboard",
             get(dashboard::get).put(dashboard::put),

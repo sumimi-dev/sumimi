@@ -291,7 +291,6 @@ pub struct CollectParams {
 /// The **site's own setting wins** over the instance's default (D-052).
 fn scope_of(state: &AppState, meta: &WebsiteMeta) -> String {
     let scope = state
-        .config
         .switch_word(&meta.settings, "session_scope")
         .unwrap_or_else(|| state.config.session_scope.clone());
     match scope.as_str() {
@@ -365,7 +364,7 @@ pub fn build_hit(
     let meta = state.website_meta(website_key)?;
     // **The site's own switches**, over the instance's defaults (D-052):
     // the environment is the instance's default, and a site may override it.
-    let switch = |name: &str| state.config.switch(&meta.settings, name);
+    let switch = |name: &str| state.switch(&meta.settings, name);
 
     // **The client may say who the visitor is** — Umami's rule. A server-side
     // import knows the visitor's address and browser better than the server

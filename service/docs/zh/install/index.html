@@ -400,9 +400,10 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         多少 AI 爬虫」这个问题还能不能问 —— 丢了以后，过去那一段这个问题就没答案，
         只有之后才有。</li>
       <li><code>SUMIMI_KEEP_QUERY</code> —— 要不要存采集到的 URL 上的查询串。
-        默认<strong>关</strong> —— 营销参数（UTM）无论如何都会被解析出来，剩下的那
-        部分恰恰是 session token 之类个人数据爱待的地方。设成 <code>1</code> 就保留
-        原始查询串（Umami 保留它）。</li>
+        默认<strong>开</strong> —— <strong>Umami 也保留它</strong>，所以从 Umami
+        搬过来的实例收的东西一样，搬完之后数字不会漂。营销参数（UTM）无论如何都会
+        被解析出来，剩下的那部分恰恰是 session token 之类个人数据爱待的地方。
+        设成 <code>0</code> 就丢掉原始查询串（Plausible 丢）。</li>
       <li><code>SUMIMI_STORE_TITLES</code> —— 要不要存页面标题。默认<strong>开</strong>
         —— 标题是站点自己的内容；设成 <code>0</code> 就不存（Plausible 压根不收
         这个）。</li>
@@ -410,12 +411,14 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         路径（除了主机名）。默认<strong>开</strong>；设成 <code>0</code> 就只留主机名
         —— 来源站分解本来也是按它分组的。</li>
       <li><code>SUMIMI_STORE_REFERRER_QUERY</code> —— 要不要存来源站的查询串。
-        默认<strong>关</strong> —— 那是来源站里可能带着某个人的数据的那部分
-        （session token、搜索词），也是 Plausible 丢掉的。设成 <code>1</code> 就留。</li>
+        默认<strong>开</strong> —— <strong>Umami 也保留它</strong>，所以从 Umami
+        搬过来的实例收的东西一样。那是来源站里可能带着某个人的数据的那部分
+        （session token、搜索词），也是 Plausible 丢掉的：设成 <code>0</code> 就丢掉。</li>
       <li><code>SUMIMI_STORE_CLICK_IDS</code> —— 要不要存广告点击 id 的<em>值</em>
-        （<code>gclid</code> 之类）。默认<strong>关</strong>：这个值唯一的用处是在采集
-        那一刻分清付费搜索和自然搜索，之后它就是某个人的标识了。设成 <code>1</code>
-        就把值留下。</li>
+        （<code>gclid</code> 之类）。默认<strong>开</strong>，<strong>跟 Umami 一样</strong>
+        —— 搬一次家不该改变收什么。这个值唯一的用处是在采集那一刻分清付费搜索和自然
+        搜索，之后它就是某个人的标识了：设成 <code>0</code> 就丢掉值（Plausible 只留
+        参数名）。</li>
       <li><code>SUMIMI_STORE_COORDINATES</code> —— 要不要存这次访问的经纬度。
         默认<strong>关</strong>；存的是地区、一级行政区和城市，报表也是按它们分组。</li>
       <li><code>SUMIMI_STORE_WEB_VITALS</code> —— 要不要存 web vitals（LCP、INP、

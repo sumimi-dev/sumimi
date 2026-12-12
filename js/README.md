@@ -340,6 +340,17 @@ The wall's panels can be **dragged into another order** — the number in the
 corner is the handle. The order belongs to the **instance** (`/api/dashboard`),
 so the television and the laptop show the same wall.
 
+### The instance's own settings
+
+The **Instance** button in the top bar opens the defaults every website starts
+from. The environment is where they start; what is set here wins, takes effect
+at once, and survives a restart.
+
+**The defaults are the ones Umami has** — measured on a real Umami v2.20.2
+instance — so an instance that came from Umami keeps collecting the same thing
+and the numbers do not drift after the migration. The **The defaults Umami
+has** button puts them back.
+
 ### The export
 
 **CSV** downloads what is on the screen — the metrics, every breakdown, the sessions and

@@ -610,7 +610,10 @@ impl Config {
         // follow-up): Plausible stores the host and the path, and drops the
         // query ⇒ ⇒ they are told apart here too.
         let mut store_referrer_path = env_flag("SUMIMI_STORE_REFERRER_PATH", true);
-        let mut store_referrer_query = env_flag("SUMIMI_STORE_REFERRER_QUERY", false);
+        // **Umami keeps the referrer's query** ⇒ so do we, by default, for the
+        // same reason as the rest: the migration should not change what is
+        // collected.
+        let mut store_referrer_query = env_flag("SUMIMI_STORE_REFERRER_QUERY", true);
         // **The old name still works** — it sets both ⇒ ⇒ an operator who
         // turned the whole referrer off keeps it off (a privacy setting must
         // not quietly turn itself back on).
@@ -619,14 +622,20 @@ impl Config {
             store_referrer_query = old;
         }
 
-        let keep_query = env_flag("SUMIMI_KEEP_QUERY", false);
+        // **Umami keeps the query string** ⇒ so do we, by default: an instance
+        // that came from Umami keeps collecting the same thing, and the
+        // numbers do not drift after the migration. The dashboard may change
+        // it — the environment is where it starts.
+        let keep_query = env_flag("SUMIMI_KEEP_QUERY", true);
 
         // The four storage switches (D-064 and what the columns cost).
         //
         // **The click ids' values are off** (D-064): the value's only use is
         // to tell a paid search from an organic one, at the moment of
         // collection ⇒ ⇒ and after that it is a person's identifier.
-        let store_click_ids = env_flag("SUMIMI_STORE_CLICK_IDS", false);
+        // **Umami keeps the click ids' values** ⇒ so do we, by default, for
+        // the same reason: the migration should not change what is collected.
+        let store_click_ids = env_flag("SUMIMI_STORE_CLICK_IDS", true);
         // **The coordinates are off**: nothing reads them — the region, the
         // subdivision and the city are what the reports group by.
         let store_coordinates = env_flag("SUMIMI_STORE_COORDINATES", false);

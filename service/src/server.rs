@@ -456,17 +456,31 @@ pub async fn serve_with_geo(
 
     let state = AppState::new(
         storage,
-        instance,
+        instance.clone(),
         writer.clone(),
         config.clone(),
         jwt_secret,
     );
+
+    // **The instance's own switch defaults**, if the dashboard has changed
+    // them: the environment is where they start, and what the dashboard set
+    // is what the collection path reads.
+    if let Some(stored) = instance.setting("switches").ok().flatten() {
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&stored) {
+            if let Some(map) = value.as_object() {
+                if let Ok(mut current) = state.switch_defaults.write() {
+                    *current = map.clone();
+                }
+            }
+        }
+    }
 
     // The geolocation resolver, when the edition has one.
     let state = match geo {
         Some(resolver) => state.with_geo(resolver),
         None => state,
     };
+
     let app = api::router(state.clone());
 
     let addr: SocketAddr = format!("{}:{}", config.host, config.port)

@@ -27,9 +27,23 @@ pub async fn switches(State(state): State<AppState>) -> Json<serde_json::Value> 
             // gets. The dashboard shows it, so "the default" is never a word
             // without a value behind it.
             let default = match switch.kind {
-                crate::settings::Kind::Flag => serde_json::Value::Bool(
-                    state.config.switch(&serde_json::Value::Null, switch.name),
-                ),
+                crate::settings::Kind::Flag => {
+                    serde_json::Value::Bool(state.switch(&serde_json::Value::Null, switch.name))
+                }
+                crate::settings::Kind::Word => match state
+                    .switch_word(&serde_json::Value::Null, switch.name)
+                {
+                    Some(word) => serde_json::Value::String(word),
+                    None => serde_json::Value::Null,
+                },
+            };
+            // **The deployment's own value** — the environment. It is where
+            // the default starts, and what a website that says nothing
+            // follows when the instance has not said something either.
+            let deployment = match switch.kind {
+                crate::settings::Kind::Flag => {
+                    serde_json::Value::Bool(state.config.switch(&serde_json::Value::Null, switch.name))
+                }
                 crate::settings::Kind::Word => match state
                     .config
                     .switch_word(&serde_json::Value::Null, switch.name)
@@ -46,10 +60,46 @@ pub async fn switches(State(state): State<AppState>) -> Json<serde_json::Value> 
                     crate::settings::Kind::Word => "word",
                 },
                 "default": default,
+                "deployment": deployment,
             })
         })
         .collect();
     Json(serde_json::json!({ "switches": switches }))
+}
+
+/// `PUT /api/switches` — **the instance's own defaults**.
+///
+/// The environment is where they start; what is set here is what the
+/// collection path reads from now on, and it takes effect at once.
+pub async fn put_switches(
+    State(state): State<AppState>,
+    Json(body): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let Some(map) = body.as_object() else {
+        return Err(ApiError::BadRequest("the settings must be an object".into()));
+    };
+
+    // **Only our own switches** — a name we do not know is a mistake, and it
+    // is caught here rather than silently doing nothing.
+    for name in map.keys() {
+        if !crate::settings::SWITCHES.iter().any(|s| s.name == name) {
+            return Err(ApiError::BadRequest(format!("unknown switch: {name}")));
+        }
+    }
+
+    // Kept with the instance ⇒ it survives a restart.
+    state.instance.set_setting("switches", &body.to_string())?;
+
+    // And used from now on.
+    {
+        let mut current = state
+            .switch_defaults
+            .write()
+            .map_err(|_| ApiError::Internal("the defaults are locked".into()))?;
+        *current = map.clone();
+    }
+
+    Ok(switches(State(state)).await)
 }
 
 /// `POST /api/websites` — create a website.

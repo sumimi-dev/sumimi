@@ -1636,6 +1636,12 @@ p {
   font-size: 12.5px;
 }
 
+.config-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* The panel switches of the information screen. */
 .tv-panels {
   display: inline-flex;

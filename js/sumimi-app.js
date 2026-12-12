@@ -89,6 +89,32 @@
   var LOG_LIMIT = 25;
 
   /**
+   * **The defaults Umami has.**
+   *
+   * Measured on a real Umami v2.20.2 instance (7.3 million events,
+   * 2023-2026): it keeps the title, the query string, the referrer's
+   * path and query, the screen and the language; it keeps the advertising
+   * click ids' values; it does not keep the raw address or the raw agent.
+   *
+   * ⇒ ⇒ **an instance that came from Umami collects the same thing here**,
+   * and the numbers do not drift after the migration.
+   */
+  var UMAMI_DEFAULTS = {
+    store_raw: false,
+    store_titles: true,
+    store_referrer_path: true,
+    store_referrer_query: true,
+    keep_query: true,
+    store_click_ids: true,
+    store_coordinates: false,
+    store_web_vitals: false,
+    store_session_start: true,
+    store_language: true,
+    store_screen: true,
+    session_scope: 'site'
+  };
+
+  /**
    * The panels of the information screen — the parts of it that can be turned
    * off.
    *
@@ -1156,7 +1182,17 @@
           markedSelect
         ])
       ]),
-      el('div', { class: 'topbar-right' }, [autoButton, refreshButton, themeButton, userName, logout])
+      el('div', { class: 'topbar-right' }, [
+        el('button', {
+          type: 'button',
+          class: 'btn btn-sm',
+          title: "This instance's settings",
+          onclick: function () {
+            openInstance();
+          }
+        }, ['Instance']),
+        autoButton, refreshButton, themeButton, userName, logout
+      ])
     ]);
 
     root.appendChild(el('div', { class: 'app-shell' + (state.tv ? ' is-tv' : '') }, [header, wallRoot]));
@@ -2219,6 +2255,160 @@
       if (value !== null) settings[row.name] = value;
     });
     return settings;
+  }
+
+
+  /**
+   * The instance's own settings: **the defaults every website starts from**.
+   *
+   * The environment is where they start; what is set here is what the
+   * collection path reads — from now on, and after a restart.
+   */
+  function openInstance() {
+    closeConfig();
+
+    var rows = [];
+    var switchesBox = el('div', { class: 'config-switches' }, [
+      el('p', { class: 'empty-hint', text: 'Reading the switches…' })
+    ]);
+
+    var status = el('p', { class: 'config-status' });
+
+    var load = function () {
+      request('/api/switches').then(function (result) {
+        clear(switchesBox);
+        rows = [];
+        var list = result && result.switches ? result.switches : [];
+        list.forEach(function (item) {
+          var row = instanceRow(item);
+          rows.push(row);
+          switchesBox.appendChild(row.element);
+        });
+      }).catch(function (error) {
+        clear(switchesBox);
+        switchesBox.appendChild(el('p', { class: 'empty-hint', text: errorMessage(error) }));
+      });
+    };
+
+    load();
+
+    var save = el('button', {
+      type: 'button',
+      class: 'btn btn-primary',
+      onclick: function () {
+        status.textContent = 'Saving…';
+        request('/api/switches', { method: 'PUT', body: collectSettings(rows) })
+          .then(function () {
+            status.textContent = 'Saved.';
+          })
+          .catch(function (error) {
+            status.textContent = errorMessage(error);
+          });
+      }
+    }, ['Save']);
+
+    // **The defaults Umami has** — one click, for an instance that came from
+    // Umami and wants to keep collecting the same thing.
+    var umami = el('button', {
+      type: 'button',
+      class: 'btn',
+      title: 'Set the defaults to the ones Umami has',
+      onclick: function () {
+        status.textContent = 'Setting the defaults Umami has…';
+        request('/api/switches', { method: 'PUT', body: UMAMI_DEFAULTS })
+          .then(function () {
+            status.textContent = 'The defaults are the ones Umami has.';
+            load();
+          })
+          .catch(function (error) {
+            status.textContent = errorMessage(error);
+          });
+      }
+    }, ['The defaults Umami has']);
+
+    var card = el('div', { class: 'config-card', role: 'dialog', 'aria-modal': 'true' }, [
+      el('div', { class: 'config-head' }, [
+        el('h2', { class: 'config-title', text: 'This instance' }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-icon',
+          title: 'Close',
+          'aria-label': 'Close',
+          onclick: function () { closeConfig(); }
+        }, ['\u2715'])
+      ]),
+      el('div', { class: 'config-body' }, [
+        el('section', { class: 'config-section' }, [
+          el('h3', { class: 'config-heading', text: 'What it keeps by default' }),
+          el('p', { class: 'config-note', text: 'What a website that says nothing gets. The environment is where these start; what is set here wins, and it takes effect at once.' }),
+          switchesBox
+        ]),
+        el('div', { class: 'config-foot' }, [status, el('div', { class: 'config-buttons' }, [umami, save])])
+      ])
+    ]);
+
+    var backdrop = el('div', {
+      class: 'modal-backdrop',
+      onclick: function (event) {
+        if (event.target === backdrop) closeConfig();
+      }
+    }, [card]);
+
+    document.body.appendChild(backdrop);
+    configRoot = backdrop;
+  }
+
+  /**
+   * One of the instance's own defaults.
+   * @param {object} item  the switch, from the server
+   * @returns {object}  the row and how to read it back
+   */
+  function instanceRow(item) {
+    var deployment = item.deployment;
+    var current = item.default;
+    // **Does the instance say something different from the deployment?**
+    var differs = current !== deployment;
+
+    var fallback = deployment === true ? 'on'
+      : deployment === false ? 'off'
+      : (deployment === null || deployment === undefined ? 'none' : deployment);
+
+    var control;
+    var read;
+
+    if (item.kind === 'word') {
+      var input = el('input', {
+        type: 'text',
+        class: 'field-input',
+        value: differs && current !== null && current !== undefined ? String(current) : '',
+        placeholder: "the deployment's (" + fallback + ")"
+      });
+      control = input;
+      read = function () { return input.value.trim() || null; };
+    } else {
+      var select = el('select', { class: 'select' }, [
+        el('option', { value: '', text: "The deployment's (" + fallback + ')' }),
+        el('option', { value: 'on', text: 'On' }),
+        el('option', { value: 'off', text: 'Off' })
+      ]);
+      select.value = differs ? (current ? 'on' : 'off') : '';
+      control = select;
+      read = function () {
+        return select.value === 'on' ? true : select.value === 'off' ? false : null;
+      };
+    }
+
+    return {
+      name: item.name,
+      read: read,
+      element: el('div', { class: 'config-switch' }, [
+        el('div', { class: 'config-switch-text' }, [
+          el('span', { class: 'config-switch-name', text: item.name }),
+          el('span', { class: 'config-switch-what', text: item.what })
+        ]),
+        control
+      ])
+    };
   }
 
   // --- the site view -------------------------------------------------------

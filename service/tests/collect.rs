@@ -551,12 +551,14 @@ async fn the_url_is_resolved_the_way_umami_resolves_it() {
     .await;
     assert_eq!(stored, 1, "the path is kept, the origin is not");
 
+    // **The query string is kept by default** — as in Umami, so that an
+    // instance which came from Umami keeps collecting the same thing.
     let queries = written(
         &db,
-        &facts("SELECT count(*) FROM website_event WHERE url_query IS NOT NULL"),
+        &facts("SELECT count(*) FROM website_event WHERE url_query = 'a=1'"),
     )
     .await;
-    assert_eq!(queries, 0, "the query string is not kept by default");
+    assert_eq!(queries, 1, "the query string is kept, as Umami keeps it");
 
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
     let _ = website;
