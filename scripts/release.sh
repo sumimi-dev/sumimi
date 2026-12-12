@@ -111,7 +111,18 @@ PY
     if git -C "$PRIVATE_REPO" rev-parse --verify "release/$tag" >/dev/null 2>&1; then
       git -C "$PRIVATE_REPO" checkout "release/$tag"
     else
-      git -C "$PRIVATE_REPO" checkout -b "release/$tag" main
+      # **The base is the last release branch, not `main`.** The private
+      # repository's `main` is not where the releases come from — v0.9.1's
+      # work (the DuckDB bump, the dead code) was on its branch, so branching
+      # from `main` would drop it again.
+      base="main"
+      last="$(git -C "$PRIVATE_REPO" branch --list 'release/*' --sort=-v:refname \
+        | head -1 | tr -d ' ')"
+      if [ -n "$last" ]; then
+        base="$last"
+      fi
+      printf '  the base is %s\n' "$base"
+      git -C "$PRIVATE_REPO" checkout -b "release/$tag" "$base"
     fi
     python3 - "$PRIVATE_REPO" "$version" <<'PY'
 import re, sys
