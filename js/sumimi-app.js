@@ -512,12 +512,18 @@
     }
   }
 
-  /** Read the pinned theme: `auto`, `light` or `dark`. */
+  /**
+   * Read the pinned theme: `dark` or `light`.
+   *
+   * **Dark is the default**: the dashboard is an instrument panel, and that is
+   * what it looks like. The light one is the same three hues on a cool slate.
+   */
   function readTheme() {
     try {
-      return window.localStorage.getItem(THEME_KEY) || 'auto';
+      var theme = window.localStorage.getItem(THEME_KEY);
+      return theme === 'light' ? 'light' : 'dark';
     } catch (e) {
-      return 'auto';
+      return 'dark';
     }
   }
 
@@ -718,10 +724,9 @@
     );
 
     var card = el('div', { class: 'login-card' }, [
-      el('div', { class: 'brand brand-login' }, [pawLogo(), el('div', {}, [
-        el('span', { class: 'brand-name', text: 'Sumimi' }),
-        el('span', { class: 'brand-cn', text: '数咪咪' })
-      ])]),
+      el('div', { class: 'brand brand-login' }, [pawLogo(),
+        el('span', { class: 'brand-name', text: 'Sumimi' })
+      ]),
       el('p', { class: 'brand-slogan', text: 'Count kitties popping into my websites.' }),
       form
     ]);
@@ -925,14 +930,19 @@
       title: 'The theme',
       'aria-label': 'The theme',
       onclick: function () {
-        var theme = readTheme();
-        var next = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto';
+        var next = readTheme() === 'dark' ? 'light' : 'dark';
         writeTheme(next);
         applyTheme(next);
-        themeButton.textContent = next === 'auto' ? '◐' : next === 'light' ? '☀' : '☾';
-        themeButton.title = 'Theme: ' + next;
+        syncThemeButton();
       }
     });
+
+    /** The theme button says which theme it switches to. */
+    function syncThemeButton() {
+      var theme = readTheme();
+      themeButton.textContent = theme === 'dark' ? '☾' : '☀';
+      themeButton.title = theme === 'dark' ? 'The theme: dark — click for light' : 'The theme: light — click for dark';
+    }
 
     var logout = el('button', {
       type: 'button',
@@ -956,10 +966,9 @@
     wallRoot = el('div', { class: 'wall' });
 
     var header = el('header', { class: 'topbar' }, [
-      el('div', { class: 'brand' }, [pawLogo(), el('div', {}, [
-        el('span', { class: 'brand-name', text: 'Sumimi' }),
-        el('span', { class: 'brand-cn', text: '数咪咪' })
-      ])]),
+      el('div', { class: 'brand' }, [pawLogo(),
+        el('span', { class: 'brand-name', text: 'Sumimi' })
+      ]),
       el('div', { class: 'topbar-controls' }, [
         el('div', { class: 'field field-inline' }, [
           el('span', { class: 'label-like', text: 'Range' }),
@@ -979,7 +988,7 @@
     syncMarkerBoxes();
     syncMarkedCount();
     syncAutoButton();
-    themeButton.textContent = readTheme() === 'auto' ? '◐' : readTheme() === 'light' ? '☀' : '☾';
+    syncThemeButton();
   }
 
   /** Update the pressed state of the range buttons. */
@@ -1017,20 +1026,33 @@
         el('h1', { class: 'wall-title', text: 'Websites' }),
         el('p', { class: 'wall-sub', id: 'sumimi-wall-sub', text: '' })
       ]),
-      el('div', { class: 'switch', role: 'group', 'aria-label': 'Screens per row' },
-        [1, 2, 3].map(function (count) {
-          return el('button', {
-            type: 'button',
-            class: state.cols === count ? 'is-active' : '',
-            text: String(count),
-            'aria-label': count + ' screens per row',
-            onclick: function () {
-              state.cols = count;
-              writeHashState();
-              renderWall();
-            }
-          });
-        }))
+      el('div', { class: 'wall-tools' }, [
+        el('div', { class: 'wall-status' }, [
+          el('span', { id: 'sumimi-wall-live' }, [
+            el('span', { class: 'lamp' }),
+            el('span', { text: 'Live' })
+          ]),
+          el('span', {}, [
+            el('span', { text: 'Updated ' }),
+            el('b', { id: 'sumimi-wall-updated', text: '—' })
+          ]),
+          el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' })
+        ]),
+        el('div', { class: 'switch', role: 'group', 'aria-label': 'Screens per row' },
+          [1, 2, 3].map(function (count) {
+            return el('button', {
+              type: 'button',
+              class: state.cols === count ? 'is-active' : '',
+              text: String(count),
+              'aria-label': count + ' screens per row',
+              onclick: function () {
+                state.cols = count;
+                writeHashState();
+                renderWall();
+              }
+            });
+          }))
+      ])
     ]);
 
     var grid = el('div', { class: 'wall-grid', 'data-cols': String(state.cols) });
@@ -1046,8 +1068,8 @@
       return;
     }
 
-    state.websites.forEach(function (website) {
-      grid.appendChild(siteScreen(website, wallData[website.id]));
+    state.websites.forEach(function (website, index) {
+      grid.appendChild(siteScreen(website, wallData[website.id], index + 1));
     });
   }
 
@@ -1057,7 +1079,7 @@
    * @param {object} [data]  what has been loaded for it
    * @returns {HTMLElement}
    */
-  function siteScreen(website, data) {
+  function siteScreen(website, data, index) {
     var screen = el('article', {
       class: 'screen',
       tabindex: '0',
@@ -1076,15 +1098,24 @@
     });
 
     var letter = (website.name || website.domain || '?').trim().charAt(0);
+    var traffic = data && data.stats && data.stats.pageviews && data.stats.pageviews.value;
 
     screen.appendChild(el('div', { class: 'screen-head' }, [
       el('span', { class: 'screen-favicon', text: letter }),
       el('div', { class: 'screen-id' }, [
-        el('h2', { class: 'screen-name', text: website.name || website.domain || website.id }),
+        el('h2', { class: 'screen-name' }, [
+          traffic ? el('span', { class: 'lamp' }) : null,
+          el('span', { text: website.name || website.domain || website.id })
+        ]),
         el('p', { class: 'screen-domain', text: website.domain || '' })
       ]),
       data ? screenDelta(data.stats) : null
     ]));
+
+    // The screen's number on the wall.
+    if (index) {
+      screen.appendChild(el('span', { class: 'screen-index', text: String(index).padStart(2, '0') }));
+    }
 
     var chart = el('div', { class: 'screen-chart' });
     screen.appendChild(chart);
@@ -1164,6 +1195,7 @@
    */
   function loadWall() {
     startLoading();
+    setWallState(true);
 
     return request('/api/websites')
       .then(function (websites) {
@@ -1189,9 +1221,11 @@
       })
       .then(function () {
         stopLoading();
+        setWallState(false);
       })
       .catch(function (error) {
         stopLoading();
+        setWallState(false);
         if (error instanceof ApiError && error.status === 401) {
           handleUnauthorized();
           return;
@@ -1253,16 +1287,45 @@
     var screens = grid.querySelectorAll('.screen');
     for (var i = 0; i < screens.length; i++) {
       if (screens[i].getAttribute('data-site') === website.id) {
-        var fresh = siteScreen(website, wallData[website.id]);
+        var fresh = siteScreen(website, wallData[website.id], i + 1);
         fresh.setAttribute('data-site', website.id);
         grid.replaceChild(fresh, screens[i]);
         return;
       }
     }
 
-    var screen = siteScreen(website, wallData[website.id]);
+    var screen = siteScreen(website, wallData[website.id], state.websites.length);
     screen.setAttribute('data-site', website.id);
     grid.appendChild(screen);
+  }
+
+  /**
+   * The clock in the wall's header, and the moment the numbers last arrived.
+   */
+  function startClock() {
+    var tick = function () {
+      var clock = document.getElementById('sumimi-clock');
+      if (!clock) return;
+      var now = new Date();
+      clock.textContent = now.toLocaleTimeString('en-GB', { hour12: false });
+    };
+    tick();
+    window.setInterval(tick, 1000);
+  }
+
+  /** Say that the numbers are on the way, and then that they are here. */
+  function setWallState(busy) {
+    var live = document.getElementById('sumimi-wall-live');
+    if (live) {
+      var lamp = live.querySelector('.lamp');
+      if (lamp) lamp.classList.toggle('is-busy', busy);
+    }
+    if (busy) return;
+
+    var updated = document.getElementById('sumimi-wall-updated');
+    if (updated) {
+      updated.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    }
   }
 
   /** The line under the wall's title: what the window is. */
@@ -2205,13 +2268,9 @@
     link.setAttribute('href', 'data:image/svg+xml,' + svg);
   }
 
-  /** Apply the theme: `auto`, `light` or `dark`. */
+  /** Apply the theme: `dark` or `light`. */
   function applyTheme(theme) {
-    if (theme === 'auto') {
-      document.documentElement.removeAttribute('data-theme');
-    } else {
-      document.documentElement.setAttribute('data-theme', theme);
-    }
+    document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
   }
 
   /** Reload everything the window and the filters changed. */
@@ -2267,6 +2326,7 @@
     applyTheme(readTheme());
     renderShell();
     readHashState();
+    startClock();
 
     loadWall().then(function () {
       if (state.openSiteId && findWebsite(state.openSiteId)) {

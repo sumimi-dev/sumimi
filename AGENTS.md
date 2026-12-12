@@ -1082,6 +1082,9 @@ Two independent, **dependency-free** files (no build step, no npm, no bundler):
 `/app/*`, or hosted on a CDN and pointed at with `SUMIMI_APP_URL`):
 
 * vanilla ES2020, no framework, no chart library (the timeseries chart is hand-drawn SVG);
+* it looks like a **monitoring wall**: a deep cool ink with a faint grid, panels with
+  corner brackets, and three hues — orange (the brand), blue (the data), purple (the
+  comparison). Dark is the default; the light theme is the same hues on a cool slate;
 * **two layers of one document, and no navigation between them**: the **wall** (大屏), where
   every website is one panel on a single canvas, and the **site view** (信息站), the
   Umami-shaped detail view, which opens over the wall in a centred modal;

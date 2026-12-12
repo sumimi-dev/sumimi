@@ -252,6 +252,17 @@ There is **no page navigation**: the dashboard is one document with two layers.
 The wall refreshes itself every thirty seconds (the button in the top bar turns it off),
 and it never refreshes while a site view is open.
 
+### The look
+
+A **monitoring wall**: a deep, cool ink, a faint grid over the canvas, panels with
+corner brackets and a number of their own, and a clock. The three hues do three jobs —
+**orange** is the brand and the "this one" accent, **blue** is the data, **purple** is
+the comparison (the previous period on the chart). There is no sunset in it and no neon
+either: it is an instrument panel, not a game.
+
+**Dark is the default.** The light theme is the same three hues on a cool slate; the
+button in the top bar switches between them and the choice is kept.
+
 ### Filtering
 
 **Clicking a row in a breakdown filters the whole view by it.** The backend has had
