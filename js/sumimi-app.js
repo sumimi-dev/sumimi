@@ -153,7 +153,11 @@
     /** The wall refreshes itself. */
     autoRefresh: true,
     /** The data of the site view, once it is loaded. */
-    site: null
+    site: null,
+    /** The information screen: one website, full window, meant for a TV. */
+    tv: false,
+    /** How often the information screen moves to the next website; 0 = never. */
+    tvRotate: 0
   };
 
   /** Root element; the backend's HTML shell provides `<div id="app">`. */
@@ -170,6 +174,12 @@
 
   /** The timer that refreshes the wall. */
   var refreshTimer = null;
+
+  /** The numbers of the website on the information screen. */
+  var tvData = null;
+
+  /** The timer that moves the information screen to the next website. */
+  var tvTimer = null;
 
   /** The bar at the top of the window that shows the loading. */
   var loadBar = null;
@@ -585,6 +595,11 @@
     }
     if (params.compare === '0') state.compare = false;
     if (params.site) state.openSiteId = params.site;
+    if (params.view === 'tv') state.tv = true;
+    if (params.rotate) {
+      var rotate = parseInt(params.rotate, 10);
+      if (!isNaN(rotate) && rotate >= 0) state.tvRotate = rotate;
+    }
   }
 
   /** The range object of an id, or null. */
@@ -599,7 +614,9 @@
   function writeHashState() {
     var parts = [];
 
+    if (state.tv) parts.push('view=tv');
     if (state.openSiteId) parts.push('site=' + encodeURIComponent(state.openSiteId));
+    if (state.tvRotate) parts.push('rotate=' + state.tvRotate);
     if (state.range === 'custom' && state.custom) {
       parts.push('range=custom');
       parts.push('from=' + state.custom.start);
@@ -981,7 +998,7 @@
       el('div', { class: 'topbar-right' }, [autoButton, refreshButton, themeButton, userName, logout])
     ]);
 
-    root.appendChild(el('div', { class: 'app-shell' }, [header, wallRoot]));
+    root.appendChild(el('div', { class: 'app-shell' + (state.tv ? ' is-tv' : '') }, [header, wallRoot]));
 
     root._sumimi = { rangeGroup: rangeGroup, customRange: customRange, themeButton: themeButton };
     syncRangeButtons();
@@ -1020,6 +1037,11 @@
   function renderWall() {
     if (!wallRoot) return;
     clear(wallRoot);
+
+    if (state.tv) {
+      renderTv();
+      return;
+    }
 
     var head = el('div', { class: 'wall-head' }, [
       el('div', {}, [
@@ -1109,7 +1131,17 @@
         ]),
         el('p', { class: 'screen-domain', text: website.domain || '' })
       ]),
-      data ? screenDelta(data.stats) : null
+      data ? screenDelta(data.stats) : null,
+      el('button', {
+        type: 'button',
+        class: 'screen-tv',
+        title: 'Open on the information screen',
+        'aria-label': 'Open ' + (website.name || website.domain || website.id) + ' on the information screen',
+        onclick: function (event) {
+          event.stopPropagation();
+          openTv(website.id);
+        }
+      }, ['TV'])
     ]));
 
     // The screen's number on the wall.
@@ -1355,6 +1387,273 @@
     }, REFRESH_MS);
   }
 
+
+  // --- the information screen (the television) -----------------------------
+
+  /**
+   * The information screen: **one website, the whole window**.
+   *
+   * It is the wall's panel blown up to the size of a television — the same
+   * numbers, the same curve, the same three breakdowns, but big enough to
+   * read from across a room. It is still one document: the URL carries the
+   * website, so a television can be pointed at it and left there.
+   */
+  function openTv(siteId) {
+    state.tv = true;
+    state.openSiteId = siteId;
+    writeHashState();
+    renderShell();
+    renderTv();
+    loadTv();
+    scheduleTvRotation();
+  }
+
+  /** Back to the wall. */
+  function closeTv() {
+    state.tv = false;
+    state.openSiteId = null;
+    writeHashState();
+    if (tvTimer) {
+      window.clearTimeout(tvTimer);
+      tvTimer = null;
+    }
+    renderShell();
+    loadWall();
+  }
+
+  /**
+   * Draw the information screen.
+   *
+   * The layout is the one a screen in a control room has: what it is at the
+   * top, the curve in the middle, the numbers under it, the rankings at the
+   * bottom.
+   */
+  function renderTv() {
+    if (!wallRoot) return;
+    clear(wallRoot);
+    wallRoot.className = 'wall is-tv';
+
+    var website = findWebsite(state.openSiteId);
+
+    if (!website) {
+      wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
+        el('p', { class: 'empty-title', text: 'No website to show' }),
+        el('p', { class: 'empty-hint', text: 'Go back to the wall and pick one.' })
+      ]));
+      return;
+    }
+
+    var data = tvData && tvData.website === website.id ? tvData : null;
+
+    // --- the head ---
+    var rotateSelect = el('select', {
+      class: 'select',
+      title: 'Move to the next website',
+      onchange: function () {
+        state.tvRotate = parseInt(rotateSelect.value, 10) || 0;
+        writeHashState();
+        scheduleTvRotation();
+      }
+    }, [
+      el('option', { value: '0', text: 'Hold' }),
+      el('option', { value: '15', text: 'Rotate 15s' }),
+      el('option', { value: '30', text: 'Rotate 30s' }),
+      el('option', { value: '60', text: 'Rotate 60s' })
+    ]);
+    rotateSelect.value = String(state.tvRotate);
+
+    var head = el('div', { class: 'tv-head' }, [
+      el('div', { class: 'tv-id' }, [
+        el('span', { class: 'lamp' }),
+        el('div', {}, [
+          el('h1', { class: 'tv-name', text: website.name || website.domain || website.id }),
+          el('p', { class: 'tv-domain', text: website.domain || '' })
+        ])
+      ]),
+      el('div', { class: 'tv-window' }, [
+        el('span', { text: rangeLabel() }),
+        el('span', { class: 'tv-delta', text: data ? deltaText(data.stats) : '' })
+      ]),
+      el('div', { class: 'tv-tools' }, [
+        rotateSelect,
+        el('button', {
+          type: 'button',
+          class: 'btn btn-sm',
+          title: 'Full screen',
+          'aria-label': 'Full screen',
+          onclick: function () {
+            if (document.fullscreenElement) {
+              if (document.exitFullscreen) document.exitFullscreen();
+            } else if (document.documentElement.requestFullscreen) {
+              document.documentElement.requestFullscreen();
+            }
+          }
+        }, ['Full']),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-icon',
+          title: 'Back to the wall',
+          'aria-label': 'Back to the wall',
+          onclick: function () {
+            closeTv();
+          }
+        }, ['\u2715']),
+        el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' })
+      ])
+    ]);
+
+    wallRoot.appendChild(head);
+
+    // --- the curve ---
+    var chart = el('div', { class: 'tv-chart', id: 'sumimi-tv-chart' });
+    wallRoot.appendChild(chart);
+    drawChart(chart, (data && data.series) || [], null, true);
+
+    // --- the numbers ---
+    var metrics = el('div', { class: 'tv-metrics' });
+    [
+      ['Pageviews', data && data.stats && data.stats.pageviews],
+      ['Visitors', data && data.stats && data.stats.visitors],
+      ['Views', data && data.stats && data.stats.views],
+      ['Bounce', data && data.stats && data.stats.bounces],
+      ['Avg. visit', data && data.stats && data.stats.visitDuration]
+    ].forEach(function (pair) {
+      var metric = pair[1];
+      var value = metric && typeof metric.value === 'number' ? metric.value : 0;
+      var change = metric && typeof metric.change === 'number' ? metric.change : 0;
+      // A bounce rate going up is not good news, so its colour is inverted.
+      var positive = pair[0] === 'Bounce' ? change <= 0 : change >= 0;
+      var kind = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
+
+      metrics.appendChild(el('div', { class: 'tv-metric' }, [
+        el('p', { class: 'tv-label', text: pair[0] }),
+        el('p', { class: 'tv-value', text: pair[0] === 'Avg. visit' ? duration(value) : num(value) }),
+        el('p', {
+          class: 'tv-metric-delta is-' + kind + (positive ? ' is-positive' : ' is-negative'),
+          text: (change > 0 ? '▲ ' : change < 0 ? '▼ ' : '— ') + Math.abs(change).toFixed(1) + '%'
+        })
+      ]));
+    });
+    wallRoot.appendChild(metrics);
+
+    // --- the rankings ---
+    var lists = el('div', { class: 'tv-lists' }, [
+      tvList('Top pages', data && data.pages, 'url'),
+      tvList('Sources', data && data.referrers, 'name'),
+      tvList('Regions', data && data.regions, 'name')
+    ]);
+    wallRoot.appendChild(lists);
+  }
+
+  /**
+   * One ranking on the information screen: the biggest five, with their bars.
+   * @param {string} title
+   * @param {Array} rows
+   * @param {string} key
+   * @returns {HTMLElement}
+   */
+  function tvList(title, rows, key) {
+    var list = el('div', { class: 'tv-list' }, [el('p', { class: 'tv-label', text: title })]);
+    var items = Array.isArray(rows) ? rows.slice(0, 5) : [];
+
+    if (!items.length) {
+      list.appendChild(el('p', { class: 'tv-empty', text: '—' }));
+      return list;
+    }
+
+    var top = items[0].value || 1;
+
+    items.forEach(function (row) {
+      var label = key === 'url' ? (row.url || row.name || '') : row.name;
+      var width = top ? Math.max(2, Math.round((row.value / top) * 100)) : 0;
+      list.appendChild(el('div', { class: 'tv-row' }, [
+        el('span', { class: 'tv-row-name', text: shortUrl(label) }),
+        el('span', { class: 'tv-row-bar' }, [el('span', { style: 'width:' + width + '%' })]),
+        el('span', { class: 'tv-row-value', text: num(row.value) })
+      ]));
+    });
+
+    return list;
+  }
+
+  /** The change against the previous period, as a short phrase. */
+  function deltaText(stats) {
+    var metric = stats && stats.pageviews;
+    var change = metric && typeof metric.change === 'number' ? metric.change : 0;
+    if (!change) return 'level with the previous period';
+    return (change > 0 ? '+' : '') + change.toFixed(1) + '% against the previous period';
+  }
+
+  /** Load the numbers of the website on the information screen. */
+  function loadTv() {
+    var website = findWebsite(state.openSiteId);
+    if (!website) return;
+
+    var id = encodeURIComponent(website.id);
+    var query = statsQuery();
+    startLoading();
+    setWallState(true);
+
+    Promise.all([
+      request('/api/websites/' + id + '/stats' + query),
+      request('/api/websites/' + id + '/stats/timeseries' + query),
+      request('/api/websites/' + id + '/stats/pages' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/referrers' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/regions' + query + '&limit=' + BREAKDOWN_LIMIT)
+    ]).then(function (results) {
+      stopLoading();
+      setWallState(false);
+      tvData = {
+        website: website.id,
+        stats: results[0],
+        series: results[1],
+        pages: results[2],
+        referrers: results[3],
+        regions: results[4]
+      };
+      renderTv();
+    }).catch(function (error) {
+      stopLoading();
+      setWallState(false);
+      if (error instanceof ApiError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      if (!wallRoot) return;
+      clear(wallRoot);
+      wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
+        el('p', { class: 'empty-title', text: 'Could not load this website' }),
+        el('p', { class: 'empty-hint', text: errorMessage(error) })
+      ]));
+    });
+  }
+
+  /** Move to the next website, when the screen is set to rotate. */
+  function scheduleTvRotation() {
+    if (tvTimer) {
+      window.clearTimeout(tvTimer);
+      tvTimer = null;
+    }
+    if (!state.tv || !state.tvRotate || state.websites.length < 2) return;
+
+    tvTimer = window.setTimeout(function () {
+      var index = 0;
+      for (var i = 0; i < state.websites.length; i++) {
+        if (state.websites[i].id === state.openSiteId) {
+          index = i;
+          break;
+        }
+      }
+      var next = state.websites[(index + 1) % state.websites.length];
+      if (next) {
+        state.openSiteId = next.id;
+        writeHashState();
+        loadTv();
+      }
+      scheduleTvRotation();
+    }, state.tvRotate * 1000);
+  }
+
   // --- the site view -------------------------------------------------------
 
   /**
@@ -1536,9 +1835,20 @@
       }
     }, ['✕']);
 
+    var tvButton = el('button', {
+      type: 'button',
+      class: 'btn btn-sm',
+      title: 'Open on the information screen',
+      onclick: function () {
+        closeSite();
+        openTv(website.id);
+      }
+    }, ['TV']);
+
     modalRoot._head.appendChild(el('div', { class: 'modal-tools' }, [
       compareButton,
       exportButton,
+      tvButton,
       wideButton,
       closeButton
     ]));
@@ -1965,7 +2275,9 @@
     }
 
     var width = Math.max(host.clientWidth || 0, 320);
-    var height = 258;
+    // The chart fills the box it is given: the site's card is a fixed height,
+    // the information screen is whatever is left of the window.
+    var height = Math.max(host.clientHeight || 0, 200);
     var pad = { top: 16, right: 16, bottom: 28, left: 52 };
 
     var svg = document.createElementNS(SVG_NS, 'svg');
@@ -1974,6 +2286,25 @@
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Pageviews over time');
     svg.setAttribute('preserveAspectRatio', 'none');
+
+    // The gradient under the curve: the colour fades out towards the bottom.
+    var defs = document.createElementNS(SVG_NS, 'defs');
+    var gradient = document.createElementNS(SVG_NS, 'linearGradient');
+    gradient.setAttribute('id', 'sumimi-area');
+    gradient.setAttribute('x1', '0');
+    gradient.setAttribute('y1', '0');
+    gradient.setAttribute('x2', '0');
+    gradient.setAttribute('y2', '1');
+    var stopTop = document.createElementNS(SVG_NS, 'stop');
+    stopTop.setAttribute('offset', '0%');
+    stopTop.setAttribute('style', 'stop-color: var(--blue); stop-opacity: 0.5');
+    var stopBottom = document.createElementNS(SVG_NS, 'stop');
+    stopBottom.setAttribute('offset', '100%');
+    stopBottom.setAttribute('style', 'stop-color: var(--blue); stop-opacity: 0');
+    gradient.appendChild(stopTop);
+    gradient.appendChild(stopBottom);
+    defs.appendChild(gradient);
+    svg.appendChild(defs);
 
     var values = series.map(function (point) { return Number(point.value) || 0; });
     if (previous && previous.length) {
@@ -2054,6 +2385,7 @@
         ' L' + xAt(series.length - 1) + ',' + (pad.top + plotH) + ' Z'
     );
     area.setAttribute('class', 'chart-area');
+    area.setAttribute('style', 'fill: url(#sumimi-area); opacity: 1');
     svg.appendChild(area);
 
     // --- the line itself ---
@@ -2329,6 +2661,16 @@
     startClock();
 
     loadWall().then(function () {
+      if (state.tv) {
+        // The information screen without a website shows the first one; the
+        // rotation moves on from there.
+        var site = state.openSiteId ? findWebsite(state.openSiteId) : null;
+        if (!site && state.websites.length) site = state.websites[0];
+        if (site) {
+          openTv(site.id);
+          return;
+        }
+      }
       if (state.openSiteId && findWebsite(state.openSiteId)) {
         openSite(state.openSiteId);
       }
@@ -2346,6 +2688,7 @@
     state.cols = 2;
     state.compare = true;
     state.openSiteId = null;
+    state.tv = false;
     readHashState();
     syncRangeButtons();
 
@@ -2359,8 +2702,11 @@
 
   // Escape closes the site view.
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && state.openSiteId) {
+    if (event.key !== 'Escape') return;
+    if (state.openSiteId && !state.tv) {
       closeSite();
+    } else if (state.tv) {
+      closeTv();
     }
   });
 

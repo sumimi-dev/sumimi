@@ -989,6 +989,35 @@ p {
   color: var(--text-muted);
 }
 
+/* The button that opens a panel on the television. */
+.screen-tv {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  padding: 0 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.screen:hover .screen-tv,
+.screen-tv:focus-visible {
+  opacity: 1;
+}
+
+.screen-tv:hover {
+  border-color: var(--accent-line);
+  color: var(--accent-fg);
+}
+
 .screen-chart {
   height: 92px;
 }
@@ -1104,6 +1133,230 @@ p {
 .mini-empty {
   color: var(--text-faint);
   font-size: 12px;
+}
+
+
+/* --- the information screen (the television) ------------------------------
+   One website, one screen, no scrolling: what is in the window is all of
+   it. The layout is the one a control room has — what it is at the top, the
+   curve in the middle, the numbers under it, the rankings at the bottom. */
+
+.app-shell.is-tv {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app-shell.is-tv .topbar {
+  display: none;
+}
+
+.wall.is-tv {
+  display: flex;
+  height: 100vh;
+  max-width: none;
+  flex-direction: column;
+  gap: clamp(10px, 1.4vh, 20px);
+  padding: clamp(14px, 2.2vh, 30px) clamp(18px, 2.2vw, 44px);
+  overflow: hidden;
+}
+
+.tv-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: clamp(8px, 1.2vh, 16px);
+  border-bottom: 1px solid var(--border);
+}
+
+.tv-id {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+}
+
+.tv-id .lamp {
+  width: 10px;
+  height: 10px;
+  margin: 0;
+}
+
+.tv-name {
+  font-size: clamp(22px, 2.4vw, 42px);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+
+.tv-domain {
+  margin-top: 2px;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: clamp(11px, 0.85vw, 16px);
+}
+
+.tv-window {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: clamp(11px, 0.9vw, 17px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.tv-delta {
+  color: var(--text-faint);
+  font-size: clamp(10px, 0.75vw, 14px);
+  letter-spacing: 0.06em;
+}
+
+.tv-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.tv-tools .select {
+  width: auto;
+  height: 30px;
+}
+
+.tv-tools .clock {
+  margin-left: 8px;
+  font-size: clamp(15px, 1.2vw, 22px);
+}
+
+.tv-chart {
+  flex: 1;
+  min-height: 0;
+}
+
+.tv-chart .chart {
+  width: 100%;
+  height: 100%;
+}
+
+.tv-chart .chart-axis {
+  font-size: clamp(10px, 0.75vw, 14px);
+}
+
+.tv-chart .chart-dot {
+  r: 3;
+}
+
+.tv-metrics {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 24px);
+  padding: clamp(8px, 1.2vh, 18px) 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.tv-metric {
+  min-width: 0;
+}
+
+.tv-label {
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: clamp(10px, 0.72vw, 14px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tv-value {
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: clamp(26px, 2.8vw, 54px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.tv-metric-delta {
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: clamp(10px, 0.75vw, 14px);
+  font-weight: 600;
+}
+
+.tv-metric-delta.is-positive {
+  color: var(--pos);
+}
+
+.tv-metric-delta.is-negative {
+  color: var(--neg);
+}
+
+.tv-metric-delta.is-flat {
+  color: var(--text-faint);
+}
+
+.tv-lists {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 40px);
+}
+
+.tv-list {
+  min-width: 0;
+}
+
+.tv-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: clamp(2px, 0.45vh, 6px) 0;
+  font-size: clamp(12px, 1vw, 19px);
+}
+
+.tv-row-name {
+  width: 42%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-row-bar {
+  height: 6px;
+  flex: 1;
+  overflow: hidden;
+  background: var(--surface-3);
+  border-radius: 999px;
+}
+
+.tv-row-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--purple));
+  border-radius: 999px;
+  box-shadow: 0 0 8px var(--blue-line);
+}
+
+.tv-row-value {
+  width: 58px;
+  flex: none;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: clamp(11px, 0.85vw, 16px);
+  text-align: right;
+}
+
+.tv-empty {
+  color: var(--text-faint);
+  font-size: 14px;
 }
 
 /* --- the modal ------------------------------------------------------------ */

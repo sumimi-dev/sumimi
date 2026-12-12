@@ -263,6 +263,21 @@ either: it is an instrument panel, not a game.
 **Dark is the default.** The light theme is the same three hues on a cool slate; the
 button in the top bar switches between them and the choice is kept.
 
+### The information screen
+
+A **second view for one website**: the whole window, one screen, no scrolling —
+the numbers, the curve and the rankings big enough to read from across a room.
+It is what a television shows.
+
+* **Open it** from a panel of the wall (the `TV` button on the panel), or by
+  pointing a browser at `/?view=tv&site=<id>`;
+* **Full screen** is one button away, and the **rotation** moves on to the next
+  website every 15, 30 or 60 seconds — so one screen can show every site;
+* `Escape` goes back to the wall.
+
+The URL carries the website and the rotation, so the television can be pointed
+at it and left there.
+
 ### Filtering
 
 **Clicking a row in a breakdown filters the whole view by it.** The backend has had
