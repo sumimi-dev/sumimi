@@ -99,6 +99,36 @@
     'range.all': { en: 'Everything', zh: '全部', ja: 'すべて', es: 'Todo' },
     'wall.website': { en: 'website', zh: '个站', ja: '件のサイト', es: 'sitio web' },
     'wall.websites': { en: 'websites', zh: '个站', ja: '件のサイト', es: 'sitios web' },
+    'shell.secondsAgo': { en: '{n}s ago', zh: '{n} 秒前', ja: '{n} 秒前', es: 'hace {n} s' },
+    'shell.minutesAgo': { en: '{n}m ago', zh: '{n} 分钟前', ja: '{n} 分前', es: 'hace {n} min' },
+    'shell.hoursAgo': { en: '{n}h ago', zh: '{n} 小时前', ja: '{n} 時間前', es: 'hace {n} h' },
+    'shell.apply': { en: 'Apply', zh: '应用', ja: '適用', es: 'Aplicar' },
+    'shell.auto': { en: 'Auto', zh: '自动', ja: '自動', es: 'Auto' },
+    'shell.unreachable': { en: 'Cannot reach the Sumimi API at ', zh: '连不上 Sumimi 的 API：', ja: 'Sumimi の API に接続できません：', es: 'No se puede llegar a la API de Sumimi en ' },
+    'shell.somethingWrong': { en: 'Something went wrong.', zh: '出了点问题。', ja: '問題が発生しました。', es: 'Algo ha salido mal.' },
+    'shell.noToken': { en: 'The server did not return a token.', zh: '服务器没有给回令牌。', ja: 'サーバーがトークンを返しませんでした。', es: 'El servidor no devolvió un token.' },
+    'shell.filterBy': { en: 'Filter by ', zh: '按这个筛选：', ja: 'これで絞り込む：', es: 'Filtrar por ' },
+    'shell.previousHint': { en: 'Draw the previous period over this one', zh: '把上一个周期叠在上面', ja: '前の期間を上に重ねる', es: 'Superponer el periodo anterior' },
+    'shell.umamiDone': { en: 'The defaults are the ones Umami has.', zh: '默认已经改成 Umami 那套。', ja: '既定値を Umami と同じにしました。', es: 'Los valores por defecto son los de Umami.' },
+    'shell.tvTitleName': { en: 'The information screen', zh: '信息屏', ja: '情報画面', es: 'La pantalla de información' },
+    'shell.csv': { en: 'CSV', zh: 'CSV', ja: 'CSV', es: 'CSV' },
+    'shell.csvSection': { en: 'Section', zh: '分区', ja: '区分', es: 'Sección' },
+    'shell.csvValue': { en: 'Value', zh: '数值', ja: '値', es: 'Valor' },
+    'site.topPages': { en: 'Top pages', zh: '热门页面', ja: '人気ページ', es: 'Páginas principales' },
+    'site.referrers': { en: 'Referrers', zh: '来源', ja: 'リファラー', es: 'Referentes' },
+    'site.browsers': { en: 'Browsers', zh: '浏览器', ja: 'ブラウザ', es: 'Navegadores' },
+    'site.operatingSystems': { en: 'Operating systems', zh: '操作系统', ja: 'OS', es: 'Sistemas operativos' },
+    'site.devices': { en: 'Devices', zh: '设备', ja: 'デバイス', es: 'Dispositivos' },
+    'site.languages': { en: 'Languages', zh: '语言', ja: '言語', es: 'Idiomas' },
+    'site.screens': { en: 'Screens', zh: '屏幕', ja: '画面サイズ', es: 'Pantallas' },
+    'site.customEvents': { en: 'Custom events', zh: '自定义事件', ja: 'カスタムイベント', es: 'Eventos personalizados' },
+    'metric.avgVisit': { en: 'Avg. visit', zh: '平均停留', ja: '平均滞在', es: 'Visita media' },
+    'metric.bounce': { en: 'Bounces', zh: '跳出', ja: 'バウンス', es: 'Rebotes' },
+    'filter.page': { en: 'Page', zh: '页面', ja: 'ページ', es: 'Página' },
+    'filter.source': { en: 'Source', zh: '来源', ja: 'ソース', es: 'Fuente' },
+    'health.batches': { en: 'Batches', zh: '批次', ja: 'バッチ', es: 'Lotes' },
+    'health.freeOf': { en: 'free of ', zh: '可用，共 ', ja: '空き（全体 ', es: 'libre de ' },
+    'health.cores': { en: ' cores', zh: ' 核', ja: ' コア', es: ' núcleos' },
     'shell.language': { en: 'Language', zh: '语言', ja: '言語', es: 'Idioma' },
     'wall.none': { en: 'No websites yet', zh: '还没有网站', ja: 'サイトはまだありません', es: 'Todavía no hay sitios web' },
     'wall.noneHint': { en: 'Add one, point the tracker at it, and the traffic shows up here.', zh: '加一个站，把采集器指过去，流量就会出现在这里。', ja: 'サイトを追加してトラッカーを向けると、ここに流量が出ます。', es: 'Añade uno, apunta el tracker y el tráfico aparecerá aquí.' },
@@ -190,7 +220,7 @@
     'config.deployment': { en: 'The deployment\'s', zh: '部署的', ja: 'デプロイの', es: 'La del despliegue' },
     'config.instanceDefault': { en: 'The instance\'s default', zh: '实例的默认', ja: 'インスタンスの既定値', es: 'El valor por defecto de la instancia' },
     'config.namePlaceholder': { en: 'The name of the site', zh: '这个站的名称', ja: 'サイトの名前', es: 'El nombre del sitio web' },
-    'health.instance': { en: 'The instance', zh: '这个实例', ja: 'このインスタンス', es: 'La instancia' },
+    'health.instance': { en: 'Health', zh: '健康', ja: 'ヘルス', es: 'Salud' },
     'health.subtitle': { en: 'What the box the data lives on is doing', zh: '数据所在的那台机器在做什么', ja: 'データが乗っているマシンの様子', es: 'Qué está haciendo la máquina donde viven los datos' },
     'health.writer': { en: 'The writer', zh: '写入器', ja: 'ライター', es: 'El escritor' },
     'health.waiting': { en: 'Waiting', zh: '等待中', ja: '待機中', es: 'En cola' },
@@ -768,7 +798,7 @@
     }).catch(function (error) {
       if (error instanceof ApiError) throw error;
       // Network failure, CORS, DNS, offline...
-      throw new ApiError('Cannot reach the Sumimi API at ' + API_URL + '.', 0);
+      throw new ApiError(t('shell.unreachable') + API_URL + '.', 0);
     });
   }
 
@@ -1138,7 +1168,7 @@
   function errorMessage(error) {
     if (error instanceof ApiError) return error.message;
     if (error && typeof error.message === 'string' && error.message) return error.message;
-    return 'Something went wrong.';
+    return t('shell.somethingWrong');
   }
 
   /**
@@ -1233,7 +1263,7 @@
       body: { username: username, password: password }
     })
       .then(function (result) {
-        if (!result || !result.token) throw new ApiError('The server did not return a token.', 0);
+        if (!result || !result.token) throw new ApiError(t('shell.noToken'), 0);
         state.token = result.token;
         state.user = result.user || null;
         writeToken(state.token);
@@ -1315,7 +1345,7 @@
             writeHashState();
             reloadEverything();
           }
-        }, ['Apply'])
+        }, [t('shell.apply')])
       ])
     ]);
 
@@ -1366,7 +1396,7 @@
         syncAutoButton();
         scheduleRefresh();
       }
-    }, ['Auto']);
+    }, [t('shell.auto')]);
 
     function syncAutoButton() {
       autoButton.classList.toggle('is-active', state.autoRefresh);
@@ -1487,9 +1517,25 @@
       el('div', { class: 'side-foot' }, [languageSelect])
     ]);
 
+    // **A scrim under the bar** ⇒ ⇒ ⇒ (on a phone the bar is over the
+    // content ⇒ ⇒ ⇒ and tapping outside it closes it ⇒ ⇒ ⇒ — otherwise the
+    // bar is a trap you can only leave by picking something ✓ ⇒ ⇒ ⇒).
+    var scrim = el('div', {
+      class: 'side-scrim',
+      onclick: function () {
+        state.sideOff = true;
+        writeSide();
+        renderShell();
+      }
+    });
+
     root.appendChild(el('div', { class: 'app-shell' + (state.tv ? ' is-tv' : '') }, [
       header,
-      el('div', { class: 'shell' + (state.sideOff ? ' side-off' : '') }, [side, el('div', { class: 'content' }, [wallRoot])])
+      el('div', { class: 'shell' + (state.sideOff ? ' side-off' : '') }, [
+        side,
+        scrim,
+        el('div', { class: 'content' }, [wallRoot])
+      ])
     ]));
 
     root._sumimi = { themeButton: themeButton };
@@ -1603,13 +1649,25 @@
   }
 
   /**
+   * Put the page's name in the top bar.
+   *
+   * **The bar's title follows the page** ⇒ ⇒ ⇒ (it is one line that says
+   * where you are ⇒ ⇒ ⇒ and it must not go stale when the page changes ⇒
+   * ⇒ ⇒).
+   */
+  function syncTitle() {
+    var title = document.querySelector('.topbar-title');
+    if (title) title.textContent = pageTitle();
+  }
+
+  /**
    * The name of the page on screen — the top bar's title.
    * @returns {string}
    */
   function pageTitle() {
     if (state.tv) {
       var website = findWebsite(state.openSiteId);
-      return website ? (website.name || website.domain || website.id) : 'The information screen';
+      return website ? (website.name || website.domain || website.id) : t('shell.tvTitleName');
     }
     if (state.view === 'status') return t('shell.health');
     if (state.view === 'settings') {
@@ -1765,13 +1823,9 @@
             el('span', { class: 'lamp' }),
             el('span', { class: 'lamp-word', text: t('shell.live') })
           ]),
-          el('span', { id: 'sumimi-wall-slowest' }, [
-            el('span', { text: t('shell.slowest') }),
-            el('b', { text: '—' })
-          ]),
           el('span', {}, [
             el('span', { text: t('shell.updated') }),
-            el('b', { id: 'sumimi-wall-updated', text: '—' })
+            el('b', { id: 'sumimi-wall-age', text: '—' })
           ]),
           el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' })
         ]),
@@ -1930,7 +1984,7 @@
       [t('metric.pageviews'), data && data.stats && data.stats.pageviews],
       [t('metric.visitors'), data && data.stats && data.stats.visitors],
       [t('metric.views'), data && data.stats && data.stats.views],
-      ['Bounce', data && data.stats && data.stats.bounces]
+      [t('metric.bounce'), data && data.stats && data.stats.bounces]
     ].forEach(function (pair) {
       metrics.appendChild(el('div', { class: 'screen-metric' }, [
         el('p', { class: 'screen-label', text: pair[0] }),
@@ -2029,7 +2083,8 @@
           state.openSiteId = null;
         }
 
-        wallData = {};
+        // **The last numbers stay** ⇒ ⇒ ⇒ (a network blip must not wipe
+        // the wall ⇒ ⇒ ⇒ — the panels are marked stale instead ✓ ⇒ ⇒ ⇒).
         renderWall();
         syncWallSubtitle();
 
@@ -2154,6 +2209,8 @@
       // the load ⇒ ⇒ ⇒ so a screen that stopped updating says so even when
       // nothing else happens ✓.
       syncLiveState();
+      var age = document.getElementById('sumimi-wall-age');
+      if (age) age.textContent = ageText();
     };
     tick();
     window.setInterval(tick, 1000);
@@ -2186,10 +2243,29 @@
     if (!live) return;
 
     var stale = state.lastSuccess > 0 && (Date.now() - state.lastSuccess) > 2 * REFRESH_MS;
+    // **A panel that failed is a stale wall** ⇒ ⇒ ⇒ (the lamp must not say
+    // "live" over numbers that did not arrive ⇒ ⇒ ⇒).
+    if (Object.keys(state.failed).length) stale = true;
     var lamp = live.querySelector('.lamp');
     if (lamp) lamp.classList.toggle('is-stale', stale);
     var words = live.querySelector('.lamp-word');
     if (words) words.textContent = stale ? t('shell.stale') : t('shell.live');
+  }
+
+  /**
+   * How old the numbers on the screen are.
+   *
+   * **The age, not the time of day** ⇒ ⇒ ⇒ (a reader wants to know whether
+   * the screen is current ⇒ ⇒ ⇒ and the clock is already there for the
+   * time ✓ ⇒ ⇒ ⇒).
+   * @returns {string}
+   */
+  function ageText() {
+    if (!state.lastSuccess) return '—';
+    var seconds = Math.max(0, Math.round((Date.now() - state.lastSuccess) / 1000));
+    if (seconds < 60) return t('shell.secondsAgo').replace('{n}', String(seconds));
+    if (seconds < 3600) return t('shell.minutesAgo').replace('{n}', String(Math.round(seconds / 60)));
+    return t('shell.hoursAgo').replace('{n}', String(Math.round(seconds / 3600)));
   }
 
   /**
@@ -2201,11 +2277,8 @@
   function showTiming() {
     var text = lastLoad.server ? lastLoad.server + ' ms' : '—';
 
-    var slowest = document.getElementById('sumimi-wall-slowest');
-    if (slowest) {
-      var number = slowest.querySelector('b');
-      if (number) number.textContent = text;
-    }
+    var age = document.getElementById('sumimi-wall-age');
+    if (age) age.textContent = ageText();
 
     var site = document.getElementById('sumimi-site-timing');
     if (site) {
@@ -2266,6 +2339,7 @@
     saveView(state.wallView);
     state.tv = true;
     state.view = 'tv';
+    syncTitle();
     state.openSiteId = siteId;
     useView(viewOf(siteId));
     writeHashState();
@@ -2281,6 +2355,7 @@
     state.tv = false;
     state.view = 'wall';
     state.openSiteId = null;
+    syncTitle();
     useView(state.wallView);
     writeHashState();
     if (tvTimer) {
@@ -2326,10 +2401,10 @@
         scheduleTvRotation();
       }
     }, [
-      el('option', { value: '0', text: 'Hold' }),
-      el('option', { value: '15', text: 'Rotate 15s' }),
-      el('option', { value: '30', text: 'Rotate 30s' }),
-      el('option', { value: '60', text: 'Rotate 60s' })
+      el('option', { value: '0', text: t('tv.rotateOff') }),
+      el('option', { value: '15', text: t('tv.every15') }),
+      el('option', { value: '30', text: t('tv.every30') }),
+      el('option', { value: '60', text: t('tv.every60') })
     ]);
     rotateSelect.value = String(state.tvRotate);
 
@@ -2346,6 +2421,19 @@
         el('span', { class: 'tv-delta', text: data ? deltaText(data.stats) : '' })
       ]),
       el('div', { class: 'tv-tools' }, [
+        // **When the numbers arrived** ⇒ ⇒ ⇒ (a screen left running for a
+        // week must not look live when it is not ⇒ ⇒ ⇒).
+        el('span', { class: 'wall-status tv-status' }, [
+          el('span', { id: 'sumimi-wall-live' }, [
+            el('span', { class: 'lamp' }),
+            el('span', { class: 'lamp-word', text: t('shell.live') })
+          ]),
+          el('span', {}, [
+            el('span', { text: t('shell.updated') }),
+            el('b', { id: 'sumimi-wall-age', text: '—' })
+          ])
+        ]),
+        el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' }),
         el('div', { class: 'tv-panels' }, PANEL_DEFS.map(function (panel) {
           return el('button', {
             type: 'button',
@@ -2373,7 +2461,7 @@
               document.documentElement.requestFullscreen();
             }
           }
-        }, ['Full']),
+        }, [t('tv.full')]),
         el('button', {
           type: 'button',
           class: 'btn btn-icon',
@@ -2411,19 +2499,19 @@
       [t('metric.pageviews'), data && data.stats && data.stats.pageviews],
       [t('metric.visitors'), data && data.stats && data.stats.visitors],
       [t('metric.views'), data && data.stats && data.stats.views],
-      ['Bounce', data && data.stats && data.stats.bounces],
-      ['Avg. visit', data && data.stats && data.stats.visitDuration]
+      [t('metric.bounce'), data && data.stats && data.stats.bounces],
+      [t('metric.avgVisit'), data && data.stats && data.stats.visitDuration]
     ].forEach(function (pair) {
       var metric = pair[1];
       var value = metric && typeof metric.value === 'number' ? metric.value : 0;
       var change = metric && typeof metric.change === 'number' ? metric.change : 0;
       // A bounce rate going up is not good news, so its colour is inverted.
-      var positive = pair[0] === 'Bounce' ? change <= 0 : change >= 0;
+      var positive = pair[0] === t('metric.bounce') ? change <= 0 : change >= 0;
       var kind = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
 
       metrics.appendChild(el('div', { class: 'tv-metric' }, [
         el('p', { class: 'tv-label', text: pair[0] }),
-        el('p', { class: 'tv-value', text: pair[0] === 'Avg. visit' ? duration(value) : num(value) }),
+        el('p', { class: 'tv-value', text: pair[0] === t('metric.avgVisit') ? duration(value) : num(value) }),
         el('p', {
           class: 'tv-metric-delta is-' + kind + (positive ? ' is-positive' : ' is-negative'),
           text: (change > 0 ? '▲ ' : change < 0 ? '▼ ' : '— ') + Math.abs(change).toFixed(1) + '%'
@@ -2547,14 +2635,18 @@
     if (!state.tv || !state.tvRotate || state.websites.length < 2) return;
 
     tvTimer = window.setTimeout(function () {
+      // **The wall's own order** ⇒ ⇒ ⇒ (the television walks the same
+      // websites, in the same order, as the wall ⇒ ⇒ ⇒ — two screens, one
+      // arrangement ✓ ⇒ ⇒ ⇒).
+      var websites = orderedWebsites();
       var index = 0;
-      for (var i = 0; i < state.websites.length; i++) {
-        if (state.websites[i].id === state.openSiteId) {
+      for (var i = 0; i < websites.length; i++) {
+        if (websites[i].id === state.openSiteId) {
           index = i;
           break;
         }
       }
-      var next = state.websites[(index + 1) % state.websites.length];
+      var next = websites[(index + 1) % websites.length];
       if (next) {
         state.openSiteId = next.id;
         writeHashState();
@@ -2863,7 +2955,7 @@
         status.textContent = 'Setting the defaults Umami has…';
         request('/api/switches', { method: 'PUT', body: UMAMI_DEFAULTS })
           .then(function () {
-            status.textContent = 'The defaults are the ones Umami has.';
+            status.textContent = t('shell.umamiDone');
             load();
           })
           .catch(function (error) {
@@ -3010,6 +3102,7 @@
     state.statusOpen = true;
     state.view = 'status';
     writeHashState();
+    syncTitle();
     renderStatus();
     loadStatus().then(renderStatus);
   }
@@ -3045,11 +3138,11 @@
         el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' }),
         el('button', {
           type: 'button',
-          class: 'btn btn-icon',
+          class: 'btn btn-sm',
           title: t('tv.back'),
           'aria-label': t('tv.back'),
           onclick: function () { closeStatus(); }
-        }, ['\u2715'])
+        }, ['\u2190 Wall'])
       ])
     ]));
 
@@ -3066,14 +3159,14 @@
 
     wallRoot.appendChild(el('div', { class: 'gauges' }, [
       gauge(t('health.disk'), bytes(disk.free), disk.percent,
-        bytes(disk.free) + ' free of ' + bytes(disk.total),
+        bytes(disk.free) + t('health.freeOf') + bytes(disk.total),
         disk.percent !== null && disk.percent <= thresholds.diskPercent),
       gauge(t('health.memory'), bytes(memory.rss), memory.percent,
         bytes(memory.rss) + ' of ' + bytes(memory.limit),
         memory.percent !== null && memory.percent >= thresholds.memoryPercent),
       gauge(t('health.busy'), busy === null ? '—' : busy,
         busy === null || !load.cores ? null : Math.min(100, Math.round((load.one / load.cores) * 100)),
-        (busy === null ? '—' : busy) + ' of ' + (load.cores || '?') + ' cores', false)
+        (busy === null ? '—' : busy) + t('health.cores').replace(' cores', '') + (load.cores || '?') + t('health.cores'), false)
     ]));
 
     // **The writer** — the queue, the drops, the writes.
@@ -3089,8 +3182,8 @@
           el('span', { class: 'status-value' + (writer.dropped ? ' is-bad' : ''), text: num(writer.dropped) })
         ]),
         el('p', { class: 'status-line' }, [
-          el('span', { class: 'status-key', text: t('health.written') }),
-          el('span', { class: 'status-value', text: num(writer.flushes) + ' batches' })
+          el('span', { class: 'status-key', text: t('health.batches') }),
+          el('span', { class: 'status-value', text: num(writer.flushes) })
         ]),
         el('p', { class: 'status-line' }, [
           el('span', { class: 'status-key', text: t('health.slowest1') }),
@@ -3180,6 +3273,7 @@
     state.view = 'site';
     useView(viewOf(id));
     writeHashState();
+    syncTitle();
     renderSite();
     loadSite();
     scheduleRefresh();
@@ -3193,6 +3287,7 @@
     state.view = 'wall';
     useView(state.wallView);
     writeHashState();
+    syncTitle();
     renderWall();
     scheduleRefresh();
   }
@@ -3200,7 +3295,20 @@
   /** Load everything the site view shows. */
   function loadSite() {
     var website = findWebsite(state.openSiteId);
-    if (!website || !wallRoot) return;
+    if (!wallRoot) return;
+
+    // **The website is gone** ⇒ ⇒ ⇒ (the page says so ⇒ ⇒ ⇒ instead of
+    // keeping its last numbers on the screen ⇒ ⇒ ⇒).
+    if (!website) {
+      state.site = null;
+      state.openSiteId = null;
+      state.view = 'wall';
+      useView(state.wallView);
+      writeHashState();
+      syncTitle();
+      renderWall();
+      return;
+    }
 
     var id = encodeURIComponent(website.id);
     var query = statsQuery();
@@ -3308,7 +3416,7 @@
       class: 'btn btn-sm' + (state.compare ? ' is-active' : ''),
       title: state.range === 'all'
         ? t('site.noCompare')
-        : 'Draw the previous period over this one',
+        : t('shell.previousHint'),
       disabled: state.range === 'all',
       'aria-pressed': state.compare ? 'true' : 'false',
       onclick: function () {
@@ -3326,7 +3434,7 @@
       onclick: function () {
         exportCsv(website, data);
       }
-    }, ['CSV']);
+    }, [t('shell.csv')]);
 
     var wideButton = el('button', {
       type: 'button',
@@ -3334,8 +3442,14 @@
       title: t('site.wider'),
       'aria-label': t('site.wider'),
       onclick: function () {
-        // **Wider or narrower** — the page's own measure, not a pane's.
-        if (wallRoot) wallRoot.classList.toggle('is-wide');
+        // **The whole screen** ⇒ ⇒ ⇒ (what the button says it does ✓ ⇒ ⇒).
+        if (document.fullscreenElement) {
+          if (document.exitFullscreen) document.exitFullscreen();
+        } else if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen();
+        } else if (wallRoot) {
+          wallRoot.classList.toggle('is-wide');
+        }
       }
     }, ['⤢']);
 
@@ -3463,15 +3577,15 @@
 
     // The breakdowns.
     var grid = el('div', { class: 'grid' });
-    grid.appendChild(breakdownCard('Top pages', data.pages, 'url'));
-    grid.appendChild(breakdownCard('Referrers', data.referrers, 'referrer'));
-    grid.appendChild(breakdownCard('Browsers', data.browsers, 'browser'));
-    grid.appendChild(breakdownCard('Operating systems', data.os, 'os'));
-    grid.appendChild(breakdownCard('Devices', data.devices, 'device'));
+    grid.appendChild(breakdownCard(t('site.topPages'), data.pages, 'url'));
+    grid.appendChild(breakdownCard(t('site.referrers'), data.referrers, 'referrer'));
+    grid.appendChild(breakdownCard(t('site.browsers'), data.browsers, 'browser'));
+    grid.appendChild(breakdownCard(t('site.operatingSystems'), data.os, 'os'));
+    grid.appendChild(breakdownCard(t('site.devices'), data.devices, 'device'));
     grid.appendChild(breakdownCard(t('panel.regions'), data.regions, 'region'));
-    grid.appendChild(breakdownCard('Languages', data.languages, null));
-    grid.appendChild(breakdownCard('Screens', data.screens, null));
-    grid.appendChild(breakdownCard('Custom events', data.events, null));
+    grid.appendChild(breakdownCard(t('site.languages'), data.languages, null));
+    grid.appendChild(breakdownCard(t('site.screens'), data.screens, null));
+    grid.appendChild(breakdownCard(t('site.customEvents'), data.events, null));
     inner.appendChild(grid);
 
     inner.appendChild(sessionsCard(data.sessions || []));
@@ -3496,7 +3610,11 @@
    * @returns {HTMLElement}
    */
   function metricTile(label, metric, kind) {
-    var value = metric && typeof metric.value === 'number' ? metric.value : 0;
+    // **Nothing is not zero** ⇒ ⇒ ⇒ (a site that has never been visited
+    // shows a dash ⇒ ⇒ ⇒ and a site with no traffic in the window shows
+    // zero ⇒ ⇒ ⇒ — two different things ✓ ⇒ ⇒ ⇒).
+    var known = metric && typeof metric.value === 'number';
+    var value = known ? metric.value : 0;
     var change = metric && typeof metric.change === 'number' ? metric.change : 0;
     var shown = kind === 'duration' ? duration(value) : num(value);
 
@@ -3510,12 +3628,12 @@
 
     var delta = el('span', {
       class: 'tile-delta tile-delta-' + direction + (positive ? ' is-positive' : ' is-negative'),
-      text: comparable ? (change > 0 ? '+' : '') + change.toFixed(1) + '%' : '—'
+      text: comparable && known ? (change > 0 ? '+' : '') + change.toFixed(1) + '%' : '—'
     });
 
     return el('article', { class: 'tile' }, [
       el('h3', { class: 'tile-label', text: label }),
-      el('p', { class: 'tile-value', text: shown }),
+      el('p', { class: 'tile-value', text: known ? shown : '—' }),
       el('p', { class: 'tile-change' }, [
         delta,
         el('span', { class: 'tile-change-note', text: comparable ? 'vs. previous period' : 'no earlier period' })
@@ -3564,7 +3682,7 @@
 
       var tr = el('tr', {
         class: (filterable ? 'is-clickable' : '') + (active && active === label ? ' is-active' : ''),
-        title: filterable ? 'Filter by ' + label : '',
+        title: filterable ? t('shell.filterBy') + label : '',
         onclick: filterable ? function () {
           toggleFilter(dimension, label);
         } : null

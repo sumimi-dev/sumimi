@@ -404,7 +404,10 @@ p {
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 40;
+  /* **Above the bar on the left** ⇒ ⇒ ⇒ (on a phone that bar is over the
+     content ⇒ ⇒ ⇒ and the button that folds it must stay reachable ✓ ⇒
+     ⇒ ⇒). */
+  z-index: 70;
   display: flex;
   height: var(--topbar-h);
   flex: none;
@@ -796,6 +799,9 @@ p {
 .wall-status b {
   color: var(--text-muted);
   font-weight: 600;
+  /* **The age is a sentence, not a label** ⇒ ⇒ ⇒ ("2 s ago", not "2S
+     AGO" ⇒ ⇒ ⇒). */
+  text-transform: none;
 }
 
 .clock {
@@ -956,7 +962,10 @@ p {
   min-width: 0;
   align-items: center;
   overflow: hidden;
-  font-size: 17px;
+  /* **The name is the headline of the panel** ⇒ ⇒ ⇒ (a number without a name
+     says nothing ⇒ ⇒ ⇒ and the name is what a reader looks for first ⇒ ⇒
+     ⇒). */
+  font-size: 21px;
   font-weight: 620;
   letter-spacing: 0.01em;
 }
@@ -2231,12 +2240,22 @@ p {
 }
 
 .content {
+  position: relative;
+  z-index: 10;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
+/* The scrim under the bar — it only shows on a phone, where the bar is over
+   the content. */
+.side-scrim {
+  display: none;
+}
+
 .side {
+  position: relative;
+  z-index: 60;
   min-width: 0;
   overflow: hidden;
   background: color-mix(in srgb, var(--surface) 55%, transparent);
@@ -2484,6 +2503,21 @@ p {
     transform: translateX(0);
   }
 
+  .shell:not(.side-off) .side-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(3, 6, 12, 0.6);
+  }
+
+  /* **The account is not the top bar's business on a phone** ⇒ ⇒ ⇒ (it goes
+     down with the rest of the instance's furniture ⇒ ⇒ ⇒). */
+  .topbar .user-name,
+  .topbar .btn-ghost {
+    display: none;
+  }
+
   .topbar {
     height: auto;
     min-height: var(--topbar-h);
@@ -2570,13 +2604,21 @@ p {
     justify-content: flex-start;
   }
 
-  /* The tables scroll sideways instead of squashing. */
+  /* **Only the wide tables scroll sideways** ⇒ ⇒ ⇒ (the breakdown tables are
+     three columns ⇒ ⇒ ⇒ and they fit ⇒ ⇒ ⇒ — a 520px min-width on them
+     pushed the share bar off the screen for nothing ✓ ⇒ ⇒ ⇒). */
   .card {
     overflow-x: auto;
   }
 
-  .table {
+  .table-wide {
     min-width: 520px;
+  }
+
+  /* **The wall on a phone is a glance** ⇒ ⇒ ⇒ (the numbers and the curve ⇒
+     ⇒ ⇒; the breakdowns are on the site's own page ⇒ ⇒ ⇒). */
+  .screen-lists {
+    display: none;
   }
 
   .tv-name {
