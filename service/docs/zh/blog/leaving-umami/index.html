@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>为什么要离开 Umami：盘一直写满，面板一直卡</title>
-<meta name="description" content="一台小 VPS 上的两个症状 —— 盘一直写满而且不把空间还回来，面板每次打开都先卡一下 —— 以及一个存储决定怎么把两个都解决掉。">
+<title>为什么我离开 Umami 和 Postgres</title>
+<meta name="description" content="我在一台小 VPS 上跑 Umami，出了两个症状：盘一直写满而且不把空间还回来，面板每次打开都先卡一下。它们本来是一个问题 —— 这是我做出来解决它的东西。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/leaving-umami/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="为什么要离开 Umami：盘一直写满，面板一直卡">
-<meta property="og:description" content="一台小 VPS 上的两个症状 —— 盘一直写满而且不把空间还回来，面板每次打开都先卡一下 —— 以及一个存储决定怎么把两个都解决掉。">
+<meta property="og:title" content="为什么我离开 Umami 和 Postgres">
+<meta property="og:description" content="我在一台小 VPS 上跑 Umami，出了两个症状：盘一直写满而且不把空间还回来，面板每次打开都先卡一下。它们本来是一个问题 —— 这是我做出来解决它的东西。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/leaving-umami/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="为什么要离开 Umami：盘一直写满，面板一直卡">
-<meta name="twitter:description" content="一台小 VPS 上的两个症状 —— 盘一直写满而且不把空间还回来，面板每次打开都先卡一下 —— 以及一个存储决定怎么把两个都解决掉。">
+<meta name="twitter:title" content="为什么我离开 Umami 和 Postgres">
+<meta name="twitter:description" content="我在一台小 VPS 上跑 Umami，出了两个症状：盘一直写满而且不把空间还回来，面板每次打开都先卡一下。它们本来是一个问题 —— 这是我做出来解决它的东西。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为什么要离开 Umami：盘一直写满，面板一直卡", "description": "一台小 VPS 上的两个症状 —— 盘一直写满而且不把空间还回来，面板每次打开都先卡一下 —— 以及一个存储决定怎么把两个都解决掉。", "url": "https://sumimi.dev/zh/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "为什么要离开 Umami：盘一直写满，面板一直卡", "item": "https://sumimi.dev/zh/blog/leaving-umami/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为什么我离开 Umami 和 Postgres", "description": "我在一台小 VPS 上跑 Umami，出了两个症状：盘一直写满而且不把空间还回来，面板每次打开都先卡一下。它们本来是一个问题 —— 这是我做出来解决它的东西。", "url": "https://sumimi.dev/zh/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-12-12", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "为什么我离开 Umami 和 Postgres", "item": "https://sumimi.dev/zh/blog/leaving-umami/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/leaving-umami/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/leaving-umami/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/leaving-umami/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -59,35 +59,35 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-05">2026年11月5日</time><span>约 7 分钟</span></p>
-      <h1 class="page-title">为什么要离开 Umami：盘一直写满，面板一直卡</h1>
+      <h1 class="page-title">为什么我离开 Umami 和 Postgres</h1>
       <p class="page-lede">
-        在一台 1 GB 内存、20 GB 盘的 VPS 上，给几个小站点统计流量，你会碰上两个症状：盘一直
-        写满，而且不把空间还回来；每个面板打开都先卡一下。它们看着不相关，其实是同一个问题的
-        两面 —— 一个不适合「只增不减」的数据的存储模型。
+        我在一台 1 GB 内存、20 GB 盘的 VPS 上跑 Umami，给几个小站点统计流量。出了两件事：盘
+        一直写满，而且不把空间还回来；每个面板打开都先卡一下。它们看着不相关，其实是同一个
+        问题的两面 —— 一个不适合「只增不减」的数据的存储模型。
       </p>
     </div>
 
     <article class="post-body">
       <p>
-        <strong>本文说的是 Sumimi</strong> —— 同类的另一个开源工具 —— 以及为什么有人会从
-        Umami 换过去。
+        <strong>本文说的是 Sumimi</strong> —— 我做出来的那个工具 —— 以及我为什么从 Umami
+        和 PostgreSQL 换过去。
       </p>
       <p>
-        下面讲该怎么办、代价是什么，以及为什么那两个症状本来就是一个问题而不是两个。
+        它讲我怎么办的、代价是什么，以及为什么那两个症状本来就是一个问题而不是两个。
       </p>
       <p>
-        <strong>先说那条决定你能不能换的事实：Sumimi 实现了 Umami v2 的 HTTP API。</strong>
+        <strong>先说那条替我拍板的事实：Sumimi 实现了 Umami v2 的 HTTP API。</strong>
         官方的 Umami 面板和官方的 Umami 埋点脚本，对着它<strong>不用改就能用</strong> ——
-        前端和埋点你原样留着，换掉的只是背后的东西。已有的数据也有迁移命令
+        前端和埋点我原样留着，换掉的只是背后的东西。已有的数据也有迁移命令
         （<code>sumimi migrate umami --pg &lt;url&gt;</code> —— 旧库的 URL 是必填的），不用重写。
         下面讲的是存储引擎换掉之后，同样的活会变成什么样。
       </p>
 
       <h2>事情发生的那台机器</h2>
       <p>
-        处境是一台小 VPS：<strong>1 GB 内存，一个核，20 GB 盘</strong>，跑着
+        当时的处境是一台小 VPS：<strong>1 GB 内存，一个核，20 GB 盘</strong>，跑着
         <a href="https://umami.is">Umami</a>，给自己几个小站点统计流量 —— 一个个人博客、
-        一个静态站、几个业余项目。它不是大机器，本来也没打算是。它就是你已经在付钱的机器，
+        一个静态站、几个业余项目。它不是大机器，本来也没打算是。它就是我已经付过钱的机器，
         而那些站点都很小。
       </p>
       <p>
@@ -97,13 +97,13 @@
       <p>
         <strong>装它要什么，好让这个比较公平：</strong>Umami 要 <strong>PostgreSQL 和 Redis</strong> ——
         一个数据库服务器、一个缓存，加上它们之间的队列，每一样都要装、加固、备份、升级。
-        Sumimi 要的是<strong>一个二进制加一个目录</strong>：没有数据库服务器，没有缓存，没有队列，
+        我要的是<strong>一个二进制加一个目录</strong>：没有数据库服务器，没有缓存，没有队列，
         没有对象存储，没有容器编排。把一个文件拷到机器上，跑一个 systemd unit，就完事了。
       </p>
 
       <h2>症状一：盘一直写满，而且不把空间还回来</h2>
       <p>
-        盘一直写满。不是慢慢地写满，也不是慢到能提前规划的那种：每隔几个月你会发现这台机器
+        盘一直写满。不是慢慢地写满，也不是慢到能提前规划的那种：每隔几个月我发现这台机器
         不太对了，看一眼是什么涨起来的，然后手工剪掉。Umami 把每一次浏览都存进 PostgreSQL ——
         一次浏览一行，放在一张大约三十列的表里 —— 并且在它之上还维护着<strong>三十个索引</strong>。
         在那个库上量过：<strong>83% 的空间是索引</strong> —— 它占的 12.96 GB 里的 10.78 GB。
@@ -112,7 +112,7 @@
         而这里有一件事让这件事没法提前规划：分析数据是<strong>只追加</strong>的。来的东西
         几乎全是新的，几乎没有什么会被更新或者删掉。PostgreSQL 不会把空间还给文件系统 ——
         那得靠 <code>VACUUM FULL</code> —— 而 Umami 没有自动的保留窗口。所以那个文件只会一直
-        变大，唯一的问题是你什么时候才会发现。
+        变大，唯一的问题是我什么时候才会发现。
       </p>
 
       <h2>症状二：每开一个面板都先卡一下</h2>
@@ -151,19 +151,19 @@
           这个数到底是什么
         </p>
         <p>
-          <strong>一句话：你的 PostgreSQL 盘 ÷ 50，就是换过去以后大概的重量。</strong>
+          <strong>一句话：我的 PostgreSQL 盘 ÷ 50，就是换过去以后大概的重量。</strong>
         </p>
         <p>
           <strong>在一块 20 GB 的盘上跑几个小站，原来填满它的 1.25 年历史，现在能放七十二年</strong> ——
-          1.25 年乘以整个库省下来的 57.5 倍。这个倍数随你的 URL 与标题重复度而动：
+          1.25 年乘以整个库省下来的 57.5 倍。这个倍数随我的 URL 与标题重复度而动：
           保守的一头是 <strong>50 倍</strong>，另一头是 85 倍，涉及的那几个站落在保守的一头。
-          关键不是那个倍数；关键是盘不再是你要操心的事了。
+          关键不是那个倍数；关键是盘不再是我要操心的事了。
         </p>
         <p>
           <strong>这个区间是怎么来的：</strong>85 倍是去掉固定开销之后<em>多写一行</em>的边际成本，
           50 倍还带着一部分固定开销。另一个决定这个数的东西是数据的重复度 —— 合成数据（5 000 个
           URL）是每次浏览 36.8 字节，现实数据（50 000 个长 URL）是 81.4 字节，而最坏情况下
-          （每个值都不一样）是 204.6 字节。<strong>决定你在哪一端的是 URL 和标题。</strong>
+          （每个值都不一样）是 204.6 字节。<strong>决定我在哪一端的是 URL 和标题。</strong>
           下面那一节告诉你怎么大致判断自己的站在哪儿。
         </p>
         <p>
@@ -242,7 +242,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
         <li>
           <strong>面板变快了。</strong> 同样那些要花四分之一秒的查询现在是毫秒级，因为引擎只读它
           需要的那一列，别的都不碰。<strong>这里要公平一点说清楚：多少是引擎的功劳，多少是数据量
-          的功劳</strong> —— 卡顿主要是<em>在聚合半年的行</em>，所以更大的那一半收益来自你现在
+          的功劳</strong> —— 卡顿主要是<em>在聚合半年的行</em>，所以更大的那一半收益来自我现在
           要聚合的是两星期的行而不是六个月的，引擎换掉是另一部分。
         </li>
         <li>
@@ -267,7 +267,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
       </p>
       <ul>
         <li>
-          <strong>盘。</strong> 它不再是你要操心的事了。1.25 年的位置现在能装下七十二年，剪数据的
+          <strong>盘。</strong> 它不再是我要操心的事了。1.25 年的位置现在能装下七十二年，剪数据的
           那件杂活也跟着没了。
         </li>
         <li>

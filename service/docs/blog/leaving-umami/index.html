@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Why you would leave Umami: the disk fills up, and the panels stutter</title>
-<meta name="description" content="Two symptoms on a small VPS — a disk that fills up and never gives the space back, and panels that stutter — and the one storage decision that fixes both.">
+<title>Why I left Umami and Postgres</title>
+<meta name="description" content="I ran Umami on a small VPS and hit two symptoms: a disk that fills up and never gives the space back, and panels that stutter. They are the same problem — and this is what I built to fix it.">
 <link rel="canonical" href="https://sumimi.dev/blog/leaving-umami/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Why you would leave Umami: the disk fills up, and the panels stutter">
-<meta property="og:description" content="Two symptoms on a small VPS — a disk that fills up and never gives the space back, and panels that stutter — and the one storage decision that fixes both.">
+<meta property="og:title" content="Why I left Umami and Postgres">
+<meta property="og:description" content="I ran Umami on a small VPS and hit two symptoms: a disk that fills up and never gives the space back, and panels that stutter. They are the same problem — and this is what I built to fix it.">
 <meta property="og:url" content="https://sumimi.dev/blog/leaving-umami/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Why you would leave Umami: the disk fills up, and the panels stutter">
-<meta name="twitter:description" content="Two symptoms on a small VPS — a disk that fills up and never gives the space back, and panels that stutter — and the one storage decision that fixes both.">
+<meta name="twitter:title" content="Why I left Umami and Postgres">
+<meta name="twitter:description" content="I ran Umami on a small VPS and hit two symptoms: a disk that fills up and never gives the space back, and panels that stutter. They are the same problem — and this is what I built to fix it.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why you would leave Umami: the disk fills up, and the panels stutter", "description": "Two symptoms on a small VPS — a disk that fills up and never gives the space back, and panels that stutter — and the one storage decision that fixes both.", "url": "https://sumimi.dev/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Why you would leave Umami: the disk fills up, and the panels stutter", "item": "https://sumimi.dev/blog/leaving-umami/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why I left Umami and Postgres", "description": "I ran Umami on a small VPS and hit two symptoms: a disk that fills up and never gives the space back, and panels that stutter. They are the same problem — and this is what I built to fix it.", "url": "https://sumimi.dev/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-12-12", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Why I left Umami and Postgres", "item": "https://sumimi.dev/blog/leaving-umami/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/leaving-umami/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/leaving-umami/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/leaving-umami/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,30 +59,30 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-05">5 November 2026</time><span>7 min read</span></p>
-      <h1 class="page-title">Why you would leave Umami: the disk fills up, and the panels stutter</h1>
+      <h1 class="page-title">Why I left Umami and Postgres</h1>
       <p class="page-lede">
-        On a 1 GB VPS with a 20 GB disk, running analytics for a few small sites, you hit two
-        symptoms: the disk keeps filling up and never gives the space back, and every panel
-        opens with a stutter. They look unrelated. They are the same problem seen from two
-        sides — a storage model that does not fit data that only ever grows.
+        I ran Umami on a 1 GB VPS with a 20 GB disk, for the traffic of a few small sites.
+        Two things went wrong: the disk kept filling up and never gave the space back, and
+        every panel opened with a stutter. They look unrelated. They are the same problem
+        seen from two sides — a storage model that does not fit data that only ever grows.
       </p>
     </div>
 
     <article class="post-body">
       <p>
-        <strong>This post is about Sumimi</strong> — another open-source tool of the same kind —
-        and why someone would move from Umami to it.
+        <strong>This post is about Sumimi</strong> — the tool I built — and why I moved off
+        Umami and PostgreSQL to get it.
       </p>
       <p>
-        This post is about what to do about it, what it costs, and why the two symptoms are
-        one problem rather than two.
+        It is about what I did about it, what it cost, and why the two symptoms are one
+        problem rather than two.
       </p>
       <p>
-        <strong>First, the thing that decides whether you can switch at all:
-        Sumimi implements the Umami v2 HTTP API.</strong> The official Umami dashboard and the
-        official Umami tracker both work against it unchanged — you keep your frontend and your
-        tracking snippet and you replace only what is behind them. There is no rewrite, and
-        there is a migration command for the data you already have
+        <strong>First, the thing that decided it for me: Sumimi implements the Umami v2 HTTP
+        API.</strong> The official Umami dashboard and the official Umami tracker both work
+        against it unchanged — I kept my frontend and my tracking snippet and replaced only
+        what was behind them. There is no rewrite, and there is a migration command for the
+        data I already had
         (<code>sumimi migrate umami --pg &lt;url&gt;</code> — the old database's URL is
         required). Everything below is about what the storage
         engine does to the same workload.
@@ -90,11 +90,11 @@
 
       <h2>The box this all happens on</h2>
       <p>
-        The setup is a small VPS: <strong>1 GB of RAM, one core, a 20 GB disk</strong>, running
+        The setup was a small VPS: <strong>1 GB of RAM, one core, a 20 GB disk</strong>, running
         <a href="https://umami.is">Umami</a> for the traffic statistics of several small
         sites — a personal blog, a static site, a couple of side projects. It is not a big
-        machine and it was never meant to be one. It is the box you already pay for, and the
-        sites are small.
+        machine and it was never meant to be one. It was the box I already paid for, and the
+        sites were small.
       </p>
       <p>
         Umami is good software, and that is worth saying plainly. What follows is not an
@@ -104,16 +104,16 @@
       <p>
         <strong>What it takes to install, so the comparison is fair:</strong> Umami wants
         <strong>PostgreSQL and Redis</strong> — a database server, a cache, and the queue
-        between them, each one something to install, secure, back up and upgrade. Sumimi wants
-        <strong>one binary and one directory</strong>: no database server, no cache, no queue,
-        no object store, no container orchestration. Copy one file to the box, run one
-        systemd unit.
+        between them, each one something to install, secure, back up and upgrade. What I
+        wanted was <strong>one binary and one directory</strong>: no database server, no
+        cache, no queue, no object store, no container orchestration. Copy one file to the
+        box, run one systemd unit.
       </p>
 
       <h2>Symptom one: the disk fills up and will not give the space back</h2>
       <p>
-        The disk keeps filling up. Not slowly, and not at a rate you could plan around: every
-        few months you notice the box is unhappy, look at what has grown, and prune by hand.
+        The disk kept filling up. Not slowly, and not at a rate I could plan around: every
+        few months I noticed the box was unhappy, looked at what had grown, and pruned by hand.
         Umami stores every page view in PostgreSQL — one row per view, in a table with about
         thirty columns — and on top of that it maintains <strong>thirty indexes</strong>.
         Measured on that database: <strong>83% of the space was indexes</strong> — 10.78 GB
@@ -122,17 +122,17 @@
       <p>
         And here is what made it impossible to plan around: analytics data is
         <strong>append-only</strong>. Almost everything that arrives is new. Almost nothing is
-        ever updated or deleted. PostgreSQL does not hand space back to the filesystem — you
-        need <code>VACUUM FULL</code> — and Umami has no automatic retention window. So the
-        file only ever grows, and the only question was when you would notice.
+        ever updated or deleted. PostgreSQL does not hand space back to the filesystem — it
+        needs <code>VACUUM FULL</code> — and Umami has no automatic retention window. So the
+        file only ever grows, and the only question was when I would notice.
       </p>
 
       <h2>Symptom two: every panel opens with a stutter</h2>
       <p>
-        The second symptom is the dashboard. Every time you open a panel there is a stutter —
+        The second symptom is the dashboard. Every time I opened a panel there was a stutter —
         a beat of delay before the numbers appear. After six months of history, the stutter
-        has become a wait: the page is aggregating half a year of rows on every click, over a
-        network connection to a database that is itself busy.
+        had become a wait: the page was aggregating half a year of rows on every click, over a
+        network connection to a database that was itself busy.
       </p>
       <p>
         The two symptoms look unrelated. They are the same problem seen from two sides: a
@@ -158,7 +158,7 @@
         mechanism behind it is in <a href="../why-duckdb/">why a columnar engine</a>.
       </p>
       <p>
-        So the question stops being "which analytics tool should I use" and becomes "which
+        So my question stopped being "which analytics tool should I use" and became "which
         storage engine". If the same 20 GB disk could hold <strong>seventy-two years of
         history instead of 1.25 years</strong>, then the pruning chore would disappear — and
         something else would appear in its place: a history long enough to be worth reading.
@@ -169,24 +169,24 @@
           What the number actually is
         </p>
         <p>
-          <strong>One line: your PostgreSQL disk ÷ 50 is roughly what the same history weighs
+          <strong>One line: my PostgreSQL disk ÷ 50 is roughly what the same history weighs
           after the move.</strong>
         </p>
         <p>
           <strong>On a 20 GB disk running a few small sites, the 1.25 years of history
           that used to fill it now take seventy-two years</strong> — 1.25 years times the
-          57.5&times; the whole database takes. The factor moves with how repetitive your URLs
+          57.5&times; the whole database takes. The factor moves with how repetitive my URLs
           and titles are: <strong>50&times;</strong> at the conservative end, 85&times; at the
           other, and the sites in question sit at the conservative end. The point is not the
-          multiplier; the point is that the disk stopped being the thing you think about.
+          multiplier; the point is that the disk stopped being the thing I think about.
         </p>
         <p>
           <strong>Where the range comes from:</strong> the 85&times; is the marginal cost of one
           more row with the fixed overhead removed; the 50&times; still carries some of it. The
-          other thing that moves the number is how repetitive your data is — 36.8 bytes a view
+          other thing that moves the number is how repetitive my data was — 36.8 bytes a view
           on synthetic data with 5 000 URLs, 81.4 on realistic data with 50 000 long URLs, and
           204.6 in the worst case where every value is unique. <strong>It is the URL and the
-          title that decide which end you are at.</strong> The section below tells you how to
+          title that decide which end I am at.</strong> The section below tells you how to
           find out roughly where your own site sits.
         </p>
         <p>
@@ -267,7 +267,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
         file is the database.
       </p>
       <p>
-        This choice also opens up a few things that are not about the storage engine itself
+        This choice also opened up a few things that are not about the storage engine itself
         but came out of it:
       </p>
       <ul>
@@ -282,8 +282,8 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
           second now take milliseconds, because the engine reads the column it needs and
           nothing else. <strong>Be fair about how much of that is the engine and how much is
           the data volume</strong>: the stutter was mostly <em>aggregating half a year of
-          rows</em>, so the bigger half of the win is that you now have a fortnight of rows
-          to aggregate instead of six months — the engine change is the rest.
+          rows</em>, so the bigger half of the win is that I now have a fortnight of rows to
+          aggregate instead of six months — the engine change is the rest.
         </li>
         <li>
           <strong>The history became worth keeping.</strong> With a retention window and a
@@ -299,10 +299,10 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 
       <h2>Where the two symptoms stand now</h2>
       <p>
-        A tool that stops being a chore and starts being a <strong>status monitor</strong>.
+        The tool stopped being a chore and started being a <strong>status monitor</strong>.
         The last step is the one that is easy to miss: once the history is cheap enough to
-        keep for years, the analytics stop being a report you look at when something feels
-        wrong and start being a signal you can compare against. Did that deploy actually
+        keep for years, the analytics stop being a report I look at when something feels
+        wrong and start being a signal I can compare against. Did that deploy actually
         help? Is the traffic shape healthy? Did that outage show up? A dashboard with six
         months of history answers those; a dashboard with a fortnight of history does not.
       </p>
@@ -311,7 +311,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
       </p>
       <ul>
         <li>
-          <strong>The disk.</strong> It stopped being the thing you think about. Seventy-two
+          <strong>The disk.</strong> It stopped being the thing I think about. Seventy-two
           years of history now fit where 1.25 years used to, and the pruning chore went away
           with them.
         </li>
