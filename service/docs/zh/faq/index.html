@@ -201,7 +201,7 @@
     <ul>
       <li><strong>采集器（<code>sumimi.js</code>）</strong> —— 就是放在你自己网站上的那个脚本 —— 被编译进了服务器
         二进制，永远由服务器自己在 <code>/sumimi.js</code> 提供。不管你怎么配，它都在。</li>
-      <li><strong>面板前端（<code>sumimi-app.js</code> 和 <code>sumami.css</code>）</strong> —— 就是你登录进去看的
+      <li><strong>面板前端（<code>sumimi-app.js</code> 和 <code>sumimi.css</code>）</strong> —— 就是你登录进去看的
         那些页面 —— <em>不在</em>二进制里。后端在 <code>/</code> 上给一个极小的 HTML 外壳，指向前端的 base URL，
         默认是 <code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>。jsDelivr 直接供这个公开的
         GitHub 仓库，所以前端永远是最新的，服务器也就保持小。</li>
@@ -209,13 +209,7 @@
     <p>
       在隔离网络的机器上，设成 <code>SUMIMI_APP_URL=/app</code>：后端就改为从自己的 <code>js/</code> 目录提供
       那两个前端文件。不管怎么设，它们也都能直接访问：<code>/app/sumimi-app.js</code> 和
-      <code>/app/sumami.css</code>。
-    </p>
-    <p>
-      有一件事要知道：后端给的那个 HTML 外壳要的是 <code>/sumimi.css</code>，而那个文件名是
-      <code>sumami.css</code> —— 盘上是，CDN 上也是。所以样式表两种情况下都 404，面板是没有样式
-      的；让它能用的是那个 JavaScript。想把样式找回来，就把 <code>SUMIMI_APP_URL</code> 指到一个
-      用外壳要的那个名字提供文件的基地址上。
+      <code>/app/sumimi.css</code>。
     </p>
 
     <h2>安装</h2>
@@ -286,7 +280,7 @@ sumimi service status --dir ~/sumimi</code></pre>
     <p>
       发行包里还带了 <code>sumimi-server</code> 和 <code>sumimi-client</code> 两个指向 <code>sumimi</code> 的
       符号链接，给喜欢显式名字的人 —— 程序按被调用的名字切换模式。没有别的东西要下载。这个包里还有
-      <code>js/</code>（面板前端：<code>sumimi-app.js</code> 与 <code>sumami.css</code>）和
+      <code>js/</code>（面板前端：<code>sumimi-app.js</code> 与 <code>sumimi.css</code>）和
       <code>docs/</code>（就是这个文档站）。采集器不在那个目录里 —— 它被编进了二进制，在
       <code>/sumimi.js</code> 上提供。
     </p>

@@ -232,7 +232,7 @@
         website — is compiled into the server binary and always served by the server itself at
         <code>/sumimi.js</code>. It is always available, whatever you configure.</li>
       <li><strong>The dashboard frontend (<code>sumimi-app.js</code> and
-        <code>sumami.css</code>)</strong> — the pages you log into — is <em>not</em> in the
+        <code>sumimi.css</code>)</strong> — the pages you log into — is <em>not</em> in the
         binary. The backend serves a tiny HTML shell at <code>/</code> that points at the
         frontend's base URL, which defaults to
         <code>https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js</code>. jsDelivr serves this
@@ -242,15 +242,8 @@
     <p>
       On an air-gapped machine, set <code>SUMIMI_APP_URL=/app</code>: the backend then serves
       the two frontend files from its own <code>js/</code> directory instead. They are also
-      reachable directly at <code>/app/sumimi-app.js</code> and <code>/app/sumami.css</code>
+      reachable directly at <code>/app/sumimi-app.js</code> and <code>/app/sumimi.css</code>
       either way.
-    </p>
-    <p>
-      One thing to know: the HTML shell the backend serves asks for <code>/sumimi.css</code>,
-      but the file is named <code>sumami.css</code> — on disk and on the CDN alike. So the
-      stylesheet 404s either way and the dashboard runs unstyled; the JavaScript is what
-      makes it work. Point <code>SUMIMI_APP_URL</code> at a base that serves the file under
-      the name the shell asks for if you want the styling back.
     </p>
 
     <h2>Installation</h2>
@@ -332,7 +325,7 @@ sumimi service status --dir ~/sumimi</code></pre>
       as symlinks to <code>sumimi</code>, for people who prefer the explicit names — the
       program switches mode by the name it was invoked under. There is nothing extra to
       download. The archive also contains <code>js/</code> (the dashboard frontend:
-      <code>sumimi-app.js</code> and <code>sumami.css</code>) and <code>docs/</code> (this
+      <code>sumimi-app.js</code> and <code>sumimi.css</code>) and <code>docs/</code> (this
       documentation site). The tracker is not in that directory — it is compiled into the
       binary and served at <code>/sumimi.js</code>.
     </p>
