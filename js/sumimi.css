@@ -2174,6 +2174,7 @@ p {
   font-size: 12px;
 }
 
+
 /* --- empty states --------------------------------------------------------- */
 
 .empty {
@@ -2346,6 +2347,19 @@ p {
   white-space: nowrap;
 }
 
+/* The foot of the bar: the language. */
+.side-foot {
+  margin-top: auto;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.side-lang {
+  width: 100%;
+  height: 28px;
+  font-size: 12.5px;
+}
+
 /* The top bar is small on purpose: the bar on the left holds the
    navigation and the websites. */
 .topbar-title {
@@ -2437,5 +2451,143 @@ p {
   }
   50% {
     opacity: 0.3;
+  }
+}
+
+/* --- the phone -------------------------------------------------------------
+   The bar on the left comes **over** the content and starts closed; the
+   wall is one column; the tables scroll sideways instead of squashing. */
+
+@media (max-width: 760px) {
+  /* **The bar is over the content on a phone** ⇒ ⇒ ⇒ (it is out of the
+     flow ⇒ ⇒ ⇒ so the shell has one column, whichever way it is folded ⇒
+     ⇒ ⇒ — the content must not land in a zero-width column ✓ ⇒ ⇒). */
+  .shell,
+  .shell.side-off {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
+    width: var(--side-w, 236px);
+    background: var(--surface);
+    box-shadow: var(--shadow-3);
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .shell:not(.side-off) .side {
+    transform: translateX(0);
+  }
+
+  .topbar {
+    height: auto;
+    min-height: var(--topbar-h);
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .topbar-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wall {
+    padding: 14px 12px 40px;
+  }
+
+  .wall-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  /* The windows scroll sideways — a row of nine buttons does not fit on a
+     phone, and a wrapped row of them is worse. */
+  .range-picker {
+    flex-wrap: wrap;
+  }
+
+  .range-group {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  .wall-status {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+
+  .wall-status > span {
+    white-space: nowrap;
+  }
+
+  .wall-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* Four numbers do not fit on one line of a phone ⇒ ⇒ ⇒ two by two ✓. */
+  .screen-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+
+  .gauges {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .status-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .screen-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-head {
+    flex-wrap: wrap;
+  }
+
+  .page-tools {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  /* The tables scroll sideways instead of squashing. */
+  .card {
+    overflow-x: auto;
+  }
+
+  .table {
+    min-width: 520px;
+  }
+
+  .tv-name {
+    font-size: 22px;
+  }
+
+  .tv-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tv-lists {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

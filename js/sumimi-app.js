@@ -41,6 +41,207 @@
 (function () {
   'use strict';
 
+  // --- the languages ---------------------------------------------------------
+
+  /** The languages the dashboard speaks. */
+  var LANGUAGES = [
+    { id: 'en', label: 'English' },
+    { id: 'zh', label: '中文' },
+    { id: 'ja', label: '日本語' },
+    { id: 'es', label: 'Español' }
+  ];
+
+  /**
+   * The strings, **in the four languages**.
+   *
+   * One table ⇒ ⇒ ⇒ the four read the same ⇒ ⇒ ⇒ and a word that is added
+   * once appears in all four ⇒ ⇒ ⇒ (no English left behind in a Chinese
+   * screen ✓ ⇒ ⇒ ⇒ and no Chinese in an English one ✓ ⇒ ⇒ ⇒).
+   */
+  var STRINGS = {
+    'login.username': { en: 'Username', zh: '用户名', ja: 'ユーザー名', es: 'Nombre de usuario' },
+    'login.password': { en: 'Password', zh: '密码', ja: 'パスワード', es: 'Contraseña' },
+    'login.signin': { en: 'Sign in', zh: '登录', ja: 'ログイン', es: 'Entrar' },
+    'login.slogan': { en: 'Count kitties popping into my websites.', zh: '统计跳进你网站的小猫。', ja: 'あなたのサイトに跳び込む猫の数を数えます。', es: 'Cuenta los gatos que saltan a tus sitios web.' },
+    'login.needBoth': { en: 'Enter both a username and a password.', zh: '用户名与密码都要填。', ja: 'ユーザー名とパスワードの両方を入力してください。', es: 'Escribe un usuario y una contraseña.' },
+    'login.signingIn': { en: 'Signing in…', zh: '正在登录…', ja: 'サインイン中…', es: 'Iniciando sesión…' },
+    'login.expired': { en: 'Your session expired. Please sign in again.', zh: '登录已过期，请重新登录。', ja: 'セッションの有効期限が切れました。もう一度サインインしてください。', es: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' },
+    'shell.range': { en: 'Time range', zh: '时间范围', ja: '期間', es: 'Rango de tiempo' },
+    'shell.custom': { en: 'Custom', zh: '自定义', ja: 'カスタム', es: 'Personalizado' },
+    'shell.from': { en: 'From', zh: '从', ja: '開始', es: 'Desde' },
+    'shell.to': { en: 'To', zh: '到', ja: '終了', es: 'Hasta' },
+    'shell.lastDay': { en: 'The last day is included.', zh: '含最后一天。', ja: '最後の日も含まれます。', es: 'El último día está incluido.' },
+    'shell.refresh': { en: 'Refresh the wall', zh: '刷新大屏', ja: '大画面を更新', es: 'Actualizar el panel' },
+    'shell.auto': { en: 'Refresh the wall every 30 seconds', zh: '每 30 秒自动刷新', ja: '30 秒ごとに自動で更新', es: 'Actualizar el panel cada 30 segundos' },
+    'shell.theme': { en: 'The theme', zh: '主题', ja: 'テーマ', es: 'El tema' },
+    'shell.marked': { en: 'Marked', zh: '已标记', ja: 'マーク済み', es: 'Marcado' },
+    'shell.markedHint': { en: 'Count these kinds of visits anyway.', zh: '这些种类的访问照样计入。', ja: 'この種類の訪問も数えます。', es: 'Cuenta estas visitas de todos modos.' },
+    'shell.live': { en: 'Live', zh: '实时', ja: 'ライブ', es: 'En vivo' },
+    'shell.stale': { en: 'Stale', zh: '已过期', ja: '古い', es: 'Obsoleto' },
+    'shell.slowest': { en: 'Slowest ', zh: '最慢 ', ja: '最慢 ', es: 'Más lento ' },
+    'shell.updated': { en: 'Updated ', zh: '更新于 ', ja: '更新 ', es: 'Actualizado ' },
+    'shell.screensPerRow': { en: 'Screens per row', zh: '每行几块', ja: '1 行あたりの画面数', es: 'Paneles por fila' },
+    'shell.websites': { en: 'Websites', zh: '网站', ja: 'サイト', es: 'Sitios web' },
+    'shell.wall': { en: 'Wall', zh: '大屏', ja: '大画面', es: 'Panel' },
+    'shell.health': { en: 'Health', zh: '健康', ja: 'ヘルス', es: 'Salud' },
+    'shell.settings': { en: 'Settings', zh: '设置', ja: '設定', es: 'Ajustes' },
+    'shell.hideBar': { en: 'Hide the bar', zh: '收起侧栏', ja: 'サイドバーを隠す', es: 'Ocultar la barra' },
+    'shell.showBar': { en: 'Show the bar', zh: '展开侧栏', ja: 'サイドバーを表示', es: 'Mostrar la barra' },
+    'shell.logout': { en: 'Log out', zh: '退出登录', ja: 'ログアウト', es: 'Salir' },
+    'range.24h': { en: 'Last 24 hours', zh: '最近 24 小时', ja: '過去 24 時間', es: 'Últimas 24 horas' },
+    'range.7d': { en: 'Last 7 days', zh: '最近 7 天', ja: '過去 7 日間', es: 'Últimos 7 días' },
+    'range.30d': { en: 'Last 30 days', zh: '最近 30 天', ja: '過去 30 日間', es: 'Últimos 30 días' },
+    'range.90d': { en: 'Last 90 days', zh: '最近 90 天', ja: '過去 90 日間', es: 'Últimos 90 días' },
+    'range.6mo': { en: 'Last 6 months', zh: '最近半年', ja: '過去 6 か月', es: 'Últimos 6 meses' },
+    'range.1y': { en: 'Last year', zh: '最近一年', ja: '過去 1 年間', es: 'Último año' },
+    'range.2y': { en: 'Last 2 years', zh: '最近两年', ja: '過去 2 年間', es: 'Últimos 2 años' },
+    'range.3y': { en: 'Last 3 years', zh: '最近三年', ja: '過去 3 年間', es: 'Últimos 3 años' },
+    'range.all': { en: 'Everything', zh: '全部', ja: 'すべて', es: 'Todo' },
+    'wall.website': { en: 'website', zh: '个站', ja: '件のサイト', es: 'sitio web' },
+    'wall.websites': { en: 'websites', zh: '个站', ja: '件のサイト', es: 'sitios web' },
+    'shell.language': { en: 'Language', zh: '语言', ja: '言語', es: 'Idioma' },
+    'wall.none': { en: 'No websites yet', zh: '还没有网站', ja: 'サイトはまだありません', es: 'Todavía no hay sitios web' },
+    'wall.noneHint': { en: 'Add one, point the tracker at it, and the traffic shows up here.', zh: '加一个站，把采集器指过去，流量就会出现在这里。', ja: 'サイトを追加してトラッカーを向けると、ここに流量が出ます。', es: 'Añade uno, apunta el tracker y el tráfico aparecerá aquí.' },
+    'wall.add': { en: 'Add the website', zh: '添加这个网站', ja: 'サイトを追加', es: 'Añadir el sitio web' },
+    'wall.needName': { en: 'The site needs a name.', zh: '这个站需要一个名字。', ja: 'サイトには名前が必要です。', es: 'El sitio necesita un nombre.' },
+    'wall.adding': { en: 'Adding…', zh: '正在添加…', ja: '追加中…', es: 'Añadiendo…' },
+    'wall.cannotLoad': { en: 'Could not load the wall', zh: '大屏加载失败', ja: '大画面を読み込めませんでした', es: 'No se pudo cargar el panel' },
+    'wall.tryAgain': { en: 'Try again', zh: '重试', ja: 'もう一度試す', es: 'Reintentar' },
+    'wall.order': { en: 'Drag to change the order', zh: '拖动可以改顺序', ja: 'ドラッグで並べ替えできます', es: 'Arrastra para cambiar el orden' },
+    'wall.staleNote': { en: 'Not updated — the last attempt failed', zh: '没有更新 —— 上一次尝试失败了', ja: '更新されていません —— 前回の更新が失敗しました', es: 'Sin actualizar: el último intento falló' },
+    'wall.pages': { en: 'Pages', zh: '页面', ja: 'ページ', es: 'Páginas' },
+    'wall.sources': { en: 'Sources', zh: '来源', ja: 'ソース', es: 'Fuentes' },
+    'wall.regions': { en: 'Regions', zh: '地区', ja: '地域', es: 'Regiones' },
+    'wall.open': { en: 'Open ', zh: '打开 ', ja: '開く ', es: 'Abrir ' },
+    'wall.tv': { en: 'TV', zh: 'TV', ja: 'TV', es: 'TV' },
+    'wall.previous': { en: 'Pageviews against the previous period', zh: '与上一周期相比的浏览量', ja: '前の期間との比較', es: 'Vistas frente al periodo anterior' },
+    'site.cannotLoad': { en: 'Could not load this website', zh: '这个站加载失败', ja: 'このサイトを読み込めませんでした', es: 'No se pudo cargar este sitio web' },
+    'site.export': { en: 'Download what is on the screen', zh: '下载屏幕上的内容', ja: '画面の内容をダウンロード', es: 'Descargar lo que está en pantalla' },
+    'site.wider': { en: 'Fill the screen', zh: '铺满屏幕', ja: '画面いっぱいに', es: 'Llenar la pantalla' },
+    'site.timing': { en: 'How long the queries took', zh: '查询花了多久', ja: 'クエリの所要時間', es: 'Cuánto tardaron las consultas' },
+    'site.compare': { en: 'Compare', zh: '对比', ja: '比較', es: 'Comparar' },
+    'site.noCompare': { en: 'There is no earlier period to compare with', zh: '没有更早的周期可比', ja: '比較できる前の期間はありません', es: 'No hay un periodo anterior con el que comparar' },
+    'site.removeFilter': { en: 'Remove this filter', zh: '去掉这个筛选', ja: 'このフィルターを外す', es: 'Quitar este filtro' },
+    'site.removeFilterOf': { en: 'Remove the ', zh: '去掉 ', ja: ' を外す', es: 'Quitar el filtro de ' },
+    'site.clearAll': { en: 'Clear all', zh: '全部去掉', ja: 'すべて外す', es: 'Quitar todo' },
+    'site.metrics': { en: 'Summary metrics', zh: '概览', ja: '概要', es: 'Métricas' },
+    'site.overTime': { en: 'Pageviews over time', zh: '浏览量随时间', ja: 'ページビューの推移', es: 'Vistas a lo largo del tiempo' },
+    'site.thisPeriod': { en: 'This period', zh: '本周期', ja: 'この期間', es: 'Este periodo' },
+    'site.previousPeriod': { en: 'Previous period', zh: '上一周期', ja: '前の期間', es: 'Periodo anterior' },
+    'site.clickToFilter': { en: 'click to filter', zh: '点一下就筛', ja: 'クリックで絞り込み', es: 'haz clic para filtrar' },
+    'site.noData': { en: 'No data for this period.', zh: '这个周期没有数据。', ja: 'この期間のデータはありません。', es: 'No hay datos en este periodo.' },
+    'site.sessions': { en: 'Sessions', zh: '会话', ja: 'セッション', es: 'Sesiones' },
+    'site.noSessions': { en: 'No sessions in this period.', zh: '这个周期没有会话。', ja: 'この期間のセッションはありません。', es: 'No hay sesiones en este periodo.' },
+    'site.eventLog': { en: 'Event log', zh: '事件日志', ja: 'イベントログ', es: 'Registro de eventos' },
+    'site.noEvents': { en: 'No custom events in this period.', zh: '这个周期没有自定义事件。', ja: 'この期間のカスタムイベントはありません。', es: 'No hay eventos personalizados en este periodo.' },
+    'site.noPageviews': { en: 'No pageviews in this period.', zh: '这个周期没有浏览。', ja: 'この期間のページビューはありません。', es: 'No hay páginas vistas en este periodo.' },
+    'site.before': { en: 'the period before: ', zh: '上一个周期：', ja: '前の期間: ', es: 'el periodo anterior: ' },
+    'site.time': { en: 'Time', zh: '时间', ja: '時刻', es: 'Hora' },
+    'site.url': { en: 'URL', zh: '网址', ja: 'URL', es: 'URL' },
+    'site.referrer': { en: 'Referrer', zh: '来源', ja: 'リファラー', es: 'Referente' },
+    'site.browser': { en: 'Browser', zh: '浏览器', ja: 'ブラウザ', es: 'Navegador' },
+    'site.os': { en: 'OS', zh: '系统', ja: 'OS', es: 'SO' },
+    'site.device': { en: 'Device', zh: '设备', ja: 'デバイス', es: 'Dispositivo' },
+    'site.region': { en: 'Region', zh: '地区', ja: '地域', es: 'Región' },
+    'site.views': { en: 'Views', zh: '访问', ja: 'セッション', es: 'Sesiones' },
+    'site.duration': { en: 'Duration', zh: '时长', ja: '滞在時間', es: 'Duración' },
+    'site.data': { en: 'Data', zh: '数据', ja: 'データ', es: 'Datos' },
+    'metric.pageviews': { en: 'Pageviews', zh: '浏览量', ja: 'ページビュー', es: 'Páginas vistas' },
+    'metric.visitors': { en: 'Visitors', zh: '访客', ja: '訪問者', es: 'Visitantes' },
+    'metric.views': { en: 'Views', zh: '访问', ja: 'セッション', es: 'Sesiones' },
+    'metric.bounces': { en: 'Bounces', zh: '跳出', ja: 'バウンス', es: 'Rebotes' },
+    'metric.duration': { en: 'Avg. visit duration', zh: '平均停留时长', ja: '平均滞在時間', es: 'Duración media de la visita' },
+    'tv.none': { en: 'No website to show', zh: '没有可显示的站', ja: '表示するサイトがありません', es: 'No hay ningún sitio web que mostrar' },
+    'tv.noneHint': { en: 'Go back to the wall and pick one.', zh: '回大屏选一个。', ja: '大画面に戻って選んでください。', es: 'Vuelve al panel y elige uno.' },
+    'tv.rotate': { en: 'Move to the next website', zh: '换到下一个站', ja: '次のサイトへ移動', es: 'Pasar al siguiente sitio web' },
+    'tv.rotateOff': { en: 'Off', zh: '不轮播', ja: 'オフ', es: 'Sin rotación' },
+    'tv.every15': { en: 'Every 15s', zh: '每 15 秒', ja: '15 秒ごと', es: 'Cada 15 s' },
+    'tv.every30': { en: 'Every 30s', zh: '每 30 秒', ja: '30 秒ごと', es: 'Cada 30 s' },
+    'tv.every60': { en: 'Every 60s', zh: '每 60 秒', ja: '60 秒ごと', es: 'Cada 60 s' },
+    'tv.full': { en: 'Full screen', zh: '全屏', ja: '全画面', es: 'Pantalla completa' },
+    'tv.config': { en: 'This website’s configuration', zh: '这个网站的配置', ja: 'このサイトの設定', es: 'La configuración de este sitio web' },
+    'tv.back': { en: 'Back to the wall', zh: '回大屏', ja: '大画面へ戻る', es: 'Volver al panel' },
+    'panel.numbers': { en: 'Numbers', zh: '数字', ja: '数値', es: 'Números' },
+    'panel.curve': { en: 'Curve', zh: '曲线', ja: '曲線', es: 'Curva' },
+    'panel.compare': { en: 'Previous', zh: '上一周期', ja: '前の期間', es: 'Anterior' },
+    'panel.pages': { en: 'Pages', zh: '页面', ja: 'ページ', es: 'Páginas' },
+    'panel.sources': { en: 'Sources', zh: '来源', ja: 'ソース', es: 'Fuentes' },
+    'panel.regions': { en: 'Regions', zh: '地区', ja: '地域', es: 'Regiones' },
+    'config.thisSite': { en: 'This website', zh: '这个网站', ja: 'このサイト', es: 'Este sitio web' },
+    'config.thisInstance': { en: 'This instance', zh: '这个实例', ja: 'このインスタンス', es: 'Esta instancia' },
+    'config.name': { en: 'Name', zh: '名称', ja: '名前', es: 'Nombre' },
+    'config.domain': { en: 'Domain', zh: '域名', ja: 'ドメイン', es: 'Dominio' },
+    'config.retention': { en: 'Keep the events for (days, 0 = forever)', zh: '保留事件多少天（0 = 永远）', ja: 'イベントの保持日数（0 = 永久）', es: 'Conservar los eventos (días, 0 = para siempre)' },
+    'config.regionHeader': { en: 'The header the region comes from', zh: '地区取自哪个请求头', ja: '地域の取得に使うヘッダー', es: 'La cabecera de la que sale la región' },
+    'config.whatItKeeps': { en: 'What it keeps', zh: '它保留什么', ja: '保持するもの', es: 'Qué guarda' },
+    'config.switchHint': { en: 'A switch left at the default follows the instance.', zh: '留在默认的开关跟着实例。', ja: 'デフォルトのままのスイッチはインスタンスに従います。', es: 'Un interruptor en el valor por defecto sigue a la instancia.' },
+    'config.ownView': { en: 'Its own view', zh: '它自己的 view', ja: '自身のビュー', es: 'Su propia vista' },
+    'config.window': { en: 'The window it opens with', zh: '它打开时的窗口', ja: '開いたときの期間', es: 'La ventana con la que se abre' },
+    'config.panels': { en: 'The panels of its information screen:', zh: '它的信息屏显示哪些块：', ja: '情報画面の表示項目:', es: 'Los paneles de su pantalla de información:' },
+    'config.on': { en: 'On', zh: '开', ja: 'オン', es: 'Activado' },
+    'config.off': { en: 'Off', zh: '关', ja: 'オフ', es: 'Desactivado' },
+    'config.umami': { en: 'Set the defaults to the ones Umami has', zh: '把默认设成 Umami 那套', ja: 'Umami と同じ既定値にする', es: 'Poner los valores por defecto de Umami' },
+    'config.instanceKeeps': { en: 'What it keeps by default', zh: '默认保留什么', ja: '既定で保持するもの', es: 'Qué guarda por defecto' },
+    'wall.tvTitle': { en: 'Open on the information screen', zh: '在信息屏上打开', ja: '情報画面で開く', es: 'Abrir en la pantalla de información' },
+    'config.reading': { en: 'Reading the switches…', zh: '正在读开关…', ja: 'スイッチを読み込み中…', es: 'Leyendo los interruptores…' },
+    'config.save': { en: 'Save', zh: '保存', ja: '保存', es: 'Guardar' },
+    'config.saving': { en: 'Saving…', zh: '正在保存…', ja: '保存中…', es: 'Guardando…' },
+    'config.saved': { en: 'Saved.', zh: '已保存。', ja: '保存しました。', es: 'Guardado.' },
+    'config.deployment': { en: 'The deployment\'s', zh: '部署的', ja: 'デプロイの', es: 'La del despliegue' },
+    'config.instanceDefault': { en: 'The instance\'s default', zh: '实例的默认', ja: 'インスタンスの既定値', es: 'El valor por defecto de la instancia' },
+    'config.namePlaceholder': { en: 'The name of the site', zh: '这个站的名称', ja: 'サイトの名前', es: 'El nombre del sitio web' },
+    'health.instance': { en: 'The instance', zh: '这个实例', ja: 'このインスタンス', es: 'La instancia' },
+    'health.subtitle': { en: 'What the box the data lives on is doing', zh: '数据所在的那台机器在做什么', ja: 'データが乗っているマシンの様子', es: 'Qué está haciendo la máquina donde viven los datos' },
+    'health.writer': { en: 'The writer', zh: '写入器', ja: 'ライター', es: 'El escritor' },
+    'health.waiting': { en: 'Waiting', zh: '等待中', ja: '待機中', es: 'En cola' },
+    'health.dropped': { en: 'Dropped', zh: '丢弃', ja: '破棄', es: 'Descartados' },
+    'health.written': { en: 'Written', zh: '已写入', ja: '書き込み済み', es: 'Escritos' },
+    'health.slowest1': { en: 'The slowest 1%', zh: '最慢的 1%', ja: '最遅の 1%', es: 'El 1 % más lento' },
+    'health.twoHours': { en: 'The last two hours', zh: '最近两小时', ja: '直近 2 時間', es: 'Las últimas dos horas' },
+    'health.noSamples': { en: 'No samples yet — the first one is a minute after the start.', zh: '还没有采样 —— 启动一分钟后才有第一条。', ja: 'まだサンプルがありません —— 開始 1 分後に取られます。', es: 'Aún no hay muestras: la primera llega un minuto después de arrancar.' },
+    'health.noSamplesRead': { en: 'The samples could not be read.', zh: '采样读不出来。', ja: 'サンプルを読み取れませんでした。', es: 'No se pudieron leer las muestras.' },
+    'health.disk': { en: 'The disk the data is on', zh: '数据所在的磁盘', ja: 'データが乗っているディスク', es: 'El disco donde están los datos' },
+    'health.memory': { en: 'The memory the process holds', zh: '进程占的内存', ja: 'プロセスの使用メモリ', es: 'La memoria que ocupa el proceso' },
+    'health.busy': { en: 'How busy the machine is', zh: '机器有多忙', ja: 'マシンの忙しさ', es: 'Cuánta carga tiene la máquina' }
+  };
+
+  /** The language in force. */
+  var language = 'en';
+
+  /**
+   * A word, in the language in force.
+   * @param {string} key
+   * @returns {string}
+   */
+  function t(key) {
+    var row = STRINGS[key];
+    if (!row) return key;
+    return row[language] || row.en || key;
+  }
+
+  /** Read the language this machine asked for. */
+  function readLanguage() {
+    try {
+      var stored = window.localStorage.getItem('sumimi.lang');
+      if (stored && LANGUAGES.some(function (item) { return item.id === stored; })) return stored;
+    } catch (e) {
+      /* ignore */
+    }
+    // **The browser's language** ⇒ ⇒ ⇒ (a Chinese browser gets Chinese ⇒
+    // ⇒ ⇒ and English is the fallback ✓).
+    var asked = (navigator.language || 'en').slice(0, 2).toLowerCase();
+    return LANGUAGES.some(function (item) { return item.id === asked; }) ? asked : 'en';
+  }
+
+  /** Keep the language on this machine. */
+  function writeLanguage(next) {
+    try {
+      window.localStorage.setItem('sumimi.lang', next);
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
   // --- configuration -------------------------------------------------------
 
   var TOKEN_KEY = 'sumimi.token';
@@ -66,6 +267,17 @@
   ];
 
   /**
+   * The name of a window, in the language in force.
+   * @param {string} id
+   * @returns {string}
+   */
+  function rangeName(id) {
+    var row = STRINGS['range.' + id];
+    if (!row) return id;
+    return row[language] || row.en || id;
+  }
+
+  /**
    * The filters the backend can apply.
    *
    * The backend has had these six dimensions for a long time (`Dimensions` in
@@ -76,10 +288,10 @@
   var FILTER_DEFS = [
     { key: 'url', label: 'Page', param: 'url' },
     { key: 'referrer', label: 'Source', param: 'referrer' },
-    { key: 'browser', label: 'Browser', param: 'browser' },
-    { key: 'os', label: 'OS', param: 'os' },
-    { key: 'device', label: 'Device', param: 'device' },
-    { key: 'region', label: 'Region', param: 'region' }
+    { key: 'browser', label: t('site.browser'), param: 'browser' },
+    { key: 'os', label: t('site.os'), param: 'os' },
+    { key: 'device', label: t('site.device'), param: 'device' },
+    { key: 'region', label: t('site.region'), param: 'region' }
   ];
 
   /** How many rows a breakdown table shows. */
@@ -122,12 +334,12 @@
    * site's view ⇒ ⇒ **the screen is a configuration, not a fixed layout**.
    */
   var PANEL_DEFS = [
-    { key: 'numbers', label: 'Numbers' },
-    { key: 'chart', label: 'Curve' },
-    { key: 'compare', label: 'Compare' },
-    { key: 'pages', label: 'Pages' },
-    { key: 'sources', label: 'Sources' },
-    { key: 'regions', label: 'Regions' }
+    { key: 'numbers', label: t('panel.numbers') },
+    { key: 'chart', label: t('panel.curve') },
+    { key: 'compare', label: t('site.compare') },
+    { key: 'pages', label: t('panel.pages') },
+    { key: 'sources', label: t('panel.sources') },
+    { key: 'regions', label: t('panel.regions') }
   ];
 
   /** How often the wall refreshes itself, in milliseconds. */
@@ -182,6 +394,7 @@
       kinds: [{ kind: 'bot-other-unknown', label: 'unknown' }]
     }
   ];
+
 
   /** The groups of marked traffic and their boxes. */
   var markerGroups = [];
@@ -531,7 +744,7 @@
           // that answers 401 once does not log anybody out ✓).
           if (!opts._retried && state.token) {
             return refreshToken().then(function (token) {
-              if (!token) throw new ApiError('Your session expired. Please sign in again.', 401);
+              if (!token) throw new ApiError(t('login.expired'), 401);
               state.token = token;
               writeToken(token);
               var retry = options || {};
@@ -539,7 +752,7 @@
               return request(path, retry);
             });
           }
-          throw new ApiError('Your session expired. Please sign in again.', 401);
+          throw new ApiError(t('login.expired'), 401);
         }
 
         if (!response.ok) {
@@ -722,10 +935,14 @@
   /** Whether the bar on the left is hidden. */
   function readSide() {
     try {
-      return window.localStorage.getItem('sumimi.side') === 'off';
+      var stored = window.localStorage.getItem('sumimi.side');
+      if (stored) return stored === 'off';
     } catch (e) {
-      return false;
+      /* fall through */
     }
+    // **On a phone the bar starts closed** ⇒ ⇒ ⇒ (it is over the content
+    // there ⇒ ⇒ ⇒ and it would hide the wall ⇒ ⇒ ⇒).
+    return window.innerWidth <= 760;
   }
 
   /** Keep the bar's state on this machine. */
@@ -954,7 +1171,7 @@
     var error = el('p', { class: 'form-error', role: 'alert', id: 'sumimi-login-error' });
     if (message) error.textContent = message;
 
-    var submit = el('button', { type: 'submit', class: 'btn btn-primary' }, ['Sign in']);
+    var submit = el('button', { type: 'submit', class: 'btn btn-primary' }, [t('login.signin')]);
 
     var form = el(
       'form',
@@ -969,11 +1186,11 @@
       [
         error,
         el('div', { class: 'field' }, [
-          el('label', { for: 'sumimi-username', text: 'Username' }),
+          el('label', { for: 'sumimi-username', text: t('login.username') }),
           username
         ]),
         el('div', { class: 'field' }, [
-          el('label', { for: 'sumimi-password', text: 'Password' }),
+          el('label', { for: 'sumimi-password', text: t('login.password') }),
           password
         ]),
         submit
@@ -984,7 +1201,7 @@
       el('div', { class: 'brand brand-login' }, [pawLogo(),
         el('span', { class: 'brand-name', text: 'Sumimi' })
       ]),
-      el('p', { class: 'brand-slogan', text: 'Count kitties popping into my websites.' }),
+      el('p', { class: 'brand-slogan', text: t('login.slogan') }),
       form
     ]);
 
@@ -1002,13 +1219,13 @@
    */
   function login(username, password, errorBox, submit) {
     if (!username || !password) {
-      errorBox.textContent = 'Enter both a username and a password.';
+      errorBox.textContent = t('login.needBoth');
       return;
     }
 
     errorBox.textContent = '';
     submit.disabled = true;
-    submit.textContent = 'Signing in…';
+    submit.textContent = t('login.signingIn');
 
     request('/api/login', {
       method: 'POST',
@@ -1024,7 +1241,7 @@
       })
       .catch(function (error) {
         submit.disabled = false;
-        submit.textContent = 'Sign in';
+        submit.textContent = t('login.signin');
         errorBox.textContent = errorMessage(error);
         password.focus();
       });
@@ -1039,15 +1256,15 @@
    * picker and a site's picker are the same control in two places.
    */
   function rangePicker() {
-    var rangeGroup = el('div', { class: 'range-group', role: 'group', 'aria-label': 'Time range' },
+    var rangeGroup = el('div', { class: 'range-group', role: 'group', 'aria-label': t('shell.range') },
       RANGES.map(function (range) {
         return el('button', {
           type: 'button',
           class: 'range-btn',
           'data-range': range.id,
           text: range.id,
-          title: range.label,
-          'aria-label': range.label,
+          title: rangeName(range.id),
+          'aria-label': rangeName(range.id),
           'aria-pressed': range.id === state.range ? 'true' : 'false',
           onclick: function () {
             if (state.range === range.id) return;
@@ -1074,11 +1291,11 @@
     toInput.value = dateInput(today);
 
     var customRange = el('details', { class: 'range-custom' }, [
-      el('summary', { text: 'Custom' }),
+      el('summary', { text: t('shell.custom') }),
       el('div', { class: 'range-form' }, [
-        el('label', { text: 'From' }, [fromInput]),
-        el('label', { text: 'To' }, [toInput]),
-        el('p', { class: 'range-hint', text: 'The last day is included.' }),
+        el('label', { text: t('shell.from') }, [fromInput]),
+        el('label', { text: t('shell.to') }, [toInput]),
+        el('p', { class: 'range-hint', text: t('shell.lastDay') }),
         el('button', {
           type: 'button',
           class: 'btn btn-primary',
@@ -1133,8 +1350,8 @@
     var refreshButton = el('button', {
       type: 'button',
       class: 'btn btn-icon',
-      title: 'Refresh the wall',
-      'aria-label': 'Refresh the wall',
+      title: t('shell.refresh'),
+      'aria-label': t('shell.refresh'),
       onclick: function () {
         loadWall();
       }
@@ -1143,7 +1360,7 @@
     var autoButton = el('button', {
       type: 'button',
       class: 'btn btn-sm',
-      title: 'Refresh the wall every 30 seconds',
+      title: t('shell.auto'),
       onclick: function () {
         state.autoRefresh = !state.autoRefresh;
         syncAutoButton();
@@ -1159,8 +1376,8 @@
     var themeButton = el('button', {
       type: 'button',
       class: 'btn btn-icon',
-      title: 'The theme',
-      'aria-label': 'The theme',
+      title: t('shell.theme'),
+      'aria-label': t('shell.theme'),
       onclick: function () {
         var next = readTheme() === 'dark' ? 'light' : 'dark';
         writeTheme(next);
@@ -1188,7 +1405,7 @@
         writeHashState();
         renderLogin('');
       }
-    }, ['Log out']);
+    }, [t('shell.logout')]);
 
     var userName = el('span', {
       class: 'user-name',
@@ -1206,8 +1423,8 @@
     var toggle = el('button', {
       type: 'button',
       class: 'btn btn-icon side-toggle',
-      title: state.sideOff ? 'Show the bar' : 'Hide the bar',
-      'aria-label': state.sideOff ? 'Show the bar' : 'Hide the bar',
+      title: state.sideOff ? t('shell.showBar') : t('shell.hideBar'),
+      'aria-label': state.sideOff ? t('shell.showBar') : t('shell.hideBar'),
       onclick: function () {
         state.sideOff = !state.sideOff;
         writeSide();
@@ -1226,6 +1443,22 @@
     // **The bar on the left** — the navigation and the websites ⇒ ⇒ ⇒ it
     // is the thing that *collects* the instance ⇒ ⇒ ⇒ (and it folds away, so
     // the wall can take the whole window ⇒ ⇒ ⇒).
+    // **The language** — a small switcher at the foot of the bar.
+    var languageSelect = el('select', {
+      class: 'select side-lang',
+      title: t('shell.language'),
+      'aria-label': t('shell.language'),
+      onchange: function () {
+        language = languageSelect.value;
+        writeLanguage(language);
+        renderShell();
+        renderCurrent();
+      }
+    }, LANGUAGES.map(function (item) {
+      return el('option', { value: item.id, text: item.label });
+    }));
+    languageSelect.value = language;
+
     var side = el('aside', { class: 'side' }, [
       el('div', { class: 'side-head' }, [
         el('span', { class: 'brand' }, [
@@ -1234,12 +1467,12 @@
         ])
       ]),
       el('div', { class: 'side-list' }, [
-        navLink('Wall', 'wall'),
-        navLink('Health', 'status'),
-        navLink('Settings', 'settings')
+        navLink(t('shell.wall'), 'wall'),
+        navLink(t('shell.health'), 'status'),
+        navLink(t('shell.settings'), 'settings')
       ]),
       el('div', { class: 'side-list side-sites' }, [
-        el('p', { class: 'side-title', text: 'Websites' })
+        el('p', { class: 'side-title', text: t('shell.websites') })
       ].concat(state.websites.map(function (website) {
         return el('button', {
           type: 'button',
@@ -1250,7 +1483,8 @@
           el('span', { class: 'side-site-mark', text: (website.name || '?').charAt(0) }),
           el('span', { class: 'side-site-name', text: website.name || website.domain || website.id })
         ]);
-      })))
+      }))),
+      el('div', { class: 'side-foot' }, [languageSelect])
     ]);
 
     root.appendChild(el('div', { class: 'app-shell' + (state.tv ? ' is-tv' : '') }, [
@@ -1292,7 +1526,7 @@
    * having it ✓ ⇒ ⇒ ⇒).
    */
   function newWebsiteForm() {
-    var nameInput = el('input', { type: 'text', class: 'field-input', placeholder: 'The name of the site' });
+    var nameInput = el('input', { type: 'text', class: 'field-input', placeholder: t('config.namePlaceholder') });
     var domainInput = el('input', { type: 'text', class: 'field-input', placeholder: 'example.com' });
     var note = el('p', { class: 'empty-hint' });
 
@@ -1302,11 +1536,11 @@
       onclick: function () {
         var name = nameInput.value.trim();
         if (!name) {
-          note.textContent = 'The site needs a name.';
+          note.textContent = t('wall.needName');
           return;
         }
         add.disabled = true;
-        note.textContent = 'Adding…';
+        note.textContent = t('wall.adding');
         request('/api/websites', {
           method: 'POST',
           body: { name: name, domain: domainInput.value.trim() || null }
@@ -1317,7 +1551,7 @@
           note.textContent = errorMessage(error);
         });
       }
-    }, ['Add the website']);
+    }, [t('wall.add')]);
 
     return el('div', { class: 'new-site' }, [
       el('div', { class: 'new-site-fields' }, [nameInput, domainInput]),
@@ -1377,16 +1611,46 @@
       var website = findWebsite(state.openSiteId);
       return website ? (website.name || website.domain || website.id) : 'The information screen';
     }
-    if (state.view === 'status') return 'Health';
+    if (state.view === 'status') return t('shell.health');
     if (state.view === 'settings') {
       var site = findWebsite(state.openSiteId);
-      return site ? (site.name || site.domain || site.id) : 'Settings';
+      return site ? (site.name || site.domain || site.id) : t('shell.settings');
     }
     if (state.view === 'site') {
       var own = findWebsite(state.openSiteId);
-      return own ? (own.name || own.domain || own.id) : 'Websites';
+      return own ? (own.name || own.domain || own.id) : t('shell.websites');
     }
-    return 'Websites';
+    return t('shell.websites');
+  }
+
+  /**
+   * Render the page that is on screen.
+   *
+   * **One place decides what is on screen** ⇒ ⇒ ⇒ (the navigation, the
+   * address and the rendering cannot disagree ⇒ ⇒ ⇒).
+   */
+  function renderCurrent() {
+    if (state.tv) {
+      renderTv();
+      return;
+    }
+    if (state.view === 'status') {
+      renderStatus();
+      return;
+    }
+    if (state.view === 'settings') {
+      if (state.openSiteId) {
+        openConfig(state.openSiteId);
+      } else {
+        openInstance();
+      }
+      return;
+    }
+    if (state.view === 'site') {
+      renderSite();
+      return;
+    }
+    renderWall();
   }
 
   /**
@@ -1422,7 +1686,7 @@
     markerGroups = [];
     var select = el('details', { class: 'marked-select', id: 'sumimi-markers' }, [
       el('summary', {}, [
-        el('span', { text: 'Marked' }),
+        el('span', { text: t('shell.marked') }),
         el('span', { class: 'marked-count', id: 'sumimi-marked-count' })
       ]),
       el('div', { class: 'marked-list' }, MARKER_GROUPS.map(function (group) {
@@ -1490,7 +1754,7 @@
 
     var head = el('div', { class: 'wall-head' }, [
       el('div', {}, [
-        el('h1', { class: 'wall-title', text: 'Websites' }),
+        el('h1', { class: 'wall-title', text: t('shell.websites') }),
         el('p', { class: 'wall-sub', id: 'sumimi-wall-sub', text: '' })
       ]),
       rangePicker(),
@@ -1499,19 +1763,19 @@
         el('div', { class: 'wall-status' }, [
           el('span', { id: 'sumimi-wall-live' }, [
             el('span', { class: 'lamp' }),
-            el('span', { class: 'lamp-word', text: 'Live' })
+            el('span', { class: 'lamp-word', text: t('shell.live') })
           ]),
           el('span', { id: 'sumimi-wall-slowest' }, [
-            el('span', { text: 'Slowest ' }),
+            el('span', { text: t('shell.slowest') }),
             el('b', { text: '—' })
           ]),
           el('span', {}, [
-            el('span', { text: 'Updated ' }),
+            el('span', { text: t('shell.updated') }),
             el('b', { id: 'sumimi-wall-updated', text: '—' })
           ]),
           el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' })
         ]),
-        el('div', { class: 'switch', role: 'group', 'aria-label': 'Screens per row' },
+        el('div', { class: 'switch', role: 'group', 'aria-label': t('shell.screensPerRow') },
           [1, 2, 3].map(function (count) {
             return el('button', {
               type: 'button',
@@ -1537,8 +1801,8 @@
 
     if (!state.websites.length) {
       wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
-        el('p', { class: 'empty-title', text: 'No websites yet' }),
-        el('p', { class: 'empty-hint', text: 'Add one, point the tracker at it, and the traffic shows up here.' }),
+        el('p', { class: 'empty-title', text: t('wall.none') }),
+        el('p', { class: 'empty-hint', text: t('wall.noneHint') }),
         newWebsiteForm()
       ]));
       return;
@@ -1569,7 +1833,7 @@
       role: 'button',
       draggable: 'true',
       'data-site': website.id,
-      'aria-label': 'Open ' + (website.name || website.domain || website.id),
+      'aria-label': t('wall.open') + (website.name || website.domain || website.id),
       onclick: function () {
         // **A drag is not a click.**
         if (dragMoved) {
@@ -1639,20 +1903,20 @@
       el('button', {
         type: 'button',
         class: 'screen-tv',
-        title: 'Open on the information screen',
-        'aria-label': 'Open ' + (website.name || website.domain || website.id) + ' on the information screen',
+        title: t('wall.tvTitle'),
+        'aria-label': t('wall.open') + (website.name || website.domain || website.id) + ' on the information screen',
         onclick: function (event) {
           event.stopPropagation();
           openTv(website.id);
         }
-      }, ['TV'])
+      }, [t('wall.tv')])
     ]));
 
     // The screen's number on the wall — and the handle it is dragged by.
     if (index) {
       screen.appendChild(el('span', {
         class: 'screen-index',
-        title: 'Drag to change the order',
+        title: t('wall.order'),
         text: String(index).padStart(2, '0')
       }));
     }
@@ -1663,9 +1927,9 @@
 
     var metrics = el('div', { class: 'screen-metrics' });
     [
-      ['Pageviews', data && data.stats && data.stats.pageviews],
-      ['Visitors', data && data.stats && data.stats.visitors],
-      ['Views', data && data.stats && data.stats.views],
+      [t('metric.pageviews'), data && data.stats && data.stats.pageviews],
+      [t('metric.visitors'), data && data.stats && data.stats.visitors],
+      [t('metric.views'), data && data.stats && data.stats.views],
       ['Bounce', data && data.stats && data.stats.bounces]
     ].forEach(function (pair) {
       metrics.appendChild(el('div', { class: 'screen-metric' }, [
@@ -1679,16 +1943,16 @@
     screen.appendChild(metrics);
 
     var lists = el('div', { class: 'screen-lists' });
-    lists.appendChild(miniList('Pages', data && data.pages, 'url'));
-    lists.appendChild(miniList('Sources', data && data.referrers, 'name'));
-    lists.appendChild(miniList('Regions', data && data.regions, 'name'));
+    lists.appendChild(miniList(t('panel.pages'), data && data.pages, 'url'));
+    lists.appendChild(miniList(t('panel.sources'), data && data.referrers, 'name'));
+    lists.appendChild(miniList(t('panel.regions'), data && data.regions, 'name'));
     screen.appendChild(lists);
 
     // **A panel that could not be loaded says so** ⇒ ⇒ ⇒ (it keeps the
     // numbers it had ⇒ ⇒ ⇒ but they are marked as old ⇒ ⇒ ⇒ and nobody
     // reads them as current ✓).
     if (failed) {
-      screen.appendChild(el('p', { class: 'screen-stale', text: 'Not updated — the last attempt failed' }));
+      screen.appendChild(el('p', { class: 'screen-stale', text: t('wall.staleNote') }));
     }
 
     return screen;
@@ -1706,7 +1970,7 @@
     var kind = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
     return el('span', {
       class: 'screen-delta is-' + kind,
-      title: 'Pageviews against the previous period',
+      title: t('wall.previous'),
       text: (change > 0 ? '▲ ' : change < 0 ? '▼ ' : '') + Math.abs(change).toFixed(1) + '%'
     });
   }
@@ -1797,13 +2061,13 @@
         if (!wallRoot) return;
         clear(wallRoot);
         wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
-          el('p', { class: 'empty-title', text: 'Could not load the wall' }),
+          el('p', { class: 'empty-title', text: t('wall.cannotLoad') }),
           el('p', { class: 'empty-hint', text: errorMessage(error) }),
           el('button', {
             type: 'button',
             class: 'btn',
             onclick: function () { loadWall(); }
-          }, ['Try again'])
+          }, [t('wall.tryAgain')])
         ]));
       });
   }
@@ -1925,7 +2189,7 @@
     var lamp = live.querySelector('.lamp');
     if (lamp) lamp.classList.toggle('is-stale', stale);
     var words = live.querySelector('.lamp-word');
-    if (words) words.textContent = stale ? 'Stale' : 'Live';
+    if (words) words.textContent = stale ? t('shell.stale') : t('shell.live');
   }
 
   /**
@@ -1956,13 +2220,8 @@
     var subtitle = document.getElementById('sumimi-wall-sub');
     if (!subtitle) return;
 
-    var label = state.range === 'custom' && state.custom
-      ? new Date(state.custom.start).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) +
-        ' – ' + new Date(state.custom.end - 1).toLocaleDateString('en-US', { month: 'short', day: '2-digit' })
-      : currentRange().label;
-
-    subtitle.textContent = label + ' · ' + state.websites.length +
-      (state.websites.length === 1 ? ' website' : ' websites');
+    subtitle.textContent = rangeLabel() + ' · ' + state.websites.length + ' ' +
+      t(state.websites.length === 1 ? 'wall.website' : 'wall.websites');
   }
 
   /**
@@ -2048,8 +2307,8 @@
 
     if (!website) {
       wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
-        el('p', { class: 'empty-title', text: 'No website to show' }),
-        el('p', { class: 'empty-hint', text: 'Go back to the wall and pick one.' })
+        el('p', { class: 'empty-title', text: t('tv.none') }),
+        el('p', { class: 'empty-hint', text: t('tv.noneHint') })
       ]));
       return;
     }
@@ -2060,7 +2319,7 @@
     // --- the head ---
     var rotateSelect = el('select', {
       class: 'select',
-      title: 'Move to the next website',
+      title: t('tv.rotate'),
       onchange: function () {
         state.tvRotate = parseInt(rotateSelect.value, 10) || 0;
         writeHashState();
@@ -2105,8 +2364,8 @@
         el('button', {
           type: 'button',
           class: 'btn btn-sm',
-          title: 'Full screen',
-          'aria-label': 'Full screen',
+          title: t('tv.full'),
+          'aria-label': t('tv.full'),
           onclick: function () {
             if (document.fullscreenElement) {
               if (document.exitFullscreen) document.exitFullscreen();
@@ -2127,8 +2386,8 @@
         el('button', {
           type: 'button',
           class: 'btn btn-icon',
-          title: 'Back to the wall',
-          'aria-label': 'Back to the wall',
+          title: t('tv.back'),
+          'aria-label': t('tv.back'),
           onclick: function () {
             closeTv();
           }
@@ -2149,9 +2408,9 @@
     // --- the numbers ---
     var metrics = el('div', { class: 'tv-metrics' });
     [
-      ['Pageviews', data && data.stats && data.stats.pageviews],
-      ['Visitors', data && data.stats && data.stats.visitors],
-      ['Views', data && data.stats && data.stats.views],
+      [t('metric.pageviews'), data && data.stats && data.stats.pageviews],
+      [t('metric.visitors'), data && data.stats && data.stats.visitors],
+      [t('metric.views'), data && data.stats && data.stats.views],
       ['Bounce', data && data.stats && data.stats.bounces],
       ['Avg. visit', data && data.stats && data.stats.visitDuration]
     ].forEach(function (pair) {
@@ -2176,8 +2435,8 @@
     // --- the rankings ---
     var wanted = [];
     if (panels.pages) wanted.push(tvList('Top pages', data && data.pages, 'url'));
-    if (panels.sources) wanted.push(tvList('Sources', data && data.referrers, 'name'));
-    if (panels.regions) wanted.push(tvList('Regions', data && data.regions, 'name'));
+    if (panels.sources) wanted.push(tvList(t('panel.sources'), data && data.referrers, 'name'));
+    if (panels.regions) wanted.push(tvList(t('panel.regions'), data && data.regions, 'name'));
 
     if (wanted.length) {
       wallRoot.appendChild(el('div', { class: 'tv-lists' }, wanted));
@@ -2273,7 +2532,7 @@
       if (!wallRoot) return;
       clear(wallRoot);
       wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
-        el('p', { class: 'empty-title', text: 'Could not load this website' }),
+        el('p', { class: 'empty-title', text: t('site.cannotLoad') }),
         el('p', { class: 'empty-hint', text: errorMessage(error) })
       ]));
     });
@@ -2339,7 +2598,7 @@
     // --- the switches ---
     var rows = [];
     var switchesBox = el('div', { class: 'config-switches' }, [
-      el('p', { class: 'empty-hint', text: 'Reading the switches…' })
+      el('p', { class: 'empty-hint', text: t('config.reading') })
     ]);
     request('/api/switches').then(function (result) {
       clear(switchesBox);
@@ -2389,7 +2648,7 @@
       type: 'button',
       class: 'btn btn-primary',
       onclick: function () {
-        status.textContent = 'Saving…';
+        status.textContent = t('config.saving');
         var body = {
           name: nameInput.value.trim(),
           domain: domainInput.value.trim() || null,
@@ -2402,7 +2661,7 @@
             for (var i = 0; i < state.websites.length; i++) {
               if (state.websites[i].id === siteId) state.websites[i] = updated;
             }
-            status.textContent = 'Saved.';
+            status.textContent = t('config.saved');
             renderWall();
             if (state.openSiteId === siteId && !state.tv) loadSite();
           })
@@ -2410,7 +2669,7 @@
             status.textContent = errorMessage(error);
           });
       }
-    }, ['Save']);
+    }, [t('config.save')]);
 
     // **The configuration is a page** ⇒ ⇒ ⇒ (its own address ⇒ ⇒ ⇒ and
     // nothing floats over anything ⇒ ⇒ ⇒).
@@ -2423,40 +2682,40 @@
         el('button', {
           type: 'button',
           class: 'btn btn-sm',
-          title: 'Back to the wall',
-          'aria-label': 'Back to the wall',
+          title: t('tv.back'),
+          'aria-label': t('tv.back'),
           onclick: function () { closeConfig(); }
         }, ['\u2190 Wall'])
       ]),
       el('div', { class: 'config-body' }, [
         el('section', { class: 'config-section' }, [
-          el('h3', { class: 'config-heading', text: 'This website' }),
+          el('h3', { class: 'config-heading', text: t('config.thisSite') }),
           el('div', { class: 'config-grid' }, [
             el('label', { class: 'config-field' }, [
-              el('span', { text: 'Name' }), nameInput
+              el('span', { text: t('config.name') }), nameInput
             ]),
             el('label', { class: 'config-field' }, [
-              el('span', { text: 'Domain' }), domainInput
+              el('span', { text: t('config.domain') }), domainInput
             ]),
             el('label', { class: 'config-field' }, [
-              el('span', { text: 'Keep the events for (days, 0 = forever)' }), retentionInput
+              el('span', { text: t('config.retention') }), retentionInput
             ]),
             el('label', { class: 'config-field' }, [
-              el('span', { text: 'The header the region comes from' }), regionInput
+              el('span', { text: t('config.regionHeader') }), regionInput
             ])
           ])
         ]),
         el('section', { class: 'config-section' }, [
-          el('h3', { class: 'config-heading', text: 'What it keeps' }),
-          el('p', { class: 'config-note', text: 'A switch left at the default follows the instance.' }),
+          el('h3', { class: 'config-heading', text: t('config.whatItKeeps') }),
+          el('p', { class: 'config-note', text: t('config.switchHint') }),
           switchesBox
         ]),
         el('section', { class: 'config-section' }, [
-          el('h3', { class: 'config-heading', text: 'Its own view' }),
+          el('h3', { class: 'config-heading', text: t('config.ownView') }),
           el('label', { class: 'config-field' }, [
-            el('span', { text: 'The window it opens with' }), rangeSelect
+            el('span', { text: t('config.window') }), rangeSelect
           ]),
-          el('p', { class: 'config-note', text: 'The panels of its information screen:' }),
+          el('p', { class: 'config-note', text: t('config.panels') }),
           panelsBox
         ]),
         el('div', { class: 'config-foot' }, [status, save])
@@ -2504,8 +2763,8 @@
     } else {
       var select = el('select', { class: 'select' }, [
         el('option', { value: '', text: "The instance's default (" + fallback + ')' }),
-        el('option', { value: 'on', text: 'On' }),
-        el('option', { value: 'off', text: 'Off' })
+        el('option', { value: 'on', text: t('config.on') }),
+        el('option', { value: 'off', text: t('tv.rotateOff') })
       ]);
       select.value = value === true ? 'on' : value === false ? 'off' : '';
       control = select;
@@ -2556,7 +2815,7 @@
 
     var rows = [];
     var switchesBox = el('div', { class: 'config-switches' }, [
-      el('p', { class: 'empty-hint', text: 'Reading the switches…' })
+      el('p', { class: 'empty-hint', text: t('config.reading') })
     ]);
 
     var status = el('p', { class: 'config-status' });
@@ -2583,23 +2842,23 @@
       type: 'button',
       class: 'btn btn-primary',
       onclick: function () {
-        status.textContent = 'Saving…';
+        status.textContent = t('config.saving');
         request('/api/switches', { method: 'PUT', body: collectSettings(rows) })
           .then(function () {
-            status.textContent = 'Saved.';
+            status.textContent = t('config.saved');
           })
           .catch(function (error) {
             status.textContent = errorMessage(error);
           });
       }
-    }, ['Save']);
+    }, [t('config.save')]);
 
     // **The defaults Umami has** — one click, for an instance that came from
     // Umami and wants to keep collecting the same thing.
     var umami = el('button', {
       type: 'button',
       class: 'btn',
-      title: 'Set the defaults to the ones Umami has',
+      title: t('config.umami'),
       onclick: function () {
         status.textContent = 'Setting the defaults Umami has…';
         request('/api/switches', { method: 'PUT', body: UMAMI_DEFAULTS })
@@ -2620,18 +2879,18 @@
 
     var card = el('div', { class: 'config-card' }, [
       el('div', { class: 'config-head' }, [
-        el('h2', { class: 'config-title', text: 'This instance' }),
+        el('h2', { class: 'config-title', text: t('config.thisInstance') }),
         el('button', {
           type: 'button',
           class: 'btn btn-sm',
-          title: 'Back to the wall',
-          'aria-label': 'Back to the wall',
+          title: t('tv.back'),
+          'aria-label': t('tv.back'),
           onclick: function () { closeConfig(); }
         }, ['\u2190 Wall'])
       ]),
       el('div', { class: 'config-body' }, [
         el('section', { class: 'config-section' }, [
-          el('h3', { class: 'config-heading', text: 'What it keeps by default' }),
+          el('h3', { class: 'config-heading', text: t('config.instanceKeeps') }),
           el('p', { class: 'config-note', text: 'What a website that says nothing gets. The environment is where these start; what is set here wins, and it takes effect at once.' }),
           switchesBox
         ]),
@@ -2673,8 +2932,8 @@
     } else {
       var select = el('select', { class: 'select' }, [
         el('option', { value: '', text: "The deployment's (" + fallback + ')' }),
-        el('option', { value: 'on', text: 'On' }),
-        el('option', { value: 'off', text: 'Off' })
+        el('option', { value: 'on', text: t('config.on') }),
+        el('option', { value: 'off', text: t('tv.rotateOff') })
       ]);
       select.value = differs ? (current ? 'on' : 'off') : '';
       control = select;
@@ -2779,16 +3038,16 @@
 
     wallRoot.appendChild(el('div', { class: 'status-head' }, [
       el('div', {}, [
-        el('h1', { class: 'wall-title', text: 'The instance' }),
-        el('p', { class: 'wall-sub', text: 'What the box the data lives on is doing' })
+        el('h1', { class: 'wall-title', text: t('health.instance') }),
+        el('p', { class: 'wall-sub', text: t('health.subtitle') })
       ]),
       el('div', { class: 'tv-tools' }, [
         el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' }),
         el('button', {
           type: 'button',
           class: 'btn btn-icon',
-          title: 'Back to the wall',
-          'aria-label': 'Back to the wall',
+          title: t('tv.back'),
+          'aria-label': t('tv.back'),
           onclick: function () { closeStatus(); }
         }, ['\u2715'])
       ])
@@ -2806,13 +3065,13 @@
     var busy = (load.one === null || load.one === undefined) ? null : load.one.toFixed(2);
 
     wallRoot.appendChild(el('div', { class: 'gauges' }, [
-      gauge('The disk the data is on', bytes(disk.free), disk.percent,
+      gauge(t('health.disk'), bytes(disk.free), disk.percent,
         bytes(disk.free) + ' free of ' + bytes(disk.total),
         disk.percent !== null && disk.percent <= thresholds.diskPercent),
-      gauge('The memory the process holds', bytes(memory.rss), memory.percent,
+      gauge(t('health.memory'), bytes(memory.rss), memory.percent,
         bytes(memory.rss) + ' of ' + bytes(memory.limit),
         memory.percent !== null && memory.percent >= thresholds.memoryPercent),
-      gauge('How busy the machine is', busy === null ? '—' : busy,
+      gauge(t('health.busy'), busy === null ? '—' : busy,
         busy === null || !load.cores ? null : Math.min(100, Math.round((load.one / load.cores) * 100)),
         (busy === null ? '—' : busy) + ' of ' + (load.cores || '?') + ' cores', false)
     ]));
@@ -2820,26 +3079,26 @@
     // **The writer** — the queue, the drops, the writes.
     wallRoot.appendChild(el('div', { class: 'status-row' }, [
       el('div', { class: 'status-card' }, [
-        el('p', { class: 'tv-label', text: 'The writer' }),
+        el('p', { class: 'tv-label', text: t('health.writer') }),
         el('p', { class: 'status-line' }, [
-          el('span', { class: 'status-key', text: 'Waiting' }),
+          el('span', { class: 'status-key', text: t('health.waiting') }),
           el('span', { class: 'status-value', text: num(writer.queued) })
         ]),
         el('p', { class: 'status-line' }, [
-          el('span', { class: 'status-key', text: 'Dropped' }),
+          el('span', { class: 'status-key', text: t('health.dropped') }),
           el('span', { class: 'status-value' + (writer.dropped ? ' is-bad' : ''), text: num(writer.dropped) })
         ]),
         el('p', { class: 'status-line' }, [
-          el('span', { class: 'status-key', text: 'Written' }),
+          el('span', { class: 'status-key', text: t('health.written') }),
           el('span', { class: 'status-value', text: num(writer.flushes) + ' batches' })
         ]),
         el('p', { class: 'status-line' }, [
-          el('span', { class: 'status-key', text: 'The slowest 1%' }),
+          el('span', { class: 'status-key', text: t('health.slowest1') }),
           el('span', { class: 'status-value', text: num(writer.p99Ms) + ' ms' })
         ])
       ]),
       el('div', { class: 'status-card status-chart' }, [
-        el('p', { class: 'tv-label', text: 'The last two hours' }),
+        el('p', { class: 'tv-label', text: t('health.twoHours') }),
         el('div', { class: 'chart-wrap', id: 'sumimi-status-chart' })
       ])
     ]));
@@ -2889,7 +3148,7 @@
         var samples = (answer && answer.samples) || [];
         if (!samples.length) {
           clear(host);
-          host.appendChild(el('p', { class: 'empty-hint', text: 'No samples yet — the first one is a minute after the start.' }));
+          host.appendChild(el('p', { class: 'empty-hint', text: t('health.noSamples') }));
           return;
         }
         var series = samples.map(function (sample) {
@@ -2904,7 +3163,7 @@
       })
       .catch(function () {
         clear(host);
-        host.appendChild(el('p', { class: 'empty-hint', text: 'The samples could not be read.' }));
+        host.appendChild(el('p', { class: 'empty-hint', text: t('health.noSamplesRead') }));
       });
   }
 
@@ -3008,13 +3267,13 @@
         clear(wallRoot);
         wallRoot.className = 'wall is-site';
         wallRoot.appendChild(el('div', { class: 'empty' }, [
-          el('p', { class: 'empty-title', text: 'Could not load this website' }),
+          el('p', { class: 'empty-title', text: t('site.cannotLoad') }),
           el('p', { class: 'empty-hint', text: errorMessage(error) }),
           el('button', {
             type: 'button',
             class: 'btn',
             onclick: function () { loadSite(); }
-          }, ['Try again'])
+          }, [t('wall.tryAgain')])
         ]));
       });
   }
@@ -3048,7 +3307,7 @@
       type: 'button',
       class: 'btn btn-sm' + (state.compare ? ' is-active' : ''),
       title: state.range === 'all'
-        ? 'There is no earlier period to compare with'
+        ? t('site.noCompare')
         : 'Draw the previous period over this one',
       disabled: state.range === 'all',
       'aria-pressed': state.compare ? 'true' : 'false',
@@ -3058,12 +3317,12 @@
         writeHashState();
         loadSite();
       }
-    }, ['Compare']);
+    }, [t('site.compare')]);
 
     var exportButton = el('button', {
       type: 'button',
       class: 'btn btn-sm',
-      title: 'Download what is on the screen',
+      title: t('site.export'),
       onclick: function () {
         exportCsv(website, data);
       }
@@ -3072,8 +3331,8 @@
     var wideButton = el('button', {
       type: 'button',
       class: 'btn btn-icon',
-      title: 'Fill the screen',
-      'aria-label': 'Fill the screen',
+      title: t('site.wider'),
+      'aria-label': t('site.wider'),
       onclick: function () {
         // **Wider or narrower** — the page's own measure, not a pane's.
         if (wallRoot) wallRoot.classList.toggle('is-wide');
@@ -3083,8 +3342,8 @@
     var closeButton = el('button', {
       type: 'button',
       class: 'btn btn-sm',
-      title: 'Back to the wall',
-      'aria-label': 'Back to the wall',
+      title: t('tv.back'),
+      'aria-label': t('tv.back'),
       onclick: function () {
         closeSite();
       }
@@ -3093,19 +3352,19 @@
     var timing = el('span', {
       class: 'timing',
       id: 'sumimi-site-timing',
-      title: 'How long the queries took',
+      title: t('site.timing'),
       text: '—'
     });
 
     var tvButton = el('button', {
       type: 'button',
       class: 'btn btn-sm',
-      title: 'Open on the information screen',
+      title: t('wall.tvTitle'),
       onclick: function () {
         closeSite();
         openTv(website.id);
       }
-    }, ['TV']);
+    }, [t('wall.tv')]);
 
     var configButton = el('button', {
       type: 'button',
@@ -3143,8 +3402,8 @@
         el('button', {
           type: 'button',
           class: 'chip-x',
-          title: 'Remove this filter',
-          'aria-label': 'Remove the ' + def.label + ' filter',
+          title: t('site.removeFilter'),
+          'aria-label': t('site.removeFilterOf') + def.label + ' filter',
           onclick: function () {
             delete state.filters[def.key];
             writeHashState();
@@ -3167,7 +3426,7 @@
           writeHashState();
           loadSite();
         }
-      }, ['Clear all']));
+      }, [t('site.clearAll')]));
     }
 
     inner.appendChild(filterBar);
@@ -3175,18 +3434,18 @@
     inner.appendChild(el('p', { class: 'wall-sub', text: rangeLabel() }));
 
     // The five metrics.
-    inner.appendChild(el('section', { class: 'tiles', 'aria-label': 'Summary metrics' }, [
-      metricTile('Pageviews', data.stats && data.stats.pageviews, 'pageviews'),
-      metricTile('Visitors', data.stats && data.stats.visitors, 'visitors'),
-      metricTile('Views', data.stats && data.stats.views, 'views'),
-      metricTile('Bounces', data.stats && data.stats.bounces, 'bounces'),
-      metricTile('Avg. visit duration', data.stats && data.stats.visitDuration, 'duration')
+    inner.appendChild(el('section', { class: 'tiles', 'aria-label': t('site.metrics') }, [
+      metricTile(t('metric.pageviews'), data.stats && data.stats.pageviews, 'pageviews'),
+      metricTile(t('metric.visitors'), data.stats && data.stats.visitors, 'visitors'),
+      metricTile(t('metric.views'), data.stats && data.stats.views, 'views'),
+      metricTile(t('metric.bounces'), data.stats && data.stats.bounces, 'bounces'),
+      metricTile(t('metric.duration'), data.stats && data.stats.visitDuration, 'duration')
     ]));
 
     // The traffic chart.
     var chartCard = el('section', { class: 'card card-wide' }, [
       el('h2', { class: 'card-title' }, [
-        el('span', { text: 'Pageviews over time' }),
+        el('span', { text: t('site.overTime') }),
         el('span', { class: 'card-note', text: rangeLabel() })
       ]),
       el('div', { class: 'chart-wrap', id: 'sumimi-chart' })
@@ -3195,8 +3454,8 @@
 
     if (hasComparison() && data.previous) {
       chartCard.appendChild(el('div', { class: 'chart-legend' }, [
-        el('span', {}, [el('i'), el('span', { text: 'This period' })]),
-        el('span', {}, [el('i', { class: 'is-previous' }), el('span', { text: 'Previous period' })])
+        el('span', {}, [el('i'), el('span', { text: t('site.thisPeriod') })]),
+        el('span', {}, [el('i', { class: 'is-previous' }), el('span', { text: t('site.previousPeriod') })])
       ]));
     }
 
@@ -3209,7 +3468,7 @@
     grid.appendChild(breakdownCard('Browsers', data.browsers, 'browser'));
     grid.appendChild(breakdownCard('Operating systems', data.os, 'os'));
     grid.appendChild(breakdownCard('Devices', data.devices, 'device'));
-    grid.appendChild(breakdownCard('Regions', data.regions, 'region'));
+    grid.appendChild(breakdownCard(t('panel.regions'), data.regions, 'region'));
     grid.appendChild(breakdownCard('Languages', data.languages, null));
     grid.appendChild(breakdownCard('Screens', data.screens, null));
     grid.appendChild(breakdownCard('Custom events', data.events, null));
@@ -3226,7 +3485,7 @@
       var to = new Date(state.custom.end - 1).toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
       return from + ' – ' + to;
     }
-    return currentRange().label;
+    return rangeName(state.range);
   }
 
   /**
@@ -3282,12 +3541,12 @@
     var card = el('section', { class: 'card' }, [
       el('h2', { class: 'card-title' }, [
         el('span', { text: title }),
-        dimension ? el('span', { class: 'card-note', text: 'click to filter' }) : null
+        dimension ? el('span', { class: 'card-note', text: t('site.clickToFilter') }) : null
       ])
     ]);
 
     if (!list.length) {
-      card.appendChild(el('p', { class: 'empty-hint', text: 'No data for this period.' }));
+      card.appendChild(el('p', { class: 'empty-hint', text: t('site.noData') }));
       return card;
     }
 
@@ -3355,26 +3614,26 @@
    */
   function sessionsCard(sessions) {
     var card = el('section', { class: 'card card-wide' }, [
-      el('h2', { class: 'card-title' }, [el('span', { text: 'Sessions' })])
+      el('h2', { class: 'card-title' }, [el('span', { text: t('site.sessions') })])
     ]);
 
     if (!sessions.length) {
-      card.appendChild(el('p', { class: 'empty-hint', text: 'No sessions in this period.' }));
+      card.appendChild(el('p', { class: 'empty-hint', text: t('site.noSessions') }));
       return card;
     }
 
     var table = el('table', { class: 'table table-wide' });
     table.appendChild(el('thead', {}, [
       el('tr', {}, [
-        el('th', { scope: 'col', text: 'Time' }),
-        el('th', { scope: 'col', text: 'URL' }),
-        el('th', { scope: 'col', text: 'Referrer' }),
-        el('th', { scope: 'col', text: 'Browser' }),
-        el('th', { scope: 'col', text: 'OS' }),
-        el('th', { scope: 'col', text: 'Device' }),
-        el('th', { scope: 'col', text: 'Region' }),
-        el('th', { scope: 'col', class: 'num', text: 'Views' }),
-        el('th', { scope: 'col', class: 'num', text: 'Duration' })
+        el('th', { scope: 'col', text: t('site.time') }),
+        el('th', { scope: 'col', text: t('site.url') }),
+        el('th', { scope: 'col', text: t('site.referrer') }),
+        el('th', { scope: 'col', text: t('site.browser') }),
+        el('th', { scope: 'col', text: t('site.os') }),
+        el('th', { scope: 'col', text: t('site.device') }),
+        el('th', { scope: 'col', text: t('site.region') }),
+        el('th', { scope: 'col', class: 'num', text: t('site.views') }),
+        el('th', { scope: 'col', class: 'num', text: t('site.duration') })
       ])
     ]));
 
@@ -3409,21 +3668,21 @@
    */
   function eventsCard(events) {
     var card = el('section', { class: 'card card-wide' }, [
-      el('h2', { class: 'card-title' }, [el('span', { text: 'Event log' })])
+      el('h2', { class: 'card-title' }, [el('span', { text: t('site.eventLog') })])
     ]);
 
     if (!events.length) {
-      card.appendChild(el('p', { class: 'empty-hint', text: 'No custom events in this period.' }));
+      card.appendChild(el('p', { class: 'empty-hint', text: t('site.noEvents') }));
       return card;
     }
 
     var table = el('table', { class: 'table table-wide' });
     table.appendChild(el('thead', {}, [
       el('tr', {}, [
-        el('th', { scope: 'col', text: 'Time' }),
-        el('th', { scope: 'col', text: 'Name' }),
-        el('th', { scope: 'col', text: 'URL' }),
-        el('th', { scope: 'col', text: 'Data' })
+        el('th', { scope: 'col', text: t('site.time') }),
+        el('th', { scope: 'col', text: t('config.name') }),
+        el('th', { scope: 'col', text: t('site.url') }),
+        el('th', { scope: 'col', text: t('site.data') })
       ])
     ]));
 
@@ -3459,16 +3718,16 @@
    */
   function exportCsv(website, data) {
     var rows = [[
-      'Section', 'Name', 'Value', 'Time', 'URL', 'Referrer', 'Browser', 'OS',
-      'Device', 'Region', 'Views', 'Duration', 'Data'
+      'Section', t('config.name'), 'Value', t('site.time'), t('site.url'), t('site.referrer'), t('site.browser'), t('site.os'),
+      t('site.device'), t('site.region'), t('metric.views'), t('site.duration'), t('site.data')
     ]];
 
     var metrics = [
-      ['Pageviews', data.stats && data.stats.pageviews],
-      ['Visitors', data.stats && data.stats.visitors],
-      ['Views', data.stats && data.stats.views],
-      ['Bounces', data.stats && data.stats.bounces],
-      ['Avg. visit duration', data.stats && data.stats.visitDuration]
+      [t('metric.pageviews'), data.stats && data.stats.pageviews],
+      [t('metric.visitors'), data.stats && data.stats.visitors],
+      [t('metric.views'), data.stats && data.stats.views],
+      [t('metric.bounces'), data.stats && data.stats.bounces],
+      [t('metric.duration'), data.stats && data.stats.visitDuration]
     ];
 
     metrics.forEach(function (pair) {
@@ -3481,7 +3740,7 @@
       ['Browsers', data.browsers, 'name'],
       ['Operating systems', data.os, 'name'],
       ['Devices', data.devices, 'name'],
-      ['Regions', data.regions, 'name'],
+      [t('panel.regions'), data.regions, 'name'],
       ['Languages', data.languages, 'name'],
       ['Screens', data.screens, 'name'],
       ['Custom events', data.events, 'name']
@@ -3496,7 +3755,7 @@
 
     (data.sessions || []).forEach(function (session) {
       rows.push([
-        'Sessions', session.url || '', session.views, time(session.createdAt), session.url,
+        t('site.sessions'), session.url || '', session.views, time(session.createdAt), session.url,
         session.referrer, session.browser, session.os, session.device,
         session.region, session.views, session.duration
       ]);
@@ -3504,7 +3763,7 @@
 
     (data.eventLog || []).forEach(function (event) {
       rows.push([
-        'Event log', event.name || '', '', time(event.createdAt), event.url, '', '', '', '', '',
+        t('site.eventLog'), event.name || '', '', time(event.createdAt), event.url, '', '', '', '', '',
         '', '', event.data
       ]);
     });
@@ -3548,7 +3807,7 @@
     host._sumimiPrevious = previous || null;
 
     if (!series.length) {
-      host.appendChild(el('p', { class: 'empty-hint', text: 'No pageviews in this period.' }));
+      host.appendChild(el('p', { class: 'empty-hint', text: t('site.noPageviews') }));
       return;
     }
 
@@ -3562,7 +3821,7 @@
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('class', 'chart');
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Pageviews over time');
+    svg.setAttribute('aria-label', t('site.overTime'));
     svg.setAttribute('preserveAspectRatio', 'none');
 
     // The gradient under the curve: the colour fades out towards the bottom.
@@ -3777,7 +4036,7 @@
         var change = before ? ((value - before) / before) * 100 : 0;
         tip.appendChild(el('p', {
           class: 'chart-tip-prev',
-          text: 'the period before: ' + num(before) +
+          text: t('site.before') + num(before) +
             ' (' + (change > 0 ? '+' : '') + change.toFixed(1) + '%)'
         }));
       }
@@ -3864,7 +4123,7 @@
     clear(host);
 
     if (!series || !series.length) {
-      host.appendChild(el('p', { class: 'mini-empty', text: 'No pageviews in this period.' }));
+      host.appendChild(el('p', { class: 'mini-empty', text: t('site.noPageviews') }));
       return;
     }
 
@@ -4037,7 +4296,7 @@
     state.token = null;
     state.user = null;
     closeSite();
-    renderLogin('Your session expired. Please sign in again.');
+    renderLogin(t('login.expired'));
   }
 
   /**
@@ -4070,6 +4329,7 @@
 
   /** Render the shell and load the wall. */
   function enterDashboard() {
+    language = readLanguage();
     applyTheme(readTheme());
     state.views = readViews();
     state.sideOff = readSide();
