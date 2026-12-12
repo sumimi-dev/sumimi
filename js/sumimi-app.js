@@ -2,19 +2,27 @@
  * Sumimi dashboard — a single, dependency-free file.
  *
  * What this is:
- *   The whole dashboard UI. It is rendered with plain DOM APIs, the timeseries chart
- *   is drawn by hand as SVG, and there is no chart library, no framework, no bundler
- *   and no build step. The file you read is the file the browser runs.
+ *   The whole dashboard UI. It is rendered with plain DOM APIs, the charts are
+ *   drawn by hand as SVG, and there is no chart library, no framework, no
+ *   bundler and no build step. The file you read is the file the browser runs.
+ *
+ * The two views:
+ *
+ *   * the **wall** (大屏) — every website is one panel on a single canvas.
+ *     Nothing navigates: the wall is the page.
+ *   * the **site view** (信息站) — the Umami-shaped detail view, opened over
+ *     the wall in a centred modal. It is still one document: there is no
+ *     route, no page load, no history entry for either view.
  *
  * How it is served:
  *   The Rust backend (`sumimi-service`) serves a tiny HTML shell that loads
- *   `<base>/sumimi-app.js` and `<base>/sumimi.css`. By default `<base>` is `/app`
- *   and the files are served from the `js/` directory of this repo. Setting
- *   `SUMIMI_APP_URL` points `<base>` at a CDN instead, so this file can be hosted
- *   anywhere and still drive a backend on another origin.
+ *   `<base>/sumimi-app.js` and `<base>/sumimi.css`. By default `<base>` is
+ *   `/app` and the files are served from the `js/` directory of this repo.
+ *   Setting `SUMIMI_APP_URL` points `<base>` at a CDN instead, so this file
+ *   can be hosted anywhere and still drive a backend on another origin.
  *
- * Because of that, the API base URL is configurable and defaults to the origin the
- * app was served from. Override it with, in order of precedence:
+ * Because of that, the API base URL is configurable and defaults to the origin
+ * the app was served from. Override it with, in order of precedence:
  *   1. `window.SUMIMI_API_URL`
  *   2. `?api=<url>` in the page URL
  *   3. the `<meta name="sumimi-api-url">` tag in the page head
@@ -25,9 +33,10 @@
  *   analytics, no tracker, no third-party asset, no web font and no CDN call.
  *
  * Note on storage:
- *   The admin token below is *the dashboard's own* credential — it lets the logged-in
- *   admin read the API. It is unrelated to the tracker (`sumimi.js`), which sets no
- *   storage at all: no cookies, no localStorage, no fingerprinting.
+ *   The admin token below is *the dashboard's own* credential — it lets the
+ *   logged-in admin read the API. It is unrelated to the tracker (`sumimi.js`),
+ *   which sets no storage at all: no cookies, no localStorage, no
+ *   fingerprinting.
  */
 (function () {
   'use strict';
@@ -35,6 +44,7 @@
   // --- configuration -------------------------------------------------------
 
   var TOKEN_KEY = 'sumimi.token';
+  var THEME_KEY = 'sumimi.theme';
 
   /** Time ranges offered by the picker, in milliseconds. */
   var RANGES = [
@@ -44,27 +54,41 @@
     { id: '90d', label: 'Last 90 days', ms: 90 * 24 * 60 * 60 * 1000 }
   ];
 
+  /**
+   * The filters the backend can apply.
+   *
+   * The backend has had these six dimensions for a long time (`Dimensions` in
+   * `service/src/storage.rs`); the dashboard had not used them. Clicking a row
+   * in a breakdown card is therefore free: the API already answers the
+   * filtered question.
+   */
+  var FILTER_DEFS = [
+    { key: 'url', label: 'Page', param: 'url' },
+    { key: 'referrer', label: 'Source', param: 'referrer' },
+    { key: 'browser', label: 'Browser', param: 'browser' },
+    { key: 'os', label: 'OS', param: 'os' },
+    { key: 'device', label: 'Device', param: 'device' },
+    { key: 'region', label: 'Region', param: 'region' }
+  ];
+
   /** How many rows a breakdown table shows. */
   var BREAKDOWN_LIMIT = 15;
 
   /** How many rows the session / event logs show. */
   var LOG_LIMIT = 25;
 
-  /**
-   * The API base URL: no trailing slash.
-   * Defaults to the origin the app was served from so a CDN-hosted app still talks
-   * to the backend that served the page.
-   */
-  var API_URL = resolveApiUrl();
+  /** How often the wall refreshes itself, in milliseconds. */
+  var REFRESH_MS = 30 * 1000;
 
-  /** Application state. */
-  // The kinds of **marked** traffic: the traffic that is not part of the
-  // numbers. The dashboard can ask for the kinds it wants to see.
-  //
-  // They come in groups: picking a group picks all of its kinds.
-  //
-  // The list is the server's (`MARKER_GROUPS` in `service/src/storage.rs`) — a
-  // test checks that the two agree.
+  /**
+   * The kinds of **marked** traffic: the traffic that is not part of the
+   * numbers. The dashboard can ask for the kinds it wants to see.
+   *
+   * They come in groups: picking a group picks all of its kinds.
+   *
+   * The list is the server's (`MARKER_GROUPS` in `service/src/storage.rs`) — a
+   * test checks that the two agree.
+   */
   var MARKER_GROUPS = [
     { kind: 'dev', label: 'dev' },
     { kind: 'test', label: 'test' },
@@ -113,15 +137,42 @@
     token: null,
     user: null,
     websites: [],
-    websiteId: null,
+    /** The website the site view is about; null ⇒ the wall. */
+    openSiteId: null,
     range: '24h',
+    /** The custom window, in milliseconds; null ⇒ the presets. */
+    custom: null,
     // The kinds of marked traffic to count anyway.
     markers: [],
-    loading: false
+    /** The filters in force: `{ url: '/blog', region: 'US', ... }`. */
+    filters: {},
+    /** Draw the previous period over the current one. */
+    compare: true,
+    /** How many screens the wall puts on a row. */
+    cols: 2,
+    /** The wall refreshes itself. */
+    autoRefresh: true,
+    /** The data of the site view, once it is loaded. */
+    site: null
   };
 
   /** Root element; the backend's HTML shell provides `<div id="app">`. */
   var root = document.getElementById('app') || document.body;
+
+  /** The modal's root; created on demand. */
+  var modalRoot = null;
+
+  /** The wall's root; created by `renderShell`. */
+  var wallRoot = null;
+
+  /** The wall's data: `{ websiteId: { stats, series, pages, referrers, regions } }`. */
+  var wallData = {};
+
+  /** The timer that refreshes the wall. */
+  var refreshTimer = null;
+
+  /** The bar at the top of the window that shows the loading. */
+  var loadBar = null;
 
   // --- small helpers -------------------------------------------------------
 
@@ -158,6 +209,9 @@
     return candidate.replace(/\/+$/, '');
   }
 
+  /** The API base URL: no trailing slash. */
+  var API_URL = resolveApiUrl();
+
   /**
    * Create an element.
    * @param {string} tag
@@ -189,33 +243,6 @@
       node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
     });
     return node;
-  }
-
-  /** The label of a kind of marked traffic. */
-  function labelOf(kind) {
-    for (var i = 0; i < MARKER_GROUPS.length; i++) {
-      var group = MARKER_GROUPS[i];
-      if (group.kind === kind) return group.label;
-      var kinds = group.kinds || [];
-      for (var j = 0; j < kinds.length; j++) {
-        if (kinds[j].kind === kind) return kinds[j].label;
-      }
-    }
-    return kind;
-  }
-
-  /** Bring the boxes in line with what is picked. */
-  function syncMarkerBoxes() {
-    markerGroups.forEach(function (group) {
-      group.children.forEach(function (child) {
-        child.box.checked = state.markers.indexOf(child.leaf) !== -1;
-      });
-      var on = group.leaves.filter(function (leaf) {
-        return state.markers.indexOf(leaf) !== -1;
-      }).length;
-      group.box.checked = on === group.leaves.length;
-      group.box.indeterminate = on > 0 && on < group.leaves.length;
-    });
   }
 
   /** Remove every child of a node. */
@@ -283,7 +310,59 @@
 
   /** Escape-free text node helper for table cells. */
   function cell(text, className) {
-    return el('td', { text: text === null || text === undefined || text === '' ? '—' : String(text), class: className || '' });
+    return el('td', {
+      text: text === null || text === undefined || text === '' ? '—' : String(text),
+      class: className || ''
+    });
+  }
+
+  /**
+   * A date as `<input type="date">` wants it: `YYYY-MM-DD`, in the viewer's
+   * own zone.
+   * @param {Date} date
+   * @returns {string}
+   */
+  function dateInput(date) {
+    var month = String(date.getMonth() + 1);
+    var day = String(date.getDate());
+    if (month.length < 2) month = '0' + month;
+    if (day.length < 2) day = '0' + day;
+    return date.getFullYear() + '-' + month + '-' + day;
+  }
+
+  /** The label of a kind of marked traffic. */
+  function labelOf(kind) {
+    for (var i = 0; i < MARKER_GROUPS.length; i++) {
+      var group = MARKER_GROUPS[i];
+      if (group.kind === kind) return group.label;
+      var kinds = group.kinds || [];
+      for (var j = 0; j < kinds.length; j++) {
+        if (kinds[j].kind === kind) return kinds[j].label;
+      }
+    }
+    return kind;
+  }
+
+  /** The filter definition of a key. */
+  function filterDef(key) {
+    for (var i = 0; i < FILTER_DEFS.length; i++) {
+      if (FILTER_DEFS[i].key === key) return FILTER_DEFS[i];
+    }
+    return null;
+  }
+
+  /** Bring the boxes in line with what is picked. */
+  function syncMarkerBoxes() {
+    markerGroups.forEach(function (group) {
+      group.children.forEach(function (child) {
+        child.box.checked = state.markers.indexOf(child.leaf) !== -1;
+      });
+      var on = group.leaves.filter(function (leaf) {
+        return state.markers.indexOf(leaf) !== -1;
+      }).length;
+      group.box.checked = on === group.leaves.length;
+      group.box.indeterminate = on > 0 && on < group.leaves.length;
+    });
   }
 
   // --- API -----------------------------------------------------------------
@@ -352,19 +431,23 @@
     });
   }
 
-  /**
-   * Build a stats query string for the current range.
-   * @returns {string}
-   */
-  function rangeQuery() {
+  // --- the window ----------------------------------------------------------
+
+  /** The window in force: `{ start, end }` in milliseconds. */
+  function rangeWindow() {
+    if (state.range === 'custom' && state.custom) {
+      return { start: state.custom.start, end: state.custom.end };
+    }
     var range = currentRange();
     var end = Date.now();
-    var start = end - range.ms;
-    var query = '?startAt=' + start + '&endAt=' + end;
-    if (state.markers.length) {
-      query += '&markers=' + encodeURIComponent(state.markers.join(','));
-    }
-    return query;
+    return { start: end - range.ms, end: end };
+  }
+
+  /** The window before it — the same length, immediately before. */
+  function previousWindow() {
+    var window = rangeWindow();
+    var span = window.end - window.start;
+    return { start: window.start - span, end: window.start };
   }
 
   /** The currently selected range object. */
@@ -373,6 +456,28 @@
       if (RANGES[i].id === state.range) return RANGES[i];
     }
     return RANGES[0];
+  }
+
+  /**
+   * Build a stats query string for the current window, the marked traffic and
+   * the filters.
+   * @param {object} [window]  the window; the current one by default
+   * @returns {string}
+   */
+  function statsQuery(window) {
+    var w = window || rangeWindow();
+    var query = '?startAt=' + w.start + '&endAt=' + w.end;
+
+    if (state.markers.length) {
+      query += '&markers=' + encodeURIComponent(state.markers.join(','));
+    }
+
+    FILTER_DEFS.forEach(function (def) {
+      var value = state.filters[def.key];
+      if (value) query += '&' + def.param + '=' + encodeURIComponent(value);
+    });
+
+    return query;
   }
 
   // --- storage -------------------------------------------------------------
@@ -407,6 +512,109 @@
     }
   }
 
+  /** Read the pinned theme: `auto`, `light` or `dark`. */
+  function readTheme() {
+    try {
+      return window.localStorage.getItem(THEME_KEY) || 'auto';
+    } catch (e) {
+      return 'auto';
+    }
+  }
+
+  /** Pin the theme. */
+  function writeTheme(theme) {
+    try {
+      window.localStorage.setItem(THEME_KEY, theme);
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  // --- the URL -------------------------------------------------------------
+
+  /**
+   * Read the state the URL carries.
+   *
+   * The hash holds what a reader would want to share: the site, the window,
+   * the filters and the layout. It never holds anything secret — the token
+   * stays in localStorage.
+   */
+  function readHashState() {
+    var hash = window.location.hash || '';
+    if (!hash) return;
+
+    var params = {};
+    hash.replace(/^#/, '').split('&').forEach(function (pair) {
+      if (!pair) return;
+      var parts = pair.split('=');
+      var key = decodeURIComponent(parts[0] || '');
+      var value = decodeURIComponent(parts.slice(1).join('=') || '');
+      if (!key) return;
+      if (key === 'f') {
+        // `f=region:US` — the kind and the value.
+        var colon = value.indexOf(':');
+        if (colon > 0) {
+          var kind = value.slice(0, colon);
+          if (filterDef(kind)) state.filters[kind] = value.slice(colon + 1);
+        }
+        return;
+      }
+      params[key] = value;
+    });
+
+    if (params.range && (params.range === 'custom' || currentRangeById(params.range))) {
+      state.range = params.range;
+    }
+    if (params.from && params.to) {
+      state.custom = { start: parseInt(params.from, 10), end: parseInt(params.to, 10) };
+      if (!isNaN(state.custom.start) && !isNaN(state.custom.end)) {
+        state.range = 'custom';
+      } else {
+        state.custom = null;
+      }
+    }
+    if (params.cols) {
+      var cols = parseInt(params.cols, 10);
+      if (cols >= 1 && cols <= 3) state.cols = cols;
+    }
+    if (params.compare === '0') state.compare = false;
+    if (params.site) state.openSiteId = params.site;
+  }
+
+  /** The range object of an id, or null. */
+  function currentRangeById(id) {
+    for (var i = 0; i < RANGES.length; i++) {
+      if (RANGES[i].id === id) return RANGES[i];
+    }
+    return null;
+  }
+
+  /** Write the state the URL carries. */
+  function writeHashState() {
+    var parts = [];
+
+    if (state.openSiteId) parts.push('site=' + encodeURIComponent(state.openSiteId));
+    if (state.range === 'custom' && state.custom) {
+      parts.push('range=custom');
+      parts.push('from=' + state.custom.start);
+      parts.push('to=' + state.custom.end);
+    } else {
+      parts.push('range=' + state.range);
+    }
+    if (state.cols !== 2) parts.push('cols=' + state.cols);
+    if (!state.compare) parts.push('compare=0');
+
+    FILTER_DEFS.forEach(function (def) {
+      var value = state.filters[def.key];
+      if (value) parts.push('f=' + encodeURIComponent(def.key + ':' + value));
+    });
+
+    var hash = parts.length ? '#' + parts.join('&') : '';
+    if (hash !== window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + hash);
+    }
+  }
+
   // --- branding ------------------------------------------------------------
 
   /**
@@ -423,6 +631,25 @@
     var holder = document.createElement('span');
     holder.innerHTML = LOGO_SVG;
     return holder.firstChild;
+  }
+
+  // --- the loading bar -----------------------------------------------------
+
+  /** Show that something is loading. */
+  function startLoading() {
+    if (!loadBar) {
+      loadBar = el('div', { class: 'loadbar', style: 'width: 30%' });
+      document.body.appendChild(loadBar);
+    }
+    loadBar.classList.remove('is-idle');
+    loadBar.style.width = '70%';
+  }
+
+  /** Nothing is loading any more. */
+  function stopLoading() {
+    if (!loadBar) return;
+    loadBar.style.width = '100%';
+    loadBar.classList.add('is-idle');
   }
 
   // --- views ---------------------------------------------------------------
@@ -541,25 +768,21 @@
       });
   }
 
+  // --- the shell -----------------------------------------------------------
+
   /**
-   * Render the dashboard shell: header, controls and an empty body that is
-   * filled in by `loadDashboard`.
+   * Render the dashboard shell: the top bar and the wall.
+   *
+   * The top bar carries the things that apply to everything: the window, the
+   * marked traffic, the layout and the theme. The website is not one of them
+   * any more — every website is on the wall.
    */
   function renderShell() {
     clear(root);
 
-    var siteSelect = el('select', {
-      id: 'sumimi-website',
-      class: 'select',
-      onchange: function () {
-        state.websiteId = siteSelect.value || null;
-        loadDashboard();
-      }
-    });
-
     var rangeGroup = el('div', { class: 'range-group', role: 'group', 'aria-label': 'Time range' },
       RANGES.map(function (range) {
-        var button = el('button', {
+        return el('button', {
           type: 'button',
           class: 'range-btn',
           'data-range': range.id,
@@ -570,13 +793,53 @@
           onclick: function () {
             if (state.range === range.id) return;
             state.range = range.id;
+            state.custom = null;
             syncRangeButtons();
-            loadDashboard();
+            writeHashState();
+            reloadEverything();
           }
         });
-        return button;
       })
     );
+
+    // The custom window: two dates, and the range they make.
+    var fromInput = el('input', { type: 'date', class: 'field-input' });
+    var toInput = el('input', { type: 'date', class: 'field-input' });
+
+    // The dates start on the last thirty days — the window the wall shows by
+    // default — so the picker opens on something sensible.
+    var today = new Date();
+    var monthAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+    fromInput.value = dateInput(monthAgo);
+    toInput.value = dateInput(today);
+
+    var customRange = el('details', { class: 'range-custom' }, [
+      el('summary', { text: 'Custom' }),
+      el('div', { class: 'range-form' }, [
+        el('label', { text: 'From' }, [fromInput]),
+        el('label', { text: 'To' }, [toInput]),
+        el('p', { class: 'range-hint', text: 'The last day is included.' }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-primary',
+          onclick: function () {
+            var from = Date.parse(fromInput.value + 'T00:00:00');
+            var to = Date.parse(toInput.value + 'T00:00:00');
+            if (isNaN(from) || isNaN(to)) {
+              customRange.removeAttribute('open');
+              return;
+            }
+            // The end is exclusive: the day after the last one.
+            state.custom = { start: from, end: to + 24 * 60 * 60 * 1000 };
+            state.range = 'custom';
+            customRange.removeAttribute('open');
+            syncRangeButtons();
+            writeHashState();
+            reloadEverything();
+          }
+        }, ['Apply'])
+      ])
+    ]);
 
     // The **marked** traffic — the bots, the developer's own clicks — is not
     // part of the numbers. The dropdown asks for the kinds it wants to see:
@@ -586,7 +849,7 @@
     // are dropped first.
     markerGroups = [];
     var markedSelect = el('details', { class: 'marked-select', id: 'sumimi-markers' }, [
-      el('summary', { text: 'Marked' }),
+      el('summary', {}, [el('span', { text: 'Marked' }), el('span', { class: 'marked-count', id: 'sumimi-marked-count' })]),
       el('div', { class: 'marked-list' }, MARKER_GROUPS.map(function (group) {
         var kinds = group.kinds || [{ kind: group.kind, label: group.label }];
         var leaves = kinds.map(function (kind) { return kind.kind; });
@@ -603,7 +866,8 @@
               });
             }
             syncMarkerBoxes();
-            loadDashboard();
+            syncMarkedCount();
+            reloadEverything();
           });
           return { box: box, leaf: kind.kind };
         });
@@ -615,7 +879,8 @@
           });
           if (groupBox.checked) state.markers = state.markers.concat(leaves);
           syncMarkerBoxes();
-          loadDashboard();
+          syncMarkedCount();
+          reloadEverything();
         });
 
         markerGroups.push({ box: groupBox, leaves: leaves, children: children });
@@ -628,6 +893,47 @@
       }))
     ]);
 
+    var refreshButton = el('button', {
+      type: 'button',
+      class: 'btn btn-icon',
+      title: 'Refresh the wall',
+      'aria-label': 'Refresh the wall',
+      onclick: function () {
+        loadWall();
+      }
+    }, ['↻']);
+
+    var autoButton = el('button', {
+      type: 'button',
+      class: 'btn btn-sm',
+      title: 'Refresh the wall every 30 seconds',
+      onclick: function () {
+        state.autoRefresh = !state.autoRefresh;
+        syncAutoButton();
+        scheduleRefresh();
+      }
+    }, ['Auto']);
+
+    function syncAutoButton() {
+      autoButton.classList.toggle('is-active', state.autoRefresh);
+      autoButton.setAttribute('aria-pressed', state.autoRefresh ? 'true' : 'false');
+    }
+
+    var themeButton = el('button', {
+      type: 'button',
+      class: 'btn btn-icon',
+      title: 'The theme',
+      'aria-label': 'The theme',
+      onclick: function () {
+        var theme = readTheme();
+        var next = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto';
+        writeTheme(next);
+        applyTheme(next);
+        themeButton.textContent = next === 'auto' ? '◐' : next === 'light' ? '☀' : '☾';
+        themeButton.title = 'Theme: ' + next;
+      }
+    });
+
     var logout = el('button', {
       type: 'button',
       class: 'btn btn-ghost',
@@ -636,7 +942,8 @@
         state.token = null;
         state.user = null;
         state.websites = [];
-        state.websiteId = null;
+        state.openSiteId = null;
+        writeHashState();
         renderLogin('');
       }
     }, ['Log out']);
@@ -646,7 +953,7 @@
       text: state.user && state.user.username ? state.user.username : ''
     });
 
-    var body = el('div', { id: 'dashboard-body', class: 'dashboard-body' });
+    wallRoot = el('div', { class: 'wall' });
 
     var header = el('header', { class: 'topbar' }, [
       el('div', { class: 'brand' }, [pawLogo(), el('div', {}, [
@@ -655,25 +962,24 @@
       ])]),
       el('div', { class: 'topbar-controls' }, [
         el('div', { class: 'field field-inline' }, [
-          el('label', { for: 'sumimi-website', text: 'Website' }),
-          siteSelect
+          el('span', { class: 'label-like', text: 'Range' }),
+          el('div', { style: 'display:inline-flex;align-items:center;gap:6px' }, [rangeGroup, customRange])
         ]),
         el('div', { class: 'field field-inline' }, [
-          el('span', { class: 'label-like', id: 'sumimi-range-label', text: 'Range' }),
-          rangeGroup
-        ]),
-        el('div', { class: 'field field-inline' }, [
-          el('span', { class: 'label-like', text: 'Marked' }),
           markedSelect
         ])
       ]),
-      el('div', { class: 'topbar-right' }, [userName, logout])
+      el('div', { class: 'topbar-right' }, [autoButton, refreshButton, themeButton, userName, logout])
     ]);
 
-    root.appendChild(el('div', { class: 'app-shell' }, [header, body]));
+    root.appendChild(el('div', { class: 'app-shell' }, [header, wallRoot]));
 
-    // Keep references for later updates.
-    root._sumimi = { siteSelect: siteSelect, rangeGroup: rangeGroup, body: body };
+    root._sumimi = { rangeGroup: rangeGroup, customRange: customRange, themeButton: themeButton };
+    syncRangeButtons();
+    syncMarkerBoxes();
+    syncMarkedCount();
+    syncAutoButton();
+    themeButton.textContent = readTheme() === 'auto' ? '◐' : readTheme() === 'light' ? '☀' : '☾';
   }
 
   /** Update the pressed state of the range buttons. */
@@ -687,83 +993,394 @@
     });
   }
 
-  /**
-   * Load the website list and populate the picker.
-   * @returns {Promise<void>}
-   */
-  function loadWebsites() {
-    return request('/api/websites').then(function (websites) {
-      state.websites = Array.isArray(websites) ? websites : [];
-      var select = root._sumimi && root._sumimi.siteSelect;
-      if (!select) return;
-
-      clear(select);
-
-      if (!state.websites.length) {
-        select.appendChild(el('option', { value: '', text: 'No websites yet' }));
-        select.disabled = true;
-        return;
-      }
-
-      select.disabled = false;
-      state.websites.forEach(function (website) {
-        select.appendChild(el('option', {
-          value: website.id,
-          text: website.name + (website.domain ? ' — ' + website.domain : '')
-        }));
-      });
-
-      var current = state.websites.filter(function (w) {
-        return w.id === state.websiteId;
-      })[0];
-
-      if (!current) {
-        current = state.websites[0];
-        state.websiteId = current.id;
-      }
-
-      select.value = state.websiteId;
-    });
+  /** Show how many kinds of marked traffic are counted anyway. */
+  function syncMarkedCount() {
+    var counter = document.getElementById('sumimi-marked-count');
+    if (!counter) return;
+    counter.textContent = state.markers.length ? String(state.markers.length) : '';
   }
 
-  /**
-   * Load everything the dashboard shows for the current website and range.
-   */
-  function loadDashboard() {
-    var body = root._sumimi && root._sumimi.body;
-    if (!body) return;
+  // --- the wall ------------------------------------------------------------
 
-    if (!state.websiteId) {
-      clear(body);
-      body.appendChild(el('div', { class: 'empty' }, [
-        el('p', { class: 'empty-title', text: 'No website selected' }),
-        el('p', { class: 'empty-hint', text: 'Create a website in Sumimi, then pick it here.' })
+  /**
+   * The wall: every website is one screen.
+   *
+   * The screens are loaded one website at a time and each is drawn as soon as
+   * its own data is in — a slow website never holds up the others.
+   */
+  function renderWall() {
+    if (!wallRoot) return;
+    clear(wallRoot);
+
+    var head = el('div', { class: 'wall-head' }, [
+      el('div', {}, [
+        el('h1', { class: 'wall-title', text: 'Websites' }),
+        el('p', { class: 'wall-sub', id: 'sumimi-wall-sub', text: '' })
+      ]),
+      el('div', { class: 'switch', role: 'group', 'aria-label': 'Screens per row' },
+        [1, 2, 3].map(function (count) {
+          return el('button', {
+            type: 'button',
+            class: state.cols === count ? 'is-active' : '',
+            text: String(count),
+            'aria-label': count + ' screens per row',
+            onclick: function () {
+              state.cols = count;
+              writeHashState();
+              renderWall();
+            }
+          });
+        }))
+    ]);
+
+    var grid = el('div', { class: 'wall-grid', 'data-cols': String(state.cols) });
+
+    wallRoot.appendChild(head);
+    wallRoot.appendChild(grid);
+
+    if (!state.websites.length) {
+      wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
+        el('p', { class: 'empty-title', text: 'No websites yet' }),
+        el('p', { class: 'empty-hint', text: 'Create a website in Sumimi, then it shows up here.' })
       ]));
       return;
     }
 
-    state.loading = true;
-    var id = encodeURIComponent(state.websiteId);
-    var query = rangeQuery();
+    state.websites.forEach(function (website) {
+      grid.appendChild(siteScreen(website, wallData[website.id]));
+    });
+  }
 
-    var stats = request('/api/websites/' + id + '/stats' + query);
-    var series = request('/api/websites/' + id + '/stats/timeseries' + query);
-    var pages = request('/api/websites/' + id + '/stats/pages' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var referrers = request('/api/websites/' + id + '/stats/referrers' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var browsers = request('/api/websites/' + id + '/stats/browsers' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var os = request('/api/websites/' + id + '/stats/os' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var devices = request('/api/websites/' + id + '/stats/devices' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var regions = request('/api/websites/' + id + '/stats/regions' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var languages = request('/api/websites/' + id + '/stats/languages' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var screens = request('/api/websites/' + id + '/stats/screens' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var events = request('/api/websites/' + id + '/stats/events' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var sessions = request('/api/websites/' + id + '/sessions' + query + '&limit=' + LOG_LIMIT);
-    var eventLog = request('/api/websites/' + id + '/events' + query + '&limit=' + LOG_LIMIT);
+  /**
+   * One screen of the wall: one website.
+   * @param {object} website
+   * @param {object} [data]  what has been loaded for it
+   * @returns {HTMLElement}
+   */
+  function siteScreen(website, data) {
+    var screen = el('article', {
+      class: 'screen',
+      tabindex: '0',
+      role: 'button',
+      'data-site': website.id,
+      'aria-label': 'Open ' + (website.name || website.domain || website.id),
+      onclick: function () {
+        openSite(website.id);
+      },
+      onkeydown: function (event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openSite(website.id);
+        }
+      }
+    });
 
-    Promise.all([stats, series, pages, referrers, browsers, os, devices, regions, languages, screens, events, sessions, eventLog])
+    var letter = (website.name || website.domain || '?').trim().charAt(0);
+
+    screen.appendChild(el('div', { class: 'screen-head' }, [
+      el('span', { class: 'screen-favicon', text: letter }),
+      el('div', { class: 'screen-id' }, [
+        el('h2', { class: 'screen-name', text: website.name || website.domain || website.id }),
+        el('p', { class: 'screen-domain', text: website.domain || '' })
+      ]),
+      data ? screenDelta(data.stats) : null
+    ]));
+
+    var chart = el('div', { class: 'screen-chart' });
+    screen.appendChild(chart);
+    if (data) drawSpark(chart, data.series || []);
+
+    var metrics = el('div', { class: 'screen-metrics' });
+    [
+      ['Pageviews', data && data.stats && data.stats.pageviews],
+      ['Visitors', data && data.stats && data.stats.visitors],
+      ['Views', data && data.stats && data.stats.views],
+      ['Bounce', data && data.stats && data.stats.bounces]
+    ].forEach(function (pair) {
+      metrics.appendChild(el('div', { class: 'screen-metric' }, [
+        el('p', { class: 'screen-label', text: pair[0] }),
+        el('p', { class: 'screen-value', text: num(pair[1] && pair[1].value) })
+      ]));
+    });
+    screen.appendChild(metrics);
+
+    var lists = el('div', { class: 'screen-lists' });
+    lists.appendChild(miniList('Pages', data && data.pages, 'url'));
+    lists.appendChild(miniList('Sources', data && data.referrers, 'name'));
+    lists.appendChild(miniList('Regions', data && data.regions, 'name'));
+    screen.appendChild(lists);
+
+    return screen;
+  }
+
+  /**
+   * The change against the previous period, as a small pill.
+   * @param {object} stats
+   * @returns {HTMLElement}
+   */
+  function screenDelta(stats) {
+    var metric = stats && stats.pageviews;
+    var change = metric && typeof metric.change === 'number' ? metric.change : 0;
+    var kind = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
+    return el('span', {
+      class: 'screen-delta is-' + kind,
+      title: 'Pageviews against the previous period',
+      text: (change > 0 ? '▲ ' : change < 0 ? '▼ ' : '') + Math.abs(change).toFixed(1) + '%'
+    });
+  }
+
+  /**
+   * A small list with bars: the three biggest of a breakdown.
+   * @param {string} title
+   * @param {Array} rows
+   * @param {string} key  'url' or 'name'
+   * @returns {HTMLElement}
+   */
+  function miniList(title, rows, key) {
+    var list = el('div', { class: 'mini' }, [el('p', { class: 'mini-title', text: title })]);
+
+    if (!rows || !rows.length) {
+      list.appendChild(el('p', { class: 'mini-empty', text: '—' }));
+      return list;
+    }
+
+    var top = rows[0] && rows[0].value ? rows[0].value : 1;
+
+    rows.slice(0, 3).forEach(function (row) {
+      var label = key === 'url' ? (row.url || row.name || '') : row.name;
+      var width = top ? Math.max(3, Math.round((row.value / top) * 100)) : 0;
+      list.appendChild(el('div', { class: 'mini-row' }, [
+        el('span', { class: 'mini-name', title: String(label || ''), text: shortUrl(label) }),
+        el('span', { class: 'mini-bar' }, [el('span', { style: 'width:' + width + '%' })]),
+        el('span', { class: 'mini-value', text: num(row.value) })
+      ]));
+    });
+
+    return list;
+  }
+
+  /**
+   * Load the wall: the list of websites, then the data of each.
+   */
+  function loadWall() {
+    startLoading();
+
+    return request('/api/websites')
+      .then(function (websites) {
+        state.websites = Array.isArray(websites) ? websites : [];
+
+        // Keep the open site only if it is still there.
+        if (state.openSiteId && !findWebsite(state.openSiteId)) {
+          state.openSiteId = null;
+        }
+
+        wallData = {};
+        renderWall();
+        syncWallSubtitle();
+
+        if (!state.websites.length) {
+          stopLoading();
+          return null;
+        }
+
+        return Promise.all(state.websites.map(function (website) {
+          return loadWallSite(website);
+        }));
+      })
+      .then(function () {
+        stopLoading();
+      })
+      .catch(function (error) {
+        stopLoading();
+        if (error instanceof ApiError && error.status === 401) {
+          handleUnauthorized();
+          return;
+        }
+        if (!wallRoot) return;
+        clear(wallRoot);
+        wallRoot.appendChild(el('div', { class: 'wall-empty' }, [
+          el('p', { class: 'empty-title', text: 'Could not load the wall' }),
+          el('p', { class: 'empty-hint', text: errorMessage(error) })
+        ]));
+      });
+  }
+
+  /** The website of an id, or null. */
+  function findWebsite(id) {
+    for (var i = 0; i < state.websites.length; i++) {
+      if (state.websites[i].id === id) return state.websites[i];
+    }
+    return null;
+  }
+
+  /**
+   * Load one website's numbers and draw its screen.
+   * @param {object} website
+   * @returns {Promise<void>}
+   */
+  function loadWallSite(website) {
+    var id = encodeURIComponent(website.id);
+    var query = statsQuery();
+
+    return Promise.all([
+      request('/api/websites/' + id + '/stats' + query),
+      request('/api/websites/' + id + '/stats/timeseries' + query),
+      request('/api/websites/' + id + '/stats/pages' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/referrers' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/regions' + query + '&limit=' + BREAKDOWN_LIMIT)
+    ]).then(function (results) {
+      wallData[website.id] = {
+        stats: results[0],
+        series: results[1],
+        pages: results[2],
+        referrers: results[3],
+        regions: results[4]
+      };
+      paintWallSite(website);
+    }).catch(function (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleUnauthorized();
+      }
+    });
+  }
+
+  /** Redraw one screen of the wall with the data that has arrived. */
+  function paintWallSite(website) {
+    if (!wallRoot) return;
+    var grid = wallRoot.querySelector('.wall-grid');
+    if (!grid) return;
+
+    var screens = grid.querySelectorAll('.screen');
+    for (var i = 0; i < screens.length; i++) {
+      if (screens[i].getAttribute('data-site') === website.id) {
+        var fresh = siteScreen(website, wallData[website.id]);
+        fresh.setAttribute('data-site', website.id);
+        grid.replaceChild(fresh, screens[i]);
+        return;
+      }
+    }
+
+    var screen = siteScreen(website, wallData[website.id]);
+    screen.setAttribute('data-site', website.id);
+    grid.appendChild(screen);
+  }
+
+  /** The line under the wall's title: what the window is. */
+  function syncWallSubtitle() {
+    var subtitle = document.getElementById('sumimi-wall-sub');
+    if (!subtitle) return;
+
+    var label = state.range === 'custom' && state.custom
+      ? new Date(state.custom.start).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) +
+        ' – ' + new Date(state.custom.end - 1).toLocaleDateString('en-US', { month: 'short', day: '2-digit' })
+      : currentRange().label;
+
+    subtitle.textContent = label + ' · ' + state.websites.length +
+      (state.websites.length === 1 ? ' website' : ' websites');
+  }
+
+  /** Refresh the wall on a timer. */
+  function scheduleRefresh() {
+    if (refreshTimer) {
+      window.clearTimeout(refreshTimer);
+      refreshTimer = null;
+    }
+    if (!state.autoRefresh || state.openSiteId) return;
+    refreshTimer = window.setTimeout(function () {
+      loadWall();
+      scheduleRefresh();
+    }, REFRESH_MS);
+  }
+
+  // --- the site view -------------------------------------------------------
+
+  /**
+   * Open the site view over the wall.
+   * @param {string} id  the website id
+   */
+  function openSite(id) {
+    state.openSiteId = id;
+    writeHashState();
+    showModal();
+    loadSite();
+    scheduleRefresh();
+  }
+
+  /** Close the site view. */
+  function closeSite() {
+    state.openSiteId = null;
+    state.site = null;
+    writeHashState();
+    if (modalRoot) {
+      clear(modalRoot);
+      modalRoot.parentNode.removeChild(modalRoot);
+      modalRoot = null;
+    }
+    scheduleRefresh();
+  }
+
+  /** Create the modal and put the site's name in it. */
+  function showModal() {
+    if (modalRoot) return;
+
+    var backdrop = el('div', {
+      class: 'modal-backdrop',
+      onclick: function (event) {
+        if (event.target === backdrop) closeSite();
+      }
+    });
+
+    var modal = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' });
+    var head = el('div', { class: 'modal-head' });
+    var body = el('div', { class: 'modal-body' });
+
+    modal.appendChild(head);
+    modal.appendChild(body);
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+
+    modalRoot = backdrop;
+    modalRoot._head = head;
+    modalRoot._body = body;
+    modalRoot._modal = modal;
+  }
+
+  /** Load everything the site view shows. */
+  function loadSite() {
+    var website = findWebsite(state.openSiteId);
+    if (!website || !modalRoot) return;
+
+    var id = encodeURIComponent(website.id);
+    var query = statsQuery();
+
+    startLoading();
+
+    var requests = [
+      request('/api/websites/' + id + '/stats' + query),
+      request('/api/websites/' + id + '/stats/timeseries' + query),
+      request('/api/websites/' + id + '/stats/pages' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/referrers' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/browsers' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/os' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/devices' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/regions' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/languages' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/screens' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/stats/events' + query + '&limit=' + BREAKDOWN_LIMIT),
+      request('/api/websites/' + id + '/sessions' + query + '&limit=' + LOG_LIMIT),
+      request('/api/websites/' + id + '/events' + query + '&limit=' + LOG_LIMIT)
+    ];
+
+    // The previous period, for the dashed line.
+    if (state.compare) {
+      requests.push(request('/api/websites/' + id + '/stats/timeseries' + statsQuery(previousWindow())));
+    }
+
+    Promise.all(requests)
       .then(function (results) {
-        state.loading = false;
-        renderDashboard({
+        stopLoading();
+
+        var data = {
           stats: results[0],
           series: results[1],
           pages: results[2],
@@ -776,45 +1393,143 @@
           screens: results[9],
           events: results[10],
           sessions: results[11],
-          eventLog: results[12]
-        });
+          eventLog: results[12],
+          previous: state.compare ? results[13] : null
+        };
+
+        state.site = { website: website, data: data };
+        renderSite();
       })
       .catch(function (error) {
-        state.loading = false;
+        stopLoading();
         if (error instanceof ApiError && error.status === 401) {
           handleUnauthorized();
           return;
         }
-        clear(body);
-        body.appendChild(el('div', { class: 'empty' }, [
-          el('p', { class: 'empty-title', text: 'Could not load the dashboard' }),
+        if (!modalRoot) return;
+        clear(modalRoot._body);
+        modalRoot._body.appendChild(el('div', { class: 'empty' }, [
+          el('p', { class: 'empty-title', text: 'Could not load this website' }),
           el('p', { class: 'empty-hint', text: errorMessage(error) })
         ]));
       });
   }
 
-  /** Clear the session and go back to the login screen. */
-  function handleUnauthorized() {
-    clearToken();
-    state.token = null;
-    state.user = null;
-    renderLogin('Your session expired. Please sign in again.');
-  }
-
   /**
-   * Render the dashboard body.
-   * @param {object} data
+   * Render the site view inside the modal.
    */
-  function renderDashboard(data) {
-    var body = root._sumimi && root._sumimi.body;
-    if (!body) return;
-    clear(body);
+  function renderSite() {
+    if (!modalRoot || !state.site) return;
 
-    var range = currentRange();
+    var website = state.site.website;
+    var data = state.site.data;
 
-    body.appendChild(el('p', { class: 'range-note', text: range.label }));
+    // --- the head ---
+    clear(modalRoot._head);
 
-    body.appendChild(el('section', { class: 'tiles', 'aria-label': 'Summary metrics' }, [
+    modalRoot._head.appendChild(el('div', { class: 'modal-title' }, [
+      el('span', { class: 'screen-favicon', text: (website.name || '?').charAt(0) }),
+      el('h2', { text: website.name || website.domain || website.id })
+    ]));
+
+    var compareButton = el('button', {
+      type: 'button',
+      class: 'btn btn-sm' + (state.compare ? ' is-active' : ''),
+      title: 'Draw the previous period over this one',
+      'aria-pressed': state.compare ? 'true' : 'false',
+      onclick: function () {
+        state.compare = !state.compare;
+        writeHashState();
+        loadSite();
+      }
+    }, ['Compare']);
+
+    var exportButton = el('button', {
+      type: 'button',
+      class: 'btn btn-sm',
+      title: 'Download what is on the screen',
+      onclick: function () {
+        exportCsv(website, data);
+      }
+    }, ['CSV']);
+
+    var wideButton = el('button', {
+      type: 'button',
+      class: 'btn btn-icon',
+      title: 'Fill the screen',
+      'aria-label': 'Fill the screen',
+      onclick: function () {
+        modalRoot._modal.classList.toggle('is-wide');
+      }
+    }, ['⤢']);
+
+    var closeButton = el('button', {
+      type: 'button',
+      class: 'btn btn-icon',
+      title: 'Close',
+      'aria-label': 'Close',
+      onclick: function () {
+        closeSite();
+      }
+    }, ['✕']);
+
+    modalRoot._head.appendChild(el('div', { class: 'modal-tools' }, [
+      compareButton,
+      exportButton,
+      wideButton,
+      closeButton
+    ]));
+
+    // --- the body ---
+    clear(modalRoot._body);
+
+    var inner = el('div', { class: 'modal-body-inner' });
+    modalRoot._body.appendChild(inner);
+
+    // The filters that are in force.
+    var filterBar = el('div', { class: 'filter-bar' });
+    FILTER_DEFS.forEach(function (def) {
+      var value = state.filters[def.key];
+      if (!value) return;
+      filterBar.appendChild(el('span', { class: 'chip' }, [
+        el('span', { class: 'chip-kind', text: def.label + ':' }),
+        el('span', { class: 'chip-value', title: value, text: value }),
+        el('button', {
+          type: 'button',
+          class: 'chip-x',
+          title: 'Remove this filter',
+          'aria-label': 'Remove the ' + def.label + ' filter',
+          onclick: function () {
+            delete state.filters[def.key];
+            writeHashState();
+            loadSite();
+          }
+        }, ['×'])
+      ]));
+    });
+
+    var filterCount = FILTER_DEFS.filter(function (def) {
+      return state.filters[def.key];
+    }).length;
+
+    if (filterCount) {
+      filterBar.appendChild(el('button', {
+        type: 'button',
+        class: 'filter-clear',
+        onclick: function () {
+          state.filters = {};
+          writeHashState();
+          loadSite();
+        }
+      }, ['Clear all']));
+    }
+
+    inner.appendChild(filterBar);
+
+    inner.appendChild(el('p', { class: 'wall-sub', text: rangeLabel() }));
+
+    // The five metrics.
+    inner.appendChild(el('section', { class: 'tiles', 'aria-label': 'Summary metrics' }, [
       metricTile('Pageviews', data.stats && data.stats.pageviews, 'pageviews'),
       metricTile('Visitors', data.stats && data.stats.visitors, 'visitors'),
       metricTile('Views', data.stats && data.stats.views, 'views'),
@@ -822,29 +1537,50 @@
       metricTile('Avg. visit duration', data.stats && data.stats.visitDuration, 'duration')
     ]));
 
-    var chart = el('section', { class: 'card card-wide' }, [
-      el('h2', { class: 'card-title', text: 'Pageviews over time' }),
+    // The traffic chart.
+    var chartCard = el('section', { class: 'card card-wide' }, [
+      el('h2', { class: 'card-title' }, [
+        el('span', { text: 'Pageviews over time' }),
+        el('span', { class: 'card-note', text: rangeLabel() })
+      ]),
       el('div', { class: 'chart-wrap', id: 'sumimi-chart' })
     ]);
-    body.appendChild(chart);
-    drawChart(document.getElementById('sumimi-chart'), data.series || []);
+    inner.appendChild(chartCard);
 
+    if (state.compare && data.previous) {
+      chartCard.appendChild(el('div', { class: 'chart-legend' }, [
+        el('span', {}, [el('i'), el('span', { text: 'This period' })]),
+        el('span', {}, [el('i', { class: 'is-previous' }), el('span', { text: 'Previous period' })])
+      ]));
+    }
+
+    drawChart(document.getElementById('sumimi-chart'), data.series || [], data.previous || null);
+
+    // The breakdowns.
     var grid = el('div', { class: 'grid' });
-
     grid.appendChild(breakdownCard('Top pages', data.pages, 'url'));
-    grid.appendChild(breakdownCard('Referrers', data.referrers, 'name'));
-    grid.appendChild(breakdownCard('Browsers', data.browsers, 'name'));
-    grid.appendChild(breakdownCard('Operating systems', data.os, 'name'));
-    grid.appendChild(breakdownCard('Devices', data.devices, 'name'));
-    grid.appendChild(breakdownCard('Regions', data.regions, 'name'));
-    grid.appendChild(breakdownCard('Languages', data.languages, 'name'));
-    grid.appendChild(breakdownCard('Screens', data.screens, 'name'));
-    grid.appendChild(breakdownCard('Custom events', data.events, 'name'));
+    grid.appendChild(breakdownCard('Referrers', data.referrers, 'referrer'));
+    grid.appendChild(breakdownCard('Browsers', data.browsers, 'browser'));
+    grid.appendChild(breakdownCard('Operating systems', data.os, 'os'));
+    grid.appendChild(breakdownCard('Devices', data.devices, 'device'));
+    grid.appendChild(breakdownCard('Regions', data.regions, 'region'));
+    grid.appendChild(breakdownCard('Languages', data.languages, null));
+    grid.appendChild(breakdownCard('Screens', data.screens, null));
+    grid.appendChild(breakdownCard('Custom events', data.events, null));
+    inner.appendChild(grid);
 
-    body.appendChild(grid);
+    inner.appendChild(sessionsCard(data.sessions || []));
+    inner.appendChild(eventsCard(data.eventLog || []));
+  }
 
-    body.appendChild(sessionsCard(data.sessions || []));
-    body.appendChild(eventsCard(data.eventLog || []));
+  /** The label of the window in force. */
+  function rangeLabel() {
+    if (state.range === 'custom' && state.custom) {
+      var from = new Date(state.custom.start).toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+      var to = new Date(state.custom.end - 1).toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+      return from + ' – ' + to;
+    }
+    return currentRange().label;
   }
 
   /**
@@ -871,22 +1607,33 @@
     return el('article', { class: 'tile' }, [
       el('h3', { class: 'tile-label', text: label }),
       el('p', { class: 'tile-value', text: shown }),
-      el('p', { class: 'tile-change' }, [delta, el('span', { class: 'tile-change-note', text: 'vs. previous period' })])
+      el('p', { class: 'tile-change' }, [
+        delta,
+        el('span', { class: 'tile-change-note', text: 'vs. previous period' })
+      ])
     ]);
   }
 
   /**
    * A breakdown card: a small table of name / value rows.
+   *
+   * When the card is on a dimension the backend can filter by, every row is a
+   * button: clicking it filters the whole view by that value. That is the
+   * filter the backend has always had and the dashboard had never used.
+   *
    * @param {string} title
    * @param {Array} rows
-   * @param {string} key  'name' or 'url'
+   * @param {string} [dimension]  the key of a filterable dimension
    * @returns {HTMLElement}
    */
-  function breakdownCard(title, rows, key) {
+  function breakdownCard(title, rows, dimension) {
     var list = Array.isArray(rows) ? rows : [];
 
     var card = el('section', { class: 'card' }, [
-      el('h2', { class: 'card-title', text: title })
+      el('h2', { class: 'card-title' }, [
+        el('span', { text: title }),
+        dimension ? el('span', { class: 'card-note', text: 'click to filter' }) : null
+      ])
     ]);
 
     if (!list.length) {
@@ -897,14 +1644,37 @@
     var table = el('table', { class: 'table' });
     var tbody = el('tbody');
 
+    var top = list[0] && list[0].value ? list[0].value : 1;
+    var active = dimension ? state.filters[dimension] : null;
+
     list.forEach(function (row) {
-      var label = key === 'url' ? (row.url || row.name || '') : row.name;
-      var tr = el('tr', {}, [
-        el('th', { scope: 'row', class: 'table-name', title: String(label || '') }, [
-          el('span', { text: shortUrl(label) })
-        ]),
-        cell(num(row.value), 'table-value')
-      ]);
+      var label = dimension === 'url' ? (row.url || row.name || '') : row.name;
+      // "(direct)" is the display name of the empty referrer — it is not a
+      // value the filter can ask for.
+      var filterable = dimension && label !== '(direct)';
+
+      var tr = el('tr', {
+        class: (filterable ? 'is-clickable' : '') + (active && active === label ? ' is-active' : ''),
+        title: filterable ? 'Filter by ' + label : '',
+        onclick: filterable ? function () {
+          toggleFilter(dimension, label);
+        } : null
+      });
+
+      tr.appendChild(el('th', { scope: 'row', class: 'table-name', title: String(label || '') }, [
+        el('span', { text: shortUrl(label) })
+      ]));
+
+      tr.appendChild(cell(num(row.value), 'table-value'));
+
+      var width = top ? Math.max(3, Math.round((row.value / top) * 100)) : 0;
+      tr.appendChild(el('td', { class: 'table-share' }, [
+        el('span', { class: 'share-cell' }, [
+          el('span', { class: 'share-bar' }, [el('span', { style: 'width:' + width + '%' })]),
+          el('span', { class: 'share-text', text: width + '%' })
+        ])
+      ]));
+
       tbody.appendChild(tr);
     });
 
@@ -914,13 +1684,28 @@
   }
 
   /**
+   * Turn a filter on or off, and reload the view.
+   * @param {string} dimension
+   * @param {string} value
+   */
+  function toggleFilter(dimension, value) {
+    if (state.filters[dimension] === value) {
+      delete state.filters[dimension];
+    } else {
+      state.filters[dimension] = value;
+    }
+    writeHashState();
+    loadSite();
+  }
+
+  /**
    * The session log.
    * @param {Array} sessions
    * @returns {HTMLElement}
    */
   function sessionsCard(sessions) {
     var card = el('section', { class: 'card card-wide' }, [
-      el('h2', { class: 'card-title', text: 'Sessions' })
+      el('h2', { class: 'card-title' }, [el('span', { text: 'Sessions' })])
     ]);
 
     if (!sessions.length) {
@@ -937,7 +1722,7 @@
         el('th', { scope: 'col', text: 'Browser' }),
         el('th', { scope: 'col', text: 'OS' }),
         el('th', { scope: 'col', text: 'Device' }),
-        el('th', { scope: 'col', text: 'Country' }),
+        el('th', { scope: 'col', text: 'Region' }),
         el('th', { scope: 'col', class: 'num', text: 'Views' }),
         el('th', { scope: 'col', class: 'num', text: 'Duration' })
       ])
@@ -956,7 +1741,7 @@
         cell(session.browser),
         cell(session.os),
         cell(session.device),
-        cell(session.country),
+        cell(session.region),
         cell(num(session.views), 'num'),
         cell(duration(session.duration), 'num nowrap')
       ]));
@@ -974,7 +1759,7 @@
    */
   function eventsCard(events) {
     var card = el('section', { class: 'card card-wide' }, [
-      el('h2', { class: 'card-title', text: 'Event log' })
+      el('h2', { class: 'card-title' }, [el('span', { text: 'Event log' })])
     ]);
 
     if (!events.length) {
@@ -1011,6 +1796,88 @@
     return card;
   }
 
+  // --- the export ----------------------------------------------------------
+
+  /**
+   * Download what is on the screen as a CSV.
+   *
+   * The file is built in the browser: nothing is asked of the server, and
+   * what comes out is exactly what the reader was looking at.
+   *
+   * @param {object} website
+   * @param {object} data
+   */
+  function exportCsv(website, data) {
+    var rows = [[
+      'Section', 'Name', 'Value', 'Time', 'URL', 'Referrer', 'Browser', 'OS',
+      'Device', 'Region', 'Views', 'Duration', 'Data'
+    ]];
+
+    var metrics = [
+      ['Pageviews', data.stats && data.stats.pageviews],
+      ['Visitors', data.stats && data.stats.visitors],
+      ['Views', data.stats && data.stats.views],
+      ['Bounces', data.stats && data.stats.bounces],
+      ['Avg. visit duration', data.stats && data.stats.visitDuration]
+    ];
+
+    metrics.forEach(function (pair) {
+      rows.push(['Metrics', pair[0], pair[1] && pair[1].value]);
+    });
+
+    var sections = [
+      ['Top pages', data.pages, 'url'],
+      ['Referrers', data.referrers, 'name'],
+      ['Browsers', data.browsers, 'name'],
+      ['Operating systems', data.os, 'name'],
+      ['Devices', data.devices, 'name'],
+      ['Regions', data.regions, 'name'],
+      ['Languages', data.languages, 'name'],
+      ['Screens', data.screens, 'name'],
+      ['Custom events', data.events, 'name']
+    ];
+
+    sections.forEach(function (section) {
+      var list = Array.isArray(section[1]) ? section[1] : [];
+      list.forEach(function (row) {
+        rows.push([section[0], section[2] === 'url' ? (row.url || row.name) : row.name, row.value]);
+      });
+    });
+
+    (data.sessions || []).forEach(function (session) {
+      rows.push([
+        'Sessions', session.url || '', session.views, time(session.createdAt), session.url,
+        session.referrer, session.browser, session.os, session.device,
+        session.region, session.views, session.duration
+      ]);
+    });
+
+    (data.eventLog || []).forEach(function (event) {
+      rows.push([
+        'Event log', event.name || '', '', time(event.createdAt), event.url, '', '', '', '', '',
+        '', '', event.data
+      ]);
+    });
+
+    var csv = rows.map(function (row) {
+      return row.map(function (cellValue) {
+        var text = cellValue === null || cellValue === undefined ? '' : String(cellValue);
+        if (/[",\n]/.test(text)) return '"' + text.replace(/"/g, '""') + '"';
+        return text;
+      }).join(',');
+    }).join('\n');
+
+    var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    var name = (website.domain || website.name || 'sumimi').replace(/[^a-z0-9.-]+/gi, '-');
+    var link = el('a', {
+      href: URL.createObjectURL(blob),
+      download: 'sumimi-' + name + '-' + state.range + '.csv'
+    });
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
   // --- chart ----------------------------------------------------------------
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1020,12 +1887,14 @@
    * No chart library, no canvas: plain paths, ticks and labels.
    * @param {HTMLElement} host
    * @param {Array} series  [{ name, value, date }]
+   * @param {Array} [previous]  the same period before this one
    */
-  function drawChart(host, series) {
+  function drawChart(host, series, previous) {
     if (!host) return;
     clear(host);
     // Remember the data so the chart can be redrawn on resize.
     host._sumimiSeries = series;
+    host._sumimiPrevious = previous || null;
 
     if (!series.length) {
       host.appendChild(el('p', { class: 'empty-hint', text: 'No pageviews in this period.' }));
@@ -1033,8 +1902,8 @@
     }
 
     var width = Math.max(host.clientWidth || 0, 320);
-    var height = 260;
-    var pad = { top: 16, right: 16, bottom: 30, left: 52 };
+    var height = 258;
+    var pad = { top: 16, right: 16, bottom: 28, left: 52 };
 
     var svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
@@ -1044,6 +1913,11 @@
     svg.setAttribute('preserveAspectRatio', 'none');
 
     var values = series.map(function (point) { return Number(point.value) || 0; });
+    if (previous && previous.length) {
+      previous.forEach(function (point) {
+        values.push(Number(point.value) || 0);
+      });
+    }
     var scale = niceScale(values);
 
     var max = scale.max;
@@ -1091,6 +1965,17 @@
       label.setAttribute('text-anchor', 'end');
       label.textContent = text;
       svg.appendChild(label);
+    }
+
+    // --- the previous period, under the current one ---
+    if (previous && previous.length) {
+      var previousPoints = previous.map(function (point, index) {
+        return xAt(index) + ',' + yAt(Number(point.value) || 0);
+      });
+      var previousLine = document.createElementNS(SVG_NS, 'path');
+      previousLine.setAttribute('d', 'M' + previousPoints.join(' L'));
+      previousLine.setAttribute('class', 'chart-line is-previous');
+      svg.appendChild(previousLine);
     }
 
     // --- the area under the line ---
@@ -1143,7 +2028,7 @@
       var point = series[index];
       var text = document.createElementNS(SVG_NS, 'text');
       text.setAttribute('x', String(xAt(index)));
-      text.setAttribute('y', String(height - 10));
+      text.setAttribute('y', String(height - 8));
       text.setAttribute('class', 'chart-axis');
 
       if (labelIndexes.length === 1) {
@@ -1159,6 +2044,67 @@
       text.textContent = axisLabel(point.date || point.name, series.length === 1);
       svg.appendChild(text);
     });
+
+    host.appendChild(svg);
+  }
+
+  /**
+   * Draw the little curve on a screen of the wall: no axes, no labels.
+   * @param {HTMLElement} host
+   * @param {Array} series
+   */
+  function drawSpark(host, series) {
+    if (!host) return;
+    clear(host);
+
+    if (!series || !series.length) {
+      host.appendChild(el('p', { class: 'mini-empty', text: 'No pageviews in this period.' }));
+      return;
+    }
+
+    var width = 320;
+    var height = 92;
+    var pad = { top: 6, right: 2, bottom: 6, left: 2 };
+
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('class', 'chart');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+
+    var values = series.map(function (point) { return Number(point.value) || 0; });
+    var max = Math.max.apply(null, values) || 1;
+
+    var plotW = width - pad.left - pad.right;
+    var plotH = height - pad.top - pad.bottom;
+
+    function xAt(index) {
+      if (series.length === 1) return pad.left + plotW / 2;
+      return pad.left + (index / (series.length - 1)) * plotW;
+    }
+
+    function yAt(value) {
+      return pad.top + plotH - (value / max) * plotH;
+    }
+
+    var points = series.map(function (point, index) {
+      return xAt(index) + ',' + yAt(Number(point.value) || 0);
+    });
+
+    var area = document.createElementNS(SVG_NS, 'path');
+    area.setAttribute(
+      'd',
+      'M' + pad.left + ',' + (pad.top + plotH) +
+        ' L' + points.join(' L') +
+        ' L' + xAt(series.length - 1) + ',' + (pad.top + plotH) + ' Z'
+    );
+    area.setAttribute('class', 'chart-area');
+    svg.appendChild(area);
+
+    var line = document.createElementNS(SVG_NS, 'path');
+    line.setAttribute('d', 'M' + points.join(' L'));
+    line.setAttribute('class', 'chart-line');
+    svg.appendChild(line);
 
     host.appendChild(svg);
   }
@@ -1259,6 +2205,35 @@
     link.setAttribute('href', 'data:image/svg+xml,' + svg);
   }
 
+  /** Apply the theme: `auto`, `light` or `dark`. */
+  function applyTheme(theme) {
+    if (theme === 'auto') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+  }
+
+  /** Reload everything the window and the filters changed. */
+  function reloadEverything() {
+    writeHashState();
+    if (state.openSiteId) {
+      loadSite();
+    } else {
+      loadWall();
+    }
+    scheduleRefresh();
+  }
+
+  /** Clear the session and go back to the login screen. */
+  function handleUnauthorized() {
+    clearToken();
+    state.token = null;
+    state.user = null;
+    closeSite();
+    renderLogin('Your session expired. Please sign in again.');
+  }
+
   /**
    * Start the app: try the stored token, else show the login screen.
    */
@@ -1287,27 +2262,47 @@
     }
   }
 
-  /** Render the shell and load the data. */
+  /** Render the shell and load the wall. */
   function enterDashboard() {
+    applyTheme(readTheme());
     renderShell();
-    syncRangeButtons();
-    loadWebsites()
-      .then(loadDashboard)
-      .catch(function (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          handleUnauthorized();
-          return;
-        }
-        var body = root._sumimi && root._sumimi.body;
-        if (body) {
-          clear(body);
-          body.appendChild(el('div', { class: 'empty' }, [
-            el('p', { class: 'empty-title', text: 'Could not load websites' }),
-            el('p', { class: 'empty-hint', text: errorMessage(error) })
-          ]));
-        }
-      });
+    readHashState();
+
+    loadWall().then(function () {
+      if (state.openSiteId && findWebsite(state.openSiteId)) {
+        openSite(state.openSiteId);
+      }
+      scheduleRefresh();
+    });
   }
+
+  // --- the events ----------------------------------------------------------
+
+  // The hash holds the state; a change to it is a change to what is on screen.
+  window.addEventListener('hashchange', function () {
+    state.filters = {};
+    state.custom = null;
+    state.range = '24h';
+    state.cols = 2;
+    state.compare = true;
+    state.openSiteId = null;
+    readHashState();
+    syncRangeButtons();
+
+    if (state.openSiteId) {
+      openSite(state.openSiteId);
+    } else {
+      closeSite();
+      loadWall();
+    }
+  });
+
+  // Escape closes the site view.
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && state.openSiteId) {
+      closeSite();
+    }
+  });
 
   // Redraw the chart when the window changes size.
   var resizeTimer = null;
@@ -1315,7 +2310,7 @@
     if (resizeTimer) window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(function () {
       var host = document.getElementById('sumimi-chart');
-      if (host && host._sumimiSeries) drawChart(host, host._sumimiSeries);
+      if (host && host._sumimiSeries) drawChart(host, host._sumimiSeries, host._sumimiPrevious);
     }, 150);
   });
 

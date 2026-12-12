@@ -239,3 +239,41 @@ tell it where the API is — either with a query parameter on the dashboard URL
 The frontend stores the **admin token** in `localStorage` under `sumimi.token` so a reload
 keeps you logged in. That is the dashboard's own credential — completely separate from
 the tracker, which stores nothing at all.
+
+### The two views
+
+There is **no page navigation**: the dashboard is one document with two layers.
+
+| View | What it is | How you get there |
+| --- | --- | --- |
+| **The wall** (大屏) | Every website is one panel on a single canvas: its four numbers, its curve, and three small breakdowns. | It is what opens. |
+| **The site view** (信息站) | The Umami-shaped detail view: five metrics, the traffic chart, nine breakdowns, the session and event logs. | Click a panel of the wall — it opens over the wall, centred. |
+
+The wall refreshes itself every thirty seconds (the button in the top bar turns it off),
+and it never refreshes while a site view is open.
+
+### Filtering
+
+**Clicking a row in a breakdown filters the whole view by it.** The backend has had
+these six dimensions for a long time — page, source, browser, OS, device, region — and
+the dashboard now uses them. The filters in force show as chips at the top of the site
+view; each one can be taken off, or all of them at once.
+
+### The window
+
+Four presets (24 hours, 7 days, 30 days, 90 days) and a custom range of two dates.
+Every metric on the screen is compared with the period of the same length immediately
+before it: the tiles carry the change, and the chart draws the previous period as a
+dashed line (the **Compare** button turns that line off).
+
+### Sharing a view
+
+The URL's hash carries what a reader would want to share — the website, the window, the
+filters and the layout. It never carries anything secret; the token stays in
+`localStorage`.
+
+### The export
+
+**CSV** downloads what is on the screen — the metrics, every breakdown, the sessions and
+the event log — as one file. It is built in the browser; the server is not asked.
+

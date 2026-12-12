@@ -246,7 +246,7 @@ This repository (`sumimi-dev/sumimi`, **public**) is a workspace of five compone
 | `cli/`     | Rust           | The analysis client. |
 | `sumimi/`  | Rust           | The facade crate: the server and the client as one library, **and the one executable** (`sumimi`: server + client). |
 | `tracker/` | TypeScript     | The tracker package — `@sumimi/tracker` on npm, `@ljh/sumimi` on JSR. One source (`src/mod.ts`), two registries. |
-| `js/`      | JavaScript     | The tracker (`sumimi.js`) + the dashboard frontend (`sumimi-app.js`). Published on a CDN. |
+| `js/`      | JavaScript     | The tracker (`sumimi.js`) + the dashboard frontend (`sumimi-app.js` + `sumimi.css`). Published on a CDN. |
 
 The Rust crates are members of one Cargo workspace (root `Cargo.toml`). `service/` and
 `cli/` share the schema and the report code by **code sharing**; the `sumimi/` crate is
@@ -1082,6 +1082,12 @@ Two independent, **dependency-free** files (no build step, no npm, no bundler):
 `/app/*`, or hosted on a CDN and pointed at with `SUMIMI_APP_URL`):
 
 * vanilla ES2020, no framework, no chart library (the timeseries chart is hand-drawn SVG);
+* **two layers of one document, and no navigation between them**: the **wall** (大屏), where
+  every website is one panel on a single canvas, and the **site view** (信息站), the
+  Umami-shaped detail view, which opens over the wall in a centred modal;
+* the six dimensions the backend has always had — page, source, browser, OS, device,
+  region — are wired to the breakdown tables: clicking a row filters the whole view, and
+  the filters show as chips;
 * logs in against `/api/login` and keeps the admin token in `localStorage` — this is the
   *dashboard's own* credential and is unrelated to the tracker, which stores nothing;
 * the backend only ever serves a tiny HTML shell that references these two files, so the
