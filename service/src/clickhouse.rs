@@ -1213,7 +1213,7 @@ impl Storage for ClickHouseBackend {
             .collect()
     }
 
-    fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
+    fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
         let now = crate::db::now();
         let rows = self.rows(&format!(
             "SELECT id, retention_days FROM website FINAL{}",
@@ -1225,7 +1225,10 @@ impl Storage for ClickHouseBackend {
         let mut events = 0u64;
         let mut revenue = 0u64;
         for row in rows {
-            let days = int_of(&row, "retention_days");
+            let own = int_of(&row, "retention_days");
+            // **The website's own window wins**; the instance's is what the
+            // ones that say nothing follow.
+            let days = if own > 0 { own } else { default_days as i64 };
             if days <= 0 {
                 continue;
             }

@@ -541,6 +541,7 @@ pub async fn serve_with_geo(
         let state = state.clone();
         let interval = std::time::Duration::from_secs(config.cold_interval_secs);
         let grace_days = config.cold_grace_days;
+        let config_retention_days = config.retention_days;
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(interval);
             loop {
@@ -574,15 +575,30 @@ pub async fn serve_with_geo(
                         let storage = state.storage.clone();
                         let days = sealed.days.clone();
                         let shards = sealed.shards.clone();
+                        let retention = config_retention_days;
                         let deleted = tokio::task::spawn_blocking(move || {
                             for (site, day) in &days {
                                 storage.finish_cold(site, *day, &shards)?;
                             }
-                            Ok::<(), anyhow::Error>(())
+                            // **The retention rides along with the export.**
+                            // Every export is a chance to delete what is out
+                            // of the window ⇒ ⇒ ⇒ (no timer of its own ⇒ ⇒ ⇒
+                            // and the delete happens where the work happens
+                            // anyway ✓).
+                            let (events, revenue) = storage.prune(None, retention)?;
+                            Ok::<(u64, u64), anyhow::Error>((events, revenue))
                         })
                         .await;
                         match deleted {
-                            Ok(Ok(())) => {}
+                            Ok(Ok((events, revenue))) => {
+                                if events > 0 || revenue > 0 {
+                                    tracing::info!(
+                                        events,
+                                        revenue,
+                                        "the data out of the retention window is gone"
+                                    );
+                                }
+                            }
                             Ok(Err(error)) => {
                                 tracing::warn!(%error, "the hot rows could not be deleted")
                             }

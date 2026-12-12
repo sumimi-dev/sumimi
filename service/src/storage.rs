@@ -724,7 +724,11 @@ pub trait Storage: Send + Sync {
     ///
     /// Returns how many **events** and how many **revenue records** were removed.
     /// The two numbers mean the same thing on every backend.
-    fn prune(&self, website: Option<&str>) -> Result<(u64, u64)>;
+    /// Delete the data that is out of the retention window.
+    ///
+    /// **`default_days` is the instance's own window** — the one a website
+    /// that says nothing about its retention follows.
+    fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)>;
 
     /// Seal the cold tier: the days that are due become shards.
     ///

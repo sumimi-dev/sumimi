@@ -370,7 +370,7 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
           <tr><td><code>--host &lt;addr&gt;</code></td><td><code>SUMIMI_HOST</code></td><td><code>0.0.0.0</code></td><td>要绑定的地址。</td></tr>
           <tr><td><code>--port &lt;port&gt;</code></td><td><code>SUMIMI_PORT</code></td><td><code>3000</code></td><td>要监听的端口。</td></tr>
           <tr><td><code>--jwt-secret &lt;secret&gt;</code></td><td><code>SUMIMI_JWT_SECRET</code></td><td>generated</td><td>签 token 用的密钥。没设的话，第一次跑会随机生成一个，存进实例目录。</td></tr>
-          <tr><td><code>--retention-days &lt;n&gt;</code></td><td><code>SUMIMI_RETENTION_DAYS</code></td><td><code>0</code></td><td>默认保留天数。<code>0</code> 表示永远留着。</td></tr>
+          <tr><td><code>--retention-days &lt;n&gt;</code></td><td><code>SUMIMI_RETENTION_DAYS</code></td><td><code>0</code></td><td>默认保留天数。<code>0</code> 表示永远留着。<strong>对每个没有自己设保留期的站都生效</strong> —— 删除跟着冷层的导出一起做，所以它自己不需要定时器。</td></tr>
           <tr><td><code>--region-header &lt;name&gt;</code></td><td><code>SUMIMI_REGION_HEADER</code></td><td>none</td><td>带地区代码的请求头，比如 <code>CF-IPCountry</code>。</td></tr>
           <tr><td><code>--js-dir &lt;path&gt;</code></td><td><code>SUMIMI_JS_DIR</code></td><td><code>js</code></td><td>放仪表盘前端文件的目录。只有当 <code>SUMIMI_APP_URL=/app</code> 让后端自己提供前端时才用得上。</td></tr>
           <tr><td><code>--docs-dir &lt;path&gt;</code></td><td><code>SUMIMI_DOCS_DIR</code></td><td><code>docs</code></td><td>放文档站的目录，它在 <code>/docs</code> 上提供。</td></tr>

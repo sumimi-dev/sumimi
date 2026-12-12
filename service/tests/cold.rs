@@ -469,7 +469,7 @@ fn the_retention_window_takes_the_shards_too() {
     assert_eq!(before.pageviews, 10, "the ten hits should be there");
 
     // **The prune** —— the window is one day, the hits are three days old.
-    db.prune(None).unwrap();
+    db.prune(None, 0).unwrap();
 
     // **The shards are gone** —— the disk is the window, not just the file.
     assert!(

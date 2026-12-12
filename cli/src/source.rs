@@ -278,9 +278,9 @@ impl Source {
     }
 
     /// Delete data that is older than the retention window of its website.
-    pub fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
+    pub fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
         match self {
-            Source::Local { storage, .. } => storage.prune(website),
+            Source::Local { storage, .. } => storage.prune(website, default_days),
             Source::Remote { .. } => Err(anyhow!(
                 "pruning over HTTP is not supported in this version; \
                  stop the server and run `sumimi prune --db <path>`"

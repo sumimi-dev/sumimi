@@ -76,7 +76,7 @@ fn check(storage: &dyn Storage) {
     assert_eq!(count(storage, &thirty), 4, "four rows on the second site");
 
     // --- the retention ---
-    let (events, _revenue) = storage.prune(Some(&thirty)).unwrap();
+    let (events, _revenue) = storage.prune(Some(&thirty), 0).unwrap();
     assert_eq!(events, 2, "two rows were older than thirty days");
     assert_eq!(count(storage, &thirty), 2, "the old rows are gone");
     assert_eq!(

@@ -1000,7 +1000,19 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
 /// Delete the data that is older than the retention window.
 fn cmd_prune(cli: &Cli, website: Option<&str>) -> Result<()> {
     let source = open_source(cli, true)?;
-    let (events, revenue) = source.prune(website)?;
+    // **The instance's own window** — the one a website that says nothing
+    // about its retention follows.
+    let paths = sumimi_service::config::Paths::new(
+        Some(cli.dir.clone()),
+        cli.db.clone(),
+        &cli.backend,
+    );
+    let default_days = sumimi_service::config::Config::from_env_and_flags(
+        paths, None, None, None, None, None, None,
+    )
+    .map(|config| config.retention_days)
+    .unwrap_or(0);
+    let (events, revenue) = source.prune(website, default_days)?;
     println!("removed {events} events and {revenue} revenue records");
     Ok(())
 }

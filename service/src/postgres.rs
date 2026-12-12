@@ -1664,7 +1664,7 @@ impl Storage for PostgresBackend {
         Ok((events, revenue))
     }
 
-    fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
+    fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
         let now = crate_now();
 
         // Collect the (website, cutoff) pairs first: the deletions must not run
@@ -1679,7 +1679,10 @@ impl Storage for PostgresBackend {
             let mut cutoffs = Vec::new();
             for row in &rows {
                 let id: String = row.try_get(0)?;
-                let days: i32 = row.try_get(1)?;
+                let own: i32 = row.try_get(1)?;
+                // **The website's own window wins**; the instance's is what
+                // the ones that say nothing follow.
+                let days = if own > 0 { own } else { default_days };
                 if days > 0 {
                     cutoffs.push((id, ts(now - chrono::Duration::days(days as i64))));
                 }

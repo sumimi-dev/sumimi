@@ -228,8 +228,8 @@ impl Storage for FlakyStorage {
     fn revenue(&self, query: &ReportQuery) -> Result<Vec<Revenue>> {
         self.inner.revenue(query)
     }
-    fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
-        self.inner.prune(website)
+    fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
+        self.inner.prune(website, default_days)
     }
     fn delete_before(
         &self,

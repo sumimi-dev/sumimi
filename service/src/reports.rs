@@ -409,12 +409,12 @@ impl Storage for Db {
         self.with_read(|conn| revenue(conn, query, &dialect))
     }
 
-    fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
-        let removed = self.with_write(|conn| prune(conn, website, self.layout()))?;
+    fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
+        let removed = self.with_write(|conn| prune(conn, website, default_days, self.layout()))?;
         // **The cold tier's shards go with the hot rows.** The window covers
         // both tiers ⇒ ⇒ a day that is out of the window is out of the disk,
         // wherever it is written.
-        for (site, cutoff) in self.with_read(|conn| prune_cutoffs(conn, website))? {
+        for (site, cutoff) in self.with_read(|conn| prune_cutoffs(conn, website, default_days))? {
             crate::cold::delete_shards_before(self.cold(), &site, cutoff)?;
         }
         Ok(removed)
@@ -1103,6 +1103,7 @@ fn delete_before(
 fn prune_cutoffs(
     conn: &Connection,
     website: Option<&str>,
+    default_days: i32,
 ) -> Result<Vec<(String, NaiveDateTime)>> {
     let now = crate::db::now();
     let mut cutoffs: Vec<(String, NaiveDateTime)> = Vec::new();
@@ -1113,7 +1114,10 @@ fn prune_cutoffs(
         let mut rows = stmt.query(duckdb::params![website, website])?;
         while let Some(row) = rows.next()? {
             let id: String = row.get(0)?;
-            let days: i32 = row.get(1)?;
+            let own: i32 = row.get(1)?;
+            // **The website's own window wins**; the instance's is what the
+            // ones that say nothing follow.
+            let days = if own > 0 { own } else { default_days };
             if days > 0 {
                 cutoffs.push((id, now - chrono::Duration::days(days as i64)));
             }
@@ -1123,11 +1127,16 @@ fn prune_cutoffs(
 }
 
 /// Delete data that is older than the retention window of its website.
-fn prune(conn: &Connection, website: Option<&str>, layout: Layout) -> Result<(u64, u64)> {
+fn prune(
+    conn: &Connection,
+    website: Option<&str>,
+    default_days: i32,
+    layout: Layout,
+) -> Result<(u64, u64)> {
     let mut events = 0u64;
     let mut revenue = 0u64;
 
-    for (id, cutoff) in prune_cutoffs(conn, website)? {
+    for (id, cutoff) in prune_cutoffs(conn, website, default_days)? {
         let (events_table, revenue_table) = tables(layout, &id);
         revenue += conn.execute(
             &format!("DELETE FROM {revenue_table} WHERE website_id = ? AND created_at < ?"),

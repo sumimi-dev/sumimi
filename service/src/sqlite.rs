@@ -2185,7 +2185,7 @@ INSERT INTO {table} (
         self.with_reader_for(&query.website_id, |conn| revenue(conn, query, &self.dialect()))
     }
 
-    fn prune(&self, website: Option<&str>) -> Result<(u64, u64)> {
+    fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
         self.with(|conn| {
             let now = crate_now();
             let mut stmt = conn.prepare(
@@ -2201,6 +2201,13 @@ INSERT INTO {table} (
             let mut events = 0u64;
             let mut revenue = 0u64;
             for (id, retention_days) in rows {
+                // **The website's own window wins**; the instance's is what
+                // the ones that say nothing follow.
+                let retention_days = if retention_days > 0 {
+                    retention_days
+                } else {
+                    default_days as i64
+                };
                 if retention_days <= 0 {
                     continue;
                 }
