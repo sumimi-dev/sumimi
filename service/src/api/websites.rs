@@ -14,6 +14,28 @@ pub async fn list(State(state): State<AppState>) -> Result<Json<Vec<Website>>, A
     Ok(Json(state.storage.websites()?))
 }
 
+/// `GET /api/switches` — the switches a website may set.
+///
+/// **The list is the server's** — the same one the API validates a site's
+/// settings against — so the dashboard cannot offer a switch the server does
+/// not know, and the two cannot drift apart.
+pub async fn switches() -> Json<serde_json::Value> {
+    let switches: Vec<serde_json::Value> = crate::settings::SWITCHES
+        .iter()
+        .map(|switch| {
+            serde_json::json!({
+                "name": switch.name,
+                "what": switch.what,
+                "kind": match switch.kind {
+                    crate::settings::Kind::Flag => "flag",
+                    crate::settings::Kind::Word => "word",
+                },
+            })
+        })
+        .collect();
+    Json(serde_json::json!({ "switches": switches }))
+}
+
 /// `POST /api/websites` — create a website.
 pub async fn create(
     State(state): State<AppState>,

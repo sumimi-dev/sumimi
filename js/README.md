@@ -285,18 +285,52 @@ these six dimensions for a long time — page, source, browser, OS, device, regi
 the dashboard now uses them. The filters in force show as chips at the top of the site
 view; each one can be taken off, or all of them at once.
 
-### The window
+### The window — and whose window it is
 
-Four presets (24 hours, 7 days, 30 days, 90 days) and a custom range of two dates.
+Presets (24 hours, 7 days, 30 days, 90 days, 6 months, a year, 2 years, 3 years,
+**everything**) and a custom range of two dates.
+
+**The window belongs to whoever is on screen.** The wall has its own, in the wall's
+header; every website has its own, in its view. They are remembered separately (the
+wall's in the URL, each website's on this machine), so clicking a website gives you
+*its* window — and *its* change, against its own previous period — not the wall's.
+
+**Everything** has no earlier period, so that window shows no change.
+
 Every metric on the screen is compared with the period of the same length immediately
 before it: the tiles carry the change, and the chart draws the previous period as a
 dashed line (the **Compare** button turns that line off).
+
+### The chart
+
+Hovering shows what the bucket was and what it held: the interval (an hour, or a
+day), the pageviews, and the same bucket in the period before with the change
+between them. **Clicking a bucket narrows the window to it** — the window is two
+numbers, so nothing new is needed on the server.
 
 ### Sharing a view
 
 The URL's hash carries what a reader would want to share — the website, the window, the
 filters and the layout. It never carries anything secret; the token stays in
 `localStorage`.
+
+### One website's configuration
+
+The **gear** in the site view (and in the information screen) opens it:
+
+* the website's own fields — name, domain, retention, the header the region comes
+  from;
+* **the switches the server keeps for it** — twelve of them, each one tri-state
+  (the instance's default, on, off). The list comes from `/api/switches`, which is
+  the same list the API validates against;
+* **the window it opens with**;
+* **the panels its information screen shows**.
+
+### The information screen's panels
+
+The screen is a configuration, not a fixed layout: the numbers, the curve, the
+comparison and the three rankings can each be turned off, on the screen itself.
+Which ones are on is remembered with the website's view.
 
 ### The export
 

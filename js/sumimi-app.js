@@ -45,6 +45,7 @@
 
   var TOKEN_KEY = 'sumimi.token';
   var THEME_KEY = 'sumimi.theme';
+  var VIEWS_KEY = 'sumimi.views';
 
   /**
    * Time ranges offered by the picker, in milliseconds.
@@ -60,7 +61,8 @@
     { id: '6mo', label: 'Last 6 months', ms: 182 * 24 * 60 * 60 * 1000 },
     { id: '1y', label: 'Last year', ms: 365 * 24 * 60 * 60 * 1000 },
     { id: '2y', label: 'Last 2 years', ms: 730 * 24 * 60 * 60 * 1000 },
-    { id: '3y', label: 'Last 3 years', ms: 1095 * 24 * 60 * 60 * 1000 }
+    { id: '3y', label: 'Last 3 years', ms: 1095 * 24 * 60 * 60 * 1000 },
+    { id: 'all', label: 'Everything', ms: 0 }
   ];
 
   /**
@@ -85,6 +87,22 @@
 
   /** How many rows the session / event logs show. */
   var LOG_LIMIT = 25;
+
+  /**
+   * The panels of the information screen — the parts of it that can be turned
+   * off.
+   *
+   * Which ones are on is the site's own choice, and it is remembered with the
+   * site's view ⇒ ⇒ **the screen is a configuration, not a fixed layout**.
+   */
+  var PANEL_DEFS = [
+    { key: 'numbers', label: 'Numbers' },
+    { key: 'chart', label: 'Curve' },
+    { key: 'compare', label: 'Compare' },
+    { key: 'pages', label: 'Pages' },
+    { key: 'sources', label: 'Sources' },
+    { key: 'regions', label: 'Regions' }
+  ];
 
   /** How often the wall refreshes itself, in milliseconds. */
   var REFRESH_MS = 30 * 1000;
@@ -148,6 +166,13 @@
     websites: [],
     /** The website the site view is about; null ⇒ the wall. */
     openSiteId: null,
+    /**
+     * The window and the comparison **in force**.
+     *
+     * They belong to whoever is on screen: the wall's, or the site's. The
+     * active one is copied in when the view changes and copied back when it
+     * is left — that is why the two never fight over one control.
+     */
     range: '24h',
     /** The custom window, in milliseconds; null ⇒ the presets. */
     custom: null,
@@ -166,7 +191,13 @@
     /** The information screen: one website, full window, meant for a TV. */
     tv: false,
     /** How often the information screen moves to the next website; 0 = never. */
-    tvRotate: 0
+    tvRotate: 0,
+    /** The panels the information screen shows. */
+    panels: { numbers: true, chart: true, compare: true, pages: true, sources: true, regions: true },
+    /** The wall's own view: its window and its comparison. */
+    wallView: { range: '24h', custom: null, compare: true },
+    /** Each website's own view, by website id. */
+    views: {}
   };
 
   /** Root element; the backend's HTML shell provides `<div id="app">`. */
@@ -174,6 +205,9 @@
 
   /** The modal's root; created on demand. */
   var modalRoot = null;
+
+  /** The configuration layer's root; created on demand. */
+  var configRoot = null;
 
   /** The wall's root; created by `renderShell`. */
   var wallRoot = null;
@@ -474,16 +508,95 @@
     if (state.range === 'custom' && state.custom) {
       return { start: state.custom.start, end: state.custom.end };
     }
+    // **Everything**: from the first row there ever was.
+    if (state.range === 'all') {
+      return { start: 0, end: Date.now() };
+    }
     var range = currentRange();
     var end = Date.now();
     return { start: end - range.ms, end: end };
   }
 
-  /** The window before it — the same length, immediately before. */
+  /**
+   * The window before it — the same length, immediately before.
+   *
+   * **There is none for "everything"**: there is no period before all of it,
+   * so the comparison is not offered.
+   */
   function previousWindow() {
+    if (state.range === 'all') return null;
     var window = rangeWindow();
     var span = window.end - window.start;
     return { start: window.start - span, end: window.start };
+  }
+
+  /** Whether the window in force has a period before it to compare with. */
+  function hasComparison() {
+    return state.compare && state.range !== 'all';
+  }
+
+  // --- the views ------------------------------------------------------------
+
+  /**
+   * A website's own view: its window, its comparison, its panels.
+   *
+   * It is remembered per website, so clicking a site gives you the view you
+   * left it in — not the wall's.
+   */
+  function viewOf(siteId) {
+    if (!state.views[siteId]) {
+      state.views[siteId] = {
+        range: state.wallView.range,
+        custom: state.wallView.custom,
+        compare: true,
+        panels: { numbers: true, chart: true, compare: true, pages: true, sources: true, regions: true }
+      };
+    }
+    return state.views[siteId];
+  }
+
+  /** The view that is on screen: the wall's, or a site's. */
+  function currentView() {
+    return state.openSiteId ? viewOf(state.openSiteId) : state.wallView;
+  }
+
+  /** Put a view's values into the state — it is the one on screen now. */
+  function useView(view) {
+    state.range = view.range;
+    state.custom = view.custom;
+    state.compare = view.compare;
+    if (view.panels) state.panels = view.panels;
+  }
+
+  /** Take the values on screen back into a view, and remember them. */
+  function saveView(view) {
+    if (!view) return;
+    view.range = state.range;
+    view.custom = state.custom;
+    view.compare = state.compare;
+    view.panels = state.panels;
+    writeViews();
+  }
+
+  /** Remember the views on this machine. */
+  function writeViews() {
+    try {
+      window.localStorage.setItem(VIEWS_KEY, JSON.stringify(state.views));
+    } catch (e) {
+      /* private mode: the views simply do not survive a reload */
+    }
+  }
+
+  /** Read the views from this machine. */
+  function readViews() {
+    try {
+      var raw = window.localStorage.getItem(VIEWS_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch (e) {
+      /* ignore */
+    }
+    return {};
   }
 
   /** The currently selected range object. */
@@ -604,23 +717,31 @@
       params[key] = value;
     });
 
+    if (params.site) state.openSiteId = params.site;
+
+    // **The window in the URL belongs to whoever is on screen**: the site's,
+    // when a site is open, and the wall's otherwise.
+    var view = state.openSiteId ? viewOf(state.openSiteId) : state.wallView;
+
     if (params.range && (params.range === 'custom' || currentRangeById(params.range))) {
-      state.range = params.range;
+      view.range = params.range;
+      view.custom = null;
     }
     if (params.from && params.to) {
-      state.custom = { start: parseInt(params.from, 10), end: parseInt(params.to, 10) };
-      if (!isNaN(state.custom.start) && !isNaN(state.custom.end)) {
-        state.range = 'custom';
-      } else {
-        state.custom = null;
+      var from = parseInt(params.from, 10);
+      var to = parseInt(params.to, 10);
+      if (!isNaN(from) && !isNaN(to)) {
+        view.range = 'custom';
+        view.custom = { start: from, end: to };
       }
     }
+    if (params.compare === '0') view.compare = false;
+    useView(view);
+
     if (params.cols) {
       var cols = parseInt(params.cols, 10);
       if (cols >= 1 && cols <= 3) state.cols = cols;
     }
-    if (params.compare === '0') state.compare = false;
-    if (params.site) state.openSiteId = params.site;
     if (params.view === 'tv') state.tv = true;
     if (params.rotate) {
       var rotate = parseInt(params.rotate, 10);
@@ -819,15 +940,12 @@
   // --- the shell -----------------------------------------------------------
 
   /**
-   * Render the dashboard shell: the top bar and the wall.
+   * The range picker — the presets and the custom window.
    *
-   * The top bar carries the things that apply to everything: the window, the
-   * marked traffic, the layout and the theme. The website is not one of them
-   * any more — every website is on the wall.
+   * Every instance shows the window in force and changes it, so the wall's
+   * picker and a site's picker are the same control in two places.
    */
-  function renderShell() {
-    clear(root);
-
+  function rangePicker() {
     var rangeGroup = el('div', { class: 'range-group', role: 'group', 'aria-label': 'Time range' },
       RANGES.map(function (range) {
         return el('button', {
@@ -843,6 +961,7 @@
             state.range = range.id;
             state.custom = null;
             syncRangeButtons();
+            saveView(currentView());
             writeHashState();
             reloadEverything();
           }
@@ -882,12 +1001,26 @@
             state.range = 'custom';
             customRange.removeAttribute('open');
             syncRangeButtons();
+            saveView(currentView());
             writeHashState();
             reloadEverything();
           }
         }, ['Apply'])
       ])
     ]);
+
+    return el('div', { class: 'range-picker' }, [rangeGroup, customRange]);
+  }
+
+  /**
+   * Render the dashboard shell: the top bar and the wall.
+   *
+   * The top bar carries the things that apply to everything: the marked
+   * traffic, the theme and the account. **The window is not one of them** —
+   * it belongs to the wall, and to each site.
+   */
+  function renderShell() {
+    clear(root);
 
     // The **marked** traffic — the bots, the developer's own clicks — is not
     // part of the numbers. The dropdown asks for the kinds it wants to see:
@@ -1014,10 +1147,6 @@
       ]),
       el('div', { class: 'topbar-controls' }, [
         el('div', { class: 'field field-inline' }, [
-          el('span', { class: 'label-like', text: 'Range' }),
-          el('div', { style: 'display:inline-flex;align-items:center;gap:6px' }, [rangeGroup, customRange])
-        ]),
-        el('div', { class: 'field field-inline' }, [
           markedSelect
         ])
       ]),
@@ -1026,7 +1155,7 @@
 
     root.appendChild(el('div', { class: 'app-shell' + (state.tv ? ' is-tv' : '') }, [header, wallRoot]));
 
-    root._sumimi = { rangeGroup: rangeGroup, customRange: customRange, themeButton: themeButton };
+    root._sumimi = { themeButton: themeButton };
     syncRangeButtons();
     syncMarkerBoxes();
     syncMarkedCount();
@@ -1034,11 +1163,9 @@
     syncThemeButton();
   }
 
-  /** Update the pressed state of the range buttons. */
+  /** Update the pressed state of the range buttons — every picker there is. */
   function syncRangeButtons() {
-    var group = root._sumimi && root._sumimi.rangeGroup;
-    if (!group) return;
-    Array.prototype.forEach.call(group.querySelectorAll('.range-btn'), function (button) {
+    Array.prototype.forEach.call(document.querySelectorAll('.range-btn'), function (button) {
       var active = button.getAttribute('data-range') === state.range;
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
       button.classList.toggle('is-active', active);
@@ -1074,6 +1201,7 @@
         el('h1', { class: 'wall-title', text: 'Websites' }),
         el('p', { class: 'wall-sub', id: 'sumimi-wall-sub', text: '' })
       ]),
+      rangePicker(),
       el('div', { class: 'wall-tools' }, [
         el('div', { class: 'wall-status' }, [
           el('span', { id: 'sumimi-wall-live' }, [
@@ -1212,6 +1340,7 @@
    * @returns {HTMLElement}
    */
   function screenDelta(stats) {
+    if (state.range === 'all') return null;
     var metric = stats && stats.pageviews;
     var change = metric && typeof metric.change === 'number' ? metric.change : 0;
     var kind = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
@@ -1456,8 +1585,11 @@
    * website, so a television can be pointed at it and left there.
    */
   function openTv(siteId) {
+    // The wall keeps its own window; the site brings its own.
+    saveView(state.wallView);
     state.tv = true;
     state.openSiteId = siteId;
+    useView(viewOf(siteId));
     writeHashState();
     renderShell();
     renderTv();
@@ -1467,8 +1599,10 @@
 
   /** Back to the wall. */
   function closeTv() {
+    if (state.openSiteId) saveView(viewOf(state.openSiteId));
     state.tv = false;
     state.openSiteId = null;
+    useView(state.wallView);
     writeHashState();
     if (tvTimer) {
       window.clearTimeout(tvTimer);
@@ -1501,6 +1635,7 @@
     }
 
     var data = tvData && tvData.website === website.id ? tvData : null;
+    var panels = state.panels;
 
     // --- the head ---
     var rotateSelect = el('select', {
@@ -1532,6 +1667,20 @@
         el('span', { class: 'tv-delta', text: data ? deltaText(data.stats) : '' })
       ]),
       el('div', { class: 'tv-tools' }, [
+        el('div', { class: 'tv-panels' }, PANEL_DEFS.map(function (panel) {
+          return el('button', {
+            type: 'button',
+            class: 'btn btn-sm' + (panels[panel.key] ? ' is-active' : ''),
+            title: panel.label,
+            'aria-pressed': panels[panel.key] ? 'true' : 'false',
+            onclick: function () {
+              panels[panel.key] = !panels[panel.key];
+              saveView(currentView());
+              renderTv();
+              loadTv();
+            }
+          }, [panel.label]);
+        })),
         rotateSelect,
         el('button', {
           type: 'button',
@@ -1549,6 +1698,15 @@
         el('button', {
           type: 'button',
           class: 'btn btn-icon',
+          title: 'This website\u2019s configuration',
+          'aria-label': 'This website\u2019s configuration',
+          onclick: function () {
+            openConfig(website.id);
+          }
+        }, ['\u2699']),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-icon',
           title: 'Back to the wall',
           'aria-label': 'Back to the wall',
           onclick: function () {
@@ -1562,9 +1720,11 @@
     wallRoot.appendChild(head);
 
     // --- the curve ---
-    var chart = el('div', { class: 'tv-chart', id: 'sumimi-tv-chart' });
-    wallRoot.appendChild(chart);
-    drawChart(chart, (data && data.series) || [], null, true);
+    if (panels.chart) {
+      var chart = el('div', { class: 'tv-chart', id: 'sumimi-tv-chart' });
+      wallRoot.appendChild(chart);
+      drawChart(chart, (data && data.series) || [], (data && data.previous) || null);
+    }
 
     // --- the numbers ---
     var metrics = el('div', { class: 'tv-metrics' });
@@ -1591,15 +1751,17 @@
         })
       ]));
     });
-    wallRoot.appendChild(metrics);
+    if (panels.numbers) wallRoot.appendChild(metrics);
 
     // --- the rankings ---
-    var lists = el('div', { class: 'tv-lists' }, [
-      tvList('Top pages', data && data.pages, 'url'),
-      tvList('Sources', data && data.referrers, 'name'),
-      tvList('Regions', data && data.regions, 'name')
-    ]);
-    wallRoot.appendChild(lists);
+    var wanted = [];
+    if (panels.pages) wanted.push(tvList('Top pages', data && data.pages, 'url'));
+    if (panels.sources) wanted.push(tvList('Sources', data && data.referrers, 'name'));
+    if (panels.regions) wanted.push(tvList('Regions', data && data.regions, 'name'));
+
+    if (wanted.length) {
+      wallRoot.appendChild(el('div', { class: 'tv-lists' }, wanted));
+    }
   }
 
   /**
@@ -1648,28 +1810,40 @@
 
     var id = encodeURIComponent(website.id);
     var query = statsQuery();
+    var panels = state.panels;
     startLoading();
     setWallState(true);
 
-    Promise.all([
-      request('/api/websites/' + id + '/stats' + query),
-      request('/api/websites/' + id + '/stats/timeseries' + query),
-      request('/api/websites/' + id + '/stats/pages' + query + '&limit=' + BREAKDOWN_LIMIT),
-      request('/api/websites/' + id + '/stats/referrers' + query + '&limit=' + BREAKDOWN_LIMIT),
-      request('/api/websites/' + id + '/stats/regions' + query + '&limit=' + BREAKDOWN_LIMIT)
-    ]).then(function (results) {
-      stopLoading();
-      setWallState(false);
-      tvData = {
-        website: website.id,
-        stats: results[0],
-        series: results[1],
-        pages: results[2],
-        referrers: results[3],
-        regions: results[4]
-      };
-      renderTv();
-    }).catch(function (error) {
+    // **Only what is on the screen is asked for** — a screen that shows no
+    // numbers does not run the query that fetches them.
+    var wanted = [];
+    var add = function (key, path) {
+      wanted.push({ key: key, promise: request('/api/websites/' + id + path) });
+    };
+    if (panels.numbers) add('stats', '/stats' + query);
+    if (panels.chart) add('series', '/stats/timeseries' + query);
+    if (panels.pages) add('pages', '/stats/pages' + query + '&limit=' + BREAKDOWN_LIMIT);
+    if (panels.sources) add('referrers', '/stats/referrers' + query + '&limit=' + BREAKDOWN_LIMIT);
+    if (panels.regions) add('regions', '/stats/regions' + query + '&limit=' + BREAKDOWN_LIMIT);
+
+    // The period before, for the dashed line — when the screen asks for it.
+    var previous = (panels.compare && panels.chart && state.range !== 'all') ? previousWindow() : null;
+    if (previous) {
+      wanted.push({ key: 'previous', promise: request('/api/websites/' + id + '/stats/timeseries' + statsQuery(previous)) });
+    }
+
+    Promise.all(wanted.map(function (item) { return item.promise; }))
+      .then(function (results) {
+        stopLoading();
+        setWallState(false);
+
+        var data = { website: website.id };
+        wanted.forEach(function (item, index) {
+          data[item.key] = results[index];
+        });
+        tvData = data;
+        renderTv();
+      }).catch(function (error) {
       stopLoading();
       setWallState(false);
       if (error instanceof ApiError && error.status === 401) {
@@ -1711,6 +1885,236 @@
     }, state.tvRotate * 1000);
   }
 
+
+  // --- the configuration of one website -----------------------------------
+
+  /**
+   * Open the configuration of one website.
+   *
+   * A layer over whatever is on screen: what the site is called, the
+   * switches the server keeps for it, the window it opens with, and the
+   * panels its information screen shows.
+   *
+   * The switches come from the server (`/api/switches`) — the same list the
+   * API validates against — so the page cannot offer a switch the server
+   * does not know.
+   */
+  function openConfig(siteId) {
+    closeConfig();
+
+    var website = findWebsite(siteId);
+    if (!website) return;
+
+    var view = viewOf(siteId);
+    var settings = website.settings && typeof website.settings === 'object' ? website.settings : {};
+
+    // --- the site's own fields ---
+    var nameInput = el('input', { type: 'text', class: 'field-input', value: website.name });
+    var domainInput = el('input', { type: 'text', class: 'field-input', value: website.domain || '' });
+    var retentionInput = el('input', { type: 'number', class: 'field-input', value: String(website.retentionDays || 0) });
+    var regionInput = el('input', { type: 'text', class: 'field-input', value: website.regionHeader || '' });
+
+    // --- the switches ---
+    var rows = [];
+    var switchesBox = el('div', { class: 'config-switches' }, [
+      el('p', { class: 'empty-hint', text: 'Reading the switches…' })
+    ]);
+    request('/api/switches').then(function (result) {
+      clear(switchesBox);
+      var list = result && result.switches ? result.switches : [];
+      list.forEach(function (item) {
+        var row = switchRow(item, settings);
+        rows.push(row);
+        switchesBox.appendChild(row.element);
+      });
+    }).catch(function (error) {
+      clear(switchesBox);
+      switchesBox.appendChild(el('p', { class: 'empty-hint', text: errorMessage(error) }));
+    });
+
+    // --- the window it opens with ---
+    var rangeSelect = el('select', { class: 'select' }, RANGES.map(function (range) {
+      return el('option', { value: range.id, text: range.label });
+    }));
+    rangeSelect.value = view.range;
+    rangeSelect.addEventListener('change', function () {
+      view.range = rangeSelect.value;
+      view.custom = null;
+      saveView(view);
+      if (state.openSiteId === siteId) {
+        useView(view);
+        syncRangeButtons();
+        writeHashState();
+        reloadEverything();
+      }
+    });
+
+    // --- the panels of its information screen ---
+    var panelsBox = el('div', { class: 'config-panels' }, PANEL_DEFS.map(function (panel) {
+      var box = el('input', { type: 'checkbox' });
+      box.checked = !!view.panels[panel.key];
+      box.addEventListener('change', function () {
+        view.panels[panel.key] = box.checked;
+        saveView(view);
+        if (state.tv && state.openSiteId === siteId) renderTv();
+      });
+      return el('label', { class: 'config-panel' }, [box, panel.label]);
+    }));
+
+    var status = el('p', { class: 'config-status' });
+
+    var save = el('button', {
+      type: 'button',
+      class: 'btn btn-primary',
+      onclick: function () {
+        status.textContent = 'Saving…';
+        var body = {
+          name: nameInput.value.trim(),
+          domain: domainInput.value.trim() || null,
+          retention_days: parseInt(retentionInput.value, 10) || 0,
+          region_header: regionInput.value.trim() || null,
+          settings: collectSettings(rows)
+        };
+        request('/api/websites/' + encodeURIComponent(siteId), { method: 'PATCH', body: body })
+          .then(function (updated) {
+            for (var i = 0; i < state.websites.length; i++) {
+              if (state.websites[i].id === siteId) state.websites[i] = updated;
+            }
+            status.textContent = 'Saved.';
+            renderWall();
+            if (state.openSiteId === siteId && !state.tv) loadSite();
+          })
+          .catch(function (error) {
+            status.textContent = errorMessage(error);
+          });
+      }
+    }, ['Save']);
+
+    var card = el('div', { class: 'config-card', role: 'dialog', 'aria-modal': 'true' }, [
+      el('div', { class: 'config-head' }, [
+        el('h2', { class: 'config-title', text: website.name || website.domain || website.id }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-icon',
+          title: 'Close',
+          'aria-label': 'Close',
+          onclick: function () { closeConfig(); }
+        }, ['\u2715'])
+      ]),
+      el('div', { class: 'config-body' }, [
+        el('section', { class: 'config-section' }, [
+          el('h3', { class: 'config-heading', text: 'This website' }),
+          el('div', { class: 'config-grid' }, [
+            el('label', { class: 'config-field' }, [
+              el('span', { text: 'Name' }), nameInput
+            ]),
+            el('label', { class: 'config-field' }, [
+              el('span', { text: 'Domain' }), domainInput
+            ]),
+            el('label', { class: 'config-field' }, [
+              el('span', { text: 'Keep the events for (days, 0 = forever)' }), retentionInput
+            ]),
+            el('label', { class: 'config-field' }, [
+              el('span', { text: 'The header the region comes from' }), regionInput
+            ])
+          ])
+        ]),
+        el('section', { class: 'config-section' }, [
+          el('h3', { class: 'config-heading', text: 'What it keeps' }),
+          el('p', { class: 'config-note', text: 'A switch left at the default follows the instance.' }),
+          switchesBox
+        ]),
+        el('section', { class: 'config-section' }, [
+          el('h3', { class: 'config-heading', text: 'Its own view' }),
+          el('label', { class: 'config-field' }, [
+            el('span', { text: 'The window it opens with' }), rangeSelect
+          ]),
+          el('p', { class: 'config-note', text: 'The panels of its information screen:' }),
+          panelsBox
+        ]),
+        el('div', { class: 'config-foot' }, [status, save])
+      ])
+    ]);
+
+    var backdrop = el('div', {
+      class: 'modal-backdrop',
+      onclick: function (event) {
+        if (event.target === backdrop) closeConfig();
+      }
+    }, [card]);
+
+    document.body.appendChild(backdrop);
+    configRoot = backdrop;
+  }
+
+  /** Close the configuration. */
+  function closeConfig() {
+    if (!configRoot) return;
+    configRoot.parentNode.removeChild(configRoot);
+    configRoot = null;
+  }
+
+  /**
+   * One switch: what it turns off, and the site's own choice.
+   * @param {object} item  the switch, from the server
+   * @param {object} settings  the site's settings
+   * @returns {object}  the row and how to read it back
+   */
+  function switchRow(item, settings) {
+    var value = settings[item.name];
+    var control;
+    var read;
+
+    if (item.kind === 'word') {
+      var input = el('input', {
+        type: 'text',
+        class: 'field-input',
+        value: typeof value === 'string' ? value : '',
+        placeholder: "the instance's default"
+      });
+      control = input;
+      read = function () { return input.value.trim() || null; };
+    } else {
+      var select = el('select', { class: 'select' }, [
+        el('option', { value: '', text: "The instance's default" }),
+        el('option', { value: 'on', text: 'On' }),
+        el('option', { value: 'off', text: 'Off' })
+      ]);
+      select.value = value === true ? 'on' : value === false ? 'off' : '';
+      control = select;
+      read = function () {
+        return select.value === 'on' ? true : select.value === 'off' ? false : null;
+      };
+    }
+
+    return {
+      name: item.name,
+      read: read,
+      element: el('div', { class: 'config-switch' }, [
+        el('div', { class: 'config-switch-text' }, [
+          el('span', { class: 'config-switch-name', text: item.name }),
+          el('span', { class: 'config-switch-what', text: item.what })
+        ]),
+        control
+      ])
+    };
+  }
+
+  /**
+   * The settings the rows hold — only the ones the site says something
+   * about, so the rest keeps following the instance.
+   * @param {Array} rows
+   * @returns {object}
+   */
+  function collectSettings(rows) {
+    var settings = {};
+    rows.forEach(function (row) {
+      var value = row.read();
+      if (value !== null) settings[row.name] = value;
+    });
+    return settings;
+  }
+
   // --- the site view -------------------------------------------------------
 
   /**
@@ -1718,7 +2122,10 @@
    * @param {string} id  the website id
    */
   function openSite(id) {
+    // The wall keeps its own window; the site brings its own.
+    saveView(state.wallView);
     state.openSiteId = id;
+    useView(viewOf(id));
     writeHashState();
     showModal();
     loadSite();
@@ -1727,8 +2134,10 @@
 
   /** Close the site view. */
   function closeSite() {
+    if (state.openSiteId) saveView(viewOf(state.openSiteId));
     state.openSiteId = null;
     state.site = null;
+    useView(state.wallView);
     writeHashState();
     if (modalRoot) {
       clear(modalRoot);
@@ -1792,9 +2201,10 @@
       request('/api/websites/' + id + '/events' + query + '&limit=' + LOG_LIMIT)
     ];
 
-    // The previous period, for the dashed line.
-    if (state.compare) {
-      requests.push(request('/api/websites/' + id + '/stats/timeseries' + statsQuery(previousWindow())));
+    // The previous period, for the dashed line — when there is one.
+    var previous = hasComparison() ? previousWindow() : null;
+    if (previous) {
+      requests.push(request('/api/websites/' + id + '/stats/timeseries' + statsQuery(previous)));
     }
 
     Promise.all(requests)
@@ -1816,7 +2226,7 @@
           events: results[10],
           sessions: results[11],
           eventLog: results[12],
-          previous: state.compare ? results[13] : null
+          previous: previous ? results[13] : null
         };
 
         state.site = { website: website, data: data };
@@ -1858,10 +2268,14 @@
     var compareButton = el('button', {
       type: 'button',
       class: 'btn btn-sm' + (state.compare ? ' is-active' : ''),
-      title: 'Draw the previous period over this one',
+      title: state.range === 'all'
+        ? 'There is no earlier period to compare with'
+        : 'Draw the previous period over this one',
+      disabled: state.range === 'all',
       'aria-pressed': state.compare ? 'true' : 'false',
       onclick: function () {
         state.compare = !state.compare;
+        saveView(currentView());
         writeHashState();
         loadSite();
       }
@@ -1913,11 +2327,23 @@
       }
     }, ['TV']);
 
+    var configButton = el('button', {
+      type: 'button',
+      class: 'btn btn-icon',
+      title: 'This website\u2019s configuration',
+      'aria-label': 'This website\u2019s configuration',
+      onclick: function () {
+        openConfig(website.id);
+      }
+    }, ['\u2699']);
+
     modalRoot._head.appendChild(el('div', { class: 'modal-tools' }, [
+      rangePicker(),
       timing,
       compareButton,
       exportButton,
       tvButton,
+      configButton,
       wideButton,
       closeButton
     ]));
@@ -1989,7 +2415,7 @@
     ]);
     inner.appendChild(chartCard);
 
-    if (state.compare && data.previous) {
+    if (hasComparison() && data.previous) {
       chartCard.appendChild(el('div', { class: 'chart-legend' }, [
         el('span', {}, [el('i'), el('span', { text: 'This period' })]),
         el('span', {}, [el('i', { class: 'is-previous' }), el('span', { text: 'Previous period' })])
@@ -2041,9 +2467,13 @@
     // For bounces a rise is not good news, so the colour is inverted.
     var positive = kind === 'bounces' ? change <= 0 : change >= 0;
 
+    // **"Everything" has no period before it** ⇒ there is no change to show,
+    // and the number the server sends for it is not one.
+    var comparable = state.range !== 'all';
+
     var delta = el('span', {
       class: 'tile-delta tile-delta-' + direction + (positive ? ' is-positive' : ' is-negative'),
-      text: (change > 0 ? '+' : '') + change.toFixed(1) + '%'
+      text: comparable ? (change > 0 ? '+' : '') + change.toFixed(1) + '%' : '—'
     });
 
     return el('article', { class: 'tile' }, [
@@ -2051,7 +2481,7 @@
       el('p', { class: 'tile-value', text: shown }),
       el('p', { class: 'tile-change' }, [
         delta,
-        el('span', { class: 'tile-change-note', text: 'vs. previous period' })
+        el('span', { class: 'tile-change-note', text: comparable ? 'vs. previous period' : 'no earlier period' })
       ])
     ]);
   }
@@ -2510,6 +2940,132 @@
     });
 
     host.appendChild(svg);
+
+    // --- the hover: the crosshair, the point, and the tip ---
+    var tip = el('div', { class: 'chart-tip' });
+    host.appendChild(tip);
+
+    var cross = document.createElementNS(SVG_NS, 'line');
+    cross.setAttribute('class', 'chart-cross');
+    cross.setAttribute('y1', String(pad.top));
+    cross.setAttribute('y2', String(pad.top + plotH));
+    cross.setAttribute('opacity', '0');
+    svg.appendChild(cross);
+
+    var mark = document.createElementNS(SVG_NS, 'circle');
+    mark.setAttribute('class', 'chart-mark');
+    mark.setAttribute('r', '4');
+    mark.setAttribute('opacity', '0');
+    svg.appendChild(mark);
+
+    var hide = function () {
+      cross.setAttribute('opacity', '0');
+      mark.setAttribute('opacity', '0');
+      tip.classList.remove('is-on');
+    };
+
+    /** The index of the bucket under the pointer. */
+    var indexAt = function (x) {
+      if (series.length === 1) return 0;
+      var index = Math.round(((x - pad.left) / plotW) * (series.length - 1));
+      if (index < 0) index = 0;
+      if (index > series.length - 1) index = series.length - 1;
+      return index;
+    };
+
+    var show = function (event) {
+      var box = host.getBoundingClientRect();
+      var index = indexAt(event.clientX - box.left);
+      var point = series[index];
+      var px = xAt(index);
+      var py = yAt(Number(point.value) || 0);
+
+      cross.setAttribute('x1', String(px));
+      cross.setAttribute('x2', String(px));
+      cross.setAttribute('opacity', '1');
+      mark.setAttribute('cx', String(px));
+      mark.setAttribute('cy', String(py));
+      mark.setAttribute('opacity', '1');
+
+      clear(tip);
+      tip.appendChild(el('p', { class: 'chart-tip-when', text: bucketLabel(point) }));
+      tip.appendChild(el('p', { class: 'chart-tip-value', text: num(point.value) + ' pageviews' }));
+
+      // The same bucket in the period before — the comparison, point by point.
+      if (previous && previous[index]) {
+        var before = Number(previous[index].value) || 0;
+        var value = Number(point.value) || 0;
+        var change = before ? ((value - before) / before) * 100 : 0;
+        tip.appendChild(el('p', {
+          class: 'chart-tip-prev',
+          text: 'the period before: ' + num(before) +
+            ' (' + (change > 0 ? '+' : '') + change.toFixed(1) + '%)'
+        }));
+      }
+
+      tip.classList.add('is-on');
+
+      // The tip sits beside the point, and inside the chart.
+      var tipX = px + 16;
+      if (tipX + tip.offsetWidth > box.width) tipX = px - tip.offsetWidth - 16;
+      tip.style.left = Math.max(4, tipX) + 'px';
+      tip.style.top = Math.max(4, py - tip.offsetHeight - 12) + 'px';
+    };
+
+    host.addEventListener('mousemove', show);
+    host.addEventListener('mouseleave', hide);
+
+    // **A click narrows the window to that bucket** — the window is two
+    // numbers, so nothing new is needed on the server.
+    host.addEventListener('click', function (event) {
+      var box = host.getBoundingClientRect();
+      var point = series[indexAt(event.clientX - box.left)];
+      var raw = String(point.date || '');
+      var at = Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
+      if (isNaN(at)) return;
+      var span = granularity() === 'hour' ? 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+      state.custom = { start: at, end: at + span };
+      state.range = 'custom';
+      syncRangeButtons();
+      saveView(currentView());
+      writeHashState();
+      reloadEverything();
+    });
+  }
+
+  /**
+   * How the buckets are cut: **by the hour for a short window, by the day**
+   * for a long one.
+   *
+   * It is the server's rule, and the frontend keeps to it so the label says
+   * the truth about the interval.
+   * @returns {string}  'hour' or 'day'
+   */
+  function granularity() {
+    var window = rangeWindow();
+    return (window.end - window.start) <= 2 * 24 * 60 * 60 * 1000 ? 'hour' : 'day';
+  }
+
+  /**
+   * The label of a bucket: when it was, and how long it was.
+   * @param {object} point
+   * @returns {string}
+   */
+  function bucketLabel(point) {
+    var raw = String(point.date || point.name || '');
+    var date = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
+    if (isNaN(date.getTime())) return raw;
+
+    // **The interval**: an hour, or a day.
+    if (granularity() === 'hour') {
+      return date.toLocaleString('en-US', {
+        weekday: 'short', month: 'short', day: '2-digit',
+        hour: '2-digit', minute: '2-digit'
+      }) + ' — one hour';
+    }
+    return date.toLocaleDateString('en-US', {
+      weekday: 'short', month: 'short', day: '2-digit', year: 'numeric'
+    }) + ' — one day';
   }
 
   /**
@@ -2636,7 +3192,7 @@
     }
 
     // Hourly buckets get a time, daily buckets get a date.
-    if (/T\d{2}:/.test(text)) {
+    if (granularity() === 'hour') {
       return date.toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit' });
     }
     return date.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
@@ -2725,6 +3281,7 @@
   /** Render the shell and load the wall. */
   function enterDashboard() {
     applyTheme(readTheme());
+    state.views = readViews();
     renderShell();
     readHashState();
     startClock();

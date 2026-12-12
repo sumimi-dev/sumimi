@@ -313,6 +313,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/refresh", post(auth::refresh))
         .route("/api/me", get(auth::me))
         // --- websites ---
+        .route("/api/switches", get(websites::switches))
         .route(
             "/api/websites",
             get(websites::list).post(websites::create),
