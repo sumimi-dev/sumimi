@@ -763,10 +763,16 @@ impl SqliteInstance {
                     sample.flushes as i64,
                 ],
             )?;
-            // **A week of minutes is what it keeps** ⇒ ⇒ ⇒ the older samples
-            // go as the new ones arrive ⇒ ⇒ ⇒ (the table is a window, not a
-            // history ⇒ ⇒ ⇒ and it never grows without a bound ✓).
-            conn.execute("DELETE FROM sample WHERE moment < ?1", params![sample.moment - 7 * 24 * 60])?;
+            // **A week is what it keeps** ⇒ ⇒ ⇒ the older samples go as the
+            // new ones arrive ⇒ ⇒ ⇒ (the table is a window, not a history ⇒
+            // ⇒ ⇒ and it never grows without a bound ✓).
+            //
+            // **The moments are in seconds** ⇒ ⇒ ⇒ and so is the week ✓ ⇒ ⇒
+            // (a minute here would have kept two hours and a half ✗).
+            conn.execute(
+                "DELETE FROM sample WHERE moment < ?1",
+                params![sample.moment - 7 * 24 * 60 * 60],
+            )?;
             Ok(())
         })
     }

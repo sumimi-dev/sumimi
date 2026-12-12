@@ -116,6 +116,50 @@ fn the_samples_land_and_the_newest_comes_back() {
     assert_eq!(window[2].moment, 1_700_000_120);
 }
 
+/// **A week is what it keeps** — the older samples go as the new ones arrive.
+///
+/// **The moments are in seconds** ⇒ ⇒ ⇒ a week is a week ✓ ⇒ ⇒ (a minute
+/// here would have kept two hours and a half ✗ ⇒ ⇒ ⇒ and the test is what
+/// says so ✓).
+#[test]
+fn the_table_keeps_a_week_and_not_a_minute() {
+    let instance = SqliteInstance::open_in_memory().unwrap();
+    let now = 1_700_000_000i64;
+
+    // A sample from a day ago, one from two weeks ago, and one from now.
+    for moment in [now - 24 * 60 * 60, now - 14 * 24 * 60 * 60, now] {
+        instance
+            .put_sample(&Sample {
+                moment,
+                load: Some(0.5),
+                disk_free: Some(1),
+                disk_total: Some(2),
+                ram_total: Some(3),
+                rss: Some(4),
+                peak_rss: Some(5),
+                queued: 0,
+                dropped: 0,
+                flushes: 0,
+            })
+            .unwrap();
+    }
+
+    let kept = instance.samples(0, 100).unwrap();
+    let moments: Vec<i64> = kept.iter().map(|sample| sample.moment).collect();
+
+    assert!(
+        moments.contains(&(now - 24 * 60 * 60)),
+        "a sample from yesterday is still there: {:?}",
+        moments
+    );
+    assert!(
+        !moments.contains(&(now - 14 * 24 * 60 * 60)),
+        "a sample from two weeks ago is gone: {:?}",
+        moments
+    );
+    assert!(moments.contains(&now), "the sample that just landed is there");
+}
+
 /// **The status answers** — the disk, the memory, the load and the writer.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_status_answers() {
