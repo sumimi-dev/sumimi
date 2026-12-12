@@ -379,6 +379,15 @@ pub struct Config {
     /// The marketing parameters beside them (`utm_source`, …) are **not** part
     /// of this: they say where the visit came from, not who it is.
     pub store_click_ids: bool,
+    /// **When the disk has to be talked about** — the percentage of free
+    /// space below which the instance says so.
+    ///
+    /// The warning comes **while there is still room**: a disk that is full
+    /// has already stopped the instance. Thirty percent by default.
+    pub warn_disk_percent: u8,
+    /// **When the memory has to be talked about** — the percentage of the
+    /// budget the process may hold, above which the instance says so.
+    pub warn_memory_percent: u8,
     /// Store the **coordinates** of the visit.
     ///
     /// **Off by default**: nothing reads them. The region, the subdivision and
@@ -636,6 +645,16 @@ impl Config {
         // **Umami keeps the click ids' values** ⇒ so do we, by default, for
         // the same reason: the migration should not change what is collected.
         let store_click_ids = env_flag("SUMIMI_STORE_CLICK_IDS", true);
+
+        // **The self-check's thresholds** — when to say something.
+        let warn_disk_percent = env_any("SUMIMI_WARN_DISK_PERCENT")
+            .and_then(|v| v.trim().parse::<i64>().ok())
+            .unwrap_or(30)
+            .clamp(1, 100) as u8;
+        let warn_memory_percent = env_any("SUMIMI_WARN_MEMORY_PERCENT")
+            .and_then(|v| v.trim().parse::<i64>().ok())
+            .unwrap_or(80)
+            .clamp(1, 100) as u8;
         // **The coordinates are off**: nothing reads them — the region, the
         // subdivision and the city are what the reports group by.
         let store_coordinates = env_flag("SUMIMI_STORE_COORDINATES", false);
@@ -776,6 +795,8 @@ impl Config {
             store_referrer_path,
             store_referrer_query,
             store_click_ids,
+            warn_disk_percent,
+            warn_memory_percent,
             store_coordinates,
             store_web_vitals,
             store_session_start,

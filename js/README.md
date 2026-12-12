@@ -340,6 +340,19 @@ The wall's panels can be **dragged into another order** — the number in the
 corner is the handle. The order belongs to the **instance** (`/api/dashboard`),
 so the television and the laptop show the same wall.
 
+### The self-check
+
+The **Status** button in the top bar opens the instance's own health: the room
+left on the disk the data is on, the memory the process is holding against its
+budget, how busy the machine is, and what the writer is doing — plus the
+samples of the last two hours, one a minute.
+
+**The warnings are said while there is still room.** The disk warns when the
+free space falls below `SUMIMI_WARN_DISK_PERCENT` (30% by default) and the
+memory when the process passes `SUMIMI_WARN_MEMORY_PERCENT` (80%). A warning
+also sits at the top of the dashboard, so it is said as soon as the dashboard
+opens.
+
 ### The instance's own settings
 
 The **Instance** button in the top bar opens the defaults every website starts

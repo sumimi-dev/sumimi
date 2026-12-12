@@ -9,6 +9,7 @@ pub mod collect;
 pub mod dashboard;
 pub mod health;
 pub mod sessions;
+pub mod status;
 pub mod stats;
 pub mod websites;
 
@@ -353,6 +354,9 @@ pub fn router(state: AppState) -> Router {
                 )),
         )
         .route("/api/heartbeat", get(health::heartbeat))
+        // The instance's own health — the self-check.
+        .route("/api/status", get(status::status))
+        .route("/api/status/samples", get(status::samples))
         // --- auth ---
         .route("/api/login", post(auth::login))
         .route("/api/auth/refresh", post(auth::refresh))

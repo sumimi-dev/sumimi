@@ -475,6 +475,10 @@ pub async fn serve_with_geo(
         }
     }
 
+    // **The instance watches itself** — a sample a minute, with the health of
+    // the box the data is on.
+    crate::status::spawn(state.clone(), config.paths.data.clone());
+
     // The geolocation resolver, when the edition has one.
     let state = match geo {
         Some(resolver) => state.with_geo(resolver),

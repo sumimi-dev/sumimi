@@ -1112,3 +1112,45 @@ mod tests {
         );
     }
 }
+
+/// **One sample of the instance's own health** — a minute apart.
+///
+/// The numbers are the ones a reader of a monitoring screen wants: how much
+/// room is left on the disk the data is on, how busy the box is, and how much
+/// the process is holding.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sample {
+    /// When it was taken (unix seconds).
+    pub moment: i64,
+    /// The machine's load average (one minute).
+    pub load: Option<f64>,
+    /// The free space on the disk the data is on, in bytes.
+    pub disk_free: Option<u64>,
+    /// The size of that disk, in bytes.
+    pub disk_total: Option<u64>,
+    /// The machine's memory, in bytes.
+    pub ram_total: Option<u64>,
+    /// The process's resident set, in bytes.
+    pub rss: Option<u64>,
+    /// The process's peak resident set, in bytes.
+    pub peak_rss: Option<u64>,
+    /// The events waiting to be written.
+    pub queued: u64,
+    /// The events dropped because the queue was full.
+    pub dropped: u64,
+    /// The batches written.
+    pub flushes: u64,
+}
+
+/// A warning about the instance's health.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Warning {
+    /// What is wrong: `disk` or `memory`.
+    pub kind: String,
+    /// The sentence to show.
+    pub message: String,
+    /// How urgent it is, from 0 to 100.
+    pub severity: u8,
+}

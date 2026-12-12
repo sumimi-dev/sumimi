@@ -66,6 +66,12 @@ pub trait Instance: Send + Sync {
     fn gsc_imports(&self, website_id: &str) -> Result<Vec<ImportReport>>;
 
     /// A cached value, if it is still fresh.
+    /// One sample of the instance's health.
+    fn put_sample(&self, sample: &crate::models::Sample) -> Result<()>;
+    /// The samples since a moment, the oldest first.
+    fn samples(&self, since: i64, limit: i64) -> Result<Vec<crate::models::Sample>>;
+    /// The newest sample.
+    fn last_sample(&self) -> Result<Option<crate::models::Sample>>;
     /// A setting of the instance's own.
     fn setting(&self, key: &str) -> Result<Option<String>>;
     /// Set a setting of the instance's own.
@@ -292,6 +298,23 @@ CREATE TABLE IF NOT EXISTS cache (
 CREATE TABLE IF NOT EXISTS setting (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
+);
+
+-- The instance's own health, sampled once a minute.
+--
+-- **A week of minutes** is what it keeps ⇒ ⇒ ⇒ (10,080 rows ⇒ a few hundred
+-- kilobytes ⇒ ⇒ ⇒ and the older ones are pruned as the new ones arrive).
+CREATE TABLE IF NOT EXISTS sample (
+    moment      INTEGER PRIMARY KEY,
+    load        REAL,
+    disk_free   INTEGER,
+    disk_total  INTEGER,
+    ram_total   INTEGER,
+    rss         INTEGER,
+    peak_rss    INTEGER,
+    queued      INTEGER NOT NULL DEFAULT 0,
+    dropped     INTEGER NOT NULL DEFAULT 0,
+    flushes     INTEGER NOT NULL DEFAULT 0
 );
 
 -- A saved report: the query and the result it produced.
@@ -711,6 +734,96 @@ impl SqliteInstance {
 // --------------------------------------------------------------------------------------
 
 impl SqliteInstance {
+    /// One sample of the instance's health.
+    pub fn put_sample(&self, sample: &crate::models::Sample) -> Result<()> {
+        self.with_connection(|conn| {
+            conn.execute(
+                "INSERT INTO sample (moment, load, disk_free, disk_total, ram_total, rss, peak_rss, queued, dropped, flushes)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                 ON CONFLICT(moment) DO UPDATE SET
+                    load = excluded.load,
+                    disk_free = excluded.disk_free,
+                    disk_total = excluded.disk_total,
+                    ram_total = excluded.ram_total,
+                    rss = excluded.rss,
+                    peak_rss = excluded.peak_rss,
+                    queued = excluded.queued,
+                    dropped = excluded.dropped,
+                    flushes = excluded.flushes",
+                params![
+                    sample.moment,
+                    sample.load,
+                    sample.disk_free.map(|v| v as i64),
+                    sample.disk_total.map(|v| v as i64),
+                    sample.ram_total.map(|v| v as i64),
+                    sample.rss.map(|v| v as i64),
+                    sample.peak_rss.map(|v| v as i64),
+                    sample.queued as i64,
+                    sample.dropped as i64,
+                    sample.flushes as i64,
+                ],
+            )?;
+            // **A week of minutes is what it keeps** ⇒ ⇒ ⇒ the older samples
+            // go as the new ones arrive ⇒ ⇒ ⇒ (the table is a window, not a
+            // history ⇒ ⇒ ⇒ and it never grows without a bound ✓).
+            conn.execute("DELETE FROM sample WHERE moment < ?1", params![sample.moment - 7 * 24 * 60])?;
+            Ok(())
+        })
+    }
+
+    /// The samples since a moment, the oldest first.
+    pub fn samples(&self, since: i64, limit: i64) -> Result<Vec<crate::models::Sample>> {
+        self.with_connection(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT moment, load, disk_free, disk_total, ram_total, rss, peak_rss, queued, dropped, flushes
+                 FROM sample WHERE moment >= ?1 ORDER BY moment ASC LIMIT ?2",
+            )?;
+            let mut rows = stmt.query(params![since, limit.max(1)])?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push(crate::models::Sample {
+                    moment: row.get(0)?,
+                    load: row.get(1)?,
+                    disk_free: row.get::<_, Option<i64>>(2)?.map(|v| v as u64),
+                    disk_total: row.get::<_, Option<i64>>(3)?.map(|v| v as u64),
+                    ram_total: row.get::<_, Option<i64>>(4)?.map(|v| v as u64),
+                    rss: row.get::<_, Option<i64>>(5)?.map(|v| v as u64),
+                    peak_rss: row.get::<_, Option<i64>>(6)?.map(|v| v as u64),
+                    queued: row.get::<_, i64>(7)? as u64,
+                    dropped: row.get::<_, i64>(8)? as u64,
+                    flushes: row.get::<_, i64>(9)? as u64,
+                });
+            }
+            Ok(out)
+        })
+    }
+
+    /// The newest sample.
+    pub fn last_sample(&self) -> Result<Option<crate::models::Sample>> {
+        self.with_connection(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT moment, load, disk_free, disk_total, ram_total, rss, peak_rss, queued, dropped, flushes
+                 FROM sample ORDER BY moment DESC LIMIT 1",
+            )?;
+            let mut rows = stmt.query([])?;
+            let Some(row) = rows.next()? else {
+                return Ok(None);
+            };
+            Ok(Some(crate::models::Sample {
+                moment: row.get(0)?,
+                load: row.get(1)?,
+                disk_free: row.get::<_, Option<i64>>(2)?.map(|v| v as u64),
+                disk_total: row.get::<_, Option<i64>>(3)?.map(|v| v as u64),
+                ram_total: row.get::<_, Option<i64>>(4)?.map(|v| v as u64),
+                rss: row.get::<_, Option<i64>>(5)?.map(|v| v as u64),
+                peak_rss: row.get::<_, Option<i64>>(6)?.map(|v| v as u64),
+                queued: row.get::<_, i64>(7)? as u64,
+                dropped: row.get::<_, i64>(8)? as u64,
+                flushes: row.get::<_, i64>(9)? as u64,
+            }))
+        })
+    }
+
     /// A setting of the instance's own.
     pub fn setting(&self, key: &str) -> Result<Option<String>> {
         self.with_connection(|conn| {
@@ -1504,6 +1617,18 @@ impl Instance for SqliteInstance {
 
     fn gsc_imports(&self, website_id: &str) -> Result<Vec<ImportReport>> {
         SqliteInstance::gsc_imports(self, website_id)
+    }
+
+    fn put_sample(&self, sample: &crate::models::Sample) -> Result<()> {
+        SqliteInstance::put_sample(self, sample)
+    }
+
+    fn samples(&self, since: i64, limit: i64) -> Result<Vec<crate::models::Sample>> {
+        SqliteInstance::samples(self, since, limit)
+    }
+
+    fn last_sample(&self) -> Result<Option<crate::models::Sample>> {
+        SqliteInstance::last_sample(self)
     }
 
     fn setting(&self, key: &str) -> Result<Option<String>> {

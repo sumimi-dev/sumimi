@@ -442,6 +442,13 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         organic one at the moment of collection, and after that it is a person's
         identifier — set it to <code>0</code> to drop the values (Plausible keeps only
         the parameter's name).</li>
+<li><code>SUMIMI_WARN_DISK_PERCENT</code> — when the disk the data is on has to be
+        talked about: the percentage of free space below which the instance says so. It is
+        <strong>30</strong> by default, and the warning comes <em>while there is still
+        room</em> — a disk that is full has already stopped the instance.</li>
+      <li><code>SUMIMI_WARN_MEMORY_PERCENT</code> — when the memory has to be talked about:
+        the percentage of the budget the process may hold, above which the instance says so.
+        It is <strong>80</strong> by default.</li>
       <li><code>SUMIMI_STORE_COORDINATES</code> — whether to store the coordinates of the
         visit. It is <strong>off</strong> by default; the region, the subdivision and the city
         are stored instead, and they are what the reports group by.</li>

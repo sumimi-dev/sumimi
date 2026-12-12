@@ -419,6 +419,11 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         —— 搬一次家不该改变收什么。这个值唯一的用处是在采集那一刻分清付费搜索和自然
         搜索，之后它就是某个人的标识了：设成 <code>0</code> 就丢掉值（Plausible 只留
         参数名）。</li>
+<li><code>SUMIMI_WARN_DISK_PERCENT</code> —— 磁盘什么时候要被提一句：可用空间低于这个
+        百分比就报警。默认<strong>30</strong>，而且<em>在还有余量的时候就报</em> ——
+        磁盘满了，实例早就停了。</li>
+      <li><code>SUMIMI_WARN_MEMORY_PERCENT</code> —— 内存什么时候要被提一句：占用的比例超过
+        这个百分比就报警。默认<strong>80</strong>。</li>
       <li><code>SUMIMI_STORE_COORDINATES</code> —— 要不要存这次访问的经纬度。
         默认<strong>关</strong>；存的是地区、一级行政区和城市，报表也是按它们分组。</li>
       <li><code>SUMIMI_STORE_WEB_VITALS</code> —— 要不要存 web vitals（LCP、INP、

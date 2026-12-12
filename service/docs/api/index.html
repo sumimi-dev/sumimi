@@ -248,6 +248,55 @@
       </div>
     </details>
 
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/status</span></summary>
+      <div class="endpoint-body">
+        <p>
+          The instance's own health — the self-check. How much room is left on the disk the
+          data is on, how much memory the process is holding against its budget, how busy the
+          machine is, what the writer is doing, and <strong>what is wrong</strong>, in words.
+          A token is required.
+        </p>
+        <pre class="shell"><code>curl -s https://analytics.example.com/api/status \
+  -H "Authorization: Bearer $TOKEN"</code></pre>
+        <pre class="shell"><code>{
+  "ok": true,
+  "disk": { "free": 3310347165696, "total": 7998551654400, "percent": 41 },
+  "memory": { "rss": 79364096, "peak": 90177536, "limit": 536870912, "percent": 14 },
+  "load": { "one": 2.45, "cores": 16 },
+  "writer": { "queued": 0, "dropped": 0, "flushes": 1042, "p99Ms": 18 },
+  "websites": 8,
+  "warnings": [],
+  "thresholds": { "diskPercent": 30, "memoryPercent": 80 }
+}</code></pre>
+        <p>
+          The instance samples itself <strong>once a minute</strong> and keeps a week of the
+          samples, so the numbers above are the ones from the last sample — not a reading
+          taken while you were waiting for the answer.
+        </p>
+        <p>
+          <strong>The warnings are said while there is still room.</strong> The disk warns
+          when the free space falls below <code>SUMIMI_WARN_DISK_PERCENT</code> (30% by
+          default) — a disk that is full has already stopped the instance. The memory warns
+          when the process is holding more than <code>SUMIMI_WARN_MEMORY_PERCENT</code> (80%
+          by default) of the memory it may use.
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/status/samples</span></summary>
+      <div class="endpoint-body">
+        <p>
+          The samples of the last minutes — the default is two hours. One row per minute,
+          with the moment, the load average, the disk, the memory and the writer's counters.
+        </p>
+        <pre class="shell"><code>curl -s 'https://analytics.example.com/api/status/samples?minutes=120' \
+  -H "Authorization: Bearer $TOKEN"</code></pre>
+      </div>
+    </details>
+
     <h2>Authentication</h2>
 
     <details class="endpoint">

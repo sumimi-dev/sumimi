@@ -37,6 +37,7 @@ pub mod session;
 pub mod session_key;
 pub mod settings;
 pub mod sqlite;
+pub mod status;
 pub mod storage;
 pub mod static_files;
 pub mod testing;

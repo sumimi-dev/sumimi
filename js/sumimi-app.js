@@ -225,7 +225,11 @@
     /** Each website's own view, by website id. */
     views: {},
     /** The order of the websites on the wall — the instance's own. */
-    order: []
+    order: [],
+    /** The instance's own health — the self-check. */
+    status: null,
+    /** Whether the self-check screen is open. */
+    statusOpen: false
   };
 
   /** Root element; the backend's HTML shell provides `<div id="app">`. */
@@ -258,6 +262,9 @@
 
   /** The bar at the top of the window that shows the loading. */
   var loadBar = null;
+
+  /** How the chart being drawn is cut — `auto`, `hour`, `day` or `minute`. */
+  var chartKind = 'auto';
 
   /**
    * What the last load cost: how many queries it asked, how long the slowest
@@ -1186,6 +1193,14 @@
         el('button', {
           type: 'button',
           class: 'btn btn-sm',
+          title: "The instance's own health",
+          onclick: function () {
+            openStatus();
+          }
+        }, ['Status']),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-sm',
           title: "This instance's settings",
           onclick: function () {
             openInstance();
@@ -1337,6 +1352,10 @@
     orderedWebsites().forEach(function (website, index) {
       grid.appendChild(siteScreen(website, wallData[website.id], index + 1));
     });
+
+    // **What is wrong with the instance** — said as soon as the dashboard
+    // opens, not only on the self-check screen.
+    renderWarnings();
   }
 
   /**
@@ -1553,6 +1572,7 @@
         setWallState(false);
         lastLoad.total = Date.now() - started;
         showTiming();
+        loadStatus();
       })
       .catch(function (error) {
         stopLoading();
@@ -2411,6 +2431,215 @@
     };
   }
 
+
+  // --- the self-check --------------------------------------------------------
+
+  /**
+   * Ask the instance how it is.
+   *
+   * **The answer is the one a monitoring screen wants**: the room left on the
+   * disk the data is on, the memory the process is holding against its
+   * budget, how busy the machine is, and what the writer is doing — plus
+   * **what is wrong**, in words.
+   */
+  function loadStatus() {
+    return request('/api/status')
+      .then(function (status) {
+        state.status = status || null;
+        renderWarnings();
+        return status;
+      })
+      .catch(function () {
+        /* the instance may not answer it — the screen still works */
+        return null;
+      });
+  }
+
+  /**
+   * The warnings, at the top of the screen.
+   *
+   * **The disk warns while there is still room** — a disk that is full has
+   * already stopped the instance.
+   */
+  function renderWarnings() {
+    var warnings = (state.status && state.status.warnings) || [];
+
+    Array.prototype.forEach.call(document.querySelectorAll('.warnings'), function (node) {
+      node.parentNode.removeChild(node);
+    });
+
+    if (!warnings.length) return;
+
+    var banner = el('div', { class: 'warnings' }, warnings.map(function (warning) {
+      return el('p', { class: 'warning warning-' + warning.kind, text: warning.message });
+    }));
+
+    var host = document.querySelector('.wall') || wallRoot;
+    if (host) host.insertBefore(banner, host.firstChild);
+  }
+
+  /**
+   * Open the self-check: **one screen, no scrolling** — the same shape as the
+   * information screen, for the instance instead of a website.
+   */
+  function openStatus() {
+    state.statusOpen = true;
+    renderStatus();
+    loadStatus().then(renderStatus);
+  }
+
+  /** Close the self-check. */
+  function closeStatus() {
+    state.statusOpen = false;
+    if (wallRoot) wallRoot.className = 'wall';
+    renderWall();
+  }
+
+  /**
+   * The self-check screen.
+   */
+  function renderStatus() {
+    if (!wallRoot) return;
+    clear(wallRoot);
+    wallRoot.className = 'wall is-status';
+
+    var status = state.status || {};
+    var disk = status.disk || {};
+    var memory = status.memory || {};
+    var load = status.load || {};
+    var writer = status.writer || {};
+
+    wallRoot.appendChild(el('div', { class: 'status-head' }, [
+      el('div', {}, [
+        el('h1', { class: 'wall-title', text: 'The instance' }),
+        el('p', { class: 'wall-sub', text: 'What the box the data lives on is doing' })
+      ]),
+      el('div', { class: 'tv-tools' }, [
+        el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-icon',
+          title: 'Back to the wall',
+          'aria-label': 'Back to the wall',
+          onclick: function () { closeStatus(); }
+        }, ['\u2715'])
+      ])
+    ]));
+
+    var warnings = status.warnings || [];
+    if (warnings.length) {
+      wallRoot.appendChild(el('div', { class: 'warnings' }, warnings.map(function (warning) {
+        return el('p', { class: 'warning warning-' + warning.kind, text: warning.message });
+      })));
+    }
+
+    // **The three gauges** — the disk, the memory, the machine.
+    var thresholds = status.thresholds || { diskPercent: 30, memoryPercent: 80 };
+    var busy = (load.one === null || load.one === undefined) ? null : load.one.toFixed(2);
+
+    wallRoot.appendChild(el('div', { class: 'gauges' }, [
+      gauge('The disk the data is on', bytes(disk.free), disk.percent,
+        bytes(disk.free) + ' free of ' + bytes(disk.total),
+        disk.percent !== null && disk.percent <= thresholds.diskPercent),
+      gauge('The memory the process holds', bytes(memory.rss), memory.percent,
+        bytes(memory.rss) + ' of ' + bytes(memory.limit),
+        memory.percent !== null && memory.percent >= thresholds.memoryPercent),
+      gauge('How busy the machine is', busy === null ? '—' : busy,
+        busy === null || !load.cores ? null : Math.min(100, Math.round((load.one / load.cores) * 100)),
+        (busy === null ? '—' : busy) + ' of ' + (load.cores || '?') + ' cores', false)
+    ]));
+
+    // **The writer** — the queue, the drops, the writes.
+    wallRoot.appendChild(el('div', { class: 'status-row' }, [
+      el('div', { class: 'status-card' }, [
+        el('p', { class: 'tv-label', text: 'The writer' }),
+        el('p', { class: 'status-line' }, [
+          el('span', { class: 'status-key', text: 'Waiting' }),
+          el('span', { class: 'status-value', text: num(writer.queued) })
+        ]),
+        el('p', { class: 'status-line' }, [
+          el('span', { class: 'status-key', text: 'Dropped' }),
+          el('span', { class: 'status-value' + (writer.dropped ? ' is-bad' : ''), text: num(writer.dropped) })
+        ]),
+        el('p', { class: 'status-line' }, [
+          el('span', { class: 'status-key', text: 'Written' }),
+          el('span', { class: 'status-value', text: num(writer.flushes) + ' batches' })
+        ]),
+        el('p', { class: 'status-line' }, [
+          el('span', { class: 'status-key', text: 'The slowest 1%' }),
+          el('span', { class: 'status-value', text: num(writer.p99Ms) + ' ms' })
+        ])
+      ]),
+      el('div', { class: 'status-card status-chart' }, [
+        el('p', { class: 'tv-label', text: 'The last two hours' }),
+        el('div', { class: 'chart-wrap', id: 'sumimi-status-chart' })
+      ])
+    ]));
+
+    drawSamples();
+  }
+
+  /**
+   * One gauge: a number, a bar, and what it means.
+   */
+  function gauge(label, display, percent, note, low) {
+    return el('div', { class: 'gauge' + (low ? ' is-low' : '') }, [
+      el('p', { class: 'tv-label', text: label }),
+      el('p', { class: 'gauge-value', text: display === null || display === undefined ? '—' : String(display) }),
+      el('span', { class: 'gauge-bar' }, [
+        el('span', { style: 'width:' + (percent === null || percent === undefined ? 0 : Math.max(0, Math.min(100, percent))) + '%' })
+      ]),
+      el('p', { class: 'gauge-note', text: note })
+    ]);
+  }
+
+  /**
+   * The bytes, in the unit a reader would say them in.
+   */
+  function bytes(value) {
+    if (value === null || value === undefined) return '—';
+    var units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    var index = 0;
+    var number = Number(value);
+    while (number >= 1024 && index < units.length - 1) {
+      number = number / 1024;
+      index += 1;
+    }
+    return (index === 0 ? number : number.toFixed(number < 10 ? 1 : 0)) + ' ' + units[index];
+  }
+
+  /**
+   * The samples, as a curve: **the memory the process held, minute by
+   * minute**.
+   */
+  function drawSamples() {
+    var host = document.getElementById('sumimi-status-chart');
+    if (!host) return;
+
+    request('/api/status/samples?minutes=120')
+      .then(function (answer) {
+        var samples = (answer && answer.samples) || [];
+        if (!samples.length) {
+          clear(host);
+          host.appendChild(el('p', { class: 'empty-hint', text: 'No samples yet — the first one is a minute after the start.' }));
+          return;
+        }
+        var series = samples.map(function (sample) {
+          return {
+            name: 'memory',
+            // **Megabytes** — the labels on the axis have to fit.
+            value: Math.round((sample.rss || 0) / (1024 * 1024)),
+            date: new Date(sample.moment * 1000).toISOString()
+          };
+        });
+        drawChart(host, series, null, 'minute');
+      })
+      .catch(function () {
+        clear(host);
+        host.appendChild(el('p', { class: 'empty-hint', text: 'The samples could not be read.' }));
+      });
+  }
+
   // --- the site view -------------------------------------------------------
 
   /**
@@ -3057,8 +3286,9 @@
    * @param {Array} series  [{ name, value, date }]
    * @param {Array} [previous]  the same period before this one
    */
-  function drawChart(host, series, previous) {
+  function drawChart(host, series, previous, kind) {
     if (!host) return;
+    chartKind = kind || 'auto';
     clear(host);
     // Remember the data so the chart can be redrawn on resize.
     host._sumimiSeries = series;
@@ -3337,7 +3567,9 @@
    * the truth about the interval.
    * @returns {string}  'hour' or 'day'
    */
-  function granularity() {
+  function granularity(kind) {
+    // **The samples are a minute apart** ⇒ the screen that shows them says so.
+    if (kind === 'minute') return 'minute';
     var window = rangeWindow();
     return (window.end - window.start) <= 2 * 24 * 60 * 60 * 1000 ? 'hour' : 'day';
   }
@@ -3352,7 +3584,12 @@
     var date = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
     if (isNaN(date.getTime())) return raw;
 
-    // **The interval**: an hour, or a day.
+    // **The interval**: an hour, a day, or a minute.
+    if (chartKind === 'minute') {
+      return date.toLocaleString('en-US', {
+        month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit'
+      }) + ' — one minute';
+    }
     if (granularity() === 'hour') {
       return date.toLocaleString('en-US', {
         weekday: 'short', month: 'short', day: '2-digit',
@@ -3487,6 +3724,10 @@
       return date.toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
     }
 
+    // **The samples are a minute apart** ⇒ the axis says the time.
+    if (chartKind === 'minute') {
+      return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    }
     // Hourly buckets get a time, daily buckets get a date.
     if (granularity() === 'hour') {
       return date.toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit' });

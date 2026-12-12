@@ -243,6 +243,40 @@
       </div>
     </details>
 
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/status</span></summary>
+      <div class="endpoint-body">
+        <p>
+          实例自己的健康状况 —— 自检。数据所在的磁盘还剩多少空间、进程占着多少内存（对着它的
+          预算）、机器有多忙、写入器在做什么，以及<strong>哪里不对</strong>（用话说出来）。
+          需要令牌。
+        </p>
+        <pre class="shell"><code>curl -s https://analytics.example.com/api/status \
+  -H "Authorization: Bearer $TOKEN"</code></pre>
+        <p>
+          实例<strong>每分钟给自己采一次样</strong>，存一周 ⇒ ⇒ ⇒ 上面这些数是最近那一次的，
+          不是等你来问的时候才读的。
+        </p>
+        <p>
+          <strong>报警是在还有余量的时候就报。</strong>磁盘的可用空间低于
+          <code>SUMIMI_WARN_DISK_PERCENT</code>（默认 30%）就报警 —— 磁盘满了，实例早就停了。
+          内存占用的比例超过 <code>SUMIMI_WARN_MEMORY_PERCENT</code>（默认 80%）也报警。
+        </p>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/status/samples</span></summary>
+      <div class="endpoint-body">
+        <p>
+          最近几分钟的采样 —— 默认两小时。每分钟一行：时刻、负载、磁盘、内存、写入器的计数。
+        </p>
+        <pre class="shell"><code>curl -s 'https://analytics.example.com/api/status/samples?minutes=120' \
+  -H "Authorization: Bearer $TOKEN"</code></pre>
+      </div>
+    </details>
+
     <h2>认证</h2>
 
     <details class="endpoint">
