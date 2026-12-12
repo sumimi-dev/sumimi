@@ -906,6 +906,19 @@ p {
   transform: translateY(-1px);
 }
 
+/* Dragging a panel into another place. */
+.screen.is-dragging {
+  opacity: 0.45;
+}
+
+.screen.is-before {
+  box-shadow: inset 3px 0 0 var(--accent), var(--shadow-2);
+}
+
+.screen.is-after {
+  box-shadow: inset -3px 0 0 var(--accent), var(--shadow-2);
+}
+
 .screen:hover::before {
   opacity: 1;
 }
@@ -957,12 +970,21 @@ p {
 
 /* The screen's number on the wall. */
 .screen-index {
+  position: absolute;
+  top: 14px;
+  right: 16px;
   color: var(--text-faint);
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.12em;
   opacity: 0.7;
+  cursor: grab;
+}
+
+.screen:hover .screen-index {
+  color: var(--accent-fg);
+  opacity: 1;
 }
 
 .screen-domain {
@@ -1573,7 +1595,7 @@ p {
 
 .config-switch .select {
   width: auto;
-  min-width: 160px;
+  min-width: 215px;
   flex: none;
 }
 

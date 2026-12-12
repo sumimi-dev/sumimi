@@ -6,6 +6,7 @@
 pub mod admin;
 pub mod auth;
 pub mod collect;
+pub mod dashboard;
 pub mod health;
 pub mod sessions;
 pub mod stats;
@@ -314,6 +315,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/me", get(auth::me))
         // --- websites ---
         .route("/api/switches", get(websites::switches))
+        .route(
+            "/api/dashboard",
+            get(dashboard::get).put(dashboard::put),
+        )
         .route(
             "/api/websites",
             get(websites::list).post(websites::create),

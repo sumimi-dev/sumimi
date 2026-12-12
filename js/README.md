@@ -322,7 +322,9 @@ The **gear** in the site view (and in the information screen) opens it:
   from;
 * **the switches the server keeps for it** — twelve of them, each one tri-state
   (the instance's default, on, off). The list comes from `/api/switches`, which is
-  the same list the API validates against;
+  the same list the API validates against — and it carries **the instance's
+  default for each one**, so "the default" is never a word without a value
+  behind it;
 * **the window it opens with**;
 * **the panels its information screen shows**.
 
@@ -331,6 +333,12 @@ The **gear** in the site view (and in the information screen) opens it:
 The screen is a configuration, not a fixed layout: the numbers, the curve, the
 comparison and the three rankings can each be turned off, on the screen itself.
 Which ones are on is remembered with the website's view.
+
+### The order of the websites
+
+The wall's panels can be **dragged into another order** — the number in the
+corner is the handle. The order belongs to the **instance** (`/api/dashboard`),
+so the television and the laptop show the same wall.
 
 ### The export
 

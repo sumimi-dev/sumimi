@@ -66,6 +66,10 @@ pub trait Instance: Send + Sync {
     fn gsc_imports(&self, website_id: &str) -> Result<Vec<ImportReport>>;
 
     /// A cached value, if it is still fresh.
+    /// A setting of the instance's own.
+    fn setting(&self, key: &str) -> Result<Option<String>>;
+    /// Set a setting of the instance's own.
+    fn set_setting(&self, key: &str, value: &str) -> Result<()>;
     fn cache_get(&self, key: &str) -> Result<Option<String>>;
     /// Put a value in the cache.
     fn cache_put(&self, key: &str, value: &str, ttl: Option<i64>) -> Result<()>;
@@ -282,6 +286,12 @@ CREATE TABLE IF NOT EXISTS cache (
     value       TEXT NOT NULL,
     created_at  INTEGER NOT NULL,
     expires_at  INTEGER
+);
+
+-- The instance's own settings: what the dashboard remembers for it.
+CREATE TABLE IF NOT EXISTS setting (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
 );
 
 -- A saved report: the query and the result it produced.
@@ -701,6 +711,31 @@ impl SqliteInstance {
 // --------------------------------------------------------------------------------------
 
 impl SqliteInstance {
+    /// A setting of the instance's own.
+    pub fn setting(&self, key: &str) -> Result<Option<String>> {
+        self.with_connection(|conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT value FROM setting WHERE key = ?1",
+                    params![key],
+                    |row| row.get(0),
+                )
+                .optional()?)
+        })
+    }
+
+    /// Set a setting of the instance's own.
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.with_connection(|conn| {
+            conn.execute(
+                "INSERT INTO setting (key, value) VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                params![key, value],
+            )?;
+            Ok(())
+        })
+    }
+
     /// A cached value, if it is still fresh.
     pub fn cache_get(&self, key: &str) -> Result<Option<String>> {
         self.with_connection(|conn| {
@@ -1469,6 +1504,14 @@ impl Instance for SqliteInstance {
 
     fn gsc_imports(&self, website_id: &str) -> Result<Vec<ImportReport>> {
         SqliteInstance::gsc_imports(self, website_id)
+    }
+
+    fn setting(&self, key: &str) -> Result<Option<String>> {
+        SqliteInstance::setting(self, key)
+    }
+
+    fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        SqliteInstance::set_setting(self, key, value)
     }
 
     fn cache_get(&self, key: &str) -> Result<Option<String>> {

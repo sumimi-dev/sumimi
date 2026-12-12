@@ -197,7 +197,9 @@
     /** The wall's own view: its window and its comparison. */
     wallView: { range: '24h', custom: null, compare: true },
     /** Each website's own view, by website id. */
-    views: {}
+    views: {},
+    /** The order of the websites on the wall — the instance's own. */
+    order: []
   };
 
   /** Root element; the backend's HTML shell provides `<div id="app">`. */
@@ -217,6 +219,10 @@
 
   /** The timer that refreshes the wall. */
   var refreshTimer = null;
+
+  /** The website being dragged, and the drag that just happened. */
+  var dragging = null;
+  var dragMoved = false;
 
   /** The numbers of the website on the information screen. */
   var tvData = null;
@@ -1179,6 +1185,50 @@
     counter.textContent = state.markers.length ? String(state.markers.length) : '';
   }
 
+  // --- the order -------------------------------------------------------------
+
+  /**
+   * The websites in the order the wall shows them.
+   *
+   * **The order is the instance's**, not this browser's ⇒ ⇒ the wall looks
+   * the same on the television and on the laptop. A website the order does
+   * not mention keeps the place it had.
+   */
+  function orderedWebsites() {
+    var order = state.order || [];
+    var at = function (id) {
+      var index = order.indexOf(id);
+      return index === -1 ? order.length + 1 : index;
+    };
+    return state.websites.slice().sort(function (a, b) {
+      return at(a.id) - at(b.id);
+    });
+  }
+
+  /** Move one website before or after another one, and remember it. */
+  function moveWebsite(fromId, toId, after) {
+    var order = orderedWebsites().map(function (website) { return website.id; });
+    var from = order.indexOf(fromId);
+    if (from === -1) return;
+    order.splice(from, 1);
+
+    var to = order.indexOf(toId);
+    if (to === -1) to = order.length - 1;
+    order.splice(after ? to + 1 : to, 0, fromId);
+
+    state.order = order;
+    saveDashboardSettings();
+    renderWall();
+  }
+
+  /** Keep the dashboard's settings on the instance. */
+  function saveDashboardSettings() {
+    request('/api/dashboard', { method: 'PUT', body: { order: state.order } })
+      .catch(function () {
+        /* the order is a convenience: not being able to keep it is no crash */
+      });
+  }
+
   // --- the wall ------------------------------------------------------------
 
   /**
@@ -1248,7 +1298,7 @@
       return;
     }
 
-    state.websites.forEach(function (website, index) {
+    orderedWebsites().forEach(function (website, index) {
       grid.appendChild(siteScreen(website, wallData[website.id], index + 1));
     });
   }
@@ -1264,10 +1314,53 @@
       class: 'screen',
       tabindex: '0',
       role: 'button',
+      draggable: 'true',
       'data-site': website.id,
       'aria-label': 'Open ' + (website.name || website.domain || website.id),
       onclick: function () {
+        // **A drag is not a click.**
+        if (dragMoved) {
+          dragMoved = false;
+          return;
+        }
         openSite(website.id);
+      },
+      ondragstart: function (event) {
+        dragging = website.id;
+        screen.classList.add('is-dragging');
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move';
+          // Some browsers want something in the data transfer for the drag to
+          // start at all.
+          event.dataTransfer.setData('text/plain', website.id);
+        }
+      },
+      ondragend: function () {
+        dragging = null;
+        screen.classList.remove('is-dragging');
+      },
+      ondragover: function (event) {
+        if (!dragging || dragging === website.id) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        // Which half of the panel the pointer is on says whether the panel
+        // goes before it or after it.
+        var box = screen.getBoundingClientRect();
+        var after = (event.clientX - box.left) > box.width / 2;
+        screen.classList.toggle('is-after', after);
+        screen.classList.toggle('is-before', !after);
+      },
+      ondragleave: function () {
+        screen.classList.remove('is-after', 'is-before');
+      },
+      ondrop: function (event) {
+        event.preventDefault();
+        var after = screen.classList.contains('is-after');
+        screen.classList.remove('is-after', 'is-before');
+        if (!dragging || dragging === website.id) return;
+        dragMoved = true;
+        moveWebsite(dragging, website.id, after);
+        dragging = null;
       },
       onkeydown: function (event) {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -1302,9 +1395,13 @@
       }, ['TV'])
     ]));
 
-    // The screen's number on the wall.
+    // The screen's number on the wall — and the handle it is dragged by.
     if (index) {
-      screen.appendChild(el('span', { class: 'screen-index', text: String(index).padStart(2, '0') }));
+      screen.appendChild(el('span', {
+        class: 'screen-index',
+        title: 'Drag to change the order',
+        text: String(index).padStart(2, '0')
+      }));
     }
 
     var chart = el('div', { class: 'screen-chart' });
@@ -1390,9 +1487,12 @@
     lastLoad = { count: 0, server: 0, total: 0 };
     var started = Date.now();
 
-    return request('/api/websites')
-      .then(function (websites) {
+    return Promise.all([request('/api/websites'), request('/api/dashboard')])
+      .then(function (results) {
+        var websites = results[0];
+        var settings = results[1];
         state.websites = Array.isArray(websites) ? websites : [];
+        state.order = (settings && Array.isArray(settings.order)) ? settings.order : [];
 
         // Keep the open site only if it is still there.
         if (state.openSiteId && !findWebsite(state.openSiteId)) {
@@ -2065,18 +2165,24 @@
     var control;
     var read;
 
+    // **What the instance's default is** — the switch never says "the
+    // default" without saying which one.
+    var fallback = item.default === true ? 'on'
+      : item.default === false ? 'off'
+      : (item.default === null || item.default === undefined ? 'none' : item.default);
+
     if (item.kind === 'word') {
       var input = el('input', {
         type: 'text',
         class: 'field-input',
         value: typeof value === 'string' ? value : '',
-        placeholder: "the instance's default"
+        placeholder: "the instance's default (" + fallback + ")"
       });
       control = input;
       read = function () { return input.value.trim() || null; };
     } else {
       var select = el('select', { class: 'select' }, [
-        el('option', { value: '', text: "The instance's default" }),
+        el('option', { value: '', text: "The instance's default (" + fallback + ')' }),
         el('option', { value: 'on', text: 'On' }),
         el('option', { value: 'off', text: 'Off' })
       ]);

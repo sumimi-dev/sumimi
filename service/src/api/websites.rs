@@ -19,10 +19,25 @@ pub async fn list(State(state): State<AppState>) -> Result<Json<Vec<Website>>, A
 /// **The list is the server's** — the same one the API validates a site's
 /// settings against — so the dashboard cannot offer a switch the server does
 /// not know, and the two cannot drift apart.
-pub async fn switches() -> Json<serde_json::Value> {
+pub async fn switches(State(state): State<AppState>) -> Json<serde_json::Value> {
     let switches: Vec<serde_json::Value> = crate::settings::SWITCHES
         .iter()
         .map(|switch| {
+            // **The instance's default** — what a site that says nothing
+            // gets. The dashboard shows it, so "the default" is never a word
+            // without a value behind it.
+            let default = match switch.kind {
+                crate::settings::Kind::Flag => serde_json::Value::Bool(
+                    state.config.switch(&serde_json::Value::Null, switch.name),
+                ),
+                crate::settings::Kind::Word => match state
+                    .config
+                    .switch_word(&serde_json::Value::Null, switch.name)
+                {
+                    Some(word) => serde_json::Value::String(word),
+                    None => serde_json::Value::Null,
+                },
+            };
             serde_json::json!({
                 "name": switch.name,
                 "what": switch.what,
@@ -30,6 +45,7 @@ pub async fn switches() -> Json<serde_json::Value> {
                     crate::settings::Kind::Flag => "flag",
                     crate::settings::Kind::Word => "word",
                 },
+                "default": default,
             })
         })
         .collect();
