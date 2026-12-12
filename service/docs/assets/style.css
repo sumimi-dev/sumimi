@@ -1421,3 +1421,28 @@ html[lang="zh-CN"] li {
   border-color: var(--accent-fg);
   color: #fff;
 }
+
+/* the dashboard's picture — the thing the reader opens */
+.shot {
+  margin: 0;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* four cards, two by two — three and one looks like a mistake */
+.card-grid-2x2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 40rem) {
+  .card-grid-2x2 {
+    grid-template-columns: 1fr;
+  }
+}

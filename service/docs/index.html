@@ -58,16 +58,16 @@
     <section class="hero">
       <div class="hero-grid">
         <div>
-          <h1 class="display">Web analytics<br>that fits on <span class="grad">a $5 box</span>.</h1>
+          <h1 class="display">Web analytics<br>on a <span class="grad">$5 box</span>.</h1>
           <p class="hero-line">
             <span class="half half-warm">The disk stops filling up.</span>
             <span class="half half-cool">The panels open in milliseconds.</span>
           </p>
           <p class="lede hero-sub">
-            <strong>57.5&times; less disk than Umami</strong> — the same traffic takes 12.96&nbsp;GB in
-            Umami's PostgreSQL and 225.6&nbsp;MB here. <strong>20,000 events a second inside
-            256&nbsp;MB</strong>. One executable, one directory: no database server to install or
-            upgrade, no account, no bill — and nothing that phones home.
+            <strong>57.5&times; less disk than Umami.</strong>
+            <strong>20,000 events a second in 182 MB.</strong>
+            One executable, one directory: no database server, no account, no bill — and
+            nothing that phones home.
           </p>
           <div class="row">
             <a class="btn is-primary" href="install/">Install it</a>
@@ -83,7 +83,7 @@
             </div>
             <div class="panel-body">
               <div class="chart-holder">
-                <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=A+20+GB+disk%2C+how+long+the+history+lasts&amp;labels=Umami+v3%2CSumimi&amp;values=1.25%2C72&amp;w=760&amp;h=440&amp;scheme=auto" target="_blank" rel="noopener">
+                <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=A+20+GB+disk%2C+how+long+the+history+lasts&amp;labels=Umami+v3%2CSumimi&amp;values=1.25%2C72&amp;w=760&amp;h=440" target="_blank" rel="noopener">
                   <img src="https://x-cmd.com/draw?type=bar&amp;num=all&amp;title=A+20+GB+disk%2C+how+long+the+history+lasts&amp;labels=Umami+v3%2CSumimi&amp;values=1.25%2C72&amp;w=760&amp;h=440&amp;scheme=auto" alt="A chart: on a 20 GB disk, the history that filled it in 1.25 years takes 72 years" width="760" height="440">
                 </a>
               </div>
@@ -98,13 +98,29 @@
       </div>
     </section>
 
+    <!-- ------------------------------------------------------ what you look at -->
+    <section>
+      <div class="section-head">
+        <h2>This is what you open</h2>
+        <p class="lede">
+          Ninety days of one blog's traffic, on the box it already lives on: pageviews,
+          visitors, visits, bounces, visit duration — and below them the top pages, the
+          referrers, the browsers, the systems, the devices, the regions, the languages, the
+          screens.
+        </p>
+      </div>
+      <p class="shot">
+        <img src="assets/dashboard.png" alt="The Sumimi dashboard: 90 days of a blog's traffic — 1,062 pageviews, 31 visitors, 33 visits — and the curve of the pageviews over time" width="1120" height="480">
+      </p>
+    </section>
+
     <!-- ------------------------------------------------------- the claims -->
     <section>
       <div class="section-head">
-        <h2>Three numbers, and what they mean</h2>
+        <h2>The three ceilings</h2>
         <p class="lede">
-          Three numbers — the disk, the panel, the box. Each one was measured on its own
-          round, and each one says what it measured.
+          The disk, the panel, the box — every analytics tool runs into them. Here is what
+          each one costs here.
         </p>
       </div>
       <div class="cards">
@@ -116,15 +132,13 @@
               <span class="tag">57.5&times; less</span>
             </div>
             <div class="card-shot">
-              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+same+traffic+on+the+disk+%28MB%29&amp;labels=Umami+v3%2CSumimi&amp;values=12963.7%2C225.6&amp;w=760&amp;h=440&amp;scheme=auto" target="_blank" rel="noopener">
+              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+same+traffic+on+the+disk+%28MB%29&amp;labels=Umami+v3%2CSumimi&amp;values=12963.7%2C225.6&amp;w=760&amp;h=440" target="_blank" rel="noopener">
                 <img src="https://x-cmd.com/draw?type=bar&amp;num=all&amp;title=The+same+traffic+on+the+disk+%28MB%29&amp;labels=Umami+v3%2CSumimi&amp;values=12963.7%2C225.6&amp;w=760&amp;h=440&amp;scheme=auto" alt="A chart: the same traffic takes 12,963.7 MB in Umami's PostgreSQL and 225.6 MB in Sumimi" width="760" height="440">
               </a>
             </div>
             <p class="card-note">
               <strong>83% of that Umami database is indexes</strong> — on tables that are only
               ever appended to. A columnar engine compresses the repetition instead.
-              <strong>On a 20&nbsp;GB disk, the 1.25 years of history that used to fill it now
-              take seventy-two years.</strong>
             </p>
           </div>
         </div>
@@ -136,14 +150,13 @@
               <span class="tag">milliseconds</span>
             </div>
             <div class="card-shot">
-              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+summary+panel&amp;labels=Umami+v3%2CSumimi%2CSumimi+cold&amp;series=ms%3A996%2C87%2C114&amp;w=760&amp;h=440&amp;scheme=auto" target="_blank" rel="noopener">
+              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+summary+panel&amp;labels=Umami+v3%2CSumimi%2CSumimi+cold&amp;series=ms%3A996%2C87%2C114&amp;w=760&amp;h=440" target="_blank" rel="noopener">
                 <img src="https://x-cmd.com/draw?type=bar&amp;num=all&amp;title=The+summary+panel&amp;labels=Umami+v3%2CSumimi%2CSumimi+cold&amp;series=ms%3A996%2C87%2C114&amp;w=760&amp;h=440&amp;scheme=auto" alt="A chart: the summary panel takes 996 ms on Umami, 87 ms on Sumimi and 114 ms with the cold tier on" width="760" height="440">
               </a>
             </div>
             <p class="card-note">
-              The summary panel over three years of history. The engine reads
-              <strong>the one column the panel needs</strong> and ignores the rest — a query
-              that took a second now takes milliseconds.
+              The summary panel over three years of history: <strong>996 ms on Umami's
+              PostgreSQL, 87 ms here</strong>.
             </p>
           </div>
         </div>
@@ -155,14 +168,14 @@
               <span class="tag">20 000 /s</span>
             </div>
             <div class="card-shot">
-              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+peak+memory+against+the+traffic&amp;labels=5+000%2Fs%2C10+000%2Fs%2C20+000%2Fs%2C40+000%2Fs&amp;series=the+peak+RSS+%28MB%29%3A110%2C115%2C182%2C182&amp;w=760&amp;h=440&amp;scheme=auto" target="_blank" rel="noopener">
+              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+peak+memory+against+the+traffic&amp;labels=5+000%2Fs%2C10+000%2Fs%2C20+000%2Fs%2C40+000%2Fs&amp;series=the+peak+RSS+%28MB%29%3A110%2C115%2C182%2C182&amp;w=760&amp;h=440" target="_blank" rel="noopener">
                 <img src="https://x-cmd.com/draw?type=bar&amp;num=all&amp;title=The+peak+memory+against+the+traffic&amp;labels=5+000%2Fs%2C10+000%2Fs%2C20+000%2Fs%2C40+000%2Fs&amp;series=the+peak+RSS+%28MB%29%3A110%2C115%2C182%2C182&amp;w=760&amp;h=440&amp;scheme=auto" alt="A chart: the peak memory of the whole process is 110 MB at 5,000 events a second, 115 MB at 10,000 and 182 MB at 20,000 and at 40,000" width="760" height="440">
               </a>
             </div>
             <p class="card-note">
-              The peak of the <strong>whole process</strong> — the code pages, the collector, the
-              queue and the engine together — measured over loopback. <strong>The curve is flat</strong>:
-              the traffic is not what fills the box.
+              The peak of the <strong>whole process</strong> — code pages, collector, queue and
+              engine together, measured over loopback. At 40,000 events a second it is still
+              182 MB.
             </p>
           </div>
         </div>
@@ -170,29 +183,50 @@
       </div>
     </section>
 
-    <!-- ------------------------------------------------------------- the case -->
+    <!-- --------------------------------------------------------- your traffic -->
     <section>
       <div class="section-head">
-        <h2>The case: a small box and a growing site</h2>
+        <h2>What your own traffic costs</h2>
+        <p class="lede">
+          A page view is a few dozen bytes. Size the disk before you install anything.
+        </p>
       </div>
-      <div class="case-ways">
-        <p class="case-line is-good"><span class="case-mark">&check;</span> On a 20&nbsp;GB disk,
-          the history that used to fill it in 1.25 years now takes seventy-two.</p>
-        <p class="case-line is-bad"><span class="case-mark">&times;</span> With a row per page
-          view and indexes on top, the same disk fills in 1.25 years — and never gives the space
-          back.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Your traffic</th><th>Page views a year</th><th>On the disk a year</th><th>In ten years</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>100 page views a day</strong></td><td>36 500</td><td><strong>0.77 MB</strong></td><td>7.7 MB</td></tr>
+            <tr><td><strong>10 000 page views a day</strong></td><td>3 650 000</td><td><strong>77 MB</strong></td><td>0.77 GB</td></tr>
+          </tbody>
+        </table>
       </div>
       <p class="case-p">
-        Both problems have the same root, and it is <b>a storage question, not an analytics
-        question</b>. Data that only grows is exactly the shape a columnar engine compresses
-        well: store it column by column, let the engine find the repetition, write it compressed.
-        That is why <b>Sumimi</b> is <b>DuckDB compiled into the binary</b> and not a database
-        server you have to install, secure and upgrade.
+        That is the default: <strong>21 bytes a page view</strong>. The <strong>cold tier</strong>
+        — the older days, written out as Parquet shards beside the data file — seals a day
+        every hour, and the reports read the shards and the hot rows as one table. Set
+        <code>SUMIMI_COLD_INTERVAL_SECS=0</code> to keep everything in one DuckDB file, at
+        50 bytes a page view.
+      </p>
+      <p class="tiny"><a href="storage/">Read: where the bytes live &rarr;</a></p>
+    </section>
+
+    <!-- ------------------------------------------------------------- the why -->
+    <section>
+      <div class="section-head">
+        <h2>Why it is one problem</h2>
+      </div>
+      <p class="case-p">
+        The disk and the panel are the same problem seen from two sides: <b>data that only
+        grows is a bad fit for a row store.</b> A panel reads one column across millions of
+        rows and ignores the rest — and a row store keeps whole records together, with thirty
+        indexes on top.
       </p>
       <p class="case-p">
-        The panel is the other half of it: every click re-aggregates the whole history over the
-        network, so the wait grows with the data. A columnar engine reads the one column the
-        panel needs and ignores the rest.
+        A columnar engine stores the columns, lets the repetition compress away, and reads
+        only what the panel asked for. That is why <b>Sumimi</b> is <b>DuckDB compiled into
+        the binary</b>: there is no database server to install, secure or upgrade.
       </p>
       <p class="tiny"><a href="blog/leaving-umami/">Read: why I left Umami and Postgres &rarr;</a></p>
     </section>
@@ -202,69 +236,45 @@
       <div class="section-head">
         <h2>What you get</h2>
         <p class="lede">
-          A single executable that is both the server and the analysis CLI.
+          One executable that is both the server and the analysis CLI.
         </p>
       </div>
-      <ul class="card-grid">
+      <ul class="card-grid card-grid-2x2">
         <li>
           <div class="card-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
             <h3>One directory of data</h3>
           </div>
-          <p>Everything lives in one directory of <code>.duckdb</code> files you can copy, back up or delete — a file per site, so a query reads one site's rows and not everybody's. Backing it up is copying one directory. No database server to install, secure or upgrade.</p>
+          <p>Everything lives in one directory of <code>.duckdb</code> files — a file per site. Backing it up is copying that directory.</p>
         </li>
         <li>
           <div class="card-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
             <h3>Nothing phones home</h3>
           </div>
-          <p>No telemetry, no crash reporting, no update checks. No cookies, no fingerprinting, raw IP addresses never stored — and the dashboard can be served by the server itself, so the instance makes no outbound call that carries your data away.</p>
+          <p>No telemetry, no crash reporting, no update checks. No cookies, no fingerprinting, raw IP addresses never stored.</p>
         </li>
         <li>
           <div class="card-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
             <h3>Umami's API, unchanged</h3>
           </div>
-          <p>It speaks the <strong>Umami v2 HTTP API</strong>, so the official Umami dashboard and the tracker snippets you already have keep working against it — no rewrite, no new tag to remember.</p>
+          <p>The official Umami dashboard and the tracker snippets you already have work against it as they are. No rewrite, no new tag.</p>
         </li>
         <li>
           <div class="card-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
             <h3>An offline analyser</h3>
           </div>
-          <p>The <code>sumimi</code> CLI reads the same DuckDB file directly, so you can query your traffic on a laptop with no server running at all.</p>
+          <p>The <code>sumimi</code> CLI reads the same DuckDB file directly — query your traffic on a laptop with no server running.</p>
         </li>
       </ul>
-    </section>
-
-    <!-- --------------------------------------------------------- your traffic -->
-    <section>
-      <div class="section-head">
-        <h2>Your traffic, your disk</h2>
-        <p class="lede">
-          A page view is a few dozen bytes, and that is the whole story. Here is what your own
-          traffic costs — so you can size the disk before you install anything.
-        </p>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Your traffic</th><th>Page views a year</th><th>On the disk a year</th><th>Ten years</th><th>A 40 GB disk lasts</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>100 page views a day</strong></td><td>36 500</td><td><strong>0.77 MB</strong></td><td>7.7 MB</td><td>longer than the disk exists</td></tr>
-            <tr><td><strong>10 000 page views a day</strong></td><td>3 650 000</td><td><strong>77 MB</strong></td><td>0.77 GB</td><td>about 520 years</td></tr>
-          </tbody>
-        </table>
-      </div>
       <p class="case-p">
-        That is the default: <strong>21 bytes a page view</strong>. The <strong>cold tier</strong>
-        seals the older days into Parquet shards beside the data file, every hour, and the reports
-        read both sides as one table — so the numbers do not change, only where the bytes live.
-        Keep everything in one DuckDB file instead with <code>SUMIMI_COLD_INTERVAL_SECS=0</code>,
-        at 50 bytes a page view.
+        Two things worth knowing: the official dashboard loads from Umami's CDN, so point it at
+        your own copy (<code>SUMIMI_APP_URL=/app</code>) and your browser never talks to
+        anyone else. And the day-to-day — the logs, the upgrade, the backup script — is in
+        the <a href="self-host/">self-hosting guide</a>.
       </p>
-      <p class="tiny"><a href="storage/">Read: where the bytes live &rarr;</a></p>
     </section>
 
     <!-- --------------------------------------------------------------- install -->
@@ -307,8 +317,7 @@
       <div class="section-head">
         <h2>Your Umami data comes with it</h2>
         <p class="lede">
-          One command brings the database across, and the numbers come out identical — item by
-          item.
+          One command, and the numbers come out identical — item by item.
         </p>
       </div>
       <div class="prompt-box">
@@ -316,26 +325,10 @@
       </div>
       <p class="case-p">
         The rows land in the cold tier as a <strong>standard Iceberg table</strong>, so DuckDB,
-        Spark, Polars and pandas can all open them — they are not locked in our layout. The whole
-        database is <strong>57.5&times; smaller</strong> afterwards: 12.96&nbsp;GB becomes
-        225.6&nbsp;MB.
+        Spark, Polars and pandas can all open them. The whole database is
+        <strong>57.5&times; smaller</strong> afterwards.
       </p>
       <p class="tiny"><a href="blog/after-the-migration/">Read: moving a database across &rarr;</a></p>
-    </section>
-
-    <!-- -------------------------------------------------------------- backends -->
-    <section>
-      <div class="section-head">
-        <h2>Four storage backends, one shape</h2>
-        <p class="lede">
-          Same tables, same reports, same numbers — the engine behind them is yours to pick.
-          <strong>DuckDB</strong> is the default: one file, no server to run, the smallest on the
-          disk. <strong>ClickHouse</strong> when reads are the pain, <strong>PostgreSQL</strong>
-          when you already run a cluster, <strong>SQLite</strong> when you want an ordinary
-          database file other tools can open.
-        </p>
-      </div>
-      <p class="tiny"><a href="blog/why-four-backends/">Read: why four backends &rarr;</a></p>
     </section>
 
     <!-- ----------------------------------------------------------- where next -->
@@ -366,6 +359,11 @@
           <p>The source, the issues and the design documents — <code>AGENTS.md</code> is the architecture, <code>MEMORY.md</code> is the memory strategy.</p>
         </li>
       </ul>
+      <p class="case-p">
+        And if you would rather store it another way: <a href="blog/why-four-backends/">four
+        storage backends, one shape</a> — DuckDB by default, ClickHouse, PostgreSQL or SQLite
+        when you want another engine.
+      </p>
     </section>
 
     <p class="footnote">
@@ -374,6 +372,7 @@
       Apache-2.0 licence. Third-party names are referenced nominatively.
     </p>
   </div>
+</main>
 </main>
 
 <footer class="site-footer">

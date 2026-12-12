@@ -353,6 +353,22 @@ pub async fn regions(
     breakdown(state, id, query, ReportKind::Regions).await
 }
 
+/// `GET /api/websites/{id}/stats/countries` — **the Umami name for the same report**.
+///
+/// The column is called `region` here (the storage's vocabulary), but the
+/// official Umami dashboard asks for `/stats/countries` — so that name is
+/// answered too, with the same numbers.
+///
+/// **Without this the official dashboard's country panel is a 404**, and with
+/// it the Umami v2 API really is unchanged.
+pub async fn countries(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<crate::models::StatsQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    breakdown(state, id, query, ReportKind::Regions).await
+}
+
 /// `GET /api/websites/{id}/stats/languages`
 pub async fn languages(
     State(state): State<AppState>,

@@ -59,16 +59,16 @@
     <section class="hero">
       <div class="hero-grid">
         <div>
-          <h1 class="display">装进 5 美元机器里的<br><span class="grad">网页分析</span>。</h1>
+          <h1 class="display">把网站分析装进<br><span class="grad">5 美元一台</span>的机器</h1>
           <p class="hero-line">
             <span class="half half-warm">盘不再天天在长。</span>
             <span class="half half-cool">面板一打开就是毫秒。</span>
           </p>
           <p class="lede hero-sub">
-            <strong>比 Umami 少 57.5 倍的盘</strong> —— 同一批流量，在 Umami 的 PostgreSQL 里要
-            12.96&nbsp;GB，在这里是 225.6&nbsp;MB。<strong>256&nbsp;MB 内存里每秒 2 万个事件</strong>。
-            一个可执行文件、一个目录：不用装数据库服务，不用升级，不要账号，不要账单，
-            也不要任何把你数据带走的对外请求。
+            <strong>比 Umami 少 57.5 倍的盘。</strong>
+            <strong>每秒 2 万个事件，182 MB 内存。</strong>
+            一个可执行文件，一个目录：不用装数据库服务，不要账号，不要账单，也没有任何东西
+            把你的数据带走。
           </p>
           <div class="row">
             <a class="btn is-primary" href="install/">装它</a>
@@ -84,7 +84,7 @@
             </div>
             <div class="panel-body">
               <div class="chart-holder">
-                <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=A+20+GB+disk%2C+how+long+the+history+lasts&amp;labels=Umami+v3%2CSumimi&amp;values=1.25%2C72&amp;w=760&amp;h=440&amp;scheme=auto" target="_blank" rel="noopener">
+                <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=A+20+GB+disk%2C+how+long+the+history+lasts&amp;labels=Umami+v3%2CSumimi&amp;values=1.25%2C72&amp;w=760&amp;h=440" target="_blank" rel="noopener">
                   <img src="https://x-cmd.com/draw?type=bar&amp;num=all&amp;title=A+20+GB+disk%2C+how+long+the+history+lasts&amp;labels=Umami+v3%2CSumimi&amp;values=1.25%2C72&amp;w=760&amp;h=440&amp;scheme=auto" alt="一张图：在一块 20 GB 的盘上，原来 1.25 年填满它的历史，现在能放 72 年" width="760" height="440">
                 </a>
               </div>
@@ -98,13 +98,26 @@
       </div>
     </section>
 
+    <!-- ------------------------------------------------------ what you look at -->
+    <section>
+      <div class="section-head">
+        <h2>你打开来看到的东西</h2>
+        <p class="lede">
+          一个博客九十天的流量，就在那台本来就在跑的机器上：浏览量、访客、访问、跳出、
+          停留时长 —— 下面是热门页面、来源、浏览器、系统、设备、地区、语言、屏幕。
+        </p>
+      </div>
+      <p class="shot">
+        <img src="../assets/dashboard.png" alt="Sumimi 的面板：一个博客九十天的流量 —— 1,062 次浏览、31 个访客、33 次访问 —— 和浏览量随时间的曲线" width="1120" height="480">
+      </p>
+    </section>
+
     <!-- ------------------------------------------------------- the claims -->
     <section>
       <div class="section-head">
-        <h2>三个数，和它们的意思</h2>
+        <h2>三道天花板</h2>
         <p class="lede">
-          三个数：盘、面板、那台机器。每一个都是各自那一轮量出来的，而且各自都说清了量的
-          是什么。
+          盘、面板、机器 —— 什么分析工具都会撞上这三道墙。这里是每一道在这里要花多少。
         </p>
       </div>
       <div class="cards">
@@ -116,14 +129,13 @@
               <span class="tag">少 57.5 倍</span>
             </div>
             <div class="card-shot">
-              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+same+traffic+on+the+disk+%28MB%29&amp;labels=Umami+v3%2CSumimi&amp;values=12963.7%2C225.6&amp;w=760&amp;h=440&amp;scheme=auto" target="_blank" rel="noopener">
+              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+same+traffic+on+the+disk+%28MB%29&amp;labels=Umami+v3%2CSumimi&amp;values=12963.7%2C225.6&amp;w=760&amp;h=440" target="_blank" rel="noopener">
                 <img src="https://x-cmd.com/draw?type=bar&amp;num=all&amp;title=The+same+traffic+on+the+disk+%28MB%29&amp;labels=Umami+v3%2CSumimi&amp;values=12963.7%2C225.6&amp;w=760&amp;h=440&amp;scheme=auto" alt="一张图：同一批流量，在 Umami 的 PostgreSQL 里占 12,963.7 MB，在 Sumimi 里占 225.6 MB" width="760" height="440">
               </a>
             </div>
             <p class="card-note">
               <strong>那个 Umami 库里 83% 是索引</strong> —— 而那些表只往里追加，从不改。
-              列式引擎压的是重复。<strong>在一块 20&nbsp;GB 的盘上，原来填满它的 1.25 年历史
-              现在能放七十二年。</strong>
+              列式引擎压的是重复。
             </p>
           </div>
         </div>
@@ -135,13 +147,12 @@
               <span class="tag">毫秒</span>
             </div>
             <div class="card-shot">
-              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+summary+panel&amp;labels=Umami+v3%2CSumimi%2CSumimi+cold&amp;series=ms%3A996%2C87%2C114&amp;w=760&amp;h=440&amp;scheme=auto" target="_blank" rel="noopener">
+              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+summary+panel&amp;labels=Umami+v3%2CSumimi%2CSumimi+cold&amp;series=ms%3A996%2C87%2C114&amp;w=760&amp;h=440" target="_blank" rel="noopener">
                 <img src="https://x-cmd.com/draw?type=bar&amp;num=all&amp;title=The+summary+panel&amp;labels=Umami+v3%2CSumimi%2CSumimi+cold&amp;series=ms%3A996%2C87%2C114&amp;w=760&amp;h=440&amp;scheme=auto" alt="一张图：汇总面板在 Umami 上要 996 ms，在 Sumimi 上 87 ms，开冷层 114 ms" width="760" height="440">
               </a>
             </div>
             <p class="card-note">
-              三年历史的汇总面板。引擎只读<strong>面板要的那一列</strong>，其余的都不看 ——
-              原来要一秒的查询，现在只要毫秒。
+              三年历史的汇总面板：<strong>Umami 的 PostgreSQL 要 996 ms，这里 87 ms</strong>。
             </p>
           </div>
         </div>
@@ -149,17 +160,17 @@
         <div class="card">
           <div class="panel">
             <div class="panel-head">
-              <span>那台机器</span>
+              <span>机器</span>
               <span class="tag">2 万 / 秒</span>
             </div>
             <div class="card-shot">
-              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+peak+memory+against+the+traffic&amp;labels=5+000%2Fs%2C10+000%2Fs%2C20+000%2Fs%2C40+000%2Fs&amp;series=the+peak+RSS+%28MB%29%3A110%2C115%2C182%2C182&amp;w=760&amp;h=440&amp;scheme=auto" target="_blank" rel="noopener">
+              <a href="https://x-cmd.com/draw/explore?type=bar&amp;num=all&amp;title=The+peak+memory+against+the+traffic&amp;labels=5+000%2Fs%2C10+000%2Fs%2C20+000%2Fs%2C40+000%2Fs&amp;series=the+peak+RSS+%28MB%29%3A110%2C115%2C182%2C182&amp;w=760&amp;h=440" target="_blank" rel="noopener">
                 <img src="https://x-cmd.com/draw?type=bar&amp;num=all&amp;title=The+peak+memory+against+the+traffic&amp;labels=5+000%2Fs%2C10+000%2Fs%2C20+000%2Fs%2C40+000%2Fs&amp;series=the+peak+RSS+%28MB%29%3A110%2C115%2C182%2C182&amp;w=760&amp;h=440&amp;scheme=auto" alt="一张图：整个进程的峰值内存，在每秒 5,000 个事件时是 110 MB，10,000 时 115 MB，20,000 和 40,000 时都是 182 MB" width="760" height="440">
               </a>
             </div>
             <p class="card-note">
-              <strong>整个进程</strong>的峰值 —— 代码页、采集器、队列和引擎加在一起，在 loopback
-              上量的。<strong>曲线是平的</strong>：填满机器的不是流量。
+              <strong>整个进程</strong>的峰值 —— 代码页、采集器、队列、引擎加起来，在 loopback
+              上量的。每秒 4 万个事件时，它还是 182 MB。
             </p>
           </div>
         </div>
@@ -167,25 +178,47 @@
       </div>
     </section>
 
-    <!-- ------------------------------------------------------------- the case -->
+    <!-- --------------------------------------------------------- your traffic -->
     <section>
       <div class="section-head">
-        <h2>案例：一台小机器，和一个在长大的站</h2>
+        <h2>你的流量占多少盘</h2>
+        <p class="lede">
+          一次浏览就几十个字节。装之前就能把盘算好。
+        </p>
       </div>
-      <div class="case-ways">
-        <p class="case-line is-good"><span class="case-mark">&check;</span> 在一块 20&nbsp;GB 的盘上，
-          原来 1.25 年填满它的历史，现在能放七十二年。</p>
-        <p class="case-line is-bad"><span class="case-mark">&times;</span> 一行一次浏览、上面再压一堆索引，
-          同一块盘 1.25 年就满了 —— 而且永远不把空间还回来。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>你的流量</th><th>一年多少次浏览</th><th>一年占多少盘</th><th>十年</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>每天 100 次浏览</strong></td><td>36 500</td><td><strong>0.77 MB</strong></td><td>7.7 MB</td></tr>
+            <tr><td><strong>每天 10 000 次浏览</strong></td><td>3 650 000</td><td><strong>77 MB</strong></td><td>0.77 GB</td></tr>
+          </tbody>
+        </table>
       </div>
       <p class="case-p">
-        两个问题同一个根：<b>这是存储的问题，不是分析的问题。</b>只增不减的数据，恰好是列式引擎
-        最擅长压的形状：一列一列地存，让引擎去找重复，压着写。所以 <b>Sumimi</b> 是
-        <b>编译进二进制里的 DuckDB</b>，而不是一个你要装、要守、要升级的数据库服务。
+        默认是<strong>每次浏览 21 个字节</strong>。<strong>冷层</strong>—— 把老的一天写成
+        Parquet 分片、放在数据文件旁边——每小时封一天，报表把分片和热层的行当成一张表读。
+        想全部留在一个 DuckDB 文件里就设 <code>SUMIMI_COLD_INTERVAL_SECS=0</code>，那时是
+        每次浏览 50 个字节。
+      </p>
+      <p class="tiny"><a href="../storage/">读：字节住在哪 &rarr;</a></p>
+    </section>
+
+    <!-- ------------------------------------------------------------- the why -->
+    <section>
+      <div class="section-head">
+        <h2>为什么是一个问题</h2>
+      </div>
+      <p class="case-p">
+        盘和面板是同一个问题的两面：<b>只增不减的数据，天生不适合行式存储。</b>一个面板读的是
+        几百上百万行里的<em>一列</em>，其余的一概不看；而行式存储把整条记录放在一起，上面还压着
+        三十个索引。
       </p>
       <p class="case-p">
-        面板是另一半：每点一次，就要隔着网络把整段历史重新聚合一遍，等的时间随数据一起长。
-        列式引擎只读面板要的那一列，其余的都不看。
+        列式引擎一列一列地存，让引擎把重复压掉，只读面板要的那一列。所以 <b>Sumimi</b> 是
+        <b>编译进二进制里的 DuckDB</b>：没有一个数据库服务器要你装、要你守、要你升级。
       </p>
       <p class="tiny"><a href="blog/leaving-umami/">读：为什么我离开 Umami 和 Postgres &rarr;</a></p>
     </section>
@@ -195,67 +228,44 @@
       <div class="section-head">
         <h2>你会得到什么</h2>
         <p class="lede">
-          一个既是服务器、也是分析 CLI 的可执行文件。
+          一个可执行文件，既是服务器，也是分析 CLI。
         </p>
       </div>
-      <ul class="card-grid">
+      <ul class="card-grid card-grid-2x2">
         <li>
           <div class="card-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
             <h3>一个目录的数据</h3>
           </div>
-          <p>所有东西都在一个目录的 <code>.duckdb</code> 文件里，你可以复制、备份、删除 —— 一个站一个文件，所以一次查询只读这个站的行，不是所有人的。备份就是复制一个目录。不用装数据库服务，不用守，也不用升级。</p>
+          <p>所有东西都在一个目录的 <code>.duckdb</code> 文件里 —— 一个站一个文件。备份就是复制这个目录。</p>
         </li>
         <li>
           <div class="card-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
             <h3>什么都不外传</h3>
           </div>
-          <p>没有遥测，没有崩溃上报，没有更新检查。不要 cookie，不要指纹，原始 IP 从来不存 —— 而且面板可以由服务器自己提供，所以这个实例不会发出任何把你数据带走的对外请求。</p>
+          <p>没有遥测，没有崩溃上报，没有更新检查。不要 cookie，不要指纹，原始 IP 从来不存。</p>
         </li>
         <li>
           <div class="card-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-            <h3>Umami 的 API，一个字都不用改</h3>
+            <h3>Umami 的前端一个字都不用改</h3>
           </div>
-          <p>它说的是 <strong>Umami v2 的 HTTP API</strong>，所以 Umami 官方面板和你已经在用的那段 tracker 代码，原样就能对着它跑 —— 不用重写，也不用换新的标签。</p>
+          <p>Umami 官方面板和你已经在用的那段埋点代码，原样就能对着它跑。不用重写，也不用换新的标签。</p>
         </li>
         <li>
           <div class="card-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-            <h3>一个离线的分析器</h3>
+            <h3>离线的分析器</h3>
           </div>
-          <p><code>sumimi</code> 这个 CLI 直接读同一个 DuckDB 文件，所以在笔记本上查你的流量，根本不用跑服务器。</p>
+          <p><code>sumimi</code> 这个 CLI 直接读同一个 DuckDB 文件 —— 在笔记本上查你的流量，不用跑服务器。</p>
         </li>
       </ul>
-    </section>
-
-    <!-- --------------------------------------------------------- your traffic -->
-    <section>
-      <div class="section-head">
-        <h2>你的流量，你的盘</h2>
-        <p class="lede">
-          一次浏览就是几十个字节，故事就这一句。这里是你的流量要花多少盘 —— 装之前就能把盘算好。
-        </p>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>你的流量</th><th>一年多少次浏览</th><th>一年占多少盘</th><th>十年</th><th>一块 40 GB 的盘能撑</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>每天 100 次浏览</strong></td><td>36 500</td><td><strong>0.77 MB</strong></td><td>7.7 MB</td><td>比这块盘活得久</td></tr>
-            <tr><td><strong>每天 10 000 次浏览</strong></td><td>3 650 000</td><td><strong>77 MB</strong></td><td>0.77 GB</td><td>大约 520 年</td></tr>
-          </tbody>
-        </table>
-      </div>
       <p class="case-p">
-        这是默认的样子：<strong>每次浏览 21 个字节</strong>。<strong>冷层</strong>每小时把老的一天
-        封成 Parquet 分片，放在数据文件旁边，报表把两边当成一张表读 —— 所以数字不变，变的只是
-        字节住在哪。也可以全部留在一个 DuckDB 文件里：设 <code>SUMIMI_COLD_INTERVAL_SECS=0</code>，
-        那时是每次浏览 50 个字节。
+        有两件事值得知道：官方面板默认从 Umami 的 CDN 加载，把它指到你自己的那份
+        （<code>SUMIMI_APP_URL=/app</code>），你的浏览器就再也不会跟别人说话；还有日常那些事
+        —— 日志、升级、备份脚本 —— 都在<a href="self-host/">自托管那篇</a>里。
       </p>
-      <p class="tiny"><a href="../storage/">读：字节住在哪 &rarr;</a></p>
     </section>
 
     <!-- --------------------------------------------------------------- install -->
@@ -263,7 +273,7 @@
       <div class="section-head">
         <h2>装它</h2>
         <p class="lede">
-          一条命令，一个卷。或者只要一个文件，如果你不想跑容器。
+          一条命令，一个卷。或者一个文件，如果你不想跑容器。
         </p>
       </div>
       <div class="prompt-box">
@@ -283,8 +293,8 @@
 ./sumimi serve --dir ./sumimi --port 3000</code></pre>
       </div>
       <p class="case-p">
-        DuckDB 编进了那个可执行文件：只复制一个文件，旁边什么都不用装。然后把 tracker 放到你的
-        站上 —— 在面板里建一个网站，复制它的 id：
+        DuckDB 编进了那个可执行文件 —— 只复制一个文件，旁边什么都不用装。然后把埋点放到你的站上：
+        在面板里建一个网站，复制它的 id。
       </p>
       <div class="prompt-box">
         <pre><code>&lt;script defer src="http://your-server:3000/sumimi.js" data-website-id="&lt;website-id&gt;"&gt;&lt;/script&gt;</code></pre>
@@ -297,32 +307,17 @@
       <div class="section-head">
         <h2>你的 Umami 数据也跟着来</h2>
         <p class="lede">
-          一条命令把库搬过来，出来的数字一模一样 —— 一项一项地对得上。
+          一条命令，出来的数字一模一样 —— 一项一项对得上。
         </p>
       </div>
       <div class="prompt-box">
         <pre><code>sumimi migrate umami --pg postgres://user:pass@host:5432/umami</code></pre>
       </div>
       <p class="case-p">
-        这些行落在冷层里，是一张<strong>标准的 Iceberg 表</strong>，所以 DuckDB、Spark、Polars 和
-        pandas 都能打开 —— 它们没有锁在我们的布局里。搬完之后整个库小了 <strong>57.5 倍</strong>：
-        12.96&nbsp;GB 变成 225.6&nbsp;MB。
+        这些行落在冷层里，是一张<strong>标准的 Iceberg 表</strong> —— DuckDB、Spark、Polars 和
+        pandas 都能打开。搬完之后整个库小了 <strong>57.5 倍</strong>。
       </p>
       <p class="tiny"><a href="blog/after-the-migration/">读：把一个库搬过来 &rarr;</a></p>
-    </section>
-
-    <!-- -------------------------------------------------------------- backends -->
-    <section>
-      <div class="section-head">
-        <h2>四种存储后端，一个形状</h2>
-        <p class="lede">
-          同样的表、同样的报表、同样的数字 —— 背后的引擎由你挑。<strong>DuckDB</strong> 是默认：
-          就是一个文件，不用跑服务，盘上最小。<strong>ClickHouse</strong> 给读得痛的时候，
-          <strong>PostgreSQL</strong> 给已经在跑集群的时候，<strong>SQLite</strong> 给想要一个别的
-          工具也能打开的普通数据库文件的时候。
-        </p>
-      </div>
-      <p class="tiny"><a href="blog/why-four-backends/">读：为什么四种后端 &rarr;</a></p>
     </section>
 
     <!-- ----------------------------------------------------------- where next -->
@@ -336,7 +331,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
             <h3><a href="docs/">文档</a></h3>
           </div>
-          <p>安装、在便宜 VPS 上自托管、把 tracker 放到站上、HTTP API、CLI，以及隐私承诺覆盖了什么。</p>
+          <p>安装、在便宜 VPS 上自托管、把埋点放到站上、HTTP API、CLI，以及隐私承诺覆盖了什么。</p>
         </li>
         <li>
           <div class="card-title">
@@ -353,6 +348,10 @@
           <p>源码、issue 和设计文档 —— <code>AGENTS.md</code> 是架构，<code>MEMORY.md</code> 是内存策略。</p>
         </li>
       </ul>
+      <p class="case-p">
+        想换个存法也行：<a href="blog/why-four-backends/">四种存储后端，一个形状</a> —— 默认是
+        DuckDB，也可以是 ClickHouse、PostgreSQL 或 SQLite。
+      </p>
     </section>
 
     <p class="footnote">
@@ -360,6 +359,7 @@
       没有使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名字仅作指代。
     </p>
   </div>
+</main>
 </main>
 
 <footer class="site-footer">

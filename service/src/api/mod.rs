@@ -324,6 +324,12 @@ pub fn router(state: AppState) -> Router {
             "/api/websites/{id}/stats/regions",
             get(stats::regions),
         )
+        // **The Umami name for the same report** — the official dashboard asks
+        // for `/stats/countries`, and without this its country panel is a 404.
+        .route(
+            "/api/websites/{id}/stats/countries",
+            get(stats::countries),
+        )
         .route(
             "/api/websites/{id}/stats/languages",
             get(stats::languages),

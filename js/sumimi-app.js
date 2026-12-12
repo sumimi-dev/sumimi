@@ -753,14 +753,14 @@
     var browsers = request('/api/websites/' + id + '/stats/browsers' + query + '&limit=' + BREAKDOWN_LIMIT);
     var os = request('/api/websites/' + id + '/stats/os' + query + '&limit=' + BREAKDOWN_LIMIT);
     var devices = request('/api/websites/' + id + '/stats/devices' + query + '&limit=' + BREAKDOWN_LIMIT);
-    var countries = request('/api/websites/' + id + '/stats/countries' + query + '&limit=' + BREAKDOWN_LIMIT);
+    var regions = request('/api/websites/' + id + '/stats/regions' + query + '&limit=' + BREAKDOWN_LIMIT);
     var languages = request('/api/websites/' + id + '/stats/languages' + query + '&limit=' + BREAKDOWN_LIMIT);
     var screens = request('/api/websites/' + id + '/stats/screens' + query + '&limit=' + BREAKDOWN_LIMIT);
     var events = request('/api/websites/' + id + '/stats/events' + query + '&limit=' + BREAKDOWN_LIMIT);
     var sessions = request('/api/websites/' + id + '/sessions' + query + '&limit=' + LOG_LIMIT);
     var eventLog = request('/api/websites/' + id + '/events' + query + '&limit=' + LOG_LIMIT);
 
-    Promise.all([stats, series, pages, referrers, browsers, os, devices, countries, languages, screens, events, sessions, eventLog])
+    Promise.all([stats, series, pages, referrers, browsers, os, devices, regions, languages, screens, events, sessions, eventLog])
       .then(function (results) {
         state.loading = false;
         renderDashboard({
@@ -771,7 +771,7 @@
           browsers: results[4],
           os: results[5],
           devices: results[6],
-          countries: results[7],
+          regions: results[7],
           languages: results[8],
           screens: results[9],
           events: results[10],
@@ -836,7 +836,7 @@
     grid.appendChild(breakdownCard('Browsers', data.browsers, 'name'));
     grid.appendChild(breakdownCard('Operating systems', data.os, 'name'));
     grid.appendChild(breakdownCard('Devices', data.devices, 'name'));
-    grid.appendChild(breakdownCard('Countries', data.countries, 'name'));
+    grid.appendChild(breakdownCard('Regions', data.regions, 'name'));
     grid.appendChild(breakdownCard('Languages', data.languages, 'name'));
     grid.appendChild(breakdownCard('Screens', data.screens, 'name'));
     grid.appendChild(breakdownCard('Custom events', data.events, 'name'));

@@ -182,3 +182,100 @@ fn the_header_column_is_renamed_and_its_value_stays() {
         "the header is the header the proxy sends"
     );
 }
+
+/// **The Umami name for the region report is answered too.**
+///
+/// The dashboard and the official Umami dashboard both ask for a country
+/// breakdown; our vocabulary calls the column `region`. **Both names must
+/// answer**, with the same numbers — otherwise the official dashboard's
+/// country panel is a 404 and the Umami v2 API is not unchanged after all.
+#[tokio::test]
+async fn the_umami_name_answers_the_same_report() {
+    let db_path = temp_path("umami-name");
+    let db = std::sync::Arc::new(Db::open(&db_path, "256MB").unwrap());
+    let (writer, _handle) = sumimi_service::writer::Writer::spawn(
+        db.clone(),
+        std::time::Duration::from_millis(200),
+        1000,
+    );
+    // The writer owns a blocking thread: without the guard the runtime never
+    // finishes and the test binary hangs instead of failing.
+    struct WriterGuard(sumimi_service::writer::Writer);
+    impl Drop for WriterGuard {
+        fn drop(&mut self) {
+            self.0.shutdown();
+        }
+    }
+    let _guard = WriterGuard(writer.clone());
+
+    let mut config = sumimi_service::config::Config::from_env_and_flags(
+        sumimi_service::config::Paths::new(
+            Some(db_path.parent().unwrap().to_path_buf()),
+            Some(db_path.clone()),
+            "duckdb",
+        ),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    config.jwt_secret = "test-secret".to_string();
+    let state = sumimi_service::api::AppState::new(
+        db.clone(),
+        std::sync::Arc::new(
+            sumimi_service::instance::SqliteInstance::open_in_memory().unwrap(),
+        ),
+        writer.clone(),
+        std::sync::Arc::new(config),
+        std::sync::Arc::new("test-secret".to_string()),
+    );
+    let app = sumimi_service::api::router(state);
+    let token = sumimi_service::auth::issue_token("test-secret", "user-1", "admin", "admin").unwrap();
+
+    use axum::body::Body;
+    use axum::http::StatusCode;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    let get = |uri: String| {
+        let app = app.clone();
+        let token = token.clone();
+        async move {
+            let request = axum::http::Request::builder()
+                .uri(uri)
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap();
+            let response = app.oneshot(request).await.unwrap();
+            let status = response.status();
+            let body = response.into_body().collect().await.unwrap().to_bytes();
+            (
+                status,
+                serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+            )
+        }
+    };
+
+    let (regions_status, regions) =
+        get("/api/websites/w1/stats/regions".to_string()).await;
+    let (countries_status, countries) =
+        get("/api/websites/w1/stats/countries".to_string()).await;
+
+    assert_eq!(
+        regions_status,
+        StatusCode::OK,
+        "the region report must answer"
+    );
+    assert_eq!(
+        countries_status,
+        StatusCode::OK,
+        "the Umami name must answer too — the official dashboard asks for it"
+    );
+    assert_eq!(
+        regions, countries,
+        "the two names must be the same report"
+    );
+}
