@@ -245,6 +245,16 @@ jobs:
               echo "**The measurement did not finish.** The run's log says why."
             fi
           } > audit.md
+          # **One open audit at a time** ⇒ ⇒ ⇒ the tracker is not a pile of
+          # near-identical issues ⇒ ⇒ ⇒ and the record of every run is still
+          # there — a closed issue is a record too ✓ ⇒ ⇒ ⇒ (the run's
+          # summary and its artifact carry the same numbers ✓).
+          gh issue list --state open --limit 100 --json number,title \
+            --jq ".[] | select(.title | startswith(\"The audit —\")) | .number" \
+            | while read -r stale; do
+                gh issue close "$stale" \
+                  --comment "Superseded by a newer run — the record stays here." || true
+              done
           gh issue create \
             --title "The audit — the engines, four axes — $(date -u +%Y-%m-%d) · ${GITHUB_SHA::7}" \
             --body-file audit.md \

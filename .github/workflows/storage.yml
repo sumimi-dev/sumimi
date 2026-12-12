@@ -182,6 +182,15 @@ jobs:
           if [ ! -s ledger.md ]; then
             TITLE="The storage ledger — the measurement did not finish — $(date -u +%Y-%m-%d) · ${GITHUB_SHA::7}"
           fi
+          # **One open ledger at a time** ⇒ ⇒ ⇒ the same rule as the audit's
+          # (see `ci.yml`): the tracker keeps one live record per kind, and
+          # the older ones stay as the ledger they are ✓.
+          gh issue list --state open --limit 100 --json number,title \
+            --jq ".[] | select(.title | startswith(\"The storage ledger\")) | .number" \
+            | while read -r stale; do
+                gh issue close "$stale" \
+                  --comment "Superseded by a newer run — the record stays here." || true
+              done
           gh issue create \
             --title "$TITLE" \
             --body-file ledger.md \
