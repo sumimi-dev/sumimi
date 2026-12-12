@@ -228,6 +228,24 @@ fn is_public(path: &str) -> bool {
         || path.starts_with("/docs/")
 }
 
+/// Say how long the request took, in a header.
+///
+/// **The number is the server's own** — the time the handler spent — because
+/// that is the ruler two engines are compared by. It is a header and not a
+/// field, so the shape of the answer does not change and the Umami dashboard
+/// is not disturbed.
+async fn timing(request: Request, next: Next) -> Response {
+    let started = Instant::now();
+    let mut response = next.run(request).await;
+    let millis = started.elapsed().as_millis();
+    if let Ok(value) = axum::http::HeaderValue::from_str(&millis.to_string()) {
+        response
+            .headers_mut()
+            .insert(HeaderName::from_static("x-sumimi-query-ms"), value);
+    }
+    response
+}
+
 /// Refuse every request that does not carry a valid token.
 ///
 /// One place, so a new route cannot forget it.
@@ -436,5 +454,8 @@ pub fn router(state: AppState) -> Router {
             state.clone(),
             require_auth,
         ))
+        // The timing is the outermost layer: it measures the whole request,
+        // the auth and the work alike.
+        .layer(axum::middleware::from_fn(timing))
         .with_state(state)
 }

@@ -413,6 +413,10 @@ curl -X POST https://analytics.example.com/api/websites \
       </table>
     </div>
     <p>
+      每个响应都带 <code>x-sumimi-query-ms</code>：服务器自己那件事做了多少毫秒。
+      它在干活的地方量，所以两个引擎是同一把尺子量的 —— 而且它是响应头，答案的形状一点没变。
+    </p>
+    <p>
       读取只能看到已经提交的数据，提交每
       <code>SUMIMI_FLUSH_INTERVAL_SECS</code> 秒发生一次（默认两秒）。所以刚采集到的一次页面浏览
       可能要过几秒才出现。

@@ -779,6 +779,20 @@ p {
   color: var(--text-faint);
 }
 
+/* The readout of how long the queries took. */
+.timing {
+  padding: 3px 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--blue-fg);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
 .wall-status b {
   color: var(--text-muted);
   font-weight: 600;

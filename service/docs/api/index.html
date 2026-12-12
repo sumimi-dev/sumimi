@@ -428,6 +428,11 @@ curl -X POST https://analytics.example.com/api/websites \
       </table>
     </div>
     <p>
+      Every response carries <code>x-sumimi-query-ms</code>: how long the server's own work
+      took, in milliseconds. It is measured where the work happens, so two engines are compared
+      by the same ruler — and it is a header, so the shape of the answer does not change.
+    </p>
+    <p>
       Reads only see data that has been committed, which happens every
       <code>SUMIMI_FLUSH_INTERVAL_SECS</code> seconds (two by default). A page view that was
       just collected may therefore take a couple of seconds to show up.

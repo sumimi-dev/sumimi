@@ -46,12 +46,21 @@
   var TOKEN_KEY = 'sumimi.token';
   var THEME_KEY = 'sumimi.theme';
 
-  /** Time ranges offered by the picker, in milliseconds. */
+  /**
+   * Time ranges offered by the picker, in milliseconds.
+   *
+   * The long ones are there because the history is the point: three years of
+   * a site's traffic is what a season is measured against.
+   */
   var RANGES = [
     { id: '24h', label: 'Last 24 hours', ms: 24 * 60 * 60 * 1000 },
     { id: '7d', label: 'Last 7 days', ms: 7 * 24 * 60 * 60 * 1000 },
     { id: '30d', label: 'Last 30 days', ms: 30 * 24 * 60 * 60 * 1000 },
-    { id: '90d', label: 'Last 90 days', ms: 90 * 24 * 60 * 60 * 1000 }
+    { id: '90d', label: 'Last 90 days', ms: 90 * 24 * 60 * 60 * 1000 },
+    { id: '6mo', label: 'Last 6 months', ms: 182 * 24 * 60 * 60 * 1000 },
+    { id: '1y', label: 'Last year', ms: 365 * 24 * 60 * 60 * 1000 },
+    { id: '2y', label: 'Last 2 years', ms: 730 * 24 * 60 * 60 * 1000 },
+    { id: '3y', label: 'Last 3 years', ms: 1095 * 24 * 60 * 60 * 1000 }
   ];
 
   /**
@@ -183,6 +192,15 @@
 
   /** The bar at the top of the window that shows the loading. */
   var loadBar = null;
+
+  /**
+   * What the last load cost: how many queries it asked, how long the slowest
+   * one took on the server, and how long the whole thing took here.
+   *
+   * The server's number is the one that is shown — it is measured where the
+   * work happens, so it is the ruler two engines are compared by.
+   */
+  var lastLoad = { count: 0, server: 0, total: 0 };
 
   // --- small helpers -------------------------------------------------------
 
@@ -406,6 +424,8 @@
       headers.Authorization = 'Bearer ' + state.token;
     }
 
+    var started = Date.now();
+
     return fetch(API_URL + path, {
       method: opts.method || 'GET',
       headers: headers,
@@ -413,6 +433,9 @@
       credentials: 'omit',
       mode: 'cors'
     }).then(function (response) {
+      // The server says how long its own work took.
+      var serverMs = parseInt(response.headers.get('x-sumimi-query-ms') || '', 10);
+
       return response.text().then(function (text) {
         var payload = null;
         if (text) {
@@ -431,6 +454,9 @@
           var message = (payload && payload.error) || ('Request failed (' + response.status + ')');
           throw new ApiError(String(message), response.status);
         }
+
+        lastLoad.count += 1;
+        if (!isNaN(serverMs) && serverMs > lastLoad.server) lastLoad.server = serverMs;
 
         return payload;
       });
@@ -1054,6 +1080,10 @@
             el('span', { class: 'lamp' }),
             el('span', { text: 'Live' })
           ]),
+          el('span', { id: 'sumimi-wall-slowest' }, [
+            el('span', { text: 'Slowest ' }),
+            el('b', { text: '—' })
+          ]),
           el('span', {}, [
             el('span', { text: 'Updated ' }),
             el('b', { id: 'sumimi-wall-updated', text: '—' })
@@ -1228,6 +1258,8 @@
   function loadWall() {
     startLoading();
     setWallState(true);
+    lastLoad = { count: 0, server: 0, total: 0 };
+    var started = Date.now();
 
     return request('/api/websites')
       .then(function (websites) {
@@ -1254,6 +1286,8 @@
       .then(function () {
         stopLoading();
         setWallState(false);
+        lastLoad.total = Date.now() - started;
+        showTiming();
       })
       .catch(function (error) {
         stopLoading();
@@ -1357,6 +1391,29 @@
     var updated = document.getElementById('sumimi-wall-updated');
     if (updated) {
       updated.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    }
+  }
+
+  /**
+   * Say what the load cost.
+   *
+   * The number is the slowest query on the server; the whole load, measured
+   * here, is in the tooltip.
+   */
+  function showTiming() {
+    var text = lastLoad.server ? lastLoad.server + ' ms' : '—';
+
+    var slowest = document.getElementById('sumimi-wall-slowest');
+    if (slowest) {
+      var number = slowest.querySelector('b');
+      if (number) number.textContent = text;
+    }
+
+    var site = document.getElementById('sumimi-site-timing');
+    if (site) {
+      site.textContent = text;
+      site.title = lastLoad.count + ' queries · the slowest took ' + text +
+        ' on the server; the whole screen took ' + lastLoad.total + ' ms here';
     }
   }
 
@@ -1716,6 +1773,8 @@
     var query = statsQuery();
 
     startLoading();
+    lastLoad = { count: 0, server: 0, total: 0 };
+    var started = Date.now();
 
     var requests = [
       request('/api/websites/' + id + '/stats' + query),
@@ -1741,6 +1800,7 @@
     Promise.all(requests)
       .then(function (results) {
         stopLoading();
+        lastLoad.total = Date.now() - started;
 
         var data = {
           stats: results[0],
@@ -1761,6 +1821,7 @@
 
         state.site = { website: website, data: data };
         renderSite();
+        showTiming();
       })
       .catch(function (error) {
         stopLoading();
@@ -1835,6 +1896,13 @@
       }
     }, ['✕']);
 
+    var timing = el('span', {
+      class: 'timing',
+      id: 'sumimi-site-timing',
+      title: 'How long the queries took',
+      text: '—'
+    });
+
     var tvButton = el('button', {
       type: 'button',
       class: 'btn btn-sm',
@@ -1846,6 +1914,7 @@
     }, ['TV']);
 
     modalRoot._head.appendChild(el('div', { class: 'modal-tools' }, [
+      timing,
       compareButton,
       exportButton,
       tvButton,
