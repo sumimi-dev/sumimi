@@ -151,6 +151,7 @@
     'site.wider': { en: 'Fill the screen', zh: '铺满屏幕', ja: '画面いっぱいに', es: 'Llenar la pantalla' },
     'site.timing': { en: 'How long the queries took', zh: '查询花了多久', ja: 'クエリの所要時間', es: 'Cuánto tardaron las consultas' },
     'site.compare': { en: 'Compare', zh: '对比', ja: '比較', es: 'Comparar' },
+    'site.more': { en: 'More', zh: '更多', ja: 'その他', es: 'Más' },
     'site.noCompare': { en: 'There is no earlier period to compare with', zh: '没有更早的周期可比', ja: '比較できる前の期間はありません', es: 'No hay un periodo anterior con el que comparar' },
     'site.removeFilter': { en: 'Remove this filter', zh: '去掉这个筛选', ja: 'このフィルターを外す', es: 'Quitar este filtro' },
     'site.removeFilterOf': { en: 'Remove the ', zh: '去掉 ', ja: ' を外す', es: 'Quitar el filtro de ' },
@@ -3765,13 +3766,13 @@
 
     var closeButton = el('button', {
       type: 'button',
-      class: 'btn btn-sm',
-      title: t('tv.back'),
-      'aria-label': t('tv.back'),
+      class: 'btn btn-icon',
+      title: t('shell.wall'),
+      'aria-label': t('shell.wall'),
       onclick: function () {
         closeSite();
       }
-    }, ['\u2190 ' + t('shell.wall')]);
+    }, ['\u2190']);
 
     var timing = el('span', {
       class: 'timing',
@@ -3800,14 +3801,24 @@
       }
     }, ['\u2699']);
 
+    // **The rest is behind one button** ⇒ ⇒ ⇒ (six controls in a row is a
+    // row of buttons ⇒ ⇒ ⇒ — and on a phone it wraps over three lines ⇒ ⇒
+    // ⇒ and says nothing about which of them matter ⇒ ⇒ ⇒).
+    var moreMenu = el('details', { class: 'more-menu' }, [
+      el('summary', { class: 'btn btn-icon', title: t('site.more'), 'aria-label': t('site.more') }, ['\u22ef']),
+      el('div', { class: 'more-menu-box' }, [
+        exportButton,
+        tvButton,
+        configButton,
+        wideButton
+      ])
+    ]);
+
     head.appendChild(el('div', { class: 'page-tools' }, [
       rangePicker(),
       timing,
       compareButton,
-      exportButton,
-      tvButton,
-      configButton,
-      wideButton,
+      moreMenu,
       closeButton
     ]));
 
