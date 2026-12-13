@@ -4880,7 +4880,22 @@
     if (granularity() === 'hour') {
       return date.toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit' });
     }
+    // **A window that spans years says the year** ⇒ ⇒ ⇒ ("Mar 09" and "Nov
+    // 27" are two years apart ⇒ ⇒ ⇒ — and nothing on the axis says so ⇒ ⇒
+    // ⇒).
+    if (spansYears()) {
+      return date.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: '2-digit' });
+    }
     return date.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+  }
+
+  /**
+   * Does the window on screen reach over a year?
+   * @returns {boolean}
+   */
+  function spansYears() {
+    var window = rangeWindow();
+    return (window.end - window.start) > 400 * 24 * 60 * 60 * 1000;
   }
 
   // --- boot -----------------------------------------------------------------
