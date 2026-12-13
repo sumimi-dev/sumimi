@@ -9,8 +9,7 @@
 //! look at, import and save.
 
 use axum::extract::{Path, Query, State};
-use axum::http::{header, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::http::StatusCode;
 use axum::Json;
 use serde::Deserialize;
 
@@ -66,24 +65,6 @@ pub async fn set_debug_mode(
         .unwrap_or(false);
     crate::debug::set(state.instance.as_ref(), on).map_err(ApiError::internal)?;
     Ok(Json(serde_json::json!({ "enabled": on })))
-}
-
-/// `GET /debug` — the debug page, when the mode is on.
-///
-/// **Off means 404** ⇒ ⇒ — the page is not there at all ⇒ ⇒, not an empty
-/// one ⇒ ⇒.
-pub async fn debug_page(State(state): State<AppState>) -> Result<Response, ApiError> {
-    if !crate::debug::enabled(state.instance.as_ref()) {
-        return Err(ApiError::NotFound("the debug mode is off".into()));
-    }
-    Ok((
-        [
-            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-store"),
-        ],
-        crate::debug::page(),
-    )
-        .into_response())
 }
 
 /// `POST /api/logs` — write a line to the log.

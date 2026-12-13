@@ -777,6 +777,20 @@
    * @param {string} what  what went wrong, in words
    * @param {string} [where]  which request it was
    */
+  /**
+   * Something in the state changed — **and the trace says what.**
+   * @param {string} what
+   */
+  function noteState(what) {
+    trace(what, {
+      view: state.view,
+      site: state.openSiteId,
+      range: state.range,
+      offset: state.offset || 0,
+      filters: state.filters
+    });
+  }
+
   function noteFailure(what, where) {
     state.report = { what: what, where: where || '', at: Date.now() };
     var button = document.getElementById('sumimi-report');
@@ -807,11 +821,73 @@
     return lines.join('\n');
   }
 
+  // --- the trace ------------------------------------------------------------
+  //
+  // **The browser's own tools are where a developer looks** ⇒ ⇒ — the console
+  // is the sink ⇒ ⇒, and what DevTools cannot know is what the page is
+  // *doing* ⇒ ⇒ — so the mode writes that into the console ⇒ ⇒.
+  //
+  // **Nothing is written unless the mode is on** ⇒ ⇒ (the mode is the
+  // instance's own switch ⇒ ⇒).
+
+  /** Whether the trace is on — the instance's own switch. */
+  var traceOn = false;
+
+  /**
+   * Write a line of the trace.
+   * @param {string} label
+   * @param {*} [detail]
+   */
+  function trace(label, detail) {
+    if (!traceOn) return;
+    if (detail === undefined) console.log('[sumimi] ' + label);
+    else console.log('[sumimi] ' + label, detail);
+  }
+
+  /**
+   * The console's handle on the page — **`sumimi()` in the console.**
+   *
+   * It prints the requests as a table ⇒ ⇒ (DevTools shows it as one ✓) and
+   * hands back the state object ⇒ ⇒.
+   * @returns {object}
+   */
+  function installConsoleHelper() {
+    window.sumimi = function () {
+      var debug = window.SUMIMI_DEBUG;
+      console.log('%c sumimi ', 'background:#ff8a3d;color:#0b1220;font-weight:600');
+      if (!debug) {
+        console.log('the page has not handed over its state yet');
+        return null;
+      }
+      console.log('%cstate', 'color:#ff8a3d', debug.state);
+      console.log('%ctiming', 'color:#ff8a3d', debug.timing);
+      console.table(debug.requests.slice(-30).reverse());
+      if (debug.errors.length) console.warn('%cerrors', 'color:#ff6b81', debug.errors);
+      return debug;
+    };
+
+    // **DevTools can draw our objects as a tree** ⇒ ⇒ — a formatter of our
+    // own ⇒ ⇒ (the console's own way of showing an object is a wall of text
+    // ⇒ ⇒).
+    if (window.devtoolsFormatters) {
+      window.devtoolsFormatters.define('sumimi', function (object) {
+        var rows = [];
+        Object.keys(object).forEach(function (key) {
+          var value = object[key];
+          rows.push({
+            key: key,
+            value: typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value)
+          });
+        });
+        return rows;
+      });
+    }
+  }
+
   /**
    * The debug object — **what the page knows about itself.**
    *
-   * It is read by the tools (see `service/src/debug_layer.js`) and by nothing
-   * else ⇒ ⇒.
+   * It is read by the console (`sumimi()`) and by the tools ⇒ ⇒.
    */
   function installDebugObject() {
     window.SUMIMI_DEBUG = {
@@ -869,6 +945,7 @@
         message: event.message || String(event.error || ''),
         where: (event.filename || '') + ':' + (event.lineno || 0)
       });
+      console.error('[sumimi] ' + (event.message || String(event.error || '')));
       noteFailure(event.message || String(event.error || ''), 'a script');
     });
     window.addEventListener('unhandledrejection', function (event) {
@@ -880,8 +957,11 @@
         message: message,
         where: ''
       });
+      console.error('[sumimi] unhandled rejection: ' + message);
       noteFailure(message, 'a promise');
     });
+
+    installConsoleHelper();
   }
 
   /** Root element; the backend's HTML shell provides `<div id="app">`. */
@@ -1245,8 +1325,21 @@
         lastLoad.count += 1;
         if (!isNaN(serverMs) && serverMs > lastLoad.server) lastLoad.server = serverMs;
         // **The request is remembered** ⇒ ⇒ (the tools read it ⇒ ⇒).
-        recordRequest(path, response.status, text ? text.length : 0,
-          Array.isArray(payload) ? payload.length : null);
+        var rows = Array.isArray(payload) ? payload.length : null;
+        recordRequest(path, response.status, text ? text.length : 0, rows);
+
+        // **The trace says what came back** ⇒ ⇒ — the path, the status, the
+        // size, the rows and the time the server took ⇒ ⇒.
+        trace('← ' + response.status + ' ' + path, {
+          bytes: text ? text.length : 0,
+          rows: rows,
+          serverMs: isNaN(serverMs) ? null : serverMs
+        });
+        // **And the Performance panel has it too** ⇒ ⇒ (a mark per request ⇒
+        // ⇒ — the browser draws the timeline ⇒ ⇒).
+        if (window.performance && performance.mark) {
+          performance.mark('sumimi ' + response.status + ' ' + path);
+        }
 
         return payload;
       });
@@ -1255,6 +1348,7 @@
         // **A request that failed is something that went wrong** ⇒ ⇒ (the
         // reader is told about it ⇒ ⇒ — and the report button appears ⇒ ⇒).
         noteFailure(error.message || String(error.status || ''), path);
+        trace('✗ ' + path, error.message || String(error.status || ''));
         throw error;
       }
       // Network failure, CORS, DNS, offline...
@@ -2004,6 +2098,7 @@
                 state.offset = 0;
                 menu.removeAttribute('open');
                 syncRangeButtons();
+                noteState('the window changed');
                 saveView(currentView());
                 writeHashState();
                 reloadEverything();
@@ -2048,6 +2143,7 @@
             customRange.removeAttribute('open');
             menu.removeAttribute('open');
             syncRangeButtons();
+            noteState('the window changed');
             saveView(currentView());
             writeHashState();
             reloadEverything();
@@ -2106,6 +2202,7 @@
 
     state.offset = back;
     syncRangeButtons();
+    noteState('the window moved');
     saveView(currentView());
     writeHashState();
     reloadEverything();
@@ -2289,14 +2386,27 @@
           navLink(t('shell.wall'), 'wall'),
           navLink(t('shell.health'), 'status'),
           navLink(t('shell.settings'), 'settings'),
-          // **The debug page is there only when the mode is on** ⇒ ⇒ — the
-          // instance's own switch ⇒ ⇒.
-          state.debug ? el('button', {
+          // **The debug mode is a switch** ⇒ ⇒ — the instance's own ⇒ ⇒ —
+          // and it turns the trace on ⇒ ⇒ (the console is where the trace
+          // goes ⇒ ⇒).
+          el('button', {
             type: 'button',
-            class: 'side-link',
+            class: 'side-link' + (state.debug ? ' is-active' : ''),
             title: t('shell.debug'),
-            onclick: function () { window.open('/debug', '_blank'); }
-          }, [icon('debug'), el('span', { text: t('shell.debug') })]) : null
+            onclick: function () {
+              var on = !state.debug;
+              request('/api/debug', { method: 'PUT', body: { enabled: on } })
+                .then(function () {
+                  state.debug = on;
+                  traceOn = on;
+                  if (on) trace('the debug mode is on');
+                  renderShell();
+                })
+                .catch(function (error) {
+                  console.error('[sumimi] ' + errorMessage(error));
+                });
+            }
+          }, [icon('debug'), el('span', { text: t('shell.debug') })])
         ]),
         el('div', { class: 'side-list side-sites' }, [
           el('p', { class: 'side-title' }, [
@@ -2965,6 +3075,7 @@
    * Load the wall: the list of websites, then the data of each.
    */
   function loadWall() {
+    trace('load the wall');
     startLoading();
     setWallState(true);
     lastLoad = { count: 0, server: 0, total: 0 };
@@ -4369,6 +4480,7 @@
    * @param {string} id  the website id
    */
   function openSite(id) {
+    trace('open the site ' + id);
     // The wall keeps its own window; the site brings its own.
     saveView(state.wallView);
     state.openSiteId = id;
@@ -4383,6 +4495,7 @@
 
   /** Back to the wall. */
   function closeSite() {
+    trace('back to the wall');
     if (state.openSiteId) saveView(viewOf(state.openSiteId));
     state.openSiteId = null;
     state.site = null;
@@ -4396,6 +4509,7 @@
 
   /** Load everything the site view shows. */
   function loadSite() {
+    trace('load the site');
     var website = findWebsite(state.openSiteId);
     if (!wallRoot) return;
 
@@ -5011,6 +5125,7 @@
     }
     writeHashState();
     loadSite();
+    noteState('a filter changed');
   }
 
   /**
@@ -5955,11 +6070,15 @@
     state.views = readViews();
     state.sideOff = readSide();
     renderShell();
-    // **The instance's debug mode** ⇒ ⇒ (it decides whether the way into the
-    // debug page is there at all ⇒ ⇒).
+    // **The instance's debug mode** ⇒ ⇒ — it turns the trace on ⇒ ⇒ (the
+    // console is where it goes ⇒ ⇒).
     request('/api/debug').then(function (result) {
       state.debug = !!(result && result.enabled);
-      if (state.debug) renderShell();
+      traceOn = state.debug;
+      if (state.debug) {
+        trace('the debug mode is on');
+        renderShell();
+      }
     }).catch(function () {
       /* an instance without the endpoint simply has no debug mode */
     });

@@ -1,20 +1,14 @@
-//! The debug page — **the instance's own picker, around the dashboard.**
+//! The debug mode — **the switch, and nothing else.**
 //!
-//! It is behind the instance's own switch ⇒ ⇒ — off by default ⇒ ⇒ — and the
-//! picker is served from here ⇒ ⇒ (the local tool injects the same file ⇒ ⇒ —
-//! see `scripts/debug-proxy.mjs`).
+//! The mode is off by default ⇒ ⇒. When it is on, the dashboard writes a
+//! trace of what it does into the console ⇒ ⇒ — every request, every state
+//! change, every error ⇒ ⇒ — so the browser's own tools can show it ⇒ ⇒.
 //!
-//! ⇒ ⇒ The page is **the outer layer** ⇒ ⇒: the dashboard sits in an iframe ⇒
-//! ⇒ and the picker reads the frame's DOM ⇒ ⇒ (same origin ⇒ ⇒, so it can
-//! ⇒ ⇒), and the product itself has no debugging interface at all ⇒ ⇒.
+//! ⇒ ⇒ **There is no page of our own** ⇒ ⇒ — the elements, the styles and
+//! the network are the browser's business ⇒ ⇒; what only we know is what the
+//! page is *doing* ⇒ ⇒, and that is what the mode turns on ⇒ ⇒.
 
 use crate::instance::Instance;
-
-/// The page — the dashboard in an iframe, with the tools beside it.
-///
-/// **It is a tool of its own** ⇒ ⇒ — the elements, the state, the requests
-/// and the errors ⇒ ⇒ — and the dashboard carries nothing of it ⇒ ⇒.
-const PAGE: &str = include_str!("debug_page.html");
 
 /// The setting that holds the switch.
 const SWITCH: &str = "debug";
@@ -31,9 +25,4 @@ pub fn enabled(instance: &dyn Instance) -> bool {
 pub fn set(instance: &dyn Instance, on: bool) -> anyhow::Result<()> {
     instance.set_setting(SWITCH, if on { "on" } else { "off" })?;
     Ok(())
-}
-
-/// The page — the dashboard in an iframe, with the tools beside it.
-pub fn page() -> &'static str {
-    PAGE
 }
