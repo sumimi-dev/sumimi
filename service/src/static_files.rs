@@ -31,6 +31,7 @@ const APP_SHELL: &str = r#"<!doctype html>
 </head>
 <body>
 <div id="app"><noscript>Sumimi needs JavaScript for the dashboard. The API works without it.</noscript></div>
+<script src="{base}/sumimi-icons.js" defer></script>
 <script src="{base}/sumimi-app.js" defer></script>
 </body>
 </html>

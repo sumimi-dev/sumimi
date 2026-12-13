@@ -151,6 +151,9 @@
     'site.wider': { en: 'Fill the screen', zh: '铺满屏幕', ja: '画面いっぱいに', es: 'Llenar la pantalla' },
     'site.timing': { en: 'How long the queries took', zh: '查询花了多久', ja: 'クエリの所要時間', es: 'Cuánto tardaron las consultas' },
     'site.compare': { en: 'Compare', zh: '对比', ja: '比較', es: 'Comparar' },
+    'site.map': { en: 'Where the visitors are', zh: '访客在哪儿', ja: '訪問者がいる場所', es: 'Dónde están los visitantes' },
+    'site.mapLoading': { en: 'The map is loading…', zh: '地图正在加载……', ja: '地図を読み込んでいます……', es: 'Cargando el mapa…' },
+    'site.mapMissing': { en: 'The map could not be loaded.', zh: '地图没有加载出来。', ja: '地図を読み込めませんでした。', es: 'No se pudo cargar el mapa.' },
     'site.more': { en: 'More', zh: '更多', ja: 'その他', es: 'Más' },
     'site.noCompare': { en: 'There is no earlier period to compare with', zh: '没有更早的周期可比', ja: '比較できる前の期間はありません', es: 'No hay un periodo anterior con el que comparar' },
     'site.removeFilter': { en: 'Remove this filter', zh: '去掉这个筛选', ja: 'このフィルターを外す', es: 'Quitar este filtro' },
@@ -539,16 +542,12 @@
   }
 
   /**
-   * The little glyph in front of a navigation entry.
-   *
-   * **Three shapes, drawn here** ⇒ ⇒ ⇒ (a font's icons are not the same on
-   * every machine ⇒ ⇒ ⇒ and the bar on the left is the one place that has
-   * to look the same everywhere ⇒ ⇒ ⇒).
+   * The icons of the navigation — the names of the icons, not the pictures.
    */
   var NAV_ICONS = {
-    wall: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>',
-    status: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></svg>',
-    settings: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12"/><circle cx="5.5" cy="4.5" r="1.7"/><circle cx="10.5" cy="8" r="1.7"/><circle cx="6.5" cy="11.5" r="1.7"/></svg>'
+    wall: 'wall',
+    status: 'health',
+    settings: 'settings'
   };
 
   /** How often the wall refreshes itself, in milliseconds. */
@@ -1318,11 +1317,39 @@
    */
   var LOGO_SVG = '<svg class="logo" viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>';
 
+  /** Where the dashboard's own files live (the map is one of them). */
+  var APP_BASE = (function () {
+    var script = document.currentScript;
+    if (!script || !script.src) return '';
+    return script.src.replace(/[^/]*$/, '');
+  })();
+
   /** @returns {SVGElement} */
   function pawLogo() {
     var holder = document.createElement('span');
     holder.innerHTML = LOGO_SVG;
     return holder.firstChild;
+  }
+
+  /**
+   * One of the icons.
+   *
+   * **The icons are drawn once, by hand** ⇒ ⇒ ⇒ (the geometry is
+   * x-cmd/iconbase's ⇒ ⇒ ⇒ and the colours were rewritten for our surfaces
+   * ⇒ ⇒ ⇒) ⇒ ⇒ **and they are the size a person reads at a glance** ⇒ ⇒
+   * ⇒ (an icon that is a hairline is a smudge ⇒ ⇒ ⇒).
+   *
+   * @param {string} name
+   * @param {string} [className]
+   * @returns {HTMLElement}
+   */
+  function icon(name, className) {
+    var holder = el('span', { class: 'icon' + (className ? ' ' + className : '') });
+    var set = window.SUMIMI_ICONS || {};
+    var body = set[name];
+    if (!body) return holder;
+    holder.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>';
+    return holder;
   }
 
   // --- the loading bar -----------------------------------------------------
@@ -1473,6 +1500,7 @@
     // and says nothing about which window is in force ⇒ ⇒ ⇒).
     var menu = el('details', { class: 'range-menu' }, [
       el('summary', { class: 'range-current', title: rangeLabel() }, [
+        icon('clock', 'icon-sm'),
         // **The button says which window is in force** ⇒ ⇒ ⇒ (it is painted
         // when the button is made ⇒ ⇒ ⇒ — the sync runs before the buttons
         // exist ⇒ ⇒ ⇒, and a control that starts empty stays empty).
@@ -1582,7 +1610,7 @@
         'aria-current': state.view === view ? 'page' : null,
         onclick: function () { go(view); }
       }, [
-        el('span', { class: 'side-icon', html: NAV_ICONS[view] || '' }),
+        icon(NAV_ICONS[view] || 'wall'),
         el('span', { text: label })
       ]);
     }
@@ -1984,6 +2012,7 @@
     markerGroups = [];
     var select = el('details', { class: 'marked-select', id: 'sumimi-markers' }, [
       el('summary', {}, [
+        icon('marked', 'icon-sm'),
         el('span', { text: t('shell.marked') }),
         el('span', { class: 'marked-count', id: 'sumimi-marked-count' })
       ]),
@@ -2292,6 +2321,25 @@
     });
     host._sumimiObserver.observe(host);
   }
+
+  /**
+   * The world map — a file of paths, and only the pages that need it load it.
+   * @returns {Promise<object>}
+   */
+  function loadMap() {
+    if (window.SUMIMI_MAP) return Promise.resolve(window.SUMIMI_MAP);
+    if (mapLoading) return mapLoading;
+    mapLoading = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = APP_BASE + 'sumimi-map.js';
+      script.onload = function () { resolve(window.SUMIMI_MAP); };
+      script.onerror = function () { reject(new Error('the map did not load')); };
+      document.head.appendChild(script);
+    });
+    return mapLoading;
+  }
+
+  var mapLoading = null;
 
   /**
    * How many panels on a row, when the reader has not said.
@@ -3748,7 +3796,7 @@
       onclick: function () {
         exportCsv(website, data);
       }
-    }, [t('shell.csv')]);
+    }, [icon('csv', 'icon-sm'), el('span', { text: t('shell.csv') })]);
 
     var wideButton = el('button', {
       type: 'button',
@@ -3792,17 +3840,17 @@
         closeSite();
         openTv(website.id);
       }
-    }, [t('wall.tv')]);
+    }, [icon('tv', 'icon-sm'), el('span', { text: t('wall.tv') })]);
 
     var configButton = el('button', {
       type: 'button',
       class: 'btn btn-icon',
-      title: 'This website\u2019s configuration',
-      'aria-label': 'This website\u2019s configuration',
+      title: t('config.thisSite'),
+      'aria-label': t('config.thisSite'),
       onclick: function () {
         openConfig(website.id);
       }
-    }, ['\u2699']);
+    }, [icon('settings', 'icon-sm')]);
 
     // **The rest is behind one button** ⇒ ⇒ ⇒ (six controls in a row is a
     // row of buttons ⇒ ⇒ ⇒ — and on a phone it wraps over three lines ⇒ ⇒
@@ -3889,12 +3937,17 @@
     // The traffic chart.
     var chartCard = el('section', { class: 'card card-wide' }, [
       el('h2', { class: 'card-title' }, [
+        icon('pageviews', 'card-icon'),
         el('span', { text: t('site.overTime') }),
         el('span', { class: 'card-note', text: rangeLabel() })
       ]),
       el('div', { class: 'chart-wrap', id: 'sumimi-chart' })
     ]);
     inner.appendChild(chartCard);
+
+    // **The map** ⇒ ⇒ ⇒ (where the visitors are is a question the numbers
+    // alone cannot answer ⇒ ⇒ ⇒).
+    inner.appendChild(mapCard(data.regions || []));
 
     if (hasComparison() && data.previous) {
       chartCard.appendChild(el('div', { class: 'chart-legend' }, [
@@ -3907,15 +3960,15 @@
 
     // The breakdowns.
     var grid = el('div', { class: 'grid' });
-    grid.appendChild(breakdownCard(t('site.topPages'), data.pages, 'url'));
-    grid.appendChild(breakdownCard(t('site.referrers'), data.referrers, 'referrer'));
-    grid.appendChild(breakdownCard(t('site.browsers'), data.browsers, 'browser'));
-    grid.appendChild(breakdownCard(t('site.operatingSystems'), data.os, 'os'));
-    grid.appendChild(breakdownCard(t('site.devices'), data.devices, 'device'));
-    grid.appendChild(breakdownCard(t('panel.regions'), data.regions, 'region'));
-    grid.appendChild(breakdownCard(t('site.languages'), data.languages, null));
-    grid.appendChild(breakdownCard(t('site.screens'), data.screens, null));
-    grid.appendChild(breakdownCard(t('site.customEvents'), data.events, null));
+    grid.appendChild(breakdownCard(t('site.topPages'), data.pages, 'url', 'pages'));
+    grid.appendChild(breakdownCard(t('site.referrers'), data.referrers, 'referrer', 'sources'));
+    grid.appendChild(breakdownCard(t('site.browsers'), data.browsers, 'browser', 'browsers'));
+    grid.appendChild(breakdownCard(t('site.operatingSystems'), data.os, 'os', 'os'));
+    grid.appendChild(breakdownCard(t('site.devices'), data.devices, 'device', 'devices'));
+    grid.appendChild(breakdownCard(t('panel.regions'), data.regions, 'region', 'regions'));
+    grid.appendChild(breakdownCard(t('site.languages'), data.languages, null, 'languages'));
+    grid.appendChild(breakdownCard(t('site.screens'), data.screens, null, 'screens'));
+    grid.appendChild(breakdownCard(t('site.customEvents'), data.events, null, 'events'));
     inner.appendChild(grid);
 
     inner.appendChild(sessionsCard(data.sessions || []));
@@ -3931,6 +3984,15 @@
     }
     return rangeName(state.range);
   }
+
+  /** The icon of each number on the page. */
+  var TILE_ICONS = {
+    pageviews: 'pageviews',
+    visitors: 'visitors',
+    views: 'views',
+    bounces: 'bounces',
+    duration: 'duration'
+  };
 
   /**
    * One metric tile.
@@ -3965,10 +4027,100 @@
     });
 
     return el('article', { class: 'tile' }, [
-      el('h3', { class: 'tile-label', text: label }),
+      el('h3', { class: 'tile-label' }, [
+        icon(TILE_ICONS[kind] || 'pageviews', 'tile-icon'),
+        el('span', { text: label })
+      ]),
       el('p', { class: 'tile-value', text: known ? shown : '—' }),
       el('p', { class: 'tile-change', title: comparable ? t('site.vsPrevious') : t('site.noEarlier') }, [delta])
     ]);
+  }
+
+  /**
+   * The map: the world, with the countries the visitors came from.
+   *
+   * **A country you can click** ⇒ ⇒ ⇒ (the region filter is one click away
+   * ⇒ ⇒ ⇒ — the map is not a picture, it is a filter with a picture on it
+   * ⇒ ⇒ ⇒).
+   *
+   * @param {Array} rows  the region breakdown
+   * @returns {HTMLElement}
+   */
+  function mapCard(rows) {
+    var card = el('section', { class: 'card card-wide' }, [
+      el('h2', { class: 'card-title' }, [
+        icon('map', 'card-icon'),
+        el('span', { text: t('site.map') }),
+        el('span', { class: 'card-note', text: t('site.clickToFilter') })
+      ]),
+      el('div', { class: 'map-holder', text: t('site.mapLoading') })
+    ]);
+
+    loadMap().then(function (map) {
+      var holder = card.querySelector('.map-holder');
+      if (!holder || !map) return;
+      clear(holder);
+      holder.appendChild(drawMap(map, rows));
+    }).catch(function () {
+      var holder = card.querySelector('.map-holder');
+      if (holder) holder.textContent = t('site.mapMissing');
+    });
+
+    return card;
+  }
+
+  /**
+   * Draw the map, with the countries the visitors came from in blue.
+   * @param {object} map
+   * @param {Array} rows
+   * @returns {SVGElement}
+   */
+  function drawMap(map, rows) {
+    var values = {};
+    (rows || []).forEach(function (row) {
+      var code = String(row.name || '').toUpperCase();
+      if (code.length === 2) values[code] = row.value;
+    });
+
+    var max = 0;
+    Object.keys(values).forEach(function (code) {
+      if (values[code] > max) max = values[code];
+    });
+
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', map.viewBox || ('0 0 ' + map.width + ' ' + map.height));
+    svg.setAttribute('class', 'map');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', t('site.map'));
+
+    Object.keys(map.countries).forEach(function (code) {
+      var path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', map.countries[code]);
+      path.setAttribute('class', 'map-country');
+      path.setAttribute('data-code', code);
+
+      var value = values[code] || 0;
+      if (value && max) {
+        // **Three steps of blue** ⇒ ⇒ ⇒ (a gradient would be prettier and
+        // would say less ⇒ ⇒ ⇒ — how many there are is what matters).
+        var level = Math.ceil((value / max) * 3);
+        path.setAttribute('class', 'map-country has-visitors');
+        path.setAttribute('data-level', String(level));
+        path.setAttribute('data-value', String(value));
+      }
+      svg.appendChild(path);
+    });
+
+    // **A country you can click** ⇒ ⇒ ⇒.
+    svg.addEventListener('click', function (event) {
+      var target = event.target;
+      if (!target || !target.getAttribute) return;
+      var code = target.getAttribute('data-code');
+      if (!code) return;
+      toggleFilter('region', code);
+    });
+
+    return svg;
   }
 
   /**
@@ -3983,11 +4135,12 @@
    * @param {string} [dimension]  the key of a filterable dimension
    * @returns {HTMLElement}
    */
-  function breakdownCard(title, rows, dimension) {
+  function breakdownCard(title, rows, dimension, iconName) {
     var list = Array.isArray(rows) ? rows : [];
 
     var card = el('section', { class: 'card' }, [
       el('h2', { class: 'card-title' }, [
+        icon(iconName || 'pages', 'card-icon'),
         el('span', { text: title }),
         dimension ? el('span', { class: 'card-note', text: t('site.clickToFilter') }) : null
       ])
