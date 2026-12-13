@@ -698,7 +698,7 @@
     /** The chart is bars unless the reader says otherwise. */
     bars: true,
     /** The wall's own view: its window and its comparison. */
-    wallView: { range: '24h', custom: null, compare: true },
+    wallView: { range: '24h', custom: null, offset: 0, compare: true },
     /** Each website's own view, by website id. */
     views: {},
     /** The order of the websites on the wall — the instance's own. */
