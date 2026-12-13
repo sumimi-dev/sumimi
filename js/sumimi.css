@@ -1461,6 +1461,9 @@ p {
 }
 
 .tv-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text-faint);
   font-family: var(--mono);
   font-size: clamp(13px, 0.85vw, 16px);
@@ -2113,6 +2116,40 @@ p {
   font-weight: 450;
   letter-spacing: 0;
   text-transform: none;
+}
+
+/* **The search of a card** ⇒ ⇒ ⇒ (a card with a thousand rows behind it
+   needs a way to find one ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — and it sits next to the title, so
+   it costs the card no height ⇒ ⇒ ⇒. */
+.card-search {
+  width: 96px;
+  height: 22px;
+  padding: 0 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-micro);
+}
+
+.card-search:focus {
+  border-color: var(--blue-line);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--blue-soft);
+}
+
+.card-search::placeholder {
+  color: var(--text-faint);
+}
+
+/* **The row that says nothing matched** ⇒ ⇒ ⇒ (the table is still there, and
+   it says so ⇒ ⇒ ⇒). */
+.table-empty {
+  padding: 10px 8px;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  text-align: center;
 }
 
 .card-wide {

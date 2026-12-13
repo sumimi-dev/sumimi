@@ -104,6 +104,15 @@ jobs:
           deno check src/mod.ts
           deno test --allow-env src/
 
+      # **The dashboard's tests** ⇒ ⇒ — a real browser drives the real
+      # dashboard, and the console, the page and the API are held against each
+      # other ⇒ ⇒. Chrome is on the runner ⇒ ⇒ (it is the same browser a
+      # reader would use ⇒ ⇒), and the binary under test is the one the job
+      # just built ⇒ ⇒.
+      - name: The dashboard's tests
+        working-directory: tests
+        run: deno test --allow-all
+
   # ---------------------------------------------------------------------
   # The lint: the code has to be clean.
   # ---------------------------------------------------------------------

@@ -1292,6 +1292,7 @@ renewal cron job, no reverse proxy whose only job is TLS.
 | layer | what it checks | where |
 | --- | --- | --- |
 | **basic** | the functions: every endpoint, every report, the collection path, the write path, the migrations | **this repository** |
+| **the dashboard** | the panel itself: a browser drives it, and the console, the page and the API are held against each other | **this repository** (`tests/`) |
 | **feature** | the private edition's behaviour: the control plane in PostgreSQL, object storage, the jobs, MCP | `sumimi-dev/sumimi-pro` |
 | **scale** | the invariants that break a customer's small box: the memory budget, the missing primary key, the useless index | `sumimi-dev/sumimi-pro` |
 | **comparison** | against other implementations (Umami and the like) | `sumimi-dev/sumimi-pro` |
@@ -1300,6 +1301,13 @@ renewal cron job, no reverse proxy whose only job is TLS.
 in minutes, on anybody's machine — and it has to be readable: the tests are the
 manual. The heavy layers live in the private edition, where the code that
 produced the numbers is not shipped.
+
+**The dashboard's tests are in `tests/`** (`tests/README.md` has the details) ⇒ ⇒
+— a real browser drives the real dashboard ⇒ ⇒, and three accounts of the same
+thing are held against each other ⇒ ⇒: the console (the product's own trace),
+the page (what it drew) and the API (what the server said) ⇒ ⇒. **Each test
+makes its own instance** ⇒ ⇒ — seeded, served and thrown away ⇒ ⇒ — so the
+numbers are the same on every machine ⇒ ⇒ and nothing is left behind ⇒ ⇒.
 
 **What is measured can still be published.** When a number is worth stating
 publicly — a release note, a conclusion, a comparison — the report is written
@@ -1321,7 +1329,7 @@ other implementations.
 
 | job | when | what it runs |
 | --- | --- | --- |
-| **The functional tests** | every push and pull request | `cargo test --workspace` + the tracker's tests — the basic layer, in minutes |
+| **The functional tests** | every push and pull request | `cargo test --workspace` + the tracker's tests + the dashboard's tests — the basic layer, in minutes |
 | **Clippy and rustfmt** | every push and pull request | `cargo clippy --workspace --all-targets -- -D warnings` and `cargo fmt --check` |
 | **The memory budget** | **daily** and by hand | the two budgets on Linux (§4.1d): the peak RSS, the engine's usage and the write latency are recorded in the run summary, and the job goes red when the process outgrows its box |
 

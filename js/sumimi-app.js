@@ -172,6 +172,8 @@
     'site.previousPeriod': { en: 'Previous period', zh: '上一周期', ja: '前の期間', es: 'Periodo anterior' },
     'site.clickToFilter': { en: 'click to filter', zh: '点一下就筛', ja: 'クリックで絞り込み', es: 'haz clic para filtrar' },
     'site.noData': { en: 'No data for this period.', zh: '这个周期没有数据。', ja: 'この期間のデータはありません。', es: 'No hay datos en este periodo.' },
+    'site.search': { en: 'Search', zh: '搜索', ja: '検索', es: 'Buscar' },
+    'site.noMatch': { en: 'Nothing matches.', zh: '没有匹配的。', ja: '一致するものがありません。', es: 'Nada coincide.' },
     'site.sessions': { en: 'Sessions', zh: '会话', ja: 'セッション', es: 'Sesiones' },
     'site.backToSite': { en: 'Back to the site', zh: '回到这个网站', ja: 'このサイトへ戻る', es: 'Volver al sitio' },
     'site.noSessions': { en: 'No sessions in this period.', zh: '这个周期没有会话。', ja: 'この期間のセッションはありません。', es: 'No hay sesiones en este periodo.' },
@@ -3575,9 +3577,9 @@
 
     // --- the rankings ---
     var wanted = [];
-    if (panels.pages) wanted.push(tvList('Top pages', data && data.pages, 'url'));
-    if (panels.sources) wanted.push(tvList(t('panel.sources'), data && data.referrers, 'name'));
-    if (panels.regions) wanted.push(tvList(t('panel.regions'), data && data.regions, 'name'));
+    if (panels.pages) wanted.push(tvList('Top pages', data && data.pages, 'url', 'pages'));
+    if (panels.sources) wanted.push(tvList(t('panel.sources'), data && data.referrers, 'name', 'referrers'));
+    if (panels.regions) wanted.push(tvList(t('panel.regions'), data && data.regions, 'name', 'regions'));
 
     if (wanted.length) {
       wallRoot.appendChild(el('div', { class: 'tv-lists' }, wanted));
@@ -3591,27 +3593,48 @@
    * @param {string} key
    * @returns {HTMLElement}
    */
-  function tvList(title, rows, key) {
-    var list = el('div', { class: 'tv-list' }, [el('p', { class: 'tv-label', text: title })]);
+  function tvList(title, rows, key, endpoint) {
+    var list = el('div', { class: 'tv-list' }, []);
+    var head = el('p', { class: 'tv-label' }, [el('span', { text: title })]);
+    // **The ranking is a long list** ⇒ ⇒ ⇒ — so it has a search too ⇒ ⇒ ⇒.
+    if (endpoint) {
+      head.appendChild(searchBox(title, 'tv-' + endpoint, function (term, onResult) {
+        breakdownSearch(endpoint, term, onResult);
+      }, function (found) {
+        paint(found === null ? items : found);
+      }));
+    }
+    list.appendChild(head);
+
     var items = Array.isArray(rows) ? rows.slice(0, 5) : [];
+
+    /** Draw the rows — the ones that match, when there is a search. */
+    function paint(rows) {
+      Array.prototype.slice.call(list.querySelectorAll('.tv-row')).forEach(function (row) {
+        row.remove();
+      });
+      if (!rows.length) {
+        list.appendChild(el('p', { class: 'tv-empty', text: '—' }));
+        return;
+      }
+      var top = rows[0].value || 1;
+      rows.slice(0, 5).forEach(function (row) {
+        var label = key === 'url' ? (row.url || row.name || '') : row.name;
+        var width = top ? Math.max(2, Math.round((row.value / top) * 100)) : 0;
+        list.appendChild(el('div', { class: 'tv-row' }, [
+          el('span', { class: 'tv-row-name', text: shortUrl(label) }),
+          el('span', { class: 'tv-row-bar' }, [el('span', { style: 'width:' + width + '%' })]),
+          el('span', { class: 'tv-row-value', text: num(row.value) })
+        ]));
+      });
+    }
 
     if (!items.length) {
       list.appendChild(el('p', { class: 'tv-empty', text: '—' }));
       return list;
     }
 
-    var top = items[0].value || 1;
-
-    items.forEach(function (row) {
-      var label = key === 'url' ? (row.url || row.name || '') : row.name;
-      var width = top ? Math.max(2, Math.round((row.value / top) * 100)) : 0;
-      list.appendChild(el('div', { class: 'tv-row' }, [
-        el('span', { class: 'tv-row-name', text: shortUrl(label) }),
-        el('span', { class: 'tv-row-bar' }, [el('span', { style: 'width:' + width + '%' })]),
-        el('span', { class: 'tv-row-value', text: num(row.value) })
-      ]));
-    });
-
+    paint(items);
     return list;
   }
 
@@ -4986,28 +5009,43 @@
     }
 
     // The breakdowns.
+    //
+    // **What each card counts** ⇒ ⇒ ⇒ — the pages and the sources count page
+    // views ⇒ ⇒ ⇒ (the same rows the tile above counts ⇒ ⇒ ⇒); the rest
+    // count visitors ⇒ ⇒ ⇒ (a person, once per group ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    var stats = data.stats || {};
+    var pageviews = stats.pageviews && typeof stats.pageviews.value === 'number' ? stats.pageviews.value : 0;
+    var visitors = stats.visitors && typeof stats.visitors.value === 'number' ? stats.visitors.value : 0;
+    var byViews = { label: t('metric.pageviews'), total: pageviews };
+    var byVisitors = { label: t('metric.visitors'), total: visitors };
+
     var grid = el('div', { class: 'grid' });
-    grid.appendChild(breakdownCard(t('site.topPages'), data.pages, 'url', 'pages'));
-    grid.appendChild(breakdownCard(t('site.referrers'), data.referrers, 'referrer', 'sources'));
+    grid.appendChild(breakdownCard(t('site.topPages'), data.pages, 'url', 'pages', null, byViews, 'pages'));
+    grid.appendChild(breakdownCard(t('site.referrers'), data.referrers, 'referrer', 'sources', null, byViews, 'referrers'));
     grid.appendChild(breakdownCard(t('site.browsers'), data.browsers, 'browser', 'browsers', function (row) {
         return icon(BROWSER_ICONS[row.name] || 'browser-generic', 'row-icon');
-      }));
+      }, byVisitors, 'browsers'));
     grid.appendChild(breakdownCard(t('site.operatingSystems'), data.os, 'os', 'os', function (row) {
         return icon(osIcon(row.name), 'row-icon');
-      }));
+      }, byVisitors, 'os'));
     grid.appendChild(breakdownCard(t('site.devices'), data.devices, 'device', 'devices', function (row) {
         return el('span', { class: 'row-emoji', text: deviceOf(row.name) });
-      }));
+      }, byVisitors, 'devices'));
     grid.appendChild(breakdownCard(t('panel.regions'), data.regions, 'region', 'regions', function (row) {
         return el('span', { class: 'row-emoji', text: flagOf(row.name) });
-      }));
+      }, byVisitors, 'regions'));
     grid.appendChild(breakdownCard(t('site.languages'), data.languages, null, 'languages', function (row) {
         return el('span', { class: 'row-emoji', text: languageFlag(row.name) });
-      }));
+      }, byVisitors, 'languages'));
     grid.appendChild(breakdownCard(t('site.screens'), data.screens, null, 'screens', function (row) {
         return el('span', { class: 'row-emoji', text: deviceOf(screenClass(row.name)) });
-      }));
-    grid.appendChild(breakdownCard(t('site.customEvents'), data.events, null, 'events'));
+      }, byVisitors, 'screens'));
+    // **The custom events have no tile above them** ⇒ ⇒ ⇒ — so their card
+    // says how many, and has no share to say ⇒ ⇒ ⇒.
+    grid.appendChild(breakdownCard(t('site.customEvents'), data.events, null, 'events', null, {
+      label: t('site.customEvents'),
+      total: null
+    }, 'events'));
     inner.appendChild(grid);
 
 
@@ -5177,27 +5215,168 @@
   }
 
   /**
+   * The search the reader has typed — **one term per card.**
+   *
+   * **They live outside the render** ⇒ ⇒ (the panel redraws itself every
+   * thirty seconds ⇒ ⇒ — a term typed into a card has to still be there
+   * after the redraw ⇒ ⇒) ⇒ ⇒.
+   */
+  var searches = {};
+
+  /** How many rows a search looks at. */
+  var SEARCH_LIMIT = 1000;
+
+  /**
+   * The rows of a breakdown that match a term.
+   *
+   * @param {Array} rows
+   * @param {string} term
+   * @returns {Array}
+   */
+  function searchRows(rows, term) {
+    if (!term) return Array.isArray(rows) ? rows : [];
+    var needle = term.toLowerCase();
+    return (Array.isArray(rows) ? rows : []).filter(function (row) {
+      var label = String((row && (row.url || row.name)) || '').toLowerCase();
+      return label.indexOf(needle) !== -1;
+    });
+  }
+
+  /**
+   * Ask for the rows of a breakdown, and hand back the ones that match.
+   *
+   * **A thousand rows, not fifteen** ⇒ ⇒ ⇒ (the table shows fifteen ⇒ ⇒ ⇒ —
+   * a search over fifteen rows is a search that cannot find anything ⇒ ⇒ ⇒)
+   * ⇒ ⇒ ⇒, and **the counts are the same either way** ⇒ ⇒ ⇒ (the breakdown
+   * counts each group over the whole window ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   *
+   * @param {string} endpoint  the breakdown's name (`pages`, `referrers`, …)
+   * @param {string} term
+   * @param {function} onResult  called with the rows that match
+   */
+  function breakdownSearch(endpoint, term, onResult) {
+    var id = encodeURIComponent(state.openSiteId);
+    var query = statsQuery(rangeWindow()) + '&limit=' + SEARCH_LIMIT;
+    request('/api/websites/' + id + '/stats/' + endpoint + query).then(function (rows) {
+      onResult(searchRows(rows, term));
+    }).catch(function (error) {
+      noteFailure(errorMessage(error), endpoint);
+    });
+  }
+
+  /**
+   * The search box of a card.
+   *
+   * @param {string} title
+   * @param {string} endpoint
+   * @param {function} onResult
+   * @returns {HTMLElement}
+   */
+  function searchBox(title, key, fetchRows, onResult) {
+    var input = el('input', {
+      type: 'search',
+      class: 'card-search',
+      placeholder: t('site.search'),
+      'aria-label': title
+    });
+    input.value = searches[key] || '';
+    var timer = null;
+    input.addEventListener('input', function () {
+      var value = input.value;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        searches[key] = value;
+        if (!value) {
+          onResult(null);
+          return;
+        }
+        fetchRows(value, onResult);
+      }, 250);
+    });
+    return input;
+  }
+
+  /**
+   * The rows of a log that match a term.
+   *
+   * **A log row is many things at once** ⇒ ⇒ (a session has a url, a browser,
+   * a device, a referrer ⇒ ⇒) ⇒ ⇒ — so the term is looked for in the whole
+   * row ⇒ ⇒.
+   *
+   * @param {Array} rows
+   * @param {string} term
+   * @returns {Array}
+   */
+  function searchLogRows(rows, term) {
+    if (!term) return Array.isArray(rows) ? rows : [];
+    var needle = term.toLowerCase();
+    return (Array.isArray(rows) ? rows : []).filter(function (row) {
+      return JSON.stringify(row).toLowerCase().indexOf(needle) !== -1;
+    });
+  }
+
+  /**
+   * Ask for the rows of a log that match a term.
+   *
+   * @param {string} kind  `sessions` or `events`
+   * @param {string} term
+   * @param {function} onResult
+   */
+  function logSearch(kind, term, onResult) {
+    var website = findWebsite(state.openSiteId);
+    if (!website) return;
+    var id = encodeURIComponent(website.id);
+    var query = statsQuery(rangeWindow()) + '&limit=' + SEARCH_LIMIT;
+    request('/api/websites/' + id + '/' + kind + query).then(function (rows) {
+      onResult(searchLogRows(rows, term));
+    }).catch(function (error) {
+      noteFailure(errorMessage(error), kind);
+    });
+  }
+
+  /**
    * A breakdown card: a small table of name / value rows.
    *
    * When the card is on a dimension the backend can filter by, every row is a
    * button: clicking it filters the whole view by that value. That is the
    * filter the backend has always had and the dashboard had never used.
    *
+   * **The card says what it counts** ⇒ ⇒ ⇒ (a card of page views under the
+   * word "visitors" is a card that lies ⇒ ⇒ ⇒) ⇒ ⇒ ⇒, and **the share is the
+   * row's share of the total that card counts** ⇒ ⇒ ⇒ (the total is the tile
+   * above it ⇒ ⇒ ⇒ — so the reader can add the column up and see what is
+   * left ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   *
    * @param {string} title
    * @param {Array} rows
    * @param {string} [dimension]  the key of a filterable dimension
+   * @param {string} [iconName]
+   * @param {function} [mark]
+   * @param {object} [metric]  `{ total, label }` — what the card counts
+   * @param {string} [endpoint]  the breakdown's name — the card can search
    * @returns {HTMLElement}
    */
-  function breakdownCard(title, rows, dimension, iconName, mark) {
+  function breakdownCard(title, rows, dimension, iconName, mark, metric, endpoint) {
     var list = Array.isArray(rows) ? rows : [];
 
-    var card = el('section', { class: 'card' }, [
-      el('h2', { class: 'card-title' }, [
-        icon(iconName || 'pages', 'card-icon'),
-        el('span', { text: title }),
-        dimension ? el('span', { class: 'card-note', text: t('site.clickToFilter') }) : null
-      ])
+    var card = el('section', { class: 'card' }, []);
+    var head = el('h2', { class: 'card-title' }, [
+      icon(iconName || 'pages', 'card-icon'),
+      el('span', { text: title })
     ]);
+    // **The search** ⇒ ⇒ ⇒ (a card with a thousand rows behind it needs a
+    // way to find one ⇒ ⇒ ⇒) ⇒ ⇒.
+    if (endpoint) {
+      head.appendChild(searchBox(title, endpoint, function (term, onResult) {
+        breakdownSearch(endpoint, term, onResult);
+      }, function (found) {
+        paint(found === null ? list : found);
+      }));
+    }
+    if (dimension) {
+      head.appendChild(el('span', { class: 'card-note', text: t('site.clickToFilter') }));
+    }
+    card.appendChild(head);
 
     if (!list.length) {
       card.appendChild(el('p', { class: 'empty-hint', text: t('site.noData') }));
@@ -5208,52 +5387,84 @@
     // **The table says what the numbers are** ⇒ ⇒ ⇒ (four cards with the same
     // column and no header ⇒ ⇒ ⇒ — 263 pageviews on one card and 263
     // visitors on the next ⇒ ⇒ ⇒, and nothing said which was which ⇒ ⇒ ⇒).
-    table.appendChild(el('thead', {}, [
-      el('tr', {}, [
-        el('th', { scope: 'col', class: 'table-head-empty' }),
-        el('th', { scope: 'col', class: 'table-head-value', text: t('metric.visitors') }),
-        el('th', { scope: 'col', class: 'table-head-share', text: t('table.share') })
-      ])
-    ]));
+    //
+    // **The share column is only there when there is a total to be a share
+    // of** ⇒ ⇒ ⇒ (the custom events have no tile above them ⇒ ⇒ ⇒ — so their
+    // card says how many, and nothing more ⇒ ⇒ ⇒).
+    var counted = metric || { label: t('metric.visitors'), total: null };
+    var headCells = [
+      el('th', { scope: 'col', class: 'table-head-empty' }),
+      el('th', { scope: 'col', class: 'table-head-value', text: counted.label })
+    ];
+    if (typeof counted.total === 'number') {
+      headCells.push(el('th', { scope: 'col', class: 'table-head-share', text: t('table.share') }));
+    }
+    table.appendChild(el('thead', {}, [el('tr', {}, headCells)]));
     var tbody = el('tbody');
 
-    var top = list[0] && list[0].value ? list[0].value : 1;
     var active = dimension ? state.filters[dimension] : null;
 
-    list.forEach(function (row) {
-      var label = dimension === 'url' ? (row.url || row.name || '') : row.name;
-      // "(direct)" is the display name of the empty referrer — it is not a
-      // value the filter can ask for.
-      var filterable = dimension && label !== '(direct)';
+    /** Draw the rows — the ones that match, when there is a search. */
+    function paint(rows) {
+      clear(tbody);
+      if (!rows.length) {
+        tbody.appendChild(el('tr', {}, [
+          el('td', { colspan: headCells.length, class: 'table-empty', text: t('site.noMatch') })
+        ]));
+        return;
+      }
+      rows.forEach(function (row) {
+        var label = dimension === 'url' ? (row.url || row.name || '') : row.name;
+        // "(direct)" is the display name of the empty referrer — it is not a
+        // value the filter can ask for.
+        var filterable = dimension && label !== '(direct)';
 
-      var tr = el('tr', {
-        class: (filterable ? 'is-clickable' : '') + (active && active === label ? ' is-active' : ''),
-        title: filterable ? t('shell.filterBy') + label : '',
-        onclick: filterable ? function () {
-          toggleFilter(dimension, label);
-        } : null
+        var tr = el('tr', {
+          class: (filterable ? 'is-clickable' : '') + (active && active === label ? ' is-active' : ''),
+          title: filterable ? t('shell.filterBy') + label : '',
+          onclick: filterable ? function () {
+            toggleFilter(dimension, label);
+          } : null
+        });
+
+        tr.appendChild(el('th', { scope: 'row', class: 'table-name', title: String(label || '') }, [
+          mark ? mark(row) : null,
+          el('span', { text: shortUrl(label) })
+        ]));
+
+        tr.appendChild(cell(num(row.value), 'table-value'));
+
+        // **The share is of the total the card counts** ⇒ ⇒ ⇒ — the tile above
+        // it ⇒ ⇒ ⇒ (so the column adds up to the window, and what is left is
+        // the tail and the rows the card does not show ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+        //
+        // **One decimal, like the change on a tile** ⇒ ⇒ ⇒ (a page with a
+        // hundredth of the traffic says 0.4% ⇒ ⇒ ⇒, and it does not say 0%
+        // ⇒ ⇒).
+        if (typeof counted.total === 'number') {
+          var share = counted.total ? (row.value / counted.total) * 100 : 0;
+          tr.appendChild(el('td', { class: 'table-share' }, [
+            el('span', { class: 'share-cell' }, [
+              el('span', { class: 'share-bar' }, [el('span', { style: 'width:' + share + '%' })]),
+              el('span', { class: 'share-text', text: share.toFixed(1) + '%' })
+            ])
+          ]));
+        }
+
+        tbody.appendChild(tr);
       });
+    }
 
-      tr.appendChild(el('th', { scope: 'row', class: 'table-name', title: String(label || '') }, [
-        mark ? mark(row) : null,
-        el('span', { text: shortUrl(label) })
-      ]));
-
-      tr.appendChild(cell(num(row.value), 'table-value'));
-
-      var width = top ? Math.max(3, Math.round((row.value / top) * 100)) : 0;
-      tr.appendChild(el('td', { class: 'table-share' }, [
-        el('span', { class: 'share-cell' }, [
-          el('span', { class: 'share-bar' }, [el('span', { style: 'width:' + width + '%' })]),
-          el('span', { class: 'share-text', text: width + '%' })
-        ])
-      ]));
-
-      tbody.appendChild(tr);
-    });
-
+    paint(list);
     table.appendChild(tbody);
     card.appendChild(table);
+
+    // **A search that is still on keeps its rows** ⇒ ⇒ (the panel redraws
+    // itself every thirty seconds ⇒ ⇒ — the term is still in the box ⇒ ⇒,
+    // so the rows have to be the ones it found ⇒ ⇒).
+    var term = searches[endpoint];
+    if (term) breakdownSearch(endpoint, term, paint);
+
     return card;
   }
 
@@ -5279,9 +5490,15 @@
    * @returns {HTMLElement}
    */
   function sessionsCard(sessions) {
-    var card = el('section', { class: 'card card-wide' }, [
-      el('h2', { class: 'card-title' }, [el('span', { text: t('site.sessions') })])
-    ]);
+    var card = el('section', { class: 'card card-wide' }, []);
+    var head = el('h2', { class: 'card-title' }, [el('span', { text: t('site.sessions') })]);
+    // **The log is a long list** ⇒ ⇒ ⇒ — so it has a search too ⇒ ⇒ ⇒.
+    head.appendChild(searchBox(t('site.sessions'), 'log-sessions', function (term, onResult) {
+      logSearch('sessions', term, onResult);
+    }, function (found) {
+      paint(found === null ? sessions : found);
+    }));
+    card.appendChild(head);
 
     if (!sessions.length) {
       card.appendChild(el('p', { class: 'empty-hint', text: t('site.noSessions') }));
@@ -5304,24 +5521,36 @@
     ]));
 
     var tbody = el('tbody');
-    sessions.forEach(function (session) {
-      tbody.appendChild(el('tr', {}, [
-        cell(time(session.createdAt), 'nowrap'),
-        el('td', { title: String(session.url || '') }, [
-          el('span', { class: 'truncate', text: shortUrl(session.url) })
-        ]),
-        el('td', { title: String(session.referrer || '') }, [
-          el('span', { class: 'truncate', text: shortUrl(session.referrer) })
-        ]),
-        cell(session.browser),
-        cell(session.os),
-        cell(session.device),
-        cell(session.region),
-        cell(num(session.views), 'num'),
-        cell(duration(session.duration), 'num nowrap')
-      ]));
-    });
 
+    /** Draw the rows — the ones that match, when there is a search. */
+    function paint(rows) {
+      clear(tbody);
+      if (!rows.length) {
+        tbody.appendChild(el('tr', {}, [
+          el('td', { colspan: 9, class: 'table-empty', text: t('site.noMatch') })
+        ]));
+        return;
+      }
+      rows.forEach(function (session) {
+        tbody.appendChild(el('tr', {}, [
+          cell(time(session.createdAt), 'nowrap'),
+          el('td', { title: String(session.url || '') }, [
+            el('span', { class: 'truncate', text: shortUrl(session.url) })
+          ]),
+          el('td', { title: String(session.referrer || '') }, [
+            el('span', { class: 'truncate', text: shortUrl(session.referrer) })
+          ]),
+          cell(session.browser),
+          cell(session.os),
+          cell(session.device),
+          cell(session.region),
+          cell(num(session.views), 'num'),
+          cell(duration(session.duration), 'num nowrap')
+        ]));
+      });
+    }
+
+    paint(sessions);
     table.appendChild(tbody);
     card.appendChild(table);
     return card;
@@ -5333,9 +5562,15 @@
    * @returns {HTMLElement}
    */
   function eventsCard(events) {
-    var card = el('section', { class: 'card card-wide' }, [
-      el('h2', { class: 'card-title' }, [el('span', { text: t('site.eventLog') })])
-    ]);
+    var card = el('section', { class: 'card card-wide' }, []);
+    var head = el('h2', { class: 'card-title' }, [el('span', { text: t('site.eventLog') })]);
+    // **The log is a long list** ⇒ ⇒ ⇒ — so it has a search too ⇒ ⇒ ⇒.
+    head.appendChild(searchBox(t('site.eventLog'), 'log-events', function (term, onResult) {
+      logSearch('events', term, onResult);
+    }, function (found) {
+      paint(found === null ? events : found);
+    }));
+    card.appendChild(head);
 
     if (!events.length) {
       card.appendChild(el('p', { class: 'empty-hint', text: t('site.noEvents') }));
@@ -5353,19 +5588,31 @@
     ]));
 
     var tbody = el('tbody');
-    events.forEach(function (event) {
-      tbody.appendChild(el('tr', {}, [
-        cell(time(event.createdAt), 'nowrap'),
-        cell(event.name),
-        el('td', { title: String(event.url || '') }, [
-          el('span', { class: 'truncate', text: shortUrl(event.url) })
-        ]),
-        el('td', { title: String(event.data || '') }, [
-          el('span', { class: 'truncate', text: shortUrl(event.data) })
-        ])
-      ]));
-    });
 
+    /** Draw the rows — the ones that match, when there is a search. */
+    function paint(rows) {
+      clear(tbody);
+      if (!rows.length) {
+        tbody.appendChild(el('tr', {}, [
+          el('td', { colspan: 4, class: 'table-empty', text: t('site.noMatch') })
+        ]));
+        return;
+      }
+      rows.forEach(function (event) {
+        tbody.appendChild(el('tr', {}, [
+          cell(time(event.createdAt), 'nowrap'),
+          cell(event.name),
+          el('td', { title: String(event.url || '') }, [
+            el('span', { class: 'truncate', text: shortUrl(event.url) })
+          ]),
+          el('td', { title: String(event.data || '') }, [
+            el('span', { class: 'truncate', text: shortUrl(event.data) })
+          ])
+        ]));
+      });
+    }
+
+    paint(events);
     table.appendChild(tbody);
     card.appendChild(table);
     return card;

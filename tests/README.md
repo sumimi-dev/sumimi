@@ -1,0 +1,89 @@
+# The dashboard's tests
+
+The dashboard is six thousand lines of JavaScript, and it is the part of the
+product a reader looks at first. These tests drive it.
+
+**They are black-box** ⇒ ⇒ — a test never reaches into the panel's own code ⇒
+⇒ — it asks three questions and holds the answers against each other ⇒ ⇒:
+
+| the account | how the test reads it |
+| --- | --- |
+| **the console** | the product's own trace — every request, every state change, every error (`[sumimi] …`) |
+| **the page** | what the dashboard drew |
+| **the API** | what the server said |
+
+A number that disagrees with itself is a bug, and the test says which of the
+three accounts it is.
+
+## What is here
+
+| what | where |
+| --- | --- |
+| the browser — a real Chrome, over the debugging port | `lib/browser.ts` |
+| a throwaway instance — seeded, served, and thrown away | `lib/instance.ts` |
+| the tests | `apptest/` |
+
+## Running it
+
+```bash
+cargo build --workspace          # the binary under test
+cd tests && deno task test
+```
+
+**It needs Chrome** ⇒ ⇒ — the same one a reader would use ⇒ ⇒ — and nothing
+else ⇒ ⇒ (no database server, no network, no fixture files ⇒ ⇒ — each test
+makes its own instance in a temporary directory and takes it away ⇒ ⇒).
+
+Set `CHROME` if the browser is not in the usual place.
+
+**The instance serves the frontend in this repository** ⇒ ⇒ — not the copy on
+the CDN ⇒ ⇒ — so the tests drive the code that is being written ⇒ ⇒.
+
+## The clock is frozen
+
+The seed's data is as of a fixed moment, and the page's clock is frozen at
+that same moment ⇒ ⇒ — so the window the page asks for is a window the test
+knows, and the numbers are the same on every machine ⇒ ⇒.
+
+```ts
+const instance = await startInstance({ days: 60 });   // two periods of data
+instance.clock = Date.now();                          // or a moment of your own
+```
+
+## The rules
+
+1. **Wait for the trace, not for the DOM.** The numbers of the last load are
+   still on the screen — reading them tells you nothing about this load.
+   Wait for the line in the console.
+2. **Every navigation carries a new address.** The same address does not
+   reload the page, and the last test's page — and its log — stays.
+3. **The log never leaves the machine.** It is the browser's console; the
+   people who read this product are people reading their own data, and what
+   they read is not theirs to send.
+
+## Adding a test
+
+```ts
+Deno.test("the range button asks for a different window", async () => {
+  const instance = await startInstance();
+  const browser = await Browser.launch();
+  try {
+    await browser.initScript(plant(instance.token, instance.clock));
+    await browser.goto(`${instance.url}/#view=site&site=${instance.websiteId}&range=30d`);
+    await browser.waitForLog(/load the site/);
+    await browser.waitForSettled();
+
+    await browser.clearLogs();
+    await browser.click('[data-range="7d"]');
+    await browser.waitForLog(/the window changed/);
+
+    const asked = await browser.logsMatching(/\/stats\?/);
+    assertEquals(asked.length > 0, true, "the page asked for the summary");
+  } finally {
+    await browser.close();
+    await instance.stop();
+  }
+});
+```
+
+**The file is `*_test.ts`** ⇒ ⇒ — the same shape as the tracker's tests ⇒ ⇒.
