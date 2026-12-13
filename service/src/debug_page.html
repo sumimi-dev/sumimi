@@ -149,7 +149,8 @@
     if (cls) label += ' .' + cls.split(/\s+/).join('.');
     label += '>';
     if (has) {
-      html += '<details><summary><span class="tag">' + escapeHtml(label) + '</span></summary>';
+      html += '<details><summary data-path="' + escapeHtml(pathOf(node)) + '">' +
+        '<span class="tag">' + escapeHtml(label) + '</span></summary>';
       for (var i = 0; i < kids.length; i++) html += tree(kids[i], depth + 1);
       html += '</details>';
     } else {
@@ -191,10 +192,47 @@
 
   // --- the tabs -------------------------------------------------------------
 
+  /** The elements that have no name of their own — **a thing with no text.** */
+  function nameless() {
+    var out = [];
+    try {
+      var all = frame.contentDocument.querySelectorAll('body *');
+      for (var i = 0; i < all.length; i++) {
+        var node = all[i];
+        if (node.children.length) continue;
+        if (node.namespaceURI && node.namespaceURI.indexOf('svg') >= 0) continue;
+        var tag = node.tagName.toLowerCase();
+        if (tag === 'input' || tag === 'img' || tag === 'br' || tag === 'hr' || tag === 'meta' || tag === 'link') continue;
+        var text = (node.innerText || node.textContent || '').trim();
+        if (text) continue;
+        out.push(node);
+      }
+    } catch (e) {
+      /* the frame is not there yet */
+    }
+    return out;
+  }
+
   function renderElements() {
     var html = '';
     if (picked) {
       html += '<h3>挑中的</h3><pre>' + escapeHtml(describe(picked)) + '</pre>';
+    }
+    // **The things with no name** ⇒ ⇒ — they are the ones a person cannot
+    // point at by name ⇒ ⇒.
+    var blank = nameless();
+    html += '<h3>没有名字的元素 (' + blank.length + ')</h3>';
+    if (!blank.length) {
+      html += '<pre class="ok">没有</pre>';
+    } else {
+      html += '<div class="tree">';
+      blank.slice(0, 40).forEach(function (node) {
+        html += '<div class="row" data-path="' + escapeHtml(pathOf(node)) + '">' +
+          '<span class="tag">&lt;' + node.tagName.toLowerCase() + '&gt;</span> ' +
+          '<span class="cls">in ' + escapeHtml(node.parentNode.tagName.toLowerCase() + '.' +
+            (node.parentNode.className || '')) + '</span></div>';
+      });
+      html += '</div>';
     }
     html += '<h3>元素树</h3><div class="tree">';
     try {
@@ -245,10 +283,16 @@
 
   function render() {
     body.innerHTML = RENDER[tab]();
-    var rows = body.querySelectorAll('.tree .row');
+    // **Every row of the tree** ⇒ ⇒ — the leaves and the ones with children
+    // ⇒ ⇒ — can be looked at ⇒ ⇒ (a menu that is closed has no box of its
+    // own ⇒ ⇒, and its items are only reachable through the tree ⇒ ⇒).
+    var rows = body.querySelectorAll('.tree [data-path]');
     for (var i = 0; i < rows.length; i++) {
       (function (row) {
-        row.addEventListener('click', function () {
+        row.addEventListener('click', function (event) {
+          // **The tree is the way into what cannot be clicked** ⇒ ⇒ — the
+          // details stays as it is ⇒ ⇒ (the click opens it too ⇒ ⇒).
+          if (row.tagName === 'SUMMARY') event.stopPropagation();
           var path = row.getAttribute('data-path');
           var node = find(frame.contentDocument, path);
           if (node) showPicked(node);
