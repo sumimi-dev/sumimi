@@ -2075,8 +2075,8 @@
       return;
     }
 
-    orderedWebsites().forEach(function (website, index) {
-      grid.appendChild(siteScreen(website, wallData[website.id], index + 1));
+    orderedWebsites().forEach(function (website) {
+      grid.appendChild(siteScreen(website, wallData[website.id]));
     });
 
     // **What is wrong with the instance** — said as soon as the dashboard
@@ -2090,7 +2090,7 @@
    * @param {object} [data]  what has been loaded for it
    * @returns {HTMLElement}
    */
-  function siteScreen(website, data, index) {
+  function siteScreen(website, data) {
     var failed = !!state.failed[website.id];
     var loading = !data;
 
@@ -2415,14 +2415,14 @@
     var screens = grid.querySelectorAll('.screen');
     for (var i = 0; i < screens.length; i++) {
       if (screens[i].getAttribute('data-site') === website.id) {
-        var fresh = siteScreen(website, wallData[website.id], i + 1);
+        var fresh = siteScreen(website, wallData[website.id]);
         fresh.setAttribute('data-site', website.id);
         grid.replaceChild(fresh, screens[i]);
         return;
       }
     }
 
-    var screen = siteScreen(website, wallData[website.id], state.websites.length);
+    var screen = siteScreen(website, wallData[website.id]);
     screen.setAttribute('data-site', website.id);
     grid.appendChild(screen);
   }
