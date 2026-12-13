@@ -2246,11 +2246,14 @@
 
     screen.appendChild(el('div', { class: 'screen-foot' }, [
       el('div', { class: 'screen-lead' }, [
-        el('p', { class: 'screen-lead-label', text: t('metric.visitors') }),
-        el('div', { class: 'screen-lead-row' }, [
-          el('p', { class: 'screen-lead-value', text: data ? num(lead && lead.value) : '—' }),
+        // **The change sits with the name of the metric** ⇒ ⇒ ⇒ (beside the
+        // number it took the width the three small numbers needed ⇒ ⇒ ⇒ —
+        // and they ran into each other ⇒ ⇒ ⇒).
+        el('div', { class: 'screen-lead-head' }, [
+          el('p', { class: 'screen-lead-label', text: t('metric.visitors') }),
           data ? screenDelta(stats, 'visitors') : null
-        ])
+        ]),
+        el('p', { class: 'screen-lead-value', text: data ? num(lead && lead.value) : '—' })
       ]),
       metrics
     ]));

@@ -1183,17 +1183,24 @@ p {
 }
 
 .screen-lead-label {
-  margin-bottom: 1px;
   color: var(--text-faint);
   font-size: var(--fs-micro);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
 
-.screen-lead-row {
+.screen-lead-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
+  margin-bottom: 1px;
+}
+
+/* **The change is at the scale of the name it belongs to** ⇒ ⇒ ⇒ (a pill
+   louder than the label beside it says the wrong thing ⇒ ⇒ ⇒). */
+.screen-lead-head .screen-delta {
+  padding: 1px 6px;
+  font-size: var(--fs-micro);
 }
 
 .screen-lead-value {
@@ -1226,7 +1233,7 @@ p {
 
 .screen-value {
   font-family: var(--mono);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.01em;
