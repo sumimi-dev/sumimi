@@ -3796,7 +3796,7 @@
       var select = el('select', { class: 'select' }, [
         el('option', { value: '', text: t('config.instanceDefault') + ' (' + fallback + ')' }),
         el('option', { value: 'on', text: t('config.on') }),
-        el('option', { value: 'off', text: t('tv.rotateOff') })
+        el('option', { value: 'off', text: t('config.off') })
       ]);
       select.value = value === true ? 'on' : value === false ? 'off' : '';
       control = select;
@@ -3985,9 +3985,13 @@
     // **Does the instance say something different from the deployment?**
     var differs = current !== deployment;
 
-    var fallback = deployment === true ? t('config.on')
-      : deployment === false ? t('config.off')
-      : (deployment === null || deployment === undefined ? t('config.none') : deployment);
+    // **The deployment may come as the word** ⇒ ⇒ — "on" and "off" are
+    // words the deployment uses ⇒ ⇒ — so both the word and the boolean are
+    // read here ⇒ ⇒ (otherwise the row says "the deployment's (on)" in
+    // English on a Chinese screen ⇒ ⇒).
+    var fallback = deployment === true || deployment === 'on' ? t('config.on')
+      : deployment === false || deployment === 'off' ? t('config.off')
+      : (deployment === null || deployment === undefined || deployment === '' ? t('config.none') : deployment);
 
     var control;
     var read;
@@ -4005,7 +4009,7 @@
       var select = el('select', { class: 'select' }, [
         el('option', { value: '', text: t('config.deployment') + ' (' + fallback + ')' }),
         el('option', { value: 'on', text: t('config.on') }),
-        el('option', { value: 'off', text: t('tv.rotateOff') })
+        el('option', { value: 'off', text: t('config.off') })
       ]);
       select.value = differs ? (current ? 'on' : 'off') : '';
       control = select;
