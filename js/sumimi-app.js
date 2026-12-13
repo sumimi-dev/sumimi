@@ -822,8 +822,13 @@
   }
 
   /**
-   * A number, short only when it has to be: **under a hundred thousand it is
-   * written out, above it it is abbreviated**.
+   * A number with **at most four significant digits**: **9,876 · 64.4K ·
+   * 2.2M**.
+   *
+   * **Under ten thousand it is written out** ⇒ ⇒ ⇒ (that is four digits ⇒ ⇒
+   * ⇒ — and a number a reader can count on) ⇒ ⇒ ⇒; **above it, it is
+   * abbreviated** ⇒ ⇒ ⇒ (nine digits of a fifty-pixel font do not fit on a
+   * screen ⇒ ⇒ ⇒).
    *
    * **The exact number is in the tooltip** ⇒ ⇒ ⇒ (the abbreviation never
    * costs the truth ⇒ ⇒ ⇒ — it only saves the width ⇒ ⇒ ⇒).
@@ -834,7 +839,7 @@
   function smartNum(value) {
     var number = Number(value);
     if (!isFinite(number)) return '0';
-    if (Math.abs(number) < 100000) return num(number);
+    if (Math.abs(number) < 10000) return num(number);
     return compactNum(number);
   }
 
@@ -858,6 +863,10 @@
     if (absolute < 1000000) {
       var thousands = absolute / 1000;
       return sign + (thousands >= 100 ? Math.round(thousands) : Math.round(thousands * 10) / 10) + 'K';
+    }
+    if (absolute >= 1000000000) {
+      var billions = absolute / 1000000000;
+      return sign + (billions >= 100 ? Math.round(billions) : Math.round(billions * 10) / 10) + 'B';
     }
     var millions = absolute / 1000000;
     return sign + (millions >= 100 ? Math.round(millions) : Math.round(millions * 10) / 10) + 'M';
@@ -4352,7 +4361,7 @@
     // **There is no change when there is no period to compare with** ⇒ ⇒ ⇒.
     var hasChange = metric && typeof metric.change === 'number';
     var change = hasChange ? metric.change : 0;
-    var shown = kind === 'duration' ? duration(value) : num(value);
+    var shown = kind === 'duration' ? duration(value) : smartNum(value);
 
     var direction = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
     // For bounces a rise is not good news, so the colour is inverted.
