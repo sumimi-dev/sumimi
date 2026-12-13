@@ -8,7 +8,7 @@
  *
  * The two views:
  *
- *   * the **wall** (大屏) — every website is one panel on a single canvas.
+ *   * the **overview** (总览) — every website is one panel on a single canvas.
  *     Nothing navigates: the wall is the page.
  *   * the **site view** (信息站) — the Umami-shaped detail view, opened over
  *     the wall in a centred modal. It is still one document: there is no
@@ -71,7 +71,7 @@
     'shell.from': { en: 'From', zh: '从', ja: '開始', es: 'Desde' },
     'shell.to': { en: 'To', zh: '到', ja: '終了', es: 'Hasta' },
     'shell.lastDay': { en: 'The last day is included.', zh: '含最后一天。', ja: '最後の日も含まれます。', es: 'El último día está incluido.' },
-    'shell.refresh': { en: 'Refresh the wall', zh: '刷新大屏', ja: '大画面を更新', es: 'Actualizar el panel' },
+    'shell.refresh': { en: 'Refresh the overview', zh: '刷新总览', ja: '概要を更新', es: 'Actualizar el resumen' },
     'shell.auto': { en: 'Refresh the wall every 30 seconds', zh: '每 30 秒自动刷新', ja: '30 秒ごとに自動で更新', es: 'Actualizar el panel cada 30 segundos' },
     'shell.theme': { en: 'The theme', zh: '主题', ja: 'テーマ', es: 'El tema' },
     'shell.marked': { en: 'Marked', zh: '已标记', ja: 'マーク済み', es: 'Marcado' },
@@ -82,7 +82,7 @@
     'shell.updated': { en: 'Updated ', zh: '更新于 ', ja: '更新 ', es: 'Actualizado ' },
     'shell.screensPerRow': { en: 'Screens per row', zh: '每行几块', ja: '1 行あたりの画面数', es: 'Paneles por fila' },
     'shell.websites': { en: 'Websites', zh: '网站', ja: 'サイト', es: 'Sitios web' },
-    'shell.wall': { en: 'Wall', zh: '大屏', ja: '大画面', es: 'Panel' },
+    'shell.wall': { en: 'Overview', zh: '总览', ja: '概要', es: 'Resumen' },
     'shell.health': { en: 'Health', zh: '健康', ja: 'ヘルス', es: 'Salud' },
     'shell.settings': { en: 'Settings', zh: '设置', ja: '設定', es: 'Ajustes' },
     'shell.hideBar': { en: 'Hide the bar', zh: '收起侧栏', ja: 'サイドバーを隠す', es: 'Ocultar la barra' },
@@ -111,7 +111,7 @@
     'shell.filterBy': { en: 'Filter by ', zh: '按这个筛选：', ja: 'これで絞り込む：', es: 'Filtrar por ' },
     'shell.previousHint': { en: 'Draw the previous period over this one', zh: '把上一个周期叠在上面', ja: '前の期間を上に重ねる', es: 'Superponer el periodo anterior' },
     'shell.umamiDone': { en: 'The defaults are the ones Umami has.', zh: '默认已经改成 Umami 那套。', ja: '既定値を Umami と同じにしました。', es: 'Los valores por defecto son los de Umami.' },
-    'shell.tvTitleName': { en: 'The information screen', zh: '信息屏', ja: '情報画面', es: 'La pantalla de información' },
+    'shell.tvTitleName': { en: 'The big screen', zh: '大屏', ja: '大画面', es: 'La pantalla grande' },
     'shell.csv': { en: 'CSV', zh: 'CSV', ja: 'CSV', es: 'CSV' },
     'shell.csvSection': { en: 'Section', zh: '分区', ja: '区分', es: 'Sección' },
     'shell.csvValue': { en: 'Value', zh: '数值', ja: '値', es: 'Valor' },
@@ -136,7 +136,7 @@
     'wall.add': { en: 'Add the website', zh: '添加这个网站', ja: 'サイトを追加', es: 'Añadir el sitio web' },
     'wall.needName': { en: 'The site needs a name.', zh: '这个站需要一个名字。', ja: 'サイトには名前が必要です。', es: 'El sitio necesita un nombre.' },
     'wall.adding': { en: 'Adding…', zh: '正在添加…', ja: '追加中…', es: 'Añadiendo…' },
-    'wall.cannotLoad': { en: 'Could not load the wall', zh: '大屏加载失败', ja: '大画面を読み込めませんでした', es: 'No se pudo cargar el panel' },
+    'wall.cannotLoad': { en: 'Could not load the overview', zh: '总览加载失败', ja: '概要を読み込めませんでした', es: 'No se pudo cargar el resumen' },
     'wall.tryAgain': { en: 'Try again', zh: '重试', ja: 'もう一度試す', es: 'Reintentar' },
     'wall.order': { en: 'Drag to change the order', zh: '拖动可以改顺序', ja: 'ドラッグで並べ替えできます', es: 'Arrastra para cambiar el orden' },
     'wall.staleNote': { en: 'Not updated — the last attempt failed', zh: '没有更新 —— 上一次尝试失败了', ja: '更新されていません —— 前回の更新が失敗しました', es: 'Sin actualizar: el último intento falló' },
@@ -144,7 +144,7 @@
     'wall.sources': { en: 'Sources', zh: '来源', ja: 'ソース', es: 'Fuentes' },
     'wall.regions': { en: 'Regions', zh: '地区', ja: '地域', es: 'Regiones' },
     'wall.open': { en: 'Open ', zh: '打开 ', ja: '開く ', es: 'Abrir ' },
-    'wall.tv': { en: 'TV', zh: 'TV', ja: 'TV', es: 'TV' },
+    'wall.tv': { en: 'Screen', zh: '大屏', ja: '大画面', es: 'Pantalla' },
     'wall.previous': { en: 'Pageviews against the previous period', zh: '与上一周期相比的浏览量', ja: '前の期間との比較', es: 'Vistas frente al periodo anterior' },
     'site.cannotLoad': { en: 'Could not load this website', zh: '这个站加载失败', ja: 'このサイトを読み込めませんでした', es: 'No se pudo cargar este sitio web' },
     'site.export': { en: 'Download what is on the screen', zh: '下载屏幕上的内容', ja: '画面の内容をダウンロード', es: 'Descargar lo que está en pantalla' },
@@ -200,7 +200,7 @@
     'shell.signedIn': { en: 'Signed in', zh: '已登录', ja: 'サインイン中', es: 'Sesión iniciada' },
     'metric.duration': { en: 'Avg. visit duration', zh: '平均停留时长', ja: '平均滞在時間', es: 'Duración media de la visita' },
     'tv.none': { en: 'No website to show', zh: '没有可显示的站', ja: '表示するサイトがありません', es: 'No hay ningún sitio web que mostrar' },
-    'tv.noneHint': { en: 'Go back to the wall and pick one.', zh: '回大屏选一个。', ja: '大画面に戻って選んでください。', es: 'Vuelve al panel y elige uno.' },
+    'tv.noneHint': { en: 'Go back to the overview and pick one.', zh: '回总览选一个。', ja: '概要に戻って選んでください。', es: 'Vuelve al resumen y elige uno.' },
     'tv.rotate': { en: 'Move to the next website', zh: '换到下一个站', ja: '次のサイトへ移動', es: 'Pasar al siguiente sitio web' },
     'tv.rotateOff': { en: 'Off', zh: '不轮播', ja: 'オフ', es: 'Sin rotación' },
     'tv.every15': { en: 'Every 15s', zh: '每 15 秒', ja: '15 秒ごと', es: 'Cada 15 s' },
@@ -208,7 +208,7 @@
     'tv.every60': { en: 'Every 60s', zh: '每 60 秒', ja: '60 秒ごと', es: 'Cada 60 s' },
     'tv.full': { en: 'Full screen', zh: '全屏', ja: '全画面', es: 'Pantalla completa' },
     'tv.config': { en: 'This website’s configuration', zh: '这个网站的配置', ja: 'このサイトの設定', es: 'La configuración de este sitio web' },
-    'tv.back': { en: 'Back to the wall', zh: '回大屏', ja: '大画面へ戻る', es: 'Volver al panel' },
+    'tv.back': { en: 'Back to the overview', zh: '回总览', ja: '概要へ戻る', es: 'Volver al resumen' },
     'panel.numbers': { en: 'Numbers', zh: '数字', ja: '数値', es: 'Números' },
     'panel.curve': { en: 'Curve', zh: '曲线', ja: '曲線', es: 'Curva' },
     'panel.compare': { en: 'Previous', zh: '上一周期', ja: '前の期間', es: 'Anterior' },
@@ -225,12 +225,12 @@
     'config.switchHint': { en: 'A switch left at the default follows the instance.', zh: '留在默认的开关跟着实例。', ja: 'デフォルトのままのスイッチはインスタンスに従います。', es: 'Un interruptor en el valor por defecto sigue a la instancia.' },
     'config.ownView': { en: 'Its own view', zh: '它自己的 view', ja: '自身のビュー', es: 'Su propia vista' },
     'config.window': { en: 'The window it opens with', zh: '它打开时的窗口', ja: '開いたときの期間', es: 'La ventana con la que se abre' },
-    'config.panels': { en: 'The panels of its information screen:', zh: '它的信息屏显示哪些块：', ja: '情報画面の表示項目:', es: 'Los paneles de su pantalla de información:' },
+    'config.panels': { en: 'The panels of its big screen:', zh: '它的大屏显示哪些块：', ja: '大画面の表示項目:', es: 'Los paneles de su pantalla grande:' },
     'config.on': { en: 'On', zh: '开', ja: 'オン', es: 'Activado' },
     'config.off': { en: 'Off', zh: '关', ja: 'オフ', es: 'Desactivado' },
     'config.umami': { en: 'Set the defaults to the ones Umami has', zh: '把默认设成 Umami 那套', ja: 'Umami と同じ既定値にする', es: 'Poner los valores por defecto de Umami' },
     'config.instanceKeeps': { en: 'What it keeps by default', zh: '默认保留什么', ja: '既定で保持するもの', es: 'Qué guarda por defecto' },
-    'wall.tvTitle': { en: 'Open on the information screen', zh: '在信息屏上打开', ja: '情報画面で開く', es: 'Abrir en la pantalla de información' },
+    'wall.tvTitle': { en: 'Open on the big screen', zh: '在大屏上打开', ja: '大画面で開く', es: 'Abrir en la pantalla grande' },
     'config.reading': { en: 'Reading the switches…', zh: '正在读开关…', ja: 'スイッチを読み込み中…', es: 'Leyendo los interruptores…' },
     'config.save': { en: 'Save', zh: '保存', ja: '保存', es: 'Guardar' },
     'config.saving': { en: 'Saving…', zh: '正在保存…', ja: '保存中…', es: 'Guardando…' },
@@ -438,8 +438,11 @@
   };
 
   /**
-   * The panels of the information screen — the parts of it that can be turned
-   * off.
+   * The panels of the big screen — the parts of it that can be turned off.
+   *
+   * **The code says "tv", the product says 大屏** ⇒ ⇒ ⇒ (the name changed:
+   * the screen that shows one website, the whole window, is the 大屏 ⇒ ⇒ ⇒,
+   * and the grid of every website is the 总览 ⇒ ⇒ ⇒).
    *
    * Which ones are on is the site's own choice, and it is remembered with the
    * site's view ⇒ ⇒ **the screen is a configuration, not a fixed layout**.
@@ -2730,8 +2733,13 @@
     }
     if (!state.autoRefresh) return;
     refreshTimer = window.setTimeout(function () {
+      // **Whatever is on screen refreshes itself** ⇒ ⇒ ⇒ (the wall used to
+      // be reloaded whatever was open ⇒ ⇒ ⇒ — the health page became the
+      // wall thirty seconds after it opened ⇒ ⇒ ⇒).
       if (state.tv) {
         loadTv();
+      } else if (state.view === 'status') {
+        loadStatus().then(renderStatus);
       } else if (state.openSiteId) {
         loadSite();
       } else {
@@ -3719,7 +3727,7 @@
             date: new Date(sample.moment * 1000).toISOString()
           };
         });
-        drawChart(host, memory, null, 'minute');
+        drawChart(host, memory, null, 'gauge');
 
         // **The load, minute by minute** ⇒ ⇒ ⇒ (the machine's load was on a
         // gauge ⇒ ⇒ ⇒ — a number of this minute ⇒ ⇒ ⇒, and a number that
@@ -3732,7 +3740,7 @@
               date: new Date(sample.moment * 1000).toISOString()
             };
           });
-          drawChart(loadHost, load, null, 'minute');
+          drawChart(loadHost, load, null, 'gauge');
         }
       })
       .catch(function () {
@@ -4541,9 +4549,12 @@
     if (!host) return;
     chartKind = kind || 'auto';
     clear(host);
-    // Remember the data so the chart can be redrawn on resize.
+    // Remember the data so the chart can be redrawn on resize — **and the
+    // kind it was drawn as** ⇒ ⇒ ⇒ (the redraw forgot it ⇒ ⇒ ⇒, so a gauge
+    // turned back into a count chart the moment the window moved ⇒ ⇒ ⇒).
     host._sumimiSeries = series;
     host._sumimiPrevious = previous || null;
+    host._sumimiKind = chartKind;
 
     if (!series.length) {
       host.appendChild(el('p', { class: 'empty-hint', text: t('site.noPageviews') }));
@@ -4593,7 +4604,7 @@
         values.push(Number(point.value) || 0);
       });
     }
-    var scale = niceScale(values);
+    var scale = niceScale(values, chartKind !== 'gauge');
 
     var max = scale.max;
     var min = scale.min;
@@ -4666,16 +4677,21 @@
       return xAt(index) + ',' + yAt(Number(point.value) || 0);
     });
 
-    var area = document.createElementNS(SVG_NS, 'path');
-    area.setAttribute(
-      'd',
-      'M' + pad.left + ',' + (pad.top + plotH) +
-        ' L' + points.join(' L') +
-        ' L' + xAt(series.length - 1) + ',' + (pad.top + plotH) + ' Z'
-    );
-    area.setAttribute('class', 'chart-area');
-    area.setAttribute('style', 'fill: url(#sumimi-area); opacity: 1');
-    svg.appendChild(area);
+    // **A gauge is a line, not an area** ⇒ ⇒ ⇒ (an area says "this much from
+    // zero" ⇒ ⇒ ⇒ — the memory is not a quantity of memory, it is a reading
+    // ⇒ ⇒ ⇒).
+    if (chartKind !== 'gauge') {
+      var area = document.createElementNS(SVG_NS, 'path');
+      area.setAttribute(
+        'd',
+        'M' + pad.left + ',' + (pad.top + plotH) +
+          ' L' + points.join(' L') +
+          ' L' + xAt(series.length - 1) + ',' + (pad.top + plotH) + ' Z'
+      );
+      area.setAttribute('class', 'chart-area');
+      area.setAttribute('style', 'fill: url(#sumimi-area); opacity: 1');
+      svg.appendChild(area);
+    }
 
     // --- the line itself ---
     var line = document.createElementNS(SVG_NS, 'path');
@@ -4731,7 +4747,9 @@
 
     host.appendChild(svg);
     observeBox(host, function () {
-      if (host._sumimiSeries) drawChart(host, host._sumimiSeries, host._sumimiPrevious);
+      if (host._sumimiSeries) {
+        drawChart(host, host._sumimiSeries, host._sumimiPrevious, host._sumimiKind);
+      }
     });
 
     // --- the hover: the crosshair, the point, and the tip ---
@@ -4943,7 +4961,7 @@
    * @param {Array<number>} values
    * @returns {{min: number, max: number, step: number}}
    */
-  function niceScale(values) {
+  function niceScale(values, fromZero) {
     var max = Math.max.apply(null, values);
     var min = Math.min.apply(null, values);
 
@@ -4951,11 +4969,14 @@
     if (max === min) {
       // A flat series: give it headroom above the value.
       if (max <= 0) return { min: 0, max: 1, step: 0.25 };
-      min = 0;
+      min = fromZero === false ? max * 0.9 : 0;
       max = max * 1.2;
     }
 
-    if (min > 0) min = 0; // counts start at zero
+    // **Counts start at zero** ⇒ ⇒ ⇒ (a gauge does not ⇒ ⇒ ⇒ — the memory
+    // sits at 330 MB of a 400 scale ⇒ ⇒ ⇒ and the curve is a solid block ⇒
+    // ⇒ ⇒ instead of a line ⇒ ⇒ ⇒).
+    if (fromZero !== false && min > 0) min = 0;
 
     var span = max - min;
     var step = niceStep(span / 4);
@@ -5001,7 +5022,10 @@
     }
 
     // **The samples are a minute apart** ⇒ the axis says the time.
-    if (chartKind === 'minute') {
+    if (chartKind === 'minute' || chartKind === 'gauge') {
+      // **The time, not the date and the time** ⇒ ⇒ ⇒ (two hours of samples
+      // do not need the date three times over ⇒ ⇒ ⇒ — and the labels were
+      // long enough to lie on top of each other ⇒ ⇒ ⇒).
       return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     }
     // Hourly buckets get a time, daily buckets get a date.
@@ -5061,7 +5085,18 @@
   /** Reload everything the window and the filters changed. */
   function reloadEverything() {
     writeHashState();
-    if (state.openSiteId) {
+    // **The page that is open is the page that reloads** ⇒ ⇒ ⇒ (the reload
+    // used to fall back to the wall ⇒ ⇒ ⇒ — so the health page turned into
+    // the wall thirty seconds after it opened ⇒ ⇒ ⇒).
+    if (state.tv) {
+      loadTv();
+    } else if (state.view === 'status') {
+      loadStatus().then(renderStatus);
+    } else if (state.view === 'settings' && state.openSiteId) {
+      openConfig(state.openSiteId);
+    } else if (state.view === 'settings') {
+      openInstance();
+    } else if (state.openSiteId) {
       loadSite();
     } else {
       loadWall();
@@ -5159,8 +5194,16 @@
     readHashState();
     syncRangeButtons();
 
+    // **The page the address says is the page that opens** ⇒ ⇒ ⇒ (the
+    // handler used to fall back to the wall ⇒ ⇒ ⇒ — so the health page
+    // turned back into the wall the moment the refresh wrote the hash ⇒ ⇒ ⇒,
+    // and the same happened to the settings page ⇒ ⇒ ⇒).
     if (state.openSiteId) {
       openSite(state.openSiteId);
+    } else if (state.view === 'status') {
+      openStatus();
+    } else if (state.view === 'settings') {
+      openInstance();
     } else {
       closeSite();
       loadWall();
