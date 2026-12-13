@@ -269,6 +269,7 @@ fn is_public(path: &str) -> bool {
         "/api/send" | "/api/collect" | "/api/heartbeat" | "/api/login"
     ) || path == "/sumimi.js"
         || path == "/"
+        || path == "/debug"
         || path.starts_with("/app/")
         || path == "/docs"
         || path.starts_with("/docs/")
@@ -432,6 +433,12 @@ pub fn router(state: AppState) -> Router {
             "/api/logs",
             get(admin::logs).post(admin::write_log),
         )
+        // **The debug mode** ⇒ ⇒ (the switch and the page ⇒ ⇒).
+        .route(
+            "/api/debug",
+            get(admin::debug_mode).put(admin::set_debug_mode),
+        )
+        .route("/debug", get(admin::debug_page))
         .route("/api/gsc/import", post(admin::import_gsc))
         .route("/api/websites/{id}/gsc", get(admin::gsc_rows))
         .route("/api/websites/{id}/gsc/imports", get(admin::gsc_imports))

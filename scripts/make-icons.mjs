@@ -52,6 +52,7 @@ const WANTED = {
   events: 'obs/v0/logs.svg',
   // the tools
   csv: 'filetype/v0/csv.svg',
+  debug: 'dev/v0/code-review.svg',
   tv: 'infra/v0/monitor.svg',
   clock: 'common/v0/clock.svg',
   sync: 'common/v0/sync.svg',

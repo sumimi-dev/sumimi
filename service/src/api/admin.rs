@@ -9,7 +9,8 @@
 //! look at, import and save.
 
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{header, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
 
@@ -42,6 +43,47 @@ pub async fn logs(
 ) -> Result<Json<Vec<LogEntry>>, ApiError> {
     let limit = query.limit.unwrap_or(100).clamp(1, 1000);
     Ok(Json(state.instance.logs(query.kind.as_deref(), limit)?))
+}
+
+/// `GET /api/debug` — whether the instance's debug mode is on.
+pub async fn debug_mode(State(state): State<AppState>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "enabled": crate::debug::enabled(state.instance.as_ref()),
+    }))
+}
+
+/// `PUT /api/debug` — turn the debug mode on or off.
+///
+/// **The switch is the instance's own** ⇒ ⇒ — it lives with the instance's
+/// settings ⇒ ⇒, so it survives a restart and belongs to the instance ⇒ ⇒.
+pub async fn set_debug_mode(
+    State(state): State<AppState>,
+    Json(body): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let on = body
+        .get("enabled")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false);
+    crate::debug::set(state.instance.as_ref(), on).map_err(ApiError::internal)?;
+    Ok(Json(serde_json::json!({ "enabled": on })))
+}
+
+/// `GET /debug` — the debug page, when the mode is on.
+///
+/// **Off means 404** ⇒ ⇒ — the page is not there at all ⇒ ⇒, not an empty
+/// one ⇒ ⇒.
+pub async fn debug_page(State(state): State<AppState>) -> Result<Response, ApiError> {
+    if !crate::debug::enabled(state.instance.as_ref()) {
+        return Err(ApiError::NotFound("the debug mode is off".into()));
+    }
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        crate::debug::page(),
+    )
+        .into_response())
 }
 
 /// `POST /api/logs` — write a line to the log.

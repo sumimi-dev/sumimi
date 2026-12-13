@@ -1,9 +1,10 @@
 // The debug layer — **the picker that points at a piece of the page.**
 //
-// It lives outside the product: the local proxy injects it into the dashboard
+// It is not part of the dashboard: the local proxy injects it into the page
 // (scripts/debug-proxy.mjs --debug), and the instance's debug page puts it in
-// the outer layer around an iframe (mneme#370). The product itself hands over
-// what it knows through `window.SUMIMI_DEBUG` and nothing else.
+// the outer layer around an iframe of the dashboard (mneme#370). The product
+// itself hands over what it knows through `window.SUMIMI_DEBUG` and nothing
+// else.
 //
 //   Press Alt+Shift+D (or click the button in the corner) to pick a region.
 //   Drag a rectangle over what is wrong; let go and the region is collected:
@@ -14,13 +15,15 @@
 // (`POST /api/logs`) — the instance already has that endpoint, so the server
 // does not change.
 //
-// **The window it works on** is `window.SUMIMI_DEBUG_TARGET` when there is one
-// (the iframe in the outer page) and the page it is injected into otherwise.
+// **The window it works on** is `window.SUMIMI_DEBUG_TARGET` when there is
+// one, the only iframe on the page when there is one (the debug page), and
+// the page it is injected into otherwise.
 (function () {
   'use strict';
 
-  var TARGET = window.SUMIMI_DEBUG_TARGET || window;
-  var doc = TARGET.document;
+  /** Put the picker on a window — the page's, or a frame's. */
+  function boot(target) {
+  var doc = target.document;
 
   // --- the button ------------------------------------------------------------
 
@@ -203,7 +206,7 @@
   /** The debug object of the target window. */
   function debugOf() {
     try {
-      return TARGET.SUMIMI_DEBUG || null;
+      return target.SUMIMI_DEBUG || null;
     } catch (e) {
       return null;
     }
@@ -219,7 +222,7 @@
     var lines = [];
     lines.push('=== sumimi debug ===');
     lines.push('at: ' + iso(Date.now()));
-    lines.push('url: ' + TARGET.location.href);
+    lines.push('url: ' + target.location.href);
 
     lines.push('');
     lines.push('--- 页面 (state) ---');
@@ -340,10 +343,10 @@
 
     // **The instance's log** ⇒ ⇒ — the endpoint is already there ⇒ ⇒.
     try {
-      var token = TARGET.localStorage.getItem('sumimi.token');
+      var token = target.localStorage.getItem('sumimi.token');
       var headers = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = 'Bearer ' + token;
-      fetch(TARGET.location.origin + '/api/logs', {
+      fetch(target.location.origin + '/api/logs', {
         method: 'POST',
         headers: headers,
         body: JSON.stringify({
@@ -396,5 +399,31 @@
     doc.addEventListener('DOMContentLoaded', mount, { once: true });
   } else {
     mount();
+  }
+  }
+
+  // --- the window to work on ------------------------------------------------
+
+  var started = false;
+  function once(target) {
+    if (started) return;
+    started = true;
+    boot(target);
+  }
+
+  if (window.SUMIMI_DEBUG_TARGET) {
+    once(window.SUMIMI_DEBUG_TARGET);
+  } else {
+    var frame = document.querySelector('iframe');
+    if (!frame) {
+      once(window);
+    } else {
+      // **A frame's document arrives with the frame** ⇒ ⇒ — so the picker
+      // waits for it ⇒ ⇒ (and the frame may already be there ⇒ ⇒).
+      frame.addEventListener('load', function () { once(frame.contentWindow); }, { once: true });
+      if (frame.contentDocument && frame.contentDocument.readyState !== 'loading') {
+        once(frame.contentWindow);
+      }
+    }
   }
 })();

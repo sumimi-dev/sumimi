@@ -14,6 +14,7 @@ pub mod clickhouse;
 pub mod cold;
 pub mod config;
 pub mod db;
+pub mod debug;
 pub mod error;
 pub mod event_id;
 pub mod favicon;

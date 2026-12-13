@@ -133,6 +133,7 @@
     'health.freeOf': { en: 'free of ', zh: '可用，共 ', ja: '空き（全体 ', es: 'libre de ' },
     'health.cores': { en: ' cores', zh: ' 核', ja: ' コア', es: ' núcleos' },
     'shell.language': { en: 'Language', zh: '语言', ja: '言語', es: 'Idioma' },
+    'shell.debug': { en: 'Debug', zh: '调试', ja: 'デバッグ', es: 'Depuración' },
     'wall.none': { en: 'No websites yet', zh: '还没有网站', ja: 'サイトはまだありません', es: 'Todavía no hay sitios web' },
     'wall.noneHint': { en: 'Add one, point the tracker at it, and the traffic shows up here.', zh: '加一个站，把采集器指过去，流量就会出现在这里。', ja: 'サイトを追加してトラッカーを向けると、ここに流量が出ます。', es: 'Añade uno, apunta el tracker y el tráfico aparecerá aquí.' },
     'wall.add': { en: 'Add the website', zh: '添加这个网站', ja: 'サイトを追加', es: 'Añadir el sitio web' },
@@ -232,6 +233,9 @@
     'config.panels': { en: 'The panels of its big screen:', zh: '它的大屏显示哪些块：', ja: '大画面の表示項目:', es: 'Los paneles de su pantalla grande:' },
     'config.on': { en: 'On', zh: '开', ja: 'オン', es: 'Activado' },
     'config.off': { en: 'Off', zh: '关', ja: 'オフ', es: 'Desactivado' },
+    'config.debugMode': { en: 'Debug mode', zh: '调试模式', ja: 'デバッグモード', es: 'Modo de depuración' },
+    'config.debugWhat': { en: 'A page of your own where a region can be picked and collected — off by default', zh: '一个你自己的页面：框一块区域就能把它收起来 —— 默认关着', ja: '自分のページ：領域を選んで集められる —— 初期状態はオフ', es: 'Una página propia donde se puede elegir una región y recogerla — desactivado por defecto' },
+    'config.debugHeading': { en: 'Debugging', zh: '调试', ja: 'デバッグ', es: 'Depuración' },
     'config.umami': { en: 'Set the defaults to the ones Umami has', zh: '把默认设成 Umami 那套', ja: 'Umami と同じ既定値にする', es: 'Poner los valores por defecto de Umami' },
     'config.instanceKeeps': { en: 'What it keeps by default', zh: '默认保留什么', ja: '既定で保持するもの', es: 'Qué guarda por defecto' },
     'wall.tvTitle': { en: 'Open on the big screen', zh: '在大屏上打开', ja: '大画面で開く', es: 'Abrir en la pantalla grande' },
@@ -710,7 +714,14 @@
     /** The websites whose last load failed: they keep their old numbers. */
     failed: {},
     /** Whether the self-check screen is open. */
-    statusOpen: false
+    statusOpen: false,
+    /**
+     * Whether the instance's debug mode is on.
+     *
+     * **It is the instance's own switch** ⇒ ⇒ — off by default ⇒ ⇒, and the
+     * dashboard shows a way into it only when it is on ⇒ ⇒.
+     */
+    debug: false
   };
 
   // --- what the page knows about itself -------------------------------------
@@ -2220,7 +2231,15 @@
         el('div', { class: 'side-list' }, [
           navLink(t('shell.wall'), 'wall'),
           navLink(t('shell.health'), 'status'),
-          navLink(t('shell.settings'), 'settings')
+          navLink(t('shell.settings'), 'settings'),
+          // **The debug page is there only when the mode is on** ⇒ ⇒ — the
+          // instance's own switch ⇒ ⇒.
+          state.debug ? el('button', {
+            type: 'button',
+            class: 'side-link',
+            title: t('shell.debug'),
+            onclick: function () { window.open('/debug', '_blank'); }
+          }, [icon('debug'), el('span', { text: t('shell.debug') })]) : null
         ]),
         el('div', { class: 'side-list side-sites' }, [
           el('p', { class: 'side-title' }, [
@@ -3761,6 +3780,39 @@
 
     var status = el('p', { class: 'config-status' });
 
+    // **The debug mode** ⇒ ⇒ — the instance's own switch ⇒ ⇒ (it is not one
+    // of the website switches ⇒ ⇒ — it belongs to the instance ⇒ ⇒).
+    var debugSelect = el('select', { class: 'select' }, [
+      el('option', { value: 'off', text: t('config.off') }),
+      el('option', { value: 'on', text: t('config.on') })
+    ]);
+    var debugStatus = el('p', { class: 'config-status' });
+    request('/api/debug').then(function (result) {
+      debugSelect.value = result && result.enabled ? 'on' : 'off';
+    }).catch(function () {});
+    debugSelect.addEventListener('change', function () {
+      debugStatus.textContent = t('config.saving');
+      request('/api/debug', {
+        method: 'PUT',
+        body: { enabled: debugSelect.value === 'on' }
+      }).then(function () {
+        debugStatus.textContent = t('config.saved');
+        state.debug = debugSelect.value === 'on';
+        renderShell();
+      }).catch(function (error) {
+        debugStatus.textContent = errorMessage(error);
+      });
+    });
+    var debugBox = el('div', { class: 'config-switches' }, [
+      el('div', { class: 'config-switch' }, [
+        el('div', { class: 'config-switch-text' }, [
+          el('span', { class: 'config-switch-name', text: t('config.debugMode') }),
+          el('span', { class: 'config-switch-what', text: t('config.debugWhat') })
+        ]),
+        debugSelect
+      ])
+    ]);
+
     var load = function () {
       request('/api/switches').then(function (result) {
         clear(switchesBox);
@@ -3835,7 +3887,12 @@
           el('p', { class: 'config-note', text: t('config.readingNote') }),
           switchesBox
         ]),
-        el('div', { class: 'config-foot' }, [status, el('div', { class: 'config-buttons' }, [umami, save])])
+        el('div', { class: 'config-foot' }, [status, el('div', { class: 'config-buttons' }, [umami, save])]),
+        el('section', { class: 'config-section' }, [
+          el('h3', { class: 'config-heading', text: t('config.debugHeading') }),
+          debugBox,
+          debugStatus
+        ])
       ])
     ]);
 
@@ -5819,6 +5876,14 @@
     state.views = readViews();
     state.sideOff = readSide();
     renderShell();
+    // **The instance's debug mode** ⇒ ⇒ (it decides whether the way into the
+    // debug page is there at all ⇒ ⇒).
+    request('/api/debug').then(function (result) {
+      state.debug = !!(result && result.enabled);
+      if (state.debug) renderShell();
+    }).catch(function () {
+      /* an instance without the endpoint simply has no debug mode */
+    });
     readHashState();
     startClock();
 

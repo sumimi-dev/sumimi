@@ -14,7 +14,7 @@
 //   --lang <code>  set the dashboard's language
 //   --theme <t>    set the dashboard's theme
 //   --inject <js>  run this file's code in the page
-//   --debug        run the picker as well (scripts/debug-layer.js) — the
+//   --debug        run the picker as well (service/src/debug_layer.js) — the
 //                  region that is picked is collected, copied to the
 //                  clipboard and written to the instance's log
 //
@@ -45,9 +45,10 @@ const theme = arg('theme', '');
 
 const extraCode = extraFile ? readFileSync(extraFile, 'utf8') : '';
 
-// **The picker** — it lives here, not in the product ⇒ ⇒.
+// **The picker** — it lives with the instance, not in the product ⇒ ⇒ (the
+// instance's own debug page carries the same file ⇒ ⇒).
 const debugCode = has('debug')
-  ? readFileSync(path.join(HERE, 'debug-layer.js'), 'utf8')
+  ? readFileSync(path.join(HERE, '..', 'service', 'src', 'debug_layer.js'), 'utf8')
   : '';
 
 // The script that plants the session. It runs before the app's own script.
@@ -61,7 +62,6 @@ const seed = [
 
 const inject =
   `<script>${seed}</script>` +
-  (debugCode ? `<script>${debugCode}</script>` : '') +
   (extraCode ? `<script>${extraCode}</script>` : '');
 
 const server = http.createServer((req, res) => {
@@ -96,7 +96,11 @@ const server = http.createServer((req, res) => {
       up.on('data', (c) => chunks.push(c));
       up.on('end', () => {
         let body = Buffer.concat(chunks).toString('utf8');
-        const block = inject + (slowMs > 0 ? `<link rel="stylesheet" href="/__slow.css?ms=${slowMs}">` : '');
+        // **The instance's own debug page carries the picker already** ⇒ ⇒ —
+        // injecting it again would put two of them on the same page ⇒ ⇒.
+        const here = debugCode && !req.url.startsWith('/debug');
+        const block = (here ? `<script>${debugCode}</script>` : '') +
+          (slowMs > 0 ? `<link rel="stylesheet" href="/__slow.css?ms=${slowMs}">` : '');
         if (body.includes('</head>')) body = body.replace('</head>', `${block}</head>`);
         else body = block + body;
         const headers = { ...up.headers };
