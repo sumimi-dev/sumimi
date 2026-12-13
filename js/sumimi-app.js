@@ -2673,7 +2673,8 @@
    */
   function loadWallSite(website) {
     var id = encodeURIComponent(website.id);
-    var query = statsQuery();
+    var period = rangeWindow();
+    var query = statsQuery(period);
 
     return Promise.all([
       request('/api/websites/' + id + '/stats' + query),
@@ -2684,7 +2685,7 @@
     ]).then(function (results) {
       wallData[website.id] = {
         stats: results[0],
-        series: results[1],
+        series: fillBuckets(results[1], period),
         pages: results[2],
         referrers: results[3],
         regions: results[4]
@@ -3138,7 +3139,8 @@
     if (!website) return;
 
     var id = encodeURIComponent(website.id);
-    var query = statsQuery();
+    var period = rangeWindow();
+    var query = statsQuery(period);
     var panels = state.panels;
     startLoading();
     setWallState(true);
@@ -3170,6 +3172,11 @@
         wanted.forEach(function (item, index) {
           data[item.key] = results[index];
         });
+        // **The gaps are filled here** ⇒ ⇒ ⇒ (the server sends the buckets
+        // that have rows ⇒ ⇒ ⇒ and a bar chart of those is a row of
+        // separate bars ⇒ ⇒ ⇒).
+        if (data.series) data.series = fillBuckets(data.series, period);
+        if (data.previous) data.previous = fillBuckets(data.previous, previous);
         tvData = data;
         renderTv();
       }).catch(function (error) {
@@ -3995,7 +4002,8 @@
     }
 
     var id = encodeURIComponent(website.id);
-    var query = statsQuery();
+    var period = rangeWindow();
+    var query = statsQuery(period);
 
     startLoading();
     lastLoad = { count: 0, server: 0, total: 0 };
@@ -4030,7 +4038,9 @@
 
         var data = {
           stats: results[0],
-          series: results[1],
+          // **The gaps are filled here** ⇒ ⇒ ⇒ (the server sends the buckets
+          // that have rows ⇒ ⇒ ⇒ and the bars have to make one strip ⇒ ⇒ ⇒).
+          series: fillBuckets(results[1], period),
           pages: results[2],
           referrers: results[3],
           browsers: results[4],
@@ -4042,7 +4052,7 @@
           events: results[10],
           sessions: results[11],
           eventLog: results[12],
-          previous: previous ? results[13] : null
+          previous: previous ? fillBuckets(results[13], previous) : null
         };
 
         state.site = { website: website, data: data };
@@ -5002,7 +5012,11 @@
     cross.setAttribute('class', 'chart-cross');
     cross.setAttribute('y1', String(pad.top));
     cross.setAttribute('y2', String(pad.top + plotH));
-    cross.setAttribute('opacity', '0');
+    // **The line is hidden by the style, not by an attribute** ⇒ ⇒ ⇒ (the
+    // stylesheet says `opacity: 0.9` ⇒ ⇒ ⇒ and a CSS rule beats an SVG
+    // attribute ⇒ ⇒ ⇒ — so the crosshair sat at the left of every chart as a
+    // dashed line that meant nothing ⇒ ⇒ ⇒).
+    cross.style.opacity = '0';
     svg.appendChild(cross);
 
     var mark = document.createElementNS(SVG_NS, 'circle');
@@ -5012,7 +5026,7 @@
     svg.appendChild(mark);
 
     var hide = function () {
-      cross.setAttribute('opacity', '0');
+      cross.style.opacity = '0';
       mark.setAttribute('opacity', '0');
       tip.classList.remove('is-on');
     };
@@ -5035,7 +5049,7 @@
 
       cross.setAttribute('x1', String(px));
       cross.setAttribute('x2', String(px));
-      cross.setAttribute('opacity', '1');
+      cross.style.opacity = '1';
       mark.setAttribute('cx', String(px));
       mark.setAttribute('cy', String(py));
       mark.setAttribute('opacity', '1');
@@ -5076,7 +5090,7 @@
       var raw = String(point.date || '');
       var at = Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
       if (isNaN(at)) return;
-      var span = granularity() === 'hour' ? 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+      var span = bucketSpan(granularity(), at);
       state.custom = { start: at, end: at + span };
       state.range = 'custom';
       syncRangeButtons();
@@ -5087,18 +5101,113 @@
   }
 
   /**
-   * How the buckets are cut: **by the hour for a short window, by the day**
-   * for a long one.
+   * How the buckets are cut: **the bucket follows the window.**
    *
    * It is the server's rule, and the frontend keeps to it so the label says
    * the truth about the interval.
-   * @returns {string}  'hour' or 'day'
+   *
+   * | the window | the bucket | about how many |
+   * | --- | --- | ---: |
+   * | two days or less | an hour | 48 |
+   * | ninety days or less | a day | 90 |
+   * | two years or less | a week | 104 |
+   * | longer | a month | 36 |
+   *
+   * @param {string} [kind]  'minute' — the health screen's samples
+   * @returns {string}  'hour', 'day', 'week', 'month' or 'minute'
    */
   function granularity(kind) {
     // **The samples are a minute apart** ⇒ the screen that shows them says so.
     if (kind === 'minute') return 'minute';
-    var window = rangeWindow();
-    return (window.end - window.start) <= 2 * 24 * 60 * 60 * 1000 ? 'hour' : 'day';
+    return granularityFor(rangeWindow());
+  }
+
+  /**
+   * The bucket size of a window — **the server's rule, spelled the same way.**
+   * @param {object} window  `{ start, end }` in milliseconds
+   * @returns {string}
+   */
+  function granularityFor(window) {
+    var seconds = (window.end - window.start) / 1000;
+    if (seconds <= 2 * 86400) return 'hour';
+    if (seconds <= 90 * 86400) return 'day';
+    if (seconds <= 730 * 86400) return 'week';
+    return 'month';
+  }
+
+  /** The moment a bucket starts, in milliseconds — null when it is not a date. */
+  function bucketAt(point) {
+    var raw = String(point.date || point.name || '');
+    var at = Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
+    return isNaN(at) ? null : at;
+  }
+
+  /** The text of a bucket — the shape the server writes. */
+  function bucketText(at) {
+    var date = new Date(at);
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    return date.getUTCFullYear() + '-' + pad(date.getUTCMonth() + 1) + '-' + pad(date.getUTCDate()) +
+      'T' + pad(date.getUTCHours()) + ':00:00Z';
+  }
+
+  /** The bucket after this one — **a month is a calendar month, not 30 days.** */
+  function nextBucket(at, kind) {
+    if (kind === 'hour') return at + 60 * 60 * 1000;
+    if (kind === 'day') return at + 24 * 60 * 60 * 1000;
+    if (kind === 'week') return at + 7 * 24 * 60 * 60 * 1000;
+    var date = new Date(at);
+    return Date.UTC(
+      date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(),
+      date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()
+    );
+  }
+
+  /**
+   * Fill the gaps of a time series: **the buckets with no rows are zeros.**
+   *
+   * The server only returns the buckets that have rows ⇒ ⇒ ⇒ so a bar chart
+   * would be a row of separate bars ⇒ ⇒ ⇒ ⇒ ⇒ **the strip has to be whole**
+   * ⇒ ⇒ ⇒ — and the fill belongs on this side because the window and the
+   * bucket size are both known here ⇒ ⇒ ⇒.
+   *
+   * The fill runs from the first bucket to the last ⇒ ⇒ ⇒ (the edges of the
+   * window are not buckets the server ever had a row for ⇒ ⇒ ⇒).
+   * @param {Array} series
+   * @param {object} window  `{ start, end }` in milliseconds
+   * @returns {Array}
+   */
+  function fillBuckets(series, window) {
+    if (!series || !series.length) return series || [];
+    var kind = granularityFor(window);
+
+    var values = {};
+    var first = null;
+    var last = null;
+    series.forEach(function (point) {
+      var at = bucketAt(point);
+      if (at === null) return;
+      values[at] = (values[at] || 0) + (Number(point.value) || 0);
+      if (first === null || at < first) first = at;
+      if (last === null || at > last) last = at;
+    });
+    if (first === null) return series;
+
+    var filled = [];
+    for (var at = first; at <= last; at = nextBucket(at, kind)) {
+      var text = bucketText(at);
+      filled.push({ name: text, value: values[at] || 0, date: text });
+    }
+    return filled;
+  }
+
+  /** How long a bucket lasts — the window a click on it opens. */
+  function bucketSpan(kind, at) {
+    if (kind === 'hour') return 60 * 60 * 1000;
+    if (kind === 'day') return 24 * 60 * 60 * 1000;
+    if (kind === 'week') return 7 * 24 * 60 * 60 * 1000;
+    var date = new Date(at);
+    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1) -
+      Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
   }
 
   /**
@@ -5111,7 +5220,7 @@
     var date = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
     if (isNaN(date.getTime())) return raw;
 
-    // **The interval**: an hour, a day, or a minute.
+    // **The interval**: an hour, a day, a week, a month, or a minute.
     if (chartKind === 'minute') {
       return date.toLocaleString('en-US', {
         month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit'
@@ -5122,6 +5231,16 @@
         weekday: 'short', month: 'short', day: '2-digit',
         hour: '2-digit', minute: '2-digit'
       }) + ' — one hour';
+    }
+    if (granularity() === 'week') {
+      return date.toLocaleDateString('en-US', {
+        weekday: 'short', month: 'short', day: '2-digit', year: 'numeric'
+      }) + ' — one week';
+    }
+    if (granularity() === 'month') {
+      return date.toLocaleDateString('en-US', {
+        month: 'short', year: 'numeric'
+      }) + ' — one month';
     }
     return date.toLocaleDateString('en-US', {
       weekday: 'short', month: 'short', day: '2-digit', year: 'numeric'
@@ -5270,9 +5389,15 @@
       // long enough to lie on top of each other ⇒ ⇒ ⇒).
       return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     }
-    // Hourly buckets get a time, daily buckets get a date.
+    // Hourly buckets get a time, the others a date.
     if (granularity() === 'hour') {
       return date.toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit' });
+    }
+    // **A month is named by its month and its year** ⇒ ⇒ ⇒ (the year alone
+    // would leave twelve buckets saying the same thing ⇒ ⇒ ⇒ — and the month
+    // alone would leave three years saying the same thing ⇒ ⇒ ⇒).
+    if (granularity() === 'month') {
+      return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     }
     // **The year is the unit when the window is about years** ⇒ ⇒ ⇒ (and it
     // is written in full ⇒ ⇒ ⇒ — "Dec 15, 23" reads as a day, not a year ⇒

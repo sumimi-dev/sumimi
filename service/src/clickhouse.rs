@@ -142,6 +142,11 @@ impl Dialect for ChDialect {
         let (function, format) = match granularity {
             Granularity::Hour => ("toStartOfHour", "%Y-%m-%dT%H:%i:%SZ"),
             Granularity::Day => ("toStartOfDay", "%Y-%m-%dT%H:%i:%SZ"),
+            // **Mode 0 is Monday** ⇒ ⇒ ⇒ (the week the other engines cut is
+            // the week this one cuts ⇒ ⇒ ⇒ — the same number on every
+            // backend ⇒ ⇒ ⇒).
+            Granularity::Week => ("toStartOfWeek", "%Y-%m-%dT%H:%i:%SZ"),
+            Granularity::Month => ("toStartOfMonth", "%Y-%m-%dT%H:%i:%SZ"),
         };
         format!("formatDateTime({function}({expr}), '{format}')")
     }

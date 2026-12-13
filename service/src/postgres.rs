@@ -397,7 +397,11 @@ impl crate::query::Dialect for PgDialect {
     fn bucket(&self, granularity: crate::query::Granularity, expr: &str) -> String {
         let format = match granularity {
             crate::query::Granularity::Hour => "'YYYY-MM-DD\"T\"HH24:00:00\"Z\"'",
-            crate::query::Granularity::Day => "'YYYY-MM-DD\"T\"00:00:00\"Z\"'",
+            // **The week starts on Monday** (PostgreSQL's own rule) and the
+            // month starts on its first day ⇒ ⇒ ⇒.
+            crate::query::Granularity::Day
+            | crate::query::Granularity::Week
+            | crate::query::Granularity::Month => "'YYYY-MM-DD\"T\"00:00:00\"Z\"'",
         };
         format!(
             "to_char(date_trunc('{}', to_timestamp({expr} / 1000000.0) AT TIME ZONE 'UTC'), {format})",

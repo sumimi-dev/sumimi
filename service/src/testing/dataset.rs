@@ -23,7 +23,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
+use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, Timelike};
 use crate::models::{Hit, HitKind, Revenue};
 use crate::storage::{session_scan_limit, Dimension, ReportQuery, TimeRange};
 use uuid::Uuid;
@@ -988,6 +988,28 @@ fn windows(sites: &[Site]) -> Vec<Window> {
             },
             limit: 50,
         },
+        // A season — **the buckets are weeks here** ⇒ ⇒ ⇒ (the rule is that
+        // the buckets follow the window ⇒ ⇒ ⇒). The window covers all the
+        // traffic, so the weeks are not empty ones.
+        Window {
+            name: "a season",
+            website_id: blog.clone(),
+            range: TimeRange {
+                start: at(-100, 0),
+                end: at(DAYS, 0),
+            },
+            limit: 50,
+        },
+        // Longer than two years — **the buckets are months here** ⇒ ⇒ ⇒.
+        Window {
+            name: "longer than two years",
+            website_id: blog.clone(),
+            range: TimeRange {
+                start: at(-800, 0),
+                end: at(DAYS, 0),
+            },
+            limit: 50,
+        },
         // The whole dataset of the second site.
         Window {
             name: "the docs site",
@@ -1469,6 +1491,60 @@ fn weighted_page<'a>(
     &pages[0]
 }
 
+/// The bucket a moment falls into — **the reference implementation** of the
+/// rule the engines spell in SQL.
+///
+/// The rule has to be the same on both sides, so it is written out here
+/// rather than borrowed from the implementation: an hour for a short window,
+/// a day for a month, a week for a season, a month for a year.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Bucket {
+    Hour,
+    Day,
+    Week,
+    Month,
+}
+
+impl Bucket {
+    /// The bucket size of a window: **the longer the window, the fewer the
+    /// buckets.**
+    fn for_range(range: &TimeRange) -> Bucket {
+        let seconds = (range.end - range.start).num_seconds();
+        if seconds <= 2 * 24 * 3600 {
+            Bucket::Hour
+        } else if seconds <= 90 * 24 * 3600 {
+            Bucket::Day
+        } else if seconds <= 730 * 24 * 3600 {
+            Bucket::Week
+        } else {
+            Bucket::Month
+        }
+    }
+
+    /// The start of the bucket a moment falls into.
+    fn start(&self, moment: NaiveDateTime) -> NaiveDateTime {
+        match self {
+            Bucket::Hour => moment.date().and_hms_opt(moment.hour(), 0, 0).unwrap(),
+            Bucket::Day => moment.date().and_hms_opt(0, 0, 0).unwrap(),
+            // **The week starts on Monday** ⇒ ⇒ ⇒ (the week every engine cuts
+            // is the week this one cuts ⇒ ⇒ ⇒).
+            Bucket::Week => (moment.date() - Duration::days(moment.weekday().num_days_from_monday() as i64))
+                .and_hms_opt(0, 0, 0)
+                .unwrap(),
+            // **The month starts on its first day** ⇒ ⇒ ⇒.
+            Bucket::Month => NaiveDate::from_ymd_opt(moment.year(), moment.month(), 1)
+                .unwrap()
+                .and_hms_opt(0, 0, 0)
+                .unwrap(),
+        }
+    }
+
+    /// The text the engines write for that bucket.
+    fn text(&self, moment: NaiveDateTime) -> String {
+        self.start(moment).format("%Y-%m-%dT%H:00:00Z").to_string()
+    }
+}
+
 /// Compute the numbers a correct implementation must produce.
 ///
 /// This is a **second implementation** of the metric definitions, in plain Rust.
@@ -1614,16 +1690,13 @@ fn compute_expectations(
             breakdowns.insert(label, rows);
         }
 
-        // The time series: by hour for a short window, by day for a long one.
-        let by_hour = (window.range.end - window.range.start).num_seconds() <= 2 * 24 * 3600;
+        // The time series: **the buckets follow the window** ⇒ ⇒ ⇒ (an hour
+        // for a short one, a day for a month, a week for a season, a month
+        // for a year ⇒ ⇒ ⇒).
+        let bucket = Bucket::for_range(&window.range);
         let mut buckets: BTreeMap<String, i64> = BTreeMap::new();
         for hit in &pageviews {
-            let bucket = if by_hour {
-                hit.created_at.format("%Y-%m-%dT%H:00:00Z").to_string()
-            } else {
-                hit.created_at.format("%Y-%m-%dT00:00:00Z").to_string()
-            };
-            *buckets.entry(bucket).or_insert(0) += 1;
+            *buckets.entry(bucket.text(hit.created_at)).or_insert(0) += 1;
         }
         let timeseries = buckets.into_iter().collect();
 

@@ -133,7 +133,10 @@ impl Dialect for Duck {
     fn bucket(&self, granularity: Granularity, expr: &str) -> String {
         let format = match granularity {
             Granularity::Hour => "%Y-%m-%dT%H:00:00Z",
-            Granularity::Day => "%Y-%m-%dT00:00:00Z",
+            // **The week starts on Monday** (DuckDB's own rule) and the month
+            // starts on its first day ⇒ ⇒ ⇒ (the text is the same shape for
+            // all three ⇒ ⇒ ⇒ — one format for the reader, one for the wire).
+            Granularity::Day | Granularity::Week | Granularity::Month => "%Y-%m-%dT00:00:00Z",
         };
         format!(
             "strftime(date_trunc('{}', {expr}), '{format}')",

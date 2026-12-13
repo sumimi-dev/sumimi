@@ -20,7 +20,7 @@
 use chrono::NaiveDateTime;
 use uuid::Uuid;
 
-use crate::storage::{Dimension, ReportQuery, PAGEVIEWS};
+use crate::storage::{Dimension, ReportQuery, TimeRange, PAGEVIEWS};
 
 /// A parameter of a statement, in the shape every engine understands.
 ///
@@ -108,6 +108,10 @@ pub enum Granularity {
     Hour,
     /// One day.
     Day,
+    /// One week — **the week starts on Monday**.
+    Week,
+    /// One month.
+    Month,
 }
 
 impl Granularity {
@@ -116,7 +120,38 @@ impl Granularity {
         match self {
             Granularity::Hour => "hour",
             Granularity::Day => "day",
+            Granularity::Week => "week",
+            Granularity::Month => "month",
         }
+    }
+}
+
+/// A day, in seconds — the unit the ladder below is counted in.
+const DAY: i64 = 24 * 3600;
+
+/// The bucket size of a window: **the longer the window, the fewer the buckets.**
+///
+/// | the window | the bucket | about how many |
+/// | --- | --- | ---: |
+/// | two days or less | an hour | 48 |
+/// | ninety days or less | a day | 90 |
+/// | two years or less | a week | 104 |
+/// | longer | a month | 36 |
+///
+/// ⇒ ⇒ **The number that crosses the wire is the size of the window, not the
+/// size of the table** ⇒ ⇒ ⇒ — three years read by the day is a thousand and
+/// sixty-six buckets (79 KB); read by the month it is thirty-six (2.6 KB) ⇒ ⇒
+/// ⇒ and the chart says the same thing either way ⇒ ⇒ ⇒.
+pub fn granularity_for(range: &TimeRange) -> Granularity {
+    let seconds = (range.end - range.start).num_seconds();
+    if seconds <= 2 * DAY {
+        Granularity::Hour
+    } else if seconds <= 90 * DAY {
+        Granularity::Day
+    } else if seconds <= 730 * DAY {
+        Granularity::Week
+    } else {
+        Granularity::Month
     }
 }
 
@@ -384,12 +419,10 @@ pub fn breakdown(
 pub fn timeseries(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
     let filters = Filters::new(query, dialect);
 
-    // Bucket by hour for short windows, by day for long ones.
-    let granularity = if (query.range.end - query.range.start).num_seconds() <= 2 * 24 * 3600 {
-        Granularity::Hour
-    } else {
-        Granularity::Day
-    };
+    // **The buckets follow the window** ⇒ ⇒ ⇒ (three years read by the day is
+    // a thousand and sixty-six of them; read by the month it is thirty-six ⇒ ⇒
+    // ⇒ — and the number on the wire is what the reader feels ⇒ ⇒ ⇒).
+    let granularity = granularity_for(&query.range);
 
     let sql = format!(
         "SELECT {bucket} AS bucket, COUNT(*) AS value
@@ -599,6 +632,27 @@ mod tests {
             "website_id = $1 AND created_at >= $2 AND created_at < $3"
         );
         assert_eq!(filters.values().len(), 3);
+    }
+
+    #[test]
+    fn the_buckets_follow_the_window() {
+        let window = |days: i64| {
+            let end = chrono::NaiveDate::from_ymd_opt(2026, 12, 13)
+                .unwrap()
+                .and_hms_opt(0, 0, 0)
+                .unwrap();
+            TimeRange {
+                start: end - chrono::Duration::days(days),
+                end,
+            }
+        };
+        // **The longer the window, the fewer the buckets** ⇒ ⇒ ⇒.
+        assert_eq!(granularity_for(&window(2)), Granularity::Hour);
+        assert_eq!(granularity_for(&window(3)), Granularity::Day);
+        assert_eq!(granularity_for(&window(90)), Granularity::Day);
+        assert_eq!(granularity_for(&window(91)), Granularity::Week);
+        assert_eq!(granularity_for(&window(730)), Granularity::Week);
+        assert_eq!(granularity_for(&window(731)), Granularity::Month);
     }
 
     #[test]

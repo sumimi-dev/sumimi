@@ -225,11 +225,31 @@ impl Dialect for SqliteDialect {
 
     /// `strftime` reads **seconds**, so the microseconds are divided first.
     fn bucket(&self, granularity: Granularity, expr: &str) -> String {
-        let format = match granularity {
-            Granularity::Hour => "%Y-%m-%dT%H:00:00Z",
-            Granularity::Day => "%Y-%m-%dT00:00:00Z",
-        };
-        format!("strftime('{format}', {expr} / 1000000.0, 'unixepoch')")
+        let seconds = format!("{expr} / 1000000.0");
+        match granularity {
+            Granularity::Hour => {
+                format!("strftime('%Y-%m-%dT%H:00:00Z', {seconds}, 'unixepoch')")
+            }
+            Granularity::Day => {
+                format!("strftime('%Y-%m-%dT00:00:00Z', {seconds}, 'unixepoch')")
+            }
+            // **The week starts on Monday** ⇒ ⇒ ⇒ (SQLite's own 'weekday 1'
+            // leaves a Monday where it is ⇒ ⇒ ⇒ and the '-7 days' that
+            // usually comes with it would land on the week before ⇒ ⇒ ⇒ — so
+            // the days are counted here instead ⇒ ⇒ ⇒).
+            //
+            // `%w` is the day of the week, Sunday being 0 ⇒ ⇒ ⇒ (six days
+            // before a Sunday is the Monday of that week ⇒ ⇒ ⇒).
+            Granularity::Week => format!(
+                "strftime('%Y-%m-%dT00:00:00Z', {seconds} - \
+                 ((strftime('%w', {seconds}, 'unixepoch') + 6) % 7) * 86400.0, 'unixepoch')"
+            ),
+            // **The month starts on its first day** ⇒ ⇒ ⇒ (SQLite cannot cut a
+            // month ⇒ ⇒ ⇒ — so the day is written into the format ⇒ ⇒ ⇒).
+            Granularity::Month => {
+                format!("strftime('%Y-%m-01T00:00:00Z', {seconds}, 'unixepoch')")
+            }
+        }
     }
 
     fn event_table(&self, website_id: &str) -> String {
