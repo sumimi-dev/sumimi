@@ -9,6 +9,12 @@
 // marks**, so they keep their own colours (BRANDS below) — a person reads
 // "that yellow circle is Chrome" before they read the name beside it.
 //
+// **Some of them are the brand's own artwork** (scripts/brands) ⇒ ⇒ ⇒ — the
+// ones whose colour lives inside the shape ⇒ ⇒ ⇒: a silhouette with colour
+// poured on it is not the logo ⇒ ⇒ ⇒ (the wheel of Chrome is the proof ⇒ ⇒
+// ⇒). The rest are iconbase's Simple Icons, painted in the brand's colour ⇒
+// ⇒ ⇒.
+//
 //   node scripts/make-icons.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -18,6 +24,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const ICONS = process.env.ICONBASE ||
   path.join(process.env.HOME || '/Users/l', '.x-repo/github.com/iconbase/iconbase/icons');
+/** **The brand's own artwork** — the marks whose colour lives in the shape. */
+const BRAND_FILES = path.join(HERE, 'brands');
 const OUT = path.join(HERE, '..', 'js', 'sumimi-icons.js');
 
 /** The icons the dashboard uses, and where they come from. */
@@ -91,35 +99,30 @@ const WANTED = {
 const BRANDS = {
   // --- the browsers --------------------------------------------------------
   'browser-chrome': {
-    from: 'si/googlechrome.svg',
-    // The wheel: the red wedge, the green one, the yellow one, the blue hub.
-    paint: { subs: ['#EA4335', '#34A853', '#FBBC05', '#4285F4'] },
+    // **The brand's own wheel** ⇒ ⇒ ⇒ (the colours live inside it ⇒ ⇒ ⇒ —
+    // the Simple Icons silhouette has one path with four pieces ⇒ ⇒ ⇒, and
+    // painting those four pieces by hand is not the logo ⇒ ⇒ ⇒).
+    from: 'chrome.svg',
+    dir: 'brands',
+    paint: { keep: true },
   },
   'browser-firefox': {
     from: 'si/firefox.svg',
     paint: { solid: '#FF7139' },
   },
   'browser-safari': {
-    // **Safari has no mark of its own** ⇒ ⇒ ⇒ (the compass is Apple's ⇒ ⇒ ⇒
-    // and the Simple Icons one is 11 kB of tick marks ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — so the
-    // dial is iconbase's compass (vis:compass) in Safari's blue ⇒ ⇒ ⇒, with
-    // the needle in the classic red ⇒ ⇒ ⇒.
-    //
-    // The geometry is written out ⇒ ⇒ ⇒ (the source gives the viewBox ⇒ ⇒ ⇒
-    // and the shape of the needle ⇒ ⇒ ⇒; the colours are Safari's own ⇒ ⇒ ⇒).
-    from: 'vis/v0/compass.svg',
-    paint: { parts: [
-      { fill: '#1B88FF', d: 'M12 1.6A10.4 10.4 0 0 1 22.4 12 10.4 10.4 0 0 1 12 22.4 10.4 10.4 0 0 1 1.6 12 10.4 10.4 0 0 1 12 1.6Z' },
-      { fill: '#E8F1FF', d: 'M12 3.3A8.7 8.7 0 0 1 20.7 12 8.7 8.7 0 0 1 12 20.7 8.7 8.7 0 0 1 3.3 12 8.7 8.7 0 0 1 12 3.3Z' },
-      { fill: '#FF3B30', d: 'M12 4.6 13.75 12 12 19.4 10.25 12Z' },
-      { fill: '#B9D3FF', d: 'M4.6 12 12 10.25 19.4 12 12 13.75Z' },
-      { fill: '#1B88FF', d: 'M12 10.85a1.15 1.15 0 1 1 0 2.3 1.15 1.15 0 0 1 0-2.3Z' },
-    ] },
+    // **The compass of Safari itself** ⇒ ⇒ ⇒ (the dial is a gradient ⇒ ⇒ ⇒
+    // — the colour lives inside the shape ⇒ ⇒ ⇒).
+    from: 'safari.svg',
+    dir: 'brands',
+    paint: { keep: true },
   },
   'browser-edge': {
-    from: 'bootstrap/browser-edge.svg',
-    // The swirl in three blues ⇒ ⇒ ⇒ (the source's own three paths ⇒ ⇒ ⇒).
-    paint: { paths: ['#0C59A4', '#1B6FC9', '#61C2F2'] },
+    // **Edge's own swirl** ⇒ ⇒ ⇒ (the Bootstrap outline is a generic browser
+    // shape ⇒ ⇒ ⇒ — nobody calls that Edge ⇒ ⇒ ⇒).
+    from: 'edge.svg',
+    dir: 'brands',
+    paint: { keep: true },
   },
   'browser-opera': {
     from: 'si/opera.svg',
@@ -260,7 +263,8 @@ function pathsOf(source) {
  * @returns {{viewBox: string, body: string}}
  */
 function paintBrand(brand) {
-  const source = readFileSync(`${ICONS}/${brand.from}`, 'utf8');
+  const from = brand.dir === 'brands' ? BRAND_FILES : ICONS;
+  const source = readFileSync(`${from}/${brand.from}`, 'utf8');
   const head = source.slice(source.indexOf('<svg'), source.indexOf('>', source.indexOf('<svg')) + 1);
   const viewBox = /viewBox="([^"]+)"/.exec(head)?.[1] || '0 0 24 24';
   const inner = source.slice(source.indexOf('>', source.indexOf('<svg')) + 1, source.lastIndexOf('</svg>'));
@@ -269,7 +273,15 @@ function paintBrand(brand) {
   let out = '';
   const plan = brand.paint || {};
 
-  if (plan.parts) {
+  if (plan.keep) {
+    // **The mark is the brand's own artwork** ⇒ ⇒ ⇒ (its colours are already
+    // in it ⇒ ⇒ ⇒ — including the gradients ⇒ ⇒ ⇒, which are the dial of
+    // Safari and the light on the wheel of Chrome ⇒ ⇒ ⇒).
+    out = inner
+      .replace(/<title>.*?<\/title>/gs, '')
+      .replace(/<desc>.*?<\/desc>/gs, '')
+      .replace(/<metadata.*?<\/metadata>/gs, '');
+  } else if (plan.parts) {
     // The geometry is given — the brand's own colours, in the order drawn.
     out = plan.parts.map((p) => `<path d="${p.d}" fill="${p.fill}"/>`).join('');
   } else if (plan.surface) {
