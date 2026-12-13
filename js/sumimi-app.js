@@ -4757,7 +4757,11 @@
           return;
         }
       }
-      if (state.openSiteId && findWebsite(state.openSiteId)) {
+      if (state.view === 'settings' && state.openSiteId && findWebsite(state.openSiteId)) {
+        // **The settings of one website** ⇒ ⇒ ⇒ (the instance's settings are
+        // the other page ⇒ ⇒ ⇒ — the address says which one is meant ⇒ ⇒ ⇒).
+        openConfig(state.openSiteId);
+      } else if (state.openSiteId && findWebsite(state.openSiteId)) {
         openSite(state.openSiteId);
       } else if (state.view === 'status') {
         // **A link to a page opens that page** ⇒ ⇒ ⇒ (#view=status used to
