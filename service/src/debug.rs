@@ -10,8 +10,11 @@
 
 use crate::instance::Instance;
 
-/// The picker — the same file the local proxy injects.
-const LAYER: &str = include_str!("debug_layer.js");
+/// The page — the dashboard in an iframe, with the tools beside it.
+///
+/// **It is a tool of its own** ⇒ ⇒ — the elements, the state, the requests
+/// and the errors ⇒ ⇒ — and the dashboard carries nothing of it ⇒ ⇒.
+const PAGE: &str = include_str!("debug_page.html");
 
 /// The setting that holds the switch.
 const SWITCH: &str = "debug";
@@ -30,27 +33,7 @@ pub fn set(instance: &dyn Instance, on: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The page — the dashboard in an iframe, with the picker around it.
-pub fn page() -> String {
-    format!(
-        r#"<!doctype html>
-<html lang="zh">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumimi debug</title>
-<style>
-  html, body {{ margin: 0; height: 100%; background: #070b14; }}
-  iframe {{ display: block; width: 100%; height: 100%; border: 0; }}
-</style>
-</head>
-<body>
-<iframe id="sumimi-app" src="/" title="Sumimi"></iframe>
-<script>
-{LAYER}
-</script>
-</body>
-</html>
-"#
-    )
+/// The page — the dashboard in an iframe, with the tools beside it.
+pub fn page() -> &'static str {
+    PAGE
 }
