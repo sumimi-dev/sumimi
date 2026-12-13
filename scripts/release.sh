@@ -116,8 +116,11 @@ PY
       # work (the DuckDB bump, the dead code) was on its branch, so branching
       # from `main` would drop it again.
       base="main"
+      # **The asterisk marks the current branch** ⇒ ⇒ ⇒ it has to go ⇒ ⇒ ⇒
+      # (or the base is a name that is not a commit ⇒ ⇒ ⇒ and the branch is
+      # not created ⇒ ⇒ ⇒).
       last="$(git -C "$PRIVATE_REPO" branch --list 'release/*' --sort=-v:refname \
-        | head -1 | tr -d ' ')"
+        | head -1 | tr -d ' *')"
       if [ -n "$last" ]; then
         base="$last"
       fi

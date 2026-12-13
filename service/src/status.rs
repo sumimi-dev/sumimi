@@ -28,7 +28,7 @@ pub fn disk(path: &Path) -> (Option<u64>, Option<u64>) {
 
     // The last line is the filesystem the path is on:
     // "Filesystem 1024-blocks Used Available Capacity Mounted on".
-    let Some(line) = output.lines().filter(|line| !line.trim().is_empty()).last() else {
+    let Some(line) = output.lines().rfind(|line| !line.trim().is_empty()) else {
         return (None, None);
     };
     let mut fields = line.split_whitespace();
