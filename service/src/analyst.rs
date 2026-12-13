@@ -93,7 +93,9 @@ impl Metric {
     }
 
     /// The period-over-period change of this metric.
-    pub fn change(self, summary: &MetricsSummary) -> f64 {
+    ///
+    /// **There is none when there is no period to compare with** ⇒ ⇒ ⇒.
+    pub fn change(self, summary: &MetricsSummary) -> Option<f64> {
         match self {
             Metric::Pageviews => summary.pageviews.change,
             Metric::Visitors => summary.visitors.change,
@@ -863,7 +865,23 @@ fn compose_change(facts: &Facts, intent: &Intent) -> Vec<String> {
         return Vec::new();
     };
     let lang = intent.lang;
-    let change = facts.metric.change(summary);
+    let Some(change) = facts.metric.change(summary) else {
+        // **There is no period before to compare with** ⇒ ⇒ ⇒ (the sentence
+        // would say the traffic doubled ⇒ ⇒ ⇒ — when there was no traffic
+        // before at all ⇒ ⇒ ⇒).
+        return vec![match lang {
+            Lang::Zh => format!(
+                "{} 没有可比的上一{}。",
+                facts.metric.name(lang),
+                period(facts, lang)
+            ),
+            Lang::En => format!(
+                "There is no earlier {} to compare {} with.",
+                period(facts, lang),
+                facts.metric.name(lang)
+            ),
+        }];
+    };
 
     vec![match lang {
         Lang::Zh => format!(

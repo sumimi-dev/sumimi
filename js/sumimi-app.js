@@ -185,6 +185,7 @@
     'metric.bounceRate': { en: 'Bounce rate', zh: '跳出率', ja: '離脱率', es: 'Tasa de rebote' },
     'site.vsPrevious': { en: 'against the previous period', zh: '与上一周期比', ja: '前の期間との比', es: 'frente al periodo anterior' },
     'site.noEarlier': { en: 'no earlier period', zh: '没有上一周期', ja: '前の期間なし', es: 'sin periodo anterior' },
+    'site.newTraffic': { en: 'there was no traffic before', zh: '之前没有流量', ja: '以前のトラフィックはありません', es: 'antes no había tráfico' },
     'compare.basis': { en: 'against the {n} before', zh: '与前 {n} 比', ja: '前の {n} と比較', es: 'frente a los {n} anteriores' },
     'unit.hours': { en: '{n} hours', zh: '{n} 小时', ja: '{n} 時間', es: '{n} horas' },
     'unit.days': { en: '{n} days', zh: '{n} 天', ja: '{n} 日', es: '{n} días' },
@@ -1466,31 +1467,47 @@
    * picker and a site's picker are the same control in two places.
    */
   function rangePicker() {
-    var rangeGroup = el('div', { class: 'range-group', role: 'group', 'aria-label': t('shell.range') },
-      RANGES.map(function (range) {
-        return el('button', {
-          type: 'button',
-          // **The window in force is painted** ⇒ ⇒ ⇒ (the picker used to
-          // say nothing ⇒ ⇒ ⇒ — nine identical buttons ⇒ ⇒ ⇒ and the reader
-          // had to guess which one had been chosen ⇒ ⇒ ⇒).
-          class: 'range-btn' + (range.id === state.range ? ' is-active' : ''),
-          'data-range': range.id,
-          text: rangeShort(range.id),
-          title: rangeName(range.id),
-          'aria-label': rangeName(range.id),
-          'aria-pressed': range.id === state.range ? 'true' : 'false',
-          onclick: function () {
-            if (state.range === range.id) return;
-            state.range = range.id;
-            state.custom = null;
-            syncRangeButtons();
-            saveView(currentView());
-            writeHashState();
-            reloadEverything();
-          }
-        });
-      })
-    );
+    // **One button, and the windows are inside it** ⇒ ⇒ ⇒ (ten buttons in a
+    // row is a strip that pushes the custom window onto the next line ⇒ ⇒ ⇒
+    // and says nothing about which window is in force ⇒ ⇒ ⇒).
+    var menu = el('details', { class: 'range-menu' }, [
+      el('summary', { class: 'range-current', title: rangeLabel() }, [
+        // **The button says which window is in force** ⇒ ⇒ ⇒ (it is painted
+        // when the button is made ⇒ ⇒ ⇒ — the sync runs before the buttons
+        // exist ⇒ ⇒ ⇒, and a control that starts empty stays empty).
+        el('span', {
+          class: 'range-current-label',
+          text: state.range === 'custom' ? t('shell.custom') : rangeLength(state.range)
+        }),
+        el('span', { class: 'range-caret', text: '\u25be' })
+      ]),
+      el('div', { class: 'range-menu-box' }, [
+        el('div', { class: 'range-menu-list', role: 'group', 'aria-label': t('shell.range') },
+          RANGES.map(function (range) {
+            return el('button', {
+              type: 'button',
+              // **The window in force is marked in the menu too** ⇒ ⇒ ⇒
+              // (the mark is painted when the item is made ⇒ ⇒ ⇒ — the sync
+              // runs before the menu exists ⇒ ⇒ ⇒).
+              class: 'range-item' + (range.id === state.range ? ' is-active' : ''),
+              'data-range': range.id,
+              text: rangeName(range.id),
+              'aria-pressed': range.id === state.range ? 'true' : 'false',
+              onclick: function () {
+                if (state.range === range.id) return;
+                state.range = range.id;
+                state.custom = null;
+                menu.removeAttribute('open');
+                syncRangeButtons();
+                saveView(currentView());
+                writeHashState();
+                reloadEverything();
+              }
+            });
+          })
+        )
+      ])
+    ]);
 
     // The custom window: two dates, and the range they make.
     var fromInput = el('input', { type: 'date', class: 'field-input' });
@@ -1523,6 +1540,7 @@
             state.custom = { start: from, end: to + 24 * 60 * 60 * 1000 };
             state.range = 'custom';
             customRange.removeAttribute('open');
+            menu.removeAttribute('open');
             syncRangeButtons();
             saveView(currentView());
             writeHashState();
@@ -1532,7 +1550,12 @@
       ])
     ]);
 
-    return el('div', { class: 'range-picker' }, [rangeGroup, customRange]);
+    // **The custom window is part of the menu** ⇒ ⇒ ⇒ (it was the tenth
+    // button of the strip ⇒ ⇒ ⇒ — and the strip was too long for the row ⇒
+    // ⇒ ⇒, so the custom window fell onto the next line ⇒ ⇒ ⇒).
+    menu.querySelector('.range-menu-box').appendChild(customRange);
+
+    return el('div', { class: 'range-picker' }, [menu]);
   }
 
   /**
@@ -1759,9 +1782,12 @@
     syncThemeButton();
   }
 
-  /** Update the pressed state of the range buttons — every picker there is. */
+  /** Say which window is in force — on the button and in the menu. */
   function syncRangeButtons() {
-    Array.prototype.forEach.call(document.querySelectorAll('.range-btn'), function (button) {
+    var label = document.querySelector('.range-current-label');
+    if (label) label.textContent = state.range === 'custom' ? t('shell.custom') : rangeLength(state.range);
+
+    Array.prototype.forEach.call(document.querySelectorAll('.range-item'), function (button) {
       var active = button.getAttribute('data-range') === state.range;
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
       button.classList.toggle('is-active', active);
@@ -2023,14 +2049,16 @@
       return;
     }
 
+    // **The head of the wall says what is on screen** ⇒ ⇒ ⇒ (the window, the
+    // comparison and how many websites ⇒ ⇒ ⇒) **and holds the controls** ⇒
+    // ⇒ ⇒ (the window is one button now ⇒ ⇒ ⇒, not a strip of ten ⇒ ⇒ ⇒).
     var head = el('div', { class: 'wall-head' }, [
-      el('div', {}, [
-        el('h1', { class: 'wall-title', text: t('shell.websites') }),
-        el('p', { class: 'wall-sub', id: 'sumimi-wall-sub', text: '' })
-      ]),
-      rangePicker(),
-      markedPicker(),
+      el('p', { class: 'wall-sub', id: 'sumimi-wall-sub', text: '' }),
       el('div', { class: 'wall-tools' }, [
+        el('div', { class: 'wall-controls' }, [
+          rangePicker(),
+          markedPicker()
+        ]),
         el('div', { class: 'wall-status' }, [
           el('span', { id: 'sumimi-wall-live' }, [
             el('span', { class: 'lamp' }),
@@ -2285,7 +2313,12 @@
   function screenDelta(stats, key) {
     if (state.range === 'all') return null;
     var metric = stats && stats[key || 'pageviews'];
-    var change = metric && typeof metric.change === 'number' ? metric.change : 0;
+    // **There is no change when there is no period to compare with** ⇒ ⇒ ⇒
+    // (the server says so now ⇒ ⇒ ⇒ — before, it said "+100%" ⇒ ⇒ ⇒, which
+    // reads as "the traffic doubled" ⇒ ⇒ ⇒ when the truth is that there was
+    // no traffic before at all ⇒ ⇒ ⇒).
+    if (!metric || typeof metric.change !== 'number') return null;
+    var change = metric.change;
     var kind = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
     return el('span', {
       class: 'screen-delta is-' + kind,
@@ -2756,7 +2789,8 @@
     ].forEach(function (pair) {
       var metric = pair[1];
       var value = metric && typeof metric.value === 'number' ? metric.value : 0;
-      var change = metric && typeof metric.change === 'number' ? metric.change : 0;
+      var hasChange = metric && typeof metric.change === 'number';
+      var change = hasChange ? metric.change : 0;
       // A bounce rate going up is not good news, so its colour is inverted.
       var positive = pair[0] === t('metric.bounce') ? change <= 0 : change >= 0;
       var kind = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
@@ -2766,7 +2800,9 @@
         el('p', { class: 'tv-value', text: pair[0] === t('metric.avgVisit') ? duration(value) : num(value) }),
         el('p', {
           class: 'tv-metric-delta is-' + kind + (positive ? ' is-positive' : ' is-negative'),
-          text: (change > 0 ? '▲ ' : change < 0 ? '▼ ' : '— ') + Math.abs(change).toFixed(1) + '%'
+          text: hasChange
+            ? (change > 0 ? '▲ ' : change < 0 ? '▼ ' : '— ') + Math.abs(change).toFixed(1) + '%'
+            : '— ' + t('site.newTraffic')
         })
       ]));
     });
@@ -2817,7 +2853,9 @@
   /** The change against the previous period, as a short phrase. */
   function deltaText(stats) {
     var metric = stats && stats.pageviews;
-    var change = metric && typeof metric.change === 'number' ? metric.change : 0;
+    // **There is no change when there is no period to compare with** ⇒ ⇒ ⇒.
+    if (!metric || typeof metric.change !== 'number') return t('site.newTraffic');
+    var change = metric.change;
     if (!change) return 'level with the previous period';
     return (change > 0 ? '+' : '') + change.toFixed(1) + '% ' + t('site.vsPrevious');
   }
@@ -3893,7 +3931,9 @@
     // zero ⇒ ⇒ ⇒ — two different things ✓ ⇒ ⇒ ⇒).
     var known = metric && typeof metric.value === 'number';
     var value = known ? metric.value : 0;
-    var change = metric && typeof metric.change === 'number' ? metric.change : 0;
+    // **There is no change when there is no period to compare with** ⇒ ⇒ ⇒.
+    var hasChange = metric && typeof metric.change === 'number';
+    var change = hasChange ? metric.change : 0;
     var shown = kind === 'duration' ? duration(value) : num(value);
 
     var direction = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
@@ -3906,7 +3946,8 @@
 
     var delta = el('span', {
       class: 'tile-delta tile-delta-' + direction + (positive ? ' is-positive' : ' is-negative'),
-      text: comparable && known ? (change > 0 ? '+' : '') + change.toFixed(1) + '%' : '—'
+      title: comparable && hasChange ? t('site.vsPrevious') : t('site.newTraffic'),
+      text: comparable && known && hasChange ? (change > 0 ? '+' : '') + change.toFixed(1) + '%' : '—'
     });
 
     return el('article', { class: 'tile' }, [

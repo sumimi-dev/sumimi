@@ -720,19 +720,23 @@ fn timestamp(value: NaiveDateTime) -> Value {
 }
 
 /// Build a metric with its period-over-period change.
+///
+/// **A period with nothing in it is not a period to compare with** ⇒ ⇒ ⇒
+/// (the change would read "+100%" ⇒ ⇒ ⇒ — as if the traffic had doubled ⇒
+/// ⇒ ⇒ — when the truth is that there was no traffic before at all ⇒ ⇒ ⇒).
 fn metric(value: i64, previous: f64) -> MetricValue {
     let change = if previous == 0.0 {
         if value == 0 {
-            0.0
+            Some(0.0)
         } else {
-            100.0
+            None
         }
     } else {
-        ((value as f64 - previous) / previous) * 100.0
+        Some(((value as f64 - previous) / previous) * 100.0)
     };
     MetricValue {
         value,
-        change: (change * 10.0).round() / 10.0,
+        change: change.map(|c| (c * 10.0).round() / 10.0),
     }
 }
 

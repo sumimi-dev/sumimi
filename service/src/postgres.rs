@@ -1810,16 +1810,16 @@ fn crate_now() -> chrono::NaiveDateTime {
 fn metric(value: i64, previous: f64) -> MetricValue {
     let change = if previous == 0.0 {
         if value == 0 {
-            0.0
+            Some(0.0)
         } else {
-            100.0
+            None
         }
     } else {
-        ((value as f64 - previous) / previous) * 100.0
+        Some(((value as f64 - previous) / previous) * 100.0)
     };
     MetricValue {
         value,
-        change: (change * 10.0).round() / 10.0,
+        change: change.map(|c| (c * 10.0).round() / 10.0),
     }
 }
 
@@ -2162,34 +2162,37 @@ mod tests {
     fn metric_change_is_relative_to_the_previous_period() {
         let metric = metric(150, 100.0);
         assert_eq!(metric.value, 150);
-        assert!((metric.change - 50.0).abs() < f64::EPSILON);
+        assert!((metric.change.unwrap() - 50.0).abs() < f64::EPSILON);
     }
 
     #[test]
     fn metric_change_when_the_previous_period_was_empty() {
+        // **There is no change when there is no period to compare with** ⇒ ⇒ ⇒
+        // ("+100%" would say the traffic doubled ⇒ ⇒ ⇒ — when there was no
+        // traffic before at all ⇒ ⇒ ⇒).
         let metric = metric(7, 0.0);
         assert_eq!(metric.value, 7);
-        assert!((metric.change - 100.0).abs() < f64::EPSILON);
+        assert!(metric.change.is_none());
     }
 
     #[test]
     fn metric_change_when_both_periods_are_empty() {
         let metric = metric(0, 0.0);
         assert_eq!(metric.value, 0);
-        assert!((metric.change - 0.0).abs() < f64::EPSILON);
+        assert!((metric.change.unwrap() - 0.0).abs() < f64::EPSILON);
     }
 
     #[test]
     fn metric_change_is_rounded_to_one_decimal() {
         // 1/3 = 33.333...% -> 33.3%
         let metric = metric(4, 3.0);
-        assert!((metric.change - 33.3).abs() < 1e-9);
+        assert!((metric.change.unwrap() - 33.3).abs() < 1e-9);
     }
 
     #[test]
     fn metric_change_can_be_negative() {
         let metric = metric(50, 100.0);
-        assert!((metric.change + 50.0).abs() < f64::EPSILON);
+        assert!((metric.change.unwrap() + 50.0).abs() < f64::EPSILON);
     }
 
     #[test]

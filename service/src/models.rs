@@ -701,7 +701,12 @@ pub struct LoginResponse {
 #[serde(rename_all = "camelCase")]
 pub struct MetricValue {
     pub value: i64,
-    pub change: f64,
+    /// The period-over-period change, in percent.
+    ///
+    /// **There is no change when there is no period to compare with** ⇒ ⇒ ⇒
+    /// (the period before had nothing in it ⇒ ⇒ ⇒ — a percentage against
+    /// zero is not "it doubled" ⇒ ⇒ ⇒, it is "there was nothing" ⇒ ⇒ ⇒).
+    pub change: Option<f64>,
 }
 
 /// Summary metrics, Umami-shaped.

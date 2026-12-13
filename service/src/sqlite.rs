@@ -2585,16 +2585,16 @@ fn revenue(
 fn metric(value: i64, previous: f64) -> MetricValue {
     let change = if previous == 0.0 {
         if value == 0 {
-            0.0
+            Some(0.0)
         } else {
-            100.0
+            None
         }
     } else {
-        ((value as f64 - previous) / previous) * 100.0
+        Some(((value as f64 - previous) / previous) * 100.0)
     };
     MetricValue {
         value,
-        change: (change * 10.0).round() / 10.0,
+        change: change.map(|c| (c * 10.0).round() / 10.0),
     }
 }
 

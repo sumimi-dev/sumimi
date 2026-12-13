@@ -284,8 +284,8 @@ fn a_comparison_question_answers_with_the_change() {
     let summary = answer.facts.summary.as_ref().unwrap();
     assert_eq!(summary.pageviews.value, 3);
     assert!(
-        summary.pageviews.change > 0.0,
-        "the page views went up: {}",
+        summary.pageviews.change.unwrap_or(0.0) > 0.0,
+        "the page views went up: {:?}",
         summary.pageviews.change
     );
     assert!(answer.text.contains('%'), "{}", answer.text);

@@ -1394,15 +1394,19 @@ fn website_of(row: &Value) -> Result<Website> {
 }
 
 /// **The change between two numbers**, as a percentage.
-fn change(value: f64, previous: f64) -> f64 {
+///
+/// **A period with nothing in it is not a period to compare with** ⇒ ⇒ ⇒
+/// (the change would read "+100%" ⇒ ⇒ ⇒ — as if the traffic had doubled ⇒
+/// ⇒ ⇒ — when the truth is that there was no traffic before at all ⇒ ⇒ ⇒).
+fn change(value: f64, previous: f64) -> Option<f64> {
     if previous == 0.0 {
         if value == 0.0 {
-            0.0
+            Some(0.0)
         } else {
-            100.0
+            None
         }
     } else {
-        ((value - previous) / previous) * 100.0
+        Some(((value - previous) / previous) * 100.0)
     }
 }
 
