@@ -20,6 +20,7 @@
 // machine.
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 
 const argv = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -81,7 +82,21 @@ const server = http.createServer((req, res) => {
       const chunks = [];
       up.on('data', (c) => chunks.push(c));
       up.on('end', () => {
-        let body = Buffer.concat(chunks).toString('utf8');
+        let raw = Buffer.concat(chunks);
+        // **The HTML comes compressed** ⇒ ⇒ — the instance compresses its
+        // answers ⇒ ⇒ — and the injection needs the text ⇒ ⇒ ⇒, so it is
+        // unpacked here ⇒ ⇒ (and the header goes with it ⇒ ⇒ ⇒).
+        const encoding = String(up.headers['content-encoding'] || '');
+        if (encoding.includes('gzip')) {
+          try {
+            raw = gunzipSync(raw);
+          } catch (error) {
+            /* not gzip after all */
+          }
+          delete up.headers['content-encoding'];
+          delete up.headers['content-length'];
+        }
+        let body = raw.toString('utf8');
         const block = slowMs > 0 ? `<link rel="stylesheet" href="/__slow.css?ms=${slowMs}">` : '';
         if (body.includes('</head>')) body = body.replace('</head>', `${block}</head>`);
         else body = block + body;

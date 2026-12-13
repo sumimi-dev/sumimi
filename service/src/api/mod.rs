@@ -524,5 +524,10 @@ pub fn router(state: AppState) -> Router {
         // The timing is the outermost layer: it measures the whole request,
         // the auth and the work alike.
         .layer(axum::middleware::from_fn(timing))
+        // **The answers are compressed** ⇒ ⇒ — a JSON answer repeats the name
+        // of every field on every row ⇒ ⇒ ⇒, so it is mostly the same bytes
+        // over and over ⇒ ⇒ ⇒ (the twenty-five rows of the session log are
+        // fourteen kilobytes raw and under three compressed ⇒ ⇒ ⇒).
+        .layer(tower_http::compression::CompressionLayer::new())
         .with_state(state)
 }
