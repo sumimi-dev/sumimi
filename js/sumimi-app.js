@@ -253,6 +253,8 @@
     'health.written': { en: 'Written', zh: '已写入', ja: '書き込み済み', es: 'Escritos' },
     'health.slowest1': { en: 'The slowest 1%', zh: '最慢的 1%', ja: '最遅の 1%', es: 'El 1 % más lento' },
     'health.twoHours': { en: 'The last two hours', zh: '最近两小时', ja: '直近 2 時間', es: 'Las últimas dos horas' },
+    'health.memoryCurve': { en: 'The memory the process held', zh: '进程占的内存', ja: 'プロセスの使用メモリ', es: 'La memoria del proceso' },
+    'health.loadCurve': { en: 'How busy the machine was', zh: '机器有多忙', ja: 'マシンの忙しさ', es: 'Cuánta carga tenía la máquina' },
     'health.noSamples': { en: 'No samples yet — the first one is a minute after the start.', zh: '还没有采样 —— 启动一分钟后才有第一条。', ja: 'まだサンプルがありません —— 開始 1 分後に取られます。', es: 'Aún no hay muestras: la primera llega un minuto después de arrancar.' },
     'health.cannotRead': { en: 'The status could not be read.', zh: '读不到实例的状态。', ja: 'インスタンスの状態を読み取れませんでした。', es: 'No se pudo leer el estado de la instancia.' },
     'health.noSamplesRead': { en: 'The samples could not be read.', zh: '采样读不出来。', ja: 'サンプルを読み取れませんでした。', es: 'No se pudieron leer las muestras.' },
@@ -341,6 +343,25 @@
     var row = STRINGS['range.' + id];
     if (!row) return id;
     return row[language] || row.en || id;
+  }
+
+  /**
+   * The name of the window in force — the same words the menu uses, and the
+   * two dates when it is a custom one.
+   *
+   * **The button and the menu say the same thing** ⇒ ⇒ ⇒ (the button said
+   * "30 days" and the menu said "the last 30 days" ⇒ ⇒ ⇒ — two names for
+   * one window ⇒ ⇒ ⇒).
+   * @returns {string}
+   */
+  function windowName() {
+    if (state.range === 'custom' && state.custom) {
+      var from = new Date(state.custom.start);
+      var to = new Date(state.custom.end - 24 * 60 * 60 * 1000);
+      return from.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) +
+        ' – ' + to.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    return rangeName(state.range);
   }
 
   /**
@@ -1346,11 +1367,82 @@
   function icon(name, className) {
     var holder = el('span', { class: 'icon' + (className ? ' ' + className : '') });
     var set = window.SUMIMI_ICONS || {};
-    var body = set[name];
-    if (!body) return holder;
-    holder.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>';
+    var picture = set[name];
+    if (!picture) return holder;
+    if (typeof picture === 'string') picture = { viewBox: '0 0 24 24', body: picture };
+    holder.innerHTML = '<svg viewBox="' + picture.viewBox + '" aria-hidden="true">' + picture.body + '</svg>';
     return holder;
   }
+
+  /**
+   * The flag of a country, from its ISO code — two letters, two symbols.
+   *
+   * **On a system without the flag glyphs it falls back to the letters** ⇒ ⇒
+   * ⇒ (Windows has no flag glyphs ⇒ ⇒ ⇒ — the letters still read as the
+   * country ⇒ ⇒ ⇒, which is why this is better than a picture of nothing).
+   *
+   * @param {string} code
+   * @returns {string}
+   */
+  function flagOf(code) {
+    var text = String(code || '').toUpperCase();
+    if (text.length !== 2) return '';
+    var out = '';
+    for (var i = 0; i < 2; i++) {
+      var code = text.charCodeAt(i);
+      if (code < 65 || code > 90) return '';
+      out += String.fromCodePoint(0x1F1E6 + (code - 65));
+    }
+    return out;
+  }
+
+  /**
+   * The emoji of a device.
+   * @param {string} kind  'mobile' | 'tablet' | 'laptop' | 'desktop'
+   * @returns {string}
+   */
+  function deviceOf(kind) {
+    if (kind === 'mobile') return '\u{1F4F1}';
+    // **A tablet has no emoji of its own** ⇒ ⇒ ⇒ (the phone's it is ⇒ ⇒ ⇒ —
+    // the row's name says which one it is anyhow ⇒ ⇒ ⇒).
+    if (kind === 'tablet') return '\u{1F4F1}';
+    if (kind === 'laptop') return '\u{1F4BB}';
+    if (kind === 'desktop') return '\u{1F5A5}';
+    return '';
+  }
+
+  /**
+   * The class of a screen, from its resolution.
+   * @param {string} resolution
+   * @returns {string}  'mobile' | 'tablet' | 'desktop' | ''
+   */
+  function screenClass(resolution) {
+    var parts = String(resolution || '').split('x');
+    var width = parseInt(parts[0], 10) || 0;
+    var height = parseInt(parts[1], 10) || 0;
+    var short = Math.min(width, height);
+    if (!short) return '';
+    if (short <= 480) return 'mobile';
+    if (short <= 800) return 'tablet';
+    return 'desktop';
+  }
+
+  /** The browser's icon, by the name the data holds. */
+  var BROWSER_ICONS = {
+    chrome: 'chrome',
+    chromium: 'chrome',
+    'chromium-webview': 'chrome',
+    crios: 'chrome',
+    firefox: 'firefox',
+    fxios: 'firefox',
+    safari: 'safari',
+    ios: 'safari',
+    'ios-webview': 'safari',
+    edge: 'edge',
+    'edge-chromium': 'edge',
+    opera: 'opera',
+    yandexbrowser: 'opera'
+  };
 
   // --- the loading bar -----------------------------------------------------
 
@@ -1504,10 +1596,7 @@
         // **The button says which window is in force** ⇒ ⇒ ⇒ (it is painted
         // when the button is made ⇒ ⇒ ⇒ — the sync runs before the buttons
         // exist ⇒ ⇒ ⇒, and a control that starts empty stays empty).
-        el('span', {
-          class: 'range-current-label',
-          text: state.range === 'custom' ? t('shell.custom') : rangeLength(state.range)
-        }),
+        el('span', { class: 'range-current-label' }),
         el('span', { class: 'range-caret', text: '\u25be' })
       ]),
       el('div', { class: 'range-menu-box' }, [
@@ -1739,7 +1828,10 @@
         // order ⇒ ⇒ ⇒ — and the bar on the left is where the order is set
         // ⇒ ⇒ ⇒, so the number belongs here ⇒ ⇒ ⇒).
         el('span', { class: 'side-site-index', text: String(index + 1).padStart(2, '0') }),
-        el('span', { class: 'side-site-mark', text: (website.name || '?').charAt(0) }),
+        // **The mark is a globe, not the first letter** ⇒ ⇒ ⇒ (a letter in a
+        // box reads as a delete button ⇒ ⇒ ⇒ — "x-cmd" was an X in a box ⇒
+        // ⇒ ⇒).
+        el('span', { class: 'side-site-mark' }, [icon('globe', 'icon-sm')]),
         el('span', { class: 'side-site-text' }, [
           el('span', { class: 'side-site-name', text: website.name || website.domain || website.id }),
           el('span', { class: 'side-site-domain', text: website.domain || '' })
@@ -1778,7 +1870,11 @@
           themeButton,
           logout
         ]),
-        languageSelect
+        languageSelect,
+        // **Which instance is answering** ⇒ ⇒ ⇒ (the dashboard can read from
+        // another one ⇒ ⇒ ⇒ — "?api=" says so on the address bar and nowhere
+        // else ⇒ ⇒ ⇒ — so the bar says it too ⇒ ⇒ ⇒).
+        el('p', { class: 'side-instance', text: window.location.host })
       ])
     ]);
 
@@ -1814,7 +1910,7 @@
   /** Say which window is in force — on the button and in the menu. */
   function syncRangeButtons() {
     var label = document.querySelector('.range-current-label');
-    if (label) label.textContent = state.range === 'custom' ? t('shell.custom') : rangeLength(state.range);
+    if (label) label.textContent = windowName();
 
     Array.prototype.forEach.call(document.querySelectorAll('.range-item'), function (button) {
       var active = button.getAttribute('data-range') === state.range;
@@ -2215,11 +2311,10 @@
       }
     });
 
-    var letter = (website.name || website.domain || '?').trim().charAt(0);
     var traffic = data && data.stats && data.stats.pageviews && data.stats.pageviews.value;
 
     screen.appendChild(el('div', { class: 'screen-head' }, [
-      el('span', { class: 'screen-favicon', text: letter }),
+      el('span', { class: 'screen-favicon' }, [icon('globe', 'icon-sm')]),
       el('div', { class: 'screen-id' }, [
         el('h2', { class: 'screen-name' }, [
           traffic ? el('span', { class: 'lamp' }) : null,
@@ -3554,7 +3649,16 @@
       ]),
       el('div', { class: 'status-card status-chart' }, [
         el('p', { class: 'tv-label', text: t('health.twoHours') }),
-        el('div', { class: 'chart-wrap', id: 'sumimi-status-chart' })
+        el('div', { class: 'status-charts' }, [
+          el('div', {}, [
+            el('p', { class: 'status-chart-label', text: t('health.memoryCurve') }),
+            el('div', { class: 'chart-wrap', id: 'sumimi-status-chart' })
+          ]),
+          el('div', {}, [
+            el('p', { class: 'status-chart-label', text: t('health.loadCurve') }),
+            el('div', { class: 'chart-wrap', id: 'sumimi-status-load-chart' })
+          ])
+        ])
       ])
     ]));
 
@@ -3596,6 +3700,7 @@
    */
   function drawSamples() {
     var host = document.getElementById('sumimi-status-chart');
+    var loadHost = document.getElementById('sumimi-status-load-chart');
     if (!host) return;
 
     request('/api/status/samples?minutes=120')
@@ -3606,7 +3711,7 @@
           host.appendChild(el('p', { class: 'empty-hint', text: t('health.noSamples') }));
           return;
         }
-        var series = samples.map(function (sample) {
+        var memory = samples.map(function (sample) {
           return {
             name: 'memory',
             // **Megabytes** — the labels on the axis have to fit.
@@ -3614,7 +3719,21 @@
             date: new Date(sample.moment * 1000).toISOString()
           };
         });
-        drawChart(host, series, null, 'minute');
+        drawChart(host, memory, null, 'minute');
+
+        // **The load, minute by minute** ⇒ ⇒ ⇒ (the machine's load was on a
+        // gauge ⇒ ⇒ ⇒ — a number of this minute ⇒ ⇒ ⇒, and a number that
+        // says nothing about the last hour ⇒ ⇒ ⇒).
+        if (loadHost) {
+          var load = samples.map(function (sample) {
+            return {
+              name: 'load',
+              value: Math.round((sample.load || 0) * 100) / 100,
+              date: new Date(sample.moment * 1000).toISOString()
+            };
+          });
+          drawChart(loadHost, load, null, 'minute');
+        }
       })
       .catch(function () {
         clear(host);
@@ -3769,7 +3888,7 @@
 
     // --- the head ---
     head.appendChild(el('div', { class: 'page-title' }, [
-      el('span', { class: 'screen-favicon', text: (website.name || '?').charAt(0) }),
+      el('span', { class: 'screen-favicon' }, [icon('globe', 'icon-sm')]),
       el('h2', { text: website.name || website.domain || website.id })
     ]));
 
@@ -3962,12 +4081,20 @@
     var grid = el('div', { class: 'grid' });
     grid.appendChild(breakdownCard(t('site.topPages'), data.pages, 'url', 'pages'));
     grid.appendChild(breakdownCard(t('site.referrers'), data.referrers, 'referrer', 'sources'));
-    grid.appendChild(breakdownCard(t('site.browsers'), data.browsers, 'browser', 'browsers'));
+    grid.appendChild(breakdownCard(t('site.browsers'), data.browsers, 'browser', 'browsers', function (row) {
+        return icon(BROWSER_ICONS[row.name] || '', 'row-icon');
+      }));
     grid.appendChild(breakdownCard(t('site.operatingSystems'), data.os, 'os', 'os'));
-    grid.appendChild(breakdownCard(t('site.devices'), data.devices, 'device', 'devices'));
-    grid.appendChild(breakdownCard(t('panel.regions'), data.regions, 'region', 'regions'));
+    grid.appendChild(breakdownCard(t('site.devices'), data.devices, 'device', 'devices', function (row) {
+        return el('span', { class: 'row-emoji', text: deviceOf(row.name) });
+      }));
+    grid.appendChild(breakdownCard(t('panel.regions'), data.regions, 'region', 'regions', function (row) {
+        return el('span', { class: 'row-emoji', text: flagOf(row.name) });
+      }));
     grid.appendChild(breakdownCard(t('site.languages'), data.languages, null, 'languages'));
-    grid.appendChild(breakdownCard(t('site.screens'), data.screens, null, 'screens'));
+    grid.appendChild(breakdownCard(t('site.screens'), data.screens, null, 'screens', function (row) {
+        return el('span', { class: 'row-emoji', text: deviceOf(screenClass(row.name)) });
+      }));
     grid.appendChild(breakdownCard(t('site.customEvents'), data.events, null, 'events'));
     inner.appendChild(grid);
 
@@ -4135,7 +4262,7 @@
    * @param {string} [dimension]  the key of a filterable dimension
    * @returns {HTMLElement}
    */
-  function breakdownCard(title, rows, dimension, iconName) {
+  function breakdownCard(title, rows, dimension, iconName, mark) {
     var list = Array.isArray(rows) ? rows : [];
 
     var card = el('section', { class: 'card' }, [
@@ -4182,6 +4309,7 @@
       });
 
       tr.appendChild(el('th', { scope: 'row', class: 'table-name', title: String(label || '') }, [
+        mark ? mark(row) : null,
         el('span', { text: shortUrl(label) })
       ]));
 
@@ -5037,6 +5165,18 @@
       closeSite();
       loadWall();
     }
+  });
+
+  // **Clicking outside closes the menus** ⇒ ⇒ ⇒ (a menu that only closes
+  // when you click it again is a menu that holds you ⇒ ⇒ ⇒).
+  document.addEventListener('click', function (event) {
+    var open = document.querySelectorAll(
+      'details[open].range-menu, details[open].more-menu, details[open].marked-select, details[open].range-custom'
+    );
+    Array.prototype.forEach.call(open, function (node) {
+      if (node.contains(event.target)) return;
+      node.removeAttribute('open');
+    });
   });
 
   // Escape closes the site view.

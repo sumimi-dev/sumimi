@@ -48,6 +48,15 @@ const WANTED = {
   globe: 'region/v0/globe.svg',
   info: 'obs/v0/logs.svg',
   filter: 'dev/v0/risk.svg',
+  // the browsers (one set, one size)
+  chrome: 'bootstrap/browser-chrome.svg',
+  firefox: 'bootstrap/browser-firefox.svg',
+  safari: 'bootstrap/browser-safari.svg',
+  edge: 'bootstrap/browser-edge.svg',
+  // the devices
+  phone: 'frame/v0/phone.svg',
+  tablet: 'frame/v0/tablet.svg',
+  laptop: 'frame/v0/laptop.svg',
 };
 
 /** The light fills become the surface of the panel. */
@@ -59,12 +68,18 @@ function recolour(text) {
   let out = text;
   for (const colour of LIGHT) out = out.split(colour).join('var(--icon-bg)');
   for (const colour of DARK) out = out.split(colour).join('currentColor');
+  // **A shape with no colour of its own takes the current one** ⇒ ⇒ ⇒ (the
+  // brand logos are one path ⇒ ⇒ ⇒ — without this they are black ⇒ ⇒ ⇒, and
+  // black on the dark panel is nothing).
+  out = out.replace(/<(path|circle|rect|polygon|ellipse|line|g|polyline)(?![^>]*\bfill=)/g, '<$1 fill="currentColor"');
   return out;
 }
 
 const entries = [];
 for (const [name, path] of Object.entries(WANTED)) {
   const source = readFileSync(`${ICONS}/${path}`, 'utf8');
+  const head = source.slice(source.indexOf('<svg'), source.indexOf('>', source.indexOf('<svg')) + 1);
+  const viewBox = /viewBox="([^"]+)"/.exec(head)?.[1] || '0 0 24 24';
   const inner = source.slice(source.indexOf('>', source.indexOf('<svg')) + 1, source.lastIndexOf('</svg>'));
   const clean = recolour(inner)
     .replace(/<title>.*?<\/title>/gs, '')
@@ -72,11 +87,11 @@ for (const [name, path] of Object.entries(WANTED)) {
     .replace(/<metadata.*?<\/metadata>/gs, '')
     .replace(/\s+/g, ' ')
     .trim();
-  entries.push([name, clean]);
+  entries.push([name, { viewBox, body: clean }]);
 }
 
 const body = entries
-  .map(([name, path]) => `    ${name}: '${path.replace(/'/g, "\\'")}',`)
+  .map(([name, icon]) => `    ${name}: { viewBox: '${icon.viewBox}', body: '${icon.body.replace(/'/g, "\\'")}' },`)
   .join('\n');
 
 const file = `/*!

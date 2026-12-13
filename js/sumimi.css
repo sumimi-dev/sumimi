@@ -1095,10 +1095,6 @@ p {
   background: var(--surface-3);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
-  font-family: var(--mono);
-  font-size: var(--fs-label);
-  font-weight: 700;
-  text-transform: uppercase;
 }
 
 .screen-id {
@@ -1697,6 +1693,21 @@ p {
   border-radius: var(--radius-lg);
 }
 
+/* **Two curves: the memory and the load** ⇒ ⇒ ⇒ (one gauge each says
+   nothing about the last hour ⇒ ⇒ ⇒). */
+.status-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.status-chart-label {
+  margin-bottom: 4px;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
 .status-chart {
   display: flex;
   flex-direction: column;
@@ -2266,6 +2277,24 @@ p {
   font-weight: 450;
 }
 
+/* **The mark in front of a row** ⇒ ⇒ ⇒ (the browser's logo, the flag, the
+   device ⇒ ⇒ ⇒ — the row says what it is before you read it ⇒ ⇒ ⇒). */
+.row-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 7px;
+  vertical-align: -2px;
+}
+
+.row-emoji {
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+  font-size: 13px;
+  line-height: 1;
+  vertical-align: -1px;
+}
+
 .table-value {
   color: var(--text);
   font-family: var(--mono);
@@ -2556,10 +2585,6 @@ p {
   background: var(--surface-3);
   border-radius: 6px;
   color: var(--text-muted);
-  font-family: var(--mono);
-  font-size: var(--fs-label);
-  font-weight: 700;
-  text-transform: uppercase;
 }
 
 .side-site.is-active .side-site-mark {
@@ -2639,6 +2664,17 @@ p {
   font-size: var(--fs-label);
 }
 
+/* **Which instance is answering** ⇒ ⇒ ⇒ (the dashboard can read from
+   another one ⇒ ⇒ ⇒ — the address bar says "?api=" and nothing else does ⇒
+   ⇒ ⇒). */
+.side-instance {
+  margin-top: 8px;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  text-align: center;
+}
+
 /* The top bar is small on purpose: the bar on the left holds the
    navigation and the websites. */
 .topbar-title {
@@ -2675,10 +2711,15 @@ p {
   height: auto;
 }
 
+/* **The countries are separated by the page's own colour** ⇒ ⇒ ⇒ (the
+   stroke was the surface of the panel on the surface of the country ⇒ ⇒ ⇒ —
+   four steps apart ⇒ ⇒ ⇒, so the borders were invisible ⇒ ⇒ ⇒ and the map
+   read as a lumpy blob ⇒ ⇒ ⇒). */
 .map-country {
   fill: var(--surface-3);
-  stroke: var(--surface-2);
-  stroke-width: 0.4;
+  stroke: var(--bg);
+  stroke-width: 0.7;
+  fill-rule: evenodd;
 }
 
 .map-country.has-visitors {
