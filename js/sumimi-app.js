@@ -2444,20 +2444,29 @@
       [t('metric.views'), stats && stats.views],
       [t('metric.bounceRate'), null]
     ].forEach(function (pair) {
-      var value = '—';
-      if (pair[1] && typeof pair[1].value === 'number') value = num(pair[1].value);
+      // **The number stays a number** ⇒ ⇒ ⇒ (it was written out first ⇒ ⇒ ⇒
+      // and "59,326" is not a number ⇒ ⇒ ⇒ — the abbreviation then made it
+      // zero ⇒ ⇒ ⇒ and the panel showed nothing ⇒ ⇒ ⇒).
+      var amount = null;
+      var suffix = '';
+      if (pair[1] && typeof pair[1].value === 'number') amount = pair[1].value;
       // **The bounce is a rate, not a count** ⇒ ⇒ ⇒ (45 bounces next to 222
       // visits is a number nobody can read ⇒ ⇒ ⇒ — 20% is the answer).
       if (!pair[1] && stats && stats.views && stats.views.value) {
-        var rate = (stats.bounces.value / stats.views.value) * 100;
-        value = (Math.round(rate * 10) / 10) + '%';
+        amount = Math.round((stats.bounces.value / stats.views.value) * 1000) / 10;
+        suffix = '%';
       }
+      var value = amount === null ? '—' : smartNum(amount) + suffix;
       metrics.appendChild(el('div', { class: 'screen-metric' }, [
         el('p', { class: 'screen-label', text: pair[0] }),
         // **Nothing yet is a dash, not a zero** ⇒ ⇒ ⇒ (a wall that says 0
         // before the first answer is lying ⇒ ⇒ ⇒ and a site with no traffic
         // in the window is a different thing altogether ✓).
-        el('p', { class: 'screen-value', title: value, text: data ? smartNum(value) : '—' })
+        el('p', {
+          class: 'screen-value',
+          title: amount === null ? '' : num(amount) + suffix,
+          text: data ? value : '—'
+        })
       ]));
     });
 
@@ -2559,6 +2568,11 @@
     // no traffic before at all ⇒ ⇒ ⇒).
     if (!metric || typeof metric.change !== 'number') return null;
     var change = metric.change;
+    // **A change of a thousand per cent is not a change** ⇒ ⇒ ⇒ (it means
+    // the period before had almost nothing in it ⇒ ⇒ ⇒ — "▲ 201278.1%" is
+    // arithmetically true and practically a lie ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ no number, no comparison.
+    if (Math.abs(change) > 999) return null;
     var kind = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
     return el('span', {
       class: 'screen-delta is-' + kind,
@@ -4347,6 +4361,13 @@
     // **"Everything" has no period before it** ⇒ there is no change to show,
     // and the number the server sends for it is not one.
     var comparable = state.range !== 'all';
+
+    // **A change of a thousand per cent is not a change** ⇒ ⇒ ⇒ (the same
+    // rule as the wall ⇒ ⇒ ⇒).
+    if (comparable && hasChange && Math.abs(change) > 999) {
+      comparable = false;
+      hasChange = false;
+    }
 
     var delta = el('span', {
       class: 'tile-delta tile-delta-' + direction + (positive ? ' is-positive' : ' is-negative'),
