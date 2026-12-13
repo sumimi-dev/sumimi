@@ -15,13 +15,28 @@ product a reader looks at first. These tests drive it.
 A number that disagrees with itself is a bug, and the test says which of the
 three accounts it is.
 
+## The four suites
+
+**One test answers one question** ⇒ ⇒ (the rule comes from x-cmd/nameprice's
+#25 ⇒ ⇒) ⇒ ⇒.
+
+| suite | what it answers | where | how |
+| --- | --- | --- | --- |
+| **unit** | is the arithmetic right? | `unit/` | the dashboard hands its pure part to the window; the test reads it from there |
+| **api** | does the server answer what it says? | `../service/tests/` (Rust) | a fixed dataset, the numbers worked out by hand |
+| **app** | is the panel telling the truth? | `apptest/` | a browser drives the real dashboard; the console, the page and the API are held against each other |
+| **e2e** | does the page open, and does a click do anything? | `e2e/` | the same browser, without comparing anything with the API |
+
 ## What is here
 
 | what | where |
 | --- | --- |
 | the browser — a real Chrome, over the debugging port | `lib/browser.ts` |
 | a throwaway instance — seeded, served, and thrown away | `lib/instance.ts` |
-| the tests | `apptest/` |
+| the tests | `unit/`, `apptest/`, `e2e/` |
+
+**The app and the e2e suites share the instance** ⇒ ⇒ — each test makes its
+own, so the tests cannot tread on each other ⇒ ⇒.
 
 ## Running it
 

@@ -211,6 +211,26 @@ impl Filters {
         self.values.push(Param::Time(value));
     }
 
+    /// Add a condition on a text that **contains** another.
+    ///
+    /// **The search** ⇒ ⇒ (the reader types a part of a name and wants the
+    /// rows that have it ⇒ ⇒) ⇒ ⇒ — on both sides in lower case ⇒ ⇒ (so the
+    /// search does not care about the case ⇒ ⇒) ⇒ ⇒, and with the wildcards
+    /// of `LIKE` escaped ⇒ ⇒ (a reader who types `%` means a percent sign
+    /// ⇒ ⇒) ⇒ ⇒.
+    fn push_contains(&mut self, column: &str, value: &str, dialect: &dyn Dialect) {
+        self.clauses.push(format!(
+            "LOWER({column}) LIKE {} ESCAPE '\\'",
+            dialect.placeholder(self.values.len() + 1)
+        ));
+        let escaped = value
+            .to_lowercase()
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        self.values.push(Param::Text(format!("%{escaped}%")));
+    }
+
     /// Add a condition on a text.
     fn push_text(&mut self, column: &str, value: &str, dialect: &dyn Dialect) {
         self.clauses.push(format!(
@@ -384,11 +404,19 @@ pub fn breakdown(
 ) -> Statement {
     // The breakdown of the **tags** is the report *about* the tagged traffic:
     // it has to see it.
-    let filters = if dimension == Dimension::Tag {
+    let mut filters = if dimension == Dimension::Tag {
         Filters::logs(query, dialect)
     } else {
         Filters::new(query, dialect)
     };
+
+    // **The search** ⇒ ⇒ (the reader types a part of a name ⇒ ⇒ — the rows
+    // that have it are the answer ⇒ ⇒) ⇒ ⇒ — and it is on the column the
+    // report groups by ⇒ ⇒ (so the answer is the breakdown of the rows that
+    // match ⇒ ⇒) ⇒ ⇒.
+    if let Some(term) = query.search.as_ref().filter(|t| !t.is_empty()) {
+        filters.push_contains(dimension.column(), term, dialect);
+    }
 
     // The visitors are counted by their **id** — the hash of the address and
     // the agent. It is stored, so the count does not depend on the raw

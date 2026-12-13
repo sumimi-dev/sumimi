@@ -210,6 +210,67 @@ fn the_pages_are_the_most_visited_ones() {
     assert_eq!(one.url.as_deref(), Some("/one"));
 }
 
+/// The search: **the rows that have the term.**
+///
+/// The reader types a part of a name and wants the rows that have it. The
+/// search is the server's work, so it reaches every row of the window — not
+/// the fifteen the table shows.
+#[test]
+fn the_search_finds_the_rows_that_have_the_term() {
+    let (db, website) = database("search");
+    let mut report = query(&website);
+    report.search = Some("on".to_string());
+    let rows = db.breakdown(&report, Dimension::Url).unwrap();
+
+    let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, vec!["/one"], "{rows:?}");
+}
+
+/// The search does not care about the case.
+#[test]
+fn the_search_does_not_care_about_the_case() {
+    let (db, website) = database("search-case");
+    let mut report = query(&website);
+    report.search = Some("ON".to_string());
+    let rows = db.breakdown(&report, Dimension::Url).unwrap();
+
+    let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, vec!["/one"], "{rows:?}");
+}
+
+/// The wildcards of `LIKE` are **not** wildcards here.
+///
+/// A reader who types `%` means a percent sign — and a reader who types `_`
+/// means an underscore. Without the escaping, `%` would match every row.
+#[test]
+fn the_search_escapes_the_wildcards() {
+    let (db, website) = database("search-wildcards");
+    let mut report = query(&website);
+    report.search = Some("%".to_string());
+    let rows = db.breakdown(&report, Dimension::Url).unwrap();
+    assert_eq!(rows.len(), 0, "a percent sign is a percent sign: {rows:?}");
+
+    let mut report = query(&website);
+    report.search = Some("_".to_string());
+    let rows = db.breakdown(&report, Dimension::Url).unwrap();
+    assert_eq!(rows.len(), 0, "an underscore is an underscore: {rows:?}");
+}
+
+/// The search is on the dimension the report is about.
+///
+/// The referrers are searched on the referrer, not on the page: the reader is
+/// looking for the traffic that came from somewhere.
+#[test]
+fn the_search_is_on_the_dimension_the_report_is_about() {
+    let (db, website) = database("search-dimension");
+    let mut report = query(&website);
+    report.search = Some("ycombinator".to_string());
+    let rows = db.breakdown(&report, Dimension::Referrer).unwrap();
+
+    let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, vec!["news.ycombinator.com"], "{rows:?}");
+}
+
 /// The referrers: where the traffic came from.
 ///
 /// The referrers are a **content** dimension: they count the views, not the

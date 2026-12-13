@@ -921,6 +921,9 @@ pub struct StatsQuery {
     pub event: Option<String>,
     #[serde(default)]
     pub query: Option<String>,
+    /// **The search** — a part of the name the reader is looking for.
+    #[serde(default)]
+    pub search: Option<String>,
     /// The kinds of **marked** traffic to count anyway: `dev`, `test`, `bot`,
     /// `bot-ai`, `bot-google`, …
     ///

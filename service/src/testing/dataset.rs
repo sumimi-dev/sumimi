@@ -1841,5 +1841,6 @@ pub fn query_for(window: &Window) -> ReportQuery {
         limit: window.limit,
         offset: 0,
         include_markers: Vec::new(),
+        search: None,
     }
 }

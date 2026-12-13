@@ -41,6 +41,36 @@
 (function () {
   'use strict';
 
+  // --- the arithmetic --------------------------------------------------------
+  //
+  // **The pure part of the dashboard** ⇒ ⇒ ⇒ — the numbers it writes, the
+  // buckets it cuts, the words it puts on them ⇒ ⇒ ⇒ — is handed to the
+  // window here ⇒ ⇒ ⇒, so that a test can check it without a browser ⇒ ⇒ ⇒
+  // (the file the browser runs is the file the test runs ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+  //
+  // **And without a document there is no dashboard to draw** ⇒ ⇒ ⇒ — so the
+  // file gives the arithmetic and stops there ⇒ ⇒ ⇒.
+  globalThis.SUMIMI_CORE = {
+    num: num,
+    smartNum: smartNum,
+    compactNum: compactNum,
+    duration: duration,
+    bytes: bytes,
+    time: time,
+    shortUrl: shortUrl,
+    dateInput: dateInput,
+    granularityFor: granularityFor,
+    bucketAt: bucketAt,
+    bucketText: bucketText,
+    nextBucket: nextBucket,
+    fillBuckets: fillBuckets,
+    bucketSpan: bucketSpan,
+    niceScale: niceScale,
+    niceStep: niceStep
+  };
+
+  if (typeof document === 'undefined') return;
+
   // --- the languages ---------------------------------------------------------
 
   /** The languages the dashboard speaks — **with the region they come from.** */
@@ -5223,24 +5253,12 @@
    */
   var searches = {};
 
-  /** How many rows a search looks at. */
-  var SEARCH_LIMIT = 1000;
+  /** How many rows a search shows — more than the table, so a search that
+   *  matches a lot is still readable. */
+  var SEARCH_LIMIT = 50;
 
-  /**
-   * The rows of a breakdown that match a term.
-   *
-   * @param {Array} rows
-   * @param {string} term
-   * @returns {Array}
-   */
-  function searchRows(rows, term) {
-    if (!term) return Array.isArray(rows) ? rows : [];
-    var needle = term.toLowerCase();
-    return (Array.isArray(rows) ? rows : []).filter(function (row) {
-      var label = String((row && (row.url || row.name)) || '').toLowerCase();
-      return label.indexOf(needle) !== -1;
-    });
-  }
+  /** How many rows a search of a log looks at — the logs are long. */
+  var LOG_SEARCH_LIMIT = 1000;
 
   /**
    * Ask for the rows of a breakdown, and hand back the ones that match.
@@ -5256,9 +5274,13 @@
    */
   function breakdownSearch(endpoint, term, onResult) {
     var id = encodeURIComponent(state.openSiteId);
-    var query = statsQuery(rangeWindow()) + '&limit=' + SEARCH_LIMIT;
+    // **The search is the server's** ⇒ ⇒ ⇒ — it looks at every row of the
+    // window ⇒ ⇒ ⇒ (the table shows fifteen ⇒ ⇒ ⇒; the search is not limited
+    // to the fifteen ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    var query = statsQuery(rangeWindow()) + '&limit=' + SEARCH_LIMIT +
+      '&search=' + encodeURIComponent(term);
     request('/api/websites/' + id + '/stats/' + endpoint + query).then(function (rows) {
-      onResult(searchRows(rows, term));
+      onResult(rows);
     }).catch(function (error) {
       noteFailure(errorMessage(error), endpoint);
     });
@@ -5326,7 +5348,7 @@
     var website = findWebsite(state.openSiteId);
     if (!website) return;
     var id = encodeURIComponent(website.id);
-    var query = statsQuery(rangeWindow()) + '&limit=' + SEARCH_LIMIT;
+    var query = statsQuery(rangeWindow()) + '&limit=' + LOG_SEARCH_LIMIT;
     request('/api/websites/' + id + '/' + kind + query).then(function (rows) {
       onResult(searchLogRows(rows, term));
     }).catch(function (error) {

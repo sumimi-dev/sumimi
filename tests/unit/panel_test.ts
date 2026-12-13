@@ -1,0 +1,147 @@
+// The panel's arithmetic, tested without a browser.
+//
+// The file the browser runs is the file this test runs: the dashboard hands
+// its pure part to the window, and the test reads it from there. **A test
+// that copies the code is a test of the copy** — so this one does not.
+//
+// The numbers here are the ones a reader sees: the tiles, the tables, the
+// chart's axis. **A number that is wrong on the screen is wrong in the
+// product** — and these are the numbers that are wrong without anybody
+// noticing.
+
+import { assertEquals } from "@std/assert";
+
+/** The clock the test reads the times in. */
+Deno.env.set("TZ", "UTC");
+
+// **The file is imported for what it does** — the dashboard hands its pure
+// part to the window, and the test reads it from there.
+await import("../../js/sumimi-app.js");
+
+const core = (globalThis as unknown as {
+  SUMIMI_CORE: Record<string, (...args: unknown[]) => unknown>;
+}).SUMIMI_CORE;
+
+const num = core.num as (value: unknown) => string;
+const smartNum = core.smartNum as (value: unknown) => string;
+const compactNum = core.compactNum as (value: unknown) => string;
+const duration = core.duration as (value: unknown) => string;
+const bytes = core.bytes as (value: unknown) => string;
+const shortUrl = core.shortUrl as (value: unknown) => string;
+const dateInput = core.dateInput as (value: Date) => string;
+const granularityFor = core.granularityFor as (
+  window: { start: number; end: number },
+) => string;
+const bucketText = core.bucketText as (at: number) => string;
+const nextBucket = core.nextBucket as (at: number, kind: string) => number;
+const bucketSpan = core.bucketSpan as (kind: string, at: number) => number;
+const fillBuckets = core.fillBuckets as (
+  series: { date: string; value: number }[],
+  window: { start: number; end: number },
+) => { date: string; value: number }[];
+const niceScale = core.niceScale as (
+  values: number[],
+  fromZero?: boolean,
+) => { max: number; step: number };
+
+Deno.test("a number is written out in full", () => {
+  assertEquals(num(0), "0");
+  assertEquals(num(999), "999");
+  assertEquals(num(1234), "1,234");
+  assertEquals(num(1234567), "1,234,567");
+  assertEquals(num("not a number"), "0");
+  assertEquals(num(null), "0");
+});
+
+Deno.test("a small number is written out, a big one is not", () => {
+  // **Under ten thousand it is written out** — a reader can count on it.
+  assertEquals(smartNum(9999), "9,999");
+  assertEquals(smartNum(10000), "10K");
+  assertEquals(smartNum(12345), "12.3K");
+  assertEquals(smartNum(999999), "1000K");
+  assertEquals(smartNum(1000000), "1M");
+  assertEquals(smartNum(2247853), "2.2M");
+});
+
+Deno.test("the abbreviation keeps four digits", () => {
+  assertEquals(compactNum(999), "999");
+  assertEquals(compactNum(1000), "1K");
+  assertEquals(compactNum(1234), "1.2K");
+  assertEquals(compactNum(99999), "100K");
+  assertEquals(compactNum(100000), "100K");
+  assertEquals(compactNum(999999), "1000K");
+  assertEquals(compactNum(1234567890), "1.2B");
+});
+
+Deno.test("a duration is hours, minutes and seconds", () => {
+  assertEquals(duration(0), "0s");
+  assertEquals(duration(30), "30s");
+  assertEquals(duration(90), "1m 30s");
+  assertEquals(duration(3600), "1h 0m");
+  assertEquals(duration(3661), "1h 1m");
+  assertEquals(duration(-5), "0s");
+});
+
+Deno.test("a size is in bytes, in the units a reader knows", () => {
+  assertEquals(bytes(0), "0 B");
+  assertEquals(bytes(512), "512 B");
+  assertEquals(bytes(1024), "1.0 KB");
+  assertEquals(bytes(1536), "1.5 KB");
+  assertEquals(bytes(1024 * 1024), "1.0 MB");
+  assertEquals(bytes(1024 * 1024 * 1024), "1.0 GB");
+});
+
+Deno.test("a long url is shortened, and says so", () => {
+  assertEquals(shortUrl("/a"), "/a");
+  assertEquals(shortUrl(""), "—");
+  const long = "/" + "x".repeat(80);
+  assertEquals(shortUrl(long).length, 58);
+  assertEquals(shortUrl(long).endsWith("…"), true);
+});
+
+Deno.test("a date is the day it is on", () => {
+  assertEquals(dateInput(new Date(Date.UTC(2026, 10, 3, 18, 0, 0))), "2026-11-03");
+});
+
+Deno.test("the sampling follows the window", () => {
+  // **Two days and less is by the hour**, ninety days and less by the day,
+  // two years and less by the week, and longer by the month.
+  const span = (days: number) => ({ start: 0, end: days * 86400000 });
+  assertEquals(granularityFor(span(2)), "hour");
+  assertEquals(granularityFor(span(90)), "day");
+  assertEquals(granularityFor(span(730)), "week");
+  assertEquals(granularityFor(span(731)), "month");
+});
+
+Deno.test("a bucket is a moment, and the next one is its neighbour", () => {
+  const noon = Date.UTC(2026, 10, 3, 12, 0, 0);
+  assertEquals(bucketText(noon), "2026-11-03T12:00:00Z");
+  assertEquals(nextBucket(noon, "hour"), noon + 3600000);
+  assertEquals(nextBucket(noon, "day"), noon + 86400000);
+  assertEquals(nextBucket(noon, "week"), noon + 7 * 86400000);
+  assertEquals(bucketSpan("hour", noon), 3600000);
+  assertEquals(bucketSpan("day", noon), 86400000);
+  assertEquals(bucketSpan("week", noon), 7 * 86400000);
+});
+
+Deno.test("the gaps in the series are filled with zeroes", () => {
+  // **The server sends the buckets that have rows** — the chart needs one
+  // strip, so the gaps are filled.
+  const start = Date.UTC(2026, 10, 1, 0, 0, 0);
+  const end = Date.UTC(2026, 10, 4, 0, 0, 0);
+  const filled = fillBuckets([
+    { date: "2026-11-01T00:00:00Z", value: 3 },
+    { date: "2026-11-03T00:00:00Z", value: 5 },
+  ], { start, end });
+
+  assertEquals(filled.length, 3);
+  assertEquals(filled.map((point) => point.value), [3, 0, 5]);
+});
+
+Deno.test("the axis is a round number", () => {
+  // **The axis is a number a reader can read** — the top is round, and the
+  // step divides it.
+  const scale = niceScale([0, 7, 23], true);
+  assertEquals(scale.max % scale.step, 0, `${scale.max} is not a multiple of ${scale.step}`);
+  assertEquals(scale.max >= 23, true, "the top is above the biggest bar");
+});

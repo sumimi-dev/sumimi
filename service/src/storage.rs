@@ -105,6 +105,12 @@ pub struct ReportQuery {
     pub limit: i64,
     /// How many rows to skip.
     pub offset: i64,
+    /// **The search** — a part of the name the reader is looking for.
+    ///
+    /// **It is a filter on the dimension the report is about** ⇒ ⇒ (the rows
+    /// that have it are the answer ⇒ ⇒) ⇒ ⇒ — and it is empty when nobody is
+    /// searching ⇒ ⇒.
+    pub search: Option<String>,
 }
 
 impl ReportQuery {
@@ -117,6 +123,7 @@ impl ReportQuery {
             include_markers: Vec::new(),
             limit: 50,
             offset: 0,
+            search: None,
         }
     }
 }

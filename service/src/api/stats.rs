@@ -75,6 +75,13 @@ pub(crate) fn report_query(id: &str, query: &crate::models::StatsQuery) -> Repor
         .unwrap_or_default();
     report.limit = query.limit.unwrap_or(50).clamp(1, 1000);
     report.offset = query.offset.unwrap_or(0).max(0);
+    // **The search** ⇒ ⇒ (the reader types a part of a name ⇒ ⇒ — the rows
+    // that have it are the answer ⇒ ⇒) ⇒ ⇒.
+    report.search = query
+        .search
+        .as_ref()
+        .map(|term| term.trim().to_string())
+        .filter(|term| !term.is_empty());
     report
 }
 
@@ -141,7 +148,7 @@ fn cache_key(spec: &ReportSpec) -> String {
     // The key is the report and everything that changes its answer. It is only
     // ever used as a key, so it does not have to be pretty.
     format!(
-        "report:{:?}:{}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}",
+        "report:{:?}:{}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}",
         spec.report,
         spec.website,
         spec.query.start_at,
@@ -159,6 +166,10 @@ fn cache_key(spec: &ReportSpec) -> String {
         // The kinds of marked traffic the report counts: they change the
         // answer, so they are part of the key.
         spec.query.markers,
+        // **The search changes the answer** ⇒ ⇒ — so it is part of the key
+        // ⇒ ⇒ (without it, the first answer — the one without a search — is
+        // the answer to every search ⇒ ⇒) ⇒ ⇒.
+        spec.query.search,
     )
 }
 
