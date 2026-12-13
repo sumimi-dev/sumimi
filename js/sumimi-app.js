@@ -713,6 +713,115 @@
     statusOpen: false
   };
 
+  // --- what the page knows about itself -------------------------------------
+  //
+  // **The debugging tools live outside the product** ⇒ ⇒ — so the product only
+  // hands over what it already knows ⇒ ⇒ (the state, the requests, the
+  // errors) ⇒ ⇒, and the tools do the rest ⇒ ⇒.
+  //
+  // **Nothing here is a user interface** ⇒ ⇒ — a customer never sees it ⇒ ⇒;
+  // it is a small read-only object any script on the page can read ⇒ ⇒.
+  var debugLog = {
+    /** Every request this page made. */
+    requests: [],
+    /** The errors the page saw. */
+    errors: []
+  };
+
+  /**
+   * Remember a request — **the address, the answer, and how big it was.**
+   * @param {string} path
+   * @param {number} status
+   * @param {number} bytes
+   * @param {number|null} rows
+   */
+  function recordRequest(path, status, bytes, rows) {
+    debugLog.requests.push({
+      at: Date.now(),
+      path: path,
+      status: status,
+      bytes: bytes,
+      rows: rows
+    });
+    // **Only the last two hundred are kept** ⇒ ⇒ (a page that sits for days
+    // would otherwise grow this without end ⇒ ⇒).
+    if (debugLog.requests.length > 200) debugLog.requests.shift();
+  }
+
+  /**
+   * The debug object — **what the page knows about itself.**
+   *
+   * It is read by the tools (see `scripts/debug-layer.js`) and by nothing
+   * else ⇒ ⇒.
+   */
+  function installDebugObject() {
+    window.SUMIMI_DEBUG = {
+      /** The state in force: the view, the window, the filters. */
+      get state() {
+        var window = rangeWindow();
+        return {
+          view: state.view,
+          site: state.openSiteId,
+          range: state.range,
+          offset: state.offset || 0,
+          window: { start: window.start, end: window.end },
+          granularity: granularity(),
+          filters: state.filters,
+          compare: state.compare,
+          bars: state.openSiteId ? !!(viewOf(state.openSiteId).bars) : true,
+          language: language,
+          theme: document.documentElement.getAttribute('data-theme') || 'dark'
+        };
+      },
+      /** Every request this page made. */
+      get requests() {
+        return debugLog.requests.slice();
+      },
+      /** The errors the page saw. */
+      get errors() {
+        return debugLog.errors.slice();
+      },
+      /** The timing: how many requests, the slowest, the whole screen. */
+      get timing() {
+        return {
+          count: lastLoad.count,
+          serverMs: lastLoad.server,
+          totalMs: lastLoad.total
+        };
+      },
+      /** The browser and the screen. */
+      get browser() {
+        return {
+          userAgent: navigator.userAgent,
+          width: window.innerWidth,
+          height: window.innerHeight,
+          ratio: window.devicePixelRatio,
+          language: navigator.language
+        };
+      }
+    };
+
+    // **The errors the page saw** ⇒ ⇒ — a page that throws says nothing on
+    // its own ⇒ ⇒, and this is the only place that knows ⇒ ⇒.
+    window.addEventListener('error', function (event) {
+      debugLog.errors.push({
+        at: Date.now(),
+        what: 'error',
+        message: event.message || String(event.error || ''),
+        where: (event.filename || '') + ':' + (event.lineno || 0)
+      });
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+      var reason = event.reason;
+      debugLog.errors.push({
+        at: Date.now(),
+        what: 'unhandled rejection',
+        message: (reason && reason.message) ? reason.message : String(reason),
+        where: ''
+      });
+    });
+  }
+
   /** Root element; the backend's HTML shell provides `<div id="app">`. */
   var root = document.getElementById('app') || document.body;
 
@@ -1073,6 +1182,9 @@
 
         lastLoad.count += 1;
         if (!isNaN(serverMs) && serverMs > lastLoad.server) lastLoad.server = serverMs;
+        // **The request is remembered** ⇒ ⇒ (the tools read it ⇒ ⇒).
+        recordRequest(path, response.status, text ? text.length : 0,
+          Array.isArray(payload) ? payload.length : null);
 
         return payload;
       });
@@ -5810,10 +5922,12 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       installFavicon();
+      installDebugObject();
       start();
     });
   } else {
     installFavicon();
+    installDebugObject();
     start();
   }
 })();
