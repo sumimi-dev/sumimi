@@ -1693,19 +1693,44 @@ p {
   border-radius: var(--radius-lg);
 }
 
-/* **Two curves: the memory and the load** ⇒ ⇒ ⇒ (one gauge each says
-   nothing about the last hour ⇒ ⇒ ⇒). */
-.status-charts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
+/* **One chart for the whole machine** ⇒ ⇒ ⇒ (three things, each as a share
+   of its own ceiling ⇒ ⇒ ⇒ — one line climbing is one line that matters ⇒
+   ⇒ ⇒). */
+.health-chart-wrap {
+  height: 260px;
 }
 
-.status-chart-label {
-  margin-bottom: 4px;
-  color: var(--text-faint);
+.health-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+
+.health-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
   font-size: var(--fs-micro);
-  font-weight: 600;
+}
+
+.health-legend-item i {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.health-legend-item.is-memory i {
+  background: var(--accent);
+}
+
+.health-legend-item.is-disk i {
+  background: var(--blue);
+}
+
+.health-legend-item.is-load i {
+  background: var(--purple);
 }
 
 .status-chart {

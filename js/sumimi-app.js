@@ -253,6 +253,8 @@
     'health.written': { en: 'Written', zh: '已写入', ja: '書き込み済み', es: 'Escritos' },
     'health.slowest1': { en: 'The slowest 1%', zh: '最慢的 1%', ja: '最遅の 1%', es: 'El 1 % más lento' },
     'health.twoHours': { en: 'The last two hours', zh: '最近两小时', ja: '直近 2 時間', es: 'Las últimas dos horas' },
+    'health.oneChart': { en: 'The machine, minute by minute', zh: '这台机器，一分钟一分钟', ja: 'このマシンの一分ごとの様子', es: 'La máquina, minuto a minuto' },
+    'health.diskCurve': { en: 'The disk used', zh: '磁盘用了多少', ja: 'ディスクの使用量', es: 'El disco usado' },
     'health.memoryCurve': { en: 'The memory the process held', zh: '进程占的内存', ja: 'プロセスの使用メモリ', es: 'La memoria del proceso' },
     'health.loadCurve': { en: 'How busy the machine was', zh: '机器有多忙', ja: 'マシンの忙しさ', es: 'Cuánta carga tenía la máquina' },
     'health.noSamples': { en: 'No samples yet — the first one is a minute after the start.', zh: '还没有采样 —— 启动一分钟后才有第一条。', ja: 'まだサンプルがありません —— 開始 1 分後に取られます。', es: 'Aún no hay muestras: la primera llega un minuto después de arrancar.' },
@@ -3657,14 +3659,16 @@
       ]),
       el('div', { class: 'status-card status-chart' }, [
         el('p', { class: 'tv-label', text: t('health.twoHours') }),
-        el('div', { class: 'status-charts' }, [
-          el('div', {}, [
-            el('p', { class: 'status-chart-label', text: t('health.memoryCurve') }),
-            el('div', { class: 'chart-wrap', id: 'sumimi-status-chart' })
+        el('div', { class: 'chart-wrap health-chart-wrap', id: 'sumimi-status-chart' }),
+        el('div', { class: 'health-legend' }, [
+          el('span', { class: 'health-legend-item is-memory' }, [
+            el('i'), el('span', { text: t('health.memoryCurve') })
           ]),
-          el('div', {}, [
-            el('p', { class: 'status-chart-label', text: t('health.loadCurve') }),
-            el('div', { class: 'chart-wrap', id: 'sumimi-status-load-chart' })
+          el('span', { class: 'health-legend-item is-disk' }, [
+            el('i'), el('span', { text: t('health.diskCurve') })
+          ]),
+          el('span', { class: 'health-legend-item is-load' }, [
+            el('i'), el('span', { text: t('health.loadCurve') })
           ])
         ])
       ])
@@ -3703,45 +3707,121 @@
   }
 
   /**
+   * The health of the machine, in one chart.
+   *
+   * **Each thing as a share of its own ceiling** ⇒ ⇒ ⇒ (the process's memory
+   * of the machine's, the disk used of the disk, the load on the cores ⇒ ⇒ ⇒
+   * — three different units ⇒ ⇒ ⇒, so as they are they cannot share an
+   * axis ⇒ ⇒ ⇒; as shares of their own limit they can ⇒ ⇒ ⇒, and then one
+   * line climbing is one line that matters ⇒ ⇒ ⇒).
+   *
+   * @param {HTMLElement} host
+   * @param {Array} samples
+   */
+  function drawHealthChart(host, samples) {
+    var width = 1000;
+    var height = 260;
+    var pad = { top: 12, right: 12, bottom: 26, left: 44 };
+    var plotW = width - pad.left - pad.right;
+    var plotH = height - pad.top - pad.bottom;
+
+    // **The cores the machine has** ⇒ ⇒ ⇒ (the status the page already
+    // fetched knows them ⇒ ⇒ ⇒ — the load is a share of the cores ⇒ ⇒ ⇒).
+    var status = state.status || {};
+    var cores = (status.load && status.load.cores) || 1;
+
+    var lines = [
+      { key: 'memory', color: 'var(--accent)', values: [] },
+      { key: 'disk', color: 'var(--blue)', values: [] },
+      { key: 'load', color: 'var(--purple)', values: [] }
+    ];
+
+    samples.forEach(function (sample, index) {
+      // **The names the API answers with are camelCase** ⇒ ⇒ ⇒ (diskTotal ⇒ ⇒
+      // ⇒ ⇒ — with the wrong name the line was zero and nobody noticed ⇒ ⇒ ⇒).
+      var memory = sample.ramTotal ? Math.min(100, (sample.rss || 0) / sample.ramTotal * 100) : 0;
+      var disk = sample.diskTotal ? Math.min(100, ((sample.diskTotal - (sample.diskFree || 0)) / sample.diskTotal) * 100) : 0;
+      var load = Math.min(100, ((sample.load || 0) / cores) * 100);
+      lines[0].values.push(memory);
+      lines[1].values.push(disk);
+      lines[2].values.push(load);
+    });
+
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('class', 'chart health-chart');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', t('health.oneChart'));
+
+    // --- the grid and the axis ---
+    [0, 50, 100].forEach(function (percent) {
+      var y = pad.top + plotH - (percent / 100) * plotH;
+      var rule = document.createElementNS(SVG_NS, 'line');
+      rule.setAttribute('x1', String(pad.left));
+      rule.setAttribute('x2', String(width - pad.right));
+      rule.setAttribute('y1', String(y));
+      rule.setAttribute('y2', String(y));
+      rule.setAttribute('class', 'chart-grid');
+      svg.appendChild(rule);
+
+      var label = document.createElementNS(SVG_NS, 'text');
+      label.setAttribute('x', String(pad.left - 8));
+      label.setAttribute('y', String(y + 4));
+      label.setAttribute('class', 'chart-axis');
+      label.setAttribute('text-anchor', 'end');
+      label.textContent = percent + '%';
+      svg.appendChild(label);
+    });
+
+    // --- the three lines ---
+    var count = samples.length;
+    lines.forEach(function (line) {
+      if (!count) return;
+      var points = line.values.map(function (value, index) {
+        var x = pad.left + (count > 1 ? (index / (count - 1)) * plotW : plotW / 2);
+        var y = pad.top + plotH - (value / 100) * plotH;
+        return x.toFixed(1) + ',' + y.toFixed(1);
+      });
+      var path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', 'M' + points.join(' L'));
+      path.setAttribute('class', 'chart-line');
+      path.setAttribute('style', 'stroke: ' + line.color);
+      svg.appendChild(path);
+    });
+
+    // --- the first and the last moment ---
+    [0, count - 1].forEach(function (index, position) {
+      if (!count) return;
+      var sample = samples[index];
+      var text = document.createElementNS(SVG_NS, 'text');
+      text.setAttribute('x', String(position === 0 ? pad.left : width - pad.right));
+      text.setAttribute('y', String(height - 8));
+      text.setAttribute('class', 'chart-axis');
+      text.setAttribute('text-anchor', position === 0 ? 'start' : 'end');
+      text.textContent = new Date(sample.moment * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+      svg.appendChild(text);
+    });
+
+    host.appendChild(svg);
+  }
+
+  /**
    * The samples, as a curve: **the memory the process held, minute by
    * minute**.
    */
   function drawSamples() {
     var host = document.getElementById('sumimi-status-chart');
-    var loadHost = document.getElementById('sumimi-status-load-chart');
     if (!host) return;
 
     request('/api/status/samples?minutes=120')
       .then(function (answer) {
         var samples = (answer && answer.samples) || [];
+        clear(host);
         if (!samples.length) {
-          clear(host);
           host.appendChild(el('p', { class: 'empty-hint', text: t('health.noSamples') }));
           return;
         }
-        var memory = samples.map(function (sample) {
-          return {
-            name: 'memory',
-            // **Megabytes** — the labels on the axis have to fit.
-            value: Math.round((sample.rss || 0) / (1024 * 1024)),
-            date: new Date(sample.moment * 1000).toISOString()
-          };
-        });
-        drawChart(host, memory, null, 'gauge');
-
-        // **The load, minute by minute** ⇒ ⇒ ⇒ (the machine's load was on a
-        // gauge ⇒ ⇒ ⇒ — a number of this minute ⇒ ⇒ ⇒, and a number that
-        // says nothing about the last hour ⇒ ⇒ ⇒).
-        if (loadHost) {
-          var load = samples.map(function (sample) {
-            return {
-              name: 'load',
-              value: Math.round((sample.load || 0) * 100) / 100,
-              date: new Date(sample.moment * 1000).toISOString()
-            };
-          });
-          drawChart(loadHost, load, null, 'gauge');
-        }
+        drawHealthChart(host, samples);
       })
       .catch(function () {
         clear(host);
@@ -5032,11 +5112,18 @@
     if (granularity() === 'hour') {
       return date.toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit' });
     }
-    // **A window that spans years says the year** ⇒ ⇒ ⇒ ("Mar 09" and "Nov
-    // 27" are two years apart ⇒ ⇒ ⇒ — and nothing on the axis says so ⇒ ⇒
-    // ⇒).
-    if (spansYears()) {
-      return date.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: '2-digit' });
+    // **The year is the unit when the window is about years** ⇒ ⇒ ⇒ (and it
+    // is written in full ⇒ ⇒ ⇒ — "Dec 15, 23" reads as a day, not a year ⇒
+    // ⇒ ⇒).
+    var span = rangeWindow();
+    var years = (span.end - span.start) / (365.25 * 24 * 60 * 60 * 1000);
+    if (years > 1.2) {
+      return date.toLocaleDateString('en-US', { year: 'numeric' });
+    }
+    // **A window that crosses a year says the year** ⇒ ⇒ ⇒ (a ninety-day
+    // window can straddle New Year ⇒ ⇒ ⇒).
+    if (crossesAYear()) {
+      return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     }
     return date.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
   }
@@ -5045,9 +5132,11 @@
    * Does the window on screen reach over a year?
    * @returns {boolean}
    */
-  function spansYears() {
+  function crossesAYear() {
     var window = rangeWindow();
-    return (window.end - window.start) > 400 * 24 * 60 * 60 * 1000;
+    var from = new Date(window.start).getFullYear();
+    var to = new Date(window.end - 1).getFullYear();
+    return from !== to;
   }
 
   // --- boot -----------------------------------------------------------------
