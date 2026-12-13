@@ -192,17 +192,17 @@
 
   // --- the tabs -------------------------------------------------------------
 
-  /** The elements that have no name of their own — **a thing with no text.** */
+  /**
+   * The things a person can click but cannot name — **a button with only an
+   * icon, an item of a menu with no words.**
+   */
   function nameless() {
     var out = [];
     try {
-      var all = frame.contentDocument.querySelectorAll('body *');
+      var all = frame.contentDocument.querySelectorAll('button, label, option, summary, a[href]');
       for (var i = 0; i < all.length; i++) {
         var node = all[i];
-        if (node.children.length) continue;
         if (node.namespaceURI && node.namespaceURI.indexOf('svg') >= 0) continue;
-        var tag = node.tagName.toLowerCase();
-        if (tag === 'input' || tag === 'img' || tag === 'br' || tag === 'hr' || tag === 'meta' || tag === 'link') continue;
         var text = (node.innerText || node.textContent || '').trim();
         if (text) continue;
         out.push(node);
@@ -227,10 +227,12 @@
     } else {
       html += '<div class="tree">';
       blank.slice(0, 40).forEach(function (node) {
+        var title = node.getAttribute('title') || node.getAttribute('aria-label') || '';
         html += '<div class="row" data-path="' + escapeHtml(pathOf(node)) + '">' +
           '<span class="tag">&lt;' + node.tagName.toLowerCase() + '&gt;</span> ' +
           '<span class="cls">in ' + escapeHtml(node.parentNode.tagName.toLowerCase() + '.' +
-            (node.parentNode.className || '')) + '</span></div>';
+            (node.parentNode.className || '')) +
+          (title ? '   title=' + escapeHtml(title) : '') + '</span></div>';
       });
       html += '</div>';
     }

@@ -33,7 +33,10 @@ const WANTED = {
   // the navigation
   wall: 'obs/v0/dashboard.svg',
   health: 'obs/v0/metrics.svg',
-  settings: 'common/v0/gear.svg',
+  // **The gear** ⇒ ⇒ — iconbase's own "gear" is a sun with rays around it
+  // ⇒ ⇒ ⇒ (its own title says Gear ⇒ ⇒ ⇒) ⇒ ⇒ ⇒, so the one that is a
+  // gear is taken from another set ⇒ ⇒.
+  settings: 'iconpark/setting.svg',
   // the five numbers
   pageviews: 'common/v0/chart.svg',
   visitors: 'infra/v0/user.svg',

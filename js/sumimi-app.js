@@ -4544,7 +4544,7 @@
 
     var wideButton = el('button', {
       type: 'button',
-      class: 'btn btn-icon',
+      class: 'btn btn-sm',
       title: t('site.wider'),
       'aria-label': t('site.wider'),
       onclick: function () {
@@ -4557,7 +4557,7 @@
           wallRoot.classList.toggle('is-wide');
         }
       }
-    }, ['⤢']);
+    }, [el('span', { class: 'icon icon-sm', text: '⤢' }), el('span', { text: t('site.wider') })]);
 
     var closeButton = el('button', {
       type: 'button',
@@ -4586,15 +4586,18 @@
       }
     }, [icon('tv', 'icon-sm'), el('span', { text: t('wall.tv') })]);
 
+    // **Every item of the menu has a name** ⇒ ⇒ — two of them had only an
+    // icon ⇒ ⇒, and an item with no name is an item nobody can say out
+    // loud ⇒ ⇒.
     var configButton = el('button', {
       type: 'button',
-      class: 'btn btn-icon',
-      title: t('config.thisSite'),
-      'aria-label': t('config.thisSite'),
+      class: 'btn btn-sm',
+      title: t('tv.config'),
+      'aria-label': t('tv.config'),
       onclick: function () {
         openConfig(website.id);
       }
-    }, [icon('settings', 'icon-sm')]);
+    }, [icon('settings', 'icon-sm'), el('span', { text: t('config.thisSite') })]);
 
     // **The rest is behind one button** ⇒ ⇒ ⇒ (six controls in a row is a
     // row of buttons ⇒ ⇒ ⇒ — and on a phone it wraps over three lines ⇒ ⇒
