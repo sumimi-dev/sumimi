@@ -27,12 +27,12 @@ const APP_SHELL: &str = r#"<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sumimi</title>
-<link rel="stylesheet" href="{base}/sumimi.css">
+<link rel="stylesheet" href="{base}/sumimi.css?v={ver}">
 </head>
 <body>
 <div id="app"><noscript>Sumimi needs JavaScript for the dashboard. The API works without it.</noscript></div>
-<script src="{base}/sumimi-icons.js" defer></script>
-<script src="{base}/sumimi-app.js" defer></script>
+<script src="{base}/sumimi-icons.js?v={ver}" defer></script>
+<script src="{base}/sumimi-app.js?v={ver}" defer></script>
 </body>
 </html>
 "#;
@@ -46,13 +46,42 @@ pub async fn index(State(state): State<AppState>) -> Response {
         .app_url
         .clone()
         .unwrap_or_else(|| crate::config::CDN_APP_URL.to_string());
-    let html = APP_SHELL.replace("{base}", &base);
+    // **The assets carry a version** ⇒ ⇒ ⇒ (the browser keeps the old
+    // JavaScript in a tab that has been open for a day ⇒ ⇒ ⇒ — and the tab
+    // shows the old dashboard ⇒ ⇒ ⇒; the version changes when the file
+    // changes ⇒ ⇒ ⇒, so a reload always gets the current one ⇒ ⇒ ⇒).
+    let version = asset_version(&state.config.js_dir);
+    let html = APP_SHELL
+        .replace("{base}", &base)
+        .replace("{ver}", &version.to_string());
 
     (
         [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
         html,
     )
         .into_response()
+}
+
+/// **The version of the frontend** — the newest of its files, in seconds.
+///
+/// The files are served with a cache header, so a browser that has the
+/// dashboard open keeps the old JavaScript until the URL changes ⇒ ⇒ ⇒
+/// and the URL changes when the file does ⇒ ⇒ ⇒.
+fn asset_version(js_dir: &std::path::Path) -> u64 {
+    let mut newest = 0u64;
+    for name in ["sumimi-app.js", "sumimi.css", "sumimi-icons.js", "sumimi-map.js"] {
+        let path = js_dir.join(name);
+        let Ok(meta) = std::fs::metadata(&path) else {
+            continue;
+        };
+        let Ok(modified) = meta.modified() else {
+            continue;
+        };
+        if let Ok(seconds) = modified.duration_since(std::time::UNIX_EPOCH) {
+            newest = newest.max(seconds.as_secs());
+        }
+    }
+    newest
 }
 
 /// `GET /sumimi.js` — the tracker.
