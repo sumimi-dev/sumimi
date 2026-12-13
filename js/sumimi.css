@@ -1448,6 +1448,13 @@ p {
   border-color: var(--accent-line);
 }
 
+/* **The status that could not be read** ⇒ ⇒ ⇒ (it is not a warning about
+   the machine ⇒ ⇒ ⇒ — it is a warning about the screen ⇒ ⇒ ⇒). */
+.warning-status {
+  background: var(--blue-soft);
+  border-color: var(--blue-line);
+}
+
 /* The self-check screen — one screen, no scrolling. */
 .wall.is-status {
   display: flex;

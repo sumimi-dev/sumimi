@@ -249,6 +249,7 @@
     'health.slowest1': { en: 'The slowest 1%', zh: '最慢的 1%', ja: '最遅の 1%', es: 'El 1 % más lento' },
     'health.twoHours': { en: 'The last two hours', zh: '最近两小时', ja: '直近 2 時間', es: 'Las últimas dos horas' },
     'health.noSamples': { en: 'No samples yet — the first one is a minute after the start.', zh: '还没有采样 —— 启动一分钟后才有第一条。', ja: 'まだサンプルがありません —— 開始 1 分後に取られます。', es: 'Aún no hay muestras: la primera llega un minuto después de arrancar.' },
+    'health.cannotRead': { en: 'The status could not be read.', zh: '读不到实例的状态。', ja: 'インスタンスの状態を読み取れませんでした。', es: 'No se pudo leer el estado de la instancia.' },
     'health.noSamplesRead': { en: 'The samples could not be read.', zh: '采样读不出来。', ja: 'サンプルを読み取れませんでした。', es: 'No se pudieron leer las muestras.' },
     'health.disk': { en: 'The disk the data is on', zh: '数据所在的磁盘', ja: 'データが乗っているディスク', es: 'El disco donde están los datos' },
     'health.memory': { en: 'The memory the process holds', zh: '进程占的内存', ja: 'プロセスの使用メモリ', es: 'La memoria que ocupa el proceso' },
@@ -635,6 +636,8 @@
     site: null,
     /** The page on screen: `wall`, `site`, `settings`, `status` or `tv`. */
     view: 'wall',
+    /** Why the status could not be read, when it could not be read. */
+    statusError: null,
     /** The left bar is hidden — the wall takes the whole window. */
     sideOff: false,
     /** The information screen: one website, full window, meant for a TV. */
@@ -3315,11 +3318,18 @@
     return request('/api/status')
       .then(function (status) {
         state.status = status || null;
+        state.statusError = null;
         renderWarnings();
         return status;
       })
-      .catch(function () {
-        /* the instance may not answer it — the screen still works */
+      .catch(function (error) {
+        // **The failure is remembered** ⇒ ⇒ ⇒ (the gauges used to show a
+        // dash with nothing beside it ⇒ ⇒ ⇒ — a screen that cannot read
+        // the box has to say so ⇒ ⇒ ⇒, or the dash reads as "nothing
+        // wrong" ⇒ ⇒ ⇒).
+        state.status = null;
+        state.statusError = errorMessage(error);
+        renderWarnings();
         return null;
       });
   }
@@ -3337,11 +3347,18 @@
       node.parentNode.removeChild(node);
     });
 
-    if (!warnings.length) return;
-
-    var banner = el('div', { class: 'warnings' }, warnings.map(function (warning) {
+    var lines = warnings.map(function (warning) {
       return el('p', { class: 'warning warning-' + warning.kind, text: warning.message });
-    }));
+    });
+
+    // **The status that could not be read is a warning of its own** ⇒ ⇒ ⇒.
+    if (state.statusError) {
+      lines.unshift(el('p', { class: 'warning warning-status', text: t('health.cannotRead') + ' ' + state.statusError }));
+    }
+
+    if (!lines.length) return;
+
+    var banner = el('div', { class: 'warnings' }, lines);
 
     var host = document.querySelector('.wall') || wallRoot;
     if (host) host.insertBefore(banner, host.firstChild);
@@ -3400,10 +3417,12 @@
     ]));
 
     var warnings = status.warnings || [];
-    if (warnings.length) {
+    if (warnings.length || state.statusError) {
       wallRoot.appendChild(el('div', { class: 'warnings' }, warnings.map(function (warning) {
         return el('p', { class: 'warning warning-' + warning.kind, text: warning.message });
-      })));
+      }).concat(state.statusError ? [
+        el('p', { class: 'warning warning-status', text: t('health.cannotRead') + ' ' + state.statusError })
+      ] : [])));
     }
 
     // **The three gauges** — the disk, the memory, the machine.
