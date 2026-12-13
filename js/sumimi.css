@@ -34,7 +34,9 @@
 
   --text: #e9eff9;
   --text-muted: #9db0cc;
-  --text-faint: #6a7f9e;
+  /* **The faint colour is still readable** ⇒ ⇒ ⇒ (it was 3.88:1 on the panel
+     surface ⇒ ⇒ ⇒ and it carries the names of the numbers ⇒ ⇒ ⇒). */
+  --text-faint: #8497b5;
 
   /* --- the three hues ---------------------------------------------------- */
   --accent: #ff8a3d;
@@ -73,6 +75,19 @@
     "Liberation Mono", monospace;
 
   --topbar-h: 58px;
+
+  /* --- the type scale ------------------------------------------------------
+     **Nothing that carries meaning is smaller than 12px** ⇒ ⇒ ⇒ (the labels
+     under the numbers *are* the meaning ⇒ ⇒ ⇒ and 10px with a wide tracking
+     is a deliberate de-emphasis ⇒ ⇒ ⇒ — used on the wrong thing). */
+  --fs-micro: 12px;
+  --fs-label: 12.5px;
+  --fs-body: 14px;
+  --fs-title: 15px;
+  --fs-lead: 30px;
+
+  /* The bar on the left. */
+  --side-w: 244px;
 }
 
 /* --- the light variant ---------------------------------------------------
@@ -91,7 +106,9 @@
 
   --text: #10182a;
   --text-muted: #4d5f7a;
-  --text-faint: #7c8ca6;
+  /* **The daylight theme was the worse one** ⇒ ⇒ ⇒ (2.95:1 on the panel
+     surface ⇒ ⇒ ⇒ — the linter only ever ran the dark one). */
+  --text-faint: #5b6b83;
 
   --accent: #c2410c;
   --accent-fg: #9a3412;
@@ -190,8 +207,9 @@ p {
 .app-shell {
   position: relative;
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .app-shell::before {
@@ -417,26 +435,6 @@ p {
   background: color-mix(in srgb, var(--bg) 82%, transparent);
   border-bottom: 1px solid var(--border);
   backdrop-filter: saturate(160%) blur(14px);
-}
-
-.topbar-controls {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-}
-
-.topbar-right {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-}
-
-.user-name {
-  color: var(--text-muted);
-  font-size: 13px;
 }
 
 .field-inline {
@@ -719,66 +717,65 @@ p {
 /* --- the wall ------------------------------------------------------------- */
 
 .wall {
+  display: flex;
   width: 100%;
   max-width: 1760px;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
   margin: 0 auto;
-  padding: 18px 16px 44px;
+  padding: 16px 16px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* **The site page scrolls in its own body** ⇒ ⇒ ⇒ (the wall is a fixed
+   canvas ⇒ ⇒ ⇒ — the pages that are longer than the window scroll inside
+   it ⇒ ⇒ ⇒). */
+.wall.is-site {
+  overflow: hidden;
 }
 
 .wall-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 12px 18px;
+  margin-bottom: 14px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
 
+/* **The wall has no title of its own** ⇒ ⇒ ⇒ (the top bar says which page
+   this is ⇒ ⇒ ⇒ — a second title saying the same thing is the redundancy
+   the owner asked to lose ⇒ ⇒ ⇒). */
 .wall-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-.wall-title::before {
-  content: "";
-  width: 3px;
-  height: 15px;
-  background: linear-gradient(180deg, var(--accent), var(--purple));
-  box-shadow: 0 0 10px var(--accent-line);
+  display: none;
 }
 
 .wall-sub {
-  margin-top: 5px;
   color: var(--text-muted);
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-label);
+}
+
+.wall-sub b {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .wall-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
 .wall-status {
   display: flex;
   align-items: center;
-  gap: 18px;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  gap: 16px;
+  font-size: var(--fs-label);
   color: var(--text-faint);
 }
 
@@ -790,54 +787,36 @@ p {
   border-radius: var(--radius-sm);
   color: var(--blue-fg);
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--fs-label);
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
 .wall-status b {
   color: var(--text-muted);
   font-weight: 600;
-  /* **The age is a sentence, not a label** ⇒ ⇒ ⇒ ("2 s ago", not "2S
-     AGO" ⇒ ⇒ ⇒). */
-  text-transform: none;
 }
 
 .clock {
   color: var(--blue-fg);
-  font-size: 15px;
+  font-family: var(--mono);
+  font-size: var(--fs-label);
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-shadow: 0 0 14px var(--blue-line);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
 }
 
-/* The scan: a thin band of light that goes down the wall. It is the one
-   moving thing on the canvas, and it is there to say "this is live". */
-.wall::after {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 120px;
-  pointer-events: none;
-  background: linear-gradient(180deg, transparent, rgba(77, 157, 255, 0.05), transparent);
-  animation: scan 9s linear infinite;
-}
-
-@keyframes scan {
-  0% {
-    transform: translateY(-140px);
-  }
-  100% {
-    transform: translateY(100vh);
-  }
-}
+/* **The scan is gone** ⇒ ⇒ ⇒ (a moving thing on a wall has to mean that
+   the data is moving ⇒ ⇒ ⇒ — this one meant "this is a web page" ⇒ ⇒ ⇒ and
+   it crossed the charts every nine seconds, all night). */
 
 .wall-grid {
   display: grid;
+  flex: 1;
+  min-height: 0;
   grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  grid-auto-rows: minmax(min-content, 1fr);
   gap: 14px;
 }
 
@@ -873,12 +852,12 @@ p {
   container-type: inline-size;
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 16px 14px;
-  background:
-    linear-gradient(180deg, rgba(77, 157, 255, 0.05), transparent 120px),
-    color-mix(in srgb, var(--surface) 82%, transparent);
+  gap: 9px;
+  overflow: hidden;
+  padding: 13px 15px 11px;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-1);
@@ -887,7 +866,10 @@ p {
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-/* the corner brackets — the frame of an instrument */
+/* **The corner brackets are the frame of an instrument** ⇒ ⇒ ⇒ (the owner's
+   word for it) — **but they are one colour** ⇒ ⇒ ⇒ (three hues round every
+   panel meant a panel that really needed attention had nowhere louder to
+   go ⇒ ⇒ ⇒). */
 .screen::before {
   content: "";
   position: absolute;
@@ -895,20 +877,19 @@ p {
   border-radius: var(--radius);
   pointer-events: none;
   background:
-    linear-gradient(var(--accent), var(--accent)) top left / 12px 1px no-repeat,
-    linear-gradient(var(--accent), var(--accent)) top left / 1px 12px no-repeat,
-    linear-gradient(var(--blue), var(--blue)) top right / 12px 1px no-repeat,
-    linear-gradient(var(--blue), var(--blue)) top right / 1px 12px no-repeat,
-    linear-gradient(var(--purple), var(--purple)) bottom left / 12px 1px no-repeat,
-    linear-gradient(var(--purple), var(--purple)) bottom left / 1px 12px no-repeat,
-    linear-gradient(var(--purple), var(--purple)) bottom right / 12px 1px no-repeat,
-    linear-gradient(var(--purple), var(--purple)) bottom right / 1px 12px no-repeat;
-  opacity: 0.75;
+    linear-gradient(var(--border-strong), var(--border-strong)) top left / 11px 1px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) top left / 1px 11px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) top right / 11px 1px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) top right / 1px 11px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) bottom left / 11px 1px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) bottom left / 1px 11px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) bottom right / 11px 1px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) bottom right / 1px 11px no-repeat;
 }
 
 .screen:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-2), var(--glow);
+  box-shadow: var(--shadow-2);
   transform: translateY(-1px);
 }
 
@@ -925,8 +906,27 @@ p {
   box-shadow: inset -3px 0 0 var(--accent), var(--shadow-2);
 }
 
-.screen:hover::before {
-  opacity: 1;
+/* **The state of a panel is a weight and a colour, not a word** ⇒ ⇒ ⇒ (a
+   sentence in small type is not something you see from across a room ⇒ ⇒ ⇒).
+
+   *Old* is **dim** ⇒ ⇒ ⇒ (the palette is orange, blue and purple ⇒ ⇒ ⇒ and
+   "old" is the absence of life, not a fourth hue ⇒ ⇒ ⇒);
+   *failed* is **red** ⇒ ⇒ ⇒ (that one means something is wrong ⇒ ⇒ ⇒). */
+.screen.is-stale {
+  opacity: 0.55;
+}
+
+.screen.is-loading {
+  opacity: 0.75;
+}
+
+.screen.is-failed {
+  border-color: rgba(255, 107, 129, 0.45);
+}
+
+.screen-stale {
+  color: var(--neg);
+  font-size: var(--fs-micro);
 }
 
 .screen-head {
@@ -935,19 +935,21 @@ p {
   gap: 10px;
 }
 
+/* **The mark of a site is the same everywhere** ⇒ ⇒ ⇒ (it was grey in the
+   bar on the left and orange in the panel ⇒ ⇒ ⇒ — one site, two treatments
+   ⇒ ⇒ ⇒ and the link between them was broken). */
 .screen-favicon {
   display: inline-flex;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   flex: none;
   align-items: center;
   justify-content: center;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-line);
+  background: var(--surface-3);
   border-radius: var(--radius-sm);
-  color: var(--accent-fg);
+  color: var(--text-muted);
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--fs-label);
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -961,13 +963,13 @@ p {
   display: flex;
   min-width: 0;
   align-items: center;
+  gap: 7px;
   overflow: hidden;
-  /* **The name is the headline of the panel** ⇒ ⇒ ⇒ (a number without a name
-     says nothing ⇒ ⇒ ⇒ and the name is what a reader looks for first ⇒ ⇒
-     ⇒). */
-  font-size: 21px;
-  font-weight: 620;
-  letter-spacing: 0.01em;
+  /* **The name says which panel this is** ⇒ ⇒ ⇒ (and the number below it says
+     how much ⇒ ⇒ ⇒ — the name does not have to shout for that). */
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .screen-name span {
@@ -977,30 +979,10 @@ p {
   white-space: nowrap;
 }
 
-/* The screen's number on the wall. */
-.screen-index {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  color: var(--text-faint);
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  opacity: 0.7;
-  cursor: grab;
-}
-
-.screen:hover .screen-index {
-  color: var(--accent-fg);
-  opacity: 1;
-}
-
 .screen-domain {
   overflow: hidden;
   color: var(--text-faint);
-  font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--fs-micro);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1013,7 +995,7 @@ p {
   padding: 3px 9px;
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-label);
   font-weight: 600;
 }
 
@@ -1034,28 +1016,24 @@ p {
   color: var(--text-muted);
 }
 
-/* The button that opens a panel on the television. */
+/* The button that opens a panel on the television. **It is always visible**
+   ⇒ ⇒ ⇒ (a control that only appears when the mouse happens to be there is
+   not a control on a touch screen). */
 .screen-tv {
   display: inline-flex;
   height: 24px;
+  flex: none;
   align-items: center;
-  padding: 0 9px;
+  padding: 0 8px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-faint);
   cursor: pointer;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   font-weight: 700;
-  letter-spacing: 0.12em;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.screen:hover .screen-tv,
-.screen-tv:focus-visible {
-  opacity: 1;
+  letter-spacing: 0.08em;
 }
 
 .screen-tv:hover {
@@ -1063,22 +1041,67 @@ p {
   color: var(--accent-fg);
 }
 
+/* The curve fills the space between the head and the numbers. */
 .screen-chart {
-  height: 92px;
+  position: relative;
+  min-height: 56px;
+  flex: 1;
 }
 
+/* **The curve does not make the panel taller** ⇒ ⇒ ⇒ (the drawing has an
+   intrinsic size of its own ⇒ ⇒ ⇒ — the size of the box it was drawn in ⇒
+   ⇒ ⇒ — and the panel grew to fit it ⇒ ⇒ ⇒, and the wall stopped fitting
+   the window ⇒ ⇒ ⇒). */
 .screen-chart .chart {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 92px;
+  height: 100%;
+}
+
+/* **One number leads, the others follow** ⇒ ⇒ ⇒ (four numbers of the same
+   size ask the reader to decide which one matters ⇒ ⇒ ⇒ — and the panel
+   knows the answer). */
+.screen-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.screen-lead {
+  min-width: 0;
+}
+
+.screen-lead-label {
+  margin-bottom: 1px;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.screen-lead-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.screen-lead-value {
+  font-family: var(--mono);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
 
 .screen-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding: 11px 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .screen-metric {
@@ -1086,99 +1109,25 @@ p {
 }
 
 .screen-label {
-  margin-bottom: 3px;
+  margin-bottom: 2px;
   color: var(--text-faint);
-  font-family: var(--mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .screen-value {
   font-family: var(--mono);
-  font-size: 25px;
+  font-size: 16px;
   font-weight: 600;
+  line-height: 1.2;
   letter-spacing: -0.01em;
-  line-height: 1.15;
 }
 
-.screen-lists {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-/* A narrow screen — three of them on a row — stacks the three breakdowns
-   instead of squeezing them side by side: at that width their names do not
-   fit next to each other. */
-@container (max-width: 540px) {
-  .screen-lists {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 9px;
-  }
-}
-
-.mini {
-  min-width: 0;
-}
-
-.mini-title {
-  margin-bottom: 6px;
-  color: var(--text-faint);
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.mini-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 2px 0;
-  font-size: 12.5px;
-}
-
-.mini-name {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mini-bar {
-  width: 40px;
-  height: 4px;
-  flex: none;
-  overflow: hidden;
-  background: var(--surface-3);
-  border-radius: 999px;
-}
-
-.mini-bar span {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--blue), var(--purple));
-  border-radius: 999px;
-  box-shadow: 0 0 8px var(--blue-line);
-}
-
-.mini-value {
-  width: 36px;
-  flex: none;
-  color: var(--text-muted);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  text-align: right;
-}
-
-.mini-empty {
-  color: var(--text-faint);
-  font-size: 12px;
-}
+/* The mini lists are gone from the wall panel: **a panel is a glance** ⇒ ⇒ ⇒
+   (the breakdowns live on the website's own page, where they can be read
+   ⇒ ⇒ ⇒ — three lists of three rows on every panel was the noisiest thing
+   on the canvas ⇒ ⇒ ⇒). */
 
 
 /* --- the information screen (the television) ------------------------------
@@ -1390,9 +1339,8 @@ p {
 .tv-row-bar span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--blue), var(--purple));
+  background: var(--blue);
   border-radius: 999px;
-  box-shadow: 0 0 8px var(--blue-line);
 }
 
 .tv-row-value {
@@ -1556,14 +1504,15 @@ p {
 .gauge-bar span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--blue), var(--purple));
+  background: var(--blue);
   border-radius: 999px;
-  box-shadow: 0 0 8px var(--blue-line);
 }
 
+/* **The gauge that is in trouble says so in colour** ⇒ ⇒ ⇒ (one hue, one
+   meaning ⇒ ⇒ ⇒ — a gradient that mixes red and orange says "a bit off"
+   ⇒ ⇒ ⇒ and a gauge that is out of room is not "a bit off"). */
 .gauge.is-low .gauge-bar span {
-  background: linear-gradient(90deg, var(--neg), var(--accent));
-  box-shadow: 0 0 8px color-mix(in srgb, var(--neg) 45%, transparent);
+  background: var(--neg);
 }
 
 .gauge-note {
@@ -1823,8 +1772,12 @@ p {
 
 .tile {
   position: relative;
+  /* **A tile may be narrower than its content** ⇒ ⇒ ⇒ (without this the long
+     sentence under the number pushed the second column off the screen of a
+     phone ⇒ ⇒ ⇒ — half the numbers were off the edge ⇒ ⇒ ⇒). */
+  min-width: 0;
   padding: 12px 13px;
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-1);
@@ -1833,11 +1786,9 @@ p {
 .tile-label {
   margin-bottom: 5px;
   color: var(--text-faint);
-  font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-label);
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .tile-value {
@@ -1871,11 +1822,6 @@ p {
 
 .tile-delta.is-flat {
   color: var(--text-muted);
-}
-
-.tile-change-note {
-  color: var(--text-faint);
-  font-size: 11.5px;
 }
 
 .card {
@@ -2006,15 +1952,20 @@ p {
   height: 100%;
 }
 
+/* **The stroke is the same width whatever the drawing is scaled to** ⇒ ⇒ ⇒
+   (the curve is drawn in the box it is given ⇒ ⇒ ⇒ and the box changes
+   when the wall settles ⇒ ⇒ ⇒ — a line that grew to four pixels because of
+   that was not a line any more ⇒ ⇒ ⇒). */
 .chart-grid {
   stroke: var(--border);
   stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
 .chart-axis {
   fill: var(--text-faint);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
 }
 
 .chart-area {
@@ -2028,7 +1979,7 @@ p {
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 5px var(--accent-line));
+  vector-effect: non-scaling-stroke;
 }
 
 .chart-line.is-previous {
@@ -2036,6 +1987,7 @@ p {
   stroke-width: 1.5;
   stroke-dasharray: 4 4;
   opacity: 0.9;
+  vector-effect: non-scaling-stroke;
   filter: none;
 }
 
@@ -2086,13 +2038,27 @@ p {
 }
 
 .table thead th {
+  padding-bottom: 7px;
   border-bottom: 1px solid var(--border);
   color: var(--text-faint);
-  font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.table-head-value,
+.table-head-share {
+  text-align: right;
+}
+
+.table-head-value {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-head-share {
+  width: 96px;
 }
 
 .table tbody tr {
@@ -2151,12 +2117,14 @@ p {
   border-radius: 999px;
 }
 
+/* **A bar is one flat colour** ⇒ ⇒ ⇒ (a gradient that is the same on every
+   row says nothing ⇒ ⇒ ⇒ — the width is the signal ⇒ ⇒ ⇒, so the colour
+   must not pretend to be one). */
 .share-bar span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--blue), var(--purple));
+  background: var(--blue);
   border-radius: 999px;
-  box-shadow: 0 0 8px var(--blue-line);
 }
 
 .share-text {
@@ -2230,7 +2198,8 @@ p {
 
 .shell {
   display: grid;
-  grid-template-columns: var(--side-w, 236px) minmax(0, 1fr);
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
@@ -2243,8 +2212,10 @@ p {
   position: relative;
   z-index: 10;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* The scrim under the bar — it only shows on a phone, where the bar is over
@@ -2253,12 +2224,22 @@ p {
   display: none;
 }
 
+/* --- the bar on the left ----------------------------------------------------
+   The bar **collects** the instance — the pages and the websites — and it
+   folds away, so the wall can take the whole window.
+
+   **It is a surface of the product, not a film over the canvas** ⇒ ⇒ ⇒ (it
+   has a background of its own, sections of its own and rules of its own
+   ⇒ ⇒ ⇒ — and the current page is marked by one bar, not by a box). */
+
 .side {
   position: relative;
   z-index: 60;
+  display: flex;
   min-width: 0;
+  flex-direction: column;
   overflow: hidden;
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  background: var(--surface);
   border-right: 1px solid var(--border);
 }
 
@@ -2267,127 +2248,254 @@ p {
 }
 
 .side-head {
-  padding: 13px 14px;
+  display: flex;
+  height: var(--topbar-h);
+  flex: none;
+  align-items: center;
+  padding: 0 14px;
   border-bottom: 1px solid var(--border);
+}
+
+.side-scroll {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .side-list {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  padding: 9px 8px;
+  gap: 2px;
+  padding: 10px 8px;
 }
 
 .side-sites {
+  margin-top: 2px;
+  padding-top: 2px;
   border-top: 1px solid var(--border);
-  margin-top: 4px;
-  padding-top: 4px;
 }
 
 .side-title {
-  padding: 8px 10px 4px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 10px 6px;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.side-count {
   color: var(--text-faint);
   font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
 }
 
 .side-link,
 .side-site {
+  position: relative;
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   padding: 0 10px;
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 13.5px;
-  font-weight: 550;
+  font-size: var(--fs-body);
+  font-weight: 500;
   text-align: left;
 }
 
 .side-link {
-  height: 32px;
+  height: 34px;
 }
 
-.side-site {
-  height: 30px;
-  font-size: 13px;
-  font-weight: 500;
+/* The little glyph in front of a navigation entry. */
+.side-icon {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+}
+
+.side-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .side-link:hover,
 .side-site:hover {
-  background: var(--surface-3);
+  background: var(--surface-2);
   color: var(--text);
 }
 
+.side-link:hover .side-icon {
+  color: var(--text-muted);
+}
+
+/* **The current page is a bar at the edge** ⇒ ⇒ ⇒ (a filled rectangle round a
+   label is a badge; a bar is a position ⇒ ⇒ ⇒ — and one colour, not three). */
 .side-link.is-active {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
-  color: var(--accent-fg);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.side-link.is-active .side-icon {
+  color: var(--accent);
+}
+
+.side-link.is-active::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -8px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+}
+
+.side-site {
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 10px;
 }
 
 .side-site.is-active {
-  background: var(--blue-soft);
-  color: var(--blue-fg);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.side-site-index {
+  width: 16px;
+  flex: none;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
 }
 
 .side-site-mark {
   display: inline-flex;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   flex: none;
   align-items: center;
   justify-content: center;
+  margin-top: 1px;
   background: var(--surface-3);
-  border-radius: 5px;
-  color: var(--text-faint);
+  border-radius: 6px;
+  color: var(--text-muted);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-weight: 700;
   text-transform: uppercase;
 }
 
 .side-site.is-active .side-site-mark {
-  background: var(--blue-soft);
-  color: var(--blue-fg);
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+
+.side-site-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .side-site-name {
   min-width: 0;
   overflow: hidden;
+  font-size: var(--fs-body);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The foot of the bar: the language. */
+.side-site-domain {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The foot of the bar: who is signed in, and in which language. */
 .side-foot {
   margin-top: auto;
-  padding: 10px 12px;
+  padding: 10px;
   border-top: 1px solid var(--border);
+}
+
+.side-account {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 10px 10px;
+}
+
+.side-account-mark {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-3);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+  font-weight: 650;
+}
+
+.side-account-gap {
+  flex: 1;
+}
+
+.side-account-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-label);
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .side-lang {
   width: 100%;
-  height: 28px;
-  font-size: 12.5px;
+  height: 30px;
+  font-size: var(--fs-label);
 }
 
 /* The top bar is small on purpose: the bar on the left holds the
    navigation and the websites. */
 .topbar-title {
-  font-family: var(--mono);
-  font-size: 11.5px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-title);
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
 }
 
 .side-toggle {
@@ -2513,7 +2621,7 @@ p {
 
   /* **The account is not the top bar's business on a phone** ⇒ ⇒ ⇒ (it goes
      down with the rest of the instance's furniture ⇒ ⇒ ⇒). */
-  .topbar .user-name,
+  .topbar .side-account,
   .topbar .btn-ghost {
     display: none;
   }
@@ -2569,10 +2677,18 @@ p {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
-  /* Four numbers do not fit on one line of a phone ⇒ ⇒ ⇒ two by two ✓. */
+  /* **The panel on a phone** ⇒ ⇒ ⇒ (the number and the three small ones
+     do not fit on one line ⇒ ⇒ ⇒ — the number first, the small ones under
+     it ⇒ ⇒ ⇒). */
+  .screen-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
   .screen-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .gauges {
@@ -2588,10 +2704,6 @@ p {
   }
 
   .status-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .screen-lists {
     grid-template-columns: minmax(0, 1fr);
   }
 

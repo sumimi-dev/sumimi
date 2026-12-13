@@ -97,6 +97,7 @@
     'range.2y': { en: 'Last 2 years', zh: '最近两年', ja: '過去 2 年間', es: 'Últimos 2 años' },
     'range.3y': { en: 'Last 3 years', zh: '最近三年', ja: '過去 3 年間', es: 'Últimos 3 años' },
     'range.all': { en: 'Everything', zh: '全部', ja: 'すべて', es: 'Todo' },
+    'range.allShort': { en: 'All', zh: '全部', ja: 'すべて', es: 'Todo' },
     'wall.website': { en: 'website', zh: '个站', ja: '件のサイト', es: 'sitio web' },
     'wall.websites': { en: 'websites', zh: '个站', ja: '件のサイト', es: 'sitios web' },
     'shell.secondsAgo': { en: '{n}s ago', zh: '{n} 秒前', ja: '{n} 秒前', es: 'hace {n} s' },
@@ -179,7 +180,19 @@
     'metric.pageviews': { en: 'Pageviews', zh: '浏览量', ja: 'ページビュー', es: 'Páginas vistas' },
     'metric.visitors': { en: 'Visitors', zh: '访客', ja: '訪問者', es: 'Visitantes' },
     'metric.views': { en: 'Views', zh: '访问', ja: 'セッション', es: 'Sesiones' },
-    'metric.bounces': { en: 'Bounces', zh: '跳出', ja: 'バウンス', es: 'Rebotes' },
+    'metric.bounces': { en: 'Bounced visits', zh: '跳出次数', ja: '離脱回数', es: 'Visitas que salieron' },
+    'table.share': { en: 'Share', zh: '占比', ja: '割合', es: 'Proporción' },
+    'metric.bounceRate': { en: 'Bounce rate', zh: '跳出率', ja: '離脱率', es: 'Tasa de rebote' },
+    'site.vsPrevious': { en: 'against the previous period', zh: '与上一周期比', ja: '前の期間との比', es: 'frente al periodo anterior' },
+    'site.noEarlier': { en: 'no earlier period', zh: '没有上一周期', ja: '前の期間なし', es: 'sin periodo anterior' },
+    'compare.basis': { en: 'against the {n} before', zh: '与前 {n} 比', ja: '前の {n} と比較', es: 'frente a los {n} anteriores' },
+    'unit.hours': { en: '{n} hours', zh: '{n} 小时', ja: '{n} 時間', es: '{n} horas' },
+    'unit.days': { en: '{n} days', zh: '{n} 天', ja: '{n} 日', es: '{n} días' },
+    'unit.months': { en: '{n} months', zh: '{n} 个月', ja: '{n} か月', es: '{n} meses' },
+    'unit.years': { en: '{n} years', zh: '{n} 年', ja: '{n} 年', es: '{n} años' },
+    'tv.display': { en: 'What the screen shows', zh: '屏幕显示什么', ja: '画面に表示するもの', es: 'Qué muestra la pantalla' },
+    'compare.basisAll': { en: 'everything since the first row', zh: '自最早一行以来的全部', ja: '最初の行からのすべて', es: 'todo desde la primera fila' },
+    'shell.signedIn': { en: 'Signed in', zh: '已登录', ja: 'サインイン中', es: 'Sesión iniciada' },
     'metric.duration': { en: 'Avg. visit duration', zh: '平均停留时长', ja: '平均滞在時間', es: 'Duración media de la visita' },
     'tv.none': { en: 'No website to show', zh: '没有可显示的站', ja: '表示するサイトがありません', es: 'No hay ningún sitio web que mostrar' },
     'tv.noneHint': { en: 'Go back to the wall and pick one.', zh: '回大屏选一个。', ja: '大画面に戻って選んでください。', es: 'Vuelve al panel y elige uno.' },
@@ -217,6 +230,13 @@
     'config.save': { en: 'Save', zh: '保存', ja: '保存', es: 'Guardar' },
     'config.saving': { en: 'Saving…', zh: '正在保存…', ja: '保存中…', es: 'Guardando…' },
     'config.saved': { en: 'Saved.', zh: '已保存。', ja: '保存しました。', es: 'Guardado.' },
+    'config.readingNote': {
+      en: 'What a website that says nothing gets. The environment is where these start; what is set here wins, and it takes effect at once.',
+      zh: '一个没有自己设置的网站会得到什么。这里的环境变量只是起点：这里设的赢，而且立刻生效。',
+      ja: '何も設定していない 网站に与えられる値。環境変数が起点で、ここで決めたものが優先され、すぐに反映されます。',
+      es: 'Lo que recibe un sitio que no dice nada. Las variables de entorno son el punto de partida; lo que se ponga aquí gana y surte efecto enseguida.'
+    },
+    'config.none': { en: 'none', zh: '无', ja: 'なし', es: 'ninguno' },
     'config.deployment': { en: 'The deployment\'s', zh: '部署的', ja: 'デプロイの', es: 'La del despliegue' },
     'config.instanceDefault': { en: 'The instance\'s default', zh: '实例的默认', ja: 'インスタンスの既定値', es: 'El valor por defecto de la instancia' },
     'config.namePlaceholder': { en: 'The name of the site', zh: '这个站的名称', ja: 'サイトの名前', es: 'El nombre del sitio web' },
@@ -247,6 +267,16 @@
     var row = STRINGS[key];
     if (!row) return key;
     return row[language] || row.en || key;
+  }
+
+  /**
+   * A string with `{n}` in it, filled in.
+   * @param {string} key
+   * @param {string} value
+   * @returns {string}
+   */
+  function tp(key, value) {
+    return t(key).replace('{n}', value);
   }
 
   /** Read the language this machine asked for. */
@@ -285,15 +315,15 @@
    * a site's traffic is what a season is measured against.
    */
   var RANGES = [
-    { id: '24h', label: 'Last 24 hours', ms: 24 * 60 * 60 * 1000 },
-    { id: '7d', label: 'Last 7 days', ms: 7 * 24 * 60 * 60 * 1000 },
-    { id: '30d', label: 'Last 30 days', ms: 30 * 24 * 60 * 60 * 1000 },
-    { id: '90d', label: 'Last 90 days', ms: 90 * 24 * 60 * 60 * 1000 },
-    { id: '6mo', label: 'Last 6 months', ms: 182 * 24 * 60 * 60 * 1000 },
-    { id: '1y', label: 'Last year', ms: 365 * 24 * 60 * 60 * 1000 },
-    { id: '2y', label: 'Last 2 years', ms: 730 * 24 * 60 * 60 * 1000 },
-    { id: '3y', label: 'Last 3 years', ms: 1095 * 24 * 60 * 60 * 1000 },
-    { id: 'all', label: 'Everything', ms: 0 }
+    { id: '24h', label: 'Last 24 hours', ms: 24 * 60 * 60 * 1000, n: 24, unit: 'h' },
+    { id: '7d', label: 'Last 7 days', ms: 7 * 24 * 60 * 60 * 1000, n: 7, unit: 'd' },
+    { id: '30d', label: 'Last 30 days', ms: 30 * 24 * 60 * 60 * 1000, n: 30, unit: 'd' },
+    { id: '90d', label: 'Last 90 days', ms: 90 * 24 * 60 * 60 * 1000, n: 90, unit: 'd' },
+    { id: '6mo', label: 'Last 6 months', ms: 182 * 24 * 60 * 60 * 1000, n: 6, unit: 'mo' },
+    { id: '1y', label: 'Last year', ms: 365 * 24 * 60 * 60 * 1000, n: 1, unit: 'y' },
+    { id: '2y', label: 'Last 2 years', ms: 730 * 24 * 60 * 60 * 1000, n: 2, unit: 'y' },
+    { id: '3y', label: 'Last 3 years', ms: 1095 * 24 * 60 * 60 * 1000, n: 3, unit: 'y' },
+    { id: 'all', label: 'Everything', ms: 0, n: 0, unit: 'd' }
   ];
 
   /**
@@ -305,6 +335,30 @@
     var row = STRINGS['range.' + id];
     if (!row) return id;
     return row[language] || row.en || id;
+  }
+
+  /**
+   * The short name of a window, for the buttons: "24h", "7d", "All".
+   * @param {string} id
+   * @returns {string}
+   */
+  function rangeShort(id) {
+    if (id === 'all') return t('range.allShort');
+    return id;
+  }
+
+  /**
+   * How long a window is, in words — "30 days", "30 天".
+   * @param {string} id
+   * @returns {string}
+   */
+  function rangeLength(id) {
+    var units = { h: 'hours', d: 'days', mo: 'months', y: 'years' };
+    for (var i = 0; i < RANGES.length; i++) {
+      if (RANGES[i].id !== id) continue;
+      return tp('unit.' + (units[RANGES[i].unit] || 'days'), String(RANGES[i].n));
+    }
+    return id;
   }
 
   /**
@@ -364,13 +418,135 @@
    * site's view ⇒ ⇒ **the screen is a configuration, not a fixed layout**.
    */
   var PANEL_DEFS = [
-    { key: 'numbers', label: t('panel.numbers') },
-    { key: 'chart', label: t('panel.curve') },
-    { key: 'compare', label: t('site.compare') },
-    { key: 'pages', label: t('panel.pages') },
-    { key: 'sources', label: t('panel.sources') },
-    { key: 'regions', label: t('panel.regions') }
+    { key: 'numbers', label: 'panel.numbers' },
+    { key: 'chart', label: 'panel.curve' },
+    { key: 'compare', label: 'site.compare' },
+    { key: 'pages', label: 'panel.pages' },
+    { key: 'sources', label: 'panel.sources' },
+    { key: 'regions', label: 'panel.regions' }
   ];
+
+  /**
+   * The name of one panel of the information screen, in the language in force.
+   *
+   * **The label is resolved when the panel is drawn** ⇒ ⇒ ⇒ (it used to be
+   * resolved when the file was read ⇒ ⇒ ⇒ — and the file is read before the
+   * language is known ⇒ ⇒ ⇒, so the buttons of the information screen stayed
+   * English in every language ⇒ ⇒ ⇒).
+   * @param {object} panel
+   * @returns {string}
+   */
+  function panelLabel(panel) {
+    return t(panel.label);
+  }
+
+  /**
+   * The switches of the instance, in words.
+   *
+   * **The server sends the names and a description in English only** ⇒ ⇒ ⇒
+   * (a Chinese page with twelve English rows in it is a page nobody can
+   * act on ⇒ ⇒ ⇒). The name stays as it is — it is the name of the setting
+   * in the environment too — but the row says what it does.
+   */
+  var SWITCH_WORDS = {
+    store_raw: {
+      en: ['The raw address', 'the address and the browser, as they arrive'],
+      zh: ['原始地址', '到达时的地址与浏览器信息'],
+      ja: ['生のアドレス', '届いたそのままのアドレスとブラウザ'],
+      es: ['La dirección original', 'la dirección y el navegador tal como llegan']
+    },
+    store_titles: {
+      en: ['The page title', 'the title of every page that was seen'],
+      zh: ['页面标题', '每个被访问页面的标题'],
+      ja: ['ページタイトル', '見たページのタイトル'],
+      es: ['El título de la página', 'el título de cada página vista']
+    },
+    store_referrer_path: {
+      en: ["The referrer's path", 'the path of the site the visit came from'],
+      zh: ['来源路径', '这次访问来自哪个站点'],
+      ja: ['リファラーのパス', 'この訪問の由来元のサイト'],
+      es: ['La ruta del referring', 'el sitio del que vino la visita']
+    },
+    store_referrer_query: {
+      en: ["The referrer's query", 'the query of the site the visit came from'],
+      zh: ['来源查询参数', '来源站点的查询参数'],
+      ja: ['リファラーのクエリ', '由来元のサイトのクエリ'],
+      es: ['La consulta del referring', 'la consulta del sitio de origen']
+    },
+    keep_query: {
+      en: ['The query string', 'the query of the page that was visited'],
+      zh: ['查询字符串', '被访问页面的查询参数'],
+      ja: ['クエリ文字列', '访问したページのクエリ'],
+      es: ['La cadena de consulta', 'la consulta de la página visitada']
+    },
+    store_click_ids: {
+      en: ['The advertising ids', 'the ids that say the visit came from an ad'],
+      zh: ['广告点击 id', '表明这次访问来自广告的 id'],
+      ja: ['広告クリック ID', '広告からの訪問を示す ID'],
+      es: ['Los identificadores de publicidad', 'los ids que dicen que la visita vino de un anuncio']
+    },
+    store_coordinates: {
+      en: ['The coordinates', 'where the visitor is, down to the city'],
+      zh: ['坐标', '访客所在的位置，细到城市'],
+      ja: ['座標', '訪問者の場所（都市まで）'],
+      es: ['Las coordenadas', 'dónde está el visitante, hasta la ciudad']
+    },
+    store_web_vitals: {
+      en: ['The web vitals', 'how fast the page was'],
+      zh: ['网页性能指标', '页面打开得多快'],
+      ja: ['Web vitals', 'ページがどれだけ速かったか'],
+      es: ['Las métricas web', 'qué tan rápido fue la página']
+    },
+    store_session_start: {
+      en: ["The session's start", 'when the session began, on every row'],
+      zh: ['会话起点', '每一行都记下这次会话的开始时间'],
+      ja: ['セッション開始', 'すべての行にセッションの開始時刻'],
+      es: ['El inicio de la sesión', 'cuándo empezó la sesión, en cada fila']
+    },
+    store_language: {
+      en: ["The visitor's language", 'the language of the browser'],
+      zh: ['访客语言', '浏览器使用的语言'],
+      ja: ['訪問者の言語', 'ブラウザの言語'],
+      es: ['El idioma del visitante', 'el idioma del navegador']
+    },
+    store_screen: {
+      en: ["The screen's size", 'the size of the screen it was seen on'],
+      zh: ['屏幕尺寸', '看到它的屏幕有多大'],
+      ja: ['画面サイズ', '表示された画面の大きさ'],
+      es: ['El tamaño de la pantalla', 'el tamaño de la pantalla donde se vio']
+    },
+    session_scope: {
+      en: ['The scope of the visitor id', 'where the visitor is counted: this site, the whole instance, or a word of your own'],
+      zh: ['访客 id 的范围', '访客在哪儿算同一个：这个站、整个实例，或者你自己起的一个名字'],
+      ja: ['訪問者 ID の範囲', '訪問者をどこでまとめるか：このサイト、インスタンス全体、または自分の名前'],
+      es: ['El ámbito del identificador', 'dónde se cuenta al visitante: este sitio, toda la instancia o un nombre propio']
+    }
+  };
+
+  /**
+   * What a switch is called, and what it does, in the language in force.
+   * @param {string} name
+   * @returns {{label: string, what: string}|null}
+   */
+  function switchWords(name) {
+    var row = SWITCH_WORDS[name];
+    if (!row) return null;
+    var words = row[language] || row.en;
+    return { label: words[0], what: words[1] };
+  }
+
+  /**
+   * The little glyph in front of a navigation entry.
+   *
+   * **Three shapes, drawn here** ⇒ ⇒ ⇒ (a font's icons are not the same on
+   * every machine ⇒ ⇒ ⇒ and the bar on the left is the one place that has
+   * to look the same everywhere ⇒ ⇒ ⇒).
+   */
+  var NAV_ICONS = {
+    wall: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>',
+    status: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></svg>',
+    settings: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12"/><circle cx="5.5" cy="4.5" r="1.7"/><circle cx="10.5" cy="8" r="1.7"/><circle cx="6.5" cy="11.5" r="1.7"/></svg>'
+  };
 
   /** How often the wall refreshes itself, in milliseconds. */
   var REFRESH_MS = 30 * 1000;
@@ -451,8 +627,8 @@
     filters: {},
     /** Draw the previous period over the current one. */
     compare: true,
-    /** How many screens the wall puts on a row. */
-    cols: 2,
+    /** How many screens the wall puts on a row; null ⇒ the wall decides. */
+    cols: null,
     /** The wall refreshes itself. */
     autoRefresh: true,
     /** The data of the site view, once it is loaded. */
@@ -1066,6 +1242,7 @@
     if (params.cols) {
       var cols = parseInt(params.cols, 10);
       if (cols >= 1 && cols <= 3) state.cols = cols;
+      else state.cols = null;
     }
     if (params.view === 'tv') state.tv = true;
     if (params.rotate) {
@@ -1097,7 +1274,7 @@
     } else {
       parts.push('range=' + state.range);
     }
-    if (state.cols !== 2) parts.push('cols=' + state.cols);
+    if (state.cols) parts.push('cols=' + state.cols);
     if (!state.compare) parts.push('compare=0');
 
     FILTER_DEFS.forEach(function (def) {
@@ -1290,9 +1467,12 @@
       RANGES.map(function (range) {
         return el('button', {
           type: 'button',
-          class: 'range-btn',
+          // **The window in force is painted** ⇒ ⇒ ⇒ (the picker used to
+          // say nothing ⇒ ⇒ ⇒ — nine identical buttons ⇒ ⇒ ⇒ and the reader
+          // had to guess which one had been chosen ⇒ ⇒ ⇒).
+          class: 'range-btn' + (range.id === state.range ? ' is-active' : ''),
           'data-range': range.id,
-          text: range.id,
+          text: rangeShort(range.id),
           title: rangeName(range.id),
           'aria-label': rangeName(range.id),
           'aria-pressed': range.id === state.range ? 'true' : 'false',
@@ -1374,7 +1554,10 @@
         class: 'side-link' + (state.view === view ? ' is-active' : ''),
         'aria-current': state.view === view ? 'page' : null,
         onclick: function () { go(view); }
-      }, [label]);
+      }, [
+        el('span', { class: 'side-icon', html: NAV_ICONS[view] || '' }),
+        el('span', { text: label })
+      ]);
     }
 
     var refreshButton = el('button', {
@@ -1425,7 +1608,9 @@
 
     var logout = el('button', {
       type: 'button',
-      class: 'btn btn-ghost',
+      class: 'btn btn-icon btn-ghost',
+      title: t('shell.logout'),
+      'aria-label': t('shell.logout'),
       onclick: function () {
         clearToken();
         state.token = null;
@@ -1435,12 +1620,7 @@
         writeHashState();
         renderLogin('');
       }
-    }, [t('shell.logout')]);
-
-    var userName = el('span', {
-      class: 'user-name',
-      text: state.user && state.user.username ? state.user.username : ''
-    });
+    }, ['\u21aa']);
 
     // **The wall's own node** ⇒ ⇒ ⇒ it survives the shell being rebuilt
     // (which happens when the websites arrive ⇒ ⇒ ⇒ and the bar on the left
@@ -1462,12 +1642,13 @@
       }
     }, ['\u2630']);
 
+    // **The top bar carries the name of the page and the button that folds
+    // the bar on the left** ⇒ ⇒ ⇒ (the theme and the account are in the
+    // foot of that bar ⇒ ⇒ ⇒ — the bar collects the instance ⇒ ⇒ ⇒, so the
+    // account belongs there too ⇒ ⇒ ⇒).
     var header = el('header', { class: 'topbar' }, [
       toggle,
-      el('h1', { class: 'topbar-title', text: pageTitle() }),
-      el('div', { class: 'topbar-right' }, [
-        themeButton, userName, logout
-      ])
+      el('h1', { class: 'topbar-title', text: pageTitle() })
     ]);
 
     // **The bar on the left** — the navigation and the websites ⇒ ⇒ ⇒ it
@@ -1489,6 +1670,28 @@
     }));
     languageSelect.value = language;
 
+    // **The websites are in the order of the wall** ⇒ ⇒ ⇒ (the bar on the
+    // left is where the instance is collected ⇒ ⇒ ⇒ — so the list and the
+    // wall say the same thing ⇒ ⇒ ⇒).
+    var sideSites = orderedWebsites().map(function (website, index) {
+      return el('button', {
+        type: 'button',
+        class: 'side-site' + (state.openSiteId === website.id ? ' is-active' : ''),
+        title: website.domain || website.name,
+        onclick: function () { openSite(website.id); }
+      }, [
+        // **The order is here** ⇒ ⇒ ⇒ (the panels on the wall are in this
+        // order ⇒ ⇒ ⇒ — and the bar on the left is where the order is set
+        // ⇒ ⇒ ⇒, so the number belongs here ⇒ ⇒ ⇒).
+        el('span', { class: 'side-site-index', text: String(index + 1).padStart(2, '0') }),
+        el('span', { class: 'side-site-mark', text: (website.name || '?').charAt(0) }),
+        el('span', { class: 'side-site-text' }, [
+          el('span', { class: 'side-site-name', text: website.name || website.domain || website.id }),
+          el('span', { class: 'side-site-domain', text: website.domain || '' })
+        ])
+      ]);
+    });
+
     var side = el('aside', { class: 'side' }, [
       el('div', { class: 'side-head' }, [
         el('span', { class: 'brand' }, [
@@ -1496,25 +1699,32 @@
           el('span', { class: 'brand-name', text: 'Sumimi' })
         ])
       ]),
-      el('div', { class: 'side-list' }, [
-        navLink(t('shell.wall'), 'wall'),
-        navLink(t('shell.health'), 'status'),
-        navLink(t('shell.settings'), 'settings')
+      el('div', { class: 'side-scroll' }, [
+        el('div', { class: 'side-list' }, [
+          navLink(t('shell.wall'), 'wall'),
+          navLink(t('shell.health'), 'status'),
+          navLink(t('shell.settings'), 'settings')
+        ]),
+        el('div', { class: 'side-list side-sites' }, [
+          el('p', { class: 'side-title' }, [
+            el('span', { text: t('shell.websites') }),
+            el('span', { class: 'side-count', text: String(state.websites.length) })
+          ])
+        ].concat(sideSites))
       ]),
-      el('div', { class: 'side-list side-sites' }, [
-        el('p', { class: 'side-title', text: t('shell.websites') })
-      ].concat(state.websites.map(function (website) {
-        return el('button', {
-          type: 'button',
-          class: 'side-site' + (state.openSiteId === website.id ? ' is-active' : ''),
-          title: website.domain || website.name,
-          onclick: function () { openSite(website.id); }
-        }, [
-          el('span', { class: 'side-site-mark', text: (website.name || '?').charAt(0) }),
-          el('span', { class: 'side-site-name', text: website.name || website.domain || website.id })
-        ]);
-      }))),
-      el('div', { class: 'side-foot' }, [languageSelect])
+      el('div', { class: 'side-foot' }, [
+        el('div', { class: 'side-account' }, [
+          el('span', {
+            class: 'side-account-mark',
+            text: (state.user && state.user.username ? state.user.username : '?').charAt(0).toUpperCase()
+          }),
+          el('span', { class: 'side-account-name', text: state.user && state.user.username ? state.user.username : '' }),
+          el('span', { class: 'side-account-gap' }),
+          themeButton,
+          logout
+        ]),
+        languageSelect
+      ])
     ]);
 
     // **A scrim under the bar** ⇒ ⇒ ⇒ (on a phone the bar is over the
@@ -1678,7 +1888,7 @@
       var own = findWebsite(state.openSiteId);
       return own ? (own.name || own.domain || own.id) : t('shell.websites');
     }
-    return t('shell.websites');
+    return t('shell.wall');
   }
 
   /**
@@ -1833,7 +2043,7 @@
           [1, 2, 3].map(function (count) {
             return el('button', {
               type: 'button',
-              class: state.cols === count ? 'is-active' : '',
+              class: (state.cols || autoCols(state.websites.length)) === count ? 'is-active' : '',
               text: String(count),
               'aria-label': count + ' screens per row',
               onclick: function () {
@@ -1848,7 +2058,10 @@
 
     // **The marked traffic** — it changes the numbers ⇒ ⇒ ⇒ so it belongs
     // with the window, not with the page furniture ⇒ ⇒ ⇒.
-    var grid = el('div', { class: 'wall-grid', 'data-cols': String(state.cols) });
+    var grid = el('div', {
+      class: 'wall-grid',
+      'data-cols': String(state.cols || autoCols(state.websites.length))
+    });
 
     wallRoot.appendChild(head);
     wallRoot.appendChild(grid);
@@ -1882,7 +2095,7 @@
     var loading = !data;
 
     var screen = el('article', {
-      class: 'screen' + (failed ? ' is-stale' : '') + (loading ? ' is-loading' : ''),
+      class: 'screen' + (failed ? ' is-failed' : '') + (loading ? ' is-loading' : ''),
       tabindex: '0',
       role: 'button',
       draggable: 'true',
@@ -1953,7 +2166,6 @@
         ]),
         el('p', { class: 'screen-domain', text: website.domain || '' })
       ]),
-      data ? screenDelta(data.stats) : null,
       el('button', {
         type: 'button',
         class: 'screen-tv',
@@ -1966,41 +2178,50 @@
       }, [t('wall.tv')])
     ]));
 
-    // The screen's number on the wall — and the handle it is dragged by.
-    if (index) {
-      screen.appendChild(el('span', {
-        class: 'screen-index',
-        title: t('wall.order'),
-        text: String(index).padStart(2, '0')
-      }));
-    }
-
     var chart = el('div', { class: 'screen-chart' });
     screen.appendChild(chart);
     if (data) drawSpark(chart, data.series || []);
 
+    // **The panel leads with one number** ⇒ ⇒ ⇒ (the visitors — the number
+    // the person in front of the wall reads first ⇒ ⇒ ⇒) **and the change
+    // belongs to that number** ⇒ ⇒ ⇒ (a change on a metric nobody leads
+    // with is a change nobody sees ⇒ ⇒ ⇒).
+    var stats = data && data.stats;
+    var lead = stats && stats.visitors;
+
     var metrics = el('div', { class: 'screen-metrics' });
     [
-      [t('metric.pageviews'), data && data.stats && data.stats.pageviews],
-      [t('metric.visitors'), data && data.stats && data.stats.visitors],
-      [t('metric.views'), data && data.stats && data.stats.views],
-      [t('metric.bounce'), data && data.stats && data.stats.bounces]
+      [t('metric.pageviews'), stats && stats.pageviews],
+      [t('metric.views'), stats && stats.views],
+      [t('metric.bounceRate'), null]
     ].forEach(function (pair) {
+      var value = '—';
+      if (pair[1] && typeof pair[1].value === 'number') value = num(pair[1].value);
+      // **The bounce is a rate, not a count** ⇒ ⇒ ⇒ (45 bounces next to 222
+      // visits is a number nobody can read ⇒ ⇒ ⇒ — 20% is the answer).
+      if (!pair[1] && stats && stats.views && stats.views.value) {
+        var rate = (stats.bounces.value / stats.views.value) * 100;
+        value = (Math.round(rate * 10) / 10) + '%';
+      }
       metrics.appendChild(el('div', { class: 'screen-metric' }, [
         el('p', { class: 'screen-label', text: pair[0] }),
         // **Nothing yet is a dash, not a zero** ⇒ ⇒ ⇒ (a wall that says 0
         // before the first answer is lying ⇒ ⇒ ⇒ and a site with no traffic
         // in the window is a different thing altogether ✓).
-        el('p', { class: 'screen-value', text: data ? num(pair[1] && pair[1].value) : '—' })
+        el('p', { class: 'screen-value', text: data ? value : '—' })
       ]));
     });
-    screen.appendChild(metrics);
 
-    var lists = el('div', { class: 'screen-lists' });
-    lists.appendChild(miniList(t('panel.pages'), data && data.pages, 'url'));
-    lists.appendChild(miniList(t('panel.sources'), data && data.referrers, 'name'));
-    lists.appendChild(miniList(t('panel.regions'), data && data.regions, 'name'));
-    screen.appendChild(lists);
+    screen.appendChild(el('div', { class: 'screen-foot' }, [
+      el('div', { class: 'screen-lead' }, [
+        el('p', { class: 'screen-lead-label', text: t('metric.visitors') }),
+        el('div', { class: 'screen-lead-row' }, [
+          el('p', { class: 'screen-lead-value', text: data ? num(lead && lead.value) : '—' }),
+          data ? screenDelta(stats, 'visitors') : null
+        ])
+      ]),
+      metrics
+    ]));
 
     // **A panel that could not be loaded says so** ⇒ ⇒ ⇒ (it keeps the
     // numbers it had ⇒ ⇒ ⇒ but they are marked as old ⇒ ⇒ ⇒ and nobody
@@ -2013,50 +2234,61 @@
   }
 
   /**
-   * The change against the previous period, as a small pill.
+   * Draw again when the box changes.
+   *
+   * **The box of a curve settles after the first answer arrives** ⇒ ⇒ ⇒ (the
+   * information screen fills its window, the wall's panels find their rows ⇒
+   * ⇒ ⇒) — and a curve drawn in the wrong box is a squashed curve ⇒ ⇒ ⇒.
+   *
+   * The guard is two pixels: the redraw changes the box a little, and the
+   * observer must not chase its own tail.
+   * @param {HTMLElement} host
+   * @param {Function} redraw
+   */
+  function observeBox(host, redraw) {
+    if (!host || host._sumimiObserver || !window.ResizeObserver) return;
+    var last = { w: 0, h: 0 };
+    host._sumimiObserver = new ResizeObserver(function (entries) {
+      var rect = entries[0] && entries[0].contentRect;
+      if (!rect) return;
+      if (Math.abs(rect.width - last.w) < 2 && Math.abs(rect.height - last.h) < 2) return;
+      last = { w: rect.width, h: rect.height };
+      redraw();
+    });
+    host._sumimiObserver.observe(host);
+  }
+
+  /**
+   * How many panels on a row, when the reader has not said.
+   *
+   * **The wall fills the window** ⇒ ⇒ ⇒ (eight websites in two columns gave
+   * every panel a strip of curve and nothing else ⇒ ⇒ ⇒ — three columns
+   * gives them room ⇒ ⇒ ⇒).
+   * @param {number} count
+   * @returns {number}
+   */
+  function autoCols(count) {
+    if (count <= 1) return 1;
+    if (count <= 4) return 2;
+    return 3;
+  }
+
+  /**
+   * The change of one metric against the previous period, as a small pill.
    * @param {object} stats
+   * @param {string} [key]  the metric; the pageviews when it is not said
    * @returns {HTMLElement}
    */
-  function screenDelta(stats) {
+  function screenDelta(stats, key) {
     if (state.range === 'all') return null;
-    var metric = stats && stats.pageviews;
+    var metric = stats && stats[key || 'pageviews'];
     var change = metric && typeof metric.change === 'number' ? metric.change : 0;
     var kind = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
     return el('span', {
       class: 'screen-delta is-' + kind,
-      title: t('wall.previous'),
+      title: t('site.vsPrevious'),
       text: (change > 0 ? '▲ ' : change < 0 ? '▼ ' : '') + Math.abs(change).toFixed(1) + '%'
     });
-  }
-
-  /**
-   * A small list with bars: the three biggest of a breakdown.
-   * @param {string} title
-   * @param {Array} rows
-   * @param {string} key  'url' or 'name'
-   * @returns {HTMLElement}
-   */
-  function miniList(title, rows, key) {
-    var list = el('div', { class: 'mini' }, [el('p', { class: 'mini-title', text: title })]);
-
-    if (!rows || !rows.length) {
-      list.appendChild(el('p', { class: 'mini-empty', text: '—' }));
-      return list;
-    }
-
-    var top = rows[0] && rows[0].value ? rows[0].value : 1;
-
-    rows.slice(0, 3).forEach(function (row) {
-      var label = key === 'url' ? (row.url || row.name || '') : row.name;
-      var width = top ? Math.max(3, Math.round((row.value / top) * 100)) : 0;
-      list.appendChild(el('div', { class: 'mini-row' }, [
-        el('span', { class: 'mini-name', title: String(label || ''), text: shortUrl(label) }),
-        el('span', { class: 'mini-bar' }, [el('span', { style: 'width:' + width + '%' })]),
-        el('span', { class: 'mini-value', text: num(row.value) })
-      ]));
-    });
-
-    return list;
   }
 
   /**
@@ -2293,7 +2525,10 @@
     var subtitle = document.getElementById('sumimi-wall-sub');
     if (!subtitle) return;
 
-    subtitle.textContent = rangeLabel() + ' · ' + state.websites.length + ' ' +
+    var basis = state.range === 'all'
+      ? t('compare.basisAll')
+      : tp('compare.basis', rangeLength(state.range));
+    subtitle.textContent = rangeLabel() + ' · ' + basis + ' · ' + state.websites.length + ' ' +
       t(state.websites.length === 1 ? 'wall.website' : 'wall.websites');
   }
 
@@ -2433,22 +2668,46 @@
             el('b', { id: 'sumimi-wall-age', text: '—' })
           ])
         ]),
+        // **One clock, and it is live** ⇒ ⇒ ⇒ (there were three of them in
+        // the document ⇒ ⇒ ⇒ and only the first was written to ⇒ ⇒ ⇒ — so
+        // one of them sat at "--:--:--" for ever ⇒ ⇒ ⇒, and a frozen readout
+        // on a screen that runs all night is a failure signal ⇒ ⇒ ⇒).
         el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' }),
-        el('div', { class: 'tv-panels' }, PANEL_DEFS.map(function (panel) {
-          return el('button', {
-            type: 'button',
-            class: 'btn btn-sm' + (panels[panel.key] ? ' is-active' : ''),
-            title: panel.label,
-            'aria-pressed': panels[panel.key] ? 'true' : 'false',
-            onclick: function () {
-              panels[panel.key] = !panels[panel.key];
-              saveView(currentView());
-              renderTv();
-              loadTv();
-            }
-          }, [panel.label]);
-        })),
-        rotateSelect,
+        // **The controls are behind one button** ⇒ ⇒ ⇒ (the person on the
+        // sofa is there to read the screen ⇒ ⇒ ⇒ — nine buttons of the same
+        // weight in the header is a remote control on the cushion ⇒ ⇒ ⇒).
+        el('details', { class: 'tv-more' }, [
+          el('summary', { class: 'btn btn-icon', title: t('tv.display'), 'aria-label': t('tv.display') }, ['\u2630']),
+          el('div', { class: 'tv-more-box' }, [
+            el('div', { class: 'tv-panels' }, PANEL_DEFS.map(function (panel) {
+              return el('button', {
+                type: 'button',
+                class: 'btn btn-sm' + (panels[panel.key] ? ' is-active' : ''),
+                title: panelLabel(panel),
+                'aria-pressed': panels[panel.key] ? 'true' : 'false',
+                onclick: function () {
+                  panels[panel.key] = !panels[panel.key];
+                  saveView(currentView());
+                  renderTv();
+                  loadTv();
+                }
+              }, [panelLabel(panel)]);
+            })),
+            el('div', { class: 'tv-more-row' }, [
+              el('label', { class: 'tv-more-label', text: t('tv.rotate') }),
+              rotateSelect
+            ]),
+            el('button', {
+              type: 'button',
+              class: 'btn btn-sm',
+              title: t('config.title'),
+              'aria-label': t('config.title'),
+              onclick: function () {
+                openConfig(website.id);
+              }
+            }, [t('config.title')])
+          ])
+        ]),
         el('button', {
           type: 'button',
           class: 'btn btn-sm',
@@ -2465,22 +2724,12 @@
         el('button', {
           type: 'button',
           class: 'btn btn-icon',
-          title: 'This website\u2019s configuration',
-          'aria-label': 'This website\u2019s configuration',
-          onclick: function () {
-            openConfig(website.id);
-          }
-        }, ['\u2699']),
-        el('button', {
-          type: 'button',
-          class: 'btn btn-icon',
           title: t('tv.back'),
           'aria-label': t('tv.back'),
           onclick: function () {
             closeTv();
           }
-        }, ['\u2715']),
-        el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' })
+        }, ['\u2715'])
       ])
     ]);
 
@@ -2567,7 +2816,7 @@
     var metric = stats && stats.pageviews;
     var change = metric && typeof metric.change === 'number' ? metric.change : 0;
     if (!change) return 'level with the previous period';
-    return (change > 0 ? '+' : '') + change.toFixed(1) + '% against the previous period';
+    return (change > 0 ? '+' : '') + change.toFixed(1) + '% ' + t('site.vsPrevious');
   }
 
   /** Load the numbers of the website on the information screen. */
@@ -2731,7 +2980,7 @@
         saveView(view);
         if (state.tv && state.openSiteId === siteId) renderTv();
       });
-      return el('label', { class: 'config-panel' }, [box, panel.label]);
+      return el('label', { class: 'config-panel' }, [box, panelLabel(panel)]);
     }));
 
     var status = el('p', { class: 'config-status' });
@@ -2777,7 +3026,7 @@
           title: t('tv.back'),
           'aria-label': t('tv.back'),
           onclick: function () { closeConfig(); }
-        }, ['\u2190 Wall'])
+        }, ['\u2190 ' + t('shell.wall')])
       ]),
       el('div', { class: 'config-body' }, [
         el('section', { class: 'config-section' }, [
@@ -2854,7 +3103,7 @@
       read = function () { return input.value.trim() || null; };
     } else {
       var select = el('select', { class: 'select' }, [
-        el('option', { value: '', text: "The instance's default (" + fallback + ')' }),
+        el('option', { value: '', text: t('config.instanceDefault') + ' (' + fallback + ')' }),
         el('option', { value: 'on', text: t('config.on') }),
         el('option', { value: 'off', text: t('tv.rotateOff') })
       ]);
@@ -2865,13 +3114,15 @@
       };
     }
 
+    var words = switchWords(item.name);
+
     return {
       name: item.name,
       read: read,
       element: el('div', { class: 'config-switch' }, [
         el('div', { class: 'config-switch-text' }, [
-          el('span', { class: 'config-switch-name', text: item.name }),
-          el('span', { class: 'config-switch-what', text: item.what })
+          el('span', { class: 'config-switch-name', text: words ? words.label : item.name }),
+          el('span', { class: 'config-switch-what', text: words ? words.what : item.what })
         ]),
         control
       ])
@@ -2978,12 +3229,12 @@
           title: t('tv.back'),
           'aria-label': t('tv.back'),
           onclick: function () { closeConfig(); }
-        }, ['\u2190 Wall'])
+        }, ['\u2190 ' + t('shell.wall')])
       ]),
       el('div', { class: 'config-body' }, [
         el('section', { class: 'config-section' }, [
           el('h3', { class: 'config-heading', text: t('config.instanceKeeps') }),
-          el('p', { class: 'config-note', text: 'What a website that says nothing gets. The environment is where these start; what is set here wins, and it takes effect at once.' }),
+          el('p', { class: 'config-note', text: t('config.readingNote') }),
           switchesBox
         ]),
         el('div', { class: 'config-foot' }, [status, el('div', { class: 'config-buttons' }, [umami, save])])
@@ -3005,9 +3256,9 @@
     // **Does the instance say something different from the deployment?**
     var differs = current !== deployment;
 
-    var fallback = deployment === true ? 'on'
-      : deployment === false ? 'off'
-      : (deployment === null || deployment === undefined ? 'none' : deployment);
+    var fallback = deployment === true ? t('config.on')
+      : deployment === false ? t('config.off')
+      : (deployment === null || deployment === undefined ? t('config.none') : deployment);
 
     var control;
     var read;
@@ -3017,13 +3268,13 @@
         type: 'text',
         class: 'field-input',
         value: differs && current !== null && current !== undefined ? String(current) : '',
-        placeholder: "the deployment's (" + fallback + ")"
+        placeholder: t('config.deployment') + ' (' + fallback + ')'
       });
       control = input;
       read = function () { return input.value.trim() || null; };
     } else {
       var select = el('select', { class: 'select' }, [
-        el('option', { value: '', text: "The deployment's (" + fallback + ')' }),
+        el('option', { value: '', text: t('config.deployment') + ' (' + fallback + ')' }),
         el('option', { value: 'on', text: t('config.on') }),
         el('option', { value: 'off', text: t('tv.rotateOff') })
       ]);
@@ -3034,13 +3285,15 @@
       };
     }
 
+    var words = switchWords(item.name);
+
     return {
       name: item.name,
       read: read,
       element: el('div', { class: 'config-switch' }, [
         el('div', { class: 'config-switch-text' }, [
-          el('span', { class: 'config-switch-name', text: item.name }),
-          el('span', { class: 'config-switch-what', text: item.what })
+          el('span', { class: 'config-switch-name', text: words ? words.label : item.name }),
+          el('span', { class: 'config-switch-what', text: words ? words.what : item.what })
         ]),
         control
       ])
@@ -3142,7 +3395,7 @@
           title: t('tv.back'),
           'aria-label': t('tv.back'),
           onclick: function () { closeStatus(); }
-        }, ['\u2190 Wall'])
+        }, ['\u2190 ' + t('shell.wall')])
       ])
     ]));
 
@@ -3461,7 +3714,7 @@
       onclick: function () {
         closeSite();
       }
-    }, ['← Wall']);
+    }, ['\u2190 ' + t('shell.wall')]);
 
     var timing = el('span', {
       class: 'timing',
@@ -3545,7 +3798,13 @@
 
     inner.appendChild(filterBar);
 
-    inner.appendChild(el('p', { class: 'wall-sub', text: rangeLabel() }));
+    // **The window and what it is compared with, said once** ⇒ ⇒ ⇒ (it used
+    // to be under every tile ⇒ ⇒ ⇒ — five copies of the same sentence ⇒ ⇒ ⇒,
+    // and on a phone they were cut off half way ⇒ ⇒ ⇒).
+    var basis = state.range === 'all'
+      ? t('compare.basisAll')
+      : tp('compare.basis', rangeLength(state.range));
+    inner.appendChild(el('p', { class: 'wall-sub', text: rangeLabel() + ' · ' + basis }));
 
     // The five metrics.
     inner.appendChild(el('section', { class: 'tiles', 'aria-label': t('site.metrics') }, [
@@ -3634,10 +3893,7 @@
     return el('article', { class: 'tile' }, [
       el('h3', { class: 'tile-label', text: label }),
       el('p', { class: 'tile-value', text: known ? shown : '—' }),
-      el('p', { class: 'tile-change' }, [
-        delta,
-        el('span', { class: 'tile-change-note', text: comparable ? 'vs. previous period' : 'no earlier period' })
-      ])
+      el('p', { class: 'tile-change', title: comparable ? t('site.vsPrevious') : t('site.noEarlier') }, [delta])
     ]);
   }
 
@@ -3669,6 +3925,16 @@
     }
 
     var table = el('table', { class: 'table' });
+    // **The table says what the numbers are** ⇒ ⇒ ⇒ (four cards with the same
+    // column and no header ⇒ ⇒ ⇒ — 263 pageviews on one card and 263
+    // visitors on the next ⇒ ⇒ ⇒, and nothing said which was which ⇒ ⇒ ⇒).
+    table.appendChild(el('thead', {}, [
+      el('tr', {}, [
+        el('th', { scope: 'col', class: 'table-head-empty' }),
+        el('th', { scope: 'col', class: 'table-head-value', text: t('metric.visitors') }),
+        el('th', { scope: 'col', class: 'table-head-share', text: t('table.share') })
+      ])
+    ]));
     var tbody = el('tbody');
 
     var top = list[0] && list[0].value ? list[0].value : 1;
@@ -3938,6 +4204,11 @@
     var svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('class', 'chart');
+    // **The curve fills the box and nothing else** ⇒ ⇒ ⇒ (without the two
+    // attributes the drawing had its own size ⇒ ⇒ ⇒ and could be wider than
+    // the screen ⇒ ⇒ ⇒ — the newest data was cut off at the edge ⇒ ⇒ ⇒).
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '100%');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', t('site.overTime'));
     svg.setAttribute('preserveAspectRatio', 'none');
@@ -4018,8 +4289,16 @@
 
     // --- the previous period, under the current one ---
     if (previous && previous.length) {
+      // **The two periods are drawn on the same slots** ⇒ ⇒ ⇒ (the buckets of
+      // one window are not the buckets of the other ⇒ ⇒ ⇒ — one had traffic
+      // on every day and the other on half of them ⇒ ⇒ ⇒, and drawing them
+      // one after the other stretched the old one to twice the width ⇒ ⇒ ⇒
+      // and past the edge of the screen ⇒ ⇒ ⇒).
       var previousPoints = previous.map(function (point, index) {
-        return xAt(index) + ',' + yAt(Number(point.value) || 0);
+        var at = series.length > 1 && previous.length > 1
+          ? (index / (previous.length - 1)) * (series.length - 1)
+          : 0;
+        return xAt(at) + ',' + yAt(Number(point.value) || 0);
       });
       var previousLine = document.createElementNS(SVG_NS, 'path');
       previousLine.setAttribute('d', 'M' + previousPoints.join(' L'));
@@ -4096,6 +4375,9 @@
     });
 
     host.appendChild(svg);
+    observeBox(host, function () {
+      if (host._sumimiSeries) drawChart(host, host._sumimiSeries, host._sumimiPrevious);
+    });
 
     // --- the hover: the crosshair, the point, and the tip ---
     var tip = el('div', { class: 'chart-tip' });
@@ -4245,13 +4527,18 @@
       return;
     }
 
-    var width = 320;
-    var height = 92;
+    // **The curve is drawn in the box it is given** ⇒ ⇒ ⇒ (it used to be
+    // drawn in a fixed 320×92 and stretched to fit ⇒ ⇒ ⇒ — so the same data
+    // was a different shape on the wall and on the television ⇒ ⇒ ⇒).
+    var width = Math.max(host.clientWidth || 0, 120);
+    var height = Math.max(host.clientHeight || 0, 40);
     var pad = { top: 6, right: 2, bottom: 6, left: 2 };
 
     var svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('class', 'chart');
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '100%');
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.setAttribute('aria-hidden', 'true');
 
@@ -4290,6 +4577,10 @@
     svg.appendChild(line);
 
     host.appendChild(svg);
+    host._sumimiSpark = series;
+    observeBox(host, function () {
+      if (host._sumimiSpark) drawSpark(host, host._sumimiSpark);
+    });
   }
 
   /**
@@ -4468,6 +4759,13 @@
       }
       if (state.openSiteId && findWebsite(state.openSiteId)) {
         openSite(state.openSiteId);
+      } else if (state.view === 'status') {
+        // **A link to a page opens that page** ⇒ ⇒ ⇒ (#view=status used to
+        // show the wall ⇒ ⇒ ⇒ — the address said one thing and the screen
+        // said another ⇒ ⇒ ⇒, and a link you share is a link that lies).
+        openStatus();
+      } else if (state.view === 'settings') {
+        openInstance();
       }
       scheduleRefresh();
     });
@@ -4480,7 +4778,7 @@
     state.filters = {};
     state.custom = null;
     state.range = '24h';
-    state.cols = 2;
+    state.cols = null;
     state.compare = true;
     state.openSiteId = null;
     state.tv = false;
@@ -4512,6 +4810,12 @@
     resizeTimer = window.setTimeout(function () {
       var host = document.getElementById('sumimi-chart');
       if (host && host._sumimiSeries) drawChart(host, host._sumimiSeries, host._sumimiPrevious);
+      // **The curves of the wall are drawn again too** ⇒ ⇒ ⇒ (they are drawn
+      // in the box they are given ⇒ ⇒ ⇒ and the box changed ⇒ ⇒ ⇒).
+      var sparks = document.querySelectorAll('.screen-chart');
+      for (var i = 0; i < sparks.length; i++) {
+        if (sparks[i]._sumimiSpark) drawSpark(sparks[i], sparks[i]._sumimiSpark);
+      }
     }, 150);
   });
 
