@@ -2732,6 +2732,27 @@ p {
   border-top: 1px solid var(--border);
 }
 
+/* **The report button** ⇒ ⇒ — it sits at the foot of the bar ⇒ ⇒ and it is
+   there only when something went wrong ⇒ ⇒. */
+.side-report {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  background: var(--neg-soft);
+  border: 1px solid var(--neg);
+  border-radius: var(--radius-sm);
+  color: var(--neg);
+  cursor: pointer;
+  font-size: var(--fs-label);
+  font-weight: 550;
+  text-align: left;
+}
+
+.side-report:hover {
+  background: var(--neg);
+  color: #fff;
+}
+
 .side-account {
   display: flex;
   align-items: center;

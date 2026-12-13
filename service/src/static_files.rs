@@ -26,6 +26,7 @@ const APP_SHELL: &str = r#"<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="sumimi-version" content="{version}">
 <title>Sumimi</title>
 <link rel="stylesheet" href="{base}/sumimi.css?v={ver}">
 </head>
@@ -53,7 +54,10 @@ pub async fn index(State(state): State<AppState>) -> Response {
     let version = asset_version(&state.config.js_dir);
     let html = APP_SHELL
         .replace("{base}", &base)
-        .replace("{ver}", &version.to_string());
+        .replace("{ver}", &version.to_string())
+        // **The version of the product** ⇒ ⇒ — a report of a problem says
+        // which build it came from ⇒ ⇒.
+        .replace("{version}", env!("CARGO_PKG_VERSION"));
 
     (
         [(header::CONTENT_TYPE, "text/html; charset=utf-8")],

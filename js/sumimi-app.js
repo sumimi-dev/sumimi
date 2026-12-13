@@ -134,6 +134,8 @@
     'health.cores': { en: ' cores', zh: ' 核', ja: ' コア', es: ' núcleos' },
     'shell.language': { en: 'Language', zh: '语言', ja: '言語', es: 'Idioma' },
     'shell.debug': { en: 'Debug', zh: '调试', ja: 'デバッグ', es: 'Depuración' },
+    'shell.report': { en: 'Something is wrong · report it', zh: '有个地方不对 · 报一下', ja: '問題があります · 報告する', es: 'Algo no va bien · informe' },
+    'shell.reportCopied': { en: 'Copied — paste it to whoever helps', zh: '已复制 —— 把它粘给帮你的人', ja: 'コピーしました —— 手を貸quire人有貼り付けてください', es: 'Copiado — pégaselo a quien te ayude' },
     'wall.none': { en: 'No websites yet', zh: '还没有网站', ja: 'サイトはまだありません', es: 'Todavía no hay sitios web' },
     'wall.noneHint': { en: 'Add one, point the tracker at it, and the traffic shows up here.', zh: '加一个站，把采集器指过去，流量就会出现在这里。', ja: 'サイトを追加してトラッカーを向けると、ここに流量が出ます。', es: 'Añade uno, apunta el tracker y el tráfico aparecerá aquí.' },
     'wall.add': { en: 'Add the website', zh: '添加这个网站', ja: 'サイトを追加', es: 'Añadir el sitio web' },
@@ -721,7 +723,14 @@
      * **It is the instance's own switch** ⇒ ⇒ — off by default ⇒ ⇒, and the
      * dashboard shows a way into it only when it is on ⇒ ⇒.
      */
-    debug: false
+    debug: false,
+    /**
+     * What went wrong, when something did.
+     *
+     * **The report button is there only then** ⇒ ⇒ — a reader who is not
+     * having trouble never sees it ⇒ ⇒.
+     */
+    report: null
   };
 
   // --- what the page knows about itself -------------------------------------
@@ -760,9 +769,48 @@
   }
 
   /**
+   * Something went wrong — **and the reader is told about it.**
+   *
+   * The report button appears then, and nowhere else ⇒ ⇒ (a reader who is not
+   * having trouble never sees it ⇒ ⇒).
+   *
+   * @param {string} what  what went wrong, in words
+   * @param {string} [where]  which request it was
+   */
+  function noteFailure(what, where) {
+    state.report = { what: what, where: where || '', at: Date.now() };
+    var button = document.getElementById('sumimi-report');
+    if (button) button.style.display = '';
+  }
+
+  /**
+   * The text the reader hands over — **short, and without the internals.**
+   *
+   * The ids and the request list are for the developers (the debug page
+   * gives those) ⇒ ⇒; a reader reports a problem, not the shape of the
+   * instance ⇒ ⇒.
+   * @returns {string}
+   */
+  function reportText() {
+    var lines = [];
+    lines.push('=== sumimi ===');
+    lines.push('url: ' + window.location.href);
+    if (state.report) {
+      lines.push('what: ' + state.report.what);
+      if (state.report.where) lines.push('where: ' + state.report.where);
+    }
+    lines.push('view: ' + state.view + (state.openSiteId ? '   site: ' + state.openSiteId : ''));
+    lines.push('version: ' + (document.querySelector('meta[name=sumimi-version]') || {}).content);
+    lines.push('browser: ' + navigator.userAgent);
+    lines.push('screen: ' + window.innerWidth + '×' + window.innerHeight);
+    lines.push('language: ' + language);
+    return lines.join('\n');
+  }
+
+  /**
    * The debug object — **what the page knows about itself.**
    *
-   * It is read by the tools (see `scripts/debug-layer.js`) and by nothing
+   * It is read by the tools (see `service/src/debug_layer.js`) and by nothing
    * else ⇒ ⇒.
    */
   function installDebugObject() {
@@ -821,15 +869,18 @@
         message: event.message || String(event.error || ''),
         where: (event.filename || '') + ':' + (event.lineno || 0)
       });
+      noteFailure(event.message || String(event.error || ''), 'a script');
     });
     window.addEventListener('unhandledrejection', function (event) {
       var reason = event.reason;
+      var message = (reason && reason.message) ? reason.message : String(reason);
       debugLog.errors.push({
         at: Date.now(),
         what: 'unhandled rejection',
-        message: (reason && reason.message) ? reason.message : String(reason),
+        message: message,
         where: ''
       });
+      noteFailure(message, 'a promise');
     });
   }
 
@@ -1200,8 +1251,14 @@
         return payload;
       });
     }).catch(function (error) {
-      if (error instanceof ApiError) throw error;
+      if (error instanceof ApiError) {
+        // **A request that failed is something that went wrong** ⇒ ⇒ (the
+        // reader is told about it ⇒ ⇒ — and the report button appears ⇒ ⇒).
+        noteFailure(error.message || String(error.status || ''), path);
+        throw error;
+      }
       // Network failure, CORS, DNS, offline...
+      noteFailure(t('shell.unreachable') + API_URL + '.', path);
       throw new ApiError(t('shell.unreachable') + API_URL + '.', 0);
     });
   }
@@ -2249,6 +2306,23 @@
         ].concat(sideSites))
       ]),
       el('div', { class: 'side-foot' }, [
+        // **The report button** ⇒ ⇒ — it is there only when something went
+        // wrong ⇒ ⇒, and it disappears once it has been used ⇒ ⇒.
+        el('button', {
+          type: 'button',
+          class: 'side-report',
+          id: 'sumimi-report',
+          style: state.report ? '' : 'display:none',
+          onclick: function () {
+            var text = reportText();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).catch(function () {});
+            }
+            state.report = null;
+            this.style.display = 'none';
+            this.textContent = t('shell.reportCopied');
+          }
+        }, [t('shell.report')]),
         el('div', { class: 'side-account' }, [
           el('span', {
             class: 'side-account-mark',
