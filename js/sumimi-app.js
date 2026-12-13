@@ -3047,19 +3047,17 @@
     var period = rangeWindow();
     var query = statsQuery(period);
 
+    // **The panel draws two things** ⇒ ⇒ — the numbers and the curve ⇒ ⇒ —
+    // so the panel asks for two things ⇒ ⇒ (the three breakdowns were left
+    // over from the panels that had their little lists ⇒ ⇒ — and they were
+    // asked for every thirty seconds, for every site, and never drawn ⇒ ⇒).
     return Promise.all([
       request('/api/websites/' + id + '/stats' + query),
-      request('/api/websites/' + id + '/stats/timeseries' + query),
-      request('/api/websites/' + id + '/stats/pages' + query + '&limit=' + BREAKDOWN_LIMIT),
-      request('/api/websites/' + id + '/stats/referrers' + query + '&limit=' + BREAKDOWN_LIMIT),
-      request('/api/websites/' + id + '/stats/regions' + query + '&limit=' + BREAKDOWN_LIMIT)
+      request('/api/websites/' + id + '/stats/timeseries' + query)
     ]).then(function (results) {
       wallData[website.id] = {
         stats: results[0],
-        series: fillBuckets(results[1], period),
-        pages: results[2],
-        referrers: results[3],
-        regions: results[4]
+        series: fillBuckets(results[1], period)
       };
       delete state.failed[website.id];
       paintWallSite(website);
