@@ -816,6 +816,31 @@
   }
 
   /**
+   * A number, short: **1.2M, 985K, 312**.
+   *
+   * **On the big screen the numbers are the width of the screen** ⇒ ⇒ ⇒
+   * ("2,247,853" is nine characters of a fifty-pixel font ⇒ ⇒ ⇒ — five of
+   * them do not fit on a window ⇒ ⇒ ⇒ and the last one covers the one
+   * before it ⇒ ⇒ ⇒).
+   *
+   * @param {number} value
+   * @returns {string}
+   */
+  function compactNum(value) {
+    var number = Number(value);
+    if (!isFinite(number)) return '0';
+    var sign = number < 0 ? '-' : '';
+    var absolute = Math.abs(number);
+    if (absolute < 1000) return sign + String(Math.round(absolute));
+    if (absolute < 1000000) {
+      var thousands = absolute / 1000;
+      return sign + (thousands >= 100 ? Math.round(thousands) : Math.round(thousands * 10) / 10) + 'K';
+    }
+    var millions = absolute / 1000000;
+    return sign + (millions >= 100 ? Math.round(millions) : Math.round(millions * 10) / 10) + 'M';
+  }
+
+  /**
    * Format a duration in seconds as `1h 2m 3s`.
    * @param {number} seconds
    * @returns {string}
@@ -2954,7 +2979,11 @@
 
       metrics.appendChild(el('div', { class: 'tv-metric' }, [
         el('p', { class: 'tv-label', text: pair[0] }),
-        el('p', { class: 'tv-value', text: pair[0] === t('metric.avgVisit') ? duration(value) : num(value) }),
+        el('p', {
+          class: 'tv-value',
+          title: num(value),
+          text: pair[0] === t('metric.avgVisit') ? duration(value) : compactNum(value)
+        }),
         el('p', {
           class: 'tv-metric-delta is-' + kind + (positive ? ' is-positive' : ' is-negative'),
           text: hasChange

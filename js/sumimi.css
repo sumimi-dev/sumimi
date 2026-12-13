@@ -1424,12 +1424,19 @@ p {
 }
 
 .tv-value {
+  /* **A number never covers its neighbour** ⇒ ⇒ ⇒ (the row is five columns
+     ⇒ ⇒ ⇒ — a number that does not fit belongs to the tooltip, not on top
+     of the next column ⇒ ⇒ ⇒). */
+  min-width: 0;
   margin-top: 2px;
+  overflow: hidden;
   font-family: var(--mono);
   font-size: clamp(26px, 2.8vw, 54px);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tv-metric-delta {
