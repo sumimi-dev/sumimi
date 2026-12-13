@@ -98,7 +98,7 @@ const server = http.createServer((req, res) => {
         }
         let body = raw.toString('utf8');
         const block = slowMs > 0 ? `<link rel="stylesheet" href="/__slow.css?ms=${slowMs}">` : '';
-        if (body.includes('</head>')) body = body.replace('</head>', `${block}</head>`);
+        if (body.includes('</head>')) body = body.replace('</head>', `${block}${inject}</head>`);
         else body = block + body;
         const headers = { ...up.headers };
         delete headers['content-length'];
