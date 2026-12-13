@@ -53,6 +53,8 @@ const WANTED = {
   languages: 'region/v0/globe.svg',
   screens: 'infra/v0/monitor.svg',
   events: 'obs/v0/logs.svg',
+  sessions: 'people/v0/crowd.svg',
+  eventLog: 'obs/v0/logs.svg',
   // the tools
   csv: 'filetype/v0/csv.svg',
   debug: 'dev/v0/code-review.svg',

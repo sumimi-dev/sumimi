@@ -173,6 +173,7 @@
     'site.clickToFilter': { en: 'click to filter', zh: '点一下就筛', ja: 'クリックで絞り込み', es: 'haz clic para filtrar' },
     'site.noData': { en: 'No data for this period.', zh: '这个周期没有数据。', ja: 'この期間のデータはありません。', es: 'No hay datos en este periodo.' },
     'site.sessions': { en: 'Sessions', zh: '会话', ja: 'セッション', es: 'Sesiones' },
+    'site.backToSite': { en: 'Back to the site', zh: '回到这个网站', ja: 'このサイトへ戻る', es: 'Volver al sitio' },
     'site.noSessions': { en: 'No sessions in this period.', zh: '这个周期没有会话。', ja: 'この期間のセッションはありません。', es: 'No hay sesiones en este periodo.' },
     'site.eventLog': { en: 'Event log', zh: '事件日志', ja: 'イベントログ', es: 'Registro de eventos' },
     'site.noEvents': { en: 'No custom events in this period.', zh: '这个周期没有自定义事件。', ja: 'この期間のカスタムイベントはありません。', es: 'No hay eventos personalizados en este periodo.' },
@@ -1326,12 +1327,17 @@
         if (!isNaN(serverMs) && serverMs > lastLoad.server) lastLoad.server = serverMs;
         // **The request is remembered** ⇒ ⇒ (the tools read it ⇒ ⇒).
         var rows = Array.isArray(payload) ? payload.length : null;
-        recordRequest(path, response.status, text ? text.length : 0, rows);
+        // **The size of the answer** ⇒ ⇒ — the server says it when it can
+        // ⇒ ⇒ (the answer travels compressed ⇒ ⇒, so the length of the text
+        // is not always what went over the wire ⇒ ⇒ ⇒).
+        var wire = parseInt(response.headers.get('content-length') || '', 10);
+        var bytes = isNaN(wire) ? (text ? text.length : 0) : wire;
+        recordRequest(path, response.status, bytes, rows);
 
         // **The trace says what came back** ⇒ ⇒ — the path, the status, the
         // size, the rows and the time the server took ⇒ ⇒.
         trace('← ' + response.status + ' ' + path, {
-          bytes: text ? text.length : 0,
+          bytes: bytes,
           rows: rows,
           serverMs: isNaN(serverMs) ? null : serverMs
         });
@@ -2621,7 +2627,7 @@
       var site = findWebsite(state.openSiteId);
       return site ? (site.name || site.domain || site.id) : t('shell.settings');
     }
-    if (state.view === 'site') {
+    if (state.view === 'site' || state.view === 'sessions' || state.view === 'events') {
       var own = findWebsite(state.openSiteId);
       return own ? (own.name || own.domain || own.id) : t('shell.websites');
     }
@@ -2653,6 +2659,10 @@
     }
     if (state.view === 'site') {
       renderSite();
+      return;
+    }
+    if (state.view === 'sessions' || state.view === 'events') {
+      renderLog(state.view);
       return;
     }
     renderWall();
@@ -3334,6 +3344,8 @@
         loadTv();
       } else if (state.view === 'status') {
         loadStatus().then(renderStatus);
+      } else if (state.view === 'sessions' || state.view === 'events') {
+        loadLog(state.view);
       } else if (state.openSiteId) {
         loadSite();
       } else {
@@ -4507,6 +4519,122 @@
     scheduleRefresh();
   }
 
+  /**
+   * The log of the sessions or of the events — **a page of its own.**
+   *
+   * The reference keeps them on pages of their own ⇒ ⇒ ⇒ — and that is not
+   * only tidiness ⇒ ⇒ ⇒: the site's page then carries no log at all ⇒ ⇒ ⇒,
+   * and the log is fetched only by the reader who went looking for it ⇒ ⇒ ⇒.
+   *
+   * @param {string} kind  'sessions' or 'events'
+   * @param {string} [id]  the website; the one on screen by default
+   */
+  function openLog(kind, id) {
+    var websiteId = id || state.openSiteId;
+    if (!websiteId) return;
+    trace('open the ' + kind + ' log');
+    saveView(state.wallView);
+    state.openSiteId = websiteId;
+    state.view = kind;
+    useView(viewOf(websiteId));
+    writeHashState();
+    syncTitle();
+    renderLog(kind);
+    loadLog(kind);
+    scheduleRefresh();
+  }
+
+  /** Back to the site the log belongs to. */
+  function closeLog() {
+    var id = state.openSiteId;
+    if (id) saveView(viewOf(id));
+    state.view = 'site';
+    writeHashState();
+    syncTitle();
+    renderSite();
+    loadSite();
+    scheduleRefresh();
+  }
+
+  /** Draw the log — **the page is the log.** */
+  function renderLog(kind) {
+    if (!wallRoot) return;
+    var website = findWebsite(state.openSiteId);
+    if (!website) return;
+
+    clear(wallRoot);
+    wallRoot.className = 'wall is-site';
+
+    var head = el('div', { class: 'page-head' });
+    var body = el('div', { class: 'page-body' });
+    wallRoot.appendChild(head);
+    wallRoot.appendChild(body);
+
+    head.appendChild(el('div', { class: 'page-title' }, [
+      el('span', { class: 'screen-favicon' }, [siteMark(website)]),
+      el('h2', { text: website.name || website.domain || website.id }),
+      el('button', {
+        type: 'button',
+        class: 'btn btn-sm',
+        title: t('site.backToSite'),
+        onclick: function () { closeLog(); }
+      }, ['← ' + t('site.backToSite')])
+    ]));
+
+    body.appendChild(kind === 'sessions' ? sessionsCard([]) : eventsCard([]));
+  }
+
+  /** Load the log — **the one thing this page wants.** */
+  function loadLog(kind) {
+    var website = findWebsite(state.openSiteId);
+    if (!website || !wallRoot) return;
+
+    startLoading();
+    lastLoad = { count: 0, server: 0, total: 0 };
+    var started = Date.now();
+    var id = encodeURIComponent(website.id);
+    var query = statsQuery(rangeWindow());
+
+    request('/api/websites/' + id + '/' + kind + query + '&limit=' + LOG_LIMIT)
+      .then(function (rows) {
+        stopLoading();
+        lastLoad.total = Date.now() - started;
+
+        clear(wallRoot);
+        wallRoot.className = 'wall is-site';
+        var head = el('div', { class: 'page-head' });
+        var body = el('div', { class: 'page-body' });
+        wallRoot.appendChild(head);
+        wallRoot.appendChild(body);
+        head.appendChild(el('div', { class: 'page-title' }, [
+          el('span', { class: 'screen-favicon' }, [siteMark(website)]),
+          el('h2', { text: website.name || website.domain || website.id }),
+          el('button', {
+            type: 'button',
+            class: 'btn btn-sm',
+            title: t('site.backToSite'),
+            onclick: function () { closeLog(); }
+          }, ['← ' + t('site.backToSite')])
+        ]));
+        body.appendChild(kind === 'sessions' ? sessionsCard(rows || []) : eventsCard(rows || []));
+        showTiming();
+      })
+      .catch(function (error) {
+        stopLoading();
+        if (error instanceof ApiError && error.status === 401) {
+          handleUnauthorized();
+          return;
+        }
+        if (!wallRoot) return;
+        clear(wallRoot);
+        wallRoot.className = 'wall is-site';
+        wallRoot.appendChild(el('div', { class: 'empty' }, [
+          el('p', { class: 'empty-title', text: t('site.cannotLoad') }),
+          el('p', { class: 'empty-hint', text: errorMessage(error) })
+        ]));
+      });
+  }
+
   /** Load everything the site view shows. */
   function loadSite() {
     trace('load the site');
@@ -4545,9 +4673,10 @@
       request('/api/websites/' + id + '/stats/regions' + query + '&limit=' + BREAKDOWN_LIMIT),
       request('/api/websites/' + id + '/stats/languages' + query + '&limit=' + BREAKDOWN_LIMIT),
       request('/api/websites/' + id + '/stats/screens' + query + '&limit=' + BREAKDOWN_LIMIT),
-      request('/api/websites/' + id + '/stats/events' + query + '&limit=' + BREAKDOWN_LIMIT),
-      request('/api/websites/' + id + '/sessions' + query + '&limit=' + LOG_LIMIT),
-      request('/api/websites/' + id + '/events' + query + '&limit=' + LOG_LIMIT)
+      request('/api/websites/' + id + '/stats/events' + query + '&limit=' + BREAKDOWN_LIMIT)
+      // **The logs are not here** ⇒ ⇒ — they have pages of their own ⇒ ⇒
+      // (the way the reference has them ⇒ ⇒), so the site page carries no
+      // log at all ⇒ ⇒.
     ];
 
     // The previous period, for the dashed line — when there is one.
@@ -4575,9 +4704,9 @@
           languages: results[8],
           screens: results[9],
           events: results[10],
-          sessions: results[11],
-          eventLog: results[12],
-          previous: previous ? fillBuckets(results[13], previous) : null
+          sessions: [],
+          eventLog: [],
+          previous: previous ? fillBuckets(results[11], previous) : null
         };
 
         state.site = { website: website, data: data };
@@ -4656,6 +4785,21 @@
       }
     }, [icon('csv', 'icon-sm'), el('span', { text: t('shell.csv') })]);
 
+    // **The logs are in the menu** ⇒ ⇒ — they have pages of their own ⇒ ⇒.
+    var sessionsButton = el('button', {
+      type: 'button',
+      class: 'btn btn-sm',
+      title: t('site.sessions'),
+      onclick: function () { openLog('sessions'); }
+    }, [icon('sessions', 'icon-sm'), el('span', { text: t('site.sessions') })]);
+
+    var eventLogButton = el('button', {
+      type: 'button',
+      class: 'btn btn-sm',
+      title: t('site.eventLog'),
+      onclick: function () { openLog('events'); }
+    }, [icon('eventLog', 'icon-sm'), el('span', { text: t('site.eventLog') })]);
+
     var wideButton = el('button', {
       type: 'button',
       class: 'btn btn-sm',
@@ -4722,6 +4866,8 @@
         exportButton,
         tvButton,
         configButton,
+        sessionsButton,
+        eventLogButton,
         wideButton
       ])
     ]);
@@ -4864,8 +5010,7 @@
     grid.appendChild(breakdownCard(t('site.customEvents'), data.events, null, 'events'));
     inner.appendChild(grid);
 
-    inner.appendChild(sessionsCard(data.sessions || []));
-    inner.appendChild(eventsCard(data.eventLog || []));
+
   }
 
   /** The label of the window in force. */
@@ -6014,6 +6159,9 @@
       loadTv();
     } else if (state.view === 'status') {
       loadStatus().then(renderStatus);
+    } else if (state.view === 'sessions' || state.view === 'events') {
+      renderLog(state.view);
+      loadLog(state.view);
     } else if (state.view === 'settings' && state.openSiteId) {
       openConfig(state.openSiteId);
     } else if (state.view === 'settings') {
