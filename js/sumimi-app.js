@@ -66,6 +66,8 @@
     'login.needBoth': { en: 'Enter both a username and a password.', zh: '用户名与密码都要填。', ja: 'ユーザー名とパスワードの両方を入力してください。', es: 'Escribe un usuario y una contraseña.' },
     'login.signingIn': { en: 'Signing in…', zh: '正在登录…', ja: 'サインイン中…', es: 'Iniciando sesión…' },
     'login.expired': { en: 'Your session expired. Please sign in again.', zh: '登录已过期，请重新登录。', ja: 'セッションの有効期限が切れました。もう一度サインインしてください。', es: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' },
+    'shell.previousWindow': { en: 'The window before', zh: '上一个窗口', ja: '前の期間', es: 'El período anterior' },
+    'shell.nextWindow': { en: 'The window after', zh: '下一个窗口', ja: '次の期間', es: 'El período siguiente' },
     'shell.range': { en: 'Time range', zh: '时间范围', ja: '期間', es: 'Rango de tiempo' },
     'shell.custom': { en: 'Custom', zh: '自定义', ja: 'カスタム', es: 'Personalizado' },
     'shell.from': { en: 'From', zh: '从', ja: '開始', es: 'Desde' },
@@ -160,6 +162,8 @@
     'site.removeFilterOf': { en: 'Remove the ', zh: '去掉 ', ja: ' を外す', es: 'Quitar el filtro de ' },
     'site.clearAll': { en: 'Clear all', zh: '全部去掉', ja: 'すべて外す', es: 'Quitar todo' },
     'site.metrics': { en: 'Summary metrics', zh: '概览', ja: '概要', es: 'Métricas' },
+    'site.chartBars': { en: 'Bars', zh: '条形图', ja: '棒グラフ', es: 'Barras' },
+    'site.chartLine': { en: 'Line', zh: '折线图', ja: '折れ線', es: 'Línea' },
     'site.overTime': { en: 'Pageviews over time', zh: '浏览量随时间', ja: 'ページビューの推移', es: 'Vistas a lo largo del tiempo' },
     'site.thisPeriod': { en: 'This period', zh: '本周期', ja: 'この期間', es: 'Este periodo' },
     'site.previousPeriod': { en: 'Previous period', zh: '上一周期', ja: '前の期間', es: 'Periodo anterior' },
@@ -673,6 +677,8 @@
     tvRotate: 0,
     /** The panels the information screen shows. */
     panels: { numbers: true, chart: true, compare: true, pages: true, sources: true, regions: true },
+    /** The chart is bars unless the reader says otherwise. */
+    bars: true,
     /** The wall's own view: its window and its comparison. */
     wallView: { range: '24h', custom: null, compare: true },
     /** Each website's own view, by website id. */
@@ -813,6 +819,23 @@
   function num(value) {
     if (value === null || value === undefined || isNaN(value)) return '0';
     return Number(value).toLocaleString('en-US');
+  }
+
+  /**
+   * A number, short only when it has to be: **under a hundred thousand it is
+   * written out, above it it is abbreviated**.
+   *
+   * **The exact number is in the tooltip** ⇒ ⇒ ⇒ (the abbreviation never
+   * costs the truth ⇒ ⇒ ⇒ — it only saves the width ⇒ ⇒ ⇒).
+   *
+   * @param {number} value
+   * @returns {string}
+   */
+  function smartNum(value) {
+    var number = Number(value);
+    if (!isFinite(number)) return '0';
+    if (Math.abs(number) < 100000) return num(number);
+    return compactNum(number);
   }
 
   /**
@@ -1081,7 +1104,9 @@
         range: state.wallView.range,
         custom: state.wallView.custom,
         compare: true,
-        panels: { numbers: true, chart: true, compare: true, pages: true, sources: true, regions: true }
+        panels: { numbers: true, chart: true, compare: true, pages: true, sources: true, regions: true },
+        /** The chart is bars unless the reader says otherwise. */
+        bars: true
       };
     }
     return state.views[siteId];
@@ -1622,11 +1647,10 @@
     // and says nothing about which window is in force ⇒ ⇒ ⇒).
     var menu = el('details', { class: 'range-menu' }, [
       el('summary', { class: 'range-current', title: rangeLabel() }, [
-        icon('clock', 'icon-sm'),
-        // **The button says which window is in force** ⇒ ⇒ ⇒ (it is painted
+        // **The button says which window is in force** ⇒ ⇒ ⇒ (it is written
         // when the button is made ⇒ ⇒ ⇒ — the sync runs before the buttons
         // exist ⇒ ⇒ ⇒, and a control that starts empty stays empty).
-        el('span', { class: 'range-current-label' }),
+        el('span', { class: 'range-current-label', text: windowName() }),
         el('span', { class: 'range-caret', text: '\u25be' })
       ]),
       el('div', { class: 'range-menu-box' }, [
@@ -1703,7 +1727,46 @@
     // ⇒ ⇒, so the custom window fell onto the next line ⇒ ⇒ ⇒).
     menu.querySelector('.range-menu-box').appendChild(customRange);
 
-    return el('div', { class: 'range-picker' }, [menu]);
+    // **The two arrows beside the window** ⇒ ⇒ ⇒ (the reference has them:
+    // a dropdown that says which window, and two arrows that step through
+    // them ⇒ ⇒ ⇒ — "how do I go back" gets an answer ⇒ ⇒ ⇒).
+    var back = el('button', {
+      type: 'button',
+      class: 'range-step',
+      title: t('shell.previousWindow'),
+      'aria-label': t('shell.previousWindow'),
+      onclick: function () { stepRange(-1); }
+    }, ['\u2039']);
+
+    var forward = el('button', {
+      type: 'button',
+      class: 'range-step',
+      title: t('shell.nextWindow'),
+      'aria-label': t('shell.nextWindow'),
+      onclick: function () { stepRange(1); }
+    }, ['\u203a']);
+
+    return el('div', { class: 'range-picker' }, [back, menu, forward]);
+  }
+
+  /**
+   * Step to the window before or the window after.
+   * @param {number} direction  -1 or 1
+   */
+  function stepRange(direction) {
+    var ids = RANGES.map(function (range) { return range.id; });
+    var at = ids.indexOf(state.range);
+    var next = at === -1
+      ? (direction > 0 ? 0 : ids.length - 1)
+      : at + direction;
+    if (next < 0 || next >= ids.length) return;
+
+    state.range = ids[next];
+    state.custom = null;
+    syncRangeButtons();
+    saveView(currentView());
+    writeHashState();
+    reloadEverything();
   }
 
   /**
@@ -2394,7 +2457,7 @@
         // **Nothing yet is a dash, not a zero** ⇒ ⇒ ⇒ (a wall that says 0
         // before the first answer is lying ⇒ ⇒ ⇒ and a site with no traffic
         // in the window is a different thing altogether ✓).
-        el('p', { class: 'screen-value', text: data ? value : '—' })
+        el('p', { class: 'screen-value', title: value, text: data ? smartNum(value) : '—' })
       ]));
     });
 
@@ -2407,7 +2470,7 @@
           el('p', { class: 'screen-lead-label', text: t('metric.visitors') }),
           data ? screenDelta(stats, 'visitors') : null
         ]),
-        el('p', { class: 'screen-lead-value', text: data ? num(lead && lead.value) : '—' })
+        el('p', { class: 'screen-lead-value', title: data ? num(lead && lead.value) : '', text: data ? smartNum(lead && lead.value) : '—' })
       ]),
       metrics
     ]));
@@ -2982,7 +3045,7 @@
         el('p', {
           class: 'tv-value',
           title: num(value),
-          text: pair[0] === t('metric.avgVisit') ? duration(value) : compactNum(value)
+          text: pair[0] === t('metric.avgVisit') ? duration(value) : smartNum(value)
         }),
         el('p', {
           class: 'tv-metric-delta is-' + kind + (positive ? ' is-positive' : ' is-negative'),
@@ -3992,6 +4055,7 @@
 
     var website = state.site.website;
     var data = state.site.data;
+    var view = viewOf(website.id);
 
     // **The site view is a page of its own** ⇒ ⇒ ⇒ (its own address ⇒ ⇒ ⇒
     // and nothing floats over the wall ⇒ ⇒ ⇒).
@@ -4171,11 +4235,27 @@
     ]));
 
     // The traffic chart.
+    // **The shape of the chart is the reader's** ⇒ ⇒ ⇒ (the bars are the
+    // default ⇒ ⇒ ⇒ — a bucket is the unit a reader thinks in ⇒ ⇒ ⇒ — and
+    // the line is still one click away ⇒ ⇒ ⇒).
+    var shapeButton = el('button', {
+      type: 'button',
+      class: 'btn btn-sm',
+      title: view.bars ? t('site.chartLine') : t('site.chartBars'),
+      'aria-pressed': view.bars ? 'true' : 'false',
+      onclick: function () {
+        view.bars = !view.bars;
+        saveView(view);
+        loadSite();
+      }
+    }, [view.bars ? t('site.chartBars') : t('site.chartLine')]);
+
     var chartCard = el('section', { class: 'card card-wide' }, [
       el('h2', { class: 'card-title' }, [
         icon('pageviews', 'card-icon'),
         el('span', { text: t('site.overTime') }),
-        el('span', { class: 'card-note', text: rangeLabel() })
+        el('span', { class: 'card-note', text: rangeLabel() }),
+        shapeButton
       ]),
       el('div', { class: 'chart-wrap', id: 'sumimi-chart' })
     ]);
@@ -4192,7 +4272,11 @@
       ]));
     }
 
-    drawChart(document.getElementById('sumimi-chart'), data.series || [], data.previous || null);
+    var chartHost = document.getElementById('sumimi-chart');
+    if (chartHost) {
+      chartHost._sumimiBars = view.bars !== false;
+      drawChart(chartHost, data.series || [], data.previous || null);
+    }
 
     // The breakdowns.
     var grid = el('div', { class: 'grid' });
@@ -4786,10 +4870,27 @@
       return xAt(index) + ',' + yAt(Number(point.value) || 0);
     });
 
-    // **A gauge is a line, not an area** ⇒ ⇒ ⇒ (an area says "this much from
-    // zero" ⇒ ⇒ ⇒ — the memory is not a quantity of memory, it is a reading
-    // ⇒ ⇒ ⇒).
-    if (chartKind !== 'gauge') {
+    // **The bars are the shape the reference uses** ⇒ ⇒ ⇒ (a bar per bucket
+    // says "how much in this bucket" ⇒ ⇒ ⇒; a line says "how it went" ⇒ ⇒ ⇒ —
+    // and the bucket is the unit a reader thinks in ⇒ ⇒ ⇒).
+    if (chartKind !== 'gauge' && host._sumimiBars) {
+      var slot = plotW / Math.max(1, series.length);
+      var bar = Math.max(1, slot * 0.72);
+      series.forEach(function (point, index) {
+        var x = xAt(index) - bar / 2;
+        var y = yAt(Number(point.value) || 0);
+        var rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(x));
+        rect.setAttribute('y', String(Math.min(y, pad.top + plotH)));
+        rect.setAttribute('width', String(bar));
+        rect.setAttribute('height', String(Math.max(0, pad.top + plotH - y)));
+        rect.setAttribute('class', 'chart-bar');
+        var title = document.createElementNS(SVG_NS, 'title');
+        title.textContent = bucketLabel(point) + ' — ' + num(point.value);
+        rect.appendChild(title);
+        svg.appendChild(rect);
+      });
+    } else if (chartKind !== 'gauge') {
       var area = document.createElementNS(SVG_NS, 'path');
       area.setAttribute(
         'd',
@@ -4802,11 +4903,13 @@
       svg.appendChild(area);
     }
 
-    // --- the line itself ---
-    var line = document.createElementNS(SVG_NS, 'path');
-    line.setAttribute('d', 'M' + points.join(' L'));
-    line.setAttribute('class', 'chart-line');
-    svg.appendChild(line);
+    // --- the line itself (not when the bars are) ---
+    if (!host._sumimiBars || chartKind === 'gauge') {
+      var line = document.createElementNS(SVG_NS, 'path');
+      line.setAttribute('d', 'M' + points.join(' L'));
+      line.setAttribute('class', 'chart-line');
+      svg.appendChild(line);
+    }
 
     // --- points ---
     series.forEach(function (point, index) {

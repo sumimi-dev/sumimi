@@ -498,8 +498,38 @@ p {
    and it says nothing about which window is in force unless you count them
    ⇒ ⇒ ⇒). */
 
+.range-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .range-menu {
   position: relative;
+}
+
+/* **The arrows beside the window** ⇒ ⇒ ⇒ (they step to the window before
+   and the window after ⇒ ⇒ ⇒ — "how do I go back" has an answer ⇒ ⇒ ⇒). */
+.range-step {
+  display: inline-flex;
+  width: 28px;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.range-step:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 .range-current {
@@ -527,7 +557,31 @@ p {
   border-color: var(--border-strong);
 }
 
-.range-menu[open] > .range-current {
+.range-menu[open] > /* **The arrows beside the window** ⇒ ⇒ ⇒ (they step to the window before
+   and the window after ⇒ ⇒ ⇒ — "how do I go back" has an answer ⇒ ⇒ ⇒). */
+.range-step {
+  display: inline-flex;
+  width: 28px;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.range-step:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.range-current {
   background: var(--surface-3);
   border-color: var(--border-strong);
 }
@@ -1239,6 +1293,8 @@ p {
 }
 
 .screen-lead-value {
+  min-width: 0;
+  overflow: hidden;
   font-family: var(--mono);
   font-size: var(--fs-lead);
   font-weight: 600;
@@ -1267,6 +1323,8 @@ p {
 }
 
 .screen-value {
+  min-width: 0;
+  overflow: hidden;
   font-family: var(--mono);
   font-size: 15px;
   font-weight: 600;
@@ -2180,6 +2238,18 @@ p {
   font-size: var(--fs-micro);
 }
 
+/* **The bars** ⇒ ⇒ ⇒ (one bar per bucket ⇒ ⇒ ⇒ — the bucket is the unit
+   a reader thinks in ⇒ ⇒ ⇒). */
+.chart-bar {
+  fill: var(--blue);
+  opacity: 0.85;
+}
+
+.chart-bar:hover {
+  fill: var(--accent);
+  opacity: 1;
+}
+
 .chart-area {
   fill: var(--blue);
   opacity: 0.16;
@@ -2927,6 +2997,12 @@ p {
   /* The windows scroll sideways — a row of nine buttons does not fit on a
      phone, and a wrapped row of them is worse. */
   .range-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.range-picker {
     flex-wrap: wrap;
   }
 
