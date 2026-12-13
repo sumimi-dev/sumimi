@@ -43,12 +43,12 @@
 
   // --- the languages ---------------------------------------------------------
 
-  /** The languages the dashboard speaks. */
+  /** The languages the dashboard speaks — **with the region they come from.** */
   var LANGUAGES = [
-    { id: 'en', label: 'English' },
-    { id: 'zh', label: '中文' },
-    { id: 'ja', label: '日本語' },
-    { id: 'es', label: 'Español' }
+    { id: 'en', label: 'English', flag: 'GB' },
+    { id: 'zh', label: '中文', flag: 'CN' },
+    { id: 'ja', label: '日本語', flag: 'JP' },
+    { id: 'es', label: 'Español', flag: 'ES' }
   ];
 
   /**
@@ -367,6 +367,16 @@
       return from.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) +
         ' – ' + to.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     }
+    // **A window that is not the present one says its dates** ⇒ ⇒ (the name
+    // of the length would be a lie: "the last 30 days" is not what the
+    // reader is looking at ⇒ ⇒).
+    if (state.offset) {
+      var window = rangeWindow();
+      var first = new Date(window.start);
+      var last = new Date(window.end - 1);
+      return first.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) +
+        ' – ' + last.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
     return rangeName(state.range);
   }
 
@@ -653,6 +663,14 @@
     range: '24h',
     /** The custom window, in milliseconds; null ⇒ the presets. */
     custom: null,
+    /**
+     * How many periods back the window is.
+     *
+     * **The arrows move in time, not in length** ⇒ ⇒ — the window before is
+     * the same length, one period earlier ⇒ ⇒ (the way the reference does it
+     * ⇒ ⇒). Zero is the window that ends now.
+     */
+    offset: 0,
     // The kinds of marked traffic to count anyway.
     markers: [],
     /** The filters in force: `{ url: '/blog', region: 'US', ... }`. */
@@ -1078,7 +1096,10 @@
     }
     var range = currentRange();
     var end = Date.now();
-    return { start: end - range.ms, end: end };
+    // **The window that is `back` periods behind the present one** ⇒ ⇒ — the
+    // same length, further away ⇒ ⇒ (the arrows move in time ⇒ ⇒).
+    var back = state.offset || 0;
+    return { start: end - range.ms * (back + 1), end: end - range.ms * back };
   }
 
   /**
@@ -1112,6 +1133,7 @@
       state.views[siteId] = {
         range: state.wallView.range,
         custom: state.wallView.custom,
+        offset: 0,
         compare: true,
         panels: { numbers: true, chart: true, compare: true, pages: true, sources: true, regions: true },
         /** The chart is bars unless the reader says otherwise. */
@@ -1130,6 +1152,7 @@
   function useView(view) {
     state.range = view.range;
     state.custom = view.custom;
+    state.offset = view.offset || 0;
     state.compare = view.compare;
     if (view.panels) state.panels = view.panels;
   }
@@ -1139,6 +1162,7 @@
     if (!view) return;
     view.range = state.range;
     view.custom = state.custom;
+    view.offset = state.offset || 0;
     view.compare = state.compare;
     view.panels = state.panels;
     writeViews();
@@ -1326,6 +1350,12 @@
       }
     }
     if (params.compare === '0') view.compare = false;
+    if (params.offset) {
+      // **How many periods back the window is** ⇒ ⇒ (the arrows move in time
+      // ⇒ ⇒ — so the URL has to carry it ⇒ ⇒).
+      var offset = parseInt(params.offset, 10);
+      if (!isNaN(offset) && offset > 0) view.offset = offset;
+    }
     useView(view);
 
     if (params.cols) {
@@ -1362,6 +1392,7 @@
       parts.push('to=' + state.custom.end);
     } else {
       parts.push('range=' + state.range);
+      if (state.offset) parts.push('offset=' + state.offset);
     }
     if (state.cols) parts.push('cols=' + state.cols);
     if (!state.compare) parts.push('compare=0');
@@ -1491,22 +1522,131 @@
     return 'desktop';
   }
 
+  /**
+   * A binary answer — **the logo of a site.**
+   *
+   * The API is authenticated with a header ⇒ ⇒ ⇒, and an `<img>` cannot carry
+   * one ⇒ ⇒ ⇒ — so the logo is fetched here and handed to the image as an
+   * object URL ⇒ ⇒ ⇒.
+   * @param {string} path
+   * @returns {Promise<string|null>}
+   */
+  function requestBlob(path) {
+    var headers = { Accept: 'image/*' };
+    if (state.token) headers.Authorization = 'Bearer ' + state.token;
+    return fetch(API_URL + path, {
+      headers: headers,
+      credentials: 'omit',
+      mode: 'cors'
+    }).then(function (response) {
+      if (!response.ok) return null;
+      return response.blob();
+    }).then(function (blob) {
+      if (!blob || !blob.size) return null;
+      return URL.createObjectURL(blob);
+    }).catch(function () {
+      return null;
+    });
+  }
+
+  /**
+   * The mark of a website: **its own logo**, or the globe when it has none.
+   *
+   * **The instance fetches the logo** ⇒ ⇒ ⇒ — the reader's browser never
+   * asks the tracked site for anything ⇒ ⇒ ⇒ — and a site that has no icon
+   * keeps the globe ⇒ ⇒ ⇒.
+   * @param {object} website
+   * @returns {HTMLElement}
+   */
+  function siteMark(website) {
+    var box = el('span', { class: 'site-mark' }, [icon('globe', 'icon-sm')]);
+    if (!website || !website.id) return box;
+
+    requestBlob('/api/websites/' + encodeURIComponent(website.id) + '/favicon').then(function (url) {
+      if (!url) return;
+      var image = el('img', { class: 'site-logo', src: url, alt: '' });
+      image.addEventListener('error', function () {
+        box.innerHTML = '';
+        box.appendChild(icon('globe', 'icon-sm'));
+      });
+      box.innerHTML = '';
+      box.appendChild(image);
+    });
+    return box;
+  }
+
   /** The browser's icon, by the name the data holds. */
   var BROWSER_ICONS = {
-    chrome: 'chrome',
-    chromium: 'chrome',
-    'chromium-webview': 'chrome',
-    crios: 'chrome',
-    firefox: 'firefox',
-    fxios: 'firefox',
-    safari: 'safari',
-    ios: 'safari',
-    'ios-webview': 'safari',
-    edge: 'edge',
-    'edge-chromium': 'edge',
-    opera: 'opera',
-    yandexbrowser: 'opera'
+    chrome: 'browser-chrome',
+    chromium: 'browser-chrome',
+    'chromium-webview': 'browser-chrome',
+    crios: 'browser-chrome',
+    firefox: 'browser-firefox',
+    fxios: 'browser-firefox',
+    safari: 'browser-safari',
+    ios: 'browser-safari',
+    'ios-webview': 'browser-safari',
+    edge: 'browser-edge',
+    'edge-chromium': 'browser-edge',
+    'edge-ios': 'browser-edge',
+    opera: 'browser-opera',
+    'opera-mini': 'browser-opera',
+    brave: 'browser-brave',
+    vivaldi: 'browser-vivaldi'
   };
+
+  /**
+   * The operating system's icon, by the name the data holds.
+   * @param {string} name
+   * @returns {string}
+   */
+  function osIcon(name) {
+    var text = String(name || '').toLowerCase();
+    if (text.indexOf('windows') === 0) return 'os-windows';
+    if (text.indexOf('android') === 0) return 'os-android';
+    if (text === 'ios' || text.indexOf('iphone') === 0 || text.indexOf('ipad') === 0) return 'os-ios';
+    if (text.indexOf('mac') === 0 || text.indexOf('os x') === 0) return 'os-macos';
+    if (text.indexOf('linux') === 0) return 'os-linux';
+    return 'os-generic';
+  }
+
+  /**
+   * The region a language is spoken in.
+   *
+   * The tag carries the region when it has one (`en-GB`) ⇒ ⇒; when it does
+   * not (`ja`) the language's own region is used ⇒ ⇒.
+   */
+  var LANGUAGE_REGIONS = {
+    en: 'GB', zh: 'CN', ja: 'JP', ko: 'KR', es: 'ES', fr: 'FR', de: 'DE',
+    ru: 'RU', ar: 'EG', hi: 'IN', pt: 'BR', it: 'IT', id: 'ID', km: 'KH',
+    th: 'TH', tr: 'TR', nl: 'NL', pl: 'PL', sv: 'SE', da: 'DK', fi: 'FI',
+    cs: 'CZ', el: 'GR', he: 'IL', hu: 'HU', ro: 'RO', uk: 'UA', vi: 'VN',
+    bn: 'BD', fa: 'IR', ta: 'IN', te: 'IN', ml: 'IN', mr: 'IN', gu: 'IN',
+    pa: 'IN', ur: 'PK', sw: 'KE', af: 'ZA', ne: 'NP', si: 'LK', my: 'MM',
+    bg: 'BG', hr: 'HR', sk: 'SK', sl: 'SI', sr: 'RS', lt: 'LT', lv: 'LV',
+    et: 'EE', is: 'IS', ga: 'IE', ms: 'MY', tl: 'PH', fil: 'PH', ca: 'ES',
+    eu: 'ES', gl: 'ES', ka: 'GE', hy: 'AM', az: 'AZ', kk: 'KZ', uz: 'UZ',
+    be: 'BY', mk: 'MK', sq: 'AL', bs: 'BA', mt: 'MT', fo: 'FO'
+  };
+
+  /**
+   * The emoji of the region a language belongs to.
+   * @param {string} tag  'en-US', 'ja', 'unknown'
+   * @returns {string}
+   */
+  function languageFlag(tag) {
+    var text = String(tag || '').trim();
+    if (!text || text === 'unknown') return '';
+    var parts = text.split(/[-_]/);
+    var region = '';
+    // **The last piece is the region** ⇒ ⇒ — but only when it is one ⇒ ⇒
+    // (a script is not ⇒ ⇒, and neither is the number Latin America has ⇒ ⇒).
+    if (parts.length > 1 && /^[A-Za-z]{2}$/.test(parts[parts.length - 1])) {
+      region = parts[parts.length - 1];
+    }
+    if (!region) region = LANGUAGE_REGIONS[parts[0].toLowerCase()] || '';
+    return flagOf(region);
+  }
 
   // --- the loading bar -----------------------------------------------------
 
@@ -1678,6 +1818,10 @@
                 if (state.range === range.id) return;
                 state.range = range.id;
                 state.custom = null;
+                // **A new length starts at the present** ⇒ ⇒ (the window that
+                // was two months back is not the window two months back of
+                // another length ⇒ ⇒).
+                state.offset = 0;
                 menu.removeAttribute('open');
                 syncRangeButtons();
                 saveView(currentView());
@@ -1720,6 +1864,7 @@
             // The end is exclusive: the day after the last one.
             state.custom = { start: from, end: to + 24 * 60 * 60 * 1000 };
             state.range = 'custom';
+            state.offset = 0;
             customRange.removeAttribute('open');
             menu.removeAttribute('open');
             syncRangeButtons();
@@ -1737,8 +1882,12 @@
     menu.querySelector('.range-menu-box').appendChild(customRange);
 
     // **The two arrows beside the window** ⇒ ⇒ ⇒ (the reference has them:
-    // a dropdown that says which window, and two arrows that step through
-    // them ⇒ ⇒ ⇒ — "how do I go back" gets an answer ⇒ ⇒ ⇒).
+    // a dropdown that says which window, and two arrows that move through
+    // time ⇒ ⇒ ⇒ — "how do I go back" gets an answer ⇒ ⇒ ⇒).
+    //
+    // **They are the period before and the period after** ⇒ ⇒ ⇒ (the way the
+    // reference uses them ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — not the length of the window ⇒ ⇒
+    // ⇒ ⇒: a reader wants last month, not a longer month ⇒ ⇒ ⇒.
     var back = el('button', {
       type: 'button',
       class: 'range-step',
@@ -1759,19 +1908,23 @@
   }
 
   /**
-   * Step to the window before or the window after.
-   * @param {number} direction  -1 or 1
+   * Move to the period before or the period after.
+   *
+   * **The window keeps its length and moves in time** ⇒ ⇒ — one period back
+   * is the same span of days, one period earlier ⇒ ⇒. The period after is
+   * only there while there is still something to see ⇒ ⇒ (the window after
+   * the present one is the future ⇒ ⇒).
+   * @param {number} direction  -1 for the period before, 1 for the one after
    */
   function stepRange(direction) {
-    var ids = RANGES.map(function (range) { return range.id; });
-    var at = ids.indexOf(state.range);
-    var next = at === -1
-      ? (direction > 0 ? 0 : ids.length - 1)
-      : at + direction;
-    if (next < 0 || next >= ids.length) return;
+    // **Only a window with a length can move** ⇒ ⇒ — "everything" and a
+    // window the reader typed have no length to move ⇒ ⇒.
+    if (state.range === 'all' || state.range === 'custom') return;
 
-    state.range = ids[next];
-    state.custom = null;
+    var back = Math.max(0, (state.offset || 0) - direction);
+    if (back === (state.offset || 0)) return;
+
+    state.offset = back;
     syncRangeButtons();
     saveView(currentView());
     writeHashState();
@@ -1912,7 +2065,10 @@
         renderCurrent();
       }
     }, LANGUAGES.map(function (item) {
-      return el('option', { value: item.id, text: item.label });
+      // **The flag of the region the language comes from** ⇒ ⇒ ⇒ (a person
+      // reads the flag before the word ⇒ ⇒ ⇒ — and the four languages are
+      // four countries ⇒ ⇒ ⇒).
+      return el('option', { value: item.id, text: flagOf(item.flag) + ' ' + item.label });
     }));
     languageSelect.value = language;
 
@@ -1930,10 +2086,10 @@
         // order ⇒ ⇒ ⇒ — and the bar on the left is where the order is set
         // ⇒ ⇒ ⇒, so the number belongs here ⇒ ⇒ ⇒).
         el('span', { class: 'side-site-index', text: String(index + 1).padStart(2, '0') }),
-        // **The mark is a globe, not the first letter** ⇒ ⇒ ⇒ (a letter in a
-        // box reads as a delete button ⇒ ⇒ ⇒ — "x-cmd" was an X in a box ⇒
-        // ⇒ ⇒).
-        el('span', { class: 'side-site-mark' }, [icon('globe', 'icon-sm')]),
+        // **The mark is the site's own logo** ⇒ ⇒ ⇒ (the globe is what it is
+        // when the site has none ⇒ ⇒ ⇒ — a letter in a box reads as a delete
+        // button ⇒ ⇒ ⇒).
+        el('span', { class: 'side-site-mark' }, [siteMark(website)]),
         el('span', { class: 'side-site-text' }, [
           el('span', { class: 'side-site-name', text: website.name || website.domain || website.id }),
           el('span', { class: 'side-site-domain', text: website.domain || '' })
@@ -2019,6 +2175,16 @@
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
       button.classList.toggle('is-active', active);
     });
+
+    // **The arrows say what they can do** ⇒ ⇒ (the one towards the future
+    // is dark when the future has nothing in it ⇒ ⇒ — and both are dark when
+    // the window has no length to move ⇒ ⇒).
+    var movable = state.range !== 'all' && state.range !== 'custom';
+    var steps = document.querySelectorAll('.range-step');
+    if (steps.length >= 2) {
+      steps[0].disabled = !movable;
+      steps[1].disabled = !movable || !(state.offset > 0);
+    }
   }
 
   /** Show how many kinds of marked traffic are counted anyway. */
@@ -2416,7 +2582,7 @@
     var traffic = data && data.stats && data.stats.pageviews && data.stats.pageviews.value;
 
     screen.appendChild(el('div', { class: 'screen-head' }, [
-      el('span', { class: 'screen-favicon' }, [icon('globe', 'icon-sm')]),
+      el('span', { class: 'screen-favicon' }, [siteMark(website)]),
       el('div', { class: 'screen-id' }, [
         el('h2', { class: 'screen-name' }, [
           traffic ? el('span', { class: 'lamp' }) : null,
@@ -4102,7 +4268,7 @@
 
     // --- the head ---
     head.appendChild(el('div', { class: 'page-title' }, [
-      el('span', { class: 'screen-favicon' }, [icon('globe', 'icon-sm')]),
+      el('span', { class: 'screen-favicon' }, [siteMark(website)]),
       el('h2', { text: website.name || website.domain || website.id })
     ]));
 
@@ -4316,16 +4482,20 @@
     grid.appendChild(breakdownCard(t('site.topPages'), data.pages, 'url', 'pages'));
     grid.appendChild(breakdownCard(t('site.referrers'), data.referrers, 'referrer', 'sources'));
     grid.appendChild(breakdownCard(t('site.browsers'), data.browsers, 'browser', 'browsers', function (row) {
-        return icon(BROWSER_ICONS[row.name] || '', 'row-icon');
+        return icon(BROWSER_ICONS[row.name] || 'browser-generic', 'row-icon');
       }));
-    grid.appendChild(breakdownCard(t('site.operatingSystems'), data.os, 'os', 'os'));
+    grid.appendChild(breakdownCard(t('site.operatingSystems'), data.os, 'os', 'os', function (row) {
+        return icon(osIcon(row.name), 'row-icon');
+      }));
     grid.appendChild(breakdownCard(t('site.devices'), data.devices, 'device', 'devices', function (row) {
         return el('span', { class: 'row-emoji', text: deviceOf(row.name) });
       }));
     grid.appendChild(breakdownCard(t('panel.regions'), data.regions, 'region', 'regions', function (row) {
         return el('span', { class: 'row-emoji', text: flagOf(row.name) });
       }));
-    grid.appendChild(breakdownCard(t('site.languages'), data.languages, null, 'languages'));
+    grid.appendChild(breakdownCard(t('site.languages'), data.languages, null, 'languages', function (row) {
+        return el('span', { class: 'row-emoji', text: languageFlag(row.name) });
+      }));
     grid.appendChild(breakdownCard(t('site.screens'), data.screens, null, 'screens', function (row) {
         return el('span', { class: 'row-emoji', text: deviceOf(screenClass(row.name)) });
       }));
@@ -4342,6 +4512,14 @@
       var from = new Date(state.custom.start).toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
       var to = new Date(state.custom.end - 1).toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
       return from + ' – ' + to;
+    }
+    // **A window that is not the present one says its dates** ⇒ ⇒ (the name
+    // of the length would be a lie ⇒ ⇒).
+    if (state.offset) {
+      var window = rangeWindow();
+      var first = new Date(window.start).toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+      var last = new Date(window.end - 1).toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+      return first + ' – ' + last;
     }
     return rangeName(state.range);
   }
@@ -4959,7 +5137,12 @@
       dot.setAttribute('r', '2.5');
       dot.setAttribute('class', 'chart-dot');
       var title = document.createElementNS(SVG_NS, 'title');
-      title.textContent = (point.date || point.name || '') + ' — ' + num(point.value) + ' pageviews';
+      // **The dot says what the bucket is, not when it starts** ⇒ ⇒ ⇒ (the
+      // raw text said "2026-11-01T00:00:00Z" ⇒ ⇒ ⇒ — and a reader took that
+      // for the value of the first of the month ⇒ ⇒ ⇒, while it is the whole
+      // month ⇒ ⇒ ⇒). The dot sits on top of the bar ⇒ ⇒ ⇒, so its words are
+      // the ones the reader gets ⇒ ⇒ ⇒.
+      title.textContent = bucketLabel(point) + ' — ' + num(point.value) + ' pageviews';
       dot.appendChild(title);
       svg.appendChild(dot);
     });

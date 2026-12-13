@@ -380,6 +380,9 @@ pub fn router(state: AppState) -> Router {
                 .put(websites::update)
                 .delete(websites::delete),
         )
+        // **The logo of the site** ⇒ ⇒ — the instance fetches it ⇒ ⇒, so the
+        // reader's browser never talks to the tracked site ⇒ ⇒.
+        .route("/api/websites/{id}/favicon", get(websites::favicon))
         // --- stats ---
         .route("/api/websites/{id}/stats", get(stats::summary))
         .route("/api/websites/{id}/stats/metrics", get(stats::metrics))

@@ -1,7 +1,8 @@
 //! Website management endpoints.
 
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{header, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 
 use crate::api::AppState;
@@ -167,6 +168,46 @@ pub async fn get(
         .website(&id)?
         .map(Json)
         .ok_or_else(|| ApiError::NotFound(format!("website not found: {id}")))
+}
+
+/// `GET /api/websites/{id}/favicon` — the logo of the website.
+///
+/// **The instance fetches it** ⇒ ⇒ — the reader's browser never asks the
+/// tracked site for anything ⇒ ⇒ (a site that knew who was reading the
+/// dashboard would know it ⇒ ⇒). The answer is kept on disk ⇒ ⇒ — one
+/// request per site, not one per reader ⇒ ⇒.
+pub async fn favicon(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Response, ApiError> {
+    let website = state
+        .storage
+        .website(&id)?
+        .ok_or_else(|| ApiError::NotFound(format!("website not found: {id}")))?;
+    let domain = website.domain.clone().unwrap_or_default();
+    let dir = state.config.paths.dir.clone();
+
+    // **The fetch waits for the site** ⇒ ⇒ — so it does not wait on one of
+    // the runtime's threads ⇒ ⇒.
+    let key = id.clone();
+    let found = tokio::task::spawn_blocking(move || crate::favicon::get(&dir, &key, &domain))
+        .await
+        .map_err(ApiError::internal)?;
+
+    let (bytes, kind) =
+        found.ok_or_else(|| ApiError::NotFound(format!("no icon for {id}")))?;
+
+    Ok((
+        [
+            (header::CONTENT_TYPE, kind.to_string()),
+            (
+                header::CACHE_CONTROL,
+                format!("public, max-age={}", crate::favicon::MAX_AGE),
+            ),
+        ],
+        bytes,
+    )
+        .into_response())
 }
 
 /// `PUT /api/websites/{id}` — update a website.
