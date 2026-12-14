@@ -655,6 +655,8 @@ connection under an alias derived from the site's id, and the statements name it
 (`s_….website_event`) ⇒ ⇒ **the shape of the storage is the engine's business**,
 and the **口径** (the numbers) is not — the statements are written once and the
 engine says how it spells the table's name (see `service/src/query.rs`).
+⇒ ⇒ **Every name in those paths is an id** — the site's id, the schema version —
+because a name can change and an id cannot: **§5.11**.
 
 **Why, in one line: the table is per site, not the instance.** A query for one site
 over a table that holds every site's rows reads that whole table's aggregates, and
@@ -1272,6 +1274,35 @@ renewal cron job, no reverse proxy whose only job is TLS.
       `identity_scale`, `column_cost`, …).
     * **A number measured on the wrong engine is not a number — redo it.** Any
       conclusion that rests on it is void until it is re-measured on 2.0.
+11. **Only immutable ids go in a path — and the on-disk layout is an interface, not a
+    workspace.**
+    * A path may carry a **generated id** and nothing that can change: the site's id,
+      an org's id, the schema version. Never a name, never a slug.
+      `<main file>.sites/s_<site-id>_<hash>.duckdb`, `<main file>.cold/v18/<site-id>/`,
+      `favicons/<site-id>.ico`, the ATTACH alias, the remote object's key.
+    * **Names live in the database.** Renaming a site or an org is one `UPDATE` and
+      nothing on disk moves. If a rename ever has to move a directory — or, worse,
+      rewrite objects in a bucket — the layout is wrong.
+    * **No symlinks.** A second name for the same bytes is a second thing to keep in
+      sync, and a symlink is a trap: it breaks when the tree is moved or copied
+      (`rsync -a` and `tar` store the link, not the bytes, so a backup can end up
+      holding links that dangle on the other machine), and a tool that walks the tree
+      gets two answers to "what is here".
+    * **The stability of the data layer outranks human readability.** The layout
+      belongs to the program; the operator reads the panel and the CLI, not the
+      directory names. This is the container rule: a container's identity is its id,
+      the name is a label, the layout belongs to the runtime — people run `docker ps`,
+      they do not read `/var/lib/docker`.
+12. **A site's id is generated, and no two sites share one — a site that arrived by
+    import included.**
+    * A site created in the app gets a UUID v4. An imported site keeps the source's
+      id only until the import rewrites it: the id must be **derived** from the
+      instance and the source id (UUID v5), so it stays a standard UUID and the API,
+      the tracker and the stored `website_id` column do not change.
+    * Two sites with the same id are **not a case to handle — they are a bug.** An
+      import that collides must fail loudly: today the registry insert is skipped
+      (`WHERE NOT EXISTS`) and the second site's rows are written into the first
+      site's directory, which loses data silently.
 
 ---
 
