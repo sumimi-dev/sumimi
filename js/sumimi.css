@@ -302,6 +302,34 @@ p {
   filter: drop-shadow(0 0 8px rgba(255, 138, 61, 0.45));
 }
 
+/*
+ * **The paw is one paw; each surface paints it.**
+ *
+ * The geometry comes from `docs/assets/logo.svg` — the canonical file, and the
+ * one every copy in the repository is taken from. The colours are this
+ * surface's: the pad is the big orange cat, and the four toes are three cats
+ * and the owner — orange, grey, white and blue.
+ */
+.logo .paw-pad {
+  fill: var(--accent);
+}
+
+.logo .paw-toe-1 {
+  fill: var(--accent-fg);
+}
+
+.logo .paw-toe-2 {
+  fill: var(--text-muted);
+}
+
+.logo .paw-toe-3 {
+  fill: var(--text);
+}
+
+.logo .paw-toe-4 {
+  fill: var(--blue);
+}
+
 .brand-name {
   color: var(--accent);
   font-size: 15px;

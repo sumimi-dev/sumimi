@@ -20,7 +20,7 @@ completely offline.
 | File | What it is | Licence |
 | ---- | ---------- | ------- |
 | `style.css` | The single shared stylesheet for every documentation page. Hand-written; light and dark themes via `prefers-color-scheme`; responsive layout. | MIT (original work) |
-| `logo.svg` | The Sumimi paw logo — the canonical source of the brand mark. Four toes and a pad, drawn by hand; no strokes, no gradients, no filters. Every other copy in the repository (the documentation pages, the dashboard frontend, the favicon) is inlined from this file and kept in sync by `service/tests/logo.rs`. | MIT (original work) |
+| `logo.svg` | The Sumimi paw logo — the canonical source of the brand mark. Four toes and a pad, drawn by hand; no strokes, no gradients, no filters. Every copy of the mark in the repository (the documentation pages, the dashboard frontend) is inlined from this file and kept in sync byte for byte by `service/tests/logo.rs`; the colours are each surface's own, so the same geometry is painted with the documentation's palette and with the dashboard's. The browser-tab icon in the dashboard is a separate small-size drawing. | MIT (original work) |
 | `CREDITS.md` | This file. | MIT (original work) |
 
 The HTML pages live one directory up, in `service/docs/` itself. Every page is
