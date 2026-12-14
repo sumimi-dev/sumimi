@@ -148,7 +148,7 @@ fn the_record_says_what_happened() {
     let checker = checker(port);
 
     let check = checker.record("w1", &format!("http://127.0.0.1:{port}/"));
-    assert_eq!(check.website_id, "w1");
+    assert_eq!(check.target_id, "w1");
     assert!(check.ok, "the site answered");
     assert_eq!(check.status, Some(200));
     assert!(check.latency_ms.is_some());
@@ -170,7 +170,7 @@ fn the_record_says_what_happened() {
 fn the_availability_leaves_out_what_it_cannot_know() {
     let now = chrono::Utc::now().naive_utc();
     let check = |ok: bool, network_ok: Option<bool>| UptimeCheck {
-        website_id: "w1".to_string(),
+        target_id: "w1".to_string(),
         at: now,
         ok,
         status: None,
@@ -216,7 +216,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
     let now = chrono::Utc::now().naive_utc();
     let checks = vec![
         UptimeCheck {
-            website_id: "w1".to_string(),
+            target_id: "w1".to_string(),
             at: now,
             ok: true,
             status: Some(200),
@@ -225,7 +225,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
             network_ok: None,
         },
         UptimeCheck {
-            website_id: "w1".to_string(),
+            target_id: "w1".to_string(),
             at: now,
             ok: false,
             status: None,

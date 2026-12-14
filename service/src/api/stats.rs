@@ -510,6 +510,8 @@ mod tests {
             query: crate::models::StatsQuery {
                 start_at: Some(1),
                 end_at: Some(2),
+                metric: None,
+                search: None,
                 url: None,
                 referrer: None,
                 browser: None,

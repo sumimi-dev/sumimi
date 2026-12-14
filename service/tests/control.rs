@@ -390,30 +390,43 @@ async fn a_team_is_created_filled_and_emptied() {
 async fn an_uptime_check_is_recorded() {
     let (app, _db, _writer, _guard) = app("uptime").await;
 
-    // Check the website. The domain of "w1" is example.com, which is not
-    // reachable from the test — what matters is that a check is recorded and
-    // that the history comes back.
-    let (status, checked) = call(
+    // **A server to watch** ⇒ ⇒ ⇒ (the uptime is its own kind of thing ⇒ ⇒
+    // ⇒ — what is watched is a server ⇒ ⇒ ⇒, not a website ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    let (status, added) = call(
         &app,
         "POST",
-        "/api/websites/w1/uptime",
-        Some(r#"{"url": "http://127.0.0.1:1/", "timeout": 1}"#),
+        "/api/uptime/targets",
+        Some(r#"{"name": "Example", "url": "http://127.0.0.1:1/"}"#),
     )
     .await;
+    assert_eq!(status, StatusCode::OK, "the target is watched");
+    let id = added["target"]["id"].as_str().unwrap().to_string();
+
+    // Check it now. The address is not reachable from the test — what
+    // matters is that a check is recorded and that the history comes back.
+    let (status, checked) = call(&app, "POST", &format!("/api/uptime/targets/{id}/check"), None).await;
     assert_eq!(status, StatusCode::OK, "the check should be recorded");
-    assert_eq!(checked["check"]["websiteId"], "w1");
+    assert_eq!(checked["check"]["targetId"], id);
     assert!(checked["check"]["ok"].as_bool().is_some());
 
     // The history holds it.
-    let (status, history) = call(&app, "GET", "/api/websites/w1/uptime", None).await;
+    let (status, history) = call(&app, "GET", &format!("/api/uptime/targets/{id}"), None).await;
     assert_eq!(status, StatusCode::OK);
     let checks = history["checks"].as_array().unwrap();
     assert_eq!(checks.len(), 1, "the check is in the history");
-    assert_eq!(checks[0]["websiteId"], "w1");
+    assert_eq!(checks[0]["targetId"], id);
     assert_eq!(history["availability"]["checks"], 1);
+
+    // And the list of the servers says so too.
+    let (status, list) = call(&app, "GET", "/api/uptime/targets", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let targets = list["targets"].as_array().unwrap();
+    assert_eq!(targets.len(), 1);
+    assert_eq!(targets[0]["name"], "Example");
+    assert_eq!(targets[0]["availability"]["checks"], 1);
 }
 
-/// The watched endpoints of a website can be managed.
+/// The watched addresses of a server can be managed.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_watched_endpoints_can_be_managed() {
     let (app, _db, _writer, _guard) = app("endpoints").await;
@@ -422,14 +435,14 @@ async fn the_watched_endpoints_can_be_managed() {
     let (status, _) = call(
         &app,
         "POST",
-        "/api/websites/w1/uptime/endpoints",
+        "/api/uptime/targets/t1/endpoints",
         Some(r#"{"url": "https://example.com/health"}"#),
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT, "the endpoint is watched");
 
     // It is listed.
-    let (status, listed) = call(&app, "GET", "/api/websites/w1/uptime/endpoints", None).await;
+    let (status, listed) = call(&app, "GET", "/api/uptime/targets/t1/endpoints", None).await;
     assert_eq!(status, StatusCode::OK);
     let endpoints = listed["endpoints"].as_array().unwrap();
     assert_eq!(endpoints.len(), 1);
@@ -439,12 +452,12 @@ async fn the_watched_endpoints_can_be_managed() {
     let (status, _) = call(
         &app,
         "POST",
-        "/api/websites/w1/uptime/endpoints",
+        "/api/uptime/targets/t1/endpoints",
         Some(r#"{"url": "https://example.com/health"}"#),
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let (_, listed) = call(&app, "GET", "/api/websites/w1/uptime/endpoints", None).await;
+    let (_, listed) = call(&app, "GET", "/api/uptime/targets/t1/endpoints", None).await;
     assert_eq!(listed["endpoints"].as_array().unwrap().len(), 1);
 
     // And it can be removed.
@@ -456,7 +469,7 @@ async fn the_watched_endpoints_can_be_managed() {
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let (_, listed) = call(&app, "GET", "/api/websites/w1/uptime/endpoints", None).await;
+    let (_, listed) = call(&app, "GET", "/api/uptime/targets/t1/endpoints", None).await;
     assert!(listed["endpoints"].as_array().unwrap().is_empty());
 
     // Removing one that is not watched says so.

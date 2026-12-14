@@ -2910,7 +2910,9 @@ p {
    label is a badge; a bar is a position ⇒ ⇒ ⇒ — and one colour, not three).
    **And it is the accent's colour** ⇒ ⇒ ⇒ (the grey panel is the pointer's
    ⇒ ⇒ ⇒ — they were the same grey ⇒ ⇒ ⇒, so hovering an entry looked like
-   being on it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+   being on it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   **The bar is inside the panel** ⇒ ⇒ ⇒ (it stood off the left of it ⇒ ⇒ ⇒
+   — and the bar was cut in half by the edge of the screen ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
 .side-link.is-active,
 .side-site.is-active {
   background: var(--accent-soft);
@@ -2925,9 +2927,9 @@ p {
 .side-site.is-active::before {
   content: "";
   position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: -8px;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
   width: 2px;
   border-radius: 0 2px 2px 0;
   background: var(--accent);
@@ -3075,6 +3077,19 @@ p {
   width: 100%;
   height: 30px;
   font-size: var(--fs-label);
+}
+
+/* **The foot answers the pointer too** ⇒ ⇒ ⇒ (the theme and the way out are
+   two bare glyphs ⇒ ⇒ ⇒ — with no state under the pointer they read as
+   labels ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **The grey is the list's grey** ⇒ ⇒ ⇒ (the buttons
+   had a darker one ⇒ ⇒ ⇒ — so the same pointer meant two things in the same
+   bar ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.side-foot .btn:hover {
+  background: var(--surface-2);
+}
+
+.side-lang:hover {
+  border-color: var(--border-strong);
 }
 
 /* **Which instance is answering** ⇒ ⇒ ⇒ (the dashboard can read from
