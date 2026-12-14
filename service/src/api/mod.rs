@@ -29,6 +29,7 @@ use tower_http::cors::{Any, CorsLayer};
 
 use crate::config::Config;
 use crate::error::ApiError;
+use crate::auth::AuthUser;
 use crate::storage::Storage;
 use crate::writer::Writer;
 
@@ -229,6 +230,52 @@ impl AppState {
             .ok_or_else(|| ApiError::BadRequest(format!("unknown website: {key}")))
     }
 
+    /// **The orgs a caller belongs to** — the tenants whose data they may see.
+    ///
+    /// **The membership is the whole answer.** An account can be in several
+    /// orgs, and the instance's admin role is not one of them: the operator
+    /// runs the machine; the traffic is the tenant's.
+    pub fn caller_orgs(&self, username: &str) -> Result<Vec<String>, ApiError> {
+        Ok(self.instance.account_orgs(username)?)
+    }
+
+    /// **Is this website the caller's to see?**
+    ///
+    /// The website belongs to an org, and the caller belongs to the orgs they
+    /// are a member of. **A website with no org belongs to nobody** — it is
+    /// not visible, not "visible to everyone".
+    pub fn may_see_website(&self, username: &str, website_id: &str) -> Result<bool, ApiError> {
+        let Some(org) = self.instance.website_org(website_id)? else {
+            return Ok(false);
+        };
+        Ok(self.caller_orgs(username)?.iter().any(|id| id == &org))
+    }
+
+    /// The websites the caller may see — the ones of their orgs.
+    pub fn caller_websites(&self, username: &str) -> Result<Vec<String>, ApiError> {
+        let orgs = self.caller_orgs(username)?;
+        Ok(self.instance.websites_in_orgs(&orgs)?)
+    }
+
+    /// **The caller's role in an org** — `None` when they are not a member.
+    pub fn org_role(&self, username: &str, org_id: &str) -> Result<Option<String>, ApiError> {
+        Ok(self
+            .instance
+            .members(org_id)?
+            .into_iter()
+            .find(|member| member.username == username)
+            .map(|member| member.role))
+    }
+
+    /// **May the caller manage the org?** — the owner and the manager may;
+    /// the member and the view-only may not (Umami's rule).
+    pub fn may_manage_org(&self, username: &str, org_id: &str) -> Result<bool, ApiError> {
+        Ok(matches!(
+            self.org_role(username, org_id)?.as_deref(),
+            Some(crate::instance::TEAM_OWNER) | Some(crate::instance::TEAM_MANAGER)
+        ))
+    }
+
     /// Reload the website cache.
     fn refresh_website_cache(&self) {
         let websites = self
@@ -293,6 +340,36 @@ async fn timing(request: Request, next: Next) -> Response {
     response
 }
 
+/// **The gate in front of every route that takes a website.**
+///
+/// The website belongs to an org — the tenant — and the caller belongs to the
+/// orgs they are a member of. **A website that is not the caller's does not
+/// exist for them**: the answer is 404, not 403 (403 would say "it is there,
+/// it is not yours", which is half an answer).
+///
+/// **The instance's admin role is not a key.** The operator runs the machine;
+/// the traffic is the tenant's. An admin who wants to see it joins the org.
+async fn require_website(
+    State(state): State<AppState>,
+    user: AuthUser,
+    params: axum::extract::RawPathParams,
+    request: Request,
+    next: Next,
+) -> Response {
+    let Some(id) = params
+        .iter()
+        .find(|(key, _)| &**key == "id")
+        .map(|(_, value)| value.to_string())
+    else {
+        return next.run(request).await;
+    };
+    match state.may_see_website(&user.username, &id) {
+        Ok(true) => next.run(request).await,
+        Ok(false) => ApiError::NotFound("no such website".into()).into_response(),
+        Err(error) => error.into_response(),
+    }
+}
+
 /// Refuse every request that does not carry a valid token.
 ///
 /// One place, so a new route cannot forget it.
@@ -332,6 +409,76 @@ pub fn router(state: AppState) -> Router {
     // both sit **in front of** the handler, so a request that is not admitted
     // never costs any memory.
     let body_limit = state.config.max_body_bytes;
+
+    // **The routes that take a website** ⇒ ⇒ — they all ask the same question
+    // first: is this website the caller's to see? ⇒ ⇒ ⇒ (the website's org is
+    // the tenant's ⇒ ⇒ — and the caller's orgs are the ones they belong to
+    // ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    let website_routes = Router::new()
+        .route(
+            "/api/websites/{id}",
+            get(websites::get)
+                .put(websites::update)
+                .delete(websites::delete),
+        )
+        .route("/api/websites/{id}/favicon", get(websites::favicon))
+        // **The transfer** — the way a website moves into an org (Umami has
+        // no "add to a team": it is transferred).
+        .route(
+            "/api/websites/{id}/transfer",
+            post(websites::transfer),
+        )
+        .route("/api/websites/{id}/stats", get(stats::summary))
+        .route("/api/websites/{id}/stats/metrics", get(stats::metrics))
+        .route(
+            "/api/websites/{id}/stats/timeseries",
+            get(stats::timeseries),
+        )
+        .route("/api/websites/{id}/stats/pages", get(stats::pages))
+        .route(
+            "/api/websites/{id}/stats/referrers",
+            get(stats::referrers),
+        )
+        .route("/api/websites/{id}/stats/browsers", get(stats::browsers))
+        .route("/api/websites/{id}/stats/os", get(stats::os))
+        .route("/api/websites/{id}/stats/devices", get(stats::devices))
+        .route(
+            "/api/websites/{id}/stats/regions",
+            get(stats::regions),
+        )
+        .route(
+            "/api/websites/{id}/stats/countries",
+            get(stats::countries),
+        )
+        .route(
+            "/api/websites/{id}/stats/languages",
+            get(stats::languages),
+        )
+        .route("/api/websites/{id}/stats/screens", get(stats::screens))
+        .route("/api/websites/{id}/stats/events", get(stats::events))
+        .route("/api/websites/{id}/stats/channels", get(stats::channels))
+        .route("/api/websites/{id}/stats/subdivisions", get(stats::subdivisions))
+        .route("/api/websites/{id}/stats/cities", get(stats::cities))
+        .route("/api/websites/{id}/stats/hosts", get(stats::hosts))
+        .route("/api/websites/{id}/stats/tags", get(stats::tags))
+        .route(
+            "/api/websites/{id}/stats/query-parameters",
+            get(stats::query_parameters),
+        )
+        .route("/api/websites/{id}/stats/urls", get(stats::urls))
+        .route("/api/websites/{id}/sessions", get(sessions::list))
+        .route("/api/websites/{id}/events", get(sessions::events))
+        .route("/api/websites/{id}/gsc", get(admin::gsc_rows))
+        .route("/api/websites/{id}/gsc/imports", get(admin::gsc_imports))
+        .route(
+            "/api/websites/{id}/ask",
+            post(admin::ask_website),
+        )
+        .route_layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            require_website,
+        ));
+
     Router::new()
         // --- collection (public) ---
         .route(
@@ -375,59 +522,7 @@ pub fn router(state: AppState) -> Router {
             "/api/websites",
             get(websites::list).post(websites::create),
         )
-        .route(
-            "/api/websites/{id}",
-            get(websites::get)
-                .put(websites::update)
-                .delete(websites::delete),
-        )
-        // **The logo of the site** ⇒ ⇒ — the instance fetches it ⇒ ⇒, so the
-        // reader's browser never talks to the tracked site ⇒ ⇒.
-        .route("/api/websites/{id}/favicon", get(websites::favicon))
-        // --- stats ---
-        .route("/api/websites/{id}/stats", get(stats::summary))
-        .route("/api/websites/{id}/stats/metrics", get(stats::metrics))
-        .route(
-            "/api/websites/{id}/stats/timeseries",
-            get(stats::timeseries),
-        )
-        .route("/api/websites/{id}/stats/pages", get(stats::pages))
-        .route(
-            "/api/websites/{id}/stats/referrers",
-            get(stats::referrers),
-        )
-        .route("/api/websites/{id}/stats/browsers", get(stats::browsers))
-        .route("/api/websites/{id}/stats/os", get(stats::os))
-        .route("/api/websites/{id}/stats/devices", get(stats::devices))
-        .route(
-            "/api/websites/{id}/stats/regions",
-            get(stats::regions),
-        )
-        // **The Umami name for the same report** — the official dashboard asks
-        // for `/stats/countries`, and without this its country panel is a 404.
-        .route(
-            "/api/websites/{id}/stats/countries",
-            get(stats::countries),
-        )
-        .route(
-            "/api/websites/{id}/stats/languages",
-            get(stats::languages),
-        )
-        .route("/api/websites/{id}/stats/screens", get(stats::screens))
-        .route("/api/websites/{id}/stats/events", get(stats::events))
-        .route("/api/websites/{id}/stats/channels", get(stats::channels))
-        .route("/api/websites/{id}/stats/subdivisions", get(stats::subdivisions))
-        .route("/api/websites/{id}/stats/cities", get(stats::cities))
-        .route("/api/websites/{id}/stats/hosts", get(stats::hosts))
-        .route("/api/websites/{id}/stats/tags", get(stats::tags))
-        .route(
-            "/api/websites/{id}/stats/query-parameters",
-            get(stats::query_parameters),
-        )
-        .route("/api/websites/{id}/stats/urls", get(stats::urls))
-        // --- raw data ---
-        .route("/api/websites/{id}/sessions", get(sessions::list))
-        .route("/api/websites/{id}/events", get(sessions::events))
+
         // --- the control plane ---
         .route(
             "/api/logs",
@@ -440,8 +535,7 @@ pub fn router(state: AppState) -> Router {
             get(admin::debug_mode).put(admin::set_debug_mode),
         )
         .route("/api/gsc/import", post(admin::import_gsc))
-        .route("/api/websites/{id}/gsc", get(admin::gsc_rows))
-        .route("/api/websites/{id}/gsc/imports", get(admin::gsc_imports))
+
         .route(
             "/api/snapshots",
             get(admin::snapshots).post(admin::save_snapshot),
@@ -465,10 +559,7 @@ pub fn router(state: AppState) -> Router {
             post(admin::ask),
         )
         // The one-shot question: the analyst, without the conversation.
-        .route(
-            "/api/websites/{id}/ask",
-            post(admin::ask_website),
-        )
+        
         .route(
             "/api/cache",
             get(admin::cache_stats).delete(admin::purge_cache),
@@ -496,6 +587,9 @@ pub fn router(state: AppState) -> Router {
             "/api/teams",
             get(admin::teams).post(admin::create_team),
         )
+        // **The join by code** — the org's invitation.
+        .route("/api/teams/join", post(admin::join_team))
+        .route("/api/teams/{id}/websites", get(admin::team_websites))
         .route(
             "/api/teams/{id}",
             get(admin::team).delete(admin::delete_team),
@@ -520,6 +614,10 @@ pub fn router(state: AppState) -> Router {
         .route("/docs", get(crate::static_files::docs_index))
         .route("/", get(crate::static_files::index))
         .fallback(get(crate::static_files::not_found))
+        // **The website's own routes** ⇒ ⇒ — the gate in front of them lives
+        // in the sub-router ⇒ ⇒ (so the collection path, which is hot, does
+        // not pay for it ⇒ ⇒).
+        .merge(website_routes)
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             require_auth,

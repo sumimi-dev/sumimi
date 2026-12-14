@@ -265,9 +265,9 @@ fn a_team_holds_its_members() {
     assert_eq!(store.team(&team.id).unwrap().unwrap().name, "Marketing");
 
     // A member is added. The account follows: it is in the team, with the role.
-    let member = store.add_member(&team.id, "alice", "owner").unwrap();
+    let member = store.add_member(&team.id, "alice", "team-owner").unwrap();
     assert_eq!(member.username, "alice");
-    assert_eq!(member.role, "owner");
+    assert_eq!(member.role, "team-owner");
 
     let account = store.account("alice").unwrap().unwrap();
     assert_eq!(account.team_id.as_deref(), Some(team.id.as_str()));
@@ -276,7 +276,7 @@ fn a_team_holds_its_members() {
     assert_eq!(account.role, "admin");
 
     // And another one.
-    store.add_member(&team.id, "bob", "member").unwrap();
+    store.add_member(&team.id, "bob", "team-member").unwrap();
     let members = store.members(&team.id).unwrap();
     assert_eq!(members.len(), 2);
     // Sorted by name.
@@ -284,15 +284,18 @@ fn a_team_holds_its_members() {
     assert_eq!(members[1].username, "bob");
 
     // The role of a member can be changed.
-    store.add_member(&team.id, "bob", "viewer").unwrap();
-    assert_eq!(store.members(&team.id).unwrap()[1].role, "viewer");
+    store.add_member(&team.id, "bob", "team-view-only").unwrap();
+    assert_eq!(
+        store.members(&team.id).unwrap()[1].role,
+        "team-view-only"
+    );
 
     // A member that does not exist cannot be added.
     assert!(store.add_member(&team.id, "nobody", "member").is_err());
     // A role that does not exist cannot be used.
     assert!(store.add_member(&team.id, "bob", "wizard").is_err());
     // A team that does not exist cannot hold members.
-    assert!(store.add_member("no-team", "bob", "member").is_err());
+    assert!(store.add_member("no-team", "bob", "team-member").is_err());
 }
 
 /// Removing a member leaves the account alone.
@@ -301,7 +304,7 @@ fn removing_a_member_leaves_the_account() {
     let store = store();
     store.set_password("alice", "hash").unwrap();
     let team = store.create_team("Marketing").unwrap();
-    store.add_member(&team.id, "alice", "member").unwrap();
+    store.add_member(&team.id, "alice", "team-member").unwrap();
 
     assert!(store.remove_member(&team.id, "alice").unwrap());
     assert!(store.members(&team.id).unwrap().is_empty());
@@ -318,7 +321,7 @@ fn deleting_a_team_leaves_the_accounts() {
     let store = store();
     store.set_password("alice", "hash").unwrap();
     let team = store.create_team("Marketing").unwrap();
-    store.add_member(&team.id, "alice", "owner").unwrap();
+    store.add_member(&team.id, "alice", "team-owner").unwrap();
 
     assert!(store.delete_team(&team.id).unwrap());
     assert!(store.teams().unwrap().is_empty());
@@ -335,7 +338,7 @@ fn resetting_a_password_keeps_the_role() {
     let store = store();
     store.set_password("alice", "hash-1").unwrap();
     let team = store.create_team("Marketing").unwrap();
-    store.add_member(&team.id, "alice", "viewer").unwrap();
+    store.add_member(&team.id, "alice", "team-view-only").unwrap();
 
     let account = store.set_password("alice", "hash-2").unwrap();
     assert_eq!(account.password_hash, "hash-2");
@@ -345,5 +348,8 @@ fn resetting_a_password_keeps_the_role() {
     );
     assert_eq!(account.team_id.as_deref(), Some(team.id.as_str()));
     // The team role is in the membership, and it did not change either.
-    assert_eq!(store.members(&team.id).unwrap()[0].role, "viewer");
+    assert_eq!(
+        store.members(&team.id).unwrap()[0].role,
+        "team-view-only"
+    );
 }

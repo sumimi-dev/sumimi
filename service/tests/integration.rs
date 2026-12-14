@@ -324,9 +324,36 @@ async fn api_matches_the_shared_report_layer() {
     );
     let _guard = WriterGuard(writer.clone());
 
+    // **The instance's org** — the same one the server makes on the
+
+    // first run: the admin owns it, and the websites that have no org
+
+    // are put in it.
+
+    let instance = std::sync::Arc::new(
+
+        sumimi_service::instance::SqliteInstance::open_in_memory().unwrap(),
+
+    );
+
+    instance.set_password("admin", "hash").unwrap();
+
+    sumimi_service::server::ensure_default_org(
+
+        db.as_ref(),
+
+        instance.as_ref(),
+
+        "admin",
+
+    )
+
+    .unwrap();
+
+
     let state = AppState::new(
         db.clone(),
-        std::sync::Arc::new(sumimi_service::instance::SqliteInstance::open_in_memory().unwrap()),
+        instance.clone(),
         writer.clone(),
         std::sync::Arc::new(config),
         std::sync::Arc::new("test-secret".to_string()),
@@ -584,9 +611,36 @@ async fn the_collector_says_when_it_is_shedding() {
         "the queue is full — the next event has to be refused"
     );
 
+    // **The instance's org** — the same one the server makes on the
+
+    // first run: the admin owns it, and the websites that have no org
+
+    // are put in it.
+
+    let instance = std::sync::Arc::new(
+
+        sumimi_service::instance::SqliteInstance::open_in_memory().unwrap(),
+
+    );
+
+    instance.set_password("admin", "hash").unwrap();
+
+    sumimi_service::server::ensure_default_org(
+
+        db.as_ref(),
+
+        instance.as_ref(),
+
+        "admin",
+
+    )
+
+    .unwrap();
+
+
     let state = AppState::new(
         db.clone(),
-        std::sync::Arc::new(sumimi_service::instance::SqliteInstance::open_in_memory().unwrap()),
+        instance.clone(),
         writer.clone(),
         std::sync::Arc::new(config),
         std::sync::Arc::new("test-secret".to_string()),
@@ -669,9 +723,36 @@ async fn the_heartbeat_says_what_machine_this_is() {
     );
     let _guard = WriterGuard(writer.clone());
 
+    // **The instance's org** — the same one the server makes on the
+
+    // first run: the admin owns it, and the websites that have no org
+
+    // are put in it.
+
+    let instance = std::sync::Arc::new(
+
+        sumimi_service::instance::SqliteInstance::open_in_memory().unwrap(),
+
+    );
+
+    instance.set_password("admin", "hash").unwrap();
+
+    sumimi_service::server::ensure_default_org(
+
+        db.as_ref(),
+
+        instance.as_ref(),
+
+        "admin",
+
+    )
+
+    .unwrap();
+
+
     let state = AppState::new(
         db.clone(),
-        std::sync::Arc::new(sumimi_service::instance::SqliteInstance::open_in_memory().unwrap()),
+        instance.clone(),
         writer.clone(),
         std::sync::Arc::new(config),
         std::sync::Arc::new("test-secret".to_string()),

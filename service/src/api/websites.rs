@@ -6,13 +6,28 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 
 use crate::api::AppState;
+use crate::auth::AuthUser;
 use crate::error::ApiError;
-use crate::models::{CreateWebsite, UpdateWebsite, Website};
+use crate::models::{CreateWebsite, TransferWebsite, UpdateWebsite, Website};
 use crate::storage::WebsitePatch;
 
 /// `GET /api/websites` — list websites.
-pub async fn list(State(state): State<AppState>) -> Result<Json<Vec<Website>>, ApiError> {
-    Ok(Json(state.storage.websites()?))
+///
+/// **Only the caller's own** — the websites of the orgs they are a member of.
+/// The instance's admin role does not add one: the operator runs the machine;
+/// the traffic is the tenant's.
+pub async fn list(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<Vec<Website>>, ApiError> {
+    let mine = state.caller_websites(&user.username)?;
+    let websites = state
+        .storage
+        .websites()?
+        .into_iter()
+        .filter(|website| mine.iter().any(|id| id == &website.id))
+        .collect();
+    Ok(Json(websites))
 }
 
 /// `GET /api/switches` — the switches a website may set.
@@ -106,6 +121,7 @@ pub async fn put_switches(
 /// `POST /api/websites` — create a website.
 pub async fn create(
     State(state): State<AppState>,
+    user: AuthUser,
     Json(request): Json<CreateWebsite>,
 ) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
     let name = request.name.trim();
@@ -119,12 +135,35 @@ pub async fn create(
         .filter(|s| !s.is_empty())
         .map(str::to_lowercase);
 
+    // **The site belongs to an org** — the tenant. The caller says which one
+    // when they say something; otherwise it is the first org they are a member
+    // of. **A site with no org belongs to nobody**, and a site nobody can see
+    // is not a site — so an account with no org cannot make one.
+    let org = match request.org_id.as_deref() {
+        Some(org_id) => {
+            let orgs = state.caller_orgs(&user.username)?;
+            if !orgs.iter().any(|id| id == org_id) {
+                return Err(ApiError::NotFound("no such org".into()));
+            }
+            org_id.to_string()
+        }
+        None => match state.caller_orgs(&user.username)?.into_iter().next() {
+            Some(org) => org,
+            None => {
+                return Err(ApiError::BadRequest(
+                    "you are not a member of any org".into(),
+                ))
+            }
+        },
+    };
+
     let website = state.storage.create_website(
         name,
         domain.as_deref(),
         state.config.retention_days,
         state.config.region_header.as_deref(),
     )?;
+    state.instance.set_website_org(&website.id, &org)?;
     // **The switches may be set right away** — a site that is born with them
     // does not have to be born and then changed.
     let website = match request.settings.as_ref() {
@@ -156,6 +195,42 @@ pub async fn create(
             "settings": website.settings,
         })),
     ))
+}
+
+/// `POST /api/websites/{id}/transfer` — move the website to another org.
+///
+/// **Umami's rule**: a website is not *added* to a team — it is *transferred*
+/// there, and the team has no endpoint that adds one. The website leaves its
+/// old org by the same move.
+///
+/// **The caller must be able to manage the org that receives it** — its owner
+/// or its manager.
+pub async fn transfer(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+    Json(request): Json<TransferWebsite>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    // **The org that receives it** — the caller must be one of its members,
+    // and one who may manage it.
+    if state.org_role(&user.username, &request.org_id)?.is_none() {
+        return Err(ApiError::NotFound("no such org".into()));
+    }
+    if !state.may_manage_org(&user.username, &request.org_id)? && user.role != "admin" {
+        return Err(ApiError::BadRequest(
+            "you cannot put a website into that org".into(),
+        ));
+    }
+    // **And the website has to be there.**
+    if state.storage.website(&id)?.is_none() {
+        return Err(ApiError::NotFound("no such website".into()));
+    }
+    state.instance.set_website_org(&id, &request.org_id)?;
+    Ok(Json(serde_json::json!({
+        "id": id,
+        "websiteId": id,
+        "orgId": request.org_id,
+    })))
 }
 
 /// `GET /api/websites/{id}` — one website.

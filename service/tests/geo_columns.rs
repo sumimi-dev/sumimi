@@ -193,6 +193,21 @@ fn the_header_column_is_renamed_and_its_value_stays() {
 async fn the_umami_name_answers_the_same_report() {
     let db_path = temp_path("umami-name");
     let db = std::sync::Arc::new(Db::open(&db_path, "256MB").unwrap());
+
+    // **A website to report on** — the report is asked for by its id, and the
+    // site has to be there (the routes that take a website ask first whether
+    // the caller may see it).
+    db.with_write(|conn| {
+        conn.execute(
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header)
+             VALUES ('w1', 'Example', 'example.com', now(), now(), 0, NULL)",
+            [],
+        )?;
+        Ok::<_, anyhow::Error>(())
+    })
+    .unwrap();
+    db.ensure_site("w1").unwrap();
+
     let (writer, _handle) = sumimi_service::writer::Writer::spawn(
         db.clone(),
         std::time::Duration::from_millis(200),
@@ -223,11 +238,15 @@ async fn the_umami_name_answers_the_same_report() {
     )
     .unwrap();
     config.jwt_secret = "test-secret".to_string();
+    let instance = std::sync::Arc::new(
+        sumimi_service::instance::SqliteInstance::open_in_memory().unwrap(),
+    );
+    instance.set_password("admin", "hash").unwrap();
+    // **The instance's org** — the same one the server makes on the first run.
+    sumimi_service::server::ensure_default_org(db.as_ref(), instance.as_ref(), "admin").unwrap();
     let state = sumimi_service::api::AppState::new(
         db.clone(),
-        std::sync::Arc::new(
-            sumimi_service::instance::SqliteInstance::open_in_memory().unwrap(),
-        ),
+        instance,
         writer.clone(),
         std::sync::Arc::new(config),
         std::sync::Arc::new("test-secret".to_string()),

@@ -15,6 +15,7 @@ use serde::Deserialize;
 
 use crate::api::stats::run_report;
 use crate::api::AppState;
+use crate::auth::AuthUser;
 use crate::error::ApiError;
 use crate::instance::{ChatMessage, GscRow, ImportReport, LogEntry, Snapshot};
 use crate::models::ReportSpec;
@@ -395,21 +396,45 @@ pub struct TeamRequest {
 pub struct MemberRequest {
     /// The account.
     pub username: String,
-    /// The role in the team: `owner`, `member` or `viewer`.
+    /// The role in the team: `team-owner`, `team-manager`, `team-member` or
+    /// `team-view-only`.
     #[serde(default)]
     pub role: Option<String>,
 }
 
+/// The body of a join — the org's access code.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JoinRequest {
+    /// The code that opens the team.
+    pub access_code: String,
+}
+
 /// `GET /api/teams` — the teams of this instance.
+///
+/// **Only the caller's own** — the orgs they are a member of. The instance's
+/// admin role does not add one: the operator runs the machine; the tenant's
+/// org is the tenant's.
 pub async fn teams(
     State(state): State<AppState>,
+    user: AuthUser,
 ) -> Result<Json<Vec<crate::instance::Team>>, ApiError> {
-    Ok(Json(state.instance.teams()?))
+    let mine = state.caller_orgs(&user.username)?;
+    let teams = state
+        .instance
+        .teams()?
+        .into_iter()
+        .filter(|team| mine.contains(&team.id))
+        .collect();
+    Ok(Json(teams))
 }
 
 /// `POST /api/teams` — create a team.
+///
+/// **The creator owns it** — a team is born with its owner (Umami's rule).
 pub async fn create_team(
     State(state): State<AppState>,
+    user: AuthUser,
     Json(request): Json<TeamRequest>,
 ) -> Result<Json<crate::instance::Team>, ApiError> {
     let name = request.name.trim();
@@ -417,6 +442,9 @@ pub async fn create_team(
         return Err(ApiError::BadRequest("the team needs a name".into()));
     }
     let team = state.instance.create_team(name)?;
+    state
+        .instance
+        .add_member(&team.id, &user.username, crate::instance::TEAM_OWNER)?;
     state.instance.log(&LogEntry {
         at: crate::db::now(),
         level: "info".to_string(),
@@ -427,6 +455,47 @@ pub async fn create_team(
         data: None,
     })?;
     Ok(Json(team))
+}
+
+/// `POST /api/teams/join` — join a team with its access code.
+///
+/// **The code is the invitation** (Umami's `access_code`): whoever has it may
+/// join, as a member. The owner and the manager are the ones who see it.
+pub async fn join_team(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Json(request): Json<JoinRequest>,
+) -> Result<Json<crate::instance::Team>, ApiError> {
+    let team = state
+        .instance
+        .team_by_access_code(&request.access_code)?
+        .ok_or_else(|| ApiError::NotFound("no such team".into()))?;
+    state
+        .instance
+        .add_member(&team.id, &user.username, crate::instance::TEAM_MEMBER)?;
+    Ok(Json(team))
+}
+
+/// `GET /api/teams/{id}/websites` — the websites of a team.
+///
+/// **The team cannot add websites to itself** (Umami's rule): a website is
+/// put in a team by being transferred there.
+pub async fn team_websites(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<crate::models::Website>>, ApiError> {
+    if state.org_role(&user.username, &id)?.is_none() {
+        return Err(ApiError::NotFound(format!("no team '{id}'")));
+    }
+    let ids = state.instance.websites_in_orgs(&[id])?;
+    let websites = state
+        .storage
+        .websites()?
+        .into_iter()
+        .filter(|website| ids.iter().any(|id| id == &website.id))
+        .collect();
+    Ok(Json(websites))
 }
 
 /// `GET /api/teams/{id}` — one team.
@@ -442,10 +511,17 @@ pub async fn team(
 }
 
 /// `DELETE /api/teams/{id}` — delete a team.
+///
+/// **Only the owner** may delete it (or the instance's admin) — Umami's rule.
 pub async fn delete_team(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
+    let role = state.org_role(&user.username, &id)?;
+    if role.as_deref() != Some(crate::instance::TEAM_OWNER) && user.role != "admin" {
+        return Err(ApiError::NotFound(format!("no team '{id}'")));
+    }
     if state.instance.delete_team(&id)? {
         Ok(StatusCode::NO_CONTENT)
     } else {
@@ -456,22 +532,67 @@ pub async fn delete_team(
 /// `GET /api/teams/{id}/members` — the members of a team.
 pub async fn members(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> Result<Json<Vec<crate::instance::Member>>, ApiError> {
+    if state.org_role(&user.username, &id)?.is_none() {
+        return Err(ApiError::NotFound(format!("no team '{id}'")));
+    }
     Ok(Json(state.instance.members(&id)?))
 }
 
 /// `POST /api/teams/{id}/members` — add a member, or change their role.
+///
+/// **Three rules, Umami's**:
+///
+/// 1. **Only the owner and the manager** may add or change a member;
+/// 2. **the owner is not given away** — the API grants the manager, the
+///    member and the view-only; the owner is the one who made the team (the
+///    instance's admin may grant it, because the instance's admin is above
+///    all of them);
+/// 3. **the actor outranks the target** — a member may only change somebody
+///    of a lower rank than their own.
 pub async fn add_member(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<String>,
     Json(request): Json<MemberRequest>,
 ) -> Result<Json<crate::instance::Member>, ApiError> {
-    let role = request.role.as_deref().unwrap_or("member");
+    let role = request
+        .role
+        .as_deref()
+        .unwrap_or(crate::instance::TEAM_MEMBER);
     if !crate::instance::is_team_role(role) {
         return Err(ApiError::BadRequest(format!(
-            "'{role}' is not a role (owner, member, viewer)"
+            "'{role}' is not a role (team-owner, team-manager, team-member, team-view-only)"
         )));
+    }
+    if !state.may_manage_org(&user.username, &id)? && user.role != "admin" {
+        return Err(ApiError::NotFound(format!("no team '{id}'")));
+    }
+    if role == crate::instance::TEAM_OWNER && user.role != "admin" {
+        return Err(ApiError::BadRequest(
+            "the owner of a team cannot be given away".into(),
+        ));
+    }
+    // **The actor outranks the target** — the rule is about changing a
+    // member who is there, not about adding one.
+    let members = state.instance.members(&id)?;
+    if let Some(target) = members
+        .iter()
+        .find(|member| member.username == request.username)
+    {
+        let actor = state.org_role(&user.username, &id)?;
+        let actor_rank = actor
+            .as_deref()
+            .map(crate::instance::team_role_rank)
+            .unwrap_or(-1);
+        // **The instance's admin is above the rule** — it is above all of them.
+        if user.role != "admin" && actor_rank <= crate::instance::team_role_rank(&target.role) {
+            return Err(ApiError::BadRequest(
+                "you cannot change somebody of your own rank".into(),
+            ));
+        }
     }
     let member = state
         .instance
@@ -490,10 +611,40 @@ pub async fn add_member(
 }
 
 /// `DELETE /api/teams/{id}/members/{username}` — remove a member.
+///
+/// **The actor outranks the target**, and **an owner is only removed by the
+/// instance's admin** (Umami's rules).
 pub async fn remove_member(
     State(state): State<AppState>,
+    user: AuthUser,
     Path((id, username)): Path<(String, String)>,
 ) -> Result<StatusCode, ApiError> {
+    let members = state.instance.members(&id)?;
+    let Some(target) = members
+        .iter()
+        .find(|member| member.username == username)
+        .cloned()
+    else {
+        return Err(ApiError::NotFound(format!(
+            "'{username}' is not in the team '{id}'"
+        )));
+    };
+    if target.role == crate::instance::TEAM_OWNER && user.role != "admin" {
+        return Err(ApiError::BadRequest(
+            "the owner of a team is only removed by the instance's admin".into(),
+        ));
+    }
+    let actor = state.org_role(&user.username, &id)?;
+    let actor_rank = actor
+        .as_deref()
+        .map(crate::instance::team_role_rank)
+        .unwrap_or(-1);
+    // **The instance's admin is above the rule** — it is above all of them.
+    if user.role != "admin" && actor_rank <= crate::instance::team_role_rank(&target.role) {
+        return Err(ApiError::BadRequest(
+            "you cannot remove somebody of your own rank".into(),
+        ));
+    }
     if state.instance.remove_member(&id, &username)? {
         Ok(StatusCode::NO_CONTENT)
     } else {

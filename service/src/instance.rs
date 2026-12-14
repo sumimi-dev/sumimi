@@ -112,6 +112,8 @@ pub trait Instance: Send + Sync {
     fn team(&self, id: &str) -> Result<Option<Team>>;
     /// Create a team.
     fn create_team(&self, name: &str) -> Result<Team>;
+    /// **The team an access code opens** — the join by code.
+    fn team_by_access_code(&self, code: &str) -> Result<Option<Team>>;
     /// Delete a team, and every membership in it.
     fn delete_team(&self, id: &str) -> Result<bool>;
     /// The members of a team.
@@ -122,6 +124,17 @@ pub trait Instance: Send + Sync {
     fn remove_member(&self, team_id: &str, username: &str) -> Result<bool>;
     /// Put an account in a team, or take it out of it.
     fn set_account_team(&self, username: &str, team_id: Option<&str>) -> Result<Account>;
+
+    /// **The org a website belongs to** — the tenant it is part of.
+    ///
+    /// The accounts that are the org's members are the ones who see it.
+    fn website_org(&self, website_id: &str) -> Result<Option<String>>;
+    /// Put a website in an org.
+    fn set_website_org(&self, website_id: &str, org_id: &str) -> Result<()>;
+    /// The orgs an account belongs to.
+    fn account_orgs(&self, username: &str) -> Result<Vec<String>>;
+    /// The websites of the given orgs.
+    fn websites_in_orgs(&self, org_ids: &[String]) -> Result<Vec<String>>;
 
     /// The things that are watched — **the servers.**
     fn uptime_targets(&self) -> Result<Vec<crate::uptime::UptimeTarget>>;
@@ -238,15 +251,17 @@ CREATE TABLE IF NOT EXISTS "user" (
 
 -- A team: several people, several websites, one set of permissions.
 CREATE TABLE IF NOT EXISTS team (
-    id          TEXT PRIMARY KEY,
-    name        TEXT NOT NULL,
-    created_at  INTEGER NOT NULL
+    id           TEXT PRIMARY KEY,
+    name         TEXT NOT NULL,
+    access_code  TEXT,
+    created_at   INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS team_access_code ON team (access_code);
 
 CREATE TABLE IF NOT EXISTS membership (
     team_id   TEXT NOT NULL,
     username  TEXT NOT NULL,
-    role      TEXT NOT NULL DEFAULT 'member',
+    role      TEXT NOT NULL DEFAULT 'team-member',
     PRIMARY KEY (team_id, username)
 );
 
@@ -358,6 +373,16 @@ CREATE TABLE IF NOT EXISTS chat_message (
 );
 CREATE INDEX IF NOT EXISTS chat_message_session ON chat_message (session_id, at);
 
+-- **Which org a website belongs to.**
+--
+-- The org is the tenant: the accounts that are its members are the ones who
+-- see it. **The website's own facts stay in the data plane** — this table is
+-- the ownership, and ownership is the control plane's business.
+CREATE TABLE IF NOT EXISTS website_org (
+    website_id  TEXT PRIMARY KEY,
+    org_id      TEXT NOT NULL
+);
+
 -- The uptime is its own kind of thing: **what is watched is a server.**
 CREATE TABLE IF NOT EXISTS uptime_target (
     id          TEXT PRIMARY KEY,
@@ -388,6 +413,36 @@ CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
 );
 "#,
         )?;
+
+        // **The access code** — a new column on a table that may already be
+        // there. SQLite has no "ADD COLUMN IF NOT EXISTS", so it is asked
+        // first.
+        let columns = {
+            let mut stmt = conn.prepare("PRAGMA table_info(team)")?;
+            let mut rows = stmt.query([])?;
+            let mut names = Vec::new();
+            while let Some(row) = rows.next()? {
+                names.push(row.get::<_, String>(1)?);
+            }
+            names
+        };
+        if !columns.iter().any(|name| name == "access_code") {
+            conn.execute("ALTER TABLE team ADD COLUMN access_code TEXT", [])?;
+        }
+
+        // **The roles are Umami's** — the ones the migration target uses.
+        // The three we had before are renamed, not kept: nobody uses the old
+        // build, and two sets of names for one thing is how a model drifts.
+        conn.execute("UPDATE membership SET role = 'team-owner' WHERE role = 'owner'", [])?;
+        conn.execute(
+            "UPDATE membership SET role = 'team-member' WHERE role = 'member'",
+            [],
+        )?;
+        conn.execute(
+            "UPDATE membership SET role = 'team-view-only' WHERE role = 'viewer'",
+            [],
+        )?;
+
         Ok(())
     }
 }
@@ -1313,6 +1368,11 @@ pub struct Team {
     pub id: String,
     /// Its name.
     pub name: String,
+    /// **The code that lets somebody join it** — Umami's `access_code`.
+    ///
+    /// It is a secret of the org: the people who have it can join. The owner
+    /// and the manager are the ones who see it.
+    pub access_code: Option<String>,
     /// When it was created.
     pub created_at: chrono::NaiveDateTime,
 }
@@ -1325,31 +1385,65 @@ pub struct Member {
     pub team_id: String,
     /// The account.
     pub username: String,
-    /// The role in that team: `owner`, `member` or `viewer`.
+    /// The role in that team: `team-owner`, `team-manager`, `team-member` or `team-view-only`.
     pub role: String,
 }
 
-/// The roles a member of a team can have.
+/// The roles a member of an org can have.
+///
+/// **Umami's four** — the names are the ones the migration target uses, so a
+/// user who comes from umami finds the same words here:
 ///
 /// | role | what they may do |
 /// | --- | --- |
-/// | `owner` | everything, including managing the team |
-/// | `member` | read and write the data |
-/// | `viewer` | read only |
+/// | `team-owner` | everything, including managing the org and deleting it |
+/// | `team-manager` | manages the org and its websites, but cannot delete it |
+/// | `team-member` | reads and writes the data |
+/// | `team-view-only` | reads only |
 ///
 /// The instance admin (`admin` on the account) is above all of them.
-pub const TEAM_ROLES: [&str; 3] = ["owner", "member", "viewer"];
+pub const TEAM_ROLES: [&str; 4] = [
+    TEAM_OWNER,
+    TEAM_MANAGER,
+    TEAM_MEMBER,
+    TEAM_VIEW_ONLY,
+];
+
+/// The role that owns the org.
+pub const TEAM_OWNER: &str = "team-owner";
+/// The role that manages the org.
+pub const TEAM_MANAGER: &str = "team-manager";
+/// The role that reads and writes the data.
+pub const TEAM_MEMBER: &str = "team-member";
+/// The role that only reads.
+pub const TEAM_VIEW_ONLY: &str = "team-view-only";
 
 /// Is this a role a member can have?
 pub fn is_team_role(role: &str) -> bool {
     TEAM_ROLES.contains(&role)
 }
 
+/// **The rank of a role** — the higher it is, the more the member may do.
+///
+/// **A member may only change or remove a member of a lower rank than their
+/// own** (Umami's rule): an owner cannot touch another owner, and a manager
+/// cannot touch an owner.
+pub fn team_role_rank(role: &str) -> i32 {
+    match role {
+        TEAM_VIEW_ONLY => 0,
+        TEAM_MEMBER => 1,
+        TEAM_MANAGER => 2,
+        TEAM_OWNER => 3,
+        _ => -1,
+    }
+}
+
 impl SqliteInstance {
     /// The teams of this instance.
     pub fn teams(&self) -> Result<Vec<Team>> {
         self.with_connection(|conn| {
-            let mut stmt = conn.prepare("SELECT id, name, created_at FROM team ORDER BY name")?;
+            let mut stmt =
+                conn.prepare("SELECT id, name, access_code, created_at FROM team ORDER BY name")?;
             let mut rows = stmt.query([])?;
             let mut out = Vec::new();
             while let Some(row) = rows.next()? {
@@ -1364,7 +1458,7 @@ impl SqliteInstance {
         self.with_connection(|conn| {
             Ok(conn
                 .query_row(
-                    "SELECT id, name, created_at FROM team WHERE id = ?1",
+                    "SELECT id, name, access_code, created_at FROM team WHERE id = ?1",
                     params![id],
                     |row| team_from(row),
                 )
@@ -1380,17 +1474,38 @@ impl SqliteInstance {
         }
         let id = uuid::Uuid::new_v4().to_string();
         let now = ts(crate_now());
+        // **The access code** — the code that lets somebody join the org
+        // without being invited one by one (Umami's `access_code`).
+        let access_code = crate::config::random_secret()[..12].to_string();
         self.with_connection(|conn| {
             conn.execute(
-                "INSERT INTO team (id, name, created_at) VALUES (?1, ?2, ?3)",
-                params![id, name, now],
+                "INSERT INTO team (id, name, access_code, created_at) VALUES (?1, ?2, ?3, ?4)",
+                params![id, name, access_code, now],
             )?;
             Ok(())
         })?;
         Ok(Team {
             id,
             name: name.to_string(),
+            access_code: Some(access_code),
             created_at: from_ts(now),
+        })
+    }
+
+    /// **The team an access code opens** — the join by code.
+    pub fn team_by_access_code(&self, code: &str) -> Result<Option<Team>> {
+        let code = code.trim();
+        if code.is_empty() {
+            return Ok(None);
+        }
+        self.with_connection(|conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT id, name, access_code, created_at FROM team WHERE access_code = ?1",
+                    params![code],
+                    |row| team_from(row),
+                )
+                .optional()?)
         })
     }
 
@@ -1445,7 +1560,7 @@ impl SqliteInstance {
     pub fn add_member(&self, team_id: &str, username: &str, role: &str) -> Result<Member> {
         if !is_team_role(role) {
             return Err(anyhow::anyhow!(
-                "'{role}' is not a role (owner, member, viewer)"
+                "'{role}' is not a role (team-owner, team-manager, team-member, team-view-only)"
             ));
         }
         let now = ts(crate_now());
@@ -1545,6 +1660,70 @@ impl SqliteInstance {
             .ok_or_else(|| anyhow::anyhow!("no account '{username}'"))
         })
     }
+
+    /// **The org a website belongs to.**
+    pub fn website_org(&self, website_id: &str) -> Result<Option<String>> {
+        self.with_connection(|conn| {
+            let org = conn
+                .query_row(
+                    "SELECT org_id FROM website_org WHERE website_id = ?1",
+                    params![website_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            Ok(org)
+        })
+    }
+
+    /// Put a website in an org.
+    pub fn set_website_org(&self, website_id: &str, org_id: &str) -> Result<()> {
+        self.with_connection(|conn| {
+            conn.execute(
+                "INSERT INTO website_org (website_id, org_id) VALUES (?1, ?2)
+                 ON CONFLICT(website_id) DO UPDATE SET org_id = excluded.org_id",
+                params![website_id, org_id],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// The orgs an account belongs to.
+    ///
+    /// **The membership is the many-to-many** — an account can be in several
+    /// orgs, and the `user.team_id` column is only the one it was created with.
+    pub fn account_orgs(&self, username: &str) -> Result<Vec<String>> {
+        self.with_connection(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT team_id FROM membership WHERE username = ?1 ORDER BY team_id",
+            )?;
+            let mut rows = stmt.query(params![username])?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push(row.get(0)?);
+            }
+            Ok(out)
+        })
+    }
+
+    /// The websites of the given orgs.
+    pub fn websites_in_orgs(&self, org_ids: &[String]) -> Result<Vec<String>> {
+        if org_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let placeholders = vec!["?"; org_ids.len()].join(", ");
+        let sql = format!(
+            "SELECT website_id FROM website_org WHERE org_id IN ({placeholders}) ORDER BY website_id"
+        );
+        self.with_connection(|conn| {
+            let mut stmt = conn.prepare(&sql)?;
+            let mut rows = stmt.query(rusqlite::params_from_iter(org_ids.iter()))?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push(row.get(0)?);
+            }
+            Ok(out)
+        })
+    }
 }
 
 // --------------------------------------------------------------------------------------
@@ -1594,7 +1773,8 @@ pub fn team_from<R: Row>(row: R) -> std::result::Result<Team, R::Error> {
     Ok(Team {
         id: row.text(0)?,
         name: row.text(1)?,
-        created_at: from_ts(row.timestamp(2)?),
+        access_code: row.opt_text(2)?,
+        created_at: from_ts(row.timestamp(3)?),
     })
 }
 
@@ -1781,6 +1961,10 @@ impl Instance for SqliteInstance {
         SqliteInstance::create_team(self, name)
     }
 
+    fn team_by_access_code(&self, code: &str) -> Result<Option<Team>> {
+        SqliteInstance::team_by_access_code(self, code)
+    }
+
     fn delete_team(&self, id: &str) -> Result<bool> {
         SqliteInstance::delete_team(self, id)
     }
@@ -1799,6 +1983,22 @@ impl Instance for SqliteInstance {
 
     fn set_account_team(&self, username: &str, team_id: Option<&str>) -> Result<Account> {
         SqliteInstance::set_account_team(self, username, team_id)
+    }
+
+    fn website_org(&self, website_id: &str) -> Result<Option<String>> {
+        SqliteInstance::website_org(self, website_id)
+    }
+
+    fn set_website_org(&self, website_id: &str, org_id: &str) -> Result<()> {
+        SqliteInstance::set_website_org(self, website_id, org_id)
+    }
+
+    fn account_orgs(&self, username: &str) -> Result<Vec<String>> {
+        SqliteInstance::account_orgs(self, username)
+    }
+
+    fn websites_in_orgs(&self, org_ids: &[String]) -> Result<Vec<String>> {
+        SqliteInstance::websites_in_orgs(self, org_ids)
     }
 
     fn uptime_targets(&self) -> Result<Vec<crate::uptime::UptimeTarget>> {

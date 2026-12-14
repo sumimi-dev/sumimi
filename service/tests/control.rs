@@ -99,6 +99,10 @@ async fn app_with(
     let instance = Arc::new(sumimi_service::instance::SqliteInstance::open_in_memory().unwrap());
     instance.set_password("admin", "hash").unwrap();
 
+    // **The instance's org** — the same one the server makes on the first
+    // run: the admin owns it, and the websites that have no org are put in it.
+    sumimi_service::server::ensure_default_org(db.as_ref(), instance.as_ref(), "admin").unwrap();
+
     let state = AppState::new(
         db.clone(),
         instance,
@@ -324,22 +328,29 @@ async fn a_team_is_created_filled_and_emptied() {
     assert_eq!(team["name"], "Marketing");
     let id = team["id"].as_str().unwrap().to_string();
 
-    // It is listed.
+    // It is listed. **The instance's own org is there too** — the one the
+    // admin owns, made when the instance started.
     let (status, teams) = call(&app, "GET", "/api/teams", None).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(teams.as_array().unwrap().len(), 1);
+    let names: Vec<&str> = teams
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|team| team["name"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"Marketing"), "the new org is listed: {names:?}");
 
     // A member is added. The account has to exist — the admin one does.
     let (status, member) = call(
         &app,
         "POST",
         &format!("/api/teams/{id}/members"),
-        Some(r#"{"username": "admin", "role": "owner"}"#),
+        Some(r#"{"username": "admin", "role": "team-owner"}"#),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "the member should be added");
     assert_eq!(member["username"], "admin");
-    assert_eq!(member["role"], "owner");
+    assert_eq!(member["role"], "team-owner");
 
     // The members are listed.
     let (status, members) = call(&app, "GET", &format!("/api/teams/{id}/members"), None).await;
@@ -382,7 +393,13 @@ async fn a_team_is_created_filled_and_emptied() {
 
     let (status, teams) = call(&app, "GET", "/api/teams", None).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(teams.as_array().unwrap().is_empty());
+    let names: Vec<&str> = teams
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|team| team["name"].as_str().unwrap())
+        .collect();
+    assert!(!names.contains(&"Marketing"), "the org is gone: {names:?}");
 }
 
 /// An uptime check is recorded, and the history comes back.

@@ -67,9 +67,21 @@ fn app(
         100,
     );
     let guard = WriterGuard(writer.clone());
+    // **The instance's org** — the same one the server makes on the first run.
+    let instance = std::sync::Arc::new(
+        sumimi_service::instance::SqliteInstance::open_in_memory().unwrap(),
+    );
+    instance.set_password("admin", "hash").unwrap();
+    sumimi_service::server::ensure_default_org(
+        db.as_ref(),
+        instance.as_ref(),
+        "admin",
+    )
+    .unwrap();
+
     let state = AppState::new(
         db.clone(),
-        std::sync::Arc::new(sumimi_service::instance::SqliteInstance::open_in_memory().unwrap()),
+        instance.clone(),
         writer,
         config.clone(),
         std::sync::Arc::new("test-secret".to_string()),

@@ -651,6 +651,20 @@ pub struct CreateWebsite {
     /// A switch that is not in it inherits the instance's default.
     #[serde(default)]
     pub settings: Option<serde_json::Value>,
+    /// **The org the site belongs to** — the tenant.
+    ///
+    /// When the caller says nothing, it is the first org they are a member of:
+    /// a site belongs to somebody.
+    #[serde(default)]
+    pub org_id: Option<String>,
+}
+
+/// Request body for moving a website to another org.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferWebsite {
+    /// The org the website moves to.
+    pub org_id: String,
 }
 
 /// Request body for updating a website.

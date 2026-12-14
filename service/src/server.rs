@@ -223,6 +223,43 @@ fn ensure_self_site(
     Ok(website.id)
 }
 
+/// **The instance's own org** — the tenant the instance's accounts live in.
+///
+/// **One org is made for the instance** ⇒ ⇒ (the admin is its owner ⇒ ⇒ —
+/// and every website that has no org yet is put in it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+///
+/// **The websites that have no org are the ones from before the orgs
+/// existed** ⇒ ⇒ ⇒ — they belong to the instance's org ⇒ ⇒ ⇒ ⇒ ⇒.
+pub fn ensure_default_org(
+    storage: &dyn crate::storage::Storage,
+    instance: &dyn crate::instance::Instance,
+    admin: &str,
+) -> anyhow::Result<String> {
+    let org = match instance.teams()?.into_iter().next() {
+        Some(org) => org,
+        None => {
+            let org = instance.create_team(admin)?;
+            println!("[sumimi] created the org '{}'", org.name);
+            org
+        }
+    };
+
+    // **The admin owns it** — the instance's accounts are its members.
+    let members = instance.members(&org.id)?;
+    if !members.iter().any(|member| member.username == admin) {
+        instance.add_member(&org.id, admin, crate::instance::TEAM_OWNER)?;
+    }
+
+    // **The websites that have no org belong to it** — the ones that were
+    // there before the orgs existed.
+    for website in storage.websites()? {
+        if instance.website_org(&website.id)?.is_none() {
+            instance.set_website_org(&website.id, &org.id)?;
+        }
+    }
+    Ok(org.id)
+}
+
 /// Open the storage backend the configuration asks for.
 ///
 /// The build has DuckDB, SQLite and PostgreSQL. They store the same tables and
@@ -457,6 +494,11 @@ pub async fn serve_with_geo(
             println!("[sumimi] store it now — it is not shown again");
         }
     }
+
+    // **The instance's org** — the tenant the accounts live in. It is made
+    // once, the admin owns it, and the websites that have no org yet (the
+    // ones from before the orgs existed) are put in it.
+    ensure_default_org(storage.as_ref(), instance.as_ref(), &config.admin_user)?;
 
     // **The write path's strategy** — the streaming one by default; the
     // batched one (one bucket per site) is the comparison.
