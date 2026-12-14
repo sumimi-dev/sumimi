@@ -2271,10 +2271,16 @@
      * @returns {HTMLElement}
      */
     function navLink(label, view) {
+      // **The wall is active for the pages that belong to it** ⇒ ⇒ (a
+      // website's page, its logs and the information screen are the wall with
+      // something open on it ⇒ ⇒ — so the wall says so ⇒ ⇒) ⇒ ⇒.
+      var on = view === 'wall'
+        ? (state.view !== 'status' && state.view !== 'settings')
+        : state.view === view;
       return el('button', {
         type: 'button',
-        class: 'side-link' + (state.view === view ? ' is-active' : ''),
-        'aria-current': state.view === view ? 'page' : null,
+        class: 'side-link' + (on ? ' is-active' : ''),
+        'aria-current': on ? 'page' : null,
         onclick: function () { go(view); }
       }, [
         icon(NAV_ICONS[view] || 'wall'),
@@ -2436,28 +2442,11 @@
         el('div', { class: 'side-list' }, [
           navLink(t('shell.wall'), 'wall'),
           navLink(t('shell.health'), 'status'),
-          navLink(t('shell.settings'), 'settings'),
-          // **The debug mode is a switch** ⇒ ⇒ — the instance's own ⇒ ⇒ —
-          // and it turns the trace on ⇒ ⇒ (the console is where the trace
-          // goes ⇒ ⇒).
-          el('button', {
-            type: 'button',
-            class: 'side-link' + (state.debug ? ' is-active' : ''),
-            title: t('shell.debug'),
-            onclick: function () {
-              var on = !state.debug;
-              request('/api/debug', { method: 'PUT', body: { enabled: on } })
-                .then(function () {
-                  state.debug = on;
-                  traceOn = on;
-                  if (on) trace('the debug mode is on');
-                  renderShell();
-                })
-                .catch(function (error) {
-                  console.error('[sumimi] ' + errorMessage(error));
-                });
-            }
-          }, [icon('debug'), el('span', { text: t('shell.debug') })])
+          navLink(t('shell.settings'), 'settings')
+          // **The debug mode is a switch, and a switch is not a page** ⇒ ⇒
+          // (it was in this list ⇒ ⇒ — and it was marked as the page you are
+          // on ⇒ ⇒ — so the bar said "you are here" on every screen ⇒ ⇒)
+          // ⇒ ⇒. **It lives on the settings page** ⇒ ⇒.
         ]),
         el('div', { class: 'side-list side-sites' }, [
           el('p', { class: 'side-title' }, [
