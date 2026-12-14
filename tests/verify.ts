@@ -1,0 +1,72 @@
+// A verification sweep — **everything I said I fixed, looked at again.**
+//
+// The point: a report is worth nothing without the picture behind it. Every
+// check here is a thing a reader can see on the screen.
+
+import { Browser } from "./lib/browser.ts";
+
+const BASE = "http://127.0.0.1:3980";
+const SITE = "08e972c8-3c46-4ec3-bc07-3d280b6ea222";
+
+const browser = await Browser.launch();
+const say = (name: string, ok: boolean, detail = "") =>
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? " — " + detail : ""}`);
+
+try {
+  // --- the health page: two wings, the websites, the moments once ---
+  await browser.goto(`${BASE}/?cb=${Date.now()}#view=status`);
+  await new Promise((r) => setTimeout(r, 6000));
+
+  const health = await browser.eval<Record<string, unknown>>(`({
+    wings: document.querySelectorAll('.health-chart').length,
+    titles: Array.from(document.querySelectorAll('.health-chart text'))
+      .map(t => t.textContent).filter(t => t && (t.includes('来过') || t.includes('机器'))),
+    sites: document.querySelectorAll('.side-list.side-sites button').length,
+    moments: Array.from(document.querySelectorAll('.health-chart text'))
+      .map(t => t.textContent).filter(t => t && t.includes('Dec')).length,
+    legend: Array.from(document.querySelectorAll('.health-legend-item span')).map(s => s.textContent)
+  })`);
+  say("the health page has two wings", health.wings === 2, `${health.wings}`);
+  say("both wings are named", (health.titles as string[]).length === 2, (health.titles as string[]).join(" "));
+  say("the moments are written once", health.moments === 2, `${health.moments} (one per wing's edge)`);
+  say("the health page lists the websites", health.sites === 9, `${health.sites}`);
+  say("the legend names the four curves", (health.legend as string[]).length === 4, (health.legend as string[]).join(" "));
+  await browser.screenshot("/tmp/v-health.png");
+
+  // --- the wall: every window, the curves are the data's shape ---
+  await browser.goto(`${BASE}/?cb=${Date.now()}#range=all&cols=3`);
+  await new Promise((r) => setTimeout(r, 9000));
+  const wall = await browser.eval<Record<string, unknown>>(`({
+    screens: document.querySelectorAll('.screen').length,
+    // **The curve of a screen** ⇒ ⇒ (its path's width in the box ⇒ ⇒) ⇒ ⇒.
+    curves: Array.from(document.querySelectorAll('.screen-chart')).map(c => {
+      const p = c.querySelector('path');
+      return p ? Math.round(p.getBBox().width) : -1;
+    })
+  })`);
+  say("the wall shows every site", wall.screens === 9, `${wall.screens}`);
+  const curves = wall.curves as number[];
+  say(
+    "the curves are the data's own shape",
+    curves.length > 0 && curves.every((w) => w > 20),
+    `widths: ${curves.slice(0, 4).join(", ")}`,
+  );
+  await browser.screenshot("/tmp/v-wall.png");
+
+  // --- the site page: the share, the search, the stack ---
+  await browser.goto(`${BASE}/?cb=${Date.now()}#view=site&site=${SITE}&range=30d`);
+  await new Promise((r) => setTimeout(r, 8000));
+  const site = await browser.eval<Record<string, unknown>>(`({
+    searches: document.querySelectorAll('.card-search').length,
+    shares: Array.from(document.querySelectorAll('.table-share .share-text')).map(t => t.textContent).slice(0, 3),
+    heads: Array.from(document.querySelectorAll('.table-head-value')).map(t => t.textContent).slice(0, 3),
+    bars: document.querySelectorAll('.chart-bar').length,
+    extra: document.querySelectorAll('.chart-bar.is-extra').length
+  })`);
+  say("every breakdown has a search", site.searches === 9, `${site.searches}`);
+  say("the shares are shares", (site.shares as string[]).every((s) => /^\d+\.\d%$/.test(s)), (site.shares as string[]).join(" "));
+  say("the cards say what they count", (site.heads as string[]).includes("浏览量"), (site.heads as string[]).join(" "));
+  await browser.screenshot("/tmp/v-site.png");
+} finally {
+  await browser.close();
+}

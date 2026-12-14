@@ -6053,9 +6053,14 @@
     }
 
     // --- the area under the line ---
-    var points = series.map(function (point, index) {
-      return xAt(index) + ',' + yAt(Number(point.value) || 0);
-    });
+    // **One point is a line across the box** ⇒ ⇒ (a curve with one point in
+    // it has no width ⇒ ⇒ — so the reader saw nothing where there was
+    // traffic ⇒ ⇒) ⇒ ⇒.
+    var points = series.length === 1
+      ? [pad.left + ',' + yAt(Number(series[0].value) || 0), (pad.left + plotW) + ',' + yAt(Number(series[0].value) || 0)]
+      : series.map(function (point, index) {
+        return xAt(index) + ',' + yAt(Number(point.value) || 0);
+      });
 
     // **The bars are the shape the reference uses** ⇒ ⇒ ⇒ (a bar per bucket
     // says "how much in this bucket" ⇒ ⇒ ⇒; a line says "how it went" ⇒ ⇒ ⇒ —
