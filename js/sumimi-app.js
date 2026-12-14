@@ -118,6 +118,14 @@
     'shell.websites': { en: 'Websites', zh: '网站', ja: 'サイト', es: 'Sitios web' },
     'shell.wall': { en: 'Site overview', zh: '站点总览', ja: 'サイト一覧', es: 'Resumen de sitios' },
     'shell.health': { en: 'Health management', zh: '健康管理', ja: 'ヘルス管理', es: 'Gestión de salud' },    'uptime.title': { en: 'Uptime', zh: '可用性', ja: '稼働状況', es: 'Disponibilidad' },
+    'uptime.subtitle': { en: 'The servers you watch, and whether they answer', zh: '你看着的那些机器，它们答不答话', ja: '見守っているサーバーと、その応答', es: 'Los servidores que vigilas y si responden' },
+    'uptime.addName': { en: 'Name', zh: '名字', ja: '名前', es: 'Nombre' },
+    'uptime.addUrl': { en: 'Address', zh: '地址', ja: 'アドレス', es: 'Dirección' },
+    'uptime.add': { en: 'Watch it', zh: '开始监控', ja: '監視する', es: 'Vigilarlo' },
+    'uptime.everyMinute': { en: 'It is asked once a minute.', zh: '每分钟问一次。', ja: '1分に1回確認します。', es: 'Se pregunta una vez por minuto.' },
+    'uptime.empty': { en: 'Nothing is watched yet', zh: '还没有监控任何地址', ja: 'まだ何も監視していません', es: 'Todavía no se vigila nada' },
+    'uptime.emptyHint': { en: 'Add the address of a server above, and the panel will ask it every minute.', zh: '在上面加一个机器的地址，面板每分钟问它一次。', ja: '上にサーバーのアドレスを追加すると、1分ごとに確認します。', es: 'Añade arriba la dirección de un servidor y el panel lo preguntará cada minuto.' },
+    'uptime.remove': { en: 'Stop watching', zh: '不看了', ja: '監視を止める', es: 'Dejar de vigilar' },
     'uptime.state': { en: 'Right now', zh: '现在', ja: 'いま', es: 'Ahora' },
     'uptime.up': { en: 'up', zh: '正常', ja: '稼働中', es: 'activo' },
     'uptime.down': { en: 'down', zh: '倒了', ja: '停止', es: 'caído' },
@@ -812,6 +820,8 @@
     statusRange: '24h',
     /** The samples of that window — the verdict is made of them. */
     statusSamples: null,
+    /** The servers that are watched — the uptime's own list. */
+    uptimeTargets: [],
     /**
      * Whether the instance's debug mode is on.
      *
@@ -2530,6 +2540,7 @@
       el('div', { class: 'side-scroll' }, [
         el('div', { class: 'side-list' }, [
           navLink(t('shell.wall'), 'wall'),
+          navLink(t('uptime.title'), 'uptime'),
           navLink(t('shell.health'), 'status'),
           navLink(t('shell.settings'), 'settings'),
           // **The instance's settings are the instance's** ⇒ ⇒ ⇒ (they are
@@ -2776,6 +2787,7 @@
       var website = findWebsite(state.openSiteId);
       return website ? (website.name || website.domain || website.id) : t('shell.tvTitleName');
     }
+    if (state.view === 'uptime') return t('uptime.title');
     if (state.view === 'status') return t('shell.health');
     if (state.view === 'settings') {
       var site = findWebsite(state.openSiteId);
@@ -2797,6 +2809,10 @@
   function renderCurrent() {
     if (state.tv) {
       renderTv();
+      return;
+    }
+    if (state.view === 'uptime') {
+      renderUptime();
       return;
     }
     if (state.view === 'status') {
@@ -2832,6 +2848,10 @@
   function go(view) {
     if (view === 'wall') {
       closeSite();
+      return;
+    }
+    if (view === 'uptime') {
+      openUptime();
       return;
     }
     if (view === 'status') {
@@ -3518,6 +3538,8 @@
       // wall thirty seconds after it opened ⇒ ⇒ ⇒).
       if (state.tv) {
         loadTv();
+      } else if (state.view === 'uptime') {
+        loadUptime();
       } else if (state.view === 'status') {
         loadStatus().then(refreshStatus);
       } else if (state.view === 'sessions' || state.view === 'events') {
@@ -4612,6 +4634,182 @@
   }
 
   /**
+   * The uptime — **the servers that are watched.**
+   *
+   * **It is a category of its own** ⇒ ⇒ ⇒ (what is watched is a server ⇒
+   * ⇒ ⇒ — not a website ⇒ ⇒ ⇒ — and the websites have their own question ⇒
+   * ⇒ ⇒) ⇒ ⇒ ⇒.
+   */
+  function openUptime() {
+    state.view = 'uptime';
+    state.openSiteId = null;
+    writeHashState();
+    syncTitle();
+    renderUptime();
+    loadUptime();
+    scheduleRefresh();
+  }
+
+  /** The uptime page — the list, and the way to add one. */
+  function renderUptime() {
+    if (!wallRoot) return;
+    clear(wallRoot);
+    wallRoot.className = 'wall is-uptime';
+
+    var body = el('div', { class: 'page-body' });
+    wallRoot.appendChild(body);
+    var inner = el('div', { class: 'page-body-inner' });
+    body.appendChild(inner);
+
+    inner.appendChild(el('p', { class: 'wall-sub', text: t('uptime.subtitle') }));
+    inner.appendChild(uptimeAddForm());
+    inner.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-list' }));
+    paintUptime(state.uptimeTargets || []);
+  }
+
+  /**
+   * The way to add one — **a name and an address.**
+   *
+   * **The uptime has its own way in** ⇒ ⇒ ⇒ (it was a gear on the website's
+   * page ⇒ ⇒ ⇒ — and the uptime is not about websites ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   */
+  function uptimeAddForm() {
+    var name = el('input', { type: 'text', class: 'field-input', placeholder: t('uptime.addName') });
+    var url = el('input', { type: 'url', class: 'field-input', placeholder: t('uptime.addUrl') });
+    return el('form', {
+      class: 'uptime-add',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var value = url.value.trim();
+        if (!value) return;
+        request('/api/uptime/targets', {
+          method: 'POST',
+          body: JSON.stringify({ name: name.value.trim() || value, url: value })
+        }).then(function () {
+          name.value = '';
+          url.value = '';
+          loadUptime();
+        }).catch(function () {});
+      }
+    }, [
+      el('div', { class: 'uptime-add-fields' }, [name, url]),
+      el('button', { type: 'submit', class: 'btn btn-primary', text: t('uptime.add') }),
+      el('p', { class: 'uptime-add-hint', text: t('uptime.everyMinute') })
+    ]);
+  }
+
+  /** The servers that are watched, and how they are. */
+  function loadUptime() {
+    trace('load the uptime');
+    var window = rangeWindow();
+    return request('/api/uptime/targets?startAt=' + window.start + '&endAt=' + window.end + '&limit=10000')
+      .then(function (answer) {
+        state.uptimeTargets = (answer && answer.targets) || [];
+        paintUptime(state.uptimeTargets);
+      })
+      .catch(function (error) {
+        trace('✗ the uptime: ' + ((error && error.stack) || errorMessage(error)));
+        state.uptimeTargets = [];
+        paintUptime([]);
+      });
+  }
+
+  /** Draw the list. */
+  function paintUptime(targets) {
+    var list = document.getElementById('sumimi-uptime-list');
+    if (!list) return;
+    clear(list);
+    if (!targets.length) {
+      list.appendChild(el('div', { class: 'empty' }, [
+        el('p', { class: 'empty-title', text: t('uptime.empty') }),
+        el('p', { class: 'empty-hint', text: t('uptime.emptyHint') })
+      ]));
+      return;
+    }
+    targets.forEach(function (target) {
+      list.appendChild(uptimeRow(target));
+    });
+  }
+
+  /** One server: what it is, and how it is. */
+  function uptimeRow(target) {
+    var checks = (target.checks || []).slice().sort(function (a, b) {
+      return (uptimeAt(a) || 0) - (uptimeAt(b) || 0);
+    });
+    var last = checks.length ? checks[checks.length - 1] : null;
+    var kind = !last ? 'none' : (last.ok ? 'up' : (last.networkOk === false ? 'unknown' : 'down'));
+    var stateText = kind === 'up'
+      ? (last.status ? t('uptime.up') + ' · ' + last.status + ' · ' + latency(last.latencyMs) : t('uptime.up'))
+      : kind === 'down'
+      ? t('uptime.down') + ' · ' + (last.error || '')
+      : kind === 'unknown'
+      ? t('uptime.unknown') + ' · ' + (last.error || '')
+      : t('uptime.none');
+
+    var availability = target.availability || {};
+    var window = rangeWindow();
+    var barWindow = state.range === 'all' && checks.length
+      ? { start: uptimeAt(checks[0]), end: uptimeAt(checks[checks.length - 1]) + 1000 }
+      : window;
+
+    var facts = [];
+    if (availability.checks) facts.push(num(availability.checks) + ' ' + t('uptime.checks'));
+    if (availability.averageLatencyMs !== null && availability.averageLatencyMs !== undefined) {
+      facts.push(t('uptime.average') + ' ' + latency(availability.averageLatencyMs));
+    }
+    if (availability.unknown) facts.push(num(availability.unknown) + ' ' + t('uptime.offline'));
+
+    return el('section', { class: 'uptime-row' }, [
+      el('div', { class: 'uptime-row-head' }, [
+        el('div', { class: 'uptime-row-name' }, [
+          el('p', { class: 'uptime-row-title', text: target.name || target.url }),
+          el('p', { class: 'uptime-row-url', text: target.url })
+        ]),
+        el('div', { class: 'uptime-row-state' }, [
+          el('p', { class: 'uptime-state is-' + kind }, [
+            el('span', { class: 'uptime-state-dot' }),
+            el('span', { text: stateText })
+          ]),
+          el('p', { class: 'uptime-percent' }, [
+            el('span', { class: 'uptime-percent-value', text: typeof availability.percent === 'number' ? availability.percent.toFixed(2) + '%' : '—' }),
+            el('span', { class: 'uptime-percent-label', text: t('uptime.availability') })
+          ])
+        ])
+      ]),
+      el('div', { class: 'uptime-bar' }, uptimeBuckets(checks, barWindow).map(function (bucket) {
+        return el('span', {
+          class: 'uptime-bar-cell is-' + bucket.state,
+          title: momentLabel(new Date(bucket.start).toISOString().slice(0, 19)) +
+            ' — ' + bucket.up + '/' + bucket.count + ' ' + t('uptime.up')
+        });
+      })),
+      facts.length ? el('p', { class: 'uptime-facts', text: facts.join(' · ') }) : null,
+      el('div', { class: 'uptime-row-tools' }, [
+        el('button', {
+          type: 'button',
+          class: 'btn btn-sm',
+          title: t('uptime.checkNow'),
+          onclick: function () {
+            request('/api/uptime/targets/' + target.id + '/check', { method: 'POST' })
+              .then(function () { loadUptime(); })
+              .catch(function () {});
+          }
+        }, [t('uptime.checkNow')]),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-sm',
+          title: t('uptime.remove'),
+          onclick: function () {
+            request('/api/uptime/targets/' + target.id, { method: 'DELETE' })
+              .then(function () { loadUptime(); })
+              .catch(function () {});
+          }
+        }, ['×'])
+      ])
+    ]);
+  }
+
+  /**
    * The self-check's own refresh: **the numbers, and the curve.**
    *
    * **The page is not rebuilt** ⇒ ⇒ ⇒ (a wall that flickers every thirty
@@ -5522,13 +5720,6 @@
       requests.push(request('/api/websites/' + id + '/stats/timeseries' + statsQuery(previous) + '&metric=views'));
     }
 
-    // **The uptime** ⇒ ⇒ ⇒ (the traffic says how much came ⇒ ⇒ ⇒ — and the
-    // uptime says whether the site answered at all ⇒ ⇒ ⇒, which the traffic
-    // cannot say ⇒ ⇒ ⇒: a site that is down gets no traffic ⇒ ⇒ ⇒, and
-    // that looks exactly like a site nobody wants ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    requests.push(request('/api/websites/' + id + '/uptime' + uptimeQuery()));
-    requests.push(request('/api/websites/' + id + '/uptime/endpoints'));
-
     Promise.all(requests)
       .then(function (results) {
         stopLoading();
@@ -5562,9 +5753,7 @@
           events: results[10],
           sessions: [],
           eventLog: [],
-          previous: previous ? fillBuckets(results[13], previous) : null,
-          uptime: results[14] || null,
-          probes: (results[15] && results[15].endpoints) || []
+          previous: previous ? fillBuckets(results[13], previous) : null
         };
 
         state.site = { website: website, data: data };
@@ -5679,156 +5868,6 @@
         : (bucket.down ? 'down' : 'up');
       return bucket;
     });
-  }
-
-  /**
-   * The site's uptime — **is the website answering.**
-   *
-   * **The state right now** ⇒ ⇒ ⇒ (the newest check ⇒ ⇒ ⇒ — the reader came
-   * to know whether the site is up ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — **the availability over
-   * the window** ⇒ ⇒ ⇒ (the share of the checks that could say something ⇒
-   * ⇒ ⇒ — and the ones that could not are counted apart ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ —
-   * **and the bar** ⇒ ⇒ ⇒ (one bar per bucket of the window ⇒ ⇒ ⇒ — green
-   * when the site answered ⇒ ⇒ ⇒, red when it did not ⇒ ⇒ ⇒, grey when the
-   * check could not say anything ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-   *
-   * @param {object} website
-   * @param {object} uptime  the answer of `/uptime`
-   * @param {Array} probes  the extra addresses that are watched
-   * @param {object} window  the window in force
-   * @returns {HTMLElement}
-   */
-  function uptimeCard(website, uptime, probes, window) {
-    var answer = uptime || {};
-    var checks = (answer.checks || []).slice().sort(function (a, b) {
-      return (uptimeAt(a) || 0) - (uptimeAt(b) || 0);
-    });
-    var availability = answer.availability || {};
-    var last = checks.length ? checks[checks.length - 1] : null;
-
-    // **The state** ⇒ ⇒ ⇒ (a check that could not say anything is neither up
-    // nor down ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    var kind = !last ? 'none' : (last.ok ? 'up' : (last.networkOk === false ? 'unknown' : 'down'));
-    var stateText = kind === 'up'
-      ? (last.status ? t('uptime.up') + ' · ' + last.status + ' · ' + latency(last.latencyMs) : t('uptime.up'))
-      : kind === 'down'
-      ? t('uptime.down') + ' · ' + (last.error || '')
-      : kind === 'unknown'
-      ? t('uptime.unknown') + ' · ' + (last.error || '')
-      : t('uptime.none');
-
-    // **The bar's window** ⇒ ⇒ ⇒ (the reader's window ⇒ ⇒ ⇒ — and for
-    // "everything" the extent of the checks themselves ⇒ ⇒ ⇒, because a
-    // window of fifty-six years would be a bar of grey ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    var barWindow = window;
-    if (state.range === 'all' && checks.length) {
-      barWindow = {
-        start: uptimeAt(checks[0]),
-        end: uptimeAt(checks[checks.length - 1]) + 1000
-      };
-    }
-
-    // **The bar** ⇒ ⇒ ⇒ (one bar per bucket of the window ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    var bars = el('div', { class: 'uptime-bar' }, uptimeBuckets(checks, barWindow).map(function (bucket) {
-      return el('span', {
-        class: 'uptime-bar-cell is-' + bucket.state,
-        title: momentLabel(new Date(bucket.start).toISOString().slice(0, 19)) +
-          ' — ' + bucket.up + '/' + bucket.count + ' ' + t('uptime.up')
-      });
-    }));
-
-    // **The numbers** ⇒ ⇒ ⇒ (the share the reader came for ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    var percent = typeof availability.percent === 'number' ? availability.percent : null;
-    var facts = [];
-    if (availability.checks) facts.push(num(availability.checks) + ' ' + t('uptime.checks'));
-    if (availability.averageLatencyMs !== null && availability.averageLatencyMs !== undefined) {
-      facts.push(t('uptime.average') + ' ' + latency(availability.averageLatencyMs));
-    }
-    if (availability.unknown) {
-      facts.push(num(availability.unknown) + ' ' + t('uptime.offline'));
-    }
-
-    // **The addresses that are watched** ⇒ ⇒ ⇒ (the website's own domain ⇒
-    // ⇒ ⇒, and the ones that matter to it — the login page, the API ⇒ ⇒ ⇒)
-    // ⇒ ⇒ ⇒.
-    var probeList = el('div', { class: 'uptime-probes' }, [
-      el('p', { class: 'uptime-probes-title', text: t('uptime.probes') }),
-      el('p', { class: 'uptime-probe' }, [
-        el('span', { class: 'uptime-probe-url', text: website.domain || '' })
-      ])
-    ].concat((probes || []).map(function (url) {
-      return el('p', { class: 'uptime-probe' }, [
-        el('span', { class: 'uptime-probe-url', text: url }),
-        el('button', {
-          type: 'button',
-          class: 'uptime-probe-x',
-          title: t('uptime.removeProbe'),
-          'aria-label': t('uptime.removeProbe') + ' ' + url,
-          onclick: function () {
-            request('/api/websites/' + website.id + '/uptime/endpoints?url=' + encodeURIComponent(url), {
-              method: 'DELETE'
-            }).then(function () { loadSite(); }).catch(function () {});
-          }
-        }, ['×'])
-      ]);
-    })));
-
-    var addInput = el('input', {
-      type: 'url',
-      class: 'field-input uptime-probe-input',
-      placeholder: 'https://…'
-    });
-    var probeForm = el('form', {
-      class: 'uptime-probe-form',
-      onsubmit: function (event) {
-        event.preventDefault();
-        var url = addInput.value.trim();
-        if (!url) return;
-        request('/api/websites/' + website.id + '/uptime/endpoints', {
-          method: 'POST',
-          body: { url: url }
-        }).then(function () {
-          addInput.value = '';
-          loadSite();
-        }).catch(function () {});
-      }
-    }, [
-      addInput,
-      el('button', { type: 'submit', class: 'btn btn-sm', text: t('uptime.addProbe') })
-    ]);
-
-    return el('section', { class: 'card card-wide uptime-card' }, [
-      el('h2', { class: 'card-title' }, [
-        el('span', { text: t('uptime.title') }),
-        el('span', { class: 'card-note', text: rangeLabel() }),
-        el('button', {
-          type: 'button',
-          class: 'btn btn-sm',
-          title: t('uptime.checkNow'),
-          onclick: function () {
-            request('/api/websites/' + website.id + '/uptime', { method: 'POST' })
-              .then(function () { loadSite(); })
-              .catch(function () {});
-          }
-        }, [t('uptime.checkNow')])
-      ]),
-      el('div', { class: 'uptime-body' }, [
-        el('div', { class: 'uptime-top' }, [
-          el('p', { class: 'uptime-state is-' + kind }, [
-            el('span', { class: 'uptime-state-dot' }),
-            el('span', { text: stateText })
-          ]),
-          el('p', { class: 'uptime-percent' }, [
-            el('span', { class: 'uptime-percent-value', text: percent === null ? '—' : percent.toFixed(2) + '%' }),
-            el('span', { class: 'uptime-percent-label', text: t('uptime.availability') })
-          ])
-        ]),
-        bars,
-        facts.length ? el('p', { class: 'uptime-facts', text: facts.join(' · ') }) : null,
-        probeList,
-        probeForm
-      ])
-    ]);
   }
 
   /**
@@ -6028,11 +6067,6 @@
       metricTile(t('metric.bounces'), data.stats && data.stats.bounces, 'bounces'),
       metricTile(t('metric.duration'), data.stats && data.stats.visitDuration, 'duration')
     ]));
-
-    // **The uptime** ⇒ ⇒ ⇒ (the traffic says how much came ⇒ ⇒ ⇒; the
-    // uptime says whether the site answered at all ⇒ ⇒ ⇒ — a different
-    // question ⇒ ⇒ ⇒, so a card of its own ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    inner.appendChild(uptimeCard(website, data.uptime, data.probes, rangeWindow()));
 
     // The traffic chart.
     // **The shape of the chart is the reader's** ⇒ ⇒ ⇒ (the bars are the
@@ -7527,6 +7561,8 @@
     // the wall thirty seconds after it opened ⇒ ⇒ ⇒).
     if (state.tv) {
       loadTv();
+    } else if (state.view === 'uptime') {
+      openUptime();
     } else if (state.view === 'status') {
       loadStatus().then(refreshStatus);
     } else if (state.view === 'sessions' || state.view === 'events') {
@@ -7653,7 +7689,10 @@
     // own load finished ⇒ ⇒ ⇒, and on a slow instance it stayed the wall
     // for a while ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
     debug.then(function () {
-    if (state.view === 'status') {
+    if (state.view === 'uptime') {
+      openUptime();
+      scheduleRefresh();
+    } else if (state.view === 'status') {
       openStatus();
       scheduleRefresh();
     } else {
@@ -7674,6 +7713,8 @@
         openConfig(state.openSiteId);
       } else if (state.openSiteId && findWebsite(state.openSiteId)) {
         openSite(state.openSiteId);
+      } else if (state.view === 'uptime') {
+        openUptime();
       } else if (state.view === 'status') {
         // **A link to a page opens that page** ⇒ ⇒ ⇒ (#view=status used to
         // show the wall ⇒ ⇒ ⇒ — the address said one thing and the screen
@@ -7708,6 +7749,8 @@
     // and the same happened to the settings page ⇒ ⇒ ⇒).
     if (state.openSiteId) {
       openSite(state.openSiteId);
+    } else if (state.view === 'uptime') {
+      openUptime();
     } else if (state.view === 'status') {
       openStatus();
     } else if (state.view === 'settings') {

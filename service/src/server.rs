@@ -732,28 +732,29 @@ pub async fn serve_with_geo(
 }
 
 
-/// Check every website and record the answers.
+/// Check every server that is watched and record the answers.
+///
+/// **What is watched is a server** ⇒ ⇒ ⇒ (the uptime is its own kind of thing
+/// ⇒ ⇒ ⇒ — the websites have their own question ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
 ///
 /// The check is a blocking HTTP call, so it happens on a thread that is allowed
-/// to block. A website that cannot be reached is recorded too — with the note
+/// to block. A server that cannot be reached is recorded too — with the note
 /// that **our** network was the problem, when that is what it was.
 async fn check_the_websites(state: &AppState, timeout: std::time::Duration) {
-    let websites = state.storage.websites().unwrap_or_default();
-    for website in websites {
-        let id = website.id.clone();
+    let targets = state.instance.uptime_targets().unwrap_or_default();
+    for target in targets {
+        let id = target.id.clone();
 
-        // The website's own domain, plus every endpoint that was configured
-        // for it — the health check, the login page, the API.
+        // The server itself, plus every address that was configured for it —
+        // the health check, the login page, the API.
         let mut urls: Vec<String> = Vec::new();
-        if let Some(domain) = website.domain.as_deref() {
-            let domain = domain.trim();
-            if !domain.is_empty() {
-                urls.push(if domain.starts_with("http://") || domain.starts_with("https://") {
-                    domain.to_string()
-                } else {
-                    format!("https://{domain}")
-                });
-            }
+        let url = target.url.trim();
+        if !url.is_empty() {
+            urls.push(if url.starts_with("http://") || url.starts_with("https://") {
+                url.to_string()
+            } else {
+                format!("https://{url}")
+            });
         }
         urls.extend(state.instance.uptime_endpoints(&id).unwrap_or_default());
 

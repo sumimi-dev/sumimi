@@ -546,9 +546,13 @@ impl Config {
         }
 
         // The uptime checker: every five minutes, with ten seconds to answer.
+        // **Once a minute** ⇒ ⇒ ⇒ (that is enough to see an outage ⇒ ⇒ ⇒ —
+        // and more often than that is a probe that hammers the server for no
+        // new information ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
         let uptime_interval_secs = env_any("SUMIMI_UPTIME_INTERVAL_SECS")
             .and_then(|v| v.parse().ok())
-            .unwrap_or(300);
+            .unwrap_or(60)
+            .max(60);
         let uptime_timeout_secs = env_any("SUMIMI_UPTIME_TIMEOUT_SECS")
             .and_then(|v| v.parse().ok())
             .unwrap_or(10);

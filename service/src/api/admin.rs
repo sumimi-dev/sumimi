@@ -504,19 +504,150 @@ pub async fn remove_member(
 }
 
 // --------------------------------------------------------------------------------------
-// The uptime
+// The uptime — **the servers that are watched.**
+//
+// The uptime is its own kind of thing: what is watched is a **server** (an
+// address that answers), not a website. The websites have their own
+// question — how much traffic came — and this one is "is it up".
 // --------------------------------------------------------------------------------------
 
-/// The body of an uptime check.
+/// The body of an uptime target: **a server to watch.**
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct UptimeRequest {
-    /// The URL to check. Defaults to the website's own domain.
+pub struct TargetRequest {
+    /// The name a reader knows it by.
     #[serde(default)]
-    pub url: Option<String>,
-    /// How long to wait for an answer, in seconds.
+    pub name: Option<String>,
+    /// The address that is asked.
+    pub url: String,
+}
+
+/// The window of an uptime question.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UptimeQuery {
+    /// The start of the window, in milliseconds since the epoch.
     #[serde(default)]
-    pub timeout: Option<u64>,
+    pub start_at: Option<i64>,
+    /// The end of the window, in milliseconds since the epoch.
+    #[serde(default)]
+    pub end_at: Option<i64>,
+    /// How many checks to return.
+    #[serde(default)]
+    pub limit: Option<i64>,
+}
+
+/// `GET /api/uptime/targets` — the servers that are watched.
+///
+/// **Each one says how it is** ⇒ ⇒ ⇒ (the newest check ⇒ ⇒ ⇒, and the
+/// availability over the window ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+pub async fn uptime_targets(
+    State(state): State<AppState>,
+    Query(query): Query<UptimeQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let targets = state.instance.uptime_targets()?;
+    let mut out = Vec::new();
+    for target in targets {
+        let checks = checks_in_window(&state, &target.id, &query)?;
+        let availability = crate::uptime::Availability::of(&checks);
+        let mut value = serde_json::to_value(&target).unwrap_or(serde_json::Value::Null);
+        if let Some(object) = value.as_object_mut() {
+            object.insert("availability".into(), serde_json::to_value(&availability).unwrap_or_default());
+            object.insert("lastCheck".into(), checks.last().cloned().map(|check| serde_json::to_value(check).unwrap_or_default()).unwrap_or(serde_json::Value::Null));
+            object.insert("checks".into(), serde_json::to_value(&checks).unwrap_or_default());
+        }
+        out.push(value);
+    }
+    Ok(Json(serde_json::json!({ "targets": out })))
+}
+
+/// `POST /api/uptime/targets` — watch a server.
+pub async fn add_uptime_target(
+    State(state): State<AppState>,
+    Json(request): Json<TargetRequest>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let url = request.url.trim().to_string();
+    if url.is_empty() {
+        return Err(ApiError::BadRequest("the target needs a URL".into()));
+    }
+    let name = request
+        .name
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| url.clone());
+    let target = crate::uptime::UptimeTarget {
+        id: uuid::Uuid::new_v4().to_string(),
+        name,
+        url,
+        created_at: chrono::Utc::now().naive_utc(),
+    };
+    state.instance.add_uptime_target(&target)?;
+    Ok(Json(serde_json::json!({ "target": target })))
+}
+
+/// `DELETE /api/uptime/targets/{id}` — stop watching a server.
+pub async fn remove_uptime_target(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let removed = state.instance.remove_uptime_target(&id)?;
+    if !removed {
+        return Err(ApiError::NotFound(format!("no target '{id}'")));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `GET /api/uptime/targets/{id}` — one server, its checks and its addresses.
+pub async fn uptime_target(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<UptimeQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let target = state
+        .instance
+        .uptime_targets()?
+        .into_iter()
+        .find(|target| target.id == id)
+        .ok_or_else(|| ApiError::NotFound(format!("no target '{id}'")))?;
+    let checks = checks_in_window(&state, &id, &query)?;
+    Ok(Json(serde_json::json!({
+        "target": target,
+        "checks": checks,
+        "availability": crate::uptime::Availability::of(&checks),
+        "endpoints": state.instance.uptime_endpoints(&id)?,
+    })))
+}
+
+/// `POST /api/uptime/targets/{id}/check` — ask the server now, and record it.
+pub async fn check_uptime(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let target = state
+        .instance
+        .uptime_targets()?
+        .into_iter()
+        .find(|target| target.id == id)
+        .ok_or_else(|| ApiError::NotFound(format!("no target '{id}'")))?;
+
+    let checker = crate::uptime::Checker::with_timeout(std::time::Duration::from_secs(
+        state.config.uptime_timeout_secs.clamp(1, 60),
+    ));
+
+    // The check is a blocking HTTP call: it happens on a thread that is allowed
+    // to block, never on the request path.
+    let url = target.url.clone();
+    let target_id = target.id.clone();
+    let check = tokio::task::spawn_blocking(move || checker.record(&target_id, &url))
+        .await
+        .map_err(|err| ApiError::BadRequest(format!("the check failed: {err}")))?;
+
+    state.instance.record_uptime(&check)?;
+
+    Ok(Json(serde_json::json!({
+        "check": check,
+        "availability": crate::uptime::Availability::of(std::slice::from_ref(&check)),
+    })))
 }
 
 /// The body of an endpoint to watch.
@@ -535,48 +666,7 @@ pub struct EndpointQuery {
     pub url: String,
 }
 
-/// `POST /api/websites/{id}/uptime` — check the website and record the answer.
-///
-/// The check rules out **our** network: when the site does not answer, two
-/// references are asked as well, so "the site is down" and "we are offline"
-/// are not confused.
-pub async fn check_uptime(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-    Json(request): Json<UptimeRequest>,
-) -> Result<Json<serde_json::Value>, ApiError> {
-    let website = state
-        .storage
-        .website(&id)?
-        .ok_or_else(|| ApiError::NotFound(format!("no website '{id}'")))?;
-
-    let url = match request.url {
-        Some(url) => url,
-        None => website_url(website.domain.as_deref().unwrap_or_default()),
-    };
-
-    let timeout = std::time::Duration::from_secs(request.timeout.unwrap_or(10).clamp(1, 60));
-    let checker = crate::uptime::Checker::with_timeout(timeout);
-
-    // The check is a blocking HTTP call: it happens on a thread that is allowed
-    // to block, never on the request path.
-    let check = tokio::task::spawn_blocking(move || checker.record(&id, &url))
-        .await
-        .map_err(|err| ApiError::BadRequest(format!("the check failed: {err}")))?;
-
-    state.instance.record_uptime(&check)?;
-
-    Ok(Json(serde_json::json!({
-        "check": check,
-        "availability": crate::uptime::Availability::of(std::slice::from_ref(&check)),
-    })))
-}
-
-/// `GET /api/websites/{id}/uptime/endpoints` — the extra endpoints of a
-/// website.
-///
-/// The website's own domain is always watched; these are the **other** ones —
-/// the health check, the login page, the API.
+/// `GET /api/uptime/targets/{id}/endpoints` — the other addresses of a server.
 pub async fn uptime_endpoints(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -586,7 +676,7 @@ pub async fn uptime_endpoints(
     })))
 }
 
-/// `POST /api/websites/{id}/uptime/endpoints` — watch another endpoint.
+/// `POST /api/uptime/targets/{id}/endpoints` — watch another address.
 pub async fn add_uptime_endpoint(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -603,106 +693,35 @@ pub async fn add_uptime_endpoint(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `DELETE /api/websites/{id}/uptime/endpoints?url=…` — stop watching an
-/// endpoint.
-///
-/// The URL is a query parameter, not a body: a `DELETE` with a body is awkward
-/// in every HTTP client.
+/// `DELETE /api/uptime/targets/{id}/endpoints` — stop watching an address.
 pub async fn remove_uptime_endpoint(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(query): Query<EndpointQuery>,
 ) -> Result<StatusCode, ApiError> {
-    let url = query.url.trim();
-    if url.is_empty() {
-        return Err(ApiError::BadRequest("which endpoint?".into()));
+    let removed = state
+        .instance
+        .remove_uptime_endpoint(&id, query.url.trim())
+        .map_err(|err| ApiError::BadRequest(err.to_string()))?;
+    if !removed {
+        return Err(ApiError::NotFound("no such endpoint".into()));
     }
-    if state.instance.remove_uptime_endpoint(&id, url)? {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(ApiError::NotFound(format!(
-            "'{url}' was not being watched"
-        )))
-    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /api/websites/{id}/uptime/check` — check **every** endpoint of a
-/// website and record the answers.
-///
-/// The website's own domain and each of the extra endpoints are checked.
-pub async fn check_all_uptime(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-    Json(request): Json<UptimeRequest>,
-) -> Result<Json<serde_json::Value>, ApiError> {
-    let website = state
-        .storage
-        .website(&id)?
-        .ok_or_else(|| ApiError::NotFound(format!("no website '{id}'")))?;
-
-    let mut urls = Vec::new();
-    if let Some(domain) = website.domain.as_deref() {
-        let url = website_url(domain);
-        if !url.is_empty() {
-            urls.push(url);
-        }
-    }
-    urls.extend(state.instance.uptime_endpoints(&id)?);
-
-    let timeout = std::time::Duration::from_secs(request.timeout.unwrap_or(10).clamp(1, 60));
-    let checker = crate::uptime::Checker::with_timeout(timeout);
-
-    let mut checks = Vec::new();
-    for url in urls {
-        let checked = tokio::task::spawn_blocking({
-            let checker = checker.clone();
-            let id = id.clone();
-            let url = url.clone();
-            move || checker.record(&id, &url)
-        })
-        .await
-        .map_err(|err| ApiError::BadRequest(format!("the check failed: {err}")))?;
-        state.instance.record_uptime(&checked)?;
-        checks.push(checked);
-    }
-
-    Ok(Json(serde_json::json!({
-        "checks": checks,
-        "availability": crate::uptime::Availability::of(&checks),
-    })))
-}
-
-/// The window of an uptime question.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UptimeQuery {
-    /// The start of the window, in milliseconds since the epoch.
-    #[serde(default)]
-    pub start_at: Option<i64>,
-    /// The end of the window, in milliseconds since the epoch.
-    #[serde(default)]
-    pub end_at: Option<i64>,
-    /// How many checks to return.
-    #[serde(default)]
-    pub limit: Option<i64>,
-}
-
-/// `GET /api/websites/{id}/uptime` — the uptime history and the availability.
-///
-/// The latest first, so the panel can draw the newest on the right.
-///
-/// **The window is the reader's** ⇒ ⇒ ⇒ (the availability of "the last
-/// seven days" is the availability of the checks inside those seven days ⇒
-/// ⇒ ⇒ — and not the availability of the last hundred checks ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-pub async fn uptime_history(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-    Query(query): Query<UptimeQuery>,
-) -> Result<Json<serde_json::Value>, ApiError> {
+/// The checks of a target inside the window that was asked for.
+fn checks_in_window(
+    state: &AppState,
+    target_id: &str,
+    query: &UptimeQuery,
+) -> Result<Vec<crate::uptime::UptimeCheck>, ApiError> {
     let limit = query.limit.unwrap_or(10_000).clamp(1, 10_000);
     let since = query.start_at.unwrap_or(0) / 1000;
-    let checks = state.instance.uptime_checks(&id, since, limit)?;
-    let checks = match query.end_at {
+    let checks = state
+        .instance
+        .uptime_checks(target_id, since, limit)
+        .map_err(|err| ApiError::BadRequest(err.to_string()))?;
+    Ok(match query.end_at {
         Some(end) => {
             let end = end / 1000;
             checks
@@ -711,24 +730,7 @@ pub async fn uptime_history(
                 .collect()
         }
         None => checks,
-    };
-    Ok(Json(serde_json::json!({
-        "checks": checks,
-        "availability": crate::uptime::Availability::of(&checks),
-    })))
-}
-
-/// The URL of a website's domain.
-fn website_url(domain: &str) -> String {
-    let domain = domain.trim();
-    if domain.is_empty() {
-        return String::new();
-    }
-    if domain.starts_with("http://") || domain.starts_with("https://") {
-        domain.to_string()
-    } else {
-        format!("https://{domain}")
-    }
+    })
 }
 
 // --------------------------------------------------------------------------------------

@@ -474,16 +474,19 @@ pub fn router(state: AppState) -> Router {
             get(admin::cache_stats).delete(admin::purge_cache),
         )
         // --- the uptime ---
+        // **The uptime is its own thing** ⇒ ⇒ ⇒ (what is watched is a server
+        // ⇒ ⇒ ⇒ — not a website ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
         .route(
-            "/api/websites/{id}/uptime",
-            get(admin::uptime_history).post(admin::check_uptime),
+            "/api/uptime/targets",
+            get(admin::uptime_targets).post(admin::add_uptime_target),
         )
         .route(
-            "/api/websites/{id}/uptime/check",
-            post(admin::check_all_uptime),
+            "/api/uptime/targets/{id}",
+            get(admin::uptime_target).delete(admin::remove_uptime_target),
         )
+        .route("/api/uptime/targets/{id}/check", post(admin::check_uptime))
         .route(
-            "/api/websites/{id}/uptime/endpoints",
+            "/api/uptime/targets/{id}/endpoints",
             get(admin::uptime_endpoints)
                 .post(admin::add_uptime_endpoint)
                 .delete(admin::remove_uptime_endpoint),

@@ -36,8 +36,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UptimeCheck {
-    /// The website that was checked.
-    pub website_id: String,
+    /// The target that was checked — **a server, not a website.**
+    ///
+    /// **The uptime is its own kind of thing** ⇒ ⇒ ⇒ (what is watched is a
+    /// host ⇒ ⇒ ⇒ — a website is only one thing that can be watched ⇒ ⇒ ⇒)
+    /// ⇒ ⇒ ⇒.
+    pub target_id: String,
     /// When the check happened.
     pub at: NaiveDateTime,
     /// Did the website answer?
@@ -54,6 +58,24 @@ pub struct UptimeCheck {
     /// `Some(false)` when the references failed too: **we** are offline, and
     /// the site is not to blame.
     pub network_ok: Option<bool>,
+}
+
+/// Something that is watched — **a server.**
+///
+/// The uptime is its own kind of thing ⇒ ⇒ ⇒: what is watched is a host ⇒
+/// ⇒ ⇒ (an address that answers ⇒ ⇒ ⇒), and a website is only one of the
+/// things that can be watched ⇒ ⇒ ⇒.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UptimeTarget {
+    /// The id of the target.
+    pub id: String,
+    /// The name a reader knows it by.
+    pub name: String,
+    /// The address that is asked.
+    pub url: String,
+    /// When it was added.
+    pub created_at: NaiveDateTime,
 }
 
 /// What a check found.
@@ -175,7 +197,7 @@ impl Checker {
     }
 
     /// The check as a record, ready to be stored.
-    pub fn record(&self, website_id: &str, url: &str) -> UptimeCheck {
+    pub fn record(&self, target_id: &str, url: &str) -> UptimeCheck {
         let at = crate::db::now();
         let started = Instant::now();
         let (ok, status, latency_ms, error, network_ok) = match self.request(url) {
@@ -206,7 +228,7 @@ impl Checker {
         };
 
         UptimeCheck {
-            website_id: website_id.to_string(),
+            target_id: target_id.to_string(),
             at,
             ok,
             status,

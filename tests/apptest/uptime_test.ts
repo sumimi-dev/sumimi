@@ -48,46 +48,66 @@ async function card(browser: Browser) {
   })()`);
 }
 
-Deno.test("the site's page says whether the site is answering", async () => {
+Deno.test("the uptime page says whether the servers answer", async () => {
   const instance = await startInstance();
   const browser = await Browser.launch();
   try {
     await browser.initScript(plant(instance.token));
 
-    // **A probe that answers** ⇒ ⇒ ⇒ (the instance's own heartbeat ⇒ ⇒ ⇒ —
+    // **A server that answers** ⇒ ⇒ ⇒ (the instance's own heartbeat ⇒ ⇒ ⇒ —
     // so the check succeeds without touching the internet ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    const probe = `${instance.url}/api/heartbeat`;
-    await instance.api(`/api/websites/${instance.websiteId}/uptime/endpoints`, {
+    const url = `${instance.url}/api/heartbeat`;
+    await instance.api("/api/uptime/targets", {
       method: "POST",
-      body: JSON.stringify({ url: probe }),
+      body: JSON.stringify({ name: "The instance", url }),
     });
-    await instance.api(`/api/websites/${instance.websiteId}/uptime`, {
+    await instance.api("/api/uptime/targets", {
       method: "POST",
-      body: JSON.stringify({ url: probe }),
+      body: JSON.stringify({ name: "Second", url: `${instance.url}/api/heartbeat` }),
     });
 
-    await browser.goto(`${instance.url}/?cb=${Date.now()}#view=site&site=${instance.websiteId}&range=7d`);
-    await browser.waitForLog(/load the site/);
+    const targets = await instance.api<{ targets: { id: string; name: string; url: string }[] }>(
+      "/api/uptime/targets",
+    );
+    assertEquals(targets.targets.length, 2, "the two servers that were added");
+    await instance.api(`/api/uptime/targets/${targets.targets[0].id}/check`, { method: "POST" });
+
+    await browser.goto(`${instance.url}/?cb=${Date.now()}#view=uptime`);
+    await browser.waitForLog(/load the uptime/);
     await browser.waitForSettled();
 
-    const drawn = await card(browser);
-    assertEquals(drawn.found, true, "the site's page has an uptime card");
+    // **The uptime is a category of its own** ⇒ ⇒ ⇒ (its own entry in the
+    // bar ⇒ ⇒ ⇒ — and not the website's page ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    const nav = await browser.eval<string[]>(
+      `Array.from(document.querySelectorAll('.side-link')).map(n => n.textContent.trim())`,
+    );
+    assertEquals(nav.includes("Uptime"), true, `the bar has the uptime: ${nav.join(", ")}`);
 
-    // **The state is the newest check** ⇒ ⇒ ⇒ (the site answered ⇒ ⇒ ⇒ — so
-    // the card says so ⇒ ⇒ ⇒).
-    assertEquals(drawn.state.includes("up"), true, `the state says the site is up: ${drawn.state}`);
+    const drawn = await browser.eval<{
+      rows: number;
+      names: string[];
+      states: string[];
+      percents: string[];
+      bars: number;
+      hasAdd: boolean;
+    }>(`(() => {
+      const rows = Array.from(document.querySelectorAll('.uptime-row'));
+      return {
+        rows: rows.length,
+        names: rows.map(r => (r.querySelector('.uptime-row-title') || {}).textContent || ''),
+        states: rows.map(r => (r.querySelector('.uptime-state') || {}).textContent || ''),
+        percents: rows.map(r => (r.querySelector('.uptime-percent-value') || {}).textContent || ''),
+        bars: document.querySelectorAll('.uptime-bar-cell').length,
+        hasAdd: !!document.querySelector('.uptime-add')
+      };
+    })()`);
 
-    // **The share is the share** ⇒ ⇒ ⇒ (one check, and it was good ⇒ ⇒ ⇒).
-    assertEquals(drawn.percent, "100.00%", "the availability of one good check is a hundred");
-
-    // **The bar has a bar** ⇒ ⇒ ⇒ (the window's buckets ⇒ ⇒ ⇒).
+    assertEquals(drawn.rows, 2, "the two servers are on the page");
+    assertEquals(drawn.names.includes("The instance"), true, `the names: ${drawn.names.join(", ")}`);
+    assertEquals(drawn.hasAdd, true, "the page has its own way to add one");
     assertEquals(drawn.bars > 0, true, "the bar is drawn");
-    assertEquals(drawn.down, 0, "nothing was down");
-
-    // **A website can have more than one probe** ⇒ ⇒ ⇒ (its own domain and
-    // the addresses that matter to it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    assertEquals(drawn.probes.length, 2, `the domain and the probe: ${drawn.probes.join(", ")}`);
-    assertEquals(drawn.probes.includes(probe), true, "the probe that was added is watched");
+    assertEquals(drawn.states[0].includes("up"), true, `the state says the server is up: ${drawn.states[0]}`);
+    assertEquals(drawn.percents[0], "100.00%", "the availability of one good check is a hundred");
   } finally {
     await browser.close();
     await instance.stop();
@@ -96,31 +116,28 @@ Deno.test("the site's page says whether the site is answering", async () => {
 
 Deno.test("the availability is over the window the reader is looking at", async () => {
   const instance = await startInstance();
-  const browser = await Browser.launch();
   try {
-    await browser.initScript(plant(instance.token));
-
-    const probe = `${instance.url}/api/heartbeat`;
-    await instance.api(`/api/websites/${instance.websiteId}/uptime`, {
+    const url = `${instance.url}/api/heartbeat`;
+    const added = await instance.api<{ target: { id: string } }>("/api/uptime/targets", {
       method: "POST",
-      body: JSON.stringify({ url: probe }),
+      body: JSON.stringify({ name: "The instance", url }),
     });
+    await instance.api(`/api/uptime/targets/${added.target.id}/check`, { method: "POST" });
 
     // **The question has a window** ⇒ ⇒ ⇒ (the availability of "the last
     // seven days" is the availability of the checks inside those seven days
     // ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
     const now = Date.now();
-    const inside = await instance.api<{ availability: { checks: number } }>(
-      `/api/websites/${instance.websiteId}/uptime?startAt=${now - 7 * 86400000}&endAt=${now + 60000}&limit=10000`,
+    const inside = await instance.api<{ targets: { availability: { checks: number } }[] }>(
+      `/api/uptime/targets?startAt=${now - 7 * 86400000}&endAt=${now + 60000}&limit=10000`,
     );
-    assertEquals(inside.availability.checks, 1, "the check is inside the window");
+    assertEquals(inside.targets[0].availability.checks, 1, "the check is inside the window");
 
-    const outside = await instance.api<{ availability: { checks: number } }>(
-      `/api/websites/${instance.websiteId}/uptime?startAt=${now - 60000}&endAt=${now - 30000}&limit=10000`,
+    const outside = await instance.api<{ targets: { availability: { checks: number } }[] }>(
+      `/api/uptime/targets?startAt=${now - 60000}&endAt=${now - 30000}&limit=10000`,
     );
-    assertEquals(outside.availability.checks, 0, "the check is outside that window");
+    assertEquals(outside.targets[0].availability.checks, 0, "the check is outside that window");
   } finally {
-    await browser.close();
     await instance.stop();
   }
 });

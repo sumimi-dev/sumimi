@@ -3609,3 +3609,93 @@ p {
   min-width: 0;
   height: 30px;
 }
+
+/* --- the uptime: a category of its own ------------------------------------
+   **What is watched is a server** ⇒ ⇒ ⇒ (the uptime is not about websites
+   ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+
+.wall.is-uptime {
+  overflow-y: auto;
+}
+
+.uptime-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+}
+
+.uptime-add-fields {
+  display: flex;
+  flex: 1;
+  min-width: 240px;
+  gap: 10px;
+}
+
+.uptime-add-fields .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.uptime-add-hint {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+
+.uptime-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.uptime-row {
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+}
+
+.uptime-row-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.uptime-row-name {
+  min-width: 0;
+}
+
+.uptime-row-title {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+
+.uptime-row-url {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uptime-row-state {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 18px;
+}
+
+.uptime-row-tools {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}

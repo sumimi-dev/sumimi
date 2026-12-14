@@ -114,22 +114,25 @@ try {
   say("the shares are shares", (site.shares as string[]).every((s) => /^\d+\.\d%$/.test(s)), (site.shares as string[]).join(" "));
   say("the cards say what they count", (site.heads as string[]).includes("浏览量"), (site.heads as string[]).join(" "));
 
-  // --- the uptime: the site answered, and the page says so ---
+  // --- the uptime: its own category, with its own way in ---
+  await browser.goto(`${BASE}/?cb=${Date.now()}#view=uptime`);
+  await new Promise((r) => setTimeout(r, 6000));
   const uptime = await browser.eval<Record<string, unknown>>(`(() => {
-    const card = document.querySelector('.uptime-card');
-    if (!card) return { found: false };
+    const nav = Array.from(document.querySelectorAll('.side-link')).map(n => n.textContent.trim());
     return {
-      found: true,
-      state: (card.querySelector('.uptime-state') || {}).textContent || '',
-      percent: (card.querySelector('.uptime-percent-value') || {}).textContent || '',
-      bars: card.querySelectorAll('.uptime-bar-cell').length,
-      probes: card.querySelectorAll('.uptime-probe-url').length
+      nav: nav.some(label => label === 'Uptime' || label === '可用性'),
+      rows: document.querySelectorAll('.uptime-row').length,
+      add: !!document.querySelector('.uptime-add'),
+      bars: document.querySelectorAll('.uptime-bar-cell').length,
+      states: Array.from(document.querySelectorAll('.uptime-state')).map(n => n.textContent.trim())
     };
   })()`);
-  say("the site's page has an uptime card", uptime.found === true, `${uptime.found}`);
-  say("the uptime says whether the site is up", String(uptime.state).length > 0, `${uptime.state}`);
+  say("the bar has an uptime of its own", uptime.nav === true, `${uptime.nav}`);
+  say("the uptime page has its own way to add one", uptime.add === true, `${uptime.add}`);
+  say("the uptime lists the servers it watches", Number(uptime.rows) > 0, `${uptime.rows} servers`);
+  say("the uptime says whether they answer", (uptime.states as string[]).length > 0, (uptime.states as string[]).join(" | "));
   say("the uptime has a bar", Number(uptime.bars) > 0, `${uptime.bars} bars`);
-  say("the uptime watches the site's own address", Number(uptime.probes) > 0, `${uptime.probes} probes`);
+  await browser.screenshot("/tmp/v-uptime.png");
 
   await browser.screenshot("/tmp/v-site.png");
 } finally {
