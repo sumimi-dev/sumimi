@@ -141,6 +141,69 @@ Deno.test("a website's settings stand by its name, and the others do not", async
   }
 });
 
+Deno.test("clicking the bar moves the light with it", async () => {
+  const instance = await startInstance();
+  const browser = await Browser.launch();
+  try {
+    await browser.initScript(plant(instance.token, instance.clock));
+    await browser.goto(`${instance.url}/?cb=${Date.now()}`);
+    await browser.waitForSettled();
+
+    // **What the bar says after every click** ⇒ ⇒ (the page that is lit and
+    // the website that is lit ⇒ ⇒).
+    const said = async () => await browser.eval<{ page: string; site: string }>(`(() => {
+      const link = document.querySelector('.side-link.is-active');
+      const site = document.querySelector('.side-site.is-active');
+      return {
+        page: link ? (link.textContent || '').trim() : '',
+        site: site ? ((site.querySelector('.side-site-name') || {}).textContent || '') : ''
+      };
+    })()`);
+
+    // **The overview is lit** ⇒ ⇒ (and nothing else ⇒ ⇒).
+    let now = await said();
+    assertEquals(now.page, "Site overview", "the overview is lit");
+    assertEquals(now.site, "", "no website is lit");
+
+    // **Clicking a website lights that website** ⇒ ⇒ (the bar is not rebuilt
+    // when the page changes ⇒ ⇒ — so the light has to be moved by hand ⇒
+    // ⇒ ⇒) ⇒ ⇒.
+    const first = await browser.eval<string>(`(() => {
+      const node = document.querySelector('.side-site');
+      return node ? ((node.querySelector('.side-site-name') || {}).textContent || '') : '';
+    })()`);
+    await browser.click(".side-site");
+    await browser.waitForSettled();
+    now = await said();
+    assertEquals(now.page, "", "the overview is not lit on a website's page");
+    assertEquals(now.site, first, "the website that was clicked is lit");
+
+    // **Clicking the health page lights it** ⇒ ⇒.
+    await browser.click(".side-list .side-link:nth-of-type(2)");
+    await browser.waitForSettled();
+    now = await said();
+    assertEquals(now.page, "Health management", "the health page is lit");
+    assertEquals(now.site, "", "no website is lit on the health page");
+
+    // **Clicking the global settings lights them** ⇒ ⇒.
+    await browser.click(".side-list .side-link:nth-of-type(3)");
+    await browser.waitForSettled();
+    now = await said();
+    assertEquals(now.page, "Global settings", "the settings are lit");
+    assertEquals(now.site, "", "no website is lit on the settings");
+
+    // **And back to the overview** ⇒ ⇒.
+    await browser.click(".side-list .side-link:nth-of-type(1)");
+    await browser.waitForSettled();
+    now = await said();
+    assertEquals(now.page, "Site overview", "the overview is lit again");
+    assertEquals(now.site, "", "no website is lit");
+  } finally {
+    await browser.close();
+    await instance.stop();
+  }
+});
+
 Deno.test("the pointer and the page look different", async () => {
   const instance = await startInstance();
   const browser = await Browser.launch();

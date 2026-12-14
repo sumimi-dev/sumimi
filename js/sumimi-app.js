@@ -2338,20 +2338,11 @@
      * @returns {HTMLElement}
      */
     function navLink(label, view) {
-      // **One thing says "you are here"** ⇒ ⇒ ⇒ (the wall said it while the
-      // website's page said it too ⇒ ⇒ ⇒ — so the reader could not tell
-      // which page he was on ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-      //
-      // **The wall is active only when the wall is what is on the screen**
-      // ⇒ ⇒ ⇒ (a website's page is that website's own entry ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-      // **The settings are the instance's** ⇒ ⇒ ⇒ (a website's settings are
-      // that website's page ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-      var on = view === 'wall'
-        ? (state.view === 'wall' && !state.openSiteId)
-        : (state.view === view && !state.openSiteId);
+      var on = sideActive(view);
       return el('button', {
         type: 'button',
         class: 'side-link' + (on ? ' is-active' : ''),
+        'data-view': view,
         'aria-current': on ? 'page' : null,
         onclick: function () { go(view); }
       }, [
@@ -2500,6 +2491,7 @@
       return el('button', {
         type: 'button',
         class: 'side-site' + (state.openSiteId === website.id ? ' is-active' : ''),
+        'data-site': website.id,
         title: website.domain || website.name,
         onclick: function () { openSite(website.id); }
       }, [
@@ -3927,6 +3919,7 @@
     // the website, not the instance's settings ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
     state.openSiteId = siteId;
     writeHashState();
+    syncSide();
 
     var website = findWebsite(siteId);
     if (!website) return;
@@ -4163,6 +4156,7 @@
     // ⇒) ⇒ ⇒ ⇒.
     state.openSiteId = null;
     writeHashState();
+    syncSide();
 
     var rows = [];
     var switchesBox = el('div', { class: 'config-switches' }, [
@@ -4424,6 +4418,7 @@
     // carried it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
     state.openSiteId = null;
     writeHashState();
+    syncSide();
     syncTitle();
     renderStatus();
     loadStatus().then(renderStatus);
@@ -5319,6 +5314,7 @@
     state.view = 'site';
     useView(viewOf(id));
     writeHashState();
+    syncSide();
     syncTitle();
     renderSite();
     loadSite();
@@ -5334,6 +5330,7 @@
     state.view = 'wall';
     useView(state.wallView);
     writeHashState();
+    syncSide();
     syncTitle();
     renderWall();
     scheduleRefresh();
@@ -5358,6 +5355,7 @@
     state.view = kind;
     useView(viewOf(websiteId));
     writeHashState();
+    syncSide();
     syncTitle();
     renderLog(kind);
     loadLog(kind);
@@ -7312,6 +7310,46 @@
     } else {
       renderLogin('');
     }
+  }
+
+  /**
+   * Which entry of the bar says "you are here" — **the rule, in one place.**
+   *
+   * **One thing says it** ⇒ ⇒ ⇒ (the wall said it while the website's page
+   * said it too ⇒ ⇒ ⇒ — so the reader could not tell which page he was on
+   * ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   *
+   * **The overview is active only when the overview is what is on the
+   * screen** ⇒ ⇒ ⇒ (a website's page is that website's own entry ⇒ ⇒ ⇒)
+   * ⇒ ⇒ ⇒ — **and the global settings are the instance's** ⇒ ⇒ ⇒ (a
+   * website's settings are that website's page ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   *
+   * @param {string} view
+   * @returns {boolean}
+   */
+  function sideActive(view) {
+    if (view === 'wall') return state.view === 'wall' && !state.openSiteId;
+    return state.view === view && !state.openSiteId;
+  }
+
+  /**
+   * Say in the bar where the reader is.
+   *
+   * **The bar is not rebuilt when the page changes** ⇒ ⇒ ⇒ (it is rebuilt
+   * when the websites arrive ⇒ ⇒ ⇒ — and a reader who clicked a website ⇒
+   * ⇒ ⇒ saw the bar still saying the page he had left ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   */
+  function syncSide() {
+    Array.prototype.forEach.call(document.querySelectorAll('.side-link'), function (node) {
+      var on = sideActive(node.getAttribute('data-view'));
+      node.classList.toggle('is-active', on);
+      if (on) node.setAttribute('aria-current', 'page');
+      else node.removeAttribute('aria-current');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.side-site'), function (node) {
+      var id = node.getAttribute('data-site');
+      node.classList.toggle('is-active', !!id && id === state.openSiteId);
+    });
   }
 
   /** Render the shell and load the wall. */
