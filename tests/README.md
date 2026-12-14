@@ -65,6 +65,31 @@ const instance = await startInstance({ days: 60 });   // two periods of data
 instance.clock = Date.now();                          // or a moment of your own
 ```
 
+## The fixed process
+
+**Every bug in the webapp is caught the same way** ⇒ ⇒ (one procedure ⇒ ⇒ — not
+one per person ⇒ ⇒) ⇒ ⇒.
+
+1. **Turn the switch on** ⇒ ⇒ — the instance's debug mode ⇒ ⇒ (the settings
+   page ⇒ ⇒, or the sidebar's "debug" ⇒ ⇒) ⇒ ⇒. **It makes the panel write
+   what it does into the console** ⇒ ⇒ — one line per thing ⇒ ⇒.
+2. **Drive it** ⇒ ⇒ — a browser over the debugging port ⇒ ⇒ (the app suite's
+   `Browser` ⇒ ⇒) ⇒ ⇒.
+3. **Read the log** ⇒ ⇒ — `browser.logs()` ⇒ ⇒ — **the numbers the panel
+   drew, the window it asked for, every request it made** ⇒ ⇒.
+4. **Hold them against the truth** ⇒ ⇒ — the API's own answer for the same
+   window ⇒ ⇒ (`tests/apptest/log_test.ts` ⇒ ⇒) ⇒ ⇒.
+5. **A mismatch is a bug** ⇒ ⇒ — and the relation that broke says where ⇒ ⇒
+   (the visits are never more than the page views ⇒ ⇒; a bounced visit is a
+   visitor ⇒ ⇒).
+
+```
+deno task verify      # the suites, then the sweep over the screens
+```
+
+**The log's shape is fixed** ⇒ ⇒ — `[sumimi] <what> <json>` ⇒ ⇒ — so a test
+can read it without asking the browser for anything ⇒ ⇒.
+
 ## The rules
 
 1. **Wait for the trace, not for the DOM.** The numbers of the last load are

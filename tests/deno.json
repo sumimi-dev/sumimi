@@ -4,6 +4,9 @@
   },
   "tasks": {
     "test": "deno test --allow-all",
-    "apptest": "deno test --allow-all apptest/"
+    "apptest": "deno test --allow-all apptest/",
+    "unit": "deno test --allow-all unit/",
+    "e2e": "deno test --allow-all e2e/",
+    "verify": "deno test --allow-all && deno run --allow-all verify.ts"
   }
 }
