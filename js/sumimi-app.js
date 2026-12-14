@@ -742,7 +742,7 @@
      * active one is copied in when the view changes and copied back when it
      * is left — that is why the two never fight over one control.
      */
-    range: '24h',
+    range: '7d',
     /** The custom window, in milliseconds; null ⇒ the presets. */
     custom: null,
     /**
@@ -780,7 +780,7 @@
     /** The chart is bars unless the reader says otherwise. */
     bars: true,
     /** The wall's own view: its window and its comparison. */
-    wallView: { range: '24h', custom: null, offset: 0, compare: true },
+    wallView: { range: '7d', custom: null, offset: 0, compare: true },
     /** Each website's own view, by website id. */
     views: {},
     /** The order of the websites on the wall — the instance's own. */
@@ -1481,7 +1481,12 @@
 
   /** Whether the window in force has a period before it to compare with. */
   function hasComparison() {
-    return state.compare && state.range !== 'all';
+    // **The comparison is always there** ⇒ ⇒ ⇒ (it was a button that said
+    // "compare" and nothing else ⇒ ⇒ ⇒ — and a reader could not tell what
+    // it compared ⇒ ⇒ ⇒; the chart says which period it draws over this one
+    // ⇒ ⇒ ⇒, and the tiles say the change in numbers ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    // **There is no earlier period for "everything"** ⇒ ⇒ ⇒.
+    return state.range !== 'all';
   }
 
   // --- the views ------------------------------------------------------------
@@ -1762,7 +1767,6 @@
       if (state.offset) parts.push('offset=' + state.offset);
     }
     if (state.cols) parts.push('cols=' + state.cols);
-    if (!state.compare) parts.push('compare=0');
 
     FILTER_DEFS.forEach(function (def) {
       var value = state.filters[def.key];
@@ -1798,7 +1802,21 @@
    * this dashboard must show the same paw. A test (service/tests/logo.rs) checks that
    * every copy in the repository still matches the canonical file.
    */
-  var LOGO_SVG = '<svg class="logo" viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g fill="currentColor"><ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>';
+  /**
+   * The mark: **a paw with the family in it.**
+   *
+   * **The pad is the big orange cat** ⇒ ⇒ ⇒ (the biggest shape of the print
+   * ⇒ ⇒ ⇒, and the brand's colour ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — **and the four toes are
+   * the three cats and the owner** ⇒ ⇒ ⇒ (orange, grey, white and blue ⇒
+   * ⇒ ⇒) ⇒ ⇒ ⇒.
+   */
+  var LOGO_SVG = '<svg class="logo" viewBox="0 0 32 32" role="img" aria-label="Sumimi">' +
+    '<ellipse cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)" fill="var(--accent-fg)"/>' +
+    '<ellipse cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)" fill="var(--text-muted)"/>' +
+    '<ellipse cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)" fill="var(--text)"/>' +
+    '<ellipse cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)" fill="var(--blue)"/>' +
+    '<path d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z" fill="var(--accent)"/>' +
+    '</svg>';
 
   /** Where the dashboard's own files live (the map is one of them). */
   var APP_BASE = (function () {
@@ -2273,7 +2291,10 @@
       onclick: function () { stepRange(1); }
     }, ['\u203a']);
 
-    return el('div', { class: 'range-picker' }, [back, menu, forward]);
+    // **The arrows follow the window** ⇒ ⇒ ⇒ (they stood on either side of
+    // it ⇒ ⇒ ⇒ — and a reader looks for the window first ⇒ ⇒ ⇒, so the
+    // arrows belong after it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    return el('div', { class: 'range-picker' }, [menu, back, forward]);
   }
 
   /**
@@ -2441,7 +2462,13 @@
       toggle,
       brand,
       el('div', { class: 'topbar-lead', id: 'sumimi-topbar-lead' }),
-      el('h1', { class: 'topbar-title', text: pageTitle() }),
+      // **The name and what belongs to it stand together** ⇒ ⇒ ⇒ (the
+      // website's settings sat at the far end of the bar ⇒ ⇒ ⇒ — a long way
+      // from the name of the thing they belong to ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+      el('div', { class: 'topbar-name' }, [
+        el('h1', { class: 'topbar-title', text: pageTitle() }),
+        el('span', { class: 'topbar-actions', id: 'sumimi-topbar-actions' })
+      ]),
       el('div', { class: 'topbar-tools', id: 'sumimi-topbar-tools' })
     ]);
 
@@ -2712,10 +2739,15 @@
    */
   function setHeader(parts) {
     var lead = document.getElementById('sumimi-topbar-lead');
+    var actions = document.getElementById('sumimi-topbar-actions');
     var tools = document.getElementById('sumimi-topbar-tools');
     if (lead) {
       clear(lead);
       if (parts && parts.lead) lead.appendChild(parts.lead);
+    }
+    if (actions) {
+      clear(actions);
+      if (parts && parts.actions) actions.appendChild(parts.actions);
     }
     if (tools) {
       clear(tools);
@@ -4424,13 +4456,17 @@
     var writer = status.writer || {};
 
     wallRoot.appendChild(el('div', { class: 'status-head' }, [
-      el('div', {}, [
-        el('h1', { class: 'wall-title', text: t('health.instance') }),
-        el('p', { class: 'wall-sub', text: t('health.subtitle') }),
+      // **The head is one line** ⇒ ⇒ ⇒ (the title, the answer and what the
+      // page is about were three lines of their own ⇒ ⇒ ⇒ — and the room
+      // they took was the room the machine's numbers needed ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+      // **The name of the page is in the bar above** ⇒ ⇒ ⇒ (it was here as
+      // well ⇒ ⇒ ⇒ — so the screen said "Health" twice ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+      el('div', { class: 'status-lead' }, [
         // **The page concludes** ⇒ ⇒ ⇒ (it describes the machine ⇒ ⇒ ⇒ —
         // and the reader came to know whether it is all right ⇒ ⇒ ⇒, so the
-        // answer is one line at the top ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-        el('p', { class: 'verdict', id: 'sumimi-verdict' })
+        // answer is at the top ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+        el('p', { class: 'verdict', id: 'sumimi-verdict' }),
+        el('p', { class: 'wall-sub', text: t('health.subtitle') })
       ]),
       el('div', { class: 'tv-tools' }, [
         el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' }),
@@ -5545,22 +5581,6 @@
     // it twice was a row of nothing ⇒ ⇒) ⇒ ⇒.
     var siteMarkBox = el('span', { class: 'screen-favicon' }, [siteMark(website)]);
 
-    var compareButton = el('button', {
-      type: 'button',
-      class: 'btn btn-sm' + (state.compare ? ' is-active' : ''),
-      title: state.range === 'all'
-        ? t('site.noCompare')
-        : t('shell.previousHint'),
-      disabled: state.range === 'all',
-      'aria-pressed': state.compare ? 'true' : 'false',
-      onclick: function () {
-        state.compare = !state.compare;
-        saveView(currentView());
-        writeHashState();
-        loadSite();
-      }
-    }, [t('site.compare')]);
-
     var exportButton = el('button', {
       type: 'button',
       class: 'btn btn-sm',
@@ -5661,11 +5681,13 @@
 
     setHeader({
       lead: siteMarkBox,
+      // **The website's settings stand by its name** ⇒ ⇒ ⇒ (the button was at
+      // the far end of the bar ⇒ ⇒ ⇒ — a long way from the thing it belongs
+      // to ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+      actions: configButton,
       tools: el('div', { class: 'page-tools' }, [
         rangePicker(),
         timing,
-        compareButton,
-        configButton,
         moreMenu,
         closeButton
       ])
@@ -7352,7 +7374,7 @@
   window.addEventListener('hashchange', function () {
     state.filters = {};
     state.custom = null;
-    state.range = '24h';
+    state.range = '7d';
     state.cols = null;
     state.compare = true;
     state.openSiteId = null;

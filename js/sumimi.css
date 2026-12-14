@@ -303,6 +303,7 @@ p {
 }
 
 .brand-name {
+  color: var(--accent);
   font-size: 15px;
   font-weight: 650;
   letter-spacing: 0.04em;
@@ -506,6 +507,22 @@ p {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+
+/* **The name of the page and what belongs to it stand together** ⇒ ⇒ ⇒ (the
+   website's settings sat at the far end of the bar ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.topbar-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
 }
 
 /* --- the window control ----------------------------------------------------
@@ -1692,7 +1709,8 @@ p {
    reader came to know whether it is all right ⇒ ⇒ ⇒, so the answer is one
    line at the top ⇒ ⇒ ⇒, in the colour of the answer ⇒ ⇒ ⇒). */
 .verdict {
-  margin: 8px 0 0;
+  flex: none;
+  margin: 0;
   font-size: clamp(15px, 1.4vw, 19px);
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -1839,8 +1857,29 @@ p {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 12px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
+}
+
+/* **The head is one line** ⇒ ⇒ ⇒ (the title, the answer and the subtitle
+   beside each other ⇒ ⇒ ⇒ — three lines of their own took the room the
+   machine's numbers needed ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.status-lead {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.status-lead .wall-title {
+  flex: none;
+  margin-bottom: 0;
+}
+
+.status-lead .wall-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gauges {
