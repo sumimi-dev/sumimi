@@ -142,6 +142,34 @@
     'uptime.noProbes': { en: 'Only the website itself', zh: '只有这个站自己', ja: 'サイト自身のみ', es: 'Solo el sitio' },
 
     'shell.settings': { en: 'Global settings', zh: '全局设置', ja: 'グローバル設定', es: 'Ajustes globales' },
+    'org.title': { en: 'Organizations', zh: '组织', ja: '組織', es: 'Organizaciones' },
+    'org.theirs': { en: 'The organizations you belong to', zh: '你属于的组织', ja: '所属する組織', es: 'Las organizaciones a las que perteneces' },
+    'org.remove': { en: 'Remove', zh: '移除', ja: '外す', es: 'Quitar' },
+    'org.join': { en: 'Join an organization', zh: '加入组织', ja: '組織に参加', es: 'Unirse a una organización' },
+    'org.create': { en: 'Create an organization', zh: '建立组织', ja: '組織を作る', es: 'Crear una organización' },
+    'org.name': { en: 'The name', zh: '名字', ja: '名前', es: 'El nombre' },
+    'org.code': { en: 'The code', zh: '邀请码', ja: 'コード', es: 'El código' },
+    'org.code.what': { en: 'Whoever has this code may join — ask the owner for it', zh: '有这串码的人就能加入——向 owner 要', ja: 'このコードを知っていれば参加できます — オーナーに聞いてください', es: 'Quien tenga este código puede unirse — pídelo al propietario' },
+    'org.members': { en: 'Members', zh: '成员', ja: 'メンバー', es: 'Miembros' },
+    'org.add': { en: 'Add a member', zh: '添加成员', ja: 'メンバーを追加', es: 'Añadir un miembro' },
+    'org.account': { en: 'The account', zh: '账号', ja: 'アカウント', es: 'La cuenta' },
+    'org.role': { en: 'Role', zh: '角色', ja: '役割', es: 'Rol' },
+    'org.role.owner': { en: 'Owner', zh: '拥有者', ja: 'オーナー', es: 'Propietario' },
+    'org.role.manager': { en: 'Manager', zh: '管理者', ja: 'マネージャー', es: 'Administrador' },
+    'org.role.member': { en: 'Member', zh: '成员', ja: 'メンバー', es: 'Miembro' },
+    'org.role.view': { en: 'View only', zh: '只读', ja: '閲覧のみ', es: 'Solo lectura' },
+    'org.websites': { en: 'The websites', zh: '它的网站', ja: 'そのサイト', es: 'Sus sitios web' },
+    'org.delete': { en: 'Delete this organization', zh: '删除这个组织', ja: 'この組織を削除', es: 'Eliminar esta organización' },
+    'org.transfer': { en: 'Move to another organization', zh: '移到别的组织', ja: '別の組織へ移す', es: 'Mover a otra organización' },
+    'org.of': { en: 'The organization of this website', zh: '这个网站属于的组织', ja: 'このサイトの組織', es: 'La organización de este sitio web' },
+    'org.done': { en: 'Done', zh: '好了', ja: '完了', es: 'Hecho' },
+    'keys.title': { en: 'API keys', zh: 'API 密钥', ja: 'API キー', es: 'Claves de API' },
+    'keys.what': { en: 'A key is your account’s — it opens the same doors you do', zh: '密钥就是你的账号——它开的是你开的那些门', ja: 'キーはあなたのアカウントです — あなたと同じ扉を開けます', es: 'Una clave es tu cuenta — abre las mismas puertas que tú' },
+    'keys.name': { en: 'The name', zh: '名字', ja: '名前', es: 'El nombre' },
+    'keys.create': { en: 'Create a key', zh: '生成密钥', ja: 'キーを作る', es: 'Crear una clave' },
+    'keys.once': { en: 'Copy it now — it is not shown again', zh: '现在就复制——它只出现这一次', ja: '今すぐコピーしてください — 二度と表示されません', es: 'Cópiala ahora — no se vuelve a mostrar' },
+    'keys.used': { en: 'Last used', zh: '上次用', ja: '最終使用', es: 'Último uso' },
+    'keys.never': { en: 'never', zh: '没用过', ja: '未使用', es: 'nunca' },
     'shell.hideBar': { en: 'Hide the bar', zh: '收起侧栏', ja: 'サイドバーを隠す', es: 'Ocultar la barra' },
     'shell.showBar': { en: 'Show the bar', zh: '展开侧栏', ja: 'サイドバーを表示', es: 'Mostrar la barra' },
     'shell.logout': { en: 'Log out', zh: '退出登录', ja: 'ログアウト', es: 'Salir' },
@@ -758,6 +786,10 @@
     websites: [],
     /** The website the site view is about; null ⇒ the wall. */
     openSiteId: null,
+    /** The organizations the account belongs to — the tenants. */
+    orgs: [],
+    /** The organization the org page is about; null ⇒ the list. */
+    orgId: null,
     /**
      * The window and the comparison **in force**.
      *
@@ -1727,6 +1759,7 @@
     });
 
     if (params.site) state.openSiteId = params.site;
+    if (params.org) state.orgId = params.org;
     if (params.view) state.view = params.view;
     if (state.view === 'tv') state.tv = true;
 
@@ -1782,6 +1815,7 @@
     if (state.view && state.view !== 'wall') parts.push('view=' + state.view);
     if (state.tv) parts.push('view=tv');
     if (state.openSiteId) parts.push('site=' + encodeURIComponent(state.openSiteId));
+    if (state.orgId) parts.push('org=' + encodeURIComponent(state.orgId));
     if (state.tvRotate) parts.push('rotate=' + state.tvRotate);
     if (state.range === 'custom' && state.custom) {
       parts.push('range=custom');
@@ -2535,6 +2569,7 @@
         el('div', { class: 'side-list' }, [
           navLink(t('shell.wall'), 'wall'),
           navLink(t('uptime.title'), 'uptime'),
+          navLink(t('org.title'), 'org'),
           navLink(t('shell.health'), 'status'),
           navLink(t('shell.settings'), 'settings'),
           // **The instance's settings are the instance's** ⇒ ⇒ ⇒ (they are
@@ -2783,6 +2818,10 @@
     }
     if (state.view === 'uptime') return t('uptime.title');
     if (state.view === 'status') return t('shell.health');
+    if (state.view === 'org') {
+      var org = orgById(state.orgId);
+      return org ? org.name : t('org.title');
+    }
     if (state.view === 'settings') {
       var site = findWebsite(state.openSiteId);
       return site ? (site.name || site.domain || site.id) : t('shell.settings');
@@ -2807,6 +2846,10 @@
     }
     if (state.view === 'uptime') {
       renderUptime();
+      return;
+    }
+    if (state.view === 'org') {
+      renderOrg();
       return;
     }
     if (state.view === 'status') {
@@ -2839,6 +2882,478 @@
    * works ⇒ ⇒ ⇒ and a link can be shared ⇒ ⇒ ⇒).
    * @param {string} view
    */
+
+  /**
+   * **The organizations** — the tenants the account belongs to.
+   *
+   * The rules are Umami's: the owner and the manager may add or change a
+   * member, **the owner is not given away**, and a member may only change
+   * somebody of a lower rank than their own. The server keeps the rules; the
+   * page only offers what is allowed.
+   */
+  function openOrg(id) {
+    state.view = 'org';
+    state.orgId = id || null;
+    state.openSiteId = null;
+    writeHashState();
+    syncTitle();
+    syncSide();
+    renderOrg();
+    loadOrgs();
+    // **The bar's websites** — the list on the left is the reader's, and it
+    // is the same whoever's page is open.
+    request('/api/websites').then(function (websites) {
+      state.websites = websites || [];
+      renderShell();
+    }).catch(function () {});
+  }
+
+  /** The org the page is about. */
+  function orgById(id) {
+    var list = state.orgs || [];
+    for (var index = 0; index < list.length; index += 1) {
+      if (list[index].id === id) return list[index];
+    }
+    return null;
+  }
+
+  /** The orgs the account belongs to. */
+  function loadOrgs() {
+    return request('/api/teams').then(function (result) {
+      state.orgs = result || [];
+      renderOrg();
+    }).catch(function () {
+      state.orgs = [];
+    });
+  }
+
+  /** The roles a member can be given — **the owner is not one of them**. */
+  var ORG_ROLES = [
+    { value: 'team-manager', word: 'org.role.manager' },
+    { value: 'team-member', word: 'org.role.member' },
+    { value: 'team-view-only', word: 'org.role.view' }
+  ];
+
+  /** The name a role has for a reader. */
+  function orgRoleName(role) {
+    if (role === 'team-owner') return t('org.role.owner');
+    if (role === 'team-manager') return t('org.role.manager');
+    if (role === 'team-view-only') return t('org.role.view');
+    return t('org.role.member');
+  }
+
+  /** The page — the list and the way in, or the organization itself. */
+  function renderOrg() {
+    if (!wallRoot) return;
+    clear(wallRoot);
+    wallRoot.className = 'wall is-org';
+
+    var body = el('div', { class: 'page-body' });
+    wallRoot.appendChild(body);
+    var inner = el('div', { class: 'page-body-inner' });
+    body.appendChild(inner);
+
+    var org = orgById(state.orgId);
+    if (!org) {
+      inner.appendChild(el('p', { class: 'wall-sub', text: t('org.theirs') }));
+      inner.appendChild(orgJoinForm());
+      inner.appendChild(orgCreateForm());
+      var list = el('div', { class: 'org-list' });
+      inner.appendChild(list);
+      paintOrgList(list);
+      return;
+    }
+
+    inner.appendChild(el('h2', { class: 'card-title' }, [el('span', { text: org.name })]));
+    inner.appendChild(orgCodeBox(org));
+    inner.appendChild(el('h3', { class: 'card-title' }, [el('span', { text: t('org.members') })]));
+    inner.appendChild(orgMemberForm(org));
+    var members = el('div', { class: 'org-members' });
+    inner.appendChild(members);
+    paintOrgMembers(org, members);
+    inner.appendChild(el('h3', { class: 'card-title' }, [el('span', { text: t('org.websites') })]));
+    var sites = el('div', { class: 'org-sites' });
+    inner.appendChild(sites);
+    paintOrgSites(org, sites);
+    inner.appendChild(orgDeleteButton(org));
+  }
+
+  /** The list of the account's organizations. */
+  function paintOrgList(holder) {
+    clear(holder);
+    var list = state.orgs || [];
+    if (!list.length) {
+      holder.appendChild(el('p', { class: 'empty-hint', text: t('site.noMatch') }));
+      return;
+    }
+    list.forEach(function (org) {
+      holder.appendChild(el('button', {
+        type: 'button',
+        class: 'org-item',
+        onclick: function () { openOrg(org.id); }
+      }, [
+        icon('visitors', 'icon-sm'),
+        el('span', { class: 'org-item-name', text: org.name })
+      ]));
+    });
+  }
+
+  /**
+   * **The code that opens the organization** — the invitation.
+   *
+   * Only the owner and the manager see it (the server hides it from the
+   * others), and it is what somebody types to join.
+   */
+  function orgCodeBox(org) {
+    var holder = el('div', { class: 'org-code' });
+    request('/api/teams/' + encodeURIComponent(org.id)).then(function (team) {
+      clear(holder);
+      var code = team && team.accessCode;
+      if (!code) return;
+      holder.appendChild(el('span', { class: 'org-code-label', text: t('org.code') }));
+      holder.appendChild(el('code', { class: 'org-code-value', text: code }));
+      holder.appendChild(el('span', { class: 'org-code-what', text: t('org.code.what') }));
+    }).catch(function () {});
+    return holder;
+  }
+
+  /** The way in — **the code somebody gave you**. */
+  function orgJoinForm() {
+    var code = el('input', { type: 'text', class: 'field-input', placeholder: t('org.code') });
+    var status = el('p', { class: 'config-status' });
+    return el('form', {
+      class: 'org-form',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var value = code.value.trim();
+        if (!value) return;
+        status.textContent = t('config.saving');
+        request('/api/teams/join', { method: 'POST', body: { accessCode: value } })
+          .then(function (org) {
+            status.textContent = t('config.saved');
+            code.value = '';
+            openOrg(org.id);
+          })
+          .catch(function (error) {
+            status.textContent = errorMessage(error);
+          });
+      }
+    }, [
+      el('h3', { class: 'card-title' }, [el('span', { text: t('org.join') })]),
+      el('div', { class: 'org-form-row' }, [code, el('button', { type: 'submit', class: 'btn btn-primary', text: t('org.join') })]),
+      status
+    ]);
+  }
+
+  /** The way to make one — **the creator owns it**. */
+  function orgCreateForm() {
+    var name = el('input', { type: 'text', class: 'field-input', placeholder: t('org.name') });
+    var status = el('p', { class: 'config-status' });
+    return el('form', {
+      class: 'org-form',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var value = name.value.trim();
+        if (!value) return;
+        status.textContent = t('config.saving');
+        request('/api/teams', { method: 'POST', body: { name: value } })
+          .then(function (org) {
+            status.textContent = t('config.saved');
+            name.value = '';
+            openOrg(org.id);
+          })
+          .catch(function (error) {
+            status.textContent = errorMessage(error);
+          });
+      }
+    }, [
+      el('h3', { class: 'card-title' }, [el('span', { text: t('org.create') })]),
+      el('div', { class: 'org-form-row' }, [name, el('button', { type: 'submit', class: 'btn', text: t('org.create') })]),
+      status
+    ]);
+  }
+
+  /** The way to add a member — **the owner and the manager may**. */
+  function orgMemberForm(org) {
+    var account = el('input', { type: 'text', class: 'field-input', placeholder: t('org.account') });
+    var role = el('select', { class: 'select' }, ORG_ROLES.map(function (item) {
+      return el('option', { value: item.value, text: t(item.word) });
+    }));
+    var status = el('p', { class: 'config-status' });
+    return el('form', {
+      class: 'org-form',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var name = account.value.trim();
+        if (!name) return;
+        status.textContent = t('config.saving');
+        request('/api/teams/' + encodeURIComponent(org.id) + '/members', {
+          method: 'POST',
+          body: { username: name, role: role.value }
+        })
+          .then(function () {
+            status.textContent = t('config.saved');
+            account.value = '';
+            paintOrgMembers(org, org.membersHolder);
+          })
+          .catch(function (error) {
+            status.textContent = errorMessage(error);
+          });
+      }
+    }, [
+      el('div', { class: 'org-form-row' }, [
+        account,
+        role,
+        el('button', { type: 'submit', class: 'btn', text: t('org.add') })
+      ]),
+      status
+    ]);
+  }
+
+  /** The members — their role, and what may be done to them. */
+  function paintOrgMembers(org, holder) {
+    org.membersHolder = holder;
+    clear(holder);
+    request('/api/teams/' + encodeURIComponent(org.id) + '/members').then(function (members) {
+      clear(holder);
+      if (!members || !members.length) {
+        holder.appendChild(el('p', { class: 'empty-hint', text: t('site.noMatch') }));
+        return;
+      }
+      var table = el('table', { class: 'table' });
+      table.appendChild(el('thead', {}, [
+        el('tr', {}, [
+          el('th', { scope: 'col', text: t('org.account') }),
+          el('th', { scope: 'col', text: t('org.role') }),
+          el('th', { scope: 'col' }, [])
+        ])
+      ]));
+      var tbody = el('tbody');
+      members.forEach(function (member) {
+        var select = el('select', { class: 'select' }, ORG_ROLES.map(function (item) {
+          return el('option', { value: item.value, text: t(item.word) });
+        }));
+        select.value = member.role;
+        select.addEventListener('change', function () {
+          request('/api/teams/' + encodeURIComponent(org.id) + '/members', {
+            method: 'POST',
+            body: { username: member.username, role: select.value }
+          }).then(function () {
+            paintOrgMembers(org, holder);
+          }).catch(function (error) {
+            select.value = member.role;
+          });
+        });
+        tbody.appendChild(el('tr', {}, [
+          el('td', { text: member.username }),
+          el('td', {}, [member.role === 'team-owner' ? el('span', { text: orgRoleName(member.role) }) : select]),
+          el('td', {}, [orgRemoveButton(org, member, holder)])
+        ]));
+      });
+      table.appendChild(tbody);
+      holder.appendChild(table);
+    }).catch(function (error) {
+      clear(holder);
+      holder.appendChild(el('p', { class: 'empty-hint', text: errorMessage(error) }));
+    });
+  }
+
+  /** The button that takes a member out. */
+  function orgRemoveButton(org, member, holder) {
+    if (member.role === 'team-owner') return el('span', { text: '' });
+    return el('button', {
+      type: 'button',
+      class: 'btn btn-quiet',
+      onclick: function () {
+        request('/api/teams/' + encodeURIComponent(org.id) + '/members/' + encodeURIComponent(member.username), {
+          method: 'DELETE'
+        }).then(function () {
+          paintOrgMembers(org, holder);
+        }).catch(function (error) {
+          holder.appendChild(el('p', { class: 'empty-hint', text: errorMessage(error) }));
+        });
+      }
+    }, [el('span', { text: t('org.remove') })]);
+  }
+
+  /** The websites of the organization — **a list, read only**. */
+  function paintOrgSites(org, holder) {
+    clear(holder);
+    request('/api/teams/' + encodeURIComponent(org.id) + '/websites').then(function (sites) {
+      clear(holder);
+      if (!sites || !sites.length) {
+        holder.appendChild(el('p', { class: 'empty-hint', text: t('site.noMatch') }));
+        return;
+      }
+      sites.forEach(function (site) {
+        holder.appendChild(el('button', {
+          type: 'button',
+          class: 'org-item',
+          onclick: function () { openSite(site.id); }
+        }, [
+          icon('globe', 'icon-sm'),
+          el('span', { class: 'org-item-name', text: site.name || site.domain || site.id })
+        ]));
+      });
+    }).catch(function (error) {
+      clear(holder);
+      holder.appendChild(el('p', { class: 'empty-hint', text: errorMessage(error) }));
+    });
+  }
+
+  /** The button that deletes the organization — **the owner's**. */
+  function orgDeleteButton(org) {
+    var status = el('p', { class: 'config-status' });
+    return el('div', { class: 'org-delete' }, [
+      el('button', {
+        type: 'button',
+        class: 'btn btn-quiet',
+        onclick: function () {
+          request('/api/teams/' + encodeURIComponent(org.id), { method: 'DELETE' })
+            .then(function () {
+              state.orgId = null;
+              openOrg();
+            })
+            .catch(function (error) {
+              status.textContent = errorMessage(error);
+            });
+        }
+      }, [el('span', { text: t('org.delete') })]),
+      status
+    ]);
+  }
+
+  /**
+   * **The organization of a website** — and the way to move it.
+   *
+   * A website is not added to an organization: it is transferred there
+   * (Umami's rule, and ours).
+   */
+  function orgTransferRow(siteId) {
+    var holder = el('div', { class: 'org-transfer' });
+    var select = el('select', { class: 'select' });
+    var status = el('p', { class: 'config-status' });
+    request('/api/teams').then(function (orgs) {
+      select.innerHTML = '';
+      (orgs || []).forEach(function (org) {
+        select.appendChild(el('option', { value: org.id, text: org.name }));
+      });
+    }).catch(function () {});
+    holder.appendChild(el('span', { class: 'config-switch-name', text: t('org.of') }));
+    holder.appendChild(select);
+    holder.appendChild(el('button', {
+      type: 'button',
+      class: 'btn',
+      onclick: function () {
+        if (!select.value) return;
+        status.textContent = t('config.saving');
+        request('/api/websites/' + encodeURIComponent(siteId) + '/transfer', {
+          method: 'POST',
+          body: { orgId: select.value }
+        })
+          .then(function () {
+            status.textContent = t('config.saved');
+          })
+          .catch(function (error) {
+            status.textContent = errorMessage(error);
+          });
+      }
+    }, [el('span', { text: t('org.transfer') })]));
+    holder.appendChild(status);
+    return holder;
+  }
+
+  /**
+   * **The API keys** — a way in that is not a session.
+   *
+   * The key is the account's: it opens the same doors the account opens
+   * (Umami's rule). **The key comes back once** — only its hash is kept.
+   */
+  function apiKeyBox() {
+    var holder = el('div', { class: 'keys' });
+    var list = el('div', { class: 'keys-list' });
+    var status = el('p', { class: 'config-status' });
+
+    var load = function () {
+      request('/api/me/api-keys').then(function (result) {
+        clear(list);
+        var keys = (result && result.apiKeys) || [];
+        if (!keys.length) {
+          list.appendChild(el('p', { class: 'empty-hint', text: t('site.noMatch') }));
+          return;
+        }
+        var table = el('table', { class: 'table' });
+        table.appendChild(el('thead', {}, [
+          el('tr', {}, [
+            el('th', { scope: 'col', text: t('keys.name') }),
+            el('th', { scope: 'col', text: t('org.code') }),
+            el('th', { scope: 'col', text: t('keys.used') }),
+            el('th', { scope: 'col' }, [])
+          ])
+        ]));
+        var tbody = el('tbody');
+        keys.forEach(function (key) {
+          tbody.appendChild(el('tr', {}, [
+            el('td', { text: key.name }),
+            el('td', {}, [el('code', { text: key.prefix + '…' })]),
+            el('td', { text: key.lastUsedAt ? time(key.lastUsedAt) : t('keys.never') }),
+            el('td', {}, [
+              el('button', {
+                type: 'button',
+                class: 'btn btn-quiet',
+                onclick: function () {
+                  request('/api/me/api-keys/' + encodeURIComponent(key.id), { method: 'DELETE' })
+                    .then(load)
+                    .catch(function (error) {
+                      status.textContent = errorMessage(error);
+                    });
+                }
+              }, [icon('close', 'icon-sm')])
+            ])
+          ]));
+        });
+        table.appendChild(tbody);
+        list.appendChild(table);
+      }).catch(function (error) {
+        clear(list);
+        list.appendChild(el('p', { class: 'empty-hint', text: errorMessage(error) }));
+      });
+    };
+
+    var name = el('input', { type: 'text', class: 'field-input', placeholder: t('keys.name') });
+    var form = el('form', {
+      class: 'org-form',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var value = name.value.trim();
+        if (!value) return;
+        request('/api/me/api-keys', { method: 'POST', body: { name: value } })
+          .then(function (made) {
+            name.value = '';
+            load();
+            // **The key comes back once** — it is shown here and nowhere else.
+            status.textContent = made.key + ' — ' + t('keys.once');
+          })
+          .catch(function (error) {
+            status.textContent = errorMessage(error);
+          });
+      }
+    }, [
+      el('div', { class: 'org-form-row' }, [
+        name,
+        el('button', { type: 'submit', class: 'btn', text: t('keys.create') })
+      ])
+    ]);
+
+    holder.appendChild(el('h3', { class: 'card-title' }, [el('span', { text: t('keys.title') })]));
+    holder.appendChild(el('p', { class: 'config-switch-what', text: t('keys.what') }));
+    holder.appendChild(form);
+    holder.appendChild(list);
+    holder.appendChild(status);
+    load();
+    return holder;
+  }
+
   function go(view) {
     if (view === 'wall') {
       closeSite();
@@ -2854,6 +3369,10 @@
     }
     if (view === 'settings') {
       openInstance();
+      return;
+    }
+    if (view === 'org') {
+      openOrg();
       return;
     }
   }
@@ -4081,6 +4600,11 @@
           switchesBox
         ]),
         el('section', { class: 'config-section' }, [
+          el('h3', { class: 'config-heading', text: t('org.of') }),
+          el('p', { class: 'config-note', text: t('org.code.what') }),
+          orgTransferRow(siteId)
+        ]),
+        el('section', { class: 'config-section' }, [
           el('h3', { class: 'config-heading', text: t('config.ownView') }),
           el('label', { class: 'config-field' }, [
             el('span', { text: t('config.window') }), rangeSelect
@@ -4230,6 +4754,10 @@
       ])
     ]);
 
+    // **The API keys** — the instance's own page, because a key is the
+    // account's and not a website's.
+    var keysBox = apiKeyBox();
+
     var load = function () {
       request('/api/switches').then(function (result) {
         clear(switchesBox);
@@ -4309,6 +4837,10 @@
           el('h3', { class: 'config-heading', text: t('config.debugHeading') }),
           debugBox,
           debugStatus
+        ]),
+        el('section', { class: 'config-section' }, [
+          el('h3', { class: 'config-heading', text: t('keys.title') }),
+          keysBox
         ])
       ])
     ]);
@@ -7628,6 +8160,7 @@
    */
   function sideActive(view) {
     if (view === 'wall') return state.view === 'wall' && !state.openSiteId;
+    if (view === 'org') return state.view === 'org';
     return state.view === view && !state.openSiteId;
   }
 
@@ -7686,6 +8219,8 @@
     if (state.view === 'uptime') {
       openUptime();
       scheduleRefresh();
+    } else if (state.view === 'org') {
+      openOrg(state.orgId);
     } else if (state.view === 'status') {
       openStatus();
       scheduleRefresh();

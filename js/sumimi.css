@@ -3742,3 +3742,124 @@ p {
   gap: 8px;
   margin-top: 12px;
 }
+
+/* ---------------------------------------------------------------------------
+   The organizations — the tenants.
+
+   The page is the account's own: the organizations it belongs to, their
+   members, their websites, and the code that opens one.
+   --------------------------------------------------------------------------- */
+
+.org-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.org-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.org-item:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+}
+
+.org-item-name {
+  font-weight: 600;
+}
+
+.org-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+}
+
+.org-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.org-form-row .field-input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.org-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+}
+
+.org-code-label {
+  color: var(--text-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.org-code-value {
+  color: var(--accent-fg);
+  font-family: var(--mono);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
+.org-code-what {
+  flex-basis: 100%;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.org-members,
+.org-sites {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.org-delete {
+  margin-top: 8px;
+}
+
+.org-transfer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.keys {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.keys-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
