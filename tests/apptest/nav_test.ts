@@ -85,11 +85,54 @@ Deno.test("the bar says where the reader is", async () => {
     assertEquals(said.activeSite, "", "no website is open on the health page");
 
     // --- the settings ---
+    // **The settings are not an entry of their own** ⇒ ⇒ (they were a third
+    // item in the list ⇒ ⇒ — and it was not clear whose settings they were
+    // ⇒ ⇒) ⇒ ⇒ — **each page carries its own, beside its name** ⇒ ⇒.
+    said = await bar(browser);
+    assertEquals(said.pages.join(","), "Overview,Health", "the list has the two pages");
+
     await browser.goto(`${instance.url}/?cb=${Date.now()}#view=settings`);
     await browser.waitForSettled();
     said = await bar(browser);
-    assertEquals(said.activePage, "Settings", "the settings say themselves");
     assertEquals(said.activeSite, "", "no website is open on the settings");
+  } finally {
+    await browser.close();
+    await instance.stop();
+  }
+});
+
+Deno.test("the settings stand by the name of what they belong to", async () => {
+  const instance = await startInstance();
+  const browser = await Browser.launch();
+  try {
+    await browser.initScript(plant(instance.token, instance.clock));
+    await browser.goto(`${instance.url}/?cb=${Date.now()}`);
+    await browser.waitForSettled();
+
+    // **The instance's settings stand by the overview's name** ⇒ ⇒.
+    const onWall = await browser.eval<number>(
+      `document.querySelectorAll('#sumimi-topbar-actions button').length`,
+    );
+    assertEquals(onWall, 1, "the overview carries the instance's settings");
+
+    // **A website's settings stand by the website's name** ⇒ ⇒.
+    await browser.goto(
+      `${instance.url}/?cb=${Date.now()}#view=site&site=${instance.websiteId}&range=30d`,
+    );
+    await browser.waitForLog(/load the site/);
+    await browser.waitForSettled();
+    const onSite = await browser.eval<number>(
+      `document.querySelectorAll('#sumimi-topbar-actions button').length`,
+    );
+    assertEquals(onSite, 1, "the website carries its own settings");
+
+    // **And the health page carries none** ⇒ ⇒ (it has none of its own ⇒ ⇒).
+    await browser.goto(`${instance.url}/?cb=${Date.now()}#view=status`);
+    await browser.waitForSettled();
+    const onHealth = await browser.eval<number>(
+      `document.querySelectorAll('#sumimi-topbar-actions button').length`,
+    );
+    assertEquals(onHealth, 0, "the health page has no settings of its own");
   } finally {
     await browser.close();
     await instance.stop();

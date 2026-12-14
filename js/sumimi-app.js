@@ -2523,8 +2523,15 @@
       el('div', { class: 'side-scroll' }, [
         el('div', { class: 'side-list' }, [
           navLink(t('shell.wall'), 'wall'),
-          navLink(t('shell.health'), 'status'),
-          navLink(t('shell.settings'), 'settings')
+          navLink(t('shell.health'), 'status')
+          // **The settings are not a page of their own** ⇒ ⇒ ⇒ (they were a
+          // third entry in the list ⇒ ⇒ ⇒ — and it was not clear whose
+          // settings they were ⇒ ⇒ ⇒: the wall's? the health page's? the
+          // instance's? ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — **each page carries its own, beside
+          // its name** ⇒ ⇒ ⇒ (the website's gear is by the website's name ⇒
+          // ⇒ ⇒; the instance's gear is by the overview's name ⇒ ⇒ ⇒) ⇒ ⇒
+          // ⇒. **A page with no settings has none** ⇒ ⇒ ⇒ (the health page
+          // has none of its own ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
           // **The debug mode is a switch, and a switch is not a page** ⇒ ⇒
           // (it was in this list ⇒ ⇒ — and it was marked as the page you are
           // on ⇒ ⇒ — so the bar said "you are here" on every screen ⇒ ⇒)
@@ -2909,6 +2916,19 @@
       renderTv();
       return;
     }
+
+    // **The instance's settings stand by the overview's name** ⇒ ⇒ ⇒ (they
+    // were an entry in the bar on the left ⇒ ⇒ ⇒ — and it was not clear
+    // whose settings they were ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    setHeader({
+      actions: el('button', {
+        type: 'button',
+        class: 'btn btn-icon',
+        title: t('config.thisInstance'),
+        'aria-label': t('config.thisInstance'),
+        onclick: function () { openInstance(); }
+      }, [icon('settings', 'icon-sm')])
+    });
 
     // **The head of the wall says what is on screen** ⇒ ⇒ ⇒ (the window, the
     // comparison and how many websites ⇒ ⇒ ⇒) **and holds the controls** ⇒
@@ -4448,6 +4468,10 @@
     if (!wallRoot) return;
     clear(wallRoot);
     wallRoot.className = 'wall is-status';
+
+    // **The health page has no settings of its own** ⇒ ⇒ ⇒ (so it carries
+    // none beside its name ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    setHeader({});
 
     var status = state.status || {};
     var disk = status.disk || {};

@@ -2939,11 +2939,6 @@ p {
   padding: 7px 10px;
 }
 
-.side-site.is-active {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
 .side-site-index {
   width: 16px;
   flex: none;
