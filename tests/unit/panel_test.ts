@@ -38,7 +38,7 @@ const bucketSpan = core.bucketSpan as (kind: string, at: number) => number;
 const fillBuckets = core.fillBuckets as (
   series: { date: string; value: number }[],
   window: { start: number; end: number },
-) => { date: string; value: number }[];
+) => { date: string; name: string; value: number }[];
 const niceScale = core.niceScale as (
   values: number[],
   fromZero?: boolean,
@@ -136,6 +136,34 @@ Deno.test("the gaps in the series are filled with zeroes", () => {
 
   assertEquals(filled.length, 3);
   assertEquals(filled.map((point) => point.value), [3, 0, 5]);
+});
+
+Deno.test("the strip is the window, not the part of it that has rows", () => {
+  // **The chart says "the last thirty days"** — so its axis is thirty days
+  // long, even when the traffic only came on one of them.
+  const start = Date.UTC(2026, 10, 1, 0, 0, 0);
+  const end = Date.UTC(2026, 10, 31, 0, 0, 0);
+  const filled = fillBuckets([
+    { date: "2026-11-10T00:00:00Z", value: 4 },
+  ], { start, end });
+
+  assertEquals(filled.length, 30, "thirty buckets, whatever the data says");
+  assertEquals(filled[0].value, 0, "the days before the traffic are zero");
+  assertEquals(filled[9].value, 4, "the day with the traffic has it");
+  assertEquals(filled[29].value, 0, "the days after it are zero");
+});
+
+Deno.test("the strip of a week starts on Monday", () => {
+  // **The server's week starts on Monday** — so the strip does too, and the
+  // first bucket is the Monday of the week the window opens in.
+  const start = Date.UTC(2026, 0, 1, 0, 0, 0);   // the first of January
+  const end = Date.UTC(2026, 5, 1, 0, 0, 0);     // the first of June
+  const filled = fillBuckets([], { start, end });
+
+  assertEquals(filled.length, 22, "twenty-two Mondays");
+  assertEquals(filled[0].name, "2025-12-29T00:00:00Z", "the Monday of the first week");
+  assertEquals(filled[1].name, "2026-01-05T00:00:00Z", "the Monday of the second");
+  assertEquals(filled[filled.length - 1].name, "2026-05-25T00:00:00Z", "the last Monday");
 });
 
 Deno.test("the axis is a round number", () => {

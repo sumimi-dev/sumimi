@@ -64,6 +64,7 @@
     bucketText: bucketText,
     nextBucket: nextBucket,
     fillBuckets: fillBuckets,
+    bucketStart: bucketStart,
     bucketSpan: bucketSpan,
     niceScale: niceScale,
     niceStep: niceStep
@@ -6163,27 +6164,50 @@
    * @returns {Array}
    */
   function fillBuckets(series, window) {
-    if (!series || !series.length) return series || [];
+    var list = Array.isArray(series) ? series : [];
     var kind = granularityFor(window);
 
     var values = {};
-    var first = null;
-    var last = null;
-    series.forEach(function (point) {
+    list.forEach(function (point) {
       var at = bucketAt(point);
       if (at === null) return;
       values[at] = (values[at] || 0) + (Number(point.value) || 0);
-      if (first === null || at < first) first = at;
-      if (last === null || at > last) last = at;
     });
-    if (first === null) return series;
+
+    // **The strip is the window** ⇒ ⇒ — not the part of the window that has
+    // rows ⇒ ⇒ (a chart whose axis is the data's extent says "the last 30
+    // days" and shows two of them ⇒ ⇒) ⇒ ⇒.
+    var start = bucketStart(window.start, kind);
+    var end = bucketStart(window.end - 1, kind);
 
     var filled = [];
-    for (var at = first; at <= last; at = nextBucket(at, kind)) {
+    for (var at = start; at <= end; at = nextBucket(at, kind)) {
       var text = bucketText(at);
       filled.push({ name: text, value: values[at] || 0, date: text });
     }
     return filled;
+  }
+
+  /**
+   * The bucket a moment falls into — **the start of it.**
+   *
+   * **The week starts on Monday** ⇒ ⇒ (the server's rule ⇒ ⇒) ⇒ ⇒, and the
+   * month starts on its first day ⇒ ⇒ ⇒ — the same way the server cuts them
+   * ⇒ ⇒ ⇒, so the buckets of the window are the buckets of the data ⇒ ⇒ ⇒.
+   *
+   * @param {number} at
+   * @param {string} kind
+   * @returns {number}
+   */
+  function bucketStart(at, kind) {
+    if (kind === 'hour') return Math.floor(at / 3600000) * 3600000;
+    if (kind === 'day') return Math.floor(at / 86400000) * 86400000;
+    var date = new Date(at);
+    if (kind === 'week') {
+      return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) -
+        ((date.getUTCDay() + 6) % 7) * 86400000;
+    }
+    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
   }
 
   /** How long a bucket lasts — the window a click on it opens. */
