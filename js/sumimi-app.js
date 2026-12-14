@@ -2995,7 +2995,7 @@
 
     var chart = el('div', { class: 'screen-chart' });
     screen.appendChild(chart);
-    if (data) drawSpark(chart, data.series || []);
+    if (data) drawSpark(chart, data.raw || data.series || []);
 
     // **The panel leads with one number** ⇒ ⇒ ⇒ (the visitors — the number
     // the person in front of the wall reads first ⇒ ⇒ ⇒) **and the change
@@ -3244,7 +3244,12 @@
     ]).then(function (results) {
       wallData[website.id] = {
         stats: results[0],
-        series: fillBuckets(results[1], period)
+        series: fillBuckets(results[1], period),
+        // **The curve of the wall is the data's own shape** ⇒ ⇒ ⇒ (the strip
+        // fills every bucket of the window ⇒ ⇒ ⇒ — and the window of
+        // "everything" is fifty-six years ⇒ ⇒ ⇒, so the traffic was a sliver
+        // at the right of a curve that started in 1970 ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+        raw: results[1]
       };
       delete state.failed[website.id];
       paintWallSite(website);
@@ -4313,6 +4318,19 @@
     syncTitle();
     renderStatus();
     loadStatus().then(renderStatus);
+
+    // **The bar on the left lists the websites** ⇒ ⇒ ⇒ (it is the place they
+    // are collected ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — **and every page needs them** ⇒ ⇒ ⇒ (the
+    // health page did not ask for them ⇒ ⇒ ⇒ — so its bar was empty ⇒ ⇒ ⇒)
+    // ⇒ ⇒ ⇒.
+    if (!state.websites.length) {
+      request('/api/websites').then(function (websites) {
+        state.websites = Array.isArray(websites) ? websites : [];
+        renderShell();
+      }).catch(function () {
+        /* the list stays empty */
+      });
+    }
   }
 
   /** Close the self-check. */
