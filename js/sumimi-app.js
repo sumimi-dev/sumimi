@@ -4468,8 +4468,8 @@
    */
   function drawHealthChart(host, samples, traffic) {
     var width = 1000;
-    var wingHeight = 170;
-    var pad = { top: 12, right: 58, bottom: 20, left: 58 };
+    var wingHeight = 210;
+    var pad = { top: 30, right: 58, bottom: 20, left: 58 };
     var plotW = width - pad.left - pad.right;
     var plotH = wingHeight - pad.top - pad.bottom;
 
@@ -4545,6 +4545,7 @@
         unit: '%'
       },
       series: series,
+      moments: true,
       say: function (point) {
         return point.bucket + ' — ' + num(point.disk) + '% ' + t('health.axisDisk') +
           ', ' + num(point.memory) + '% ' + t('health.axisMemory');
@@ -4560,8 +4561,8 @@
    */
   function drawWing(host, wing) {
     var width = 1000;
-    var height = 170;
-    var pad = { top: 12, right: 58, bottom: 20, left: 58 };
+    var height = 210;
+    var pad = { top: 30, right: 58, bottom: 20, left: 58 };
     var plotW = width - pad.left - pad.right;
     var plotH = height - pad.top - pad.bottom;
     var count = wing.series.length;
@@ -4635,12 +4636,14 @@
     // --- the name of the wing, and the first and the last moment ---
     var heading = document.createElementNS(SVG_NS, 'text');
     heading.setAttribute('x', String(pad.left));
-    heading.setAttribute('y', String(10));
+    heading.setAttribute('y', String(14));
     heading.setAttribute('class', 'chart-axis');
     heading.textContent = wing.title;
     svg.appendChild(heading);
 
-    if (count) {
+    // **The moments are written once** ⇒ ⇒ (on the lower wing ⇒ ⇒ — the two
+    // wings share one time ⇒ ⇒) ⇒ ⇒.
+    if (count && wing.moments) {
       [0, count - 1].forEach(function (index, position) {
         var point = wing.series[index];
         var text = document.createElementNS(SVG_NS, 'text');
