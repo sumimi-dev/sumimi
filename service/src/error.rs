@@ -12,6 +12,8 @@ pub enum ApiError {
     BadRequest(String),
     /// 401 — missing or invalid credentials.
     Unauthorized,
+    /// 403 — the caller may not do this.
+    Forbidden(String),
     /// 404 — the resource does not exist.
     NotFound(String),
     /// 409 — the resource already exists.
@@ -33,6 +35,7 @@ impl ApiError {
         match self {
             ApiError::BadRequest(_) => StatusCode::BAD_REQUEST,
             ApiError::Unauthorized => StatusCode::UNAUTHORIZED,
+            ApiError::Forbidden(_) => StatusCode::FORBIDDEN,
             ApiError::NotFound(_) => StatusCode::NOT_FOUND,
             ApiError::Conflict(_) => StatusCode::CONFLICT,
             ApiError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
@@ -44,6 +47,7 @@ impl ApiError {
     pub fn message(&self) -> String {
         match self {
             ApiError::BadRequest(m)
+            | ApiError::Forbidden(m)
             | ApiError::NotFound(m)
             | ApiError::Conflict(m)
             | ApiError::Internal(m) => m.clone(),

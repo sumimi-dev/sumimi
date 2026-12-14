@@ -1,6 +1,9 @@
 //! Authentication endpoints.
 
-use axum::extract::State;
+use serde::Deserialize;
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
 use axum::Json;
 
 use crate::api::AppState;
@@ -72,6 +75,65 @@ pub async fn refresh(
             created_at,
         },
     }))
+}
+
+/// The body of a new API key.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiKeyRequest {
+    /// The name the owner gives it.
+    pub name: String,
+}
+
+/// `GET /api/me/api-keys` — the account's keys.
+///
+/// **Without the keys themselves** — only the prefix is kept, so a reader can
+/// tell them apart but nobody can read them back.
+pub async fn api_keys(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    Ok(Json(serde_json::json!({
+        "apiKeys": state.instance.api_keys(&user.username)?,
+    })))
+}
+
+/// `POST /api/me/api-keys` — make a key.
+///
+/// **The key comes back once.** It is hashed before it is stored, so a lost
+/// key is a new key, not a recovered one.
+pub async fn create_api_key(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Json(request): Json<ApiKeyRequest>,
+) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
+    let (key, secret) = state
+        .instance
+        .create_api_key(&user.username, &request.name)
+        .map_err(|err| ApiError::BadRequest(err.to_string()))?;
+    Ok((
+        StatusCode::CREATED,
+        Json(serde_json::json!({
+            "id": key.id,
+            "name": key.name,
+            "prefix": key.prefix,
+            "createdAt": key.created_at,
+            "key": secret,
+        })),
+    ))
+}
+
+/// `DELETE /api/me/api-keys/{id}` — delete a key.
+pub async fn delete_api_key(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    if state.instance.delete_api_key(&user.username, &id)? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiError::NotFound("no such key".into()))
+    }
 }
 
 /// `GET /api/me` — the authenticated user.

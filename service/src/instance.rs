@@ -133,6 +133,17 @@ pub trait Instance: Send + Sync {
     fn set_website_org(&self, website_id: &str, org_id: &str) -> Result<()>;
     /// The orgs an account belongs to.
     fn account_orgs(&self, username: &str) -> Result<Vec<String>>;
+    /// The API keys of an account — **without the keys themselves.**
+    fn api_keys(&self, username: &str) -> Result<Vec<ApiKey>>;
+    /// Make an API key for an account — **the key comes back once, and only
+    /// then.**
+    fn create_api_key(&self, username: &str, name: &str) -> Result<(ApiKey, String)>;
+    /// Delete an API key of an account.
+    fn delete_api_key(&self, username: &str, id: &str) -> Result<bool>;
+    /// **The account an API key belongs to** — the key is the account's name
+    /// for as long as it lives (Umami's rule: the key is the user's, and the
+    /// permissions are the member's).
+    fn account_of_api_key(&self, key: &str) -> Result<Option<String>>;
     /// The websites of the given orgs.
     fn websites_in_orgs(&self, org_ids: &[String]) -> Result<Vec<String>>;
 
@@ -372,6 +383,22 @@ CREATE TABLE IF NOT EXISTS chat_message (
     data        TEXT
 );
 CREATE INDEX IF NOT EXISTS chat_message_session ON chat_message (session_id, at);
+
+-- **The API keys** — a way in that is not a session.
+--
+-- **The key itself is never stored** — only its hash ✓ (the same rule the
+-- passwords follow). The prefix is stored so a reader can tell the keys
+-- apart in a list.
+CREATE TABLE IF NOT EXISTS api_key (
+    id           TEXT PRIMARY KEY,
+    username     TEXT NOT NULL,
+    name         TEXT NOT NULL,
+    key_hash     TEXT NOT NULL,
+    prefix       TEXT NOT NULL,
+    created_at   INTEGER NOT NULL,
+    last_used_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS api_key_username ON api_key (username);
 
 -- **Which org a website belongs to.**
 --
@@ -1383,6 +1410,27 @@ pub struct Team {
     pub created_at: chrono::NaiveDateTime,
 }
 
+/// An API key — **the account it opens the door for.**
+///
+/// The key itself is not here: only its hash is, and the prefix that lets a
+/// reader tell two keys apart.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiKey {
+    /// The key's id.
+    pub id: String,
+    /// The account it belongs to.
+    pub username: String,
+    /// The name the owner gave it.
+    pub name: String,
+    /// The first few characters — enough to recognise it.
+    pub prefix: String,
+    /// When it was made.
+    pub created_at: chrono::NaiveDateTime,
+    /// When it was last used.
+    pub last_used_at: Option<chrono::NaiveDateTime>,
+}
+
 /// One member of a team.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1414,6 +1462,12 @@ pub const TEAM_ROLES: [&str; 4] = [
     TEAM_MEMBER,
     TEAM_VIEW_ONLY,
 ];
+
+/// **The instance role that may only read** — Umami's `view-only`.
+///
+/// It is above every org role: an account that is view-only everywhere may
+/// not write, not even as the owner of an org.
+pub const VIEW_ONLY: &str = "view-only";
 
 /// The role that owns the org.
 pub const TEAM_OWNER: &str = "team-owner";
@@ -1711,6 +1765,90 @@ impl SqliteInstance {
         })
     }
 
+    /// The API keys of an account — **without the keys themselves.**
+    pub fn api_keys(&self, username: &str) -> Result<Vec<ApiKey>> {
+        self.with_connection(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, username, name, prefix, created_at, last_used_at
+                 FROM api_key WHERE username = ?1 ORDER BY created_at DESC",
+            )?;
+            let mut rows = stmt.query(params![username])?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push(ApiKey {
+                    id: row.get(0)?,
+                    username: row.get(1)?,
+                    name: row.get(2)?,
+                    prefix: row.get(3)?,
+                    created_at: from_ts(row.get(4)?),
+                    last_used_at: row.get::<_, Option<i64>>(5)?.map(from_ts),
+                });
+            }
+            Ok(out)
+        })
+    }
+
+    /// Make an API key for an account.
+    ///
+    /// **The key comes back once** — only its hash is kept, so a lost key is
+    /// a new key and not a recovered one.
+    pub fn create_api_key(&self, username: &str, name: &str) -> Result<(ApiKey, String)> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(anyhow::anyhow!("the key needs a name"));
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        let secret = crate::config::random_secret();
+        let prefix = secret[..8].to_string();
+        let hash = hash_key(&secret);
+        let now = ts(crate_now());
+        self.with_connection(|conn| {
+            conn.execute(
+                "INSERT INTO api_key (id, username, name, key_hash, prefix, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, username, name, hash, prefix, now],
+            )?;
+            Ok(())
+        })?;
+        Ok((
+            ApiKey {
+                id,
+                username: username.to_string(),
+                name: name.to_string(),
+                prefix,
+                created_at: from_ts(now),
+                last_used_at: None,
+            },
+            secret,
+        ))
+    }
+
+    /// Delete an API key of an account.
+    pub fn delete_api_key(&self, username: &str, id: &str) -> Result<bool> {
+        self.with_connection(|conn| {
+            let removed = conn.execute(
+                "DELETE FROM api_key WHERE id = ?1 AND username = ?2",
+                params![id, username],
+            )?;
+            Ok(removed > 0)
+        })
+    }
+
+    /// **The account an API key belongs to.**
+    pub fn account_of_api_key(&self, key: &str) -> Result<Option<String>> {
+        let hash = hash_key(key);
+        self.with_connection(|conn| {
+            let username = conn
+                .query_row(
+                    "SELECT username FROM api_key WHERE key_hash = ?1",
+                    params![hash],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            Ok(username)
+        })
+    }
+
     /// The websites of the given orgs.
     pub fn websites_in_orgs(&self, org_ids: &[String]) -> Result<Vec<String>> {
         if org_ids.is_empty() {
@@ -1782,6 +1920,20 @@ pub fn team_from<R: Row>(row: R) -> std::result::Result<Team, R::Error> {
         access_code: row.opt_text(2)?,
         created_at: from_ts(row.timestamp(3)?),
     })
+}
+
+/// **The hash of an API key** — what is stored instead of the key.
+///
+/// The key is a secret of the account; the hash is what the server looks up.
+pub fn hash_key(key: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(key.as_bytes());
+    hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// A log line, from a row.
@@ -2001,6 +2153,22 @@ impl Instance for SqliteInstance {
 
     fn account_orgs(&self, username: &str) -> Result<Vec<String>> {
         SqliteInstance::account_orgs(self, username)
+    }
+
+    fn api_keys(&self, username: &str) -> Result<Vec<ApiKey>> {
+        SqliteInstance::api_keys(self, username)
+    }
+
+    fn create_api_key(&self, username: &str, name: &str) -> Result<(ApiKey, String)> {
+        SqliteInstance::create_api_key(self, username, name)
+    }
+
+    fn delete_api_key(&self, username: &str, id: &str) -> Result<bool> {
+        SqliteInstance::delete_api_key(self, username, id)
+    }
+
+    fn account_of_api_key(&self, key: &str) -> Result<Option<String>> {
+        SqliteInstance::account_of_api_key(self, key)
     }
 
     fn websites_in_orgs(&self, org_ids: &[String]) -> Result<Vec<String>> {

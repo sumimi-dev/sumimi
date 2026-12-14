@@ -126,7 +126,19 @@ async fn call(
     uri: &str,
     body: Option<&str>,
 ) -> (StatusCode, serde_json::Value) {
-    let token = sumimi_service::auth::issue_token(SECRET, who, who, "member").unwrap();
+    call_as(app, who, "member", method, uri, body).await
+}
+
+/// Send a request as an account with a given instance role.
+async fn call_as(
+    app: &axum::Router,
+    who: &str,
+    role: &str,
+    method: &str,
+    uri: &str,
+    body: Option<&str>,
+) -> (StatusCode, serde_json::Value) {
+    let token = sumimi_service::auth::issue_token(SECRET, who, who, role).unwrap();
     let builder = Request::builder()
         .method(method)
         .uri(uri)
@@ -147,6 +159,121 @@ async fn call(
         serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)
     };
     (status, value)
+}
+
+/// Send a request with a raw credential — an API key, not a session.
+async fn call_with(
+    app: &axum::Router,
+    credential: &str,
+    method: &str,
+    uri: &str,
+    body: Option<&str>,
+) -> (StatusCode, serde_json::Value) {
+    let builder = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("authorization", format!("Bearer {credential}"));
+    let request = match body {
+        Some(body) => builder
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap(),
+        None => builder.body(Body::empty()).unwrap(),
+    };
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let value = if bytes.is_empty() {
+        serde_json::Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)
+    };
+    (status, value)
+}
+
+/// **An API key is the account's** — it opens the same doors, and no more.
+///
+/// Umami's rule: the key is the user's, and the permissions are the member's.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_api_key_opens_the_same_doors() {
+    let t = tenants("an_api_key_opens_the_same_doors").await;
+
+    // A key is made for Alice.
+    let (status, made) = call(
+        &t.app,
+        "alice",
+        "POST",
+        "/api/me/api-keys",
+        Some(r#"{"name": "the laptop"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "the key is made");
+    let key = made["key"].as_str().expect("the key comes back once").to_string();
+
+    // **It is Alice's** — she sees her website.
+    let (status, list) = call_with(&t.app, &key, "GET", "/api/websites", None).await;
+    assert_eq!(status, StatusCode::OK, "the key opens the door");
+    assert_eq!(
+        list.as_array().unwrap().len(),
+        1,
+        "and it sees what she sees: {list}"
+    );
+
+    // **And not Bob's.**
+    let (status, _) = call_with(
+        &t.app,
+        &key,
+        "GET",
+        &format!("/api/websites/{}", t.bob_site),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "not his");
+
+    // **The key is listed without itself** — only the prefix.
+    let (status, keys) = call(&t.app, "alice", "GET", "/api/me/api-keys", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let listed = keys["apiKeys"].as_array().unwrap();
+    assert_eq!(listed.len(), 1);
+    assert!(listed[0]["prefix"].is_string(), "the prefix is there");
+    assert!(listed[0].get("key").is_none(), "the key is not");
+
+    // And it is deleted.
+    let id = listed[0]["id"].as_str().unwrap().to_string();
+    let (status, _) = call(
+        &t.app,
+        "alice",
+        "DELETE",
+        &format!("/api/me/api-keys/{id}"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = call_with(&t.app, &key, "GET", "/api/websites", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "the key is dead");
+}
+
+/// **A view-only account writes nothing** — not even as the owner of an org.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_view_only_account_writes_nothing() {
+    let t = tenants("a_view_only_account_writes_nothing").await;
+
+    // Alice is the owner of her org — and view-only all the same.
+    let (status, _) = call_as(
+        &t.app,
+        "alice",
+        "view-only",
+        "POST",
+        "/api/websites",
+        Some(r#"{"name": "Another"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "no writing");
+
+    // **Reading is its own.**
+    let (status, list) = call_as(&t.app, "alice", "view-only", "GET", "/api/websites", None).await;
+    assert_eq!(status, StatusCode::OK, "reading is its own");
+    assert_eq!(list.as_array().unwrap().len(), 1);
 }
 
 /// **The websites of an org are the org's** — and nobody else's.

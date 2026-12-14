@@ -370,6 +370,49 @@ async fn require_website(
     }
 }
 
+/// **A view-only account writes nothing.**
+///
+/// Umami's rule: "a team role never overrides a globally view-only user" — an
+/// account that is view-only everywhere may not write, **not even as the owner
+/// of an org**. The reads are its own; the writes are nobody's.
+///
+/// **The collection path is not touched** — the tracker has no account.
+async fn refuse_writes_for_view_only(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let method = request.method().clone();
+    let writing = matches!(
+        method,
+        axum::http::Method::POST | axum::http::Method::PUT | axum::http::Method::PATCH
+            | axum::http::Method::DELETE
+    );
+    if !writing || is_public(request.uri().path()) {
+        return next.run(request).await;
+    }
+    // **The caller's role** — the token says it, and the account says it too.
+    let header = request
+        .headers()
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok());
+    let Some(header) = header else {
+        return next.run(request).await;
+    };
+    let token = header
+        .strip_prefix("Bearer ")
+        .or_else(|| header.strip_prefix("bearer "))
+        .unwrap_or(header)
+        .trim();
+    let Ok(claims) = crate::auth::decode_token(&state.jwt_secret, token) else {
+        return next.run(request).await;
+    };
+    if claims.role != crate::instance::VIEW_ONLY {
+        return next.run(request).await;
+    }
+    ApiError::Forbidden("this account may only read".into()).into_response()
+}
+
 /// Refuse every request that does not carry a valid token.
 ///
 /// One place, so a new route cannot forget it.
@@ -395,7 +438,15 @@ async fn require_auth(
         .unwrap_or(header)
         .trim();
 
-    if crate::auth::decode_token(&state.jwt_secret, token).is_err() {
+    // **A session or an API key** — the key is the account's, so it opens the
+    // same doors (Umami's rule).
+    if crate::auth::decode_token(&state.jwt_secret, token).is_err()
+        && state
+            .instance
+            .account_of_api_key(token)
+            .map(|account| account.is_none())
+            .unwrap_or(true)
+    {
         return ApiError::Unauthorized.into_response();
     }
 
@@ -509,6 +560,13 @@ pub fn router(state: AppState) -> Router {
         .route("/api/login", post(auth::login))
         .route("/api/auth/refresh", post(auth::refresh))
         .route("/api/me", get(auth::me))
+        // **The API keys** — a way in that is not a session (Umami's rule:
+        // the key is the user's, and the permissions are the member's).
+        .route(
+            "/api/me/api-keys",
+            get(auth::api_keys).post(auth::create_api_key),
+        )
+        .route("/api/me/api-keys/{id}", delete(auth::delete_api_key))
         // --- websites ---
         .route(
             "/api/switches",
@@ -621,6 +679,12 @@ pub fn router(state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             require_auth,
+        ))
+        // **The view-only accounts write nothing** — one place, so a new route
+        // cannot forget it.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            refuse_writes_for_view_only,
         ))
         // The timing is the outermost layer: it measures the whole request,
         // the auth and the work alike.

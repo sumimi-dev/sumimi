@@ -114,13 +114,34 @@ impl FromRequestParts<AppState> for AuthUser {
             .unwrap_or(header)
             .trim();
 
-        let claims =
-            decode_token(&state.jwt_secret, token).map_err(|_| ApiError::Unauthorized)?;
+        // **A token first** — a session.
+        if let Ok(claims) = decode_token(&state.jwt_secret, token) {
+            return Ok(AuthUser {
+                id: claims.sub,
+                username: claims.username,
+                role: claims.role,
+            });
+        }
 
-        Ok(AuthUser {
-            id: claims.sub,
-            username: claims.username,
-            role: claims.role,
-        })
+        // **Then an API key** — the account it belongs to (Umami's rule: the
+        // key is the user's, and the permissions are the member's).
+        if let Some(account) = state
+            .instance
+            .account_of_api_key(token)
+            .map_err(|_| ApiError::Unauthorized)?
+        {
+            let user = state
+                .instance
+                .account(&account)
+                .map_err(|_| ApiError::Unauthorized)?
+                .ok_or(ApiError::Unauthorized)?;
+            return Ok(AuthUser {
+                id: user.id,
+                username: user.username,
+                role: user.role,
+            });
+        }
+
+        Err(ApiError::Unauthorized)
     }
 }
