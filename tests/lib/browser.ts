@@ -320,6 +320,23 @@ export class Browser {
     );
   }
 
+  /**
+   * Be another screen — **a phone, a wall, a small laptop.**
+   *
+   * **The size is the point** ⇒ ⇒ ⇒ (the stylesheet answers the screen ⇒ ⇒
+   * ⇒ — so a page that is read on a phone is read on a phone here ⇒ ⇒ ⇒).
+   *
+   * @param {object} size  `{ width, height }`
+   */
+  async screen(size: { width: number; height: number }): Promise<void> {
+    await this.#send("Emulation.setDeviceMetricsOverride", {
+      width: size.width,
+      height: size.height,
+      deviceScaleFactor: 1,
+      mobile: size.width < 700,
+    });
+  }
+
   /** Click a thing on the page. */
   async click(selector: string): Promise<void> {
     const clicked = await this.eval<boolean>(`(() => {

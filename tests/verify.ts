@@ -13,24 +13,40 @@ const say = (name: string, ok: boolean, detail = "") =>
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? " — " + detail : ""}`);
 
 try {
-  // --- the health page: two wings, the websites, the moments once ---
+  // --- the health page: two wings, a verdict, the websites, the moments once ---
   await browser.goto(`${BASE}/?cb=${Date.now()}#view=status`);
   await new Promise((r) => setTimeout(r, 6000));
 
   const health = await browser.eval<Record<string, unknown>>(`({
     wings: document.querySelectorAll('.health-chart').length,
-    titles: Array.from(document.querySelectorAll('.health-chart text'))
-      .map(t => t.textContent).filter(t => t && (t.includes('来过') || t.includes('机器'))),
+    titles: Array.from(document.querySelectorAll('.health-chart text.chart-heading'))
+      .map(t => t.textContent).filter(Boolean),
     sites: document.querySelectorAll('.side-list.side-sites button').length,
-    moments: Array.from(document.querySelectorAll('.health-chart text'))
+    moments: Array.from(document.querySelectorAll('.health-chart text.chart-axis'))
       .map(t => t.textContent).filter(t => t && t.includes('Dec')).length,
-    legend: Array.from(document.querySelectorAll('.health-legend-item span')).map(s => s.textContent)
+    legend: Array.from(document.querySelectorAll('.health-legend-item span')).map(s => s.textContent),
+    verdict: (document.querySelector('.verdict') || {}).textContent || '',
+    thresholds: document.querySelectorAll('.health-chart line.chart-threshold').length,
+    windows: Array.from(document.querySelectorAll('.range-tabs button')).map(b => b.textContent),
+    gauges: Array.from(document.querySelectorAll('.gauge')).map(g => ({
+      label: g.querySelector('.tv-label').textContent,
+      bar: g.querySelector('.gauge-bar span').style.width,
+      note: g.querySelector('.gauge-note').textContent
+    }))
   })`);
   say("the health page has two wings", health.wings === 2, `${health.wings}`);
   say("both wings are named", (health.titles as string[]).length === 2, (health.titles as string[]).join(" "));
   say("the moments are written once", health.moments === 2, `${health.moments} (one per wing's edge)`);
   say("the health page lists the websites", health.sites === 9, `${health.sites}`);
   say("the legend names the four curves", (health.legend as string[]).length === 4, (health.legend as string[]).join(" "));
+  say("the page concludes", (health.verdict as string).length > 0, `${health.verdict}`);
+  say("the warning lines are drawn", health.thresholds === 2, `${health.thresholds}`);
+  say("the reader can choose the window", (health.windows as string[]).length === 4, (health.windows as string[]).join(" "));
+  say(
+    "the gauges say one number each",
+    (health.gauges as { note: string }[]).every((gauge) => gauge.note.length > 0),
+    (health.gauges as { note: string }[]).map((gauge) => gauge.note).join(" | "),
+  );
   await browser.screenshot("/tmp/v-health.png");
 
   // --- the wall: every window, the curves are the data's shape ---
