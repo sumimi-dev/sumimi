@@ -2907,6 +2907,18 @@
    * @returns {HTMLElement}
    */
   function siteScreen(website, data) {
+    // **The screen says what it draws** ⇒ ⇒ ⇒ (the numbers on the wall are
+    // the numbers of the API ⇒ ⇒ ⇒ — and a test reads them here ⇒ ⇒ ⇒ to
+    // hold them against the API's own answer ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    var stats = data && data.stats;
+    if (stats) trace('the screen of ' + (website.domain || website.name || website.id) + ' ' +
+      JSON.stringify({
+        window: rangeWindow(),
+        visitors: stats.visitors && stats.visitors.value,
+        pageviews: stats.pageviews && stats.pageviews.value,
+        views: stats.views && stats.views.value,
+        bounces: stats.bounces && stats.bounces.value
+      }));
     var failed = !!state.failed[website.id];
     var loading = !data;
 
