@@ -202,6 +202,27 @@ pub async fn serve_on_runtime(args: ServeArgs) -> Result<()> {
     serve(args).await
 }
 
+/// The instance's own website — **the dashboard, watched by the dashboard.**
+///
+/// **It is made once** ⇒ ⇒ (the id is kept in the instance's settings ⇒ ⇒)
+/// and it is the site the panel collects its own visits for ⇒ ⇒ ⇒ — so the
+/// instance knows who looked at it, with the same numbers as any other site
+/// ⇒ ⇒ ⇒.
+fn ensure_self_site(
+    storage: &dyn crate::storage::Storage,
+    instance: &dyn crate::instance::Instance,
+) -> anyhow::Result<String> {
+    const KEY: &str = "self_site";
+    if let Some(id) = instance.setting(KEY)? {
+        if !id.is_empty() {
+            return Ok(id);
+        }
+    }
+    let website = storage.create_website("Sumimi", None, 0, None)?;
+    instance.set_setting(KEY, &website.id)?;
+    Ok(website.id)
+}
+
 /// Open the storage backend the configuration asks for.
 ///
 /// The build has DuckDB, SQLite and PostgreSQL. They store the same tables and
@@ -371,6 +392,11 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     config.paths.prepare()?;
     let storage = open_storage(&config, &args.backend)?;
     let instance = open_instance(&config)?;
+
+    // **The instance watches itself** ⇒ ⇒ ⇒ (the dashboard is a website of
+    // the instance ⇒ ⇒ ⇒ — the panel collects its own visits ⇒ ⇒ ⇒, so the
+    // instance knows who looked at it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    ensure_self_site(storage.as_ref(), instance.as_ref())?;
 
     // The geolocation database, if the site owner downloaded one.
     //

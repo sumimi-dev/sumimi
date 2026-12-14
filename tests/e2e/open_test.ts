@@ -58,8 +58,11 @@ Deno.test("the dashboard opens on the wall", async () => {
 
     assertEquals(shell.brand, true, "the brand is there");
     assertEquals(shell.links > 0, true, "the navigation is there");
-    assertEquals(shell.sites, 1, "the seeded site is in the list");
-    assertEquals(shell.screens, 1, "the site has a screen on the wall");
+    // **The instance watches itself** ⇒ ⇒ (the dashboard is a website of the
+    // instance ⇒ ⇒) ⇒ ⇒ — so there is the seeded site and the panel's own
+    // ⇒ ⇒.
+    assertEquals(shell.sites, 2, "the seeded site and the panel's own");
+    assertEquals(shell.screens, 2, "each site has a screen on the wall");
   } finally {
     await browser.close();
     await instance.stop();

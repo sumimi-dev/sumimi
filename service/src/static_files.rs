@@ -32,6 +32,7 @@ const APP_SHELL: &str = r#"<!doctype html>
 </head>
 <body>
 <div id="app"><noscript>Sumimi needs JavaScript for the dashboard. The API works without it.</noscript></div>
+<script src="/sumimi.js" data-website-id="{self}" defer></script>
 <script src="{base}/sumimi-icons.js?v={ver}" defer></script>
 <script src="{base}/sumimi-app.js?v={ver}" defer></script>
 </body>
@@ -52,8 +53,17 @@ pub async fn index(State(state): State<AppState>) -> Response {
     // shows the old dashboard ⇒ ⇒ ⇒; the version changes when the file
     // changes ⇒ ⇒ ⇒, so a reload always gets the current one ⇒ ⇒ ⇒).
     let version = asset_version(&state.config.js_dir);
+    // **The panel collects itself** ⇒ ⇒ ⇒ (the tracker is embedded in the
+    // binary ⇒ ⇒ ⇒ — so every instance has one, with no setup ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    let self_site = state
+        .instance
+        .setting("self_site")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let html = APP_SHELL
         .replace("{base}", &base)
+        .replace("{self}", &self_site)
         .replace("{ver}", &version.to_string())
         // **The version of the product** ⇒ ⇒ — a report of a problem says
         // which build it came from ⇒ ⇒.
