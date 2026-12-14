@@ -115,9 +115,9 @@
     'shell.updated': { en: 'Updated ', zh: '更新于 ', ja: '更新 ', es: 'Actualizado ' },
     'shell.screensPerRow': { en: 'Screens per row', zh: '每行几块', ja: '1 行あたりの画面数', es: 'Paneles por fila' },
     'shell.websites': { en: 'Websites', zh: '网站', ja: 'サイト', es: 'Sitios web' },
-    'shell.wall': { en: 'Overview', zh: '总览', ja: '概要', es: 'Resumen' },
-    'shell.health': { en: 'Health', zh: '健康', ja: 'ヘルス', es: 'Salud' },
-    'shell.settings': { en: 'Settings', zh: '设置', ja: '設定', es: 'Ajustes' },
+    'shell.wall': { en: 'Site overview', zh: '站点总览', ja: 'サイト一覧', es: 'Resumen de sitios' },
+    'shell.health': { en: 'Health management', zh: '健康管理', ja: 'ヘルス管理', es: 'Gestión de salud' },
+    'shell.settings': { en: 'Global settings', zh: '全局设置', ja: 'グローバル設定', es: 'Ajustes globales' },
     'shell.hideBar': { en: 'Hide the bar', zh: '收起侧栏', ja: 'サイドバーを隠す', es: 'Ocultar la barra' },
     'shell.showBar': { en: 'Show the bar', zh: '展开侧栏', ja: 'サイドバーを表示', es: 'Mostrar la barra' },
     'shell.logout': { en: 'Log out', zh: '退出登录', ja: 'ログアウト', es: 'Salir' },
@@ -305,7 +305,6 @@
     'config.deployment': { en: 'The deployment\'s', zh: '部署的', ja: 'デプロイの', es: 'La del despliegue' },
     'config.instanceDefault': { en: 'The instance\'s default', zh: '实例的默认', ja: 'インスタンスの既定値', es: 'El valor por defecto de la instancia' },
     'config.namePlaceholder': { en: 'The name of the site', zh: '这个站的名称', ja: 'サイトの名前', es: 'El nombre del sitio web' },
-    'health.instance': { en: 'Health', zh: '健康', ja: 'ヘルス', es: 'Salud' },
     'health.subtitle': { en: 'What the box the data lives on is doing', zh: '数据所在的那台机器在做什么', ja: 'データが乗っているマシンの様子', es: 'Qué está haciendo la máquina donde viven los datos' },
     'health.writer': { en: 'The writer', zh: '写入器', ja: 'ライター', es: 'El escritor' },
     'health.waiting': { en: 'Waiting', zh: '等待中', ja: '待機中', es: 'En cola' },
@@ -2523,15 +2522,13 @@
       el('div', { class: 'side-scroll' }, [
         el('div', { class: 'side-list' }, [
           navLink(t('shell.wall'), 'wall'),
-          navLink(t('shell.health'), 'status')
-          // **The settings are not a page of their own** ⇒ ⇒ ⇒ (they were a
-          // third entry in the list ⇒ ⇒ ⇒ — and it was not clear whose
-          // settings they were ⇒ ⇒ ⇒: the wall's? the health page's? the
-          // instance's? ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — **each page carries its own, beside
-          // its name** ⇒ ⇒ ⇒ (the website's gear is by the website's name ⇒
-          // ⇒ ⇒; the instance's gear is by the overview's name ⇒ ⇒ ⇒) ⇒ ⇒
-          // ⇒. **A page with no settings has none** ⇒ ⇒ ⇒ (the health page
-          // has none of its own ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+          navLink(t('shell.health'), 'status'),
+          navLink(t('shell.settings'), 'settings'),
+          // **The instance's settings are the instance's** ⇒ ⇒ ⇒ (they are
+          // what every website inherits ⇒ ⇒ ⇒ — so they are not the
+          // overview's own settings ⇒ ⇒ ⇒, and they stand on their own in
+          // the list ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **A website's settings are its own**
+          // ⇒ ⇒ ⇒ (they stand by the website's name ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
           // **The debug mode is a switch, and a switch is not a page** ⇒ ⇒
           // (it was in this list ⇒ ⇒ — and it was marked as the page you are
           // on ⇒ ⇒ — so the bar said "you are here" on every screen ⇒ ⇒)
@@ -2917,18 +2914,10 @@
       return;
     }
 
-    // **The instance's settings stand by the overview's name** ⇒ ⇒ ⇒ (they
-    // were an entry in the bar on the left ⇒ ⇒ ⇒ — and it was not clear
-    // whose settings they were ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    setHeader({
-      actions: el('button', {
-        type: 'button',
-        class: 'btn btn-icon',
-        title: t('config.thisInstance'),
-        'aria-label': t('config.thisInstance'),
-        onclick: function () { openInstance(); }
-      }, [icon('settings', 'icon-sm')])
-    });
+    // **The overview carries no settings of its own** ⇒ ⇒ ⇒ (the instance's
+    // settings are in the list ⇒ ⇒ ⇒ — and they are not the overview's own
+    // ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    setHeader({});
 
     // **The head of the wall says what is on screen** ⇒ ⇒ ⇒ (the window, the
     // comparison and how many websites ⇒ ⇒ ⇒) **and holds the controls** ⇒

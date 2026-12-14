@@ -60,7 +60,7 @@ Deno.test("the bar says where the reader is", async () => {
     await browser.goto(`${instance.url}/?cb=${Date.now()}`);
     await browser.waitForSettled();
     let said = await bar(browser);
-    assertEquals(said.activePage, "Overview", "the wall says the wall");
+    assertEquals(said.activePage, "Site overview", "the wall says the wall");
     assertEquals(said.activeSite, "", "no website is open on the wall");
     assertEquals(said.hasDebug, false, "there is no debug page to go to");
 
@@ -81,19 +81,20 @@ Deno.test("the bar says where the reader is", async () => {
     await browser.goto(`${instance.url}/?cb=${Date.now()}#view=status`);
     await browser.waitForSettled();
     said = await bar(browser);
-    assertEquals(said.activePage, "Health", "the health page says itself");
+    assertEquals(said.activePage, "Health management", "the health page says itself");
     assertEquals(said.activeSite, "", "no website is open on the health page");
 
-    // --- the settings ---
-    // **The settings are not an entry of their own** ⇒ ⇒ (they were a third
-    // item in the list ⇒ ⇒ — and it was not clear whose settings they were
-    // ⇒ ⇒) ⇒ ⇒ — **each page carries its own, beside its name** ⇒ ⇒.
+    // --- the instance's settings ---
+    // **They are an entry of their own** ⇒ ⇒ (they are what every website
+    // inherits ⇒ ⇒ — so they are not one page's own settings ⇒ ⇒) ⇒ ⇒.
     said = await bar(browser);
-    assertEquals(said.pages.join(","), "Overview,Health", "the list has the two pages");
+    assertEquals(said.pages.join(","), "Site overview,Health management,Global settings",
+      "the list has the pages and the instance's settings");
 
     await browser.goto(`${instance.url}/?cb=${Date.now()}#view=settings`);
     await browser.waitForSettled();
     said = await bar(browser);
+    assertEquals(said.activePage, "Global settings", "the settings say themselves");
     assertEquals(said.activeSite, "", "no website is open on the settings");
   } finally {
     await browser.close();
@@ -101,7 +102,7 @@ Deno.test("the bar says where the reader is", async () => {
   }
 });
 
-Deno.test("the settings stand by the name of what they belong to", async () => {
+Deno.test("a website's settings stand by its name, and the others do not", async () => {
   const instance = await startInstance();
   const browser = await Browser.launch();
   try {
@@ -109,11 +110,12 @@ Deno.test("the settings stand by the name of what they belong to", async () => {
     await browser.goto(`${instance.url}/?cb=${Date.now()}`);
     await browser.waitForSettled();
 
-    // **The instance's settings stand by the overview's name** ⇒ ⇒.
+    // **The overview carries none of its own** ⇒ ⇒ (the instance's settings
+    // are in the list ⇒ ⇒).
     const onWall = await browser.eval<number>(
       `document.querySelectorAll('#sumimi-topbar-actions button').length`,
     );
-    assertEquals(onWall, 1, "the overview carries the instance's settings");
+    assertEquals(onWall, 0, "the overview has no settings of its own");
 
     // **A website's settings stand by the website's name** ⇒ ⇒.
     await browser.goto(
