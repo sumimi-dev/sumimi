@@ -2360,8 +2360,17 @@
     // the bar on the left** ⇒ ⇒ ⇒ (the theme and the account are in the
     // foot of that bar ⇒ ⇒ ⇒ — the bar collects the instance ⇒ ⇒ ⇒, so the
     // account belongs there too ⇒ ⇒ ⇒).
+    // **The name of the product is in the bar** ⇒ ⇒ ⇒ (it was at the top of
+    // the bar on the left ⇒ ⇒ ⇒ — a row of the sidebar's for a name and a
+    // mark ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — so the sidebar starts with the navigation ⇒ ⇒ ⇒.
+    var brand = el('span', { class: 'brand topbar-brand' }, [
+      pawLogo(),
+      el('span', { class: 'brand-name', text: 'Sumimi' })
+    ]);
+
     var header = el('header', { class: 'topbar' }, [
       toggle,
+      brand,
       el('div', { class: 'topbar-lead', id: 'sumimi-topbar-lead' }),
       el('h1', { class: 'topbar-title', text: pageTitle() }),
       el('div', { class: 'topbar-tools', id: 'sumimi-topbar-tools' })
@@ -2415,12 +2424,6 @@
     });
 
     var side = el('aside', { class: 'side' }, [
-      el('div', { class: 'side-head' }, [
-        el('span', { class: 'brand' }, [
-          pawLogo(),
-          el('span', { class: 'brand-name', text: 'Sumimi' })
-        ])
-      ]),
       el('div', { class: 'side-scroll' }, [
         el('div', { class: 'side-list' }, [
           navLink(t('shell.wall'), 'wall'),
