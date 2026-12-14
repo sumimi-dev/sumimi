@@ -1612,15 +1612,18 @@
 
   /** Whether the bar on the left is hidden. */
   function readSide() {
+    // **On a phone the bar starts closed** ⇒ ⇒ ⇒ (it is over the content
+    // there ⇒ ⇒ ⇒ and it would hide the wall ⇒ ⇒ ⇒ — and the state that was
+    // stored came from a wider screen ⇒ ⇒ ⇒, where the bar stands beside the
+    // content ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    if (window.innerWidth <= 760) return true;
     try {
       var stored = window.localStorage.getItem('sumimi.side');
       if (stored) return stored === 'off';
     } catch (e) {
       /* fall through */
     }
-    // **On a phone the bar starts closed** ⇒ ⇒ ⇒ (it is over the content
-    // there ⇒ ⇒ ⇒ and it would hide the wall ⇒ ⇒ ⇒).
-    return window.innerWidth <= 760;
+    return false;
   }
 
   /** Keep the bar's state on this machine. */
@@ -2310,12 +2313,17 @@
      * @returns {HTMLElement}
      */
     function navLink(label, view) {
-      // **The wall is active for the pages that belong to it** ⇒ ⇒ (a
-      // website's page, its logs and the information screen are the wall with
-      // something open on it ⇒ ⇒ — so the wall says so ⇒ ⇒) ⇒ ⇒.
+      // **One thing says "you are here"** ⇒ ⇒ ⇒ (the wall said it while the
+      // website's page said it too ⇒ ⇒ ⇒ — so the reader could not tell
+      // which page he was on ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+      //
+      // **The wall is active only when the wall is what is on the screen**
+      // ⇒ ⇒ ⇒ (a website's page is that website's own entry ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+      // **The settings are the instance's** ⇒ ⇒ ⇒ (a website's settings are
+      // that website's page ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
       var on = view === 'wall'
-        ? (state.view !== 'status' && state.view !== 'settings')
-        : state.view === view;
+        ? (state.view === 'wall' && !state.openSiteId)
+        : (state.view === view && !state.openSiteId);
       return el('button', {
         type: 'button',
         class: 'side-link' + (on ? ' is-active' : ''),
@@ -2355,7 +2363,10 @@
 
     var themeButton = el('button', {
       type: 'button',
-      class: 'btn btn-icon',
+      // **The two buttons at the foot of the bar look the same** ⇒ ⇒ ⇒ (the
+      // theme was a filled box and the way out was not ⇒ ⇒ ⇒ — so one of
+      // them looked like it was pressed ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+      class: 'btn btn-icon btn-ghost',
       title: t('shell.theme'),
       'aria-label': t('shell.theme'),
       onclick: function () {
@@ -3866,6 +3877,9 @@
   function openConfig(siteId) {
     closeConfig();
     state.view = 'settings';
+    // **A website's settings are that website's page** ⇒ ⇒ ⇒ (so the bar says
+    // the website, not the instance's settings ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    state.openSiteId = siteId;
     writeHashState();
 
     var website = findWebsite(siteId);
@@ -4098,6 +4112,10 @@
   function openInstance() {
     closeConfig();
     state.view = 'settings';
+    // **The instance's settings are the instance's** ⇒ ⇒ ⇒ (no website is
+    // open on them ⇒ ⇒ ⇒ — so the bar does not say a website is open ⇒ ⇒
+    // ⇒) ⇒ ⇒ ⇒.
+    state.openSiteId = null;
     writeHashState();
 
     var rows = [];
@@ -4355,6 +4373,10 @@
   function openStatus() {
     state.statusOpen = true;
     state.view = 'status';
+    // **The health page is the instance's** ⇒ ⇒ ⇒ (so no website is open on
+    // it ⇒ ⇒ ⇒ — and the bar said a website was open ⇒ ⇒ ⇒, and the address
+    // carried it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    state.openSiteId = null;
     writeHashState();
     syncTitle();
     renderStatus();

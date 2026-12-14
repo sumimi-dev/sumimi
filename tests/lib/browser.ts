@@ -321,6 +321,23 @@ export class Browser {
   }
 
   /**
+   * Put the pointer on a thing — **so the page can answer "what does
+   * hovering look like".**
+   *
+   * @param {string} selector
+   */
+  async hover(selector: string): Promise<void> {
+    const box = await this.eval<{ x: number; y: number } | null>(`(() => {
+      const node = document.querySelector(${JSON.stringify(selector)});
+      if (!node) return null;
+      const rect = node.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`);
+    if (!box) return;
+    await this.#send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
+  }
+
+  /**
    * Be another screen — **a phone, a wall, a small laptop.**
    *
    * **The size is the point** ⇒ ⇒ ⇒ (the stylesheet answers the screen ⇒ ⇒

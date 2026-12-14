@@ -71,9 +71,10 @@ Deno.test("the bar says where the reader is", async () => {
     await browser.waitForLog(/load the site/);
     await browser.waitForSettled();
     said = await bar(browser);
-    // **The website's page belongs to the wall** ⇒ ⇒ (the wall is the list of
-    // the websites ⇒ ⇒ — so the wall says so ⇒ ⇒) ⇒ ⇒.
-    assertEquals(said.activePage, "Overview", "the website's page says the wall");
+    // **One thing says "you are here"** ⇒ ⇒ (the wall said it and the
+    // website said it ⇒ ⇒ — so the reader could not tell which page he was
+    // on ⇒ ⇒) ⇒ ⇒.
+    assertEquals(said.activePage, "", "the website's page does not say the wall");
     assertEquals(said.activeSite, "Example Blog", "the website says itself");
 
     // --- the health page ---
@@ -89,6 +90,41 @@ Deno.test("the bar says where the reader is", async () => {
     said = await bar(browser);
     assertEquals(said.activePage, "Settings", "the settings say themselves");
     assertEquals(said.activeSite, "", "no website is open on the settings");
+  } finally {
+    await browser.close();
+    await instance.stop();
+  }
+});
+
+Deno.test("the pointer and the page look different", async () => {
+  const instance = await startInstance();
+  const browser = await Browser.launch();
+  try {
+    await browser.initScript(plant(instance.token, instance.clock));
+    await browser.goto(`${instance.url}/?cb=${Date.now()}`);
+    await browser.waitForSettled();
+
+    // **The entry under the pointer and the entry you are on are two
+    // different things** ⇒ ⇒ (they were both a grey panel ⇒ ⇒ — so
+    // hovering looked like being there ⇒ ⇒) ⇒ ⇒.
+    const active = await browser.eval<string>(`(() => {
+      const node = document.querySelector('.side-link.is-active');
+      return node ? getComputedStyle(node).backgroundColor : '';
+    })()`);
+
+    await browser.hover(".side-list .side-link:nth-child(2)");
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    const hovered = await browser.eval<string>(`(() => {
+      const node = document.querySelectorAll('.side-link')[1];
+      return node ? getComputedStyle(node).backgroundColor : '';
+    })()`);
+
+    assertEquals(active !== hovered, true, `the page you are on is ${active}, the pointer's is ${hovered}`);
+
+    // **And the pointer's entry says so** ⇒ ⇒ (a reader has to be able to
+    // tell which entry the pointer is on ⇒ ⇒) ⇒ ⇒.
+    assertEquals(hovered !== 'rgba(0, 0, 0, 0)', true, "the entry under the pointer is lit");
   } finally {
     await browser.close();
     await instance.stop();

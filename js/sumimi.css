@@ -2781,9 +2781,13 @@ p {
 }
 
 /* **The current page is a bar at the edge** ⇒ ⇒ ⇒ (a filled rectangle round a
-   label is a badge; a bar is a position ⇒ ⇒ ⇒ — and one colour, not three). */
-.side-link.is-active {
-  background: var(--surface-2);
+   label is a badge; a bar is a position ⇒ ⇒ ⇒ — and one colour, not three).
+   **And it is the accent's colour** ⇒ ⇒ ⇒ (the grey panel is the pointer's
+   ⇒ ⇒ ⇒ — they were the same grey ⇒ ⇒ ⇒, so hovering an entry looked like
+   being on it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.side-link.is-active,
+.side-site.is-active {
+  background: var(--accent-soft);
   color: var(--text);
 }
 
@@ -2791,7 +2795,8 @@ p {
   color: var(--accent);
 }
 
-.side-link.is-active::before {
+.side-link.is-active::before,
+.side-site.is-active::before {
   content: "";
   position: absolute;
   top: 8px;
@@ -2854,8 +2859,8 @@ p {
 }
 
 .side-site.is-active .side-site-mark {
-  background: var(--accent-soft);
-  color: var(--accent-fg);
+  background: var(--accent);
+  color: #16100a;
 }
 
 .side-site-text {
