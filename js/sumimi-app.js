@@ -1414,8 +1414,13 @@
       return { start: state.custom.start, end: state.custom.end };
     }
     // **Everything**: from the first row there ever was.
+    //
+    // **The window says it is unbounded** ⇒ ⇒ — the reader asked for
+    // everything ⇒ ⇒, not for the epoch ⇒ ⇒ — so the chart knows that the
+    // strip is the data's own extent ⇒ ⇒ (and not fifty-six years of
+    // nothing ⇒ ⇒).
     if (state.range === 'all') {
-      return { start: 0, end: Date.now() };
+      return { start: 0, end: Date.now(), everything: true };
     }
     var range = currentRange();
     var end = Date.now();
@@ -6378,8 +6383,13 @@
    * ⇒ ⇒ ⇒ — and the fill belongs on this side because the window and the
    * bucket size are both known here ⇒ ⇒ ⇒.
    *
-   * The fill runs from the first bucket to the last ⇒ ⇒ ⇒ (the edges of the
-   * window are not buckets the server ever had a row for ⇒ ⇒ ⇒).
+   * **The strip is the window** ⇒ ⇒ ⇒ (a period the reader asked for ⇒ ⇒ —
+   * "the last thirty days" ⇒ ⇒ — is thirty days long even when the traffic
+   * only came on one of them ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — **except when the window is
+   * everything** ⇒ ⇒ ⇒ (then it is the data's own extent ⇒ ⇒ ⇒ — the reader
+   * asked for everything ⇒ ⇒, and everything began the day the first row was
+   * written ⇒ ⇒ ⇒, not on the first of January nineteen seventy ⇒ ⇒ ⇒)
+   * ⇒ ⇒ ⇒.
    * @param {Array} series
    * @param {object} window  `{ start, end }` in milliseconds
    * @returns {Array}
@@ -6399,18 +6409,16 @@
       if (last === null || at > last) last = at;
     });
 
-    // **The strip is the window** ⇒ ⇒ — not the part of the window that has
-    // rows ⇒ ⇒ (a chart whose axis is the data's extent says "the last 30
-    // days" and shows two of them ⇒ ⇒) ⇒ ⇒.
     var start = bucketStart(window.start, kind);
     var end = bucketStart(window.end - 1, kind);
 
-    // **But not before the data begins** ⇒ ⇒ (the window of "everything" is
-    // fifty-six years ⇒ ⇒ — and the chart would start in 1970 ⇒ ⇒ with all
-    // the traffic at the right of it ⇒ ⇒) ⇒ ⇒.
-    if (first !== null) {
-      var from = bucketStart(first, kind);
-      if (from > start) start = from;
+    // **The window of everything is the data's own extent** ⇒ ⇒ — and there
+    // is no extent when nothing was ever written ⇒ ⇒ (a site nobody has
+    // visited has no chart ⇒ ⇒ — fifty-six years of zeroes is not a chart,
+    // it is a lie about the years before the instance existed ⇒ ⇒) ⇒ ⇒.
+    if (window.everything) {
+      if (first === null) return [];
+      start = bucketStart(first, kind);
     }
 
     var filled = [];

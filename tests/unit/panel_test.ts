@@ -37,7 +37,7 @@ const nextBucket = core.nextBucket as (at: number, kind: string) => number;
 const bucketSpan = core.bucketSpan as (kind: string, at: number) => number;
 const fillBuckets = core.fillBuckets as (
   series: { date: string; value: number }[],
-  window: { start: number; end: number },
+  window: { start: number; end: number; everything?: boolean },
 ) => { date: string; name: string; value: number }[];
 const niceScale = core.niceScale as (
   values: number[],
@@ -151,6 +151,33 @@ Deno.test("the strip is the window, not the part of it that has rows", () => {
   assertEquals(filled[0].value, 0, "the days before the traffic are zero");
   assertEquals(filled[9].value, 4, "the day with the traffic has it");
   assertEquals(filled[29].value, 0, "the days after it are zero");
+});
+
+Deno.test("the window of everything is the data's own extent", () => {
+  // **The reader asked for everything** — not for the years before the
+  // instance existed. So the strip begins the bucket the first row was
+  // written in. (Fifty-six years are read by the month — the server's own
+  // rule for a window that long — so the buckets are months.)
+  const end = Date.UTC(2026, 10, 31, 0, 0, 0);
+  const filled = fillBuckets([
+    { date: "2026-09-01T00:00:00Z", value: 4 },
+    { date: "2026-10-01T00:00:00Z", value: 6 },
+  ], { start: 0, end, everything: true });
+
+  assertEquals(filled.length, 3, "from the first month to the last");
+  assertEquals(filled[0].name, "2026-09-01T00:00:00Z", "the first month with a row");
+  assertEquals(filled[0].value, 4);
+  assertEquals(filled[1].value, 6);
+  assertEquals(filled[2].name, "2026-11-01T00:00:00Z", "the month the window ends in");
+  assertEquals(filled[2].value, 0, "the months after the traffic are zero");
+});
+
+Deno.test("a site nobody has visited has no strip", () => {
+  // **Nothing is not zero** — a site with no rows at all has no extent, so
+  // the window of everything draws nothing (and not fifty-six years of
+  // zeroes, which would claim the years before the instance existed).
+  const end = Date.UTC(2026, 10, 31, 0, 0, 0);
+  assertEquals(fillBuckets([], { start: 0, end, everything: true }).length, 0);
 });
 
 Deno.test("the strip of a week starts on Monday", () => {
