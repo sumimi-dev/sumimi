@@ -6591,6 +6591,14 @@
     readHashState();
     startClock();
 
+    // **The page in the address is the one that opens** ⇒ ⇒ ⇒ (the wall was
+    // loaded first ⇒ ⇒ ⇒ — so the health page was the wall until the wall's
+    // own load finished ⇒ ⇒ ⇒, and on a slow instance it stayed the wall
+    // for a while ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    if (state.view === 'status') {
+      openStatus();
+      scheduleRefresh();
+    } else {
     loadWall().then(function () {
       if (state.tv) {
         // The information screen without a website shows the first one; the
@@ -6618,6 +6626,7 @@
       }
       scheduleRefresh();
     });
+    }
   }
 
   // --- the events ----------------------------------------------------------
