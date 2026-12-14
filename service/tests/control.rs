@@ -464,7 +464,7 @@ async fn the_watched_endpoints_can_be_managed() {
     let (status, _) = call(
         &app,
         "DELETE",
-        "/api/websites/w1/uptime/endpoints?url=https%3A%2F%2Fexample.com%2Fhealth",
+        "/api/uptime/targets/t1/endpoints?url=https%3A%2F%2Fexample.com%2Fhealth",
         None,
     )
     .await;
@@ -476,7 +476,7 @@ async fn the_watched_endpoints_can_be_managed() {
     let (status, _) = call(
         &app,
         "DELETE",
-        "/api/websites/w1/uptime/endpoints?url=https%3A%2F%2Fexample.com%2Fnope",
+        "/api/uptime/targets/t1/endpoints?url=https%3A%2F%2Fexample.com%2Fnope",
         None,
     )
     .await;

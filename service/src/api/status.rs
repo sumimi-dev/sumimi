@@ -203,11 +203,11 @@ fn self_traffic(state: &AppState, range: &crate::storage::TimeRange) -> Vec<Valu
         _ => return Vec::new(),
     };
 
-    let mut visits_query = crate::storage::ReportQuery::new(&id, range.clone());
+    let mut visits_query = crate::storage::ReportQuery::new(&id, *range);
     visits_query.metric = Some("views".to_string());
     let visits = state.storage.timeseries(&visits_query).unwrap_or_default();
 
-    let mut visitors_query = crate::storage::ReportQuery::new(&id, range.clone());
+    let mut visitors_query = crate::storage::ReportQuery::new(&id, *range);
     visitors_query.metric = Some("visitors".to_string());
     let visitors = state.storage.timeseries(&visitors_query).unwrap_or_default();
 

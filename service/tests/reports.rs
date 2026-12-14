@@ -279,7 +279,6 @@ fn the_search_is_on_the_dimension_the_report_is_about() {
 #[test]
 fn the_metric_says_what_the_series_counts() {
     let (db, website) = database("metric");
-    let window = window();
 
     let mut pageviews = query(&website);
     pageviews.metric = None;
