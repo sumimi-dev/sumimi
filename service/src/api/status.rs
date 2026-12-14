@@ -37,6 +37,9 @@ pub async fn status(State(state): State<AppState>) -> Json<Value> {
 
     Json(json!({
         "ok": warnings.is_empty(),
+        // **How much space each website takes** ⇒ ⇒ (the hot file and the
+        // cold shards ⇒ ⇒) ⇒ ⇒.
+        "sites": site_sizes(&state.config),
         "disk": {
             "free": disk_free,
             "total": disk_total,
@@ -280,4 +283,85 @@ fn percent(part: Option<u64>, whole: Option<u64>) -> Option<u8> {
         return None;
     }
     Some(((part * 100) / whole) as u8)
+}
+
+/// The space each website takes — **the hot file and the cold shards.**
+///
+/// **They are counted on the disk** ⇒ ⇒ (the file the website writes into
+/// ⇒ ⇒, and the shards that were taken out of it ⇒ ⇒) ⇒ ⇒ — so the answer
+/// is the space it really takes ⇒ ⇒, not a number somebody remembered ⇒ ⇒.
+fn site_sizes(config: &crate::config::Config) -> Vec<Value> {
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+
+    let data = config.paths.data.display().to_string();
+    let hot = PathBuf::from(format!("{data}.sites"));
+    let cold = PathBuf::from(format!("{data}.cold"));
+
+    let mut hot_sizes: HashMap<String, u64> = HashMap::new();
+    let mut cold_sizes: HashMap<String, u64> = HashMap::new();
+
+    // **The hot files** ⇒ ⇒ — the name carries the website's id ⇒ ⇒.
+    if let Ok(entries) = std::fs::read_dir(&hot) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.starts_with("s_") {
+                continue;
+            }
+            // **The name carries the id** ⇒ ⇒ — the id has dashes in the
+            // file name ⇒ ⇒, so the first thirty-six characters are it ⇒ ⇒.
+            let id = name[2..].get(..36).unwrap_or("").replace('_', "-");
+            if id.len() != 36 {
+                continue;
+            }
+            let size = entry.metadata().map(|meta| meta.len()).unwrap_or(0);
+            *hot_sizes.entry(id).or_insert(0) += size;
+        }
+    }
+
+    // **The cold shards** ⇒ ⇒ — one directory per website ⇒ ⇒.
+    if let Ok(versions) = std::fs::read_dir(&cold) {
+        for version in versions.flatten() {
+            let dir = version.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            if let Ok(websites) = std::fs::read_dir(&dir) {
+                for website in websites.flatten() {
+                    let id = website.file_name().to_string_lossy().to_string();
+                    let size = dir_size(&website.path());
+                    *cold_sizes.entry(id).or_insert(0) += size;
+                }
+            }
+        }
+    }
+
+    let mut ids: Vec<String> = hot_sizes.keys().cloned().collect();
+    for id in cold_sizes.keys() {
+        if !ids.contains(id) {
+            ids.push(id.clone());
+        }
+    }
+    ids.sort();
+    ids.into_iter().map(|id| {
+        let hot = hot_sizes.get(&id).copied().unwrap_or(0);
+        let cold = cold_sizes.get(&id).copied().unwrap_or(0);
+        json!({ "id": id, "hot": hot, "cold": cold, "total": hot + cold })
+    }).collect()
+}
+
+/// The size of a directory, in bytes.
+fn dir_size(path: &std::path::Path) -> u64 {
+    let mut total = 0;
+    if let Ok(entries) = std::fs::read_dir(path) {
+        for entry in entries.flatten() {
+            let child = entry.path();
+            total += if child.is_dir() {
+                dir_size(&child)
+            } else {
+                entry.metadata().map(|meta| meta.len()).unwrap_or(0)
+            };
+        }
+    }
+    total
 }

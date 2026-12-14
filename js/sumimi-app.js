@@ -313,6 +313,9 @@
     'health.noSamplesRead': { en: 'The samples could not be read.', zh: '采样读不出来。', ja: 'サンプルを読み取れませんでした。', es: 'No se pudieron leer las muestras.' },
     'health.disk': { en: 'The disk the data is on', zh: '数据所在的磁盘', ja: 'データが乗っているディスク', es: 'El disco donde están los datos' },
     'health.memory': { en: 'The memory the process holds', zh: '进程占的内存', ja: 'プロセスの使用メモリ', es: 'La memoria que ocupa el proceso' },
+    'health.spaceUsed': { en: 'How much space each website takes', zh: '每个站占了多少空间', ja: 'サイトごとの使用量', es: 'Cuánto ocupa cada sitio' },
+    'health.hot': { en: 'Hot', zh: '热存', ja: 'ホット', es: 'Caliente' },
+    'health.cold': { en: 'Cold', zh: '冷存', ja: 'コールド', es: 'Frío' },
     'health.busy': { en: 'How busy the machine is', zh: '机器有多忙', ja: 'マシンの忙しさ', es: 'Cuánta carga tiene la máquina' }
   };
 
@@ -4385,6 +4388,35 @@
     // **The three gauges** — the disk, the memory, the machine.
     var thresholds = status.thresholds || { diskPercent: 30, memoryPercent: 80 };
     var busy = (load.one === null || load.one === undefined) ? null : load.one.toFixed(2);
+
+    // **How much space each website takes** ⇒ ⇒ (the hot file and the cold
+    // shards ⇒ ⇒) ⇒ ⇒ — the number the owner is billed against ⇒ ⇒.
+    var sizes = status.sites || [];
+    if (sizes.length) {
+      wallRoot.appendChild(el('div', { class: 'status-card' }, [
+        el('h3', { class: 'card-title', text: t('health.spaceUsed') }),
+        el('table', { class: 'table' }, [
+          el('thead', {}, [
+            el('tr', {}, [
+              el('th', { scope: 'col', text: t('config.name') }),
+              el('th', { scope: 'col', class: 'num', text: t('health.hot') }),
+              el('th', { scope: 'col', class: 'num', text: t('health.cold') }),
+              el('th', { scope: 'col', class: 'num', text: t('health.total') })
+            ])
+          ]),
+          el('tbody', {}, sizes.map(function (site) {
+            var website = findWebsite(site.id);
+            var name = website ? (website.name || website.domain || website.id) : site.id;
+            return el('tr', {}, [
+              el('th', { scope: 'row', class: 'table-name', text: name }),
+              cell(bytes(site.hot), 'num'),
+              cell(bytes(site.cold), 'num'),
+              cell(bytes(site.total), 'num')
+            ]);
+          }))
+        ])
+      ]));
+    }
 
     wallRoot.appendChild(el('div', { class: 'gauges' }, [
       gauge(t('health.disk'), bytes(disk.free), disk.percent,
