@@ -21,6 +21,9 @@
 
 # Release artefacts
 /dist
+# **The staging directory of a cross-compiled build** — it holds a whole
+# binary, and it is not part of the source.
+/dist-*
 /sumami-*.tar.gz
 /sumimi-*.tar.gz
 /sumimi-*.tar.xz
