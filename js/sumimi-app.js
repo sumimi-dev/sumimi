@@ -4924,15 +4924,18 @@
     // **Every item of the menu has a name** ⇒ ⇒ — two of them had only an
     // icon ⇒ ⇒, and an item with no name is an item nobody can say out
     // loud ⇒ ⇒.
+    // **The site's own settings are on the bar** ⇒ ⇒ ⇒ (they were two clicks
+    // away, in a menu at the end of it ⇒ ⇒ ⇒ — and "settings" meant two
+    // things: this one and the instance's ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
     var configButton = el('button', {
       type: 'button',
-      class: 'btn btn-sm',
+      class: 'btn btn-icon',
       title: t('tv.config'),
       'aria-label': t('tv.config'),
       onclick: function () {
         openConfig(website.id);
       }
-    }, [icon('settings', 'icon-sm'), el('span', { text: t('config.thisSite') })]);
+    }, [icon('settings', 'icon-sm')]);
 
     // **The rest is behind one button** ⇒ ⇒ ⇒ (six controls in a row is a
     // row of buttons ⇒ ⇒ ⇒ — and on a phone it wraps over three lines ⇒ ⇒
@@ -4942,7 +4945,6 @@
       el('div', { class: 'more-menu-box' }, [
         exportButton,
         tvButton,
-        configButton,
         sessionsButton,
         eventLogButton,
         wideButton
@@ -4955,6 +4957,7 @@
         rangePicker(),
         timing,
         compareButton,
+        configButton,
         moreMenu,
         closeButton
       ])
