@@ -271,6 +271,35 @@ fn the_search_is_on_the_dimension_the_report_is_about() {
     assert_eq!(names, vec!["news.ycombinator.com"], "{rows:?}");
 }
 
+/// The metric the series counts: **the page views, the visitors, the visits.**
+///
+/// The same window, three answers: the rows are three, the people are two,
+/// and the trips are two. **A metric that does not change the answer is a
+/// metric that was not applied.**
+#[test]
+fn the_metric_says_what_the_series_counts() {
+    let (db, website) = database("metric");
+    let window = window();
+
+    let mut pageviews = query(&website);
+    pageviews.metric = None;
+    let rows = db.timeseries(&pageviews).unwrap();
+    let total: i64 = rows.iter().map(|row| row.value).sum();
+    assert_eq!(total, 3, "three page views");
+
+    let mut visitors = query(&website);
+    visitors.metric = Some("visitors".to_string());
+    let rows = db.timeseries(&visitors).unwrap();
+    let total: i64 = rows.iter().map(|row| row.value).sum();
+    assert_eq!(total, 2, "two people");
+
+    let mut visits = query(&website);
+    visits.metric = Some("views".to_string());
+    let rows = db.timeseries(&visits).unwrap();
+    let total: i64 = rows.iter().map(|row| row.value).sum();
+    assert_eq!(total, 2, "two trips");
+}
+
 /// The referrers: where the traffic came from.
 ///
 /// The referrers are a **content** dimension: they count the views, not the

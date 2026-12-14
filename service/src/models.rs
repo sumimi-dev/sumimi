@@ -924,6 +924,9 @@ pub struct StatsQuery {
     /// **The search** — a part of the name the reader is looking for.
     #[serde(default)]
     pub search: Option<String>,
+    /// **The metric** the series counts: `visitors` or `views`.
+    #[serde(default)]
+    pub metric: Option<String>,
     /// The kinds of **marked** traffic to count anyway: `dev`, `test`, `bot`,
     /// `bot-ai`, `bot-google`, …
     ///

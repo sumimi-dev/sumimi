@@ -2309,6 +2309,13 @@ p {
   opacity: 0.85;
 }
 
+/* **The extra trips on top of the bar** ⇒ ⇒ (the people who came, and how
+   many times they came back ⇒ ⇒) ⇒ ⇒. */
+.chart-bar.is-extra {
+  fill: var(--blue);
+  opacity: 0.45;
+}
+
 .chart-bar:hover {
   fill: var(--accent);
   opacity: 1;

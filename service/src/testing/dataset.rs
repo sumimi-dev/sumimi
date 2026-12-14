@@ -1842,5 +1842,6 @@ pub fn query_for(window: &Window) -> ReportQuery {
         offset: 0,
         include_markers: Vec::new(),
         search: None,
+        metric: None,
     }
 }

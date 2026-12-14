@@ -77,6 +77,12 @@ pub(crate) fn report_query(id: &str, query: &crate::models::StatsQuery) -> Repor
     report.offset = query.offset.unwrap_or(0).max(0);
     // **The search** ⇒ ⇒ (the reader types a part of a name ⇒ ⇒ — the rows
     // that have it are the answer ⇒ ⇒) ⇒ ⇒.
+    // **The metric** ⇒ ⇒ (the series counts the visitors or the visits ⇒ ⇒).
+    report.metric = query
+        .metric
+        .as_ref()
+        .map(|metric| metric.trim().to_string())
+        .filter(|metric| !metric.is_empty());
     report.search = query
         .search
         .as_ref()
@@ -148,7 +154,7 @@ fn cache_key(spec: &ReportSpec) -> String {
     // The key is the report and everything that changes its answer. It is only
     // ever used as a key, so it does not have to be pretty.
     format!(
-        "report:{:?}:{}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}",
+        "report:{:?}:{}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}",
         spec.report,
         spec.website,
         spec.query.start_at,
@@ -170,6 +176,10 @@ fn cache_key(spec: &ReportSpec) -> String {
         // ⇒ ⇒ (without it, the first answer — the one without a search — is
         // the answer to every search ⇒ ⇒) ⇒ ⇒.
         spec.query.search,
+        // **The metric changes the answer** ⇒ ⇒ — so it is part of the key
+        // ⇒ ⇒ (without it, the page views would be the answer to the
+        // visitors' question too ⇒ ⇒) ⇒ ⇒.
+        spec.query.metric,
     )
 }
 

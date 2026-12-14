@@ -243,6 +243,46 @@ Deno.test("the search finds a row the table does not show", async () => {
   }
 });
 
+Deno.test("the bars are stacked: the visitors under the extra trips", async () => {
+  const instance = await startInstance();
+  const browser = await Browser.launch();
+  try {
+    // **One visitor, two trips** ⇒ ⇒ (the same person from the same place
+    // ⇒ ⇒ — the visitor is the hash of the address and the agent ⇒ ⇒ — but
+    // two visits ⇒ ⇒, which is the client's own id ⇒ ⇒) ⇒ ⇒.
+    const now = Date.now();
+    for (const [index, url] of ["/one", "/two"].entries()) {
+      await fetch(`${instance.url}/api/send`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          website: instance.websiteId,
+          payload: { url, hostname: "example.com", sessionId: `trip-${index}` },
+        }),
+      });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+
+    await browser.initScript(plant(instance.token, instance.clock));
+    await open(
+      browser,
+      `${instance.url}/#view=site&site=${instance.websiteId}&range=custom&from=${now - 3600000}&to=${now + 60000}`,
+    );
+
+    // **The bar is the people with the extra trips on top** ⇒ ⇒ (one visitor
+    // ⇒ ⇒, two trips ⇒ ⇒ — so one bar carries both segments ⇒ ⇒) ⇒ ⇒.
+    const bars = await browser.eval<{ whole: number; extra: number }>(`({
+      whole: document.querySelectorAll('.chart-bar:not(.is-extra)').length,
+      extra: document.querySelectorAll('.chart-bar.is-extra').length
+    })`);
+    assertEquals(bars.extra > 0, true, "a bar carries the extra trips");
+    assertEquals(bars.whole > 0, true, "the bars are there");
+  } finally {
+    await browser.close();
+    await instance.stop();
+  }
+});
+
 Deno.test({
   // **The rule is written down and not implemented** ⇒ ⇒ — the panel draws a
   // zero where the rule says a dash ⇒ ⇒ (mneme#374 has the finding and the

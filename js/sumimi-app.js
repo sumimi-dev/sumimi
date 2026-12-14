@@ -199,6 +199,7 @@
     'site.chartBars': { en: 'Bars', zh: '条形图', ja: '棒グラフ', es: 'Barras' },
     'site.chartLine': { en: 'Line', zh: '折线图', ja: '折れ線', es: 'Línea' },
     'site.overTime': { en: 'Pageviews over time', zh: '浏览量随时间', ja: 'ページビューの推移', es: 'Vistas a lo largo del tiempo' },
+    'site.overTimeStacked': { en: 'Visits and visitors over time', zh: '访问与访客随时间', ja: '訪問と訪問者の推移', es: 'Visitas y visitantes a lo largo del tiempo' },
     'site.thisPeriod': { en: 'This period', zh: '本周期', ja: 'この期間', es: 'Este periodo' },
     'site.previousPeriod': { en: 'Previous period', zh: '上一周期', ja: '前の期間', es: 'Periodo anterior' },
     'site.clickToFilter': { en: 'click to filter', zh: '点一下就筛', ja: 'クリックで絞り込み', es: 'haz clic para filtrar' },
@@ -4757,10 +4758,15 @@
       // log at all ⇒ ⇒.
     ];
 
+    // **The chart's two series** ⇒ ⇒ (the visits and the visitors ⇒ ⇒ — the
+    // bar is one of them on top of the other ⇒ ⇒) ⇒ ⇒.
+    requests.push(request('/api/websites/' + id + '/stats/timeseries' + query + '&metric=views'));
+    requests.push(request('/api/websites/' + id + '/stats/timeseries' + query + '&metric=visitors'));
+
     // The previous period, for the dashed line — when there is one.
     var previous = hasComparison() ? previousWindow() : null;
     if (previous) {
-      requests.push(request('/api/websites/' + id + '/stats/timeseries' + statsQuery(previous)));
+      requests.push(request('/api/websites/' + id + '/stats/timeseries' + statsQuery(previous) + '&metric=views'));
     }
 
     Promise.all(requests)
@@ -4768,11 +4774,23 @@
         stopLoading();
         lastLoad.total = Date.now() - started;
 
+        // **The two series, one strip** ⇒ ⇒ (the visits and the visitors
+        // ⇒ ⇒ — the bar is the visitors with the extra trips on top ⇒ ⇒) ⇒ ⇒.
+        var visits = fillBuckets(results[11], period);
+        var people = fillBuckets(results[12], period);
+
         var data = {
           stats: results[0],
           // **The gaps are filled here** ⇒ ⇒ ⇒ (the server sends the buckets
           // that have rows ⇒ ⇒ ⇒ and the bars have to make one strip ⇒ ⇒ ⇒).
-          series: fillBuckets(results[1], period),
+          series: visits.map(function (point, index) {
+            return {
+              name: point.name,
+              date: point.date,
+              value: point.value,
+              visitors: people[index] ? people[index].value : 0
+            };
+          }),
           pages: results[2],
           referrers: results[3],
           browsers: results[4],
@@ -4784,7 +4802,7 @@
           events: results[10],
           sessions: [],
           eventLog: [],
-          previous: previous ? fillBuckets(results[11], previous) : null
+          previous: previous ? fillBuckets(results[13], previous) : null
         };
 
         state.site = { website: website, data: data };
@@ -5043,7 +5061,7 @@
     var chartCard = el('section', { class: 'card card-wide' }, [
       el('h2', { class: 'card-title' }, [
         icon('pageviews', 'card-icon'),
-        el('span', { text: t('site.overTime') }),
+        el('span', { text: t('site.overTimeStacked') }),
         el('span', { class: 'card-note', text: rangeLabel() }),
         shapeButton
       ]),
@@ -5903,17 +5921,35 @@
       var bar = Math.max(1, slot * 0.72);
       series.forEach(function (point, index) {
         var x = xAt(index) - bar / 2;
-        var y = yAt(Number(point.value) || 0);
-        var rect = document.createElementNS(SVG_NS, 'rect');
-        rect.setAttribute('x', String(x));
-        rect.setAttribute('y', String(Math.min(y, pad.top + plotH)));
-        rect.setAttribute('width', String(bar));
-        rect.setAttribute('height', String(Math.max(0, pad.top + plotH - y)));
-        rect.setAttribute('class', 'chart-bar');
+        // **The bar is the visitors with the extra trips on top** ⇒ ⇒ (the
+        // people who came, and how many times they came back ⇒ ⇒ — the height
+        // of the bar is the visits ⇒ ⇒) ⇒ ⇒.
+        var trips = Number(point.value) || 0;
+        var visitors = Math.min(Number(point.visitors) || 0, trips);
+        var base = pad.top + plotH;
+
+        var people = document.createElementNS(SVG_NS, 'rect');
+        people.setAttribute('x', String(x));
+        people.setAttribute('y', String(Math.min(yAt(visitors), base)));
+        people.setAttribute('width', String(bar));
+        people.setAttribute('height', String(Math.max(0, base - yAt(visitors))));
+        people.setAttribute('class', 'chart-bar');
+        svg.appendChild(people);
+
+        if (trips > visitors) {
+          var extra = document.createElementNS(SVG_NS, 'rect');
+          extra.setAttribute('x', String(x));
+          extra.setAttribute('y', String(Math.min(yAt(trips), base)));
+          extra.setAttribute('width', String(bar));
+          extra.setAttribute('height', String(Math.max(0, yAt(visitors) - yAt(trips))));
+          extra.setAttribute('class', 'chart-bar is-extra');
+          svg.appendChild(extra);
+        }
+
         var title = document.createElementNS(SVG_NS, 'title');
-        title.textContent = bucketLabel(point) + ' — ' + num(point.value);
-        rect.appendChild(title);
-        svg.appendChild(rect);
+        title.textContent = bucketLabel(point) + ' — ' + num(trips) + ' visits, ' +
+          num(visitors) + ' visitors';
+        people.appendChild(title);
       });
     } else if (chartKind !== 'gauge') {
       var area = document.createElementNS(SVG_NS, 'path');

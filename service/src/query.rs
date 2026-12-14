@@ -452,11 +452,21 @@ pub fn timeseries(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
     // ⇒ — and the number on the wire is what the reader feels ⇒ ⇒ ⇒).
     let granularity = granularity_for(&query.range);
 
+    // **The metric is the aggregate** ⇒ ⇒ ⇒ (the page views are the rows
+    // ⇒ ⇒ ⇒; the visitors are the people ⇒ ⇒ ⇒; the views are the trips
+    // ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — and the shape of the answer does not change ⇒ ⇒ ⇒.
+    let aggregate = match query.metric.as_deref() {
+        Some("visitors") => "COUNT(DISTINCT session_id)",
+        Some("views") => "COUNT(DISTINCT visit_id)",
+        _ => "COUNT(*)",
+    };
+
     let sql = format!(
-        "SELECT {bucket} AS bucket, COUNT(*) AS value
+        "SELECT {bucket} AS bucket, {aggregate} AS value
          FROM {table} WHERE {where_clause} AND {pageviews}
          GROUP BY bucket
          ORDER BY bucket ASC",
+        aggregate = aggregate,
         bucket = dialect.bucket(granularity, "created_at"),
         table = dialect.event_table(&query.website_id),
         where_clause = filters.clause(),
