@@ -6368,10 +6368,14 @@
     var kind = granularityFor(window);
 
     var values = {};
+    var first = null;
+    var last = null;
     list.forEach(function (point) {
       var at = bucketAt(point);
       if (at === null) return;
       values[at] = (values[at] || 0) + (Number(point.value) || 0);
+      if (first === null || at < first) first = at;
+      if (last === null || at > last) last = at;
     });
 
     // **The strip is the window** ⇒ ⇒ — not the part of the window that has
@@ -6379,6 +6383,14 @@
     // days" and shows two of them ⇒ ⇒) ⇒ ⇒.
     var start = bucketStart(window.start, kind);
     var end = bucketStart(window.end - 1, kind);
+
+    // **But not before the data begins** ⇒ ⇒ (the window of "everything" is
+    // fifty-six years ⇒ ⇒ — and the chart would start in 1970 ⇒ ⇒ with all
+    // the traffic at the right of it ⇒ ⇒) ⇒ ⇒.
+    if (first !== null) {
+      var from = bucketStart(first, kind);
+      if (from > start) start = from;
+    }
 
     var filled = [];
     for (var at = start; at <= end; at = nextBucket(at, kind)) {

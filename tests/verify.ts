@@ -53,6 +53,23 @@ try {
   );
   await browser.screenshot("/tmp/v-wall.png");
 
+  // --- the site's own chart: no 1970, and the whole window ---
+  for (const range of ["all", "30d"]) {
+    await browser.goto(
+      `${BASE}/?cb=${Date.now()}#view=site&site=${SITE}&range=${range}`,
+    );
+    await new Promise((r) => setTimeout(r, 8000));
+    const labels = await browser.eval<string[]>(
+      `Array.from(document.querySelectorAll('#sumimi-chart text.chart-axis')).map(t => t.textContent)`,
+    );
+    const years = labels.filter((t) => /\b(19|20)\d\d\b/.test(t));
+    say(
+      `the site's chart (${range}) does not start in 1970`,
+      years.every((t) => !t.includes("1970") && !t.includes("197")),
+      labels.join(" "),
+    );
+  }
+
   // --- the site page: the share, the search, the stack ---
   await browser.goto(`${BASE}/?cb=${Date.now()}#view=site&site=${SITE}&range=30d`);
   await new Promise((r) => setTimeout(r, 8000));
