@@ -1901,25 +1901,48 @@ p {
   font-size: 12px;
 }
 
+/* **A setting is a row** ⇒ ⇒ ⇒ — the name on the left, the control on the
+   right ⇒ ⇒ ⇒ (the same shape the switches have ⇒ ⇒ ⇒ — so the page reads
+   as one list of settings ⇒ ⇒ ⇒, and a new setting is a new row, not a new
+   box ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
 .config-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 @media (max-width: 640px) {
-  .config-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .config-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  .config-field .field-input {
+    width: 100%;
+    max-width: 100%;
   }
 }
 
 .config-field {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 550;
+}
+
+.config-field:hover {
+  background: var(--surface-2);
+}
+
+.config-field .field-input {
+  width: 240px;
+  max-width: 55%;
 }
 
 .config-switches {
