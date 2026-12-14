@@ -1769,7 +1769,16 @@ p {
    of its own ceiling ⇒ ⇒ ⇒ — one line climbing is one line that matters ⇒
    ⇒ ⇒). */
 .health-chart-wrap {
-  height: 260px;
+  /* **The height is the two wings' height** ⇒ ⇒ ⇒ (it was the height of one
+     chart ⇒ ⇒ ⇒ — so the second wing was drawn outside the card ⇒ ⇒ ⇒)
+     ⇒ ⇒ ⇒. */
+  height: auto;
+}
+
+/* **Each wing keeps its own shape** ⇒ ⇒ ⇒ (the height follows the width
+   ⇒ ⇒ ⇒ — the two wings are the same size ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.health-chart-wrap .health-chart {
+  height: auto;
 }
 
 .health-legend {
