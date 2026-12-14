@@ -39,6 +39,10 @@ const fillBuckets = core.fillBuckets as (
   series: { date: string; value: number }[],
   window: { start: number; end: number; everything?: boolean },
 ) => { date: string; name: string; value: number }[];
+const uptimeBuckets = core.uptimeBuckets as (
+  checks: { at: string; ok: boolean; networkOk?: boolean | null }[],
+  window: { start: number; end: number },
+) => { start: number; count: number; up: number; down: number; unknown: number; state: string }[];
 const niceScale = core.niceScale as (
   values: number[],
   fromZero?: boolean,
@@ -191,6 +195,37 @@ Deno.test("the strip of a week starts on Monday", () => {
   assertEquals(filled[0].name, "2025-12-29T00:00:00Z", "the Monday of the first week");
   assertEquals(filled[1].name, "2026-01-05T00:00:00Z", "the Monday of the second");
   assertEquals(filled[filled.length - 1].name, "2026-05-25T00:00:00Z", "the last Monday");
+});
+
+Deno.test("the uptime bar is one bar per bucket", () => {
+  // **The buckets are the window's** ⇒ ⇒ (a day is a day and an hour is an
+  // hour ⇒ ⇒ — the same rule the chart's strip uses ⇒ ⇒).
+  const start = Date.UTC(2026, 10, 1, 0, 0, 0);
+  const end = Date.UTC(2026, 10, 4, 0, 0, 0);
+  const buckets = uptimeBuckets([
+    { at: "2026-11-01T01:00:00", ok: true },
+    { at: "2026-11-01T05:00:00", ok: false },
+    { at: "2026-11-02T06:00:00", ok: true },
+  ], { start, end });
+
+  assertEquals(buckets.length, 3, "three days — the window");
+  assertEquals(buckets[0].count, 2, "the first day has two checks");
+  assertEquals(buckets[0].state, "down", "a day in which the site was down is down");
+  assertEquals(buckets[1].state, "up", "the second day was up");
+  assertEquals(buckets[2].state, "unknown", "the third day had no checks at all — it says nothing");
+});
+
+Deno.test("a bucket in which we were offline is not a bucket in which the site was down", () => {
+  const start = Date.UTC(2026, 10, 1, 0, 0, 0);
+  const end = Date.UTC(2026, 10, 4, 0, 0, 0);
+  const buckets = uptimeBuckets([
+    { at: "2026-11-01T01:00:00", ok: false, networkOk: false },
+  ], { start, end });
+
+  assertEquals(buckets.length, 3, "three days — the window");
+  assertEquals(buckets[0].state, "unknown", "we were offline — it says nothing about the site");
+  assertEquals(buckets[0].unknown, 1);
+  assertEquals(buckets[1].state, "unknown", "and a day with no checks says nothing either");
 });
 
 Deno.test("the axis is a round number", () => {

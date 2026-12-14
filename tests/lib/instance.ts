@@ -251,7 +251,11 @@ export async function startInstance(options: Options = {}): Promise<Instance> {
       if (!response.ok) {
         throw new Error(`${path}: ${response.status} ${await response.text()}`);
       }
-      return await response.json() as T;
+      // **Some answers have no body** ⇒ ⇒ ⇒ (a 204 says "done" ⇒ ⇒ ⇒ — and
+      // there is nothing to parse ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+      const text = await response.text();
+      if (!text) return null as T;
+      return JSON.parse(text) as T;
     },
     stop,
   };

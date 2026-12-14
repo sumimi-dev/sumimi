@@ -113,6 +113,24 @@ try {
   say("every breakdown has a search", site.searches === 9, `${site.searches}`);
   say("the shares are shares", (site.shares as string[]).every((s) => /^\d+\.\d%$/.test(s)), (site.shares as string[]).join(" "));
   say("the cards say what they count", (site.heads as string[]).includes("浏览量"), (site.heads as string[]).join(" "));
+
+  // --- the uptime: the site answered, and the page says so ---
+  const uptime = await browser.eval<Record<string, unknown>>(`(() => {
+    const card = document.querySelector('.uptime-card');
+    if (!card) return { found: false };
+    return {
+      found: true,
+      state: (card.querySelector('.uptime-state') || {}).textContent || '',
+      percent: (card.querySelector('.uptime-percent-value') || {}).textContent || '',
+      bars: card.querySelectorAll('.uptime-bar-cell').length,
+      probes: card.querySelectorAll('.uptime-probe-url').length
+    };
+  })()`);
+  say("the site's page has an uptime card", uptime.found === true, `${uptime.found}`);
+  say("the uptime says whether the site is up", String(uptime.state).length > 0, `${uptime.state}`);
+  say("the uptime has a bar", Number(uptime.bars) > 0, `${uptime.bars} bars`);
+  say("the uptime watches the site's own address", Number(uptime.probes) > 0, `${uptime.probes} probes`);
+
   await browser.screenshot("/tmp/v-site.png");
 } finally {
   await browser.close();
