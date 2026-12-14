@@ -135,7 +135,18 @@ pub trait Instance: Send + Sync {
     /// Stop watching an endpoint.
     fn remove_uptime_endpoint(&self, website_id: &str, url: &str) -> Result<bool>;
     /// The uptime checks of a website, newest first.
-    fn uptime_checks(&self, website_id: &str, limit: i64) -> Result<Vec<crate::uptime::UptimeCheck>>;
+    /// The checks of a website, newest first.
+    ///
+    /// **Only the ones since a moment** ⇒ ⇒ ⇒ (the reader is looking at a
+    /// window ⇒ ⇒ ⇒ — and the availability of a window is the availability
+    /// of the checks inside it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **Zero means everything** ⇒ ⇒
+    /// ⇒ (the old call, with no window ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    fn uptime_checks(
+        &self,
+        website_id: &str,
+        since: i64,
+        limit: i64,
+    ) -> Result<Vec<crate::uptime::UptimeCheck>>;
 
     /// Make sure everything is in the file itself.
     ///
@@ -1197,15 +1208,20 @@ impl SqliteInstance {
     pub fn uptime_checks(
         &self,
         website_id: &str,
+        since: i64,
         limit: i64,
     ) -> Result<Vec<crate::uptime::UptimeCheck>> {
         self.with_connection(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT website_id, at, ok, status, latency_ms, error, network_ok
-                 FROM uptime_check WHERE website_id = ?1
-                 ORDER BY at DESC, id DESC LIMIT ?2",
+                 FROM uptime_check WHERE website_id = ?1 AND at >= ?2
+                 ORDER BY at DESC, id DESC LIMIT ?3",
             )?;
-            let mut rows = stmt.query(params![website_id, limit.clamp(1, 10_000)])?;
+            let mut rows = stmt.query(params![
+                website_id,
+                since.max(0),
+                limit.clamp(1, 10_000)
+            ])?;
             let mut out = Vec::new();
             while let Some(row) = rows.next()? {
                 out.push(crate::uptime::UptimeCheck {
@@ -1734,9 +1750,10 @@ impl Instance for SqliteInstance {
     fn uptime_checks(
         &self,
         website_id: &str,
+        since: i64,
         limit: i64,
     ) -> Result<Vec<crate::uptime::UptimeCheck>> {
-        SqliteInstance::uptime_checks(self, website_id, limit)
+        SqliteInstance::uptime_checks(self, website_id, since, limit)
     }
 
     fn add_uptime_endpoint(&self, website_id: &str, url: &str) -> Result<()> {

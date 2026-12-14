@@ -3446,3 +3446,166 @@ p {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* --- the uptime ----------------------------------------------------------------
+   **The bar is the shape of the window** ⇒ ⇒ ⇒ (one bar per bucket ⇒ ⇒ ⇒ —
+   green when the site answered ⇒ ⇒ ⇒, red when it did not ⇒ ⇒ ⇒, grey when
+   the check could not say anything ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+
+.uptime-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.uptime-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* **The state right now** ⇒ ⇒ ⇒ (a dot and the words ⇒ ⇒ ⇒). */
+.uptime-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+}
+
+.uptime-state-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.uptime-state.is-up .uptime-state-dot {
+  background: var(--pos);
+}
+
+.uptime-state.is-down .uptime-state-dot {
+  background: var(--neg);
+}
+
+.uptime-state.is-up {
+  color: var(--text);
+}
+
+.uptime-state.is-down {
+  color: var(--neg);
+}
+
+.uptime-percent {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.uptime-percent-value {
+  font-family: var(--mono);
+  font-size: clamp(20px, 2vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.uptime-percent-label {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+/* **The bar** ⇒ ⇒ ⇒ (the bars are the buckets ⇒ ⇒ ⇒ — and the colour says
+   what happened in it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.uptime-bar {
+  display: flex;
+  height: 26px;
+  gap: 1px;
+}
+
+.uptime-bar-cell {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--pos);
+}
+
+.uptime-bar-cell.is-down {
+  background: var(--neg);
+}
+
+.uptime-bar-cell.is-unknown {
+  background: var(--text-faint);
+}
+
+.uptime-facts {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
+
+/* **The addresses that are watched** ⇒ ⇒ ⇒ (a website may have more than
+   one ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.uptime-probes {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.uptime-probes-title {
+  margin: 0 0 6px;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.uptime-probe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.uptime-probe-url {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uptime-probe-x {
+  flex: none;
+  padding: 0 4px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.uptime-probe-x:hover {
+  background: var(--surface-3);
+  color: var(--neg);
+}
+
+.uptime-probe-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.uptime-probe-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+}

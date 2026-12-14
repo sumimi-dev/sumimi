@@ -64,6 +64,7 @@
     bucketText: bucketText,
     nextBucket: nextBucket,
     fillBuckets: fillBuckets,
+    uptimeBuckets: uptimeBuckets,
     bucketStart: bucketStart,
     bucketSpan: bucketSpan,
     niceScale: niceScale,
@@ -116,7 +117,22 @@
     'shell.screensPerRow': { en: 'Screens per row', zh: '每行几块', ja: '1 行あたりの画面数', es: 'Paneles por fila' },
     'shell.websites': { en: 'Websites', zh: '网站', ja: 'サイト', es: 'Sitios web' },
     'shell.wall': { en: 'Site overview', zh: '站点总览', ja: 'サイト一覧', es: 'Resumen de sitios' },
-    'shell.health': { en: 'Health management', zh: '健康管理', ja: 'ヘルス管理', es: 'Gestión de salud' },
+    'shell.health': { en: 'Health management', zh: '健康管理', ja: 'ヘルス管理', es: 'Gestión de salud' },    'uptime.title': { en: 'Uptime', zh: '可用性', ja: '稼働状況', es: 'Disponibilidad' },
+    'uptime.state': { en: 'Right now', zh: '现在', ja: 'いま', es: 'Ahora' },
+    'uptime.up': { en: 'up', zh: '正常', ja: '稼働中', es: 'activo' },
+    'uptime.down': { en: 'down', zh: '倒了', ja: '停止', es: 'caído' },
+    'uptime.unknown': { en: 'cannot tell', zh: '说不清', ja: '判断不能', es: 'indeterminado' },
+    'uptime.none': { en: 'not checked yet', zh: '还没有检查过', ja: 'まだ未チェック', es: 'sin comprobar' },
+    'uptime.availability': { en: 'available', zh: '可用率', ja: '稼働率', es: 'disponible' },
+    'uptime.checks': { en: 'checks', zh: '次检查', ja: '回のチェック', es: 'comprobaciones' },
+    'uptime.average': { en: 'average', zh: '平均', ja: '平均', es: 'media' },
+    'uptime.offline': { en: 'times we were offline', zh: '次我们自己离线', ja: '回オフライン', es: 'veces sin red' },
+    'uptime.checkNow': { en: 'Check now', zh: '现在检查一次', ja: '今すぐ確認', es: 'Comprobar ahora' },
+    'uptime.probes': { en: 'What is watched', zh: '看着哪些地址', ja: '監視対象', es: 'Qué se vigila' },
+    'uptime.addProbe': { en: 'Add an address', zh: '加一个地址', ja: 'アドレスを追加', es: 'Añadir una dirección' },
+    'uptime.removeProbe': { en: 'Stop watching', zh: '不看了', ja: '監視を止める', es: 'Dejar de vigilar' },
+    'uptime.noProbes': { en: 'Only the website itself', zh: '只有这个站自己', ja: 'サイト自身のみ', es: 'Solo el sitio' },
+
     'shell.settings': { en: 'Global settings', zh: '全局设置', ja: 'グローバル設定', es: 'Ajustes globales' },
     'shell.hideBar': { en: 'Hide the bar', zh: '收起侧栏', ja: 'サイドバーを隠す', es: 'Ocultar la barra' },
     'shell.showBar': { en: 'Show the bar', zh: '展开侧栏', ja: 'サイドバーを表示', es: 'Mostrar la barra' },
@@ -5506,6 +5522,13 @@
       requests.push(request('/api/websites/' + id + '/stats/timeseries' + statsQuery(previous) + '&metric=views'));
     }
 
+    // **The uptime** ⇒ ⇒ ⇒ (the traffic says how much came ⇒ ⇒ ⇒ — and the
+    // uptime says whether the site answered at all ⇒ ⇒ ⇒, which the traffic
+    // cannot say ⇒ ⇒ ⇒: a site that is down gets no traffic ⇒ ⇒ ⇒, and
+    // that looks exactly like a site nobody wants ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    requests.push(request('/api/websites/' + id + '/uptime' + uptimeQuery()));
+    requests.push(request('/api/websites/' + id + '/uptime/endpoints'));
+
     Promise.all(requests)
       .then(function (results) {
         stopLoading();
@@ -5539,7 +5562,9 @@
           events: results[10],
           sessions: [],
           eventLog: [],
-          previous: previous ? fillBuckets(results[13], previous) : null
+          previous: previous ? fillBuckets(results[13], previous) : null,
+          uptime: results[14] || null,
+          probes: (results[15] && results[15].endpoints) || []
         };
 
         state.site = { website: website, data: data };
@@ -5565,6 +5590,245 @@
           }, [t('wall.tryAgain')])
         ]));
       });
+  }
+
+  /**
+   * The window of the uptime question — **the window the reader is looking
+   * at.**
+   *
+   * "Everything" has no window for the traffic ⇒ ⇒ ⇒, but the uptime has
+   * one: the checks that are there ⇒ ⇒ ⇒.
+   */
+  function uptimeQuery() {
+    if (state.range === 'all') return '?limit=10000';
+    var window = rangeWindow();
+    return '?startAt=' + window.start + '&endAt=' + window.end + '&limit=10000';
+  }
+
+  /**
+   * A duration in milliseconds — **the way a reader would say it.**
+   *
+   * @param {number} ms
+   * @returns {string}
+   */
+  function latency(ms) {
+    if (ms === null || ms === undefined) return '—';
+    var value = Number(ms);
+    if (!isFinite(value)) return '—';
+    if (value < 1000) return Math.round(value) + ' ms';
+    if (value < 60000) return (value / 1000).toFixed(value < 10000 ? 1 : 0) + ' s';
+    return Math.round(value / 60000) + ' min';
+  }
+
+  /** The moment of a check — the server writes it without a zone. */
+  function uptimeAt(check) {
+    var raw = String((check && check.at) || '');
+    var at = Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
+    return isNaN(at) ? null : at;
+  }
+
+  /**
+   * The checks, cut into the buckets of the window — **the bar.**
+   *
+   * **One bar per bucket** ⇒ ⇒ ⇒ (the bucket is the unit the reader thinks
+   * in ⇒ ⇒ ⇒ — the same unit the chart's strip uses ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — **and
+   * the worst of the bucket is the bucket's news** ⇒ ⇒ ⇒ (a bucket in which
+   * the site was down once was a bucket in which it was down ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   * **A bucket in which nothing could be said is not a bucket in which the
+   * site was down** ⇒ ⇒ ⇒ (we were offline ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   *
+   * @param {Array} checks
+   * @param {object} window  `{ start, end }` in milliseconds
+   * @returns {Array}  the buckets, oldest first
+   */
+  function uptimeBuckets(checks, window) {
+    var kind = granularityFor(window);
+    var buckets = {};
+    var order = [];
+    (checks || []).forEach(function (check) {
+      var at = uptimeAt(check);
+      if (at === null) return;
+      var start = bucketStart(at, kind);
+      var bucket = buckets[start];
+      if (!bucket) {
+        bucket = buckets[start] = { start: start, count: 0, up: 0, down: 0, unknown: 0 };
+        order.push(bucket);
+      }
+      bucket.count += 1;
+      if (check.networkOk === false) bucket.unknown += 1;
+      else if (check.ok) bucket.up += 1;
+      else bucket.down += 1;
+    });
+    order.sort(function (a, b) { return a.start - b.start; });
+
+    // **The bar is whole** ⇒ ⇒ ⇒ (a bucket with no checks in it is a bucket
+    // nobody can say anything about ⇒ ⇒ ⇒ — and a hole in the bar reads as
+    // a hole in the data ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **The bar is the window** ⇒ ⇒ ⇒ (the
+    // reader asked for that window ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    var filled = [];
+    var from = bucketStart(window.start, kind);
+    var to = bucketStart(window.end - 1, kind);
+    for (var at = from; at <= to; at = nextBucket(at, kind)) {
+      var bucket = buckets[at];
+      filled.push(bucket || { start: at, count: 0, up: 0, down: 0, unknown: 0 });
+    }
+
+    return filled.map(function (bucket) {
+      bucket.state = bucket.count === 0 || bucket.unknown === bucket.count
+        ? 'unknown'
+        : (bucket.down ? 'down' : 'up');
+      return bucket;
+    });
+  }
+
+  /**
+   * The site's uptime — **is the website answering.**
+   *
+   * **The state right now** ⇒ ⇒ ⇒ (the newest check ⇒ ⇒ ⇒ — the reader came
+   * to know whether the site is up ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — **the availability over
+   * the window** ⇒ ⇒ ⇒ (the share of the checks that could say something ⇒
+   * ⇒ ⇒ — and the ones that could not are counted apart ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ —
+   * **and the bar** ⇒ ⇒ ⇒ (one bar per bucket of the window ⇒ ⇒ ⇒ — green
+   * when the site answered ⇒ ⇒ ⇒, red when it did not ⇒ ⇒ ⇒, grey when the
+   * check could not say anything ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   *
+   * @param {object} website
+   * @param {object} uptime  the answer of `/uptime`
+   * @param {Array} probes  the extra addresses that are watched
+   * @param {object} window  the window in force
+   * @returns {HTMLElement}
+   */
+  function uptimeCard(website, uptime, probes, window) {
+    var answer = uptime || {};
+    var checks = (answer.checks || []).slice().sort(function (a, b) {
+      return (uptimeAt(a) || 0) - (uptimeAt(b) || 0);
+    });
+    var availability = answer.availability || {};
+    var last = checks.length ? checks[checks.length - 1] : null;
+
+    // **The state** ⇒ ⇒ ⇒ (a check that could not say anything is neither up
+    // nor down ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    var kind = !last ? 'none' : (last.ok ? 'up' : (last.networkOk === false ? 'unknown' : 'down'));
+    var stateText = kind === 'up'
+      ? (last.status ? t('uptime.up') + ' · ' + last.status + ' · ' + latency(last.latencyMs) : t('uptime.up'))
+      : kind === 'down'
+      ? t('uptime.down') + ' · ' + (last.error || '')
+      : kind === 'unknown'
+      ? t('uptime.unknown') + ' · ' + (last.error || '')
+      : t('uptime.none');
+
+    // **The bar's window** ⇒ ⇒ ⇒ (the reader's window ⇒ ⇒ ⇒ — and for
+    // "everything" the extent of the checks themselves ⇒ ⇒ ⇒, because a
+    // window of fifty-six years would be a bar of grey ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    var barWindow = window;
+    if (state.range === 'all' && checks.length) {
+      barWindow = {
+        start: uptimeAt(checks[0]),
+        end: uptimeAt(checks[checks.length - 1]) + 1000
+      };
+    }
+
+    // **The bar** ⇒ ⇒ ⇒ (one bar per bucket of the window ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    var bars = el('div', { class: 'uptime-bar' }, uptimeBuckets(checks, barWindow).map(function (bucket) {
+      return el('span', {
+        class: 'uptime-bar-cell is-' + bucket.state,
+        title: momentLabel(new Date(bucket.start).toISOString().slice(0, 19)) +
+          ' — ' + bucket.up + '/' + bucket.count + ' ' + t('uptime.up')
+      });
+    }));
+
+    // **The numbers** ⇒ ⇒ ⇒ (the share the reader came for ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    var percent = typeof availability.percent === 'number' ? availability.percent : null;
+    var facts = [];
+    if (availability.checks) facts.push(num(availability.checks) + ' ' + t('uptime.checks'));
+    if (availability.averageLatencyMs !== null && availability.averageLatencyMs !== undefined) {
+      facts.push(t('uptime.average') + ' ' + latency(availability.averageLatencyMs));
+    }
+    if (availability.unknown) {
+      facts.push(num(availability.unknown) + ' ' + t('uptime.offline'));
+    }
+
+    // **The addresses that are watched** ⇒ ⇒ ⇒ (the website's own domain ⇒
+    // ⇒ ⇒, and the ones that matter to it — the login page, the API ⇒ ⇒ ⇒)
+    // ⇒ ⇒ ⇒.
+    var probeList = el('div', { class: 'uptime-probes' }, [
+      el('p', { class: 'uptime-probes-title', text: t('uptime.probes') }),
+      el('p', { class: 'uptime-probe' }, [
+        el('span', { class: 'uptime-probe-url', text: website.domain || '' })
+      ])
+    ].concat((probes || []).map(function (url) {
+      return el('p', { class: 'uptime-probe' }, [
+        el('span', { class: 'uptime-probe-url', text: url }),
+        el('button', {
+          type: 'button',
+          class: 'uptime-probe-x',
+          title: t('uptime.removeProbe'),
+          'aria-label': t('uptime.removeProbe') + ' ' + url,
+          onclick: function () {
+            request('/api/websites/' + website.id + '/uptime/endpoints?url=' + encodeURIComponent(url), {
+              method: 'DELETE'
+            }).then(function () { loadSite(); }).catch(function () {});
+          }
+        }, ['×'])
+      ]);
+    })));
+
+    var addInput = el('input', {
+      type: 'url',
+      class: 'field-input uptime-probe-input',
+      placeholder: 'https://…'
+    });
+    var probeForm = el('form', {
+      class: 'uptime-probe-form',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var url = addInput.value.trim();
+        if (!url) return;
+        request('/api/websites/' + website.id + '/uptime/endpoints', {
+          method: 'POST',
+          body: { url: url }
+        }).then(function () {
+          addInput.value = '';
+          loadSite();
+        }).catch(function () {});
+      }
+    }, [
+      addInput,
+      el('button', { type: 'submit', class: 'btn btn-sm', text: t('uptime.addProbe') })
+    ]);
+
+    return el('section', { class: 'card card-wide uptime-card' }, [
+      el('h2', { class: 'card-title' }, [
+        el('span', { text: t('uptime.title') }),
+        el('span', { class: 'card-note', text: rangeLabel() }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-sm',
+          title: t('uptime.checkNow'),
+          onclick: function () {
+            request('/api/websites/' + website.id + '/uptime', { method: 'POST' })
+              .then(function () { loadSite(); })
+              .catch(function () {});
+          }
+        }, [t('uptime.checkNow')])
+      ]),
+      el('div', { class: 'uptime-body' }, [
+        el('div', { class: 'uptime-top' }, [
+          el('p', { class: 'uptime-state is-' + kind }, [
+            el('span', { class: 'uptime-state-dot' }),
+            el('span', { text: stateText })
+          ]),
+          el('p', { class: 'uptime-percent' }, [
+            el('span', { class: 'uptime-percent-value', text: percent === null ? '—' : percent.toFixed(2) + '%' }),
+            el('span', { class: 'uptime-percent-label', text: t('uptime.availability') })
+          ])
+        ]),
+        bars,
+        facts.length ? el('p', { class: 'uptime-facts', text: facts.join(' · ') }) : null,
+        probeList,
+        probeForm
+      ])
+    ]);
   }
 
   /**
@@ -5764,6 +6028,11 @@
       metricTile(t('metric.bounces'), data.stats && data.stats.bounces, 'bounces'),
       metricTile(t('metric.duration'), data.stats && data.stats.visitDuration, 'duration')
     ]));
+
+    // **The uptime** ⇒ ⇒ ⇒ (the traffic says how much came ⇒ ⇒ ⇒; the
+    // uptime says whether the site answered at all ⇒ ⇒ ⇒ — a different
+    // question ⇒ ⇒ ⇒, so a card of its own ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    inner.appendChild(uptimeCard(website, data.uptime, data.probes, rangeWindow()));
 
     // The traffic chart.
     // **The shape of the chart is the reader's** ⇒ ⇒ ⇒ (the bars are the

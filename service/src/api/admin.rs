@@ -672,14 +672,46 @@ pub async fn check_all_uptime(
     })))
 }
 
+/// The window of an uptime question.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UptimeQuery {
+    /// The start of the window, in milliseconds since the epoch.
+    #[serde(default)]
+    pub start_at: Option<i64>,
+    /// The end of the window, in milliseconds since the epoch.
+    #[serde(default)]
+    pub end_at: Option<i64>,
+    /// How many checks to return.
+    #[serde(default)]
+    pub limit: Option<i64>,
+}
+
 /// `GET /api/websites/{id}/uptime` — the uptime history and the availability.
+///
+/// The latest first, so the panel can draw the newest on the right.
+///
+/// **The window is the reader's** ⇒ ⇒ ⇒ (the availability of "the last
+/// seven days" is the availability of the checks inside those seven days ⇒
+/// ⇒ ⇒ — and not the availability of the last hundred checks ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
 pub async fn uptime_history(
     State(state): State<AppState>,
     Path(id): Path<String>,
-    Query(query): Query<LogQuery>,
+    Query(query): Query<UptimeQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let limit = query.limit.unwrap_or(100).clamp(1, 10_000);
-    let checks = state.instance.uptime_checks(&id, limit)?;
+    let limit = query.limit.unwrap_or(10_000).clamp(1, 10_000);
+    let since = query.start_at.unwrap_or(0) / 1000;
+    let checks = state.instance.uptime_checks(&id, since, limit)?;
+    let checks = match query.end_at {
+        Some(end) => {
+            let end = end / 1000;
+            checks
+                .into_iter()
+                .filter(|check| check.at.and_utc().timestamp() <= end)
+                .collect()
+        }
+        None => checks,
+    };
     Ok(Json(serde_json::json!({
         "checks": checks,
         "availability": crate::uptime::Availability::of(&checks),
