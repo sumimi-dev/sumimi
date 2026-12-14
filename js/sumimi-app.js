@@ -2362,7 +2362,9 @@
     // account belongs there too ⇒ ⇒ ⇒).
     var header = el('header', { class: 'topbar' }, [
       toggle,
-      el('h1', { class: 'topbar-title', text: pageTitle() })
+      el('div', { class: 'topbar-lead', id: 'sumimi-topbar-lead' }),
+      el('h1', { class: 'topbar-title', text: pageTitle() }),
+      el('div', { class: 'topbar-tools', id: 'sumimi-topbar-tools' })
     ]);
 
     // **The bar on the left** — the navigation and the websites ⇒ ⇒ ⇒ it
@@ -2643,6 +2645,27 @@
   function syncTitle() {
     var title = document.querySelector('.topbar-title');
     if (title) title.textContent = pageTitle();
+  }
+
+  /**
+   * Put a view's head into the top bar.
+   *
+   * **The top bar is the header** ⇒ ⇒ (one row, not two ⇒ ⇒ — the row that
+   * carried nothing but a fold button and a name is gone ⇒ ⇒) ⇒ ⇒.
+   *
+   * @param {object} parts  `{ lead, tools }` — what the view puts in the bar
+   */
+  function setHeader(parts) {
+    var lead = document.getElementById('sumimi-topbar-lead');
+    var tools = document.getElementById('sumimi-topbar-tools');
+    if (lead) {
+      clear(lead);
+      if (parts && parts.lead) lead.appendChild(parts.lead);
+    }
+    if (tools) {
+      clear(tools);
+      if (parts && parts.tools) tools.appendChild(parts.tools);
+    }
   }
 
   /**
@@ -4655,20 +4678,18 @@
 
         clear(wallRoot);
         wallRoot.className = 'wall is-site';
-        var head = el('div', { class: 'page-head' });
         var body = el('div', { class: 'page-body' });
-        wallRoot.appendChild(head);
         wallRoot.appendChild(body);
-        head.appendChild(el('div', { class: 'page-title' }, [
-          el('span', { class: 'screen-favicon' }, [siteMark(website)]),
-          el('h2', { text: website.name || website.domain || website.id }),
-          el('button', {
+        // **The head is the top bar** ⇒ ⇒ (one row, not two ⇒ ⇒) ⇒ ⇒.
+        setHeader({
+          lead: el('span', { class: 'screen-favicon' }, [siteMark(website)]),
+          tools: el('button', {
             type: 'button',
             class: 'btn btn-sm',
             title: t('site.backToSite'),
             onclick: function () { closeLog(); }
           }, ['← ' + t('site.backToSite')])
-        ]));
+        });
         body.appendChild(kind === 'sessions' ? sessionsCard(rows || []) : eventsCard(rows || []));
         showTiming();
       })
@@ -4802,16 +4823,15 @@
     clear(wallRoot);
     wallRoot.className = 'wall is-site';
 
-    var head = el('div', { class: 'page-head' });
     var body = el('div', { class: 'page-body' });
-    wallRoot.appendChild(head);
     wallRoot.appendChild(body);
 
     // --- the head ---
-    head.appendChild(el('div', { class: 'page-title' }, [
-      el('span', { class: 'screen-favicon' }, [siteMark(website)]),
-      el('h2', { text: website.name || website.domain || website.id })
-    ]));
+    // **The head is the top bar** ⇒ ⇒ (there is one row, not two ⇒ ⇒) ⇒ ⇒ —
+    // the site's mark sits beside the title ⇒ ⇒ and the tools go to the right
+    // ⇒ ⇒ (the name the bar already carries is the site's name ⇒ ⇒ — saying
+    // it twice was a row of nothing ⇒ ⇒) ⇒ ⇒.
+    var siteMarkBox = el('span', { class: 'screen-favicon' }, [siteMark(website)]);
 
     var compareButton = el('button', {
       type: 'button',
@@ -4925,13 +4945,16 @@
       ])
     ]);
 
-    head.appendChild(el('div', { class: 'page-tools' }, [
-      rangePicker(),
-      timing,
-      compareButton,
-      moreMenu,
-      closeButton
-    ]));
+    setHeader({
+      lead: siteMarkBox,
+      tools: el('div', { class: 'page-tools' }, [
+        rangePicker(),
+        timing,
+        compareButton,
+        moreMenu,
+        closeButton
+      ])
+    });
 
     // --- the body ---
     var inner = el('div', { class: 'page-body-inner' });

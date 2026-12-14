@@ -492,6 +492,22 @@ p {
   height: 30px;
 }
 
+/* **The bar is the header** ⇒ ⇒ ⇒ — the view's mark on the left of the
+   title ⇒ ⇒ ⇒ and its tools on the right ⇒ ⇒ ⇒ (one row, not two ⇒ ⇒ ⇒) ⇒
+   ⇒ ⇒. */
+.topbar-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 /* --- the window control ----------------------------------------------------
    **One button on the bar, the windows inside it** ⇒ ⇒ ⇒ (ten buttons in a
    row is a strip that pushes the custom window onto the next line ⇒ ⇒ ⇒ —
