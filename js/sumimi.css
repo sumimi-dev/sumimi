@@ -1677,15 +1677,77 @@ p {
   border-color: var(--blue-line);
 }
 
-/* The self-check screen — one screen, no scrolling. */
+/* The self-check screen — one screen, and it scrolls when it has to. */
 .wall.is-status {
   display: flex;
-  height: 100vh;
+  height: 100%;
   max-width: none;
   flex-direction: column;
   gap: 14px;
   padding: clamp(14px, 2.2vh, 28px) clamp(18px, 2.2vw, 44px);
-  overflow: hidden;
+  overflow-y: auto;
+}
+
+/* **The verdict** ⇒ ⇒ ⇒ (the page describes the machine ⇒ ⇒ ⇒ — and the
+   reader came to know whether it is all right ⇒ ⇒ ⇒, so the answer is one
+   line at the top ⇒ ⇒ ⇒, in the colour of the answer ⇒ ⇒ ⇒). */
+.verdict {
+  margin: 8px 0 0;
+  font-size: clamp(15px, 1.4vw, 19px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.verdict.is-ok {
+  color: var(--pos);
+}
+
+.verdict.is-warn {
+  color: var(--accent);
+}
+
+.verdict.is-bad {
+  color: var(--neg);
+}
+
+/* **The window the self-check shows** ⇒ ⇒ ⇒ (the reader's to choose ⇒ ⇒ ⇒ —
+   the samples for a month are in the table ⇒ ⇒ ⇒). */
+.status-chart-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.range-tabs {
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* **The note under the writer's numbers** ⇒ ⇒ ⇒ (the counts are since the
+   start ⇒ ⇒ ⇒ — and the reader is told so ⇒ ⇒ ⇒). */
+.status-note {
+  margin: 10px 0 0;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+
+/* **The legend's note** ⇒ ⇒ ⇒ (the dashed line is where it warns ⇒ ⇒ ⇒). */
+.health-legend-note {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+
+/* **The line where the instance warns** ⇒ ⇒ ⇒ (the reader does not have to
+   know the threshold to see that the curve is over it ⇒ ⇒ ⇒). */
+.chart-threshold {
+  stroke: var(--neg);
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+  opacity: 0.75;
+  vector-effect: non-scaling-stroke;
 }
 
 .status-head {
@@ -1753,7 +1815,7 @@ p {
 .status-row {
   display: grid;
   flex: 1;
-  min-height: 0;
+  min-height: 300px;
   grid-template-columns: minmax(220px, 1fr) 3fr;
   gap: 14px;
 }
@@ -1807,15 +1869,15 @@ p {
 }
 
 .health-legend-item.is-disk i {
-  background: var(--blue);
+  background: var(--pos);
 }
 
 .health-legend-item.is-load i {
-  background: var(--purple);
+  background: var(--blue);
 }
 
-.health-legend-item.is-visit i {
-  background: var(--blue);
+.health-legend-item.is-queue i {
+  background: var(--purple);
 }
 
 .status-chart {
@@ -2313,6 +2375,15 @@ p {
   fill: var(--text-faint);
   font-family: var(--mono);
   font-size: var(--fs-micro);
+}
+
+/* **The name of a wing** ⇒ ⇒ ⇒ (a title ⇒ ⇒ ⇒ — not one more number on the
+   axis ⇒ ⇒ ⇒). */
+.chart-heading {
+  fill: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 /* **The bars** ⇒ ⇒ ⇒ (one bar per bucket ⇒ ⇒ ⇒ — the bucket is the unit
@@ -3183,6 +3254,21 @@ p {
 
   .status-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* **The chart is read at its own size** ⇒ ⇒ ⇒ (scaled to the width of a
+     phone the axis was four pixels tall ⇒ ⇒ ⇒ — so the chart keeps its size
+     and the reader scrolls sideways ⇒ ⇒ ⇒). */
+  .health-chart-wrap {
+    overflow-x: auto;
+  }
+
+  .health-chart-wrap .health-chart {
+    min-width: 900px;
+  }
+
+  .status-chart-head {
+    flex-wrap: wrap;
   }
 
   .page-head {

@@ -161,8 +161,11 @@
     'filter.page': { en: 'Page', zh: '页面', ja: 'ページ', es: 'Página' },
     'filter.source': { en: 'Source', zh: '来源', ja: 'ソース', es: 'Fuente' },
     'health.batches': { en: 'Batches', zh: '批次', ja: 'バッチ', es: 'Lotes' },
-    'health.freeOf': { en: 'free of ', zh: '可用，共 ', ja: '空き（全体 ', es: 'libre de ' },
     'health.cores': { en: ' cores', zh: ' 核', ja: ' コア', es: ' núcleos' },
+    'health.of': { en: 'of', zh: '共', ja: '/', es: 'de' },
+    'health.used': { en: 'used', zh: '已用', ja: '使用', es: 'usado' },
+    'health.writerNote': { en: 'Dropped and batches are counted since the start.', zh: '丢弃与批次数从启动起累计。', ja: '破棄数とバッチ数は起動から数えています。', es: 'Los descartados y los lotes se cuentan desde el arranque.' },
+    'health.droppedInPeriod': { en: 'Dropped in this period', zh: '这段时间丢弃的', ja: 'この期間に破棄', es: 'Descartados en este periodo' },
     'shell.language': { en: 'Language', zh: '语言', ja: '言語', es: 'Idioma' },
     'shell.debug': { en: 'Debug', zh: '调试', ja: 'デバッグ', es: 'Depuración' },
     'shell.report': { en: 'Something is wrong · report it', zh: '有个地方不对 · 报一下', ja: '問題があります · 報告する', es: 'Algo no va bien · informe' },
@@ -198,10 +201,10 @@
     'site.metrics': { en: 'Summary metrics', zh: '概览', ja: '概要', es: 'Métricas' },
     'site.chartBars': { en: 'Bars', zh: '条形图', ja: '棒グラフ', es: 'Barras' },
     'site.chartLine': { en: 'Line', zh: '折线图', ja: '折れ線', es: 'Línea' },
-    'health.wingTraffic': { en: 'Who came', zh: '谁来过', ja: '誰がきたか', es: 'Quiénes vinieron' },
+    'health.wingWork': { en: 'The work', zh: '这活儿', ja: '仕事', es: 'El trabajo' },
     'health.wingMachine': { en: 'The machine', zh: '机器', ja: 'マシン', es: 'La máquina' },
-    'health.axisVisits': { en: 'Visits', zh: '访问', ja: '訪問', es: 'Visitas' },
-    'health.axisCpu': { en: 'CPU', zh: 'CPU', ja: 'CPU', es: 'CPU' },
+    'health.axisQueue': { en: 'Waiting', zh: '等待中', ja: '待機中', es: 'En cola' },
+    'health.axisLoad': { en: 'Load', zh: '负载', ja: '負荷', es: 'Carga' },
     'health.axisDisk': { en: 'Disk', zh: '磁盘', ja: 'ディスク', es: 'Disco' },
     'health.axisMemory': { en: 'Memory', zh: '内存', ja: 'メモリ', es: 'Memoria' },
     'site.overTime': { en: 'Pageviews over time', zh: '浏览量随时间', ja: 'ページビューの推移', es: 'Vistas a lo largo del tiempo' },
@@ -301,13 +304,23 @@
     'health.writer': { en: 'The writer', zh: '写入器', ja: 'ライター', es: 'El escritor' },
     'health.waiting': { en: 'Waiting', zh: '等待中', ja: '待機中', es: 'En cola' },
     'health.dropped': { en: 'Dropped', zh: '丢弃', ja: '破棄', es: 'Descartados' },
-    'health.written': { en: 'Written', zh: '已写入', ja: '書き込み済み', es: 'Escritos' },
     'health.slowest1': { en: 'The slowest 1%', zh: '最慢的 1%', ja: '最遅の 1%', es: 'El 1 % más lento' },
-    'health.twoHours': { en: 'The last two hours', zh: '最近两小时', ja: '直近 2 時間', es: 'Las últimas dos horas' },
-    'health.oneChart': { en: 'The machine, minute by minute', zh: '这台机器，一分钟一分钟', ja: 'このマシンの一分ごとの様子', es: 'La máquina, minuto a minuto' },
-    'health.diskCurve': { en: 'The disk used', zh: '磁盘用了多少', ja: 'ディスクの使用量', es: 'El disco usado' },
-    'health.memoryCurve': { en: 'The memory the process held', zh: '进程占的内存', ja: 'プロセスの使用メモリ', es: 'La memoria del proceso' },
-    'health.loadCurve': { en: 'How busy the machine was', zh: '机器有多忙', ja: 'マシンの忙しさ', es: 'Cuánta carga tenía la máquina' },
+    'health.window2h': { en: 'The last two hours', zh: '最近两小时', ja: '直近 2 時間', es: 'Las últimas dos horas' },
+    'health.window24h': { en: 'The last day', zh: '最近一天', ja: '直近 1 日', es: 'El último día' },
+    'health.window7d': { en: 'The last seven days', zh: '最近七天', ja: '直近 7 日', es: 'Los últimos siete días' },
+    'health.window30d': { en: 'The last thirty days', zh: '最近三十天', ja: '直近 30 日', es: 'Los últimos treinta días' },
+    'health.range2h': { en: '2 h', zh: '2 小时', ja: '2 時間', es: '2 h' },
+    'health.range24h': { en: '24 h', zh: '24 小时', ja: '24 時間', es: '24 h' },
+    'health.range7d': { en: '7 d', zh: '7 天', ja: '7 日', es: '7 d' },
+    'health.range30d': { en: '30 d', zh: '30 天', ja: '30 日', es: '30 d' },
+    'health.verdictOk': { en: 'Everything is OK', zh: '一切都好', ja: 'すべて正常です', es: 'Todo está bien' },
+    'health.verdictAttention': { en: 'Something needs attention', zh: '有地方需要留意', ja: '確認が必要なことがあります', es: 'Algo necesita atención' },
+    'health.verdictRunway': { en: 'The disk will be full in {n}', zh: '磁盘将在 {n}内写满', ja: 'ディスクは {n} で満杯になります', es: 'El disco se llenará en {n}' },
+    'health.verdictDropped': { en: 'The writer dropped {n}', zh: '写入器丢弃了 {n}', ja: 'ライターが {n} 件破棄しました', es: 'El escritor descartó {n}' },
+    'health.days': { en: 'days', zh: '天', ja: '日', es: 'días' },
+    'health.hours': { en: 'hours', zh: '小时', ja: '時間', es: 'horas' },
+    'health.minutes': { en: 'minutes', zh: '分钟', ja: '分', es: 'minutos' },
+    'health.threshold': { en: 'the line is where it warns', zh: '这条线是报警的位置', ja: 'この線は警告の位置', es: 'la línea es donde avisa' },
     'health.noSamples': { en: 'No samples yet — the first one is a minute after the start.', zh: '还没有采样 —— 启动一分钟后才有第一条。', ja: 'まだサンプルがありません —— 開始 1 分後に取られます。', es: 'Aún no hay muestras: la primera llega un minuto después de arrancar.' },
     'health.cannotRead': { en: 'The status could not be read.', zh: '读不到实例的状态。', ja: 'インスタンスの状態を読み取れませんでした。', es: 'No se pudo leer el estado de la instancia.' },
     'health.noSamplesRead': { en: 'The samples could not be read.', zh: '采样读不出来。', ja: 'サンプルを読み取れませんでした。', es: 'No se pudieron leer las muestras.' },
@@ -371,6 +384,20 @@
   var TOKEN_KEY = 'sumimi.token';
   var THEME_KEY = 'sumimi.theme';
   var VIEWS_KEY = 'sumimi.views';
+
+  /**
+   * The windows the self-check can show, in minutes.
+   *
+   * **The samples for a month are in the table** ⇒ ⇒ — the instance takes
+   * one every minute ⇒ ⇒ and keeps them ⇒ ⇒ — so the window is the reader's
+   * to choose ⇒ ⇒, not the screen's to fix ⇒ ⇒.
+   */
+  var HEALTH_RANGES = [
+    { id: '2h', minutes: 120 },
+    { id: '24h', minutes: 1440 },
+    { id: '7d', minutes: 10080 },
+    { id: '30d', minutes: 43200 }
+  ];
 
   /**
    * Time ranges offered by the picker, in milliseconds.
@@ -761,6 +788,10 @@
     failed: {},
     /** Whether the self-check screen is open. */
     statusOpen: false,
+    /** The window the self-check shows. */
+    statusRange: '24h',
+    /** The samples of that window — the verdict is made of them. */
+    statusSamples: null,
     /**
      * Whether the instance's debug mode is on.
      *
@@ -3423,7 +3454,7 @@
       if (state.tv) {
         loadTv();
       } else if (state.view === 'status') {
-        loadStatus().then(renderStatus);
+        loadStatus().then(refreshStatus);
       } else if (state.view === 'sessions' || state.view === 'events') {
         loadLog(state.view);
       } else if (state.openSiteId) {
@@ -4267,6 +4298,7 @@
    * **what is wrong**, in words.
    */
   function loadStatus() {
+    trace('load the health');
     return request('/api/status')
       .then(function (status) {
         state.status = status || null;
@@ -4367,7 +4399,11 @@
     wallRoot.appendChild(el('div', { class: 'status-head' }, [
       el('div', {}, [
         el('h1', { class: 'wall-title', text: t('health.instance') }),
-        el('p', { class: 'wall-sub', text: t('health.subtitle') })
+        el('p', { class: 'wall-sub', text: t('health.subtitle') }),
+        // **The page concludes** ⇒ ⇒ ⇒ (it describes the machine ⇒ ⇒ ⇒ —
+        // and the reader came to know whether it is all right ⇒ ⇒ ⇒, so the
+        // answer is one line at the top ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+        el('p', { class: 'verdict', id: 'sumimi-verdict' })
       ]),
       el('div', { class: 'tv-tools' }, [
         el('span', { class: 'clock', id: 'sumimi-clock', text: '--:--:--' }),
@@ -4391,8 +4427,81 @@
     }
 
     // **The three gauges** — the disk, the memory, the machine.
-    var thresholds = status.thresholds || { diskPercent: 30, memoryPercent: 80 };
-    var busy = (load.one === null || load.one === undefined) ? null : load.one.toFixed(2);
+    //
+    // **They are painted, not built** ⇒ ⇒ ⇒ (the refresh used to rebuild the
+    // whole screen every thirty seconds ⇒ ⇒ ⇒ — and a wall that flickers is
+    // a wall nobody reads ⇒ ⇒ ⇒).
+    wallRoot.appendChild(el('div', { class: 'gauges' }, [
+      gauge(t('health.disk'), '—', null, '', false, 'sumimi-gauge-disk'),
+      gauge(t('health.memory'), '—', null, '', false, 'sumimi-gauge-memory'),
+      gauge(t('health.busy'), '—', null, '', false, 'sumimi-gauge-load')
+    ]));
+
+    // **The writer** — the queue, the drops, the writes.
+    wallRoot.appendChild(el('div', { class: 'status-row' }, [
+      el('div', { class: 'status-card' }, [
+        el('p', { class: 'tv-label', text: t('health.writer') }),
+        el('p', { class: 'status-line' }, [
+          el('span', { class: 'status-key', text: t('health.waiting') }),
+          el('span', { class: 'status-value', id: 'sumimi-writer-queued' })
+        ]),
+        el('p', { class: 'status-line' }, [
+          el('span', { class: 'status-key', text: t('health.dropped') }),
+          el('span', { class: 'status-value', id: 'sumimi-writer-dropped' })
+        ]),
+        el('p', { class: 'status-line' }, [
+          el('span', { class: 'status-key', text: t('health.droppedInPeriod') }),
+          el('span', { class: 'status-value', id: 'sumimi-writer-dropped-period' })
+        ]),
+        el('p', { class: 'status-line' }, [
+          el('span', { class: 'status-key', text: t('health.batches') }),
+          el('span', { class: 'status-value', id: 'sumimi-writer-batches' })
+        ]),
+        el('p', { class: 'status-line' }, [
+          el('span', { class: 'status-key', text: t('health.slowest1') }),
+          el('span', { class: 'status-value', id: 'sumimi-writer-p99' })
+        ]),
+        el('p', { class: 'status-note', text: t('health.writerNote') })
+      ]),
+      el('div', { class: 'status-card status-chart' }, [
+        // **The window is the reader's** ⇒ ⇒ (the samples for a month are in
+        // the table ⇒ ⇒ — so the page says which window it shows ⇒ ⇒, and
+        // offers the others ⇒ ⇒).
+        el('div', { class: 'status-chart-head' }, [
+          el('p', { class: 'tv-label', text: t('health.window' + healthRange().id) }),
+          el('div', { class: 'range-tabs' }, HEALTH_RANGES.map(function (range) {
+            return el('button', {
+              type: 'button',
+              class: 'btn btn-sm' + (range.id === state.statusRange ? ' is-active' : ''),
+              'aria-pressed': range.id === state.statusRange ? 'true' : 'false',
+              onclick: function () {
+                if (state.statusRange === range.id) return;
+                state.statusRange = range.id;
+                renderStatus();
+              }
+            }, [t('health.range' + range.id)]);
+          }))
+        ]),
+        el('div', { class: 'chart-wrap health-chart-wrap', id: 'sumimi-status-chart' }),
+        // **The legend names the four curves** ⇒ ⇒ (two wings, two curves
+        // each ⇒ ⇒ — and the legend says which is which ⇒ ⇒) ⇒ ⇒.
+        el('div', { class: 'health-legend' }, [
+          el('span', { class: 'health-legend-item is-queue' }, [
+            el('i'), el('span', { text: t('health.axisQueue') })
+          ]),
+          el('span', { class: 'health-legend-item is-load' }, [
+            el('i'), el('span', { text: t('health.axisLoad') })
+          ]),
+          el('span', { class: 'health-legend-item is-disk' }, [
+            el('i'), el('span', { text: t('health.axisDisk') })
+          ]),
+          el('span', { class: 'health-legend-item is-memory' }, [
+            el('i'), el('span', { text: t('health.axisMemory') })
+          ]),
+          el('span', { class: 'health-legend-note', text: t('health.threshold') })
+        ])
+      ])
+    ]));
 
     // **How much space each website takes** ⇒ ⇒ (the hot file and the cold
     // shards ⇒ ⇒) ⇒ ⇒ — the number the owner is billed against ⇒ ⇒.
@@ -4423,69 +4532,205 @@
       ]));
     }
 
-    wallRoot.appendChild(el('div', { class: 'gauges' }, [
-      gauge(t('health.disk'), bytes(disk.free), disk.percent,
-        bytes(disk.free) + t('health.freeOf') + bytes(disk.total),
-        disk.percent !== null && disk.percent <= thresholds.diskPercent),
-      gauge(t('health.memory'), bytes(memory.rss), memory.percent,
-        bytes(memory.rss) + ' of ' + bytes(memory.limit),
-        memory.percent !== null && memory.percent >= thresholds.memoryPercent),
-      gauge(t('health.busy'), busy === null ? '—' : busy,
-        busy === null || !load.cores ? null : Math.min(100, Math.round((load.one / load.cores) * 100)),
-        (busy === null ? '—' : busy) + t('health.cores').replace(' cores', '') + (load.cores || '?') + t('health.cores'), false)
-    ]));
-
-    // **The writer** — the queue, the drops, the writes.
-    wallRoot.appendChild(el('div', { class: 'status-row' }, [
-      el('div', { class: 'status-card' }, [
-        el('p', { class: 'tv-label', text: t('health.writer') }),
-        el('p', { class: 'status-line' }, [
-          el('span', { class: 'status-key', text: t('health.waiting') }),
-          el('span', { class: 'status-value', text: num(writer.queued) })
-        ]),
-        el('p', { class: 'status-line' }, [
-          el('span', { class: 'status-key', text: t('health.dropped') }),
-          el('span', { class: 'status-value' + (writer.dropped ? ' is-bad' : ''), text: num(writer.dropped) })
-        ]),
-        el('p', { class: 'status-line' }, [
-          el('span', { class: 'status-key', text: t('health.batches') }),
-          el('span', { class: 'status-value', text: num(writer.flushes) })
-        ]),
-        el('p', { class: 'status-line' }, [
-          el('span', { class: 'status-key', text: t('health.slowest1') }),
-          el('span', { class: 'status-value', text: num(writer.p99Ms) + ' ms' })
-        ])
-      ]),
-      el('div', { class: 'status-card status-chart' }, [
-        el('p', { class: 'tv-label', text: t('health.twoHours') }),
-        el('div', { class: 'chart-wrap health-chart-wrap', id: 'sumimi-status-chart' }),
-        // **The legend names the four curves** ⇒ ⇒ (two wings, two curves
-        // each ⇒ ⇒ — and the legend says which is which ⇒ ⇒) ⇒ ⇒.
-        el('div', { class: 'health-legend' }, [
-          el('span', { class: 'health-legend-item is-visit' }, [
-            el('i'), el('span', { text: t('health.axisVisits') })
-          ]),
-          el('span', { class: 'health-legend-item is-load' }, [
-            el('i'), el('span', { text: t('health.axisCpu') })
-          ]),
-          el('span', { class: 'health-legend-item is-disk' }, [
-            el('i'), el('span', { text: t('health.axisDisk') })
-          ]),
-          el('span', { class: 'health-legend-item is-memory' }, [
-            el('i'), el('span', { text: t('health.axisMemory') })
-          ])
-        ])
-      ])
-    ]));
-
+    paintStatus();
     drawSamples();
+  }
+
+  /**
+   * The self-check's own refresh: **the numbers, and the curve.**
+   *
+   * **The page is not rebuilt** ⇒ ⇒ ⇒ (a wall that flickers every thirty
+   * seconds is a wall nobody reads ⇒ ⇒ ⇒).
+   */
+  function refreshStatus() {
+    paintStatus();
+    drawSamples();
+  }
+
+  /** The window the self-check shows. */
+  function healthRange() {
+    for (var i = 0; i < HEALTH_RANGES.length; i++) {
+      if (HEALTH_RANGES[i].id === state.statusRange) return HEALTH_RANGES[i];
+    }
+    return HEALTH_RANGES[1];
+  }
+
+  /**
+   * The numbers on the screen, from the answer the instance gave.
+   *
+   * **The page is not rebuilt** ⇒ ⇒ ⇒ (the refresh used to redraw the whole
+   * screen every thirty seconds ⇒ ⇒ ⇒ — and a screen that flickers is a
+   * screen nobody reads ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   */
+  function paintStatus() {
+    var status = state.status || {};
+    var disk = status.disk || {};
+    var memory = status.memory || {};
+    var load = status.load || {};
+    var writer = status.writer || {};
+    var thresholds = status.thresholds || { diskPercent: 30, memoryPercent: 80 };
+
+    // **The disk is a share of itself** ⇒ ⇒ (the room left is the number ⇒ ⇒
+    // — and the bar is how full it is ⇒ ⇒, which is the same number the
+    // chart draws ⇒ ⇒) ⇒ ⇒.
+    var diskUsed = disk.total
+      ? Math.round(((disk.total - (disk.free || 0)) / disk.total) * 100)
+      : null;
+    paintGauge('sumimi-gauge-disk', bytes(disk.free), diskUsed,
+      (diskUsed === null ? '' : num(diskUsed) + '% ' + t('health.used') + ' · ') + bytes(disk.total),
+      diskUsed !== null && diskUsed >= 100 - thresholds.diskPercent);
+
+    // **The memory is a share of the budget** ⇒ ⇒ (the limit the process may
+    // use ⇒ ⇒ — not the memory of the machine ⇒ ⇒, which is a different
+    // number ⇒ ⇒) ⇒ ⇒.
+    paintGauge('sumimi-gauge-memory', bytes(memory.rss), memory.percent,
+      bytes(memory.rss) + ' ' + t('health.of') + ' ' + bytes(memory.limit),
+      memory.percent !== null && memory.percent >= thresholds.memoryPercent);
+
+    // **The load is a number of cores** ⇒ ⇒ (not a percentage of them ⇒ ⇒ —
+    // a load average counts the tasks waiting for the machine ⇒ ⇒, so "16 of
+    // 16 cores" is what it means ⇒ ⇒) ⇒ ⇒.
+    var busy = (load.one === null || load.one === undefined) ? null : load.one.toFixed(2);
+    paintGauge('sumimi-gauge-load', busy === null ? '—' : busy,
+      busy === null || !load.cores ? null : Math.min(100, Math.round((load.one / load.cores) * 100)),
+      busy === null ? '—' : busy + ' ' + t('health.of') + ' ' + (load.cores || '?') + t('health.cores'),
+      false);
+
+    // **The writer's numbers** ⇒ ⇒ (the queue is a level ⇒ ⇒; the drops and
+    // the batches are counted since the start ⇒ ⇒ — and the card says so ⇒ ⇒).
+    paintText('sumimi-writer-queued', num(writer.queued));
+    paintText('sumimi-writer-dropped', num(writer.dropped), !!writer.dropped);
+    paintText('sumimi-writer-batches', num(writer.flushes));
+    paintText('sumimi-writer-p99', num(writer.p99Ms) + ' ms');
+
+    // **The events this window lost** ⇒ ⇒ (the count since the start is a
+    // number that only grows ⇒ ⇒ — the window's own loss is the difference
+    // between the first sample and the last ⇒ ⇒) ⇒ ⇒.
+    var lost = periodDrops(state.statusSamples);
+    paintText('sumimi-writer-dropped-period', num(lost), lost > 0);
+
+    paintVerdict(healthVerdict(state.statusSamples));
+  }
+
+  /** Put one number on the screen. */
+  function paintGauge(id, display, percent, note, low) {
+    var box = document.getElementById(id);
+    if (!box) return;
+    var value = box.querySelector('.gauge-value');
+    if (value) value.textContent = display === null || display === undefined ? '—' : String(display);
+    var bar = box.querySelector('.gauge-bar span');
+    if (bar) {
+      bar.style.width = (percent === null || percent === undefined
+        ? 0
+        : Math.max(0, Math.min(100, percent))) + '%';
+    }
+    var noteNode = box.querySelector('.gauge-note');
+    if (noteNode) noteNode.textContent = note;
+    box.classList.toggle('is-low', !!low);
+  }
+
+  /** Put one number on the screen. */
+  function paintText(id, text, bad) {
+    var node = document.getElementById(id);
+    if (!node) return;
+    node.textContent = text;
+    node.classList.toggle('is-bad', !!bad);
+  }
+
+  /**
+   * The one line that says whether the instance is all right.
+   *
+   * **It concludes** ⇒ ⇒ (the page describes the machine ⇒ ⇒ — and the
+   * reader came to know whether it needs attention ⇒ ⇒) ⇒ ⇒ — **and it says
+   * how long there is** ⇒ ⇒ (the disk's runway ⇒ ⇒, from the slope of the
+   * free space over the window ⇒ ⇒) ⇒ ⇒.
+   *
+   * @param {Array} [samples]  the samples of the window, when they are here
+   * @returns {object}  `{ text, kind }`
+   */
+  function healthVerdict(samples) {
+    var status = state.status || {};
+    var warnings = status.warnings || [];
+    var thresholds = status.thresholds || { diskPercent: 30, memoryPercent: 80 };
+
+    if (state.statusError) {
+      return { text: t('health.cannotRead') + ' ' + state.statusError, kind: 'is-bad' };
+    }
+
+    // **The events this window lost** ⇒ ⇒ (the samples carry the count
+    // since the start ⇒ ⇒ — so the difference between the first and the
+    // last is what the window lost ⇒ ⇒) ⇒ ⇒.
+    var dropped = periodDrops(samples);
+    if (dropped > 0) {
+      return { text: tp('health.verdictDropped', num(dropped)), kind: 'is-bad' };
+    }
+
+    // **The room the disk has left** ⇒ ⇒ (the slope of the free space ⇒ ⇒,
+    // and the threshold is where it warns ⇒ ⇒) ⇒ ⇒.
+    var runway = diskRunway(samples, thresholds.diskPercent);
+    if (runway !== null && runway.hours <= 24 * 30) {
+      return { text: tp('health.verdictRunway', runwayText(runway.hours)), kind: 'is-warn' };
+    }
+
+    if (warnings.length) {
+      return { text: t('health.verdictAttention'), kind: 'is-warn' };
+    }
+    return { text: t('health.verdictOk'), kind: 'is-ok' };
+  }
+
+  /** Write the verdict on the screen. */
+  function paintVerdict(verdict) {
+    var node = document.getElementById('sumimi-verdict');
+    if (!node || !verdict) return;
+    node.textContent = verdict.text;
+    node.className = 'verdict ' + verdict.kind;
+  }
+
+  /**
+   * How long the disk has left — **the slope of the free space.**
+   *
+   * @param {Array} samples
+   * @param {number} percent  the free space where the instance warns
+   * @returns {object}  `{ hours }`, or nothing when the disk is not filling
+   */
+  function diskRunway(samples, percent) {
+    if (!samples || samples.length < 2) return null;
+    var first = samples[0];
+    var last = samples[samples.length - 1];
+    var hours = (Number(last.moment) - Number(first.moment)) / 3600;
+    if (!(hours > 0)) return null;
+
+    var shrink = (Number(first.diskFree) - Number(last.diskFree)) / hours;
+    if (!(shrink > 0)) return null;
+
+    var total = Number(last.diskTotal) || 0;
+    if (!total) return null;
+
+    var room = Number(last.diskFree) - total * (percent / 100);
+    if (room <= 0) return { hours: 0 };
+    return { hours: room / shrink };
+  }
+
+  /** The events the window lost. */
+  function periodDrops(samples) {
+    if (!samples || samples.length < 2) return 0;
+    var first = Number(samples[0].dropped) || 0;
+    var last = Number(samples[samples.length - 1].dropped) || 0;
+    return Math.max(0, last - first);
+  }
+
+  /** The runway, in words. */
+  function runwayText(hours) {
+    if (hours < 1) return Math.max(1, Math.round(hours * 60)) + ' ' + t('health.minutes');
+    if (hours < 48) return Math.round(hours) + ' ' + t('health.hours');
+    return Math.round(hours / 24) + ' ' + t('health.days');
   }
 
   /**
    * One gauge: a number, a bar, and what it means.
    */
-  function gauge(label, display, percent, note, low) {
-    return el('div', { class: 'gauge' + (low ? ' is-low' : '') }, [
+  function gauge(label, display, percent, note, low, id) {
+    return el('div', { class: 'gauge' + (low ? ' is-low' : ''), id: id }, [
       el('p', { class: 'tv-label', text: label }),
       el('p', { class: 'gauge-value', text: display === null || display === undefined ? '—' : String(display) }),
       el('span', { class: 'gauge-bar' }, [
@@ -4511,76 +4756,69 @@
   }
 
   /**
-   * The health of the machine, in one chart.
+   * The health of the machine, in two wings.
    *
-   * **Each thing as a share of its own ceiling** ⇒ ⇒ ⇒ (the process's memory
-   * of the machine's, the disk used of the disk, the load on the cores ⇒ ⇒ ⇒
-   * — three different units ⇒ ⇒ ⇒, so as they are they cannot share an
-   * axis ⇒ ⇒ ⇒; as shares of their own limit they can ⇒ ⇒ ⇒, and then one
-   * line climbing is one line that matters ⇒ ⇒ ⇒).
+   * **Each thing as a share of its own ceiling** ⇒ ⇒ ⇒ (the disk used of the
+   * disk ⇒ ⇒ ⇒, the memory of the budget the process may use ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ —
+   * and the two that are counts ⇒ ⇒ ⇒ (the queue, the load in cores ⇒ ⇒ ⇒)
+   * have their own axes ⇒ ⇒ ⇒.
    *
    * @param {HTMLElement} host
    * @param {Array} samples
    */
-  function drawHealthChart(host, samples, traffic) {
-    var width = 1000;
-    var wingHeight = 210;
-    var pad = { top: 30, right: 58, bottom: 20, left: 58 };
-    var plotW = width - pad.left - pad.right;
-    var plotH = wingHeight - pad.top - pad.bottom;
-
+  function drawHealthChart(host, samples) {
     // **The cores the machine has** ⇒ ⇒ ⇒ (the status the page already
-    // fetched knows them ⇒ ⇒ ⇒ — the load is a share of the cores ⇒ ⇒ ⇒).
+    // fetched knows them ⇒ ⇒ ⇒ — the load is a number of cores ⇒ ⇒ ⇒).
     var status = state.status || {};
     var cores = (status.load && status.load.cores) || 1;
-
-    // **The traffic is looked up by its bucket** ⇒ ⇒ ⇒ (the samples say which
-    // bucket they are in ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    var byBucket = {};
-    (traffic || []).forEach(function (row) { byBucket[row.bucket] = row; });
+    var budget = (status.memory && status.memory.limit) || 0;
+    var thresholds = status.thresholds || { diskPercent: 30, memoryPercent: 80 };
 
     var series = samples.map(function (sample) {
-      var row = byBucket[sample.bucket] || {};
+      // **The memory is a share of the budget** ⇒ ⇒ (the limit the process
+      // may use ⇒ ⇒ — not the memory of the machine ⇒ ⇒) ⇒ ⇒.
+      var limit = budget || Number(sample.ramTotal) || 0;
       return {
         bucket: sample.bucket,
-        visits: Number(row.visits) || 0,
-        visitors: Number(row.visitors) || 0,
+        queued: Number(sample.queued) || 0,
+        load: Number(sample.load) || 0,
         disk: sample.diskTotal
           ? Math.min(100, ((sample.diskTotal - (sample.diskFree || 0)) / sample.diskTotal) * 100)
           : 0,
-        memory: sample.ramTotal ? Math.min(100, ((sample.rss || 0) / sample.ramTotal) * 100) : 0,
-        cpu: Math.min(100, ((sample.load || 0) / cores) * 100)
+        memory: limit ? Math.min(100, ((sample.rss || 0) / limit) * 100) : 0
       };
     });
 
-    // **Two wings** ⇒ ⇒ ⇒ — the upper one is about the people who came ⇒ ⇒ ⇒
-    // (the visits on the left axis ⇒ ⇒ ⇒, the cpu on the right ⇒ ⇒ ⇒) ⇒ ⇒ ⇒;
-    // **the lower one is about the machine** ⇒ ⇒ ⇒ (the disk on the left ⇒ ⇒ ⇒,
+    // **Two wings** ⇒ ⇒ ⇒ — the upper one is about the work ⇒ ⇒ ⇒ (the queue
+    // on the left axis ⇒ ⇒ ⇒, the load on the right ⇒ ⇒ ⇒) ⇒ ⇒ ⇒; **the
+    // lower one is about the machine** ⇒ ⇒ ⇒ (the disk on the left ⇒ ⇒ ⇒,
     // the memory on the right ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
     //
-    // **Two units cannot share an axis** ⇒ ⇒ ⇒ (the visits are counts and the
-    // cpu is a share of the cores ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — so each wing has two axes
+    // **Two units cannot share an axis** ⇒ ⇒ ⇒ (the queue is a count and the
+    // load is a number of cores ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — so each wing has two axes
     // ⇒ ⇒ ⇒, and each axis writes its own unit ⇒ ⇒ ⇒.
     drawWing(host, {
-      title: t('health.wingTraffic'),
+      title: t('health.wingWork'),
       left: {
-        label: t('health.axisVisits'),
-        color: 'var(--blue)',
-        values: series.map(function (point) { return point.visits; }),
+        label: t('health.axisQueue'),
+        color: 'var(--purple)',
+        values: series.map(function (point) { return point.queued; }),
         max: null,
         unit: ''
       },
       right: {
-        label: t('health.axisCpu'),
-        color: 'var(--purple)',
-        values: series.map(function (point) { return point.cpu; }),
-        max: 100,
-        unit: '%'
+        label: t('health.axisLoad'),
+        color: 'var(--blue)',
+        values: series.map(function (point) { return point.load; }),
+        // **The load can be more than the cores** ⇒ ⇒ (more tasks are waiting
+        // than the machine can run ⇒ ⇒) ⇒ ⇒ — so the axis goes that far ⇒ ⇒.
+        max: Math.max(cores, niceScale(series.map(function (point) { return point.load; }), true).max),
+        unit: t('health.cores')
       },
       series: series,
       say: function (point) {
-        return point.bucket + ' — ' + num(point.visits) + ' ' + t('health.axisVisits') +
-          ', ' + num(point.visitors) + ' visitors';
+        return num(point.queued) + ' ' + t('health.axisQueue') +
+          ', ' + num(point.load) + t('health.cores');
       }
     });
 
@@ -4588,22 +4826,26 @@
       title: t('health.wingMachine'),
       left: {
         label: t('health.axisDisk'),
-        color: 'var(--blue)',
+        color: 'var(--pos)',
         values: series.map(function (point) { return point.disk; }),
         max: 100,
-        unit: '%'
+        unit: '%',
+        // **The line where the instance warns** ⇒ ⇒ (the reader does not have
+        // to know the threshold to see that the curve is over it ⇒ ⇒) ⇒ ⇒.
+        threshold: 100 - thresholds.diskPercent
       },
       right: {
         label: t('health.axisMemory'),
         color: 'var(--accent)',
         values: series.map(function (point) { return point.memory; }),
         max: 100,
-        unit: '%'
+        unit: '%',
+        threshold: thresholds.memoryPercent
       },
       series: series,
       moments: true,
       say: function (point) {
-        return point.bucket + ' — ' + num(point.disk) + '% ' + t('health.axisDisk') +
+        return num(point.disk) + '% ' + t('health.axisDisk') +
           ', ' + num(point.memory) + '% ' + t('health.axisMemory');
       }
     });
@@ -4631,15 +4873,20 @@
 
     // **The top of each axis** ⇒ ⇒ (the biggest number on it ⇒ ⇒) — the left
     // axis counts, the right axis is a share ⇒ ⇒.
-    var leftMax = wing.left.max !== null
+    var leftMax = wing.left.max !== null && wing.left.max !== undefined
       ? wing.left.max
-      : Math.max(1, Math.max.apply(null, wing.left.values.concat([0])));
-    var rightMax = wing.right.max !== null
+      : niceScale(wing.left.values, true).max;
+    var rightMax = wing.right.max !== null && wing.right.max !== undefined
       ? wing.right.max
-      : Math.max(1, Math.max.apply(null, wing.right.values.concat([0])));
+      : niceScale(wing.right.values, true).max;
 
     function yAt(value, max) {
       return pad.top + plotH - (Math.max(0, Math.min(value, max)) / max) * plotH;
+    }
+
+    function xAt(index) {
+      if (count <= 1) return pad.left + plotW / 2;
+      return pad.left + (index / (count - 1)) * plotW;
     }
 
     // --- the grid ---
@@ -4659,16 +4906,36 @@
       { side: wing.left, max: leftMax, x: pad.left - 8, anchor: 'end' },
       { side: wing.right, max: rightMax, x: width - pad.right + 8, anchor: 'start' }
     ].forEach(function (axis) {
-      [0, 0.5, 1].forEach(function (share) {
-        var value = axis.max * share;
+      // **The axis tells the truth about its own scale** ⇒ ⇒ (rounding the
+      // middle into the top made it say "0, 1, 1" ⇒ ⇒ — which is a scale
+      // that lies about itself ⇒ ⇒) ⇒ ⇒.
+      axisTicks(axis.max).forEach(function (value) {
+        var share = axis.max ? value / axis.max : 0;
         var text = document.createElementNS(SVG_NS, 'text');
         text.setAttribute('x', String(axis.x));
         text.setAttribute('y', String(pad.top + plotH - share * plotH + 4));
         text.setAttribute('class', 'chart-axis');
         text.setAttribute('text-anchor', axis.anchor);
-        text.textContent = num(Math.round(value)) + axis.side.unit;
+        text.textContent = axisNumber(value) + axis.side.unit;
         svg.appendChild(text);
       });
+    });
+
+    // --- the line where it warns ---
+    [
+      { side: wing.left, max: leftMax },
+      { side: wing.right, max: rightMax }
+    ].forEach(function (axis) {
+      if (axis.side.threshold === null || axis.side.threshold === undefined) return;
+      var y = yAt(axis.side.threshold, axis.max);
+      if (y < pad.top || y > pad.top + plotH) return;
+      var rule = document.createElementNS(SVG_NS, 'line');
+      rule.setAttribute('x1', String(pad.left));
+      rule.setAttribute('x2', String(width - pad.right));
+      rule.setAttribute('y1', String(y));
+      rule.setAttribute('y2', String(y));
+      rule.setAttribute('class', 'chart-threshold');
+      svg.appendChild(rule);
     });
 
     // --- the two curves ---
@@ -4678,9 +4945,7 @@
     ].forEach(function (curve) {
       if (!count) return;
       var points = curve.side.values.map(function (value, index) {
-        var x = pad.left + (count > 1 ? (index / (count - 1)) * plotW : plotW / 2);
-        var y = yAt(value, curve.max);
-        return x.toFixed(1) + ',' + y.toFixed(1);
+        return xAt(index).toFixed(1) + ',' + yAt(value, curve.max).toFixed(1);
       });
       var path = document.createElementNS(SVG_NS, 'path');
       path.setAttribute('d', 'M' + points.join(' L'));
@@ -4692,8 +4957,10 @@
     // --- the name of the wing, and the first and the last moment ---
     var heading = document.createElementNS(SVG_NS, 'text');
     heading.setAttribute('x', String(pad.left));
-    heading.setAttribute('y', String(14));
-    heading.setAttribute('class', 'chart-axis');
+    heading.setAttribute('y', String(16));
+    // **The name of the wing is a title** ⇒ ⇒ ⇒ (it was written like an
+    // axis label ⇒ ⇒ ⇒ — so it read as one more number on the axis ⇒ ⇒ ⇒).
+    heading.setAttribute('class', 'chart-heading');
     heading.textContent = wing.title;
     svg.appendChild(heading);
 
@@ -4713,6 +4980,114 @@
     }
 
     host.appendChild(svg);
+
+    // --- the hover: the crosshair, the two points, and the tip ---
+    //
+    // **The reader can read a number off the chart** ⇒ ⇒ (the values were
+    // written for this ⇒ ⇒ — and nobody called them ⇒ ⇒) ⇒ ⇒.
+    var tip = el('div', { class: 'chart-tip' });
+    host.appendChild(tip);
+
+    var cross = document.createElementNS(SVG_NS, 'line');
+    cross.setAttribute('class', 'chart-cross');
+    cross.setAttribute('y1', String(pad.top));
+    cross.setAttribute('y2', String(pad.top + plotH));
+    cross.style.opacity = '0';
+    svg.appendChild(cross);
+
+    var marks = [
+      { side: wing.left, max: leftMax, color: wing.left.color },
+      { side: wing.right, max: rightMax, color: wing.right.color }
+    ].map(function (mark) {
+      var dot = document.createElementNS(SVG_NS, 'circle');
+      dot.setAttribute('class', 'chart-mark');
+      dot.setAttribute('r', '4');
+      dot.setAttribute('opacity', '0');
+      dot.setAttribute('style', 'stroke: ' + mark.color);
+      svg.appendChild(dot);
+      return dot;
+    });
+
+    var hide = function () {
+      cross.style.opacity = '0';
+      marks.forEach(function (dot) { dot.setAttribute('opacity', '0'); });
+      tip.classList.remove('is-on');
+    };
+
+    /** The bucket under the pointer. */
+    var indexAt = function (x) {
+      if (count <= 1) return 0;
+      var index = Math.round(((x - pad.left) / plotW) * (count - 1));
+      if (index < 0) index = 0;
+      if (index > count - 1) index = count - 1;
+      return index;
+    };
+
+    var show = function (event) {
+      if (!count) return;
+      var box = svg.getBoundingClientRect();
+      var hostBox = host.getBoundingClientRect();
+      // **The picture is scaled to the box** ⇒ ⇒ (the viewBox is a thousand
+      // wide ⇒ ⇒ — and the box is not ⇒ ⇒) ⇒ ⇒.
+      var scale = box.width ? width / box.width : 1;
+      var index = indexAt((event.clientX - box.left) * scale);
+      var point = wing.series[index];
+      var px = xAt(index);
+
+      cross.setAttribute('x1', String(px));
+      cross.setAttribute('x2', String(px));
+      cross.style.opacity = '1';
+
+      marks.forEach(function (dot, side) {
+        var axis = side === 0 ? wing.left : wing.right;
+        var max = side === 0 ? leftMax : rightMax;
+        dot.setAttribute('cx', String(px));
+        dot.setAttribute('cy', String(yAt(axis.values[index], max)));
+        dot.setAttribute('opacity', '1');
+      });
+
+      clear(tip);
+      tip.appendChild(el('p', { class: 'chart-tip-when', text: momentLabel(point.bucket) }));
+      tip.appendChild(el('p', { class: 'chart-tip-value', text: wing.say(point) }));
+      tip.classList.add('is-on');
+
+      // The tip sits beside the point, and inside the chart.
+      var left = box.left - hostBox.left + px / scale + 16;
+      if (left + tip.offsetWidth > hostBox.width) left = box.left - hostBox.left + px / scale - tip.offsetWidth - 16;
+      tip.style.left = Math.max(4, left) + 'px';
+      tip.style.top = '8px';
+    };
+
+    svg.addEventListener('mousemove', show);
+    svg.addEventListener('mouseleave', hide);
+  }
+
+  /**
+   * The numbers on an axis — **the bottom, the middle, and the top.**
+   *
+   * **The middle is a number of its own** ⇒ ⇒ (a scale that says "0, 1, 1"
+   * lies about itself ⇒ ⇒) ⇒ ⇒.
+   *
+   * @param {number} max
+   * @returns {Array}  the values, from the bottom to the top
+   */
+  function axisTicks(max) {
+    if (!(max > 0)) return [0];
+    var mid = max <= 4 ? Math.floor(max / 2) : max / 2;
+    var out = [];
+    [0, mid, max].forEach(function (value) {
+      for (var i = 0; i < out.length; i++) {
+        if (axisNumber(out[i]) === axisNumber(value)) return;
+      }
+      out.push(value);
+    });
+    return out;
+  }
+
+  /** A number on an axis, the way an axis writes it. */
+  function axisNumber(value) {
+    var rounded = Math.round(Number(value) * 10) / 10;
+    return Number.isInteger(rounded) ? String(rounded) : String(rounded);
   }
 
   /** A bucket, as the reader reads it. */
@@ -4725,22 +5100,29 @@
   }
 
   /**
-   * The samples, as a curve: **the memory the process held, minute by
-   * minute**.
+   * The samples, as a curve: **the machine, over the window the reader
+   * chose.**
    */
   function drawSamples() {
     var host = document.getElementById('sumimi-status-chart');
     if (!host) return;
+    var range = healthRange();
 
-    request('/api/status/samples?minutes=120')
+    trace('load the samples of ' + range.minutes + ' minutes');
+    request('/api/status/samples?minutes=' + range.minutes)
       .then(function (answer) {
         var samples = (answer && answer.samples) || [];
         clear(host);
+        // **The samples are kept** ⇒ ⇒ (the verdict is made of them ⇒ ⇒ —
+        // and the refresh must not lose the answer it already had ⇒ ⇒) ⇒ ⇒.
+        state.statusSamples = samples;
         if (!samples.length) {
           host.appendChild(el('p', { class: 'empty-hint', text: t('health.noSamples') }));
+          paintVerdict(healthVerdict(samples));
           return;
         }
-        drawHealthChart(host, samples, (answer && answer.traffic) || []);
+        drawHealthChart(host, samples);
+        paintVerdict(healthVerdict(samples));
       })
       .catch(function () {
         clear(host);
@@ -6718,7 +7100,7 @@
     if (state.tv) {
       loadTv();
     } else if (state.view === 'status') {
-      loadStatus().then(renderStatus);
+      loadStatus().then(refreshStatus);
     } else if (state.view === 'sessions' || state.view === 'events') {
       renderLog(state.view);
       loadLog(state.view);
@@ -6780,7 +7162,12 @@
     renderShell();
     // **The instance's debug mode** ⇒ ⇒ — it turns the trace on ⇒ ⇒ (the
     // console is where it goes ⇒ ⇒).
-    request('/api/debug').then(function (result) {
+    //
+    // **And it is asked for before the first page opens** ⇒ ⇒ ⇒ (the answer
+    // came after ⇒ ⇒ ⇒ — so the first thing the page did was never in the
+    // log ⇒ ⇒ ⇒, and a test that waits for the log waits for the second
+    // thing ⇒ ⇒ ⇒).
+    var debug = request('/api/debug').then(function (result) {
       state.debug = !!(result && result.enabled);
       traceOn = state.debug;
       if (state.debug) {
@@ -6797,6 +7184,7 @@
     // loaded first ⇒ ⇒ ⇒ — so the health page was the wall until the wall's
     // own load finished ⇒ ⇒ ⇒, and on a slow instance it stayed the wall
     // for a while ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    debug.then(function () {
     if (state.view === 'status') {
       openStatus();
       scheduleRefresh();
@@ -6829,6 +7217,7 @@
       scheduleRefresh();
     });
     }
+    });
   }
 
   // --- the events ----------------------------------------------------------
