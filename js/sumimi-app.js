@@ -198,6 +198,12 @@
     'site.metrics': { en: 'Summary metrics', zh: '概览', ja: '概要', es: 'Métricas' },
     'site.chartBars': { en: 'Bars', zh: '条形图', ja: '棒グラフ', es: 'Barras' },
     'site.chartLine': { en: 'Line', zh: '折线图', ja: '折れ線', es: 'Línea' },
+    'health.wingTraffic': { en: 'Who came', zh: '谁来过', ja: '誰がきたか', es: 'Quiénes vinieron' },
+    'health.wingMachine': { en: 'The machine', zh: '机器', ja: 'マシン', es: 'La máquina' },
+    'health.axisVisits': { en: 'Visits', zh: '访问', ja: '訪問', es: 'Visitas' },
+    'health.axisCpu': { en: 'CPU', zh: 'CPU', ja: 'CPU', es: 'CPU' },
+    'health.axisDisk': { en: 'Disk', zh: '磁盘', ja: 'ディスク', es: 'Disco' },
+    'health.axisMemory': { en: 'Memory', zh: '内存', ja: 'メモリ', es: 'Memoria' },
     'site.overTime': { en: 'Pageviews over time', zh: '浏览量随时间', ja: 'ページビューの推移', es: 'Vistas a lo largo del tiempo' },
     'site.overTimeStacked': { en: 'Visits and visitors over time', zh: '访问与访客随时间', ja: '訪問と訪問者の推移', es: 'Visitas y visitantes a lo largo del tiempo' },
     'site.thisPeriod': { en: 'This period', zh: '本周期', ja: 'この期間', es: 'Este periodo' },
@@ -4397,15 +4403,20 @@
       el('div', { class: 'status-card status-chart' }, [
         el('p', { class: 'tv-label', text: t('health.twoHours') }),
         el('div', { class: 'chart-wrap health-chart-wrap', id: 'sumimi-status-chart' }),
+        // **The legend names the four curves** ⇒ ⇒ (two wings, two curves
+        // each ⇒ ⇒ — and the legend says which is which ⇒ ⇒) ⇒ ⇒.
         el('div', { class: 'health-legend' }, [
-          el('span', { class: 'health-legend-item is-memory' }, [
-            el('i'), el('span', { text: t('health.memoryCurve') })
-          ]),
-          el('span', { class: 'health-legend-item is-disk' }, [
-            el('i'), el('span', { text: t('health.diskCurve') })
+          el('span', { class: 'health-legend-item is-visit' }, [
+            el('i'), el('span', { text: t('health.axisVisits') })
           ]),
           el('span', { class: 'health-legend-item is-load' }, [
-            el('i'), el('span', { text: t('health.loadCurve') })
+            el('i'), el('span', { text: t('health.axisCpu') })
+          ]),
+          el('span', { class: 'health-legend-item is-disk' }, [
+            el('i'), el('span', { text: t('health.axisDisk') })
+          ]),
+          el('span', { class: 'health-legend-item is-memory' }, [
+            el('i'), el('span', { text: t('health.axisMemory') })
           ])
         ])
       ])
@@ -4455,44 +4466,128 @@
    * @param {HTMLElement} host
    * @param {Array} samples
    */
-  function drawHealthChart(host, samples) {
+  function drawHealthChart(host, samples, traffic) {
     var width = 1000;
-    var height = 260;
-    var pad = { top: 12, right: 12, bottom: 26, left: 44 };
+    var wingHeight = 170;
+    var pad = { top: 12, right: 58, bottom: 20, left: 58 };
     var plotW = width - pad.left - pad.right;
-    var plotH = height - pad.top - pad.bottom;
+    var plotH = wingHeight - pad.top - pad.bottom;
 
     // **The cores the machine has** ⇒ ⇒ ⇒ (the status the page already
     // fetched knows them ⇒ ⇒ ⇒ — the load is a share of the cores ⇒ ⇒ ⇒).
     var status = state.status || {};
     var cores = (status.load && status.load.cores) || 1;
 
-    var lines = [
-      { key: 'memory', color: 'var(--accent)', values: [] },
-      { key: 'disk', color: 'var(--blue)', values: [] },
-      { key: 'load', color: 'var(--purple)', values: [] }
-    ];
+    // **The traffic is looked up by its bucket** ⇒ ⇒ ⇒ (the samples say which
+    // bucket they are in ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    var byBucket = {};
+    (traffic || []).forEach(function (row) { byBucket[row.bucket] = row; });
 
-    samples.forEach(function (sample, index) {
-      // **The names the API answers with are camelCase** ⇒ ⇒ ⇒ (diskTotal ⇒ ⇒
-      // ⇒ ⇒ — with the wrong name the line was zero and nobody noticed ⇒ ⇒ ⇒).
-      var memory = sample.ramTotal ? Math.min(100, (sample.rss || 0) / sample.ramTotal * 100) : 0;
-      var disk = sample.diskTotal ? Math.min(100, ((sample.diskTotal - (sample.diskFree || 0)) / sample.diskTotal) * 100) : 0;
-      var load = Math.min(100, ((sample.load || 0) / cores) * 100);
-      lines[0].values.push(memory);
-      lines[1].values.push(disk);
-      lines[2].values.push(load);
+    var series = samples.map(function (sample) {
+      var row = byBucket[sample.bucket] || {};
+      return {
+        bucket: sample.bucket,
+        visits: Number(row.visits) || 0,
+        visitors: Number(row.visitors) || 0,
+        disk: sample.diskTotal
+          ? Math.min(100, ((sample.diskTotal - (sample.diskFree || 0)) / sample.diskTotal) * 100)
+          : 0,
+        memory: sample.ramTotal ? Math.min(100, ((sample.rss || 0) / sample.ramTotal) * 100) : 0,
+        cpu: Math.min(100, ((sample.load || 0) / cores) * 100)
+      };
     });
+
+    // **Two wings** ⇒ ⇒ ⇒ — the upper one is about the people who came ⇒ ⇒ ⇒
+    // (the visits on the left axis ⇒ ⇒ ⇒, the cpu on the right ⇒ ⇒ ⇒) ⇒ ⇒ ⇒;
+    // **the lower one is about the machine** ⇒ ⇒ ⇒ (the disk on the left ⇒ ⇒ ⇒,
+    // the memory on the right ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    //
+    // **Two units cannot share an axis** ⇒ ⇒ ⇒ (the visits are counts and the
+    // cpu is a share of the cores ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — so each wing has two axes
+    // ⇒ ⇒ ⇒, and each axis writes its own unit ⇒ ⇒ ⇒.
+    drawWing(host, {
+      title: t('health.wingTraffic'),
+      left: {
+        label: t('health.axisVisits'),
+        color: 'var(--blue)',
+        values: series.map(function (point) { return point.visits; }),
+        max: null,
+        unit: ''
+      },
+      right: {
+        label: t('health.axisCpu'),
+        color: 'var(--purple)',
+        values: series.map(function (point) { return point.cpu; }),
+        max: 100,
+        unit: '%'
+      },
+      series: series,
+      say: function (point) {
+        return point.bucket + ' — ' + num(point.visits) + ' ' + t('health.axisVisits') +
+          ', ' + num(point.visitors) + ' visitors';
+      }
+    });
+
+    drawWing(host, {
+      title: t('health.wingMachine'),
+      left: {
+        label: t('health.axisDisk'),
+        color: 'var(--blue)',
+        values: series.map(function (point) { return point.disk; }),
+        max: 100,
+        unit: '%'
+      },
+      right: {
+        label: t('health.axisMemory'),
+        color: 'var(--accent)',
+        values: series.map(function (point) { return point.memory; }),
+        max: 100,
+        unit: '%'
+      },
+      series: series,
+      say: function (point) {
+        return point.bucket + ' — ' + num(point.disk) + '% ' + t('health.axisDisk') +
+          ', ' + num(point.memory) + '% ' + t('health.axisMemory');
+      }
+    });
+  }
+
+  /**
+   * One wing — **two axes, two curves, two units.**
+   *
+   * @param {HTMLElement} host
+   * @param {object} wing  the two axes and the series they carry
+   */
+  function drawWing(host, wing) {
+    var width = 1000;
+    var height = 170;
+    var pad = { top: 12, right: 58, bottom: 20, left: 58 };
+    var plotW = width - pad.left - pad.right;
+    var plotH = height - pad.top - pad.bottom;
+    var count = wing.series.length;
 
     var svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('class', 'chart health-chart');
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', t('health.oneChart'));
+    svg.setAttribute('aria-label', wing.title);
 
-    // --- the grid and the axis ---
-    [0, 50, 100].forEach(function (percent) {
-      var y = pad.top + plotH - (percent / 100) * plotH;
+    // **The top of each axis** ⇒ ⇒ (the biggest number on it ⇒ ⇒) — the left
+    // axis counts, the right axis is a share ⇒ ⇒.
+    var leftMax = wing.left.max !== null
+      ? wing.left.max
+      : Math.max(1, Math.max.apply(null, wing.left.values.concat([0])));
+    var rightMax = wing.right.max !== null
+      ? wing.right.max
+      : Math.max(1, Math.max.apply(null, wing.right.values.concat([0])));
+
+    function yAt(value, max) {
+      return pad.top + plotH - (Math.max(0, Math.min(value, max)) / max) * plotH;
+    }
+
+    // --- the grid ---
+    [0, 0.5, 1].forEach(function (share) {
+      var y = pad.top + plotH - share * plotH;
       var rule = document.createElementNS(SVG_NS, 'line');
       rule.setAttribute('x1', String(pad.left));
       rule.setAttribute('x2', String(width - pad.right));
@@ -4500,46 +4595,74 @@
       rule.setAttribute('y2', String(y));
       rule.setAttribute('class', 'chart-grid');
       svg.appendChild(rule);
-
-      var label = document.createElementNS(SVG_NS, 'text');
-      label.setAttribute('x', String(pad.left - 8));
-      label.setAttribute('y', String(y + 4));
-      label.setAttribute('class', 'chart-axis');
-      label.setAttribute('text-anchor', 'end');
-      label.textContent = percent + '%';
-      svg.appendChild(label);
     });
 
-    // --- the three lines ---
-    var count = samples.length;
-    lines.forEach(function (line) {
+    // --- the two axes, each with its own unit ---
+    [
+      { side: wing.left, max: leftMax, x: pad.left - 8, anchor: 'end' },
+      { side: wing.right, max: rightMax, x: width - pad.right + 8, anchor: 'start' }
+    ].forEach(function (axis) {
+      [0, 0.5, 1].forEach(function (share) {
+        var value = axis.max * share;
+        var text = document.createElementNS(SVG_NS, 'text');
+        text.setAttribute('x', String(axis.x));
+        text.setAttribute('y', String(pad.top + plotH - share * plotH + 4));
+        text.setAttribute('class', 'chart-axis');
+        text.setAttribute('text-anchor', axis.anchor);
+        text.textContent = num(Math.round(value)) + axis.side.unit;
+        svg.appendChild(text);
+      });
+    });
+
+    // --- the two curves ---
+    [
+      { side: wing.left, max: leftMax },
+      { side: wing.right, max: rightMax }
+    ].forEach(function (curve) {
       if (!count) return;
-      var points = line.values.map(function (value, index) {
+      var points = curve.side.values.map(function (value, index) {
         var x = pad.left + (count > 1 ? (index / (count - 1)) * plotW : plotW / 2);
-        var y = pad.top + plotH - (value / 100) * plotH;
+        var y = yAt(value, curve.max);
         return x.toFixed(1) + ',' + y.toFixed(1);
       });
       var path = document.createElementNS(SVG_NS, 'path');
       path.setAttribute('d', 'M' + points.join(' L'));
       path.setAttribute('class', 'chart-line');
-      path.setAttribute('style', 'stroke: ' + line.color);
+      path.setAttribute('style', 'stroke: ' + curve.side.color);
       svg.appendChild(path);
     });
 
-    // --- the first and the last moment ---
-    [0, count - 1].forEach(function (index, position) {
-      if (!count) return;
-      var sample = samples[index];
-      var text = document.createElementNS(SVG_NS, 'text');
-      text.setAttribute('x', String(position === 0 ? pad.left : width - pad.right));
-      text.setAttribute('y', String(height - 8));
-      text.setAttribute('class', 'chart-axis');
-      text.setAttribute('text-anchor', position === 0 ? 'start' : 'end');
-      text.textContent = new Date(sample.moment * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-      svg.appendChild(text);
-    });
+    // --- the name of the wing, and the first and the last moment ---
+    var heading = document.createElementNS(SVG_NS, 'text');
+    heading.setAttribute('x', String(pad.left));
+    heading.setAttribute('y', String(10));
+    heading.setAttribute('class', 'chart-axis');
+    heading.textContent = wing.title;
+    svg.appendChild(heading);
+
+    if (count) {
+      [0, count - 1].forEach(function (index, position) {
+        var point = wing.series[index];
+        var text = document.createElementNS(SVG_NS, 'text');
+        text.setAttribute('x', String(position === 0 ? pad.left : width - pad.right));
+        text.setAttribute('y', String(height - 6));
+        text.setAttribute('class', 'chart-axis');
+        text.setAttribute('text-anchor', position === 0 ? 'start' : 'end');
+        text.textContent = momentLabel(point.bucket);
+        svg.appendChild(text);
+      });
+    }
 
     host.appendChild(svg);
+  }
+
+  /** A bucket, as the reader reads it. */
+  function momentLabel(bucket) {
+    var at = Date.parse(String(bucket || ''));
+    if (isNaN(at)) return String(bucket || '');
+    return new Date(at).toLocaleString('en-US', {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
   }
 
   /**
@@ -4558,7 +4681,7 @@
           host.appendChild(el('p', { class: 'empty-hint', text: t('health.noSamples') }));
           return;
         }
-        drawHealthChart(host, samples);
+        drawHealthChart(host, samples, (answer && answer.traffic) || []);
       })
       .catch(function () {
         clear(host);

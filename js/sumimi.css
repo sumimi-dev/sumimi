@@ -1805,6 +1805,10 @@ p {
   background: var(--purple);
 }
 
+.health-legend-item.is-visit i {
+  background: var(--blue);
+}
+
 .status-chart {
   display: flex;
   flex-direction: column;

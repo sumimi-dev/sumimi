@@ -76,10 +76,148 @@ pub async fn samples(
     State(state): State<AppState>,
     Query(query): Query<SamplesQuery>,
 ) -> Json<Value> {
-    let minutes = query.minutes.unwrap_or(120).clamp(1, 7 * 24 * 60);
-    let since = chrono::Utc::now().timestamp() - minutes * 60;
+    // **A month is the most the machine is asked for** ⇒ ⇒ (the samples are
+    // kept anyway ⇒ ⇒ — this is how much of them is drawn ⇒ ⇒) ⇒ ⇒.
+    let minutes = query.minutes.unwrap_or(120).clamp(1, 31 * 24 * 60);
+    let end = chrono::Utc::now().naive_utc();
+    let start = end - chrono::Duration::minutes(minutes);
+    let since = start.and_utc().timestamp();
     let rows = state.instance.samples(since, minutes + 10).unwrap_or_default();
-    Json(json!({ "samples": rows }))
+
+    // **The buckets follow the dashboard's rule** ⇒ ⇒ ⇒ (the same window, the
+    // same cut ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — so the traffic and the samples land in the
+    // same buckets ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let range = crate::storage::TimeRange { start, end };
+    let kind = crate::query::granularity_for(&range);
+    let buckets = bucket_samples(&rows, &range);
+
+    // **Every sample says which bucket it is in** ⇒ ⇒ ⇒ (the traffic says it
+    // too ⇒ ⇒ ⇒ — so the two line up without counting ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    let samples: Vec<Value> = buckets
+        .iter()
+        .filter_map(|row| {
+            let at = chrono::DateTime::from_timestamp(row.moment, 0)?;
+            Some(json!({
+                "moment": row.moment,
+                "bucket": bucket_text(at.naive_utc(), kind),
+                "load": row.load,
+                "diskFree": row.disk_free,
+                "diskTotal": row.disk_total,
+                "ramTotal": row.ram_total,
+                "rss": row.rss,
+                "peakRss": row.peak_rss,
+                "queued": row.queued,
+                "dropped": row.dropped,
+            }))
+        })
+        .collect();
+
+    // **The instance's own traffic** ⇒ ⇒ ⇒ (the dashboard is a website of
+    // the instance ⇒ ⇒ ⇒ — the panel collects itself ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    let traffic = self_traffic(&state, &range);
+
+    Json(json!({ "samples": samples, "traffic": traffic }))
+}
+
+/// The name of a bucket — **the same shape the queries write.**
+fn bucket_text(at: chrono::NaiveDateTime, kind: crate::query::Granularity) -> String {
+    match kind {
+        crate::query::Granularity::Hour => at.format("%Y-%m-%dT%H:00:00Z").to_string(),
+        crate::query::Granularity::Month => at.format("%Y-%m-01T00:00:00Z").to_string(),
+        _ => at.format("%Y-%m-%dT00:00:00Z").to_string(),
+    }
+}
+
+/// The samples, cut into the buckets of the window.
+///
+/// **The last sample of a bucket is the bucket** ⇒ ⇒ (the disk and the memory
+/// are levels, not rates ⇒ ⇒ — the last reading is the state of the machine
+/// at the end of the bucket ⇒ ⇒) ⇒ ⇒.
+fn bucket_samples(
+    rows: &[crate::models::Sample],
+    range: &crate::storage::TimeRange,
+) -> Vec<crate::models::Sample> {
+    let kind = crate::query::granularity_for(range);
+    let mut out: Vec<crate::models::Sample> = Vec::new();
+    for row in rows {
+        let at = match chrono::DateTime::from_timestamp(row.moment, 0) {
+            Some(at) => at.naive_utc(),
+            None => continue,
+        };
+        let start = bucket_start(at, kind).and_utc().timestamp();
+        match out.last_mut() {
+            Some(last) if last.moment == start => {
+                // **The last reading wins** ⇒ ⇒ (the levels are the state at
+                // the end of the bucket ⇒ ⇒) ⇒ ⇒.
+                let _ = std::mem::replace(last, row.clone());
+                last.moment = start;
+            }
+            _ => out.push(crate::models::Sample {
+                moment: start,
+                ..row.clone()
+            }),
+        }
+    }
+    out
+}
+
+/// The start of the bucket a moment falls into — **the server's own rule.**
+///
+/// The week starts on Monday ⇒ ⇒ (the same rule the queries use ⇒ ⇒) ⇒ ⇒, and
+/// the month starts on its first day ⇒ ⇒ ⇒.
+fn bucket_start(at: chrono::NaiveDateTime, kind: crate::query::Granularity) -> chrono::NaiveDateTime {
+    use chrono::{Datelike, Timelike};
+    match kind {
+        crate::query::Granularity::Hour => {
+            at.date()
+                .and_time(chrono::NaiveTime::from_hms_opt(at.hour(), 0, 0).unwrap_or_default())
+        }
+        crate::query::Granularity::Day => at.date().and_time(chrono::NaiveTime::MIN),
+        crate::query::Granularity::Week => {
+            let day = at.date();
+            let monday = day - chrono::Duration::days(day.weekday().num_days_from_monday() as i64);
+            monday.and_time(chrono::NaiveTime::MIN)
+        }
+        crate::query::Granularity::Month => chrono::NaiveDate::from_ymd_opt(at.year(), at.month(), 1)
+            .unwrap_or_else(|| at.date())
+            .and_time(chrono::NaiveTime::MIN),
+    }
+}
+
+/// The instance's own traffic — **the visits and the visitors of the panel.**
+///
+/// **It is the same website as any other** ⇒ ⇒ (the one the panel collects
+/// itself for ⇒ ⇒ ⇒) ⇒ ⇒ — so the numbers are the numbers, not a special
+/// case ⇒ ⇒ ⇒.
+fn self_traffic(state: &AppState, range: &crate::storage::TimeRange) -> Vec<Value> {
+    let id = match state.instance.setting("self_site") {
+        Ok(Some(id)) if !id.is_empty() => id,
+        _ => return Vec::new(),
+    };
+
+    let mut visits_query = crate::storage::ReportQuery::new(&id, range.clone());
+    visits_query.metric = Some("views".to_string());
+    let visits = state.storage.timeseries(&visits_query).unwrap_or_default();
+
+    let mut visitors_query = crate::storage::ReportQuery::new(&id, range.clone());
+    visitors_query.metric = Some("visitors".to_string());
+    let visitors = state.storage.timeseries(&visitors_query).unwrap_or_default();
+
+    visits
+        .iter()
+        .map(|row| {
+            let people = visitors
+                .iter()
+                .find(|other| other.name == row.name)
+                .map(|other| other.value)
+                .unwrap_or(0);
+            json!({
+                "bucket": row.name,
+                "visits": row.value,
+                "visitors": people,
+            })
+        })
+        .collect()
 }
 
 /// **What is wrong**, in words.
