@@ -164,6 +164,12 @@
     'health.cores': { en: ' cores', zh: ' 核', ja: ' コア', es: ' núcleos' },
     'health.of': { en: 'of', zh: '共', ja: '/', es: 'de' },
     'health.used': { en: 'used', zh: '已用', ja: '使用', es: 'usado' },
+    'health.free': { en: 'free', zh: '剩余', ja: '空き', es: 'libre' },
+    'health.machineMemory': { en: 'the machine has', zh: '机器共', ja: 'マシン全体は', es: 'la máquina tiene' },
+    'health.total': { en: 'Total', zh: '合计', ja: '合計', es: 'Total' },
+    'health.spaceTotal': { en: 'In total', zh: '一共', ja: '合計', es: 'En total' },
+    'health.dataShare': { en: 'the data is {share} of the {size} disk', zh: '这些数据占 {size} 盘的 {share}', ja: 'このデータは {size} のディスクの {share} です', es: 'los datos son el {share} del disco de {size}' },
+    'health.dataSoFar': { en: 'Only {n} of samples so far', zh: '目前只有 {n} 的采样', ja: 'いまは {n} のサンプルだけ', es: 'Solo hay {n} de muestras' },
     'health.writerNote': { en: 'Dropped and batches are counted since the start.', zh: '丢弃与批次数从启动起累计。', ja: '破棄数とバッチ数は起動から数えています。', es: 'Los descartados y los lotes se cuentan desde el arranque.' },
     'health.droppedInPeriod': { en: 'Dropped in this period', zh: '这段时间丢弃的', ja: 'この期間に破棄', es: 'Descartados en este periodo' },
     'shell.language': { en: 'Language', zh: '语言', ja: '言語', es: 'Idioma' },
@@ -315,7 +321,6 @@
     'health.range30d': { en: '30 d', zh: '30 天', ja: '30 日', es: '30 d' },
     'health.verdictOk': { en: 'Everything is OK', zh: '一切都好', ja: 'すべて正常です', es: 'Todo está bien' },
     'health.verdictAttention': { en: 'Something needs attention', zh: '有地方需要留意', ja: '確認が必要なことがあります', es: 'Algo necesita atención' },
-    'health.verdictRunway': { en: 'The disk will be full in {n}', zh: '磁盘将在 {n}内写满', ja: 'ディスクは {n} で満杯になります', es: 'El disco se llenará en {n}' },
     'health.verdictDropped': { en: 'The writer dropped {n}', zh: '写入器丢弃了 {n}', ja: 'ライターが {n} 件破棄しました', es: 'El escritor descartó {n}' },
     'health.days': { en: 'days', zh: '天', ja: '日', es: 'días' },
     'health.hours': { en: 'hours', zh: '小时', ja: '時間', es: 'horas' },
@@ -4490,7 +4495,12 @@
         // the table ⇒ ⇒ — so the page says which window it shows ⇒ ⇒, and
         // offers the others ⇒ ⇒).
         el('div', { class: 'status-chart-head' }, [
-          el('p', { class: 'tv-label', text: t('health.window' + healthRange().id) }),
+          el('p', { class: 'tv-label' }, [
+            el('span', { text: t('health.window' + healthRange().id) }),
+            // **How much of it there is** ⇒ ⇒ ⇒ (the instance started two
+            // days ago ⇒ ⇒ ⇒ — and the tab said thirty days ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+            el('span', { class: 'card-note', id: 'sumimi-status-span' })
+          ]),
           el('div', { class: 'range-tabs' }, HEALTH_RANGES.map(function (range) {
             return el('button', {
               type: 'button',
@@ -4527,31 +4537,14 @@
 
     // **How much space each website takes** ⇒ ⇒ (the hot file and the cold
     // shards ⇒ ⇒) ⇒ ⇒ — the number the owner is billed against ⇒ ⇒.
-    var sizes = status.sites || [];
+    var sizes = (status.sites || []).slice().sort(function (a, b) {
+      // **Biggest first** ⇒ ⇒ ⇒ (the order a reader expects of a list of
+      // sizes ⇒ ⇒ ⇒ — and the order the ids came in was the order of the
+      // ids ⇒ ⇒ ⇒, which is no order at all ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+      return (b.total || 0) - (a.total || 0);
+    });
     if (sizes.length) {
-      wallRoot.appendChild(el('div', { class: 'status-card' }, [
-        el('h3', { class: 'card-title', text: t('health.spaceUsed') }),
-        el('table', { class: 'table' }, [
-          el('thead', {}, [
-            el('tr', {}, [
-              el('th', { scope: 'col', text: t('config.name') }),
-              el('th', { scope: 'col', class: 'num', text: t('health.hot') }),
-              el('th', { scope: 'col', class: 'num', text: t('health.cold') }),
-              el('th', { scope: 'col', class: 'num', text: t('health.total') })
-            ])
-          ]),
-          el('tbody', {}, sizes.map(function (site) {
-            var website = findWebsite(site.id);
-            var name = website ? (website.name || website.domain || website.id) : site.id;
-            return el('tr', {}, [
-              el('th', { scope: 'row', class: 'table-name', text: name }),
-              cell(bytes(site.hot), 'num'),
-              cell(bytes(site.cold), 'num'),
-              cell(bytes(site.total), 'num')
-            ]);
-          }))
-        ])
-      ]));
+      wallRoot.appendChild(spaceChart(sizes, status.disk || {}));
     }
 
     paintStatus();
@@ -4567,6 +4560,94 @@
   function refreshStatus() {
     paintStatus();
     drawSamples();
+  }
+
+  /**
+   * The space each website takes — **as bars, biggest first.**
+   *
+   * **It is a chart and not a table** ⇒ ⇒ ⇒ (the reader wants to see who is
+   * big ⇒ ⇒ ⇒ — and a list of numbers is a shape the eye has to build
+   * itself ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **Each bar is a share of the whole** ⇒ ⇒ ⇒ (and
+   * the share is written out ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — **and the hot and the cold are
+   * stacked in it** ⇒ ⇒ ⇒ (so the reader sees which of the two the site is
+   * made of ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **The last row is the total** ⇒ ⇒ ⇒ (nobody adds
+   * up nine rows in their head ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   *
+   * @param {Array} sizes  the websites, biggest first
+   * @param {object} disk  the disk the data is on
+   * @returns {HTMLElement}
+   */
+  function spaceChart(sizes, disk) {
+    var total = 0;
+    var hot = 0;
+    sizes.forEach(function (site) {
+      total += site.total || 0;
+      hot += site.hot || 0;
+    });
+    var cold = total - hot;
+
+    var rows = sizes.map(function (site) {
+      var website = findWebsite(site.id);
+      var name = website ? (website.name || website.domain || website.id) : site.id;
+      return spaceRow(name, site.total, site.hot, site.cold, total);
+    });
+
+    // **The total** ⇒ ⇒ (the reader asked for it ⇒ ⇒ — and the sum of the
+    // rows is a number nobody can add up in their head ⇒ ⇒) ⇒ ⇒.
+    rows.push(spaceRow(t('health.spaceTotal'), total, hot, cold, total, true));
+
+    // **How much of the disk this is** ⇒ ⇒ (the disk is the machine's ⇒ ⇒ —
+    // and the reader is the one who pays for it ⇒ ⇒ — so the page says how
+    // much of it is this ⇒ ⇒) ⇒ ⇒.
+    var note = '';
+    if (disk.total && total) {
+      note = say('health.dataShare', {
+        share: ((total / disk.total) * 100).toFixed(3) + '%',
+        size: bytes(disk.total)
+      });
+    }
+
+    return el('div', { class: 'status-card' }, [
+      el('h3', { class: 'card-title' }, [
+        el('span', { text: t('health.spaceUsed') }),
+        note ? el('span', { class: 'card-note', text: note }) : null
+      ]),
+      el('div', { class: 'space-chart' }, rows),
+      el('div', { class: 'health-legend' }, [
+        el('span', { class: 'health-legend-item is-hot' }, [
+          el('i'), el('span', { text: t('health.hot') })
+        ]),
+        el('span', { class: 'health-legend-item is-cold' }, [
+          el('i'), el('span', { text: t('health.cold') })
+        ])
+      ])
+    ]);
+  }
+
+  /** One bar of the space chart. */
+  function spaceRow(name, total, hot, cold, whole, isTotal) {
+    var share = whole ? (total / whole) * 100 : 0;
+    var hotShare = total ? (hot / total) * 100 : 0;
+    return el('div', { class: 'space-row' + (isTotal ? ' is-total' : '') }, [
+      el('span', { class: 'space-name', text: name, title: name }),
+      el('span', { class: 'space-bar' }, [
+        el('span', { class: 'space-fill', style: 'width:' + share + '%' }, [
+          el('span', { class: 'is-hot', style: 'width:' + hotShare + '%' }),
+          el('span', { class: 'is-cold', style: 'width:' + (100 - hotShare) + '%' })
+        ])
+      ]),
+      el('span', { class: 'space-size', text: bytes(total) }),
+      el('span', { class: 'space-share', text: share.toFixed(1) + '%' })
+    ]);
+  }
+
+  /** A string with named holes in it, filled in. */
+  function say(key, values) {
+    var text = t(key);
+    Object.keys(values).forEach(function (name) {
+      text = text.split('{' + name + '}').join(String(values[name]));
+    });
+    return text;
   }
 
   /** The window the self-check shows. */
@@ -4592,22 +4673,25 @@
     var writer = status.writer || {};
     var thresholds = status.thresholds || { diskPercent: 30, memoryPercent: 80 };
 
-    // **The disk is a share of itself** ⇒ ⇒ (the room left is the number ⇒ ⇒
-    // — and the bar is how full it is ⇒ ⇒, which is the same number the
-    // chart draws ⇒ ⇒) ⇒ ⇒.
-    var diskUsed = disk.total
-      ? Math.round(((disk.total - (disk.free || 0)) / disk.total) * 100)
-      : null;
-    paintGauge('sumimi-gauge-disk', bytes(disk.free), diskUsed,
-      (diskUsed === null ? '' : num(diskUsed) + '% ' + t('health.used') + ' · ') + bytes(disk.total),
-      diskUsed !== null && diskUsed >= 100 - thresholds.diskPercent);
+    // **The disk is how full it is** ⇒ ⇒ (the real value ⇒ ⇒ — not a
+    // percentage of it ⇒ ⇒ — and the bar is the same number the curve
+    // draws ⇒ ⇒) ⇒ ⇒. **The room left is in the note** ⇒ ⇒ (it is the other
+    // half of the same fact ⇒ ⇒) ⇒ ⇒.
+    var diskUsed = disk.total ? (disk.total - (disk.free || 0)) : null;
+    var diskPercent = disk.total ? Math.round((diskUsed / disk.total) * 100) : null;
+    paintGauge('sumimi-gauge-disk', bytes(diskUsed), diskPercent,
+      t('health.of') + ' ' + bytes(disk.total) + ' · ' + t('health.free') + ' ' + bytes(disk.free),
+      diskPercent !== null && diskPercent >= 100 - thresholds.diskPercent);
 
-    // **The memory is a share of the budget** ⇒ ⇒ (the limit the process may
-    // use ⇒ ⇒ — not the memory of the machine ⇒ ⇒, which is a different
-    // number ⇒ ⇒) ⇒ ⇒.
-    paintGauge('sumimi-gauge-memory', bytes(memory.rss), memory.percent,
-      bytes(memory.rss) + ' ' + t('health.of') + ' ' + bytes(memory.limit),
-      memory.percent !== null && memory.percent >= thresholds.memoryPercent);
+    // **The memory is against its budget** ⇒ ⇒ (the limit the machine was
+    // given ⇒ ⇒ — without one it is the memory of the whole machine ⇒ ⇒,
+    // and a bar against that says nothing ⇒ ⇒) ⇒ ⇒.
+    var budget = memory.budget === true;
+    paintGauge('sumimi-gauge-memory', bytes(memory.rss), budget ? memory.percent : null,
+      budget
+        ? t('health.of') + ' ' + bytes(memory.limit)
+        : t('health.machineMemory') + ' ' + bytes(memory.limit),
+      budget && memory.percent !== null && memory.percent >= thresholds.memoryPercent);
 
     // **The load is a number of cores** ⇒ ⇒ (not a percentage of them ⇒ ⇒ —
     // a load average counts the tasks waiting for the machine ⇒ ⇒, so "16 of
@@ -4646,6 +4730,13 @@
         ? 0
         : Math.max(0, Math.min(100, percent))) + '%';
     }
+    // **A bar without a share to show is not a bar** ⇒ ⇒ (the memory against
+    // the memory of a whole machine ⇒ ⇒ — a bar at a fraction of a percent
+    // says nothing ⇒ ⇒) ⇒ ⇒.
+    var track = box.querySelector('.gauge-bar');
+    if (track) {
+      track.style.display = (percent === null || percent === undefined) ? 'none' : '';
+    }
     var noteNode = box.querySelector('.gauge-note');
     if (noteNode) noteNode.textContent = note;
     box.classList.toggle('is-low', !!low);
@@ -4663,9 +4754,12 @@
    * The one line that says whether the instance is all right.
    *
    * **It concludes** ⇒ ⇒ (the page describes the machine ⇒ ⇒ — and the
-   * reader came to know whether it needs attention ⇒ ⇒) ⇒ ⇒ — **and it says
-   * how long there is** ⇒ ⇒ (the disk's runway ⇒ ⇒, from the slope of the
-   * free space over the window ⇒ ⇒) ⇒ ⇒.
+   * reader came to know whether it needs attention ⇒ ⇒) ⇒ ⇒ — **and it
+   * states, it does not predict** ⇒ ⇒ ⇒ (a forecast was made from the
+   * slope of the free space over the window ⇒ ⇒ ⇒ — and the slope was one
+   * burst in an hour ⇒ ⇒ ⇒, and the number changed with the window the
+   * reader had picked ⇒ ⇒ ⇒: eight days, thirteen days, twenty-two days,
+   * for one machine at one moment ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
    *
    * @param {Array} [samples]  the samples of the window, when they are here
    * @returns {object}  `{ text, kind }`
@@ -4673,7 +4767,6 @@
   function healthVerdict(samples) {
     var status = state.status || {};
     var warnings = status.warnings || [];
-    var thresholds = status.thresholds || { diskPercent: 30, memoryPercent: 80 };
 
     if (state.statusError) {
       return { text: t('health.cannotRead') + ' ' + state.statusError, kind: 'is-bad' };
@@ -4685,13 +4778,6 @@
     var dropped = periodDrops(samples);
     if (dropped > 0) {
       return { text: tp('health.verdictDropped', num(dropped)), kind: 'is-bad' };
-    }
-
-    // **The room the disk has left** ⇒ ⇒ (the slope of the free space ⇒ ⇒,
-    // and the threshold is where it warns ⇒ ⇒) ⇒ ⇒.
-    var runway = diskRunway(samples, thresholds.diskPercent);
-    if (runway !== null && runway.hours <= 24 * 30) {
-      return { text: tp('health.verdictRunway', runwayText(runway.hours)), kind: 'is-warn' };
     }
 
     if (warnings.length) {
@@ -4708,31 +4794,6 @@
     node.className = 'verdict ' + verdict.kind;
   }
 
-  /**
-   * How long the disk has left — **the slope of the free space.**
-   *
-   * @param {Array} samples
-   * @param {number} percent  the free space where the instance warns
-   * @returns {object}  `{ hours }`, or nothing when the disk is not filling
-   */
-  function diskRunway(samples, percent) {
-    if (!samples || samples.length < 2) return null;
-    var first = samples[0];
-    var last = samples[samples.length - 1];
-    var hours = (Number(last.moment) - Number(first.moment)) / 3600;
-    if (!(hours > 0)) return null;
-
-    var shrink = (Number(first.diskFree) - Number(last.diskFree)) / hours;
-    if (!(shrink > 0)) return null;
-
-    var total = Number(last.diskTotal) || 0;
-    if (!total) return null;
-
-    var room = Number(last.diskFree) - total * (percent / 100);
-    if (room <= 0) return { hours: 0 };
-    return { hours: room / shrink };
-  }
-
   /** The events the window lost. */
   function periodDrops(samples) {
     if (!samples || samples.length < 2) return 0;
@@ -4741,8 +4802,33 @@
     return Math.max(0, last - first);
   }
 
-  /** The runway, in words. */
-  function runwayText(hours) {
+  /**
+   * How much of the window there is samples for.
+   *
+   * **The tab says a window and the chart draws what is there** ⇒ ⇒ ⇒ (an
+   * instance that started two days ago has no month of samples ⇒ ⇒ ⇒ — and
+   * the tab said thirty days ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   *
+   * @param {Array} samples
+   */
+  function paintSpan(samples) {
+    var node = document.getElementById('sumimi-status-span');
+    if (!node) return;
+    if (!samples || samples.length < 2) {
+      node.textContent = '';
+      return;
+    }
+    var hours = (Number(samples[samples.length - 1].moment) - Number(samples[0].moment)) / 3600;
+    var wanted = healthRange().minutes / 60;
+    if (!(hours > 0) || hours >= wanted * 0.9) {
+      node.textContent = '';
+      return;
+    }
+    node.textContent = '· ' + tp('health.dataSoFar', spanText(hours));
+  }
+
+  /** How long a stretch of time is, in words. */
+  function spanText(hours) {
     if (hours < 1) return Math.max(1, Math.round(hours * 60)) + ' ' + t('health.minutes');
     if (hours < 48) return Math.round(hours) + ' ' + t('health.hours');
     return Math.round(hours / 24) + ' ' + t('health.days');
@@ -4793,21 +4879,22 @@
     // fetched knows them ⇒ ⇒ ⇒ — the load is a number of cores ⇒ ⇒ ⇒).
     var status = state.status || {};
     var cores = (status.load && status.load.cores) || 1;
-    var budget = (status.memory && status.memory.limit) || 0;
+    var memory = status.memory || {};
+    var budget = memory.budget === true;
+    var limit = Number(memory.limit) || 0;
     var thresholds = status.thresholds || { diskPercent: 30, memoryPercent: 80 };
+    var diskTotal = Number((status.disk || {}).total) || 0;
 
     var series = samples.map(function (sample) {
-      // **The memory is a share of the budget** ⇒ ⇒ (the limit the process
-      // may use ⇒ ⇒ — not the memory of the machine ⇒ ⇒) ⇒ ⇒.
-      var limit = budget || Number(sample.ramTotal) || 0;
       return {
         bucket: sample.bucket,
         queued: Number(sample.queued) || 0,
         load: Number(sample.load) || 0,
-        disk: sample.diskTotal
-          ? Math.min(100, ((sample.diskTotal - (sample.diskFree || 0)) / sample.diskTotal) * 100)
-          : 0,
-        memory: limit ? Math.min(100, ((sample.rss || 0) / limit) * 100) : 0
+        // **The real values** ⇒ ⇒ ⇒ (the disk's used bytes and the process's
+        // memory ⇒ ⇒ ⇒ — not shares of them ⇒ ⇒ ⇒; a percentage of a disk
+        // the reader cannot see the size of says nothing ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+        disk: sample.diskTotal ? (sample.diskTotal - (sample.diskFree || 0)) : 0,
+        memory: Number(sample.rss) || 0
       };
     });
 
@@ -4835,7 +4922,7 @@
         // **The load can be more than the cores** ⇒ ⇒ (more tasks are waiting
         // than the machine can run ⇒ ⇒) ⇒ ⇒ — so the axis goes that far ⇒ ⇒.
         max: Math.max(cores, niceScale(series.map(function (point) { return point.load; }), true).max),
-        unit: t('health.cores')
+        format: function (value) { return num(value) + t('health.cores'); }
       },
       series: series,
       say: function (point) {
@@ -4844,31 +4931,42 @@
       }
     });
 
+    // **The line where the instance warns** ⇒ ⇒ (the reader does not have to
+    // know the threshold to see that the curve is over it ⇒ ⇒) ⇒ ⇒ — and it
+    // is in the same unit as the curve ⇒ ⇒ (a line at "70%" next to a curve
+    // in bytes says nothing ⇒ ⇒) ⇒ ⇒.
+    var diskLine = diskTotal ? diskTotal * (1 - thresholds.diskPercent / 100) : null;
+    var memoryLine = budget && limit ? limit * (thresholds.memoryPercent / 100) : null;
+
     drawWing(host, {
       title: t('health.wingMachine'),
       left: {
         label: t('health.axisDisk'),
         color: 'var(--pos)',
         values: series.map(function (point) { return point.disk; }),
-        max: 100,
-        unit: '%',
-        // **The line where the instance warns** ⇒ ⇒ (the reader does not have
-        // to know the threshold to see that the curve is over it ⇒ ⇒) ⇒ ⇒.
-        threshold: 100 - thresholds.diskPercent
+        max: null,
+        format: bytes,
+        threshold: diskLine
       },
       right: {
         label: t('health.axisMemory'),
         color: 'var(--accent)',
         values: series.map(function (point) { return point.memory; }),
-        max: 100,
-        unit: '%',
-        threshold: thresholds.memoryPercent
+        // **The line is on the chart** ⇒ ⇒ (so the axis reaches it ⇒ ⇒ —
+        // and the memory's line is only there when there is a budget ⇒ ⇒,
+        // because against the memory of a whole machine it can never be
+        // crossed ⇒ ⇒) ⇒ ⇒.
+        max: memoryLine
+          ? Math.max(memoryLine, niceScale(series.map(function (point) { return point.memory; }), true).max)
+          : null,
+        format: bytes,
+        threshold: memoryLine
       },
       series: series,
       moments: true,
       say: function (point) {
-        return num(point.disk) + '% ' + t('health.axisDisk') +
-          ', ' + num(point.memory) + '% ' + t('health.axisMemory');
+        return bytes(point.disk) + ' ' + t('health.axisDisk') +
+          ', ' + bytes(point.memory) + ' ' + t('health.axisMemory');
       }
     });
   }
@@ -4938,7 +5036,12 @@
         text.setAttribute('y', String(pad.top + plotH - share * plotH + 4));
         text.setAttribute('class', 'chart-axis');
         text.setAttribute('text-anchor', axis.anchor);
-        text.textContent = axisNumber(value) + axis.side.unit;
+        // **Each axis writes its own unit** ⇒ ⇒ (a count, a number of cores
+        // and a size are three different things ⇒ ⇒ — and the axis has to
+        // say which is which ⇒ ⇒) ⇒ ⇒.
+        text.textContent = axis.side.format
+          ? axis.side.format(value)
+          : axisNumber(value) + axis.side.unit;
         svg.appendChild(text);
       });
     });
@@ -5145,6 +5248,7 @@
         }
         drawHealthChart(host, samples);
         paintVerdict(healthVerdict(samples));
+        paintSpan(samples);
       })
       .catch(function () {
         clear(host);

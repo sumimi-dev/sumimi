@@ -83,18 +83,89 @@ Deno.test("the disk gauge is how full the disk is", async () => {
     await openHealth(browser, `${instance.url}/#view=status`);
 
     const status = await instance.api<{ disk: { free: number; total: number } }>("/api/status");
-    const used = Math.round(((status.disk.total - status.disk.free) / status.disk.total) * 100);
+    const usedBytes = status.disk.total - status.disk.free;
+    const used = Math.round((usedBytes / status.disk.total) * 100);
 
     const drawn = await gauges(browser);
     const disk = drawn.find((gauge) => gauge.label.includes("disk"));
     assertEquals(disk !== undefined, true, "the disk has a gauge");
 
-    // **The bar and the note are the same number** ⇒ ⇒ (the bar was the free
-    // space and the note said free ⇒ ⇒ — so a bar that was half full and a
-    // note that said "free" were the same fact told twice, and only one of
-    // them read as trouble ⇒ ⇒).
+    // **The number is a real size** ⇒ ⇒ (not a percentage of a disk the
+    // reader cannot see the size of ⇒ ⇒) ⇒ ⇒ — and it is the space that is
+    // used ⇒ ⇒ (the free space was the headline and the bar said the
+    // opposite ⇒ ⇒) ⇒ ⇒.
+    assertEquals(disk!.value.includes("GB") || disk!.value.includes("TB") || disk!.value.includes("MB"),
+      true, `the value is a size: ${disk!.value}`);
     assertEquals(disk!.bar, used + "%", "the bar is the disk's used part");
-    assertEquals(disk!.note.includes(used + "%"), true, `the note says the same: ${disk!.note}`);
+    assertEquals(disk!.note.includes("free"), true, `the note says what is left: ${disk!.note}`);
+  } finally {
+    await browser.close();
+    await instance.stop();
+  }
+});
+
+Deno.test("the chart's two wings are on the screen", async () => {
+  const instance = await startInstance();
+  const browser = await Browser.launch();
+  try {
+    await browser.initScript(plant(instance.token, instance.clock));
+    await openHealth(browser, `${instance.url}/#view=status`);
+
+    // **Both wings are inside the card** ⇒ ⇒ (the card was shorter than the
+    // two wings ⇒ ⇒ — so the lower one was drawn over the card's edge and
+    // over whatever was under it ⇒ ⇒) ⇒ ⇒.
+    const wings = await browser.eval<{ bottom: number; card: number }[]>(`(() => {
+      const card = document.querySelector('.status-chart').getBoundingClientRect();
+      return Array.from(document.querySelectorAll('.health-chart')).map(svg => {
+        const box = svg.getBoundingClientRect();
+        return { bottom: Math.round(box.bottom), card: Math.round(card.bottom) };
+      });
+    })()`);
+
+    assertEquals(wings.length, 2, "the chart has two wings");
+    wings.forEach((wing, index) => {
+      assertEquals(wing.bottom <= wing.card + 1, true,
+        `wing ${index + 1} ends at ${wing.bottom}, the card at ${wing.card}`);
+    });
+  } finally {
+    await browser.close();
+    await instance.stop();
+  }
+});
+
+Deno.test("the space each website takes is a chart with a total", async () => {
+  const instance = await startInstance();
+  const browser = await Browser.launch();
+  try {
+    await browser.initScript(plant(instance.token, instance.clock));
+    await openHealth(browser, `${instance.url}/#view=status`);
+
+    const rows = await browser.eval<{ name: string; size: string; share: string }[]>(`(() => {
+      return Array.from(document.querySelectorAll('.space-row')).map(row => ({
+        name: (row.querySelector('.space-name') || {}).textContent || '',
+        size: (row.querySelector('.space-size') || {}).textContent || '',
+        share: (row.querySelector('.space-share') || {}).textContent || ''
+      }));
+    })()`);
+
+    // **The total is the last row** ⇒ ⇒ (nobody adds up the rows in their
+    // head ⇒ ⇒) ⇒ ⇒.
+    assertEquals(rows.length > 1, true, "there are rows and a total");
+    const total = rows[rows.length - 1];
+    assertEquals(total.name, "In total", "the last row is the total");
+    assertEquals(total.share, "100.0%", "the total is the whole");
+
+    // **The rows are biggest first** ⇒ ⇒ (the order a reader expects of a
+    // list of sizes ⇒ ⇒ — and the order the ids came in was no order ⇒ ⇒).
+    const sizes = rows.slice(0, -1).map((row) => Number(row.share.replace('%', '')));
+    const sorted = sizes.slice().sort((a, b) => b - a);
+    assertEquals(sizes, sorted, `the rows are biggest first: ${sizes.join(" ")}`);
+
+    // **And every row says its share** ⇒ ⇒ (a bar without a number is a
+    // picture, not an answer ⇒ ⇒) ⇒ ⇒.
+    rows.forEach((row) => {
+      assertEquals(/^\d+\.\d%$/.test(row.share), true, `the share is written out: ${row.share}`);
+    });
   } finally {
     await browser.close();
     await instance.stop();
@@ -176,8 +247,13 @@ Deno.test("the chart has two wings, and its axes do not lie", async () => {
     // **The line where it warns is drawn** ⇒ ⇒ (the thresholds are in the
     // answer the instance gave ⇒ ⇒ — and a curve can be over a line that is
     // not on the screen only in the reader's head ⇒ ⇒).
+    //
+    // **And the memory's line is only there when the instance has a budget**
+    // ⇒ ⇒ (the memory of a whole machine can never cross a limit ⇒ ⇒) ⇒ ⇒.
+    const status = await instance.api<{ memory: { budget: boolean } }>("/api/status");
     const machine = wings[1];
-    assertEquals(machine.thresholds, 2, "the machine's wing has the two warning lines");
+    assertEquals(machine.thresholds, status.memory.budget ? 2 : 1,
+      "the disk's warning line, and the memory's when there is a budget");
   } finally {
     await browser.close();
     await instance.stop();

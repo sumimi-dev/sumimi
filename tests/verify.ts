@@ -24,7 +24,13 @@ try {
     sites: document.querySelectorAll('.side-list.side-sites button').length,
     moments: Array.from(document.querySelectorAll('.health-chart text.chart-axis'))
       .map(t => t.textContent).filter(t => t && t.includes('Dec')).length,
-    legend: Array.from(document.querySelectorAll('.health-legend-item span')).map(s => s.textContent),
+    legend: Array.from(document.querySelectorAll('.status-chart .health-legend-item span')).map(s => s.textContent),
+    spaceLegend: Array.from(document.querySelectorAll('.space-chart ~ .health-legend .health-legend-item span')).map(s => s.textContent),
+    space: Array.from(document.querySelectorAll('.space-row')).map(r => ({
+      name: (r.querySelector('.space-name') || {}).textContent || '',
+      size: (r.querySelector('.space-size') || {}).textContent || '',
+      share: (r.querySelector('.space-share') || {}).textContent || ''
+    })),
     verdict: (document.querySelector('.verdict') || {}).textContent || '',
     thresholds: document.querySelectorAll('.health-chart line.chart-threshold').length,
     windows: Array.from(document.querySelectorAll('.range-tabs button')).map(b => b.textContent),
@@ -40,8 +46,16 @@ try {
   say("the health page lists the websites", health.sites === 9, `${health.sites}`);
   say("the legend names the four curves", (health.legend as string[]).length === 4, (health.legend as string[]).join(" "));
   say("the page concludes", (health.verdict as string).length > 0, `${health.verdict}`);
-  say("the warning lines are drawn", health.thresholds === 2, `${health.thresholds}`);
+  say("the warning line is drawn", health.thresholds >= 1, `${health.thresholds}`);
   say("the reader can choose the window", (health.windows as string[]).length === 4, (health.windows as string[]).join(" "));
+  say("the space chart has a total", (health.space as unknown[]).length > 1, `${(health.space as unknown[]).length} rows`);
+  say(
+    "the space chart is biggest first",
+    (health.space as { share: string }[]).slice(0, -1).map(r => Number(r.share.replace('%', '')))
+      .every((share, index, all) => index === 0 || all[index - 1] >= share),
+    (health.space as { name: string; size: string }[]).map(r => `${r.name} ${r.size}`).join(" | "),
+  );
+  say("the space chart names its two colours", (health.spaceLegend as string[]).length === 2, (health.spaceLegend as string[]).join(" "));
   say(
     "the gauges say one number each",
     (health.gauges as { note: string }[]).every((gauge) => gauge.note.length > 0),

@@ -1750,6 +1750,89 @@ p {
   vector-effect: non-scaling-stroke;
 }
 
+/* **The space each website takes** ⇒ ⇒ ⇒ (a bar per website ⇒ ⇒ ⇒ — the
+   reader wants to see who is big ⇒ ⇒ ⇒, and a list of numbers is a shape
+   the eye has to build itself ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.space-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.space-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(140px, 3fr) 92px 62px;
+  align-items: center;
+  gap: 14px;
+}
+
+.space-name {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.space-bar {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  background: var(--surface-3);
+  border-radius: 999px;
+}
+
+/* **The bar is the site's share of the whole** ⇒ ⇒ ⇒ (and the hot and the
+   cold are stacked in it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.space-fill {
+  display: flex;
+  height: 100%;
+}
+
+.space-fill .is-hot {
+  background: var(--blue);
+}
+
+.space-fill .is-cold {
+  background: var(--purple);
+}
+
+.space-size {
+  color: var(--text);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.space-share {
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* **The total is the last row** ⇒ ⇒ ⇒ (nobody adds up nine rows in their
+   head ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.space-row.is-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.space-row.is-total .space-name,
+.space-row.is-total .space-size {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.health-legend-item.is-hot i {
+  background: var(--blue);
+}
+
+.health-legend-item.is-cold i {
+  background: var(--purple);
+}
+
 .status-head {
   display: flex;
   flex: none;
@@ -1815,7 +1898,11 @@ p {
 .status-row {
   display: grid;
   flex: 1;
-  min-height: 300px;
+  /* **The row is tall enough for the two wings** ⇒ ⇒ ⇒ (they are two
+     hundred and ten units tall each ⇒ ⇒ ⇒ — and the card was three hundred
+     ⇒ ⇒ ⇒, so the lower wing was drawn over the card's edge and over what
+     was under it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+  min-height: 460px;
   grid-template-columns: minmax(220px, 1fr) 3fr;
   gap: 14px;
 }

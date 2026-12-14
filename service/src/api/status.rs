@@ -50,6 +50,11 @@ pub async fn status(State(state): State<AppState>) -> Json<Value> {
             "peak": crate::rss::peak_rss(),
             "limit": limit,
             "percent": percent(rss, limit),
+            // **The limit is a budget only when the machine was given one**
+            // ⇒ ⇒ ⇒ (without one it is the memory of the whole machine ⇒
+            // ⇒ ⇒ — and a threshold against that can never fire ⇒ ⇒ ⇒) ⇒
+            // ⇒ ⇒.
+            "budget": machine.ram_limit_bytes.is_some(),
         },
         "load": {
             "one": sample.as_ref().and_then(|s| s.load),
