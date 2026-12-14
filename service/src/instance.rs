@@ -256,7 +256,7 @@ CREATE TABLE IF NOT EXISTS team (
     access_code  TEXT,
     created_at   INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS team_access_code ON team (access_code);
+
 
 CREATE TABLE IF NOT EXISTS membership (
     team_id   TEXT NOT NULL,
@@ -429,6 +429,12 @@ CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
         if !columns.iter().any(|name| name == "access_code") {
             conn.execute("ALTER TABLE team ADD COLUMN access_code TEXT", [])?;
         }
+        // **The index comes after the column** — an existing table has neither
+        // until the line above.
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS team_access_code ON team (access_code)",
+            [],
+        )?;
 
         // **The roles are Umami's** — the ones the migration target uses.
         // The three we had before are renamed, not kept: nobody uses the old
