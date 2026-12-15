@@ -52,6 +52,12 @@ pub struct UptimeCheck {
     pub latency_ms: Option<u64>,
     /// What went wrong, if something did.
     pub error: Option<String>,
+    /// **The address that was asked** — the target's own, or one of its
+    /// endpoints (the health check, the login page, the API).
+    ///
+    /// It is what lets the page say **which** address is down, instead of
+    /// only that one of them is (Kuma's rule for a parent).
+    pub url: Option<String>,
     /// Was the network itself fine?
     ///
     /// `None` when the check succeeded — the question did not arise.
@@ -229,6 +235,7 @@ impl Checker {
 
         UptimeCheck {
             target_id: target_id.to_string(),
+            url: Some(url.to_string()),
             at,
             ok,
             status,
@@ -310,6 +317,106 @@ pub struct Availability {
     pub average_latency_ms: Option<u64>,
 }
 
+/// **The state of a watched server** — the worst of its addresses.
+///
+/// Kuma's rule for a parent: the parent's state is the worst of its children,
+/// and it says which children are down. Ours: the same, over the addresses of
+/// one target (the target's own url and its endpoints).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetState {
+    /// `up` · `down` · `unknown` · `none`.
+    pub state: String,
+    /// The addresses that are down.
+    pub down: Vec<String>,
+    /// The addresses that could not say anything (we were offline).
+    pub unknown: Vec<String>,
+    /// The addresses that answered.
+    pub up: Vec<String>,
+    /// When the last check was (unix seconds).
+    pub last_check: Option<i64>,
+    /// **Whether the last check is recent enough to speak for now.**
+    ///
+    /// The tolerance is two intervals (Kuma's rule): a check that is a minute
+    /// old speaks for now, a check that is an hour old does not.
+    pub current: bool,
+}
+
+impl TargetState {
+    /// Work it out from the checks of a target.
+    ///
+    /// **The latest check of each address** is the one that counts — the
+    /// others are history.
+    pub fn of(checks: &[UptimeCheck], interval_secs: u64) -> TargetState {
+        let mut latest: Vec<&UptimeCheck> = Vec::new();
+        for check in checks {
+            let key = check.url.clone().unwrap_or_default();
+            match latest
+                .iter()
+                .find(|held| held.url.clone().unwrap_or_default() == key)
+            {
+                Some(held) if held.at >= check.at => {}
+                Some(_) => {
+                    let at = latest
+                        .iter()
+                        .position(|held| held.url.clone().unwrap_or_default() == key)
+                        .unwrap();
+                    latest[at] = check;
+                }
+                None => latest.push(check),
+            }
+        }
+
+        let mut down = Vec::new();
+        let mut unknown = Vec::new();
+        let mut up = Vec::new();
+        for check in &latest {
+            let address = check.url.clone().unwrap_or_default();
+            if check.ok {
+                up.push(address);
+            } else if check.network_ok == Some(false) {
+                unknown.push(address);
+            } else {
+                down.push(address);
+            }
+        }
+
+        let state = if !down.is_empty() {
+            "down"
+        } else if !unknown.is_empty() {
+            "unknown"
+        } else if up.is_empty() {
+            "none"
+        } else {
+            "up"
+        };
+
+        let last_check = checks.iter().map(|check| check.at.and_utc().timestamp()).max();
+        // **The tolerance is two intervals** ⇒ ⇒ (Kuma's rule ⇒ ⇒) ⇒ ⇒.
+        let current = match last_check {
+            Some(at) => {
+                let age = now_seconds().saturating_sub(at).max(0) as u64;
+                age <= interval_secs.saturating_mul(2)
+            }
+            None => false,
+        };
+
+        TargetState {
+            state: state.to_string(),
+            down,
+            unknown,
+            up,
+            last_check,
+            current,
+        }
+    }
+}
+
+/// The current moment, in seconds.
+fn now_seconds() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
 impl Availability {
     /// Work it out from the checks.
     pub fn of(checks: &[UptimeCheck]) -> Availability {
@@ -333,7 +440,10 @@ impl Availability {
         Availability {
             checks: total,
             up,
-            percent: (percent * 10.0).round() / 10.0,
+            // **Two decimals** ⇒ ⇒ (Kuma's rule ⇒ ⇒ — a month with one bad
+            // minute is 99.988% ⇒ ⇒, and one decimal would say 100.0% ⇒ ⇒
+            // which is a lie ⇒ ⇒) ⇒ ⇒.
+            percent: (percent * 100.0).round() / 100.0,
             unknown,
             average_latency_ms,
         }

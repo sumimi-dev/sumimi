@@ -422,6 +422,7 @@ CREATE TABLE IF NOT EXISTS uptime_target (
 CREATE TABLE IF NOT EXISTS uptime_target_check (
     id          INTEGER PRIMARY KEY,
     target_id   TEXT NOT NULL,
+    url         TEXT,
     at          INTEGER NOT NULL,
     ok          INTEGER NOT NULL,
     status      INTEGER,
@@ -440,6 +441,21 @@ CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
 );
 "#,
         )?;
+
+        // **The address that was asked** — a new column on a table that may
+        // already be there.
+        let check_columns = {
+            let mut stmt = conn.prepare("PRAGMA table_info(uptime_target_check)")?;
+            let mut rows = stmt.query([])?;
+            let mut names = Vec::new();
+            while let Some(row) = rows.next()? {
+                names.push(row.get::<_, String>(1)?);
+            }
+            names
+        };
+        if !check_columns.iter().any(|name| name == "url") {
+            conn.execute("ALTER TABLE uptime_target_check ADD COLUMN url TEXT", [])?;
+        }
 
         // **The access code** — a new column on a table that may already be
         // there. SQLite has no "ADD COLUMN IF NOT EXISTS", so it is asked
@@ -1291,8 +1307,8 @@ impl SqliteInstance {
         let at = ts(check.at);
         self.with_connection(|conn| {
             conn.execute(
-                "INSERT INTO uptime_target_check (target_id, at, ok, status, latency_ms, error, network_ok)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO uptime_target_check (target_id, at, ok, status, latency_ms, error, network_ok, url)
+                 VALUES (?1, ?2, ?3, ?4, ?5, $6, $7, $8)",
                 params![
                     check.target_id,
                     at,
@@ -1301,6 +1317,7 @@ impl SqliteInstance {
                     check.latency_ms.map(|latency| latency as i64),
                     check.error,
                     check.network_ok.map(|ok| ok as i64),
+                    check.url,
                 ],
             )?;
             Ok(())
@@ -1359,7 +1376,7 @@ impl SqliteInstance {
     ) -> Result<Vec<crate::uptime::UptimeCheck>> {
         self.with_connection(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT target_id, at, ok, status, latency_ms, error, network_ok
+                "SELECT target_id, at, ok, status, latency_ms, error, network_ok, url
                  FROM uptime_target_check WHERE target_id = ?1 AND at >= ?2
                  ORDER BY at DESC, id DESC LIMIT ?3",
             )?;
@@ -1378,6 +1395,7 @@ impl SqliteInstance {
                     latency_ms: row.get::<_, Option<i64>>(4)?.map(|latency| latency as u64),
                     error: row.get(5)?,
                     network_ok: row.get::<_, Option<i64>>(6)?.map(|ok| ok != 0),
+                    url: row.get(7)?,
                 });
             }
             Ok(out)

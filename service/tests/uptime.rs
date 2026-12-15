@@ -16,7 +16,7 @@ use std::net::{TcpListener, TcpStream};
 use std::thread;
 use std::time::Duration;
 
-use sumimi_service::uptime::{Availability, Checker, UptimeCheck, Verdict};
+use sumimi_service::uptime::{Availability, Checker, TargetState, UptimeCheck, Verdict};
 
 /// A tiny HTTP server that answers everything with a status.
 fn server(status: u16) -> u16 {
@@ -171,6 +171,7 @@ fn the_availability_leaves_out_what_it_cannot_know() {
     let now = chrono::Utc::now().naive_utc();
     let check = |ok: bool, network_ok: Option<bool>| UptimeCheck {
         target_id: "w1".to_string(),
+            url: None,
         at: now,
         ok,
         status: None,
@@ -217,6 +218,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
     let checks = vec![
         UptimeCheck {
             target_id: "w1".to_string(),
+            url: None,
             at: now,
             ok: true,
             status: Some(200),
@@ -226,6 +228,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
         },
         UptimeCheck {
             target_id: "w1".to_string(),
+            url: None,
             at: now,
             ok: false,
             status: None,
@@ -277,4 +280,55 @@ fn the_reference_check_notices_a_dead_network() {
     .is_err();
     assert!(failed, "the port is closed");
     assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+/// **The state of a server is the worst of its addresses** — and it says which
+/// ones are down.
+///
+/// Kuma's rule for a parent: the parent's state is the worst of its children,
+/// and it names the children that are down. Ours: the same, over the addresses
+/// of one target.
+#[test]
+fn the_state_of_a_server_is_the_worst_of_its_addresses() {
+    let now = chrono::Utc::now().naive_utc();
+    let check = |url: &str, ok: bool, minutes_ago: i64| UptimeCheck {
+        target_id: "w1".to_string(),
+        url: Some(url.to_string()),
+        at: now - chrono::Duration::minutes(minutes_ago),
+        ok,
+        status: None,
+        latency_ms: None,
+        error: None,
+        network_ok: None,
+    };
+
+    // **One address is down** ⇒ ⇒ — and the state says so ⇒ ⇒.
+    let state = TargetState::of(
+        &[
+            check("https://example.com/", true, 0),
+            check("https://example.com/api", false, 0),
+        ],
+        60,
+    );
+    assert_eq!(state.state, "down", "the worst of them is down");
+    assert_eq!(state.down, vec!["https://example.com/api"], "and it says which");
+    assert_eq!(state.up, vec!["https://example.com/"], "the others answered");
+    assert_eq!(state.current, true, "the check is recent enough to speak for now");
+
+    // **All of them answer** ⇒ ⇒ (the state is up ⇒ ⇒).
+    let state = TargetState::of(&[check("https://example.com/", true, 0)], 60);
+    assert_eq!(state.state, "up", "all of them answer");
+
+    // **A check that is not recent enough does not speak for now** ⇒ ⇒ (the
+    // tolerance is two intervals ⇒ ⇒ — Kuma's rule ⇒ ⇒) ⇒ ⇒.
+    let state = TargetState::of(&[check("https://example.com/", true, 5)], 60);
+    assert_eq!(state.current, false, "five minutes ago does not speak for now");
+
+    // **We were offline** ⇒ ⇒ (the address could not say anything ⇒ ⇒ — and
+    // that is not the server's fault ⇒ ⇒) ⇒ ⇒.
+    let mut offline = check("https://example.com/", false, 0);
+    offline.network_ok = Some(false);
+    let state = TargetState::of(&[offline], 60);
+    assert_eq!(state.state, "unknown", "our own silence is not its fault");
+    assert_eq!(state.unknown.len(), 1, "and it is counted apart");
 }

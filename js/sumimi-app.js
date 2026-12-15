@@ -133,6 +133,9 @@
     'uptime.none': { en: 'not checked yet', zh: '还没有检查过', ja: 'まだ未チェック', es: 'sin comprobar' },
     'uptime.availability': { en: 'available', zh: '可用率', ja: '稼働率', es: 'disponible' },
     'uptime.checks': { en: 'checks', zh: '次检查', ja: '回のチェック', es: 'comprobaciones' },
+    'uptime.days': { en: 'days', zh: '天', ja: '日', es: 'días' },
+    'uptime.hours': { en: 'hours', zh: '小时', ja: '時間', es: 'horas' },
+    'uptime.minutes': { en: 'minutes', zh: '分钟', ja: '分', es: 'minutos' },
     'uptime.average': { en: 'average', zh: '平均', ja: '平均', es: 'media' },
     'uptime.offline': { en: 'times we were offline', zh: '次我们自己离线', ja: '回オフライン', es: 'veces sin red' },
     'uptime.checkNow': { en: 'Check now', zh: '现在检查一次', ja: '今すぐ確認', es: 'Comprobar ahora' },
@@ -5257,19 +5260,103 @@
     });
   }
 
+  /**
+   * **The heartbeat bar** — Kuma's shape, drawn in the DOM.
+   *
+   * The spec is Kuma's: the segments are ten by thirty when there are few of
+   * them and five by sixteen when there are many, there is a two-pixel hover
+   * area on each side of a segment, the hovered one grows by half again, and
+   * the colours are up · down · pending · no data (grey).
+   *
+   * **The canvas is not copied** — the DOM draws the same rounded rectangles,
+   * and the tooltips, the focus and the keyboard come for free.
+   *
+   * **It is one focusable thing** (like Kuma's canvas) ⇒ ⇒ — the arrow keys
+   * move the cursor along it ⇒ ⇒ — because ninety focus stops would make the
+   * page unusable ⇒ ⇒.
+   */
+  function uptimeBar(checks, window) {
+    var buckets = uptimeBuckets(checks, window);
+    var many = buckets.length > 90;
+    var cells = buckets.map(function (bucket, index) {
+      var cell = el('span', {
+        class: 'uptime-bar-cell is-' + bucket.state,
+        title: momentLabel(new Date(bucket.start).toISOString().slice(0, 19)) +
+          ' — ' + bucket.up + '/' + bucket.count + ' ' + t('uptime.up')
+      });
+      cell.setAttribute('data-uptime-cell', String(index));
+      return cell;
+    });
+
+    // **The label says what the bar holds** ⇒ ⇒ (the checks in it ⇒ ⇒ — and
+    // how many of them answered ⇒ ⇒) ⇒ ⇒.
+    var counted = buckets.reduce(function (sum, bucket) { return sum + bucket.count; }, 0);
+    var answered = buckets.reduce(function (sum, bucket) { return sum + bucket.up; }, 0);
+    var label = 'Heartbeat history: ' + counted + ' ' + t('uptime.checks') + ', ' +
+      answered + ' ' + t('uptime.up');
+
+    var bar = el('div', {
+      class: 'uptime-bar' + (many ? ' is-small' : ''),
+      tabindex: '0',
+      role: 'img',
+      'aria-label': label,
+      onkeydown: function (event) {
+        // **The cursor moves along the bar** ⇒ ⇒ (the arrows ⇒ ⇒ — Home and
+        // End ⇒ ⇒ — and Escape lets go of it ⇒ ⇒) ⇒ ⇒.
+        var at = cells.indexOf(bar.querySelector('.is-cursor'));
+        if (event.key === 'ArrowRight') at = at < 0 ? 0 : Math.min(at + 1, cells.length - 1);
+        else if (event.key === 'ArrowLeft') at = at < 0 ? cells.length - 1 : Math.max(at - 1, 0);
+        else if (event.key === 'Home') at = 0;
+        else if (event.key === 'End') at = cells.length - 1;
+        else if (event.key === 'Escape') at = -1;
+        else return;
+        event.preventDefault();
+        cells.forEach(function (cell) { cell.classList.remove('is-cursor'); });
+        if (at < 0) return;
+        var cell = cells[at];
+        if (!cell) return;
+        cell.classList.add('is-cursor');
+        cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    }, cells);
+
+    return bar;
+  }
+
+  /** What the bar covers — **the window, in words.** */
+  function uptimeWindowLabel(window) {
+    var days = Math.round((window.end - window.start) / 86400000);
+    if (days >= 1) return days + ' ' + t('uptime.days');
+    var hours = Math.round((window.end - window.start) / 3600000);
+    if (hours >= 1) return hours + ' ' + t('uptime.hours');
+    return Math.max(1, Math.round((window.end - window.start) / 60000)) + ' ' + t('uptime.minutes');
+  }
+
   /** One server: what it is, and how it is. */
   function uptimeRow(target) {
     var checks = (target.checks || []).slice().sort(function (a, b) {
       return (uptimeAt(a) || 0) - (uptimeAt(b) || 0);
     });
     var last = checks.length ? checks[checks.length - 1] : null;
-    var kind = !last ? 'none' : (last.ok ? 'up' : (last.networkOk === false ? 'unknown' : 'down'));
+
+    // **The state is the server's** ⇒ ⇒ (the worst of its addresses ⇒ ⇒ —
+    // and it says which ones are down ⇒ ⇒) ⇒ ⇒.
+    //
+    // **A check that is not recent enough does not speak for now** ⇒ ⇒ (the
+    // tolerance is two intervals ⇒ ⇒ — Kuma's rule ⇒ ⇒) ⇒ ⇒: a server we
+    // stopped looking at is not a server that is up ⇒ ⇒ ⇒.
+    var server = target.state || {};
+    var kind = server.state || 'none';
+    if (kind !== 'none' && server.current === false) kind = 'unknown';
+
+    // **The addresses that are down** ⇒ ⇒ (the ones we know about ⇒ ⇒) ⇒ ⇒.
+    var addresses = (server.down || []).concat(server.unknown || []);
     var stateText = kind === 'up'
-      ? (last.status ? t('uptime.up') + ' · ' + last.status + ' · ' + latency(last.latencyMs) : t('uptime.up'))
+      ? (last && last.status ? t('uptime.up') + ' · ' + last.status + ' · ' + latency(last.latencyMs) : t('uptime.up'))
       : kind === 'down'
-      ? t('uptime.down') + ' · ' + (last.error || '')
+      ? t('uptime.down') + (addresses.length ? ' · ' + addresses.join(' · ') : '')
       : kind === 'unknown'
-      ? t('uptime.unknown') + ' · ' + (last.error || '')
+      ? t('uptime.unknown') + (addresses.length ? ' · ' + addresses.join(' · ') : '')
       : t('uptime.none');
 
     var availability = target.availability || {};
@@ -5288,6 +5375,9 @@
     return el('section', { class: 'uptime-row' }, [
       el('div', { class: 'uptime-row-head' }, [
         el('div', { class: 'uptime-row-name' }, [
+          // **The name, and the address beside it** ⇒ ⇒ (the address is
+          // what is being watched ⇒ ⇒ — but it is a line of small text ⇒ ⇒,
+          // not a second title ⇒ ⇒) ⇒ ⇒.
           el('p', { class: 'uptime-row-title', text: target.name || target.url }),
           el('p', { class: 'uptime-row-url', text: target.url })
         ]),
@@ -5302,13 +5392,17 @@
           ])
         ])
       ]),
-      el('div', { class: 'uptime-bar' }, uptimeBuckets(checks, barWindow).map(function (bucket) {
-        return el('span', {
-          class: 'uptime-bar-cell is-' + bucket.state,
-          title: momentLabel(new Date(bucket.start).toISOString().slice(0, 19)) +
-            ' — ' + bucket.up + '/' + bucket.count + ' ' + t('uptime.up')
-        });
-      })),
+      uptimeBar(checks, barWindow),
+      // **The caption** ⇒ ⇒ (the window the bar covers ⇒ ⇒ — and the
+      // percentage over it ⇒ ⇒) ⇒ ⇒.
+      el('p', { class: 'uptime-bar-caption' }, [
+        el('span', { text: uptimeWindowLabel(barWindow) }),
+        el('span', { text: ' · ' }),
+        el('span', {
+          class: 'uptime-bar-caption-percent',
+          text: typeof availability.percent === 'number' ? availability.percent.toFixed(2) + '%' : '—'
+        })
+      ]),
       facts.length ? el('p', { class: 'uptime-facts', text: facts.join(' · ') }) : null,
       el('div', { class: 'uptime-row-tools' }, [
         el('button', {

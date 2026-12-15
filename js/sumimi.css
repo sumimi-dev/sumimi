@@ -3562,26 +3562,73 @@ p {
 }
 
 /* **The bar** ⇒ ⇒ ⇒ (the bars are the buckets ⇒ ⇒ ⇒ — and the colour says
-   what happened in it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+   what happened in it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+
+   **The spec is Kuma's** ⇒ ⇒ ⇒ (the segments are ten by thirty ⇒ ⇒ ⇒ — or
+   five by sixteen when there are many of them ⇒ ⇒ ⇒ — and there is a
+   two-pixel hover area on each side ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **It is drawn in the DOM**
+   ⇒ ⇒ ⇒ (the canvas is not copied ⇒ ⇒ ⇒ — the same rounded rectangles ⇒ ⇒ ⇒
+   and the tooltips, the focus and the keyboard come for free ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
 .uptime-bar {
   display: flex;
-  height: 26px;
-  gap: 1px;
+  height: 30px;
+  gap: 2px;
+  outline: none;
+}
+
+.uptime-bar.is-small {
+  height: 16px;
 }
 
 .uptime-bar-cell {
-  flex: 1;
-  min-width: 2px;
+  flex: none;
+  width: 10px;
+  height: 30px;
   border-radius: 2px;
   background: var(--pos);
+  transition: transform 120ms ease;
+}
+
+.uptime-bar.is-small .uptime-bar-cell {
+  width: 5px;
+  height: 16px;
+}
+
+/* **The hovered segment grows by half again** ⇒ ⇒ (and the cursor the
+   keyboard moves does the same ⇒ ⇒) ⇒ ⇒. */
+.uptime-bar-cell:hover,
+.uptime-bar-cell.is-cursor {
+  transform: scale(1.5);
+}
+
+.uptime-bar:focus-visible .uptime-bar-cell.is-cursor {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .uptime-bar-cell.is-down {
   background: var(--neg);
 }
 
+/* **No data is grey** ⇒ ⇒ (the same shape, only grey ⇒ ⇒ — not a gap ⇒ ⇒)
+   ⇒ ⇒. */
 .uptime-bar-cell.is-unknown {
   background: var(--text-faint);
+}
+
+/* **The caption** ⇒ ⇒ (the window the bar covers ⇒ ⇒ — and the percentage
+   over it ⇒ ⇒) ⇒ ⇒. */
+.uptime-bar-caption {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.uptime-bar-caption-percent {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .uptime-facts {

@@ -704,6 +704,16 @@ pub async fn uptime_targets(
         let mut value = serde_json::to_value(&target).unwrap_or(serde_json::Value::Null);
         if let Some(object) = value.as_object_mut() {
             object.insert("availability".into(), serde_json::to_value(&availability).unwrap_or_default());
+            // **The state of the server** ⇒ ⇒ (the worst of its addresses ⇒ ⇒ —
+            // and which ones are down ⇒ ⇒) ⇒ ⇒.
+            object.insert(
+                "state".into(),
+                serde_json::to_value(crate::uptime::TargetState::of(
+                    &checks,
+                    state.config.uptime_interval_secs,
+                ))
+                .unwrap_or_default(),
+            );
             object.insert("lastCheck".into(), checks.last().cloned().map(|check| serde_json::to_value(check).unwrap_or_default()).unwrap_or(serde_json::Value::Null));
             object.insert("checks".into(), serde_json::to_value(&checks).unwrap_or_default());
         }
