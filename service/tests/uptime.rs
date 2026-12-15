@@ -459,14 +459,13 @@ fn check_the_rows(rows: &[UptimeCheck]) {
     );
 }
 
-/// **The shape of a row** — for comparing two engines.
+/// **One row, as the engines are compared** — the target, the moment, the
+/// answer and the rest.
 ///
 /// **The moment is the millisecond** — ClickHouse keeps milliseconds where
 /// the others keep microseconds (its own rule), so the comparison is on the
 /// resolution every engine has.
-fn shape(
-    rows: &[UptimeCheck],
-) -> Vec<(
+type Row = (
     String,
     i64,
     bool,
@@ -475,7 +474,10 @@ fn shape(
     Option<String>,
     Option<bool>,
     Option<String>,
-)> {
+);
+
+/// **The shape of a row** — for comparing two engines.
+fn shape(rows: &[UptimeCheck]) -> Vec<Row> {
     rows.iter()
         .map(|check| {
             (

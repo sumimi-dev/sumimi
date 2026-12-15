@@ -673,6 +673,19 @@ fn quant_shape(dir: &str, shape: &str) -> Result<()> {
     Ok(())
 }
 
+/// **One row of the CSV** — the target, the address, the moment, the answer
+/// and the two that say whose fault it was.
+type QuantRow = (
+    String,
+    String,
+    i64,
+    i64,
+    Option<i64>,
+    Option<i64>,
+    Option<String>,
+    Option<i64>,
+);
+
 /// **The hot layer, quantized** — two shapes:
 ///
 /// - `level` — the latency as sixteen levels, `ok` and `network_ok` still
@@ -683,7 +696,7 @@ fn sqlite_quant(csv: &Path) -> Result<()> {
     let dir = csv.parent().expect("a directory");
     let text = fs::read_to_string(csv)?;
     let mut rows = 0i64;
-    let mut parsed: Vec<(String, String, i64, i64, Option<i64>, Option<i64>, Option<String>, Option<i64>)> = Vec::new();
+    let mut parsed: Vec<QuantRow> = Vec::new();
     for line in text.lines().skip(1) {
         let f: Vec<&str> = line.split(',').collect();
         if f.len() != 8 {
@@ -732,15 +745,12 @@ fn sqlite_quant(csv: &Path) -> Result<()> {
         let started = Instant::now();
         let mut insert = conn.prepare(sql)?;
         for (target, url, at, ok, status, latency, error, network_ok) in &parsed {
-            let level = match latency {
-                None => None,
-                Some(v) => Some(match *v {
-                    v if v < 5 => 0, v if v < 10 => 1, v if v < 20 => 2, v if v < 50 => 3,
-                    v if v < 100 => 4, v if v < 200 => 5, v if v < 500 => 6, v if v < 1000 => 7,
-                    v if v < 2000 => 8, v if v < 5000 => 9, v if v < 10000 => 10, v if v < 20000 => 11,
-                    v if v < 30000 => 12, v if v < 45000 => 13, v if v < 60000 => 14, _ => 15,
-                }),
-            };
+            let level = latency.map(|v| match v {
+                v if v < 5 => 0, v if v < 10 => 1, v if v < 20 => 2, v if v < 50 => 3,
+                v if v < 100 => 4, v if v < 200 => 5, v if v < 500 => 6, v if v < 1000 => 7,
+                v if v < 2000 => 8, v if v < 5000 => 9, v if v < 10000 => 10, v if v < 20000 => 11,
+                v if v < 30000 => 12, v if v < 45000 => 13, v if v < 60000 => 14, _ => 15,
+            });
             let flag = if *ok == 1 { 0 } else if *network_ok == Some(0) { 1 } else if status.is_none() { 2 } else { 3 };
             if shape == "level" {
                 insert.execute(rusqlite::params![target, url, at, ok, status, level, error, network_ok])?;
@@ -1074,10 +1084,7 @@ fn chart(dir: &str) -> Result<()> {
             let started = Instant::now();
             let mut stmt = conn.prepare(sql)?;
             let mut rows = stmt.query([])?;
-            let mut n = 0i64;
-            while rows.next()?.is_some() {
-                n += 1;
-            }
+            while rows.next()?.is_some() {}
             times.push(started.elapsed().as_secs_f64() * 1000.0);
         }
         times.sort_by(|a, b| a.partial_cmp(b).unwrap());
