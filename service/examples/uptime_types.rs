@@ -70,12 +70,16 @@ fn main() -> Result<()> {
         "profile" => profile(&csv),
         "sqlite" => sqlite(&csv),
         "sqliteflag" => sqlite_flag(&csv),
+        "sqlitequant" => sqlite_quant(&csv),
         c if c.starts_with("ratio:") => ratio(Path::new(c.trim_start_matches("ratio:"))),
         "shuffle" => shuffle(&dir),
         "nodict" => nodict(&dir),
         "entropy" => entropy(&dir),
         c if c.starts_with("enc:") => encoding(&dir, c.trim_start_matches("enc:")),
         "flag" => flag(&dir),
+        "quant" => quant(&dir),
+        "chart" => chart(&dir),
+        "chartscale" => chart_scale(&dir),
         "sorted" => sorted(&dir),
         c if c.starts_with("at:") => at_unit(&dir, c.trim_start_matches("at:")),
         c if c.starts_with("lat:") => lat_unit(&dir, c.trim_start_matches("lat:").parse().unwrap()),
@@ -595,6 +599,318 @@ fn sqlite_flag(csv: &Path) -> Result<()> {
     println!("rows                {rows}");
     println!("file                {file_bytes} B ({:.1} B/row)", file_bytes as f64 / rows as f64);
     println!("insert              {:.3} s", insert.as_secs_f64());
+    Ok(())
+}
+
+/// **The quantized latency** — sixteen levels instead of the exact
+/// milliseconds.
+///
+/// The levels are a log-ish scale (5 ms, 10, 20, 50, 100, 200, 500, 1 s,
+/// 2 s, 5 s, 10 s, 20 s, 30 s, 45 s, 60 s, and everything above) ⇒ ⇒ the
+/// code is four bits ⇒ ⇒ and the exact number is gone.
+fn quant(dir: &str) -> Result<()> {
+    quant_shape(dir, "separate")?;
+    quant_shape(dir, "one")?;
+    Ok(())
+}
+
+/// **The quantized latency** — sixteen levels, and (in the "one" shape) the
+/// flag packed into the same byte.
+fn quant_shape(dir: &str, shape: &str) -> Result<()> {
+    let source = Path::new(dir).join("uptime.duckdb");
+    let conn = Connection::open(&source)?;
+    let out = Path::new(dir).join(format!("quantized_{shape}.parquet"));
+    let _ = fs::remove_file(&out);
+    // **The level** — sixteen steps of a log-ish scale: 5 ms, 10, 20, 50,
+    // 100, 200, 500, 1 s, 2 s, 5 s, 10 s, 20 s, 30 s, 45 s, 60 s, and
+    // everything above.
+    let level = "CASE
+                  WHEN latency_ms IS NULL THEN NULL
+                  WHEN latency_ms < 5 THEN 0
+                  WHEN latency_ms < 10 THEN 1
+                  WHEN latency_ms < 20 THEN 2
+                  WHEN latency_ms < 50 THEN 3
+                  WHEN latency_ms < 100 THEN 4
+                  WHEN latency_ms < 200 THEN 5
+                  WHEN latency_ms < 500 THEN 6
+                  WHEN latency_ms < 1000 THEN 7
+                  WHEN latency_ms < 2000 THEN 8
+                  WHEN latency_ms < 5000 THEN 9
+                  WHEN latency_ms < 10000 THEN 10
+                  WHEN latency_ms < 20000 THEN 11
+                  WHEN latency_ms < 30000 THEN 12
+                  WHEN latency_ms < 45000 THEN 13
+                  WHEN latency_ms < 60000 THEN 14
+                  ELSE 15 END";
+    // **The shape** — "separate" keeps the two booleans and adds the level;
+    // "one" packs the flag and the level into a single byte.
+    let (columns, computed) = if shape == "one" {
+        (
+            "target_id, url, \"at\", __computed AS state, status, error",
+            format!(
+                "(CASE WHEN ok = 1 THEN 0 WHEN network_ok = 0 THEN 1 WHEN status IS NULL THEN 2 ELSE 3 END)
+                 | ({level} << 2)",
+                level = level
+            ),
+        )
+    } else {
+        (
+            "target_id, url, \"at\", ok, status, __computed AS latency_level, error, network_ok",
+            level.to_string(),
+        )
+    };
+    let started = Instant::now();
+    conn.execute_batch(&format!(
+        "COPY (SELECT {columns} FROM (SELECT *, {computed} AS __computed FROM uptime_target_check) ORDER BY \"at\")
+         TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, COMPRESSION_LEVEL 19, PARQUET_VERSION 'v2', WRITE_BLOOM_FILTER false)",
+        out.display()
+    ))?;
+    println!("shape               {shape}");
+    println!("write               {:.3} s", started.elapsed().as_secs_f64());
+    println!("file                {:>12} B", fs::metadata(&out)?.len());
+    Ok(())
+}
+
+/// **The hot layer, quantized** — two shapes:
+///
+/// - `level` — the latency as sixteen levels, `ok` and `network_ok` still
+///   two columns;
+/// - `one` — the flag and the level in **one byte** (the flag in the low
+///   bits, the level above them).
+fn sqlite_quant(csv: &Path) -> Result<()> {
+    let dir = csv.parent().expect("a directory");
+    let text = fs::read_to_string(csv)?;
+    let mut rows = 0i64;
+    let mut parsed: Vec<(String, String, i64, i64, Option<i64>, Option<i64>, Option<String>, Option<i64>)> = Vec::new();
+    for line in text.lines().skip(1) {
+        let f: Vec<&str> = line.split(',').collect();
+        if f.len() != 8 {
+            continue;
+        }
+        fn empty(v: &str) -> Option<&str> {
+            if v.is_empty() { None } else { Some(v) }
+        }
+        parsed.push((
+            f[0].to_string(), f[1].to_string(), f[2].parse::<i64>().unwrap() / 1_000_000,
+            f[3].parse::<i64>().unwrap(),
+            empty(f[4]).and_then(|v| v.parse::<i64>().ok()),
+            empty(f[5]).and_then(|v| v.parse::<i64>().ok()),
+            empty(f[6]).map(|v| v.to_string()),
+            empty(f[7]).and_then(|v| v.parse::<i64>().ok()),
+        ));
+        rows += 1;
+    }
+
+    for shape in ["level", "one"] {
+        let db = dir.join(format!("types_quant_{shape}.sqlite"));
+        let _ = fs::remove_file(&db);
+        let conn = rusqlite::Connection::open(&db)?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        let (ddl, sql) = if shape == "level" {
+            (
+                "CREATE TABLE uptime_target_check (
+                    id INTEGER PRIMARY KEY, target_id TEXT NOT NULL, url TEXT, at INTEGER NOT NULL,
+                    ok INTEGER NOT NULL, status INTEGER, latency_level INTEGER, error TEXT, network_ok INTEGER);
+                 CREATE INDEX uptime_target_check_at ON uptime_target_check (target_id, at);",
+                "INSERT INTO uptime_target_check (target_id, url, at, ok, status, latency_level, error, network_ok)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            )
+        } else {
+            (
+                "CREATE TABLE uptime_target_check (
+                    id INTEGER PRIMARY KEY, target_id TEXT NOT NULL, url TEXT, at INTEGER NOT NULL,
+                    state INTEGER NOT NULL, status INTEGER, error TEXT);
+                 CREATE INDEX uptime_target_check_at ON uptime_target_check (target_id, at);",
+                "INSERT INTO uptime_target_check (target_id, url, at, state, status, error)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )
+        };
+        conn.execute_batch(ddl)?;
+        let started = Instant::now();
+        let mut insert = conn.prepare(sql)?;
+        for (target, url, at, ok, status, latency, error, network_ok) in &parsed {
+            let level = match latency {
+                None => None,
+                Some(v) => Some(match *v {
+                    v if v < 5 => 0, v if v < 10 => 1, v if v < 20 => 2, v if v < 50 => 3,
+                    v if v < 100 => 4, v if v < 200 => 5, v if v < 500 => 6, v if v < 1000 => 7,
+                    v if v < 2000 => 8, v if v < 5000 => 9, v if v < 10000 => 10, v if v < 20000 => 11,
+                    v if v < 30000 => 12, v if v < 45000 => 13, v if v < 60000 => 14, _ => 15,
+                }),
+            };
+            let flag = if *ok == 1 { 0 } else if *network_ok == Some(0) { 1 } else if status.is_none() { 2 } else { 3 };
+            if shape == "level" {
+                insert.execute(rusqlite::params![target, url, at, ok, status, level, error, network_ok])?;
+            } else {
+                // **One byte** — the flag in the low bits, the level above.
+                let state = flag | level.map(|l| l << 2).unwrap_or(0);
+                insert.execute(rusqlite::params![target, url, at, state, status, error])?;
+            }
+        }
+        let insert = started.elapsed();
+        conn.pragma_update(None, "wal_checkpoint", "TRUNCATE")?;
+        let file_bytes = fs::metadata(&db)?.len();
+        println!("shape               {shape}");
+        println!("file                {file_bytes} B ({:.1} B/row)", file_bytes as f64 / rows as f64);
+        println!("insert              {:.3} s", insert.as_secs_f64());
+    }
+    Ok(())
+}
+
+/// **Does the level column make the chart faster?** — the file has **both**
+/// the exact latency and the level, and the three queries are timed:
+///
+/// - the histogram on the stored level;
+/// - the same histogram computed from the exact latency;
+/// - a filter on the level (the slow checks only) against a filter on the
+///   exact latency.
+fn chart(dir: &str) -> Result<()> {
+    let source = Path::new(dir).join("uptime.duckdb");
+    let conn = Connection::open(&source)?;
+    let out = Path::new(dir).join("with_level.parquet");
+    let _ = fs::remove_file(&out);
+    conn.execute_batch(&format!(
+        "COPY (SELECT target_id, url, \"at\", ok, status, latency_ms,
+                CASE
+                  WHEN latency_ms IS NULL THEN NULL
+                  WHEN latency_ms < 5 THEN 0
+                  WHEN latency_ms < 10 THEN 1
+                  WHEN latency_ms < 20 THEN 2
+                  WHEN latency_ms < 50 THEN 3
+                  WHEN latency_ms < 100 THEN 4
+                  WHEN latency_ms < 200 THEN 5
+                  WHEN latency_ms < 500 THEN 6
+                  WHEN latency_ms < 1000 THEN 7
+                  WHEN latency_ms < 2000 THEN 8
+                  WHEN latency_ms < 5000 THEN 9
+                  WHEN latency_ms < 10000 THEN 10
+                  WHEN latency_ms < 20000 THEN 11
+                  WHEN latency_ms < 30000 THEN 12
+                  WHEN latency_ms < 45000 THEN 13
+                  WHEN latency_ms < 60000 THEN 14
+                  ELSE 15 END AS latency_level,
+                error, network_ok
+               FROM uptime_target_check ORDER BY \"at\")
+         TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, COMPRESSION_LEVEL 19, PARQUET_VERSION 'v2', WRITE_BLOOM_FILTER false)",
+        out.display()
+    ))?;
+    let path = out.display().to_string();
+    let level = "CASE
+                  WHEN latency_ms IS NULL THEN NULL
+                  WHEN latency_ms < 5 THEN 0
+                  WHEN latency_ms < 10 THEN 1
+                  WHEN latency_ms < 20 THEN 2
+                  WHEN latency_ms < 50 THEN 3
+                  WHEN latency_ms < 100 THEN 4
+                  WHEN latency_ms < 200 THEN 5
+                  WHEN latency_ms < 500 THEN 6
+                  WHEN latency_ms < 1000 THEN 7
+                  WHEN latency_ms < 2000 THEN 8
+                  WHEN latency_ms < 5000 THEN 9
+                  WHEN latency_ms < 10000 THEN 10
+                  WHEN latency_ms < 20000 THEN 11
+                  WHEN latency_ms < 30000 THEN 12
+                  WHEN latency_ms < 45000 THEN 13
+                  WHEN latency_ms < 60000 THEN 14
+                  ELSE 15 END";
+    // **The packed shape** — the level and the network bit in one column,
+    // which is what reusing `network_ok` would mean.
+    let packed = Path::new(dir).join("with_packed.parquet");
+    let _ = fs::remove_file(&packed);
+    conn.execute_batch(&format!(
+        "COPY (SELECT target_id, url, \"at\", ok, status, latency_ms,
+                ({level} | (CASE WHEN network_ok = 0 THEN 16 ELSE 0 END)) AS state,
+                error
+               FROM uptime_target_check ORDER BY \"at\")
+         TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, COMPRESSION_LEVEL 19, PARQUET_VERSION 'v2', WRITE_BLOOM_FILTER false)",
+        packed.display()
+    ))?;
+    let packed_path = packed.display().to_string();
+    let queries = [
+        ("histogram, the stored level", format!("SELECT latency_level, count(*) FROM read_parquet('{path}') GROUP BY 1")),
+        ("histogram, computed", format!("SELECT {level} AS lvl, count(*) FROM read_parquet('{path}') GROUP BY 1")),
+        ("histogram, the packed column", format!("SELECT (state & 15) AS lvl, count(*) FROM read_parquet('{packed_path}') GROUP BY 1")),
+        ("filter, the stored level", format!("SELECT count(*) FROM read_parquet('{path}') WHERE latency_level >= 9")),
+        ("filter, the exact value", format!("SELECT count(*) FROM read_parquet('{path}') WHERE latency_ms >= 5000")),
+        ("filter, computed", format!("SELECT count(*) FROM read_parquet('{path}') WHERE ({level}) >= 9")),
+        ("filter, the packed column", format!("SELECT count(*) FROM read_parquet('{packed_path}') WHERE (state & 15) >= 9")),
+        ("network down, the packed bit", format!("SELECT count(*) FROM read_parquet('{packed_path}') WHERE (state & 16) = 16")),
+    ];
+    for (name, sql) in &queries {
+        // **Five rounds, the median** — the machine is not quiet.
+        let mut times = Vec::new();
+        for _ in 0..5 {
+            let started = Instant::now();
+            let mut stmt = conn.prepare(sql)?;
+            let mut rows = stmt.query([])?;
+            let mut n = 0i64;
+            while rows.next()?.is_some() {
+                n += 1;
+            }
+            times.push(started.elapsed().as_secs_f64() * 1000.0);
+        }
+        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        println!("{name:<28} {:>8.1} ms (median of 5)", times[2]);
+    }
+    Ok(())
+}
+
+/// **The chart's queries, five times the rows** — the same comparison on
+/// 4.97 million checks (ten targets' worth of a year), so the answer does
+/// not rest on one million rows.
+fn chart_scale(dir: &str) -> Result<()> {
+    let source = Path::new(dir).join("uptime.duckdb");
+    let conn = Connection::open(&source)?;
+    let level = "CASE
+                  WHEN latency_ms IS NULL THEN NULL
+                  WHEN latency_ms < 5 THEN 0
+                  WHEN latency_ms < 10 THEN 1
+                  WHEN latency_ms < 20 THEN 2
+                  WHEN latency_ms < 50 THEN 3
+                  WHEN latency_ms < 100 THEN 4
+                  WHEN latency_ms < 200 THEN 5
+                  WHEN latency_ms < 500 THEN 6
+                  WHEN latency_ms < 1000 THEN 7
+                  WHEN latency_ms < 2000 THEN 8
+                  WHEN latency_ms < 5000 THEN 9
+                  WHEN latency_ms < 10000 THEN 10
+                  WHEN latency_ms < 20000 THEN 11
+                  WHEN latency_ms < 30000 THEN 12
+                  WHEN latency_ms < 45000 THEN 13
+                  WHEN latency_ms < 60000 THEN 14
+                  ELSE 15 END";
+    conn.execute_batch(&format!(
+        "CREATE OR REPLACE TABLE big AS
+         WITH base AS (SELECT target_id, url, \"at\", ok, status, latency_ms, {level} AS latency_level, error, network_ok
+                       FROM uptime_target_check)
+         SELECT * FROM base
+         UNION ALL SELECT * FROM base
+         UNION ALL SELECT * FROM base
+         UNION ALL SELECT * FROM base
+         UNION ALL SELECT * FROM base",
+        level = level
+    ))?;
+    let mut stmt = conn.prepare("SELECT count(*) FROM big")?;
+    let rows: i64 = stmt.query_row([], |r| r.get(0))?;
+    println!("rows                {rows}");
+    for (name, sql) in [
+        ("histogram, the stored level", "SELECT latency_level, count(*) FROM big GROUP BY 1"),
+        ("histogram, computed", &format!("SELECT {level} AS lvl, count(*) FROM big GROUP BY 1", level = level)),
+        ("filter, the stored level", "SELECT count(*) FROM big WHERE latency_level >= 9"),
+        ("filter, computed", &format!("SELECT count(*) FROM big WHERE ({level}) >= 9", level = level)),
+    ] {
+        let mut times = Vec::new();
+        for _ in 0..5 {
+            let started = Instant::now();
+            let mut stmt = conn.prepare(sql)?;
+            let mut rows = stmt.query([])?;
+            while rows.next()?.is_some() {}
+            times.push(started.elapsed().as_secs_f64() * 1000.0);
+        }
+        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        println!("{name:<28} {:>8.1} ms (median of 5)", times[2]);
+    }
     Ok(())
 }
 
