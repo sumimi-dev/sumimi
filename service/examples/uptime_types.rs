@@ -69,10 +69,13 @@ fn main() -> Result<()> {
     match case.as_str() {
         "profile" => profile(&csv),
         "sqlite" => sqlite(&csv),
+        "sqliteflag" => sqlite_flag(&csv),
         c if c.starts_with("ratio:") => ratio(Path::new(c.trim_start_matches("ratio:"))),
         "shuffle" => shuffle(&dir),
         "nodict" => nodict(&dir),
         "entropy" => entropy(&dir),
+        c if c.starts_with("enc:") => encoding(&dir, c.trim_start_matches("enc:")),
+        "flag" => flag(&dir),
         "sorted" => sorted(&dir),
         c if c.starts_with("at:") => at_unit(&dir, c.trim_start_matches("at:")),
         c if c.starts_with("lat:") => lat_unit(&dir, c.trim_start_matches("lat:").parse().unwrap()),
@@ -464,6 +467,134 @@ fn entropy(dir: &str) -> Result<()> {
     println!("order-0 entropy     {order0:.3} bit/value ⇒ {:.0} B for the column", n as f64 * order0 / 8.0);
     println!("order-1 entropy     {order1:.3} bit/value ⇒ {:.0} B for the column", n as f64 * order1 / 8.0);
     println!("now (dictionary)    12 bit/value ⇒ 1 490 000 B");
+    Ok(())
+}
+
+/// **The three encodings, head to head** — the same column, written three
+/// ways:
+///
+/// - `plain` — the values as they are (v1 + the dictionary off);
+/// - `delta` — the deltas, bit-packed with a frame of reference (v2 + the
+///   dictionary off);
+/// - `dict` — the dictionary, whose indices are bit-packed (v2, the default).
+fn encoding(dir: &str, mode: &str) -> Result<()> {
+    let source = Path::new(dir).join("uptime.duckdb");
+    let conn = Connection::open(&source)?;
+    let out = Path::new(dir).join(format!("enc_{mode}.parquet"));
+    let _ = fs::remove_file(&out);
+    // **The type of the column** — the plain encoding stores the values raw,
+    // so this is the one place where the width really pays.
+    let (options, column) = match mode {
+        "plain" => ("PARQUET_VERSION 'v1', DICTIONARY_SIZE_LIMIT 0", "latency_ms"),
+        "plain32" => ("PARQUET_VERSION 'v1', DICTIONARY_SIZE_LIMIT 0", "latency_ms::INTEGER AS latency_ms"),
+        "plain16" => ("PARQUET_VERSION 'v1', DICTIONARY_SIZE_LIMIT 0", "latency_ms::USMALLINT AS latency_ms"),
+        "delta" => ("PARQUET_VERSION 'v2', DICTIONARY_SIZE_LIMIT 0", "latency_ms"),
+        "delta32" => ("PARQUET_VERSION 'v2', DICTIONARY_SIZE_LIMIT 0", "latency_ms::INTEGER AS latency_ms"),
+        _ => ("PARQUET_VERSION 'v2'", "latency_ms"),
+    };
+    let started = Instant::now();
+    conn.execute_batch(&format!(
+        "COPY (SELECT target_id, url, \"at\", ok, status, {column}, error, network_ok
+               FROM uptime_target_check ORDER BY \"at\")
+         TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, COMPRESSION_LEVEL 19, WRITE_BLOOM_FILTER false, {options})",
+        out.display()
+    ))?;
+    println!("mode                {mode}");
+    println!("write               {:.3} s", started.elapsed().as_secs_f64());
+    println!("file                {:>12} B", fs::metadata(&out)?.len());
+    Ok(())
+}
+
+/// **The flag** — the web analytic's shape: a small integer that says what
+/// kind of row this is (there it is four bits, sixteen states).
+///
+/// For the uptime the flag would say what happened to the check: it
+/// answered, it answered badly, we were offline, the request never came
+/// back. That replaces `ok` and `network_ok`.
+///
+/// Four states fit in two bits; the web analytic uses four bits because its
+/// flag has to say which level of property the row carries.
+fn flag(dir: &str) -> Result<()> {
+    let source = Path::new(dir).join("uptime.duckdb");
+    let conn = Connection::open(&source)?;
+    let out = Path::new(dir).join("with_flag.parquet");
+    let _ = fs::remove_file(&out);
+    let started = Instant::now();
+    conn.execute_batch(&format!(
+        "COPY (SELECT target_id, url, \"at\",
+                CASE WHEN ok = 1 THEN 0
+                     WHEN network_ok = 0 THEN 1
+                     WHEN status IS NULL THEN 2
+                     ELSE 3 END AS flags,
+                status, latency_ms, error
+               FROM uptime_target_check ORDER BY \"at\")
+         TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, COMPRESSION_LEVEL 19, PARQUET_VERSION 'v2', WRITE_BLOOM_FILTER false)",
+        out.display()
+    ))?;
+    println!("write               {:.3} s", started.elapsed().as_secs_f64());
+    println!("file                {:>12} B", fs::metadata(&out)?.len());
+    Ok(())
+}
+
+/// **The hot layer with the flag** — the same rows, with `ok` and
+/// `network_ok` replaced by one small integer.
+fn sqlite_flag(csv: &Path) -> Result<()> {
+    let dir = csv.parent().expect("a directory");
+    let db = dir.join("types_flag.sqlite");
+    let _ = fs::remove_file(&db);
+    let conn = rusqlite::Connection::open(&db)?;
+    conn.pragma_update(None, "journal_mode", "WAL")?;
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
+    conn.execute_batch(
+        "CREATE TABLE uptime_target_check (
+            id INTEGER PRIMARY KEY, target_id TEXT NOT NULL, url TEXT, at INTEGER NOT NULL,
+            flags INTEGER NOT NULL, status INTEGER, latency_ms INTEGER, error TEXT);
+         CREATE INDEX uptime_target_check_at ON uptime_target_check (target_id, at);",
+    )?;
+    let started = Instant::now();
+    let text = fs::read_to_string(csv)?;
+    let mut insert = conn.prepare(
+        "INSERT INTO uptime_target_check (target_id, url, at, flags, status, latency_ms, error)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+    )?;
+    let mut rows = 0i64;
+    for line in text.lines().skip(1) {
+        let f: Vec<&str> = line.split(',').collect();
+        if f.len() != 8 {
+            continue;
+        }
+        fn empty(v: &str) -> Option<&str> {
+            if v.is_empty() { None } else { Some(v) }
+        }
+        let at: i64 = f[2].parse()?;
+        let ok: i64 = f[3].parse()?;
+        let status = empty(f[4]);
+        let network_ok = empty(f[7]);
+        // **Four states** — the web analytic's flag is four bits because it
+        // has to say which level of property the row carries.
+        let flags = if ok == 1 {
+            0
+        } else if network_ok == Some("0") {
+            1
+        } else if status.is_none() {
+            2
+        } else {
+            3
+        };
+        insert.execute(rusqlite::params![
+            f[0], f[1], at / 1_000_000, flags,
+            status.map(|v| v.parse::<i64>()).transpose()?,
+            empty(f[5]).map(|v| v.parse::<i64>()).transpose()?,
+            empty(f[6]),
+        ])?;
+        rows += 1;
+    }
+    let insert = started.elapsed();
+    conn.pragma_update(None, "wal_checkpoint", "TRUNCATE")?;
+    let file_bytes = fs::metadata(&db)?.len();
+    println!("rows                {rows}");
+    println!("file                {file_bytes} B ({:.1} B/row)", file_bytes as f64 / rows as f64);
+    println!("insert              {:.3} s", insert.as_secs_f64());
     Ok(())
 }
 
