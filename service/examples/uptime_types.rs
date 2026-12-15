@@ -71,6 +71,8 @@ fn main() -> Result<()> {
         "sqlite" => sqlite(&csv),
         "sqliteflag" => sqlite_flag(&csv),
         "sqlitequant" => sqlite_quant(&csv),
+        "sqlitecount" => sqlite_count(&dir),
+        "pointread" => point_read(&dir),
         c if c.starts_with("ratio:") => ratio(Path::new(c.trim_start_matches("ratio:"))),
         "shuffle" => shuffle(&dir),
         "nodict" => nodict(&dir),
@@ -754,6 +756,234 @@ fn sqlite_quant(csv: &Path) -> Result<()> {
         println!("shape               {shape}");
         println!("file                {file_bytes} B ({:.1} B/row)", file_bytes as f64 / rows as f64);
         println!("insert              {:.3} s", insert.as_secs_f64());
+    }
+    Ok(())
+}
+
+/// **The hot layer's read** — the panel's two ways of asking:
+///
+/// - **the rows** — what the panel does today (`uptime_checks`): every
+///   check of a target, newest first, at most ten thousand;
+/// - **the counts** — the histogram of the levels: **sixteen rows out**,
+///   whatever the target has.
+///
+/// And the third question: **what does a column that is there but never
+/// written cost?** — that is what "turned off, but the column is still in
+/// the table" pays. The shape with **no column at all** is the zero.
+fn sqlite_count(dir: &str) -> Result<()> {
+    let dir = Path::new(dir);
+    let text = fs::read_to_string(dir.join("uptime.csv"))?;
+    let target = text
+        .lines()
+        .nth(1)
+        .expect("a row")
+        .split(',')
+        .next()
+        .expect("the target id")
+        .to_string();
+
+    let level = "CASE
+                  WHEN latency_ms IS NULL THEN NULL
+                  WHEN latency_ms < 5 THEN 0
+                  WHEN latency_ms < 10 THEN 1
+                  WHEN latency_ms < 20 THEN 2
+                  WHEN latency_ms < 50 THEN 3
+                  WHEN latency_ms < 100 THEN 4
+                  WHEN latency_ms < 200 THEN 5
+                  WHEN latency_ms < 500 THEN 6
+                  WHEN latency_ms < 1000 THEN 7
+                  WHEN latency_ms < 2000 THEN 8
+                  WHEN latency_ms < 5000 THEN 9
+                  WHEN latency_ms < 10000 THEN 10
+                  WHEN latency_ms < 20000 THEN 11
+                  WHEN latency_ms < 30000 THEN 12
+                  WHEN latency_ms < 45000 THEN 13
+                  WHEN latency_ms < 60000 THEN 14
+                  ELSE 15 END";
+
+    // **The column that is there but never written** — the same table, the
+    // same index, the level column always NULL.
+    let nulls = dir.join("types_quant_null.sqlite");
+    let _ = fs::remove_file(&nulls);
+    {
+        let conn = rusqlite::Connection::open(&nulls)?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        conn.execute_batch(
+            "CREATE TABLE uptime_target_check (
+                id INTEGER PRIMARY KEY, target_id TEXT NOT NULL, url TEXT, at INTEGER NOT NULL,
+                ok INTEGER NOT NULL, status INTEGER, latency_level INTEGER, error TEXT, network_ok INTEGER);
+             CREATE INDEX uptime_target_check_at ON uptime_target_check (target_id, at);",
+        )?;
+        let mut insert = conn.prepare(
+            "INSERT INTO uptime_target_check (target_id, url, at, ok, status, latency_level, error, network_ok)
+             VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7)",
+        )?;
+        for line in text.lines().skip(1) {
+            let f: Vec<&str> = line.split(',').collect();
+            if f.len() != 8 {
+                continue;
+            }
+            fn empty(v: &str) -> Option<&str> {
+                if v.is_empty() { None } else { Some(v) }
+            }
+            let at: i64 = f[2].parse()?;
+            insert.execute(rusqlite::params![
+                f[0], f[1], at / 1_000_000, f[3].parse::<i64>()?,
+                empty(f[4]).map(|v| v.parse::<i64>()).transpose()?,
+                empty(f[6]), empty(f[7]).map(|v| v.parse::<i64>()).transpose()?,
+            ])?;
+        }
+        conn.pragma_update(None, "wal_checkpoint", "TRUNCATE")?;
+    }
+
+    for (name, file, level_col) in [
+        ("the exact shape", "types.sqlite", "latency_ms"),
+        ("the level shape", "types_quant_level.sqlite", "latency_level"),
+        ("the level shape, never written", "types_quant_null.sqlite", "latency_level"),
+    ] {
+        let path = dir.join(file);
+        if !path.exists() {
+            continue;
+        }
+        let conn = rusqlite::Connection::open(&path)?;
+        let mut queries: Vec<(&str, String)> = vec![
+            (
+                "the rows (today's read)",
+                format!(
+                    "SELECT target_id, at, ok, status, {level_col}, error, network_ok, url
+                     FROM uptime_target_check WHERE target_id = ?1 AND at >= 0
+                     ORDER BY at DESC, id DESC LIMIT 10000"
+                ),
+            ),
+            (
+                "every row of the target",
+                format!(
+                    "SELECT target_id, at, ok, status, {level_col}, error, network_ok, url
+                     FROM uptime_target_check WHERE target_id = ?1 AND at >= 0"
+                ),
+            ),
+            (
+                "the counts, the stored level",
+                format!(
+                    "SELECT {level_col}, COUNT(*) FROM uptime_target_check
+                     WHERE target_id = ?1 AND at >= 0 GROUP BY 1"
+                ),
+            ),
+            (
+                "the chart: hour x level",
+                format!(
+                    "SELECT at / 3600, {level_col}, COUNT(*) FROM uptime_target_check
+                     WHERE target_id = ?1 AND at >= 0 GROUP BY 1, 2"
+                ),
+            ),
+        ];
+        if level_col == "latency_ms" {
+            queries.push((
+                "the counts, computed",
+                format!(
+                    "SELECT {level} AS lvl, COUNT(*) FROM uptime_target_check
+                     WHERE target_id = ?1 AND at >= 0 GROUP BY 1"
+                ),
+            ));
+        }
+        println!("shape               {name}");
+        for (label, sql) in &queries {
+            // **Five rounds, the median** — the machine is not quiet.
+            let mut times = Vec::new();
+            let mut out = 0i64;
+            for _ in 0..5 {
+                let started = Instant::now();
+                let mut stmt = conn.prepare(sql)?;
+                let mut rows = stmt.query([&target])?;
+                let mut n = 0i64;
+                while rows.next()?.is_some() {
+                    n += 1;
+                }
+                times.push(started.elapsed().as_secs_f64() * 1000.0);
+                out = n;
+            }
+            times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            println!("  {label:<34} {:>8.1} ms  ({out} rows out)", times[2]);
+        }
+    }
+    Ok(())
+}
+
+/// **The point query** — the panel's read: **the last ten thousand checks
+/// of one target**.
+///
+/// The hot layer answers it from an index (SQLite). DuckDB has no second
+/// index, so the same question is a scan of the columnar file.
+fn point_read(dir: &str) -> Result<()> {
+    let dir = Path::new(dir);
+    let text = fs::read_to_string(dir.join("uptime.csv"))?;
+    let target = text
+        .lines()
+        .nth(1)
+        .expect("a row")
+        .split(',')
+        .next()
+        .expect("the target id")
+        .to_string();
+    let conn = Connection::open(dir.join("uptime.duckdb"))?;
+    let queries: Vec<(&str, String)> = vec![
+        (
+            "the last 10,000 of one target",
+            format!(
+                "SELECT target_id, url, \"at\", ok, status, latency_ms, error, network_ok
+                 FROM uptime_target_check WHERE target_id = '{target}'
+                 ORDER BY \"at\" DESC LIMIT 10000"
+            ),
+        ),
+        (
+            "every check of one target",
+            format!(
+                "SELECT target_id, url, \"at\", ok, status, latency_ms, error, network_ok
+                 FROM uptime_target_check WHERE target_id = '{target}'"
+            ),
+        ),
+        (
+            "the counts of one target",
+            format!(
+                "SELECT CASE
+                            WHEN latency_ms IS NULL THEN NULL
+                            WHEN latency_ms < 5 THEN 0
+                            WHEN latency_ms < 10 THEN 1
+                            WHEN latency_ms < 20 THEN 2
+                            WHEN latency_ms < 50 THEN 3
+                            WHEN latency_ms < 100 THEN 4
+                            WHEN latency_ms < 200 THEN 5
+                            WHEN latency_ms < 500 THEN 6
+                            WHEN latency_ms < 1000 THEN 7
+                            WHEN latency_ms < 2000 THEN 8
+                            WHEN latency_ms < 5000 THEN 9
+                            WHEN latency_ms < 10000 THEN 10
+                            WHEN latency_ms < 20000 THEN 11
+                            WHEN latency_ms < 30000 THEN 12
+                            WHEN latency_ms < 45000 THEN 13
+                            WHEN latency_ms < 60000 THEN 14
+                            ELSE 15 END AS lvl, COUNT(*)
+                 FROM uptime_target_check WHERE target_id = '{target}' GROUP BY 1"
+            ),
+        ),
+    ];
+    for (label, sql) in &queries {
+        let mut times = Vec::new();
+        let mut out = 0i64;
+        for _ in 0..5 {
+            let started = Instant::now();
+            let mut stmt = conn.prepare(sql)?;
+            let mut rows = stmt.query([])?;
+            let mut n = 0i64;
+            while rows.next()?.is_some() {
+                n += 1;
+            }
+            times.push(started.elapsed().as_secs_f64() * 1000.0);
+            out = n;
+        }
+        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        println!("  {label:<34} {:>8.1} ms  ({out} rows out)", times[2]);
     }
     Ok(())
 }
