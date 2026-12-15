@@ -422,7 +422,8 @@ impl Storage for Db {
         since: i64,
         limit: i64,
     ) -> Result<Vec<crate::uptime::UptimeCheck>> {
-        self.with_read(|conn| uptime_checks(conn, target_id, since, limit))
+        let cold = self.uptime_read_expr();
+        self.with_read(|conn| uptime_checks(conn, cold.as_deref(), target_id, since, limit))
     }
 
     fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
@@ -433,6 +434,19 @@ impl Storage for Db {
         for (site, cutoff) in self.with_read(|conn| prune_cutoffs(conn, website, default_days))? {
             crate::cold::delete_shards_before(self.cold(), &site, cutoff)?;
         }
+        // **The uptime has no site of its own** ⇒ ⇒ its window is the
+        // instance's ⇒ ⇒ and its rows go from both tiers ⇒ ⇒ ⇒.
+        if website.is_none() && default_days > 0 {
+            let cutoff = crate::db::now() - chrono::Duration::days(default_days as i64);
+            self.with_write(|conn| {
+                conn.execute(
+                    "DELETE FROM uptime_check WHERE checked_at < ?",
+                    duckdb::params![cutoff],
+                )?;
+                Ok::<_, anyhow::Error>(())
+            })?;
+            crate::cold::delete_shards_before(self.cold(), crate::cold::UPTIME_SITE, cutoff)?;
+        }
         Ok(removed)
     }
 
@@ -441,7 +455,15 @@ impl Storage for Db {
         let today = crate::db::now().date();
         let instance = self.event_ids.instance();
         self.with_write(|conn| {
-            crate::cold::seal_due(conn, &cold, grace_days, today, instance)
+            let mut sealed = crate::cold::seal_due(conn, &cold, grace_days, today, instance)?;
+            // **The uptime has a tree of its own** ⇒ ⇒ its days are sealed on
+            // their own ⇒ ⇒ (the checks are in the main file, not in a site's
+            // file ⇒ ⇒ and their key is the target and the moment) ⇒ ⇒ ⇒.
+            let uptime = crate::cold::seal_due_uptime(conn, &cold, grace_days, today)?;
+            sealed.shards.extend(uptime.shards);
+            sealed.rows += uptime.rows;
+            sealed.days.extend(uptime.days);
+            Ok(sealed)
         })
     }
 
@@ -456,7 +478,16 @@ impl Storage for Db {
         // **One lock for both** ⇒ ⇒ no report sees the day twice, and none
         // misses it.
         self.with_write(|conn| {
-            delete_before(conn, end, Some(site), self.layout())?;
+            if site == crate::cold::UPTIME_SITE {
+                // **The uptime's rows are in the main file** ⇒ ⇒ they go by
+                // the moment, not by a website ⇒ ⇒ ⇒.
+                conn.execute(
+                    "DELETE FROM uptime_check WHERE checked_at < ?",
+                    duckdb::params![end],
+                )?;
+            } else {
+                delete_before(conn, end, Some(site), self.layout())?;
+            }
             crate::cold::publish(&cold, site, shards)
         })
     }
@@ -959,8 +990,14 @@ fn revenue(
 /// store does not need one: the filter is a vectorized pass over two columns
 /// (measured: 8.7 ms for a target's 86,400 checks, against 30.9 ms for the
 /// same rows in the control plane's SQLite).
+///
+/// **The cold rows are read as one table with the hot ones** ⇒ ⇒ the panel
+/// does not know where the rows live ⇒ ⇒ (and the shards are filtered by the
+/// target *inside* the read, so the row groups that hold another target are
+/// skipped) ⇒ ⇒ ⇒.
 fn uptime_checks(
     conn: &Connection,
+    cold: Option<&str>,
     target_id: &str,
     since: i64,
     limit: i64,
@@ -971,11 +1008,40 @@ fn uptime_checks(
     // **The limit is a number, not text** — it is clamped here and written
     // into the statement as it is.
     let limit = limit.clamp(1, 10_000);
-    let mut stmt = conn.prepare(
-        "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
-         FROM uptime_check WHERE target_id = ? AND checked_at >= ? ORDER BY checked_at DESC LIMIT ?",
-    )?;
-    let mut rows = stmt.query(duckdb::params![target_id, since, limit])?;
+
+    match cold {
+        // **The cold tier holds some of the checks** ⇒ ⇒ the two are read as
+        // one table ⇒ ⇒ the union is by name (a shard written before a column
+        // was added does not have it ⇒ ⇒ that column is NULL in its rows).
+        Some(cold) => {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+                 FROM (
+                     SELECT * FROM uptime_check WHERE target_id = ? AND checked_at >= ?
+                     UNION ALL BY NAME
+                     {cold} WHERE target_id = ? AND checked_at >= ?
+                 )
+                 ORDER BY checked_at DESC LIMIT ?"
+            ))?;
+            let rows = stmt.query(duckdb::params![target_id, since, target_id, since, limit])?;
+            checks_from(rows)
+        }
+        // **The hot tier alone** — what it was before the uptime had a cold
+        // tier of its own.
+        None => {
+            let mut stmt = conn.prepare(
+                "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+                 FROM uptime_check WHERE target_id = ? AND checked_at >= ?
+                 ORDER BY checked_at DESC LIMIT ?",
+            )?;
+            let rows = stmt.query(duckdb::params![target_id, since, limit])?;
+            checks_from(rows)
+        }
+    }
+}
+
+/// **The rows of a check** — the eight columns of the uptime's own shape.
+fn checks_from(mut rows: duckdb::Rows) -> Result<Vec<crate::uptime::UptimeCheck>> {
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
         let row = DuckRow(row);

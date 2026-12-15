@@ -1800,6 +1800,21 @@ impl Storage for PostgresBackend {
             })?;
         }
 
+        // **The uptime has no site of its own** ⇒ ⇒ its window is the
+        // instance's ⇒ ⇒ (the checks live in the instance's schema, beside
+        // the sites' bookkeeping) ⇒ ⇒ ⇒.
+        if website.is_none() && default_days > 0 {
+            let cutoff = ts(now - chrono::Duration::days(default_days as i64));
+            self.with(|client| async move {
+                Ok(client
+                    .execute(
+                        "DELETE FROM uptime_check WHERE checked_at < $1",
+                        &[&cutoff],
+                    )
+                    .await?)
+            })?;
+        }
+
         Ok((events, revenue))
     }
 

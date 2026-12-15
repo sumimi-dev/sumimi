@@ -21,6 +21,10 @@
 //!   the shards in a part are how the merge finds them: it groups them by
 //!   the range they carry, not by their file name.
 //!
+//! **The uptime has a tree of its own** — the checks of the watched servers
+//! are not a website's rows ⇒ ⇒ they live in the main file ⇒ ⇒ and their
+//! shards live under `data.duckdb.cold/uptime/` (see [`UPTIME_SITE`]) ⇒ ⇒ ⇒.
+//!
 //! ## The second layout: the Iceberg tables
 //!
 //! ```text
@@ -66,6 +70,7 @@ fn columns_of(table: &str) -> &'static [crate::schema::Column] {
     match table {
         "website_event" => crate::schema::EVENT,
         "revenue" => crate::schema::REVENUE,
+        "uptime_check" => crate::schema::UPTIME_CHECK,
         _ => &[],
     }
 }
@@ -190,12 +195,96 @@ fn iceberg_map_value(value: crate::schema::MapValue) -> &'static str {
     }
 }
 
-/// The tables that are sharded — every table with a moment of its own.
+/// **A table that is sharded** — what its shards have to know.
+///
+/// The moment is the column that says when a row happened ⇒ ⇒ the day of a
+/// shard is the day of that column (the uptime's is `checked_at`, not
+/// `created_at` — see [`UPTIME_TABLE`]).
+///
+/// The keys are the order the rows are written in ⇒ ⇒ the columns that are
+/// constant inside a group of rows sit next to each other and compress.
+///
+/// The ids say whether the table carries the event and the visit ids ⇒ ⇒ the
+/// counters of the instance move when its rows leave the hot tier (the
+/// uptime's table carries neither).
+///
+/// The version is the format of the shards: **v1** (ZSTD and a dictionary)
+/// or **v2** (which opens the delta encodings).
+pub struct Sharded {
+    /// The table's name.
+    pub table: &'static str,
+    /// The column that holds the moment.
+    pub moment: &'static str,
+    /// The key of a file of one day.
+    pub key_day: &'static str,
+    /// The key of a file that spans days.
+    pub key_part: &'static str,
+    /// Whether the table carries the ids.
+    pub ids: bool,
+    /// The format of the shards.
+    pub version: &'static str,
+}
+
+/// The tables that are sharded per site — every table with a moment of its own.
 ///
 /// **There is no property table any more** — the properties are in the event
 /// row, in three map columns (see [`crate::props`]), so they are sharded with
 /// the events they belong to.
-pub const TABLES: &[&str] = &["website_event", "revenue"];
+pub const TABLES: &[Sharded] = &[
+    Sharded {
+        table: "website_event",
+        moment: "created_at",
+        key_day: KEY_ONE_DAY,
+        key_part: KEY_SPANS_DAYS,
+        ids: true,
+        version: "v1",
+    },
+    Sharded {
+        table: "revenue",
+        moment: "created_at",
+        key_day: KEY_ONE_DAY,
+        key_part: KEY_SPANS_DAYS,
+        ids: true,
+        version: "v1",
+    },
+];
+
+/// **The uptime's own table** — the checks of the watched servers.
+///
+/// **It is not a site's** ⇒ ⇒ the checks live in the main file (not in a
+/// site's file) and their shards live in their own tree (see [`UPTIME_SITE`]).
+///
+/// **Its key is the target and the moment** ⇒ ⇒ the rows of one target sit
+/// next to each other (the panel reads one target at a time) ⇒ ⇒ and the
+/// moment is the second key ⇒ ⇒ the statistics of a row group answer "which
+/// target, and when".
+///
+/// **Its shards are parquet v2** ⇒ ⇒ (v2 opens the delta encodings ⇒ ⇒ the
+/// moment's neighbours are the checker's own interval ⇒ ⇒ almost a constant ⇒ ⇒
+/// so the moment's column gets tiny ⇒ ⇒ **measured on the real checks (one
+/// day, eight targets, 2175 rows): 5.87 B a row under v1, 4.33 under v2 — 26%
+/// less** ⇒ ⇒ ⇒). **The win is the design's, not the data's** ⇒ ⇒ the
+/// interval is the checker's own ⇒ ⇒ (the web's v2 win was the data's, and
+/// it was 1.26% — see mneme#401) ⇒ ⇒ ⇒.
+pub const UPTIME_TABLE: Sharded = Sharded {
+    table: "uptime_check",
+    moment: "checked_at",
+    key_day: KEY_UPTIME,
+    key_part: KEY_UPTIME,
+    ids: false,
+    version: "v2",
+};
+
+/// **The key of the uptime's shards** — the target, then the moment.
+pub const KEY_UPTIME: &str = "target_id, checked_at";
+
+/// **The uptime's tree in the cold tier** — the directory it lives under.
+///
+/// **The uptime is not a site** ⇒ ⇒ its checks are in the main file ⇒ ⇒ but
+/// the cold tier's shape is per site (a directory, a manifest, a retention)
+/// ⇒ ⇒ so the uptime gets a directory of its own ⇒ ⇒ **and the name is one
+/// no website can have** (the websites' ids are UUIDs) ⇒ ⇒ ⇒.
+pub const UPTIME_SITE: &str = "uptime";
 
 /// The file that says a site has shards.
 ///
@@ -957,13 +1046,12 @@ pub struct Sealed {
 /// moved into place after it is written: a crash never leaves a half-written
 /// shard behind.
 ///
-/// **The shards are parquet v1** ⇒ ⇒ (v2 opens the delta encodings ⇒ ⇒ the
-/// moments get smaller — on the uptime's own rows 5.03 bytes a check under v1,
-/// 2.22 under v2 — but on real traffic the win shrinks to 1.26% while one
-/// column grows 13% ⇒ ⇒ ⇒ so the shards stay v1 ✓ ⇒ ⇒ ⇒). **The v2 shards of
-/// an instance that has written them are still read** ⇒ ⇒ (DuckDB reads both ✓
-/// ⇒ ⇒ the two generations sit in the same directory without a migration ✓ ⇒
-/// ⇒ ⇒).
+/// **The web's shards are parquet v1** ⇒ ⇒ (v2 opens the delta encodings ⇒ ⇒
+/// the moments get smaller on some data — but on real traffic the win shrinks
+/// to 1.26% while one column grows 13% ⇒ ⇒ ⇒ so the web's shards stay v1 ✓ ⇒
+/// ⇒ ⇒). **The v2 shards of an instance that has written them are still read**
+/// ⇒ ⇒ (DuckDB reads both ✓ ⇒ ⇒ the two generations sit in the same
+/// directory without a migration ✓ ⇒ ⇒ ⇒).
 pub fn seal_day(
     conn: &Connection,
     cold: &Cold,
@@ -972,10 +1060,49 @@ pub fn seal_day(
     day: NaiveDate,
     instance: u128,
 ) -> Result<Sealed> {
+    let mut sealed = Sealed::default();
+    for table in TABLES {
+        seal_table(conn, cold, catalog, site, table, day, instance, &mut sealed)?;
+    }
+    Ok(sealed)
+}
+
+/// **Seal one table of one day** — its rows of that day become a shard.
+///
+/// **The catalog is the site's own file** (or empty, for the tables of the
+/// main file — the uptime's checks live there).
+fn seal_table(
+    conn: &Connection,
+    cold: &Cold,
+    catalog: &str,
+    site: &str,
+    table: &Sharded,
+    day: NaiveDate,
+    instance: u128,
+    sealed: &mut Sealed,
+) -> Result<()> {
     let start = day.and_hms_opt(0, 0, 0).unwrap();
     let end = start + Duration::days(1);
     let directory = cold.part_dir(site, part_start(day));
-    let mut sealed = Sealed::default();
+    let source = source_of(catalog, table.table);
+    let name = table.table;
+
+    // **How many rows the shard will hold** — every row of that day,
+    // including the ones another instance brought with it.
+    let count: i64 = conn
+        .query_row(
+            &format!(
+                "SELECT count(*) FROM {source} \
+                 WHERE {moment} >= ? AND {moment} < ?",
+                moment = table.moment
+            ),
+            duckdb::params![start, end],
+            |row| row.get(0),
+        )
+        .with_context(|| format!("counting the rows of {name} on {day}"))?;
+    if count == 0 {
+        return Ok(());
+    }
 
     // **The ranges of this instance's ids** — the rows of another instance
     // (rows that came with a site that moved here) are not ours to continue.
@@ -992,106 +1119,111 @@ pub fn seal_day(
         crate::event_id::COUNTER_MAX,
     );
 
-    for table in TABLES {
-        // **How many rows the shard will hold** — every row of that day,
-        // including the ones another instance brought with it.
-        let count: i64 = conn
-            .query_row(
-                &format!(
-                    "SELECT count(*) FROM {catalog}.{table} \
-                     WHERE created_at >= ? AND created_at < ?"
-                ),
-                duckdb::params![start, end],
-                |row| row.get(0),
-            )
-            .with_context(|| format!("counting the rows of {table} on {day}"))?;
-        if count == 0 {
-            continue;
-        }
-
-        // The nil id stands for "none": the crate cannot read a NULL uuid
-        // (it panics), and the nil id's counter is zero — which is what an
-        // empty day means.
-        let nil = "'00000000-0000-0000-0000-000000000000'::UUID";
-        // **The counters only move for the rows this instance minted** — the
-        // rows of another instance are somebody else's to continue.
+    // The nil id stands for "none": the crate cannot read a NULL uuid
+    // (it panics), and the nil id's counter is zero — which is what an
+    // empty day means.
+    let nil = "'00000000-0000-0000-0000-000000000000'::UUID";
+    // **The counters only move for the rows this instance minted** — the
+    // rows of another instance are somebody else's to continue.
+    if table.ids {
         let largest_event: uuid::Uuid = conn
             .query_row(
                 &format!(
-                    "SELECT COALESCE(MAX(event_id), {nil}) FROM {catalog}.{table} \
-                     WHERE created_at >= ? AND created_at < ? \
-                       AND (event_id IS NULL OR event_id BETWEEN ? AND ?)"
+                    "SELECT COALESCE(MAX(event_id), {nil}) FROM {source} \
+                     WHERE {moment} >= ? AND {moment} < ? \
+                       AND (event_id IS NULL OR event_id BETWEEN ? AND ?)",
+                    moment = table.moment
                 ),
                 duckdb::params![start, end, event_low, event_high],
                 |row| row.get(0),
             )
-            .with_context(|| format!("finding the largest event id of {table} on {day}"))?;
+            .with_context(|| format!("finding the largest event id of {name} on {day}"))?;
         sealed.event_counter = sealed
             .event_counter
             .max(crate::event_id::counter_of(&largest_event));
 
         // **Only the ids of this instance count.**
-        {
-            let largest_visit: uuid::Uuid = conn.query_row(
-                &format!(
-                    "SELECT COALESCE(MAX(visit_id), {nil}) FROM {catalog}.{table} \
-                     WHERE created_at >= ? AND created_at < ? \
-                       AND (visit_id IS NULL OR visit_id BETWEEN ? AND ?)"
-                ),
-                duckdb::params![start, end, visit_low, visit_high],
-                |row| row.get(0),
-            )?;
-            sealed.visit_counter = sealed
-                .visit_counter
-                .max(crate::event_id::counter_of(&largest_visit));
-        }
-
-        // **The shard waits in the hidden directory** ⇒ ⇒ the glob the
-        // reports read does not see it ⇒ ⇒ the day is still hot, and the
-        // two do not count it twice.
-        let file = directory.join(Cold::shard_name(table, start, end));
-        let waiting = cold
-            .pending_dir(site, part_start(day))
-            .join(Cold::shard_name(table, start, end));
-        std::fs::create_dir_all(waiting.parent().unwrap())
-            .with_context(|| format!("creating {}", waiting.parent().unwrap().display()))?;
-        let temporary = waiting.with_file_name(format!(
-            "{}.tmp",
-            waiting.file_name().unwrap().to_string_lossy()
-        ));
-
-        conn.execute_batch(&format!(
-            "COPY (SELECT * FROM {catalog}.{table} \
-               WHERE created_at >= TIMESTAMP '{start}' AND created_at < TIMESTAMP '{end}' \
-               ORDER BY {key}) \
-             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}})",
-            temporary.to_string_lossy().replace('\'', "''"),
-            ids = field_ids(table),
-            key = KEY_ONE_DAY
-        ))
-        .with_context(|| format!("writing the shard of {table} for {day}"))?;
-        std::fs::rename(&temporary, &waiting).with_context(|| {
-            format!("moving the shard of {table} for {day} into the waiting room")
-        })?;
-
-        sealed.shards.push(Shard {
-            site: site.to_string(),
-            // **The file that is there now** — the waiting one.
-            path: waiting,
-            // **The name it will have** — the key in the bucket and the name
-            // the reports' glob will match.
-            relative: file
-                .strip_prefix(cold.site_dir(site))
-                .unwrap_or(&file)
-                .to_path_buf(),
-            start,
-            end,
-            rows: count,
-        });
-        sealed.rows += count;
+        let largest_visit: uuid::Uuid = conn.query_row(
+            &format!(
+                "SELECT COALESCE(MAX(visit_id), {nil}) FROM {source} \
+                 WHERE {moment} >= ? AND {moment} < ? \
+                   AND (visit_id IS NULL OR visit_id BETWEEN ? AND ?)",
+                moment = table.moment
+            ),
+            duckdb::params![start, end, visit_low, visit_high],
+            |row| row.get(0),
+        )?;
+        sealed.visit_counter = sealed
+            .visit_counter
+            .max(crate::event_id::counter_of(&largest_visit));
     }
 
-    Ok(sealed)
+    // **The shard waits in the hidden directory** ⇒ ⇒ the glob the
+    // reports read does not see it ⇒ ⇒ the day is still hot, and the
+    // two do not count it twice.
+    let file = directory.join(Cold::shard_name(table.table, start, end));
+    let waiting = cold
+        .pending_dir(site, part_start(day))
+        .join(Cold::shard_name(table.table, start, end));
+    std::fs::create_dir_all(waiting.parent().unwrap())
+        .with_context(|| format!("creating {}", waiting.parent().unwrap().display()))?;
+    let temporary = waiting.with_file_name(format!(
+        "{}.tmp",
+        waiting.file_name().unwrap().to_string_lossy()
+    ));
+
+    conn.execute_batch(&format!(
+        "COPY (SELECT * FROM {source} \
+           WHERE {moment} >= TIMESTAMP '{start}' AND {moment} < TIMESTAMP '{end}' \
+           ORDER BY {key}) \
+         TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}}{version})",
+        temporary.to_string_lossy().replace('\'', "''"),
+        ids = field_ids(table.table),
+        key = table.key_day,
+        moment = table.moment,
+        version = version_option(table.version)
+    ))
+    .with_context(|| format!("writing the shard of {name} for {day}"))?;
+    std::fs::rename(&temporary, &waiting).with_context(|| {
+        format!("moving the shard of {name} for {day} into the waiting room")
+    })?;
+
+    sealed.shards.push(Shard {
+        site: site.to_string(),
+        // **The file that is there now** — the waiting one.
+        path: waiting,
+        // **The name it will have** — the key in the bucket and the name
+        // the reports' glob will match.
+        relative: file
+            .strip_prefix(cold.site_dir(site))
+            .unwrap_or(&file)
+            .to_path_buf(),
+        start,
+        end,
+        rows: count,
+    });
+    sealed.rows += count;
+    Ok(())
+}
+
+/// **The table's name, with the catalog it lives in** — the site's own file,
+/// or the main file (the catalog is then empty).
+fn source_of(catalog: &str, table: &str) -> String {
+    if catalog.is_empty() {
+        table.to_string()
+    } else {
+        format!("{catalog}.{table}")
+    }
+}
+
+/// **The COPY option of a format** — v1 is the writer's default, so it says
+/// nothing; v2 opens the delta encodings.
+fn version_option(version: &str) -> String {
+    if version == "v1" {
+        String::new()
+    } else {
+        format!(", PARQUET_VERSION '{version}'")
+    }
 }
 
 /// Publish the shards that are waiting: they become the visible ones.
@@ -1219,12 +1351,17 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
             "{}.tmp",
             file.file_name().unwrap().to_string_lossy()
         ));
+        // **The key and the format are the table's own** — the web's tables
+        // are keyed by the visit and the event, the uptime's by the target and
+        // the moment.
+        let sharded = sharded_of(&table);
         conn.execute_batch(&format!(
             "COPY (SELECT * FROM read_parquet([{list}]) ORDER BY {key}) \
-             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}})",
+             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}}{version})",
             temporary.to_string_lossy().replace('\'', "''"),
             ids = field_ids(&table),
-            key = KEY_SPANS_DAYS
+            key = sharded.key_part,
+            version = version_option(sharded.version)
         ))
         .with_context(|| format!("merging the shards of {table} for the part of {part}"))?;
         std::fs::rename(&temporary, &file)
@@ -1235,6 +1372,19 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
         written.push(file);
     }
     Ok(written)
+}
+
+/// **The table a shard's name belongs to** — what the shards of a directory
+/// have to know.
+///
+/// **The name of a table that is not sharded is not sharded** ⇒ ⇒ it falls
+/// back to the web's shape (the visit, then the event) ⇒ ⇒ that can only
+/// happen with a file that was put there by hand.
+fn sharded_of(table: &str) -> &'static Sharded {
+    match table {
+        "uptime_check" => &UPTIME_TABLE,
+        _ => &TABLES[0],
+    }
 }
 
 /// Seal the days that are due, and let the hot tier go of them.
@@ -1284,13 +1434,13 @@ pub fn seal_due(
             for table in TABLES {
                 let published = cold
                     .part_dir(&id, part)
-                    .join(Cold::shard_name(table, start, end));
+                    .join(Cold::shard_name(table.table, start, end));
                 if published.exists() {
                     continue;
                 }
                 let waiting_file = cold
                     .pending_dir(&id, part)
-                    .join(Cold::shard_name(table, start, end));
+                    .join(Cold::shard_name(table.table, start, end));
                 if waiting_file.exists() {
                     // **Interrupted** — the shard was written but the upload
                     // or the publication did not happen ⇒ ⇒ it goes into the
@@ -1352,6 +1502,91 @@ pub fn seal_due(
     Ok(total)
 }
 
+/// **Seal the days of the uptime that are due** — the checks of a day become a
+/// shard, and the hot rows go after the shard has been read back.
+///
+/// **The uptime is not a site** ⇒ ⇒ its days come from the main file's
+/// table, not from a site's file ⇒ ⇒ and its shards live in their own tree
+/// (see [`UPTIME_SITE`]) ⇒ ⇒ ⇒.
+///
+/// **The three states of a day** — published (it is sealed), waiting (the
+/// shard was written but the publication did not happen ⇒ ⇒ it goes into the
+/// upload again, and it is not written a second time), or missing (it is
+/// written now).
+pub fn seal_due_uptime(
+    conn: &Connection,
+    cold: &Cold,
+    grace_days: i64,
+    today: NaiveDate,
+) -> Result<Sealed> {
+    let last = today - Duration::days(grace_days + 1);
+    let mut total = Sealed::default();
+
+    // **The oldest check still in the hot tier** — the days before it are
+    // sealed already (their rows are gone).
+    let earliest: Option<NaiveDateTime> =
+        conn.query_row("SELECT min(checked_at) FROM uptime_check", [], |row| row.get(0))?;
+    let Some(earliest) = earliest else {
+        return Ok(total);
+    };
+
+    let mut day = earliest.date();
+    while day <= last {
+        let start = day.and_hms_opt(0, 0, 0).unwrap();
+        let end = start + Duration::days(1);
+        let part = part_start(day);
+        let published = cold
+            .part_dir(UPTIME_SITE, part)
+            .join(Cold::shard_name(UPTIME_TABLE.table, start, end));
+        let waiting_file = cold
+            .pending_dir(UPTIME_SITE, part)
+            .join(Cold::shard_name(UPTIME_TABLE.table, start, end));
+
+        if published.exists() {
+            // **Sealed already** — nothing to do.
+        } else if waiting_file.exists() {
+            // **Interrupted** — the shard was written but the upload or the
+            // publication did not happen ⇒ ⇒ it goes into the upload again.
+            let rows = rows_of(conn, &waiting_file)?;
+            total.rows += rows;
+            total.shards.push(Shard {
+                site: UPTIME_SITE.to_string(),
+                path: waiting_file,
+                relative: published
+                    .strip_prefix(cold.site_dir(UPTIME_SITE))
+                    .unwrap_or(&published)
+                    .to_path_buf(),
+                start,
+                end,
+                rows,
+            });
+        } else {
+            let mut sealed = Sealed::default();
+            seal_table(
+                conn,
+                cold,
+                "",
+                UPTIME_SITE,
+                &UPTIME_TABLE,
+                day,
+                0,
+                &mut sealed,
+            )?;
+            for shard in &sealed.shards {
+                // **Read it back.** A shard that was written but cannot be
+                // read — or that lost rows on the way — is not a backup.
+                verify(conn, &shard.path, shard.rows)?;
+            }
+            total.rows += sealed.rows;
+            total.shards.extend(sealed.shards);
+        }
+
+        total.days.push((UPTIME_SITE.to_string(), day));
+        day += Duration::days(1);
+    }
+    Ok(total)
+}
+
 /// Delete the hot rows of the days that were sealed.
 ///
 /// **Only after the backup is verified** — a shard that was not uploaded (or
@@ -1393,6 +1628,9 @@ fn delete_hot(
 /// shard and the part's shard would both hold those rows.
 ///
 /// The merge is idempotent: a part that is already one shard is left alone.
+///
+/// **The uptime's tree is merged too** ⇒ ⇒ its own directory, its own key
+/// (the target and the moment) ⇒ ⇒ ⇒.
 pub fn merge_due(
     conn: &Connection,
     cold: &Cold,
@@ -1402,9 +1640,25 @@ pub fn merge_due(
     let last = today - Duration::days(grace_days + 1);
     let mut merged = Vec::new();
     for id in crate::db::site_ids(conn)? {
-        let directory = cold.site_dir(&id);
+        merged.extend(merge_tree(conn, cold, &id, last)?);
+    }
+    merged.extend(merge_tree(conn, cold, UPTIME_SITE, last)?);
+    Ok(merged)
+}
+
+/// **Merge the parts of one tree** — the directory of a site, or of the
+/// uptime.
+fn merge_tree(
+    conn: &Connection,
+    cold: &Cold,
+    id: &str,
+    last: NaiveDate,
+) -> Result<Vec<PathBuf>> {
+    let mut merged = Vec::new();
+    {
+        let directory = cold.site_dir(id);
         if !directory.is_dir() {
-            continue;
+            return Ok(merged);
         }
         let mut parts: Vec<NaiveDate> = Vec::new();
         for entry in std::fs::read_dir(&directory)? {
@@ -1427,13 +1681,13 @@ pub fn merge_due(
             // is not visible yet, and the part's shard would hold its rows
             // while the day's own shard would be published later ⇒ ⇒ the
             // part would be counted twice.
-            if cold.pending_dir(&id, part).is_dir() && std::fs::read_dir(cold.pending_dir(&id, part))?
+            if cold.pending_dir(id, part).is_dir() && std::fs::read_dir(cold.pending_dir(id, part))?
                 .filter_map(|entry| entry.ok())
                 .any(|entry| entry.path().extension().and_then(|e| e.to_str()) == Some("parquet"))
             {
                 continue;
             }
-            merged.extend(merge_directory(conn, &cold.part_dir(&id, part))?);
+            merged.extend(merge_directory(conn, &cold.part_dir(id, part))?);
         }
     }
     Ok(merged)

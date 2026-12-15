@@ -2299,6 +2299,17 @@ INSERT INTO {table} (
                 events += site_events;
                 revenue += site_revenue;
             }
+
+            // **The uptime has no site of its own** ⇒ ⇒ its window is the
+            // instance's ⇒ ⇒ (the checks live in the main file, beside the
+            // sites' bookkeeping) ⇒ ⇒ ⇒.
+            if website.is_none() && default_days > 0 {
+                let cutoff = now - chrono::Duration::days(default_days as i64);
+                conn.execute(
+                    "DELETE FROM uptime_check WHERE checked_at < ?",
+                    params![ts(cutoff)],
+                )?;
+            }
             Ok((events, revenue))
         })
     }

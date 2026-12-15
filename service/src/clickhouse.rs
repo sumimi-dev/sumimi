@@ -1308,6 +1308,19 @@ impl Storage for ClickHouseBackend {
             events += removed_events;
             revenue += removed_revenue;
         }
+
+        // **The uptime has no site of its own** ⇒ ⇒ its window is the
+        // instance's ⇒ ⇒ (the checks live in the instance's schema, beside
+        // the sites' bookkeeping) ⇒ ⇒ ⇒.
+        if website.is_none() && default_days > 0 {
+            let cutoff = moment(Some(now - chrono::Duration::days(default_days as i64)));
+            let rows = self.count(&format!("uptime_check WHERE checked_at < {cutoff}"))?;
+            if rows > 0 {
+                self.execute(&format!(
+                    "ALTER TABLE uptime_check DELETE WHERE checked_at < {cutoff}"
+                ))?;
+            }
+        }
         Ok((events, revenue))
     }
 

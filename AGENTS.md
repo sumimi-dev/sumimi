@@ -82,7 +82,7 @@ The defaults are chosen for the deployment target, not for a workstation:
 | `SUMIMI_STORE_TITLES` | **on** | Whether to store the page title. It is the site's own content ⇒ ⇒ it is kept; set it to `0` to leave it out. |
 | `SUMIMI_STORE_REFERRER_PATH` | **on** | Whether to store the referrer's path (besides its host). Plausible stores it too. |
 | `SUMIMI_STORE_REFERRER_QUERY` | **on** | Whether to store the referrer's query — the part that can carry a person's data. **Umami keeps it too**, so a migration does not change what is collected. Plausible drops it. |
-| `SUMIMI_RETENTION_DAYS` | **0** | The retention window in days — for every website that does not set its own (`0` = keep forever). **The deletion rides along with the cold tier's export** (`seal_cold` ⇒ `prune`), so there is no timer of its own. The cold tier's shards go by the range in their file name ⇒ ⇒ a shard that straddles the boundary stays ⇒ ⇒ the window is a steady one, not an exact one. |
+| `SUMIMI_RETENTION_DAYS` | **0** | The retention window in days — for every website that does not set its own (`0` = keep forever), and **the uptime's checks** (they are the instance's, not a website's). **The deletion rides along with the cold tier's export** (`seal_cold` ⇒ `prune`), so there is no timer of its own. The cold tier's shards go by the range in their file name ⇒ ⇒ a shard that straddles the boundary stays ⇒ ⇒ the window is a steady one, not an exact one. |
 | `SUMIMI_WARN_DISK_PERCENT` | **30** | When the disk the data is on has to be talked about: the percentage of free space below which the instance says so. The warning comes while there is still room — a disk that is full has already stopped the instance. |
 | `SUMIMI_WARN_MEMORY_PERCENT` | **80** | When the memory has to be talked about: the percentage of the budget the process may hold, above which the instance says so. |
 | `SUMIMI_KEEP_QUERY` | **on** | Whether to store the raw query string. **Umami keeps it too**, so an instance that came from Umami collects the same thing and the numbers do not drift after the migration. The marketing parameters are parsed out of it either way. Plausible drops it. |
@@ -193,12 +193,12 @@ flowchart TB
       accounts["the accounts · the orgs · the memberships"]
       ownership["website_org<br/>which org a website belongs to"]
       keys["the API keys<br/>hashed, never read back"]
-      uptime["the uptime<br/>targets · checks · endpoints"]
+      uptime["the uptime<br/>targets · endpoints"]
     end
     subgraph data["the data plane · DuckDB"]
-      registry["data.duckdb<br/>the sites · the bookkeeping"]
+      registry["data.duckdb<br/>the sites · the bookkeeping<br/>the uptime's checks"]
       events["data.duckdb.sites/site-id.duckdb<br/>the facts of one website"]
-      cold["data.duckdb.cold/v18/site-id/<br/>the Parquet shards"]
+      cold["data.duckdb.cold/v18/<br/>site-id/ · uptime/<br/>the Parquet shards"]
     end
   end
   api --> control
@@ -210,14 +210,14 @@ flowchart TB
 ```mermaid
 flowchart TD
   root["the instance directory"]
-  root --> control["instance.sqlite<br/>the accounts · the orgs · the memberships<br/>website_org · the API keys · the uptime"]
+  root --> control["instance.sqlite<br/>the accounts · the orgs · the memberships<br/>website_org · the API keys · the uptime's targets"]
   root --> main["data.duckdb<br/>the sites · the bookkeeping"]
   root --> sites["data.duckdb.sites/"]
   root --> cold["data.duckdb.cold/v18/"]
   root --> favicons["favicons/<br/>one icon per website"]
   root --> misc["logs/ · acme/ · geoip/<br/>jwt-secret · session-key"]
   sites --> site["site-id.duckdb<br/>the facts of one website"]
-  cold --> shards["site-id/<br/>the Parquet shards<br/>one directory per website"]
+  cold --> shards["site-id/ · uptime/<br/>the Parquet shards<br/>one directory per website,<br/>and one for the uptime's checks"]
 ```
 
 **An instance is a directory.** The events (DuckDB or SQLite) and the control plane

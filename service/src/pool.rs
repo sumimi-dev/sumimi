@@ -347,6 +347,41 @@ impl Db {
             .with_remote(remote)
     }
 
+    /// **The uptime's rows in the cold tier** — the shards of the uptime's
+    /// own tree.
+    ///
+    /// **The uptime is not a site** ⇒ ⇒ its checks live in the main file ⇒ ⇒
+    /// but the cold tier's shape is per site (a directory, a manifest, a
+    /// retention) ⇒ ⇒ so the uptime has a tree of its own (see
+    /// [`crate::cold::UPTIME_SITE`]) ⇒ ⇒ and its manifest is its own ⇒ ⇒ ⇒.
+    ///
+    /// `None` when there is nothing to read — the panel then reads the hot
+    /// rows alone, which is what it did before the cold tier held the
+    /// uptime's checks.
+    pub fn uptime_read_expr(&self) -> Option<String> {
+        let remote = self
+            .remote
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone();
+        if let Some(mut remote) = remote {
+            // **An address cannot be globbed** ⇒ ⇒ the list of the shards comes
+            // from the manifest beside them.
+            if remote.url.is_some() {
+                if let Err(error) = remote.load_manifest(crate::cold::UPTIME_SITE) {
+                    tracing::warn!(%error, "the manifest of the uptime's cold tier could not be read");
+                }
+            }
+            let expr = remote.read_expr(crate::cold::UPTIME_SITE, "uptime_check");
+            if expr.is_empty() {
+                return None;
+            }
+            return Some(expr);
+        }
+        self.cold
+            .read_expr(crate::cold::UPTIME_SITE, "uptime_check")
+    }
+
     /// Read the cold tier from a bucket instead of from beside the file.
     ///
     /// **The connection learns the bucket** ⇒ ⇒ the S3 settings and the

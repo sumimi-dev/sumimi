@@ -482,3 +482,204 @@ fn the_retention_window_takes_the_shards_too() {
         "the rows that are out of the window are not counted any more"
     );
 }
+
+/// **The uptime has a cold tier of its own.**
+///
+/// **The checks are not a website's rows** ⇒ ⇒ they live in the main file ⇒ ⇒
+/// their shards live in a tree of their own ⇒ ⇒ but the way they leave the
+/// hot tier is the web's way: a day becomes a shard, the shard is read back,
+/// and only then do the hot rows go ⇒ ⇒ ⇒.
+#[test]
+fn the_uptime_has_a_cold_tier_of_its_own() {
+    let directory = Temp::new("cold-uptime");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    // **The checks of two targets over three days** —— old enough to be
+    // sealed (the seal leaves the last day alone).
+    let now = chrono::Utc::now().naive_utc();
+    let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..24)
+        .map(|index| sumimi_service::uptime::UptimeCheck {
+            target_id: if index % 2 == 0 { "target-a" } else { "target-b" }.to_string(),
+            at: now - chrono::Duration::days(2 + index % 3) + chrono::Duration::minutes(index),
+            ok: index % 5 != 0,
+            status: Some(200),
+            latency_ms: Some(100 + index as u64),
+            error: None,
+            network_ok: None,
+            url: Some("https://example.com/health".to_string()),
+        })
+        .collect();
+    db.write_uptime_checks(&checks).unwrap();
+
+    let since = (now - chrono::Duration::days(7)).and_utc().timestamp();
+    let before = db.uptime_checks("target-a", since, 100).unwrap();
+    assert_eq!(before.len(), 12, "the twelve checks of the target should be there");
+
+    // **The cold tier's turn** —— the uptime's days are sealed with the web's.
+    let sealed = db.seal_cold(0).unwrap();
+    assert!(
+        sealed.rows > 0,
+        "the uptime's checks should have been sealed"
+    );
+    assert!(
+        sealed
+            .days
+            .iter()
+            .any(|(site, _)| site == sumimi_service::cold::UPTIME_SITE),
+        "the uptime's days should be in the list"
+    );
+
+    // **The hot rows are still there** —— they go only after the backup.
+    let hot: i64 = db
+        .with_read(|conn| {
+            let count: i64 =
+                conn.query_row("SELECT count(*) FROM uptime_check", [], |row| row.get(0))?;
+            Ok(count)
+        })
+        .unwrap();
+    assert_eq!(hot, 24, "the seal does not delete the hot rows");
+
+    // **Now they go** —— what the job does once the backup is verified.
+    for (site, day) in &sealed.days {
+        db.finish_cold(site, *day, &sealed.shards).unwrap();
+    }
+    let hot: i64 = db
+        .with_read(|conn| {
+            let count: i64 =
+                conn.query_row("SELECT count(*) FROM uptime_check", [], |row| row.get(0))?;
+            Ok(count)
+        })
+        .unwrap();
+    assert_eq!(hot, 0, "the hot rows should have gone into the shards");
+
+    // **The panel reads the same rows** —— the cold tier and the hot tier are
+    // one table.
+    let after = db.uptime_checks("target-a", since, 100).unwrap();
+    assert_eq!(
+        after.len(),
+        before.len(),
+        "the rows moved, the answers did not"
+    );
+    assert_eq!(
+        after[0].at, before[0].at,
+        "the newest check is the same one"
+    );
+    assert_eq!(after[0].latency_ms, before[0].latency_ms);
+}
+
+/// **The uptime's rows have a retention window too.**
+///
+/// **The window is about the disk** ⇒ ⇒ the checks that are out of it go from
+/// the hot tier and from the shards ⇒ ⇒ ⇒.
+#[test]
+fn the_uptime_rows_have_a_retention_window() {
+    let directory = Temp::new("cold-uptime-prune");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..12)
+        .map(|index| sumimi_service::uptime::UptimeCheck {
+            target_id: "target-a".to_string(),
+            at: now - chrono::Duration::days(3 + index % 3),
+            ok: true,
+            status: Some(200),
+            latency_ms: Some(120),
+            error: None,
+            network_ok: None,
+            url: None,
+        })
+        .collect();
+    db.write_uptime_checks(&checks).unwrap();
+
+    let sealed = db.seal_cold(0).unwrap();
+    for (site, day) in &sealed.days {
+        db.finish_cold(site, *day, &sealed.shards).unwrap();
+    }
+    assert!(
+        db.cold().has_shards(sumimi_service::cold::UPTIME_SITE),
+        "the shards should be there"
+    );
+
+    // **The prune** —— the window is one day, the checks are three days old.
+    db.prune(None, 1).unwrap();
+
+    let hot: i64 = db
+        .with_read(|conn| {
+            let count: i64 =
+                conn.query_row("SELECT count(*) FROM uptime_check", [], |row| row.get(0))?;
+            Ok(count)
+        })
+        .unwrap();
+    assert_eq!(hot, 0, "the checks that are out of the window are gone");
+
+    let since = (now - chrono::Duration::days(7)).and_utc().timestamp();
+    let after = db.uptime_checks("target-a", since, 100).unwrap();
+    assert!(
+        after.is_empty(),
+        "the checks that are out of the window are not counted any more"
+    );
+}
+
+/// **The uptime's shards are folded into parts, like the web's.**
+///
+/// **The merge is the same flow** ⇒ ⇒ the days of a part become one shard ⇒ ⇒
+/// and the panel does not notice ⇒ ⇒ ⇒.
+///
+/// **The format is the uptime's own** ⇒ ⇒ v2 (the delta encodings — the
+/// moment's neighbours are the checker's interval) ⇒ ⇒ while the web's
+/// shards stay v1 ⇒ ⇒ ⇒.
+#[test]
+fn the_uptime_parts_are_folded_and_keep_their_format() {
+    let directory = Temp::new("cold-uptime-merge");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    // **Ten days of checks** —— enough for a whole part to be complete.
+    let now = chrono::Utc::now().naive_utc();
+    let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..40)
+        .map(|index| sumimi_service::uptime::UptimeCheck {
+            target_id: "target-a".to_string(),
+            at: now - chrono::Duration::days(10) + chrono::Duration::hours(index),
+            ok: true,
+            status: Some(200),
+            latency_ms: Some(120),
+            error: None,
+            network_ok: None,
+            url: None,
+        })
+        .collect();
+    db.write_uptime_checks(&checks).unwrap();
+
+    let sealed = db.seal_cold(0).unwrap();
+    for (site, day) in &sealed.days {
+        db.finish_cold(site, *day, &sealed.shards).unwrap();
+    }
+
+    // **The shards are v2** —— the format the uptime's own rows earn.
+    let version = db
+        .with_read(|conn| {
+            let glob = db
+                .cold()
+                .site_dir(sumimi_service::cold::UPTIME_SITE)
+                .join("part=*")
+                .join("uptime_check.sumimi.*.parquet")
+                .to_string_lossy()
+                .replace('\'', "''");
+            let version: i64 = conn.query_row(
+                &format!("SELECT DISTINCT format_version FROM parquet_file_metadata('{glob}')"),
+                [],
+                |row| row.get(0),
+            )?;
+            Ok(version)
+        })
+        .unwrap();
+    assert_eq!(version, 2, "the uptime's shards are parquet v2");
+
+    // **The part is folded** —— one shard holds the week's checks.
+    let merged = db.merge_cold(0).unwrap();
+    assert!(!merged.is_empty(), "a part should have been folded");
+
+    // **The panel reads the same rows** —— the fold did not change anything.
+    let since = (now - chrono::Duration::days(30)).and_utc().timestamp();
+    let after = db.uptime_checks("target-a", since, 100).unwrap();
+    assert_eq!(after.len(), 40, "the forty checks should still be there");
+}
