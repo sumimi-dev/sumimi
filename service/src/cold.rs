@@ -1055,26 +1055,25 @@ pub struct Sealed {
 pub fn seal_day(
     conn: &Connection,
     cold: &Cold,
-    catalog: &str,
     site: &str,
     day: NaiveDate,
     instance: u128,
 ) -> Result<Sealed> {
     let mut sealed = Sealed::default();
     for table in TABLES {
-        seal_table(conn, cold, catalog, site, table, day, instance, &mut sealed)?;
+        seal_table(conn, cold, site, table, day, instance, &mut sealed)?;
     }
     Ok(sealed)
 }
 
 /// **Seal one table of one day** — its rows of that day become a shard.
 ///
-/// **The catalog is the site's own file** (or empty, for the tables of the
-/// main file — the uptime's checks live there).
+/// **Where the rows are read from** is the site's own file (the tables of the
+/// web) or the main file (the uptime's checks) ⇒ ⇒ that is what the site
+/// says: the uptime is the instance's, not a site's ⇒ ⇒ ⇒.
 fn seal_table(
     conn: &Connection,
     cold: &Cold,
-    catalog: &str,
     site: &str,
     table: &Sharded,
     day: NaiveDate,
@@ -1084,7 +1083,7 @@ fn seal_table(
     let start = day.and_hms_opt(0, 0, 0).unwrap();
     let end = start + Duration::days(1);
     let directory = cold.part_dir(site, part_start(day));
-    let source = source_of(catalog, table.table);
+    let source = source_of(&catalog_of(site), table.table);
     let name = table.table;
 
     // **How many rows the shard will hold** — every row of that day,
@@ -1213,6 +1212,20 @@ fn source_of(catalog: &str, table: &str) -> String {
         table.to_string()
     } else {
         format!("{catalog}.{table}")
+    }
+}
+
+/// **Where a tree's tables are read from** — the site's own file, or the main
+/// file.
+///
+/// **The uptime is the instance's** ⇒ ⇒ its checks are in the main file ⇒ ⇒
+/// and every other tree is a site's ⇒ ⇒ its tables are in the site's file ⇒
+/// ⇒ ⇒.
+fn catalog_of(site: &str) -> String {
+    if site == UPTIME_SITE {
+        String::new()
+    } else {
+        crate::db::site_alias(site)
     }
 }
 
@@ -1408,6 +1421,7 @@ pub fn seal_due(
     let mut total = Sealed::default();
 
     for id in crate::db::site_ids(conn)? {
+        // **The site's own file** — the facts are in it.
         let alias = crate::db::site_alias(&id);
 
         // **The oldest row still in the hot tier** — the days before it are
@@ -1463,7 +1477,7 @@ pub fn seal_due(
             }
 
             if missing {
-                let sealed = seal_day(conn, cold, &alias, &id, day, instance)?;
+                let sealed = seal_day(conn, cold, &id, day, instance)?;
                 for shard in &sealed.shards {
                     // **Read it back.** A shard that was written but cannot be
                     // read — or that lost rows on the way — is not a backup.
@@ -1565,7 +1579,6 @@ pub fn seal_due_uptime(
             seal_table(
                 conn,
                 cold,
-                "",
                 UPTIME_SITE,
                 &UPTIME_TABLE,
                 day,

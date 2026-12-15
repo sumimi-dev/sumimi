@@ -264,7 +264,7 @@ fn main() -> Result<()> {
     let conn = build(&checks)?;
     let per_target_day = (86_400 / 300) as i64;
 
-    let mut report = |name: &str, shard: &Shard| {
+    let report = |name: &str, shard: &Shard| {
         println!(
             "{name:<24} {:>10} B · {:>6.2} B/row · {:>8.4} s write",
             shard.bytes,
@@ -326,7 +326,7 @@ fn main() -> Result<()> {
             target_glob.push_str(&format!(
                 "{}{}",
                 if target_glob.is_empty() { "" } else { "," },
-                format!("'{}'", shard.path.to_string_lossy())
+                format_args!("'{}'", shard.path.to_string_lossy())
             ));
         }
         println!(
