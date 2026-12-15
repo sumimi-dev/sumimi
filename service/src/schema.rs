@@ -485,18 +485,23 @@ pub const META: &[Column] = &[
 /// statement is a column that breaks one day.
 ///
 /// **The three columns that say what happened** are the check's own: whether
-/// the server answered (`ok`), the status it answered with (`status`), and
+/// the server answered (`ok`), the status it answered with (`http_code`), and
 /// how long it took (`latency_ms`). **The two that say whose fault it was**
 /// are `network_ok` (ours, not the site's) and `error` (what went wrong).
 ///
 /// ⇒ ⇒ `network_ok` is **null when the question did not arise** — a check
 /// that succeeded says nothing about our network ⇒ ⇒ — and that is not the
 /// same as `false` (we were offline) ⇒ ⇒.
+///
+/// ⇒ ⇒ **The column is `http_code`, not `status`** ⇒ ⇒ (the uptime is HTTP
+/// for the ninety per cent ⇒ ⇒ — the code the server answered with belongs
+/// to the HTTP layer ⇒ ⇒ — and a column that says what it is does not have
+/// to be renamed the day another kind of check arrives ⇒ ⇒) ⇒ ⇒.
 pub const UPTIME_CHECK: &[Column] = &[
     Column::required("target_id", Kind::Text),
     Column::required("checked_at", Kind::Time),
     Column::required("ok", Kind::Bool),
-    Column::new("status", Kind::Small),
+    Column::new("http_code", Kind::Small),
     Column::new("latency_ms", Kind::Int),
     Column::new("error", Kind::Text),
     Column::new("network_ok", Kind::Bool),

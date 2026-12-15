@@ -68,10 +68,10 @@ fn a_site_that_answers_is_up() {
     let verdict = checker.check(&format!("http://127.0.0.1:{port}/"));
     match verdict {
         Verdict::Up {
-            status,
+            http_code,
             latency_ms,
         } => {
-            assert_eq!(status, 200);
+            assert_eq!(http_code, 200);
             assert!(latency_ms < 5_000, "the answer was quick");
         }
         other => panic!("the site answered, so it is up: {other:?}"),
@@ -129,7 +129,7 @@ fn a_server_error_is_down_and_a_not_found_is_up() {
     let answering = checker(port);
     let verdict = answering.check(&format!("http://127.0.0.1:{port}/"));
     match verdict {
-        Verdict::Up { status, .. } => assert_eq!(status, 404, "a 404 is still an answer"),
+        Verdict::Up { http_code, .. } => assert_eq!(http_code, 404, "a 404 is still an answer"),
         other => panic!("the server answered, so it is up: {other:?}"),
     }
 
@@ -151,7 +151,7 @@ fn the_record_says_what_happened() {
     let check = checker.record("w1", &format!("http://127.0.0.1:{port}/"));
     assert_eq!(check.target_id, "w1");
     assert!(check.ok, "the site answered");
-    assert_eq!(check.status, Some(200));
+    assert_eq!(check.http_code, Some(200));
     assert!(check.latency_ms.is_some());
     assert!(check.error.is_none());
     assert_eq!(
@@ -175,7 +175,7 @@ fn the_availability_leaves_out_what_it_cannot_know() {
             url: None,
         at: now,
         ok,
-        status: None,
+        http_code: None,
         latency_ms: Some(100),
         error: None,
         network_ok,
@@ -222,7 +222,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
             url: None,
             at: now,
             ok: true,
-            status: Some(200),
+            http_code: Some(200),
             latency_ms: Some(50),
             error: None,
             network_ok: None,
@@ -232,7 +232,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
             url: None,
             at: now,
             ok: false,
-            status: None,
+            http_code: None,
             latency_ms: None,
             error: Some("we were offline".to_string()),
             network_ok: Some(false),
@@ -297,7 +297,7 @@ fn the_state_of_a_server_is_the_worst_of_its_addresses() {
         url: Some(url.to_string()),
         at: now - chrono::Duration::minutes(minutes_ago),
         ok,
-        status: None,
+        http_code: None,
         latency_ms: None,
         error: None,
         network_ok: None,
@@ -372,7 +372,7 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             url: Some("https://a.example/".to_string()),
             at: now - chrono::Duration::minutes(3),
             ok: true,
-            status: Some(200),
+            http_code: Some(200),
             latency_ms: Some(123),
             error: None,
             network_ok: None,
@@ -382,7 +382,7 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             url: Some("https://a.example/".to_string()),
             at: now - chrono::Duration::minutes(2),
             ok: false,
-            status: Some(503),
+            http_code: Some(503),
             latency_ms: Some(4567),
             error: Some("the server answered with 503".to_string()),
             network_ok: None,
@@ -392,7 +392,7 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             url: Some("https://b.example/".to_string()),
             at: now - chrono::Duration::minutes(1),
             ok: false,
-            status: None,
+            http_code: None,
             latency_ms: None,
             error: Some("the request timed out".to_string()),
             network_ok: Some(false),
@@ -402,7 +402,7 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             url: Some("https://c.example/".to_string()),
             at: now,
             ok: true,
-            status: Some(200),
+            http_code: Some(200),
             latency_ms: Some(42),
             error: None,
             network_ok: None,
@@ -440,18 +440,18 @@ fn check_the_rows(rows: &[UptimeCheck]) {
     // instead of blaming the site.
     assert_eq!(rows[0].network_ok, Some(false));
     assert_eq!(rows[0].latency_ms, None);
-    assert_eq!(rows[0].status, None);
+    assert_eq!(rows[0].http_code, None);
     assert!(!rows[0].ok);
 
     // **A check that succeeded says nothing about our network** — the column
     // is null, not false.
     assert_eq!(rows[2].network_ok, None);
     assert!(rows[2].ok);
-    assert_eq!(rows[2].status, Some(200));
+    assert_eq!(rows[2].http_code, Some(200));
     assert_eq!(rows[2].latency_ms, Some(123));
 
     // **A server error** — the status and the text are both there.
-    assert_eq!(rows[1].status, Some(503));
+    assert_eq!(rows[1].http_code, Some(503));
     assert_eq!(rows[1].latency_ms, Some(4567));
     assert_eq!(
         rows[1].error.as_deref(),
@@ -484,7 +484,7 @@ fn shape(rows: &[UptimeCheck]) -> Vec<Row> {
                 check.target_id.clone(),
                 check.at.and_utc().timestamp_millis(),
                 check.ok,
-                check.status,
+                check.http_code,
                 check.latency_ms,
                 check.error.clone(),
                 check.network_ok,

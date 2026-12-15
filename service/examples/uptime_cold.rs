@@ -38,7 +38,7 @@ struct Check {
     url: String,
     at: i64,
     ok: bool,
-    status: Option<i64>,
+    http_code: Option<i64>,
     latency_ms: Option<i64>,
     error: Option<String>,
     network_ok: Option<bool>,
@@ -78,7 +78,7 @@ fn real_checks(path: &Path, day: Option<String>) -> Result<Vec<Check>> {
                 .unwrap_or_else(|| "https://example.com/".to_string()),
             at,
             ok: row.get::<_, i64>(2)? != 0,
-            status: row.get(3)?,
+            http_code: row.get(3)?,
             latency_ms: row.get(4)?,
             error: row.get(5)?,
             network_ok: row.get::<_, Option<i64>>(6)?.map(|v| v != 0),
@@ -108,7 +108,7 @@ fn build(rows: &[Check]) -> Result<Connection> {
             target_id  VARCHAR,
             checked_at TIMESTAMP,
             ok         BOOLEAN,
-            status     INTEGER,
+            http_code  INTEGER,
             latency_ms BIGINT,
             error      VARCHAR,
             network_ok BOOLEAN,
@@ -125,7 +125,7 @@ fn build(rows: &[Check]) -> Result<Connection> {
                 row.target_id,
                 moment,
                 row.ok,
-                row.status,
+                row.http_code,
                 row.latency_ms,
                 row.error,
                 row.network_ok,
@@ -367,7 +367,7 @@ fn main() -> Result<()> {
         let out = dir.join("quant.parquet");
         let _ = fs::remove_file(&out);
         conn.execute_batch(&format!(
-            "COPY (SELECT target_id, checked_at, ok, status, \
+            "COPY (SELECT target_id, checked_at, ok, http_code, \
                  CASE WHEN latency_ms IS NULL THEN NULL \
                       ELSE least(15, CAST(latency_ms * 16 / {max_latency} AS INTEGER)) END \
                       AS latency_ms, error, network_ok, url \
@@ -411,7 +411,7 @@ fn main() -> Result<()> {
                     .map(|moment| moment.naive_utc())
                     .unwrap_or_default(),
                 ok: check.ok,
-                status: check.status.map(|status| status as u16),
+                http_code: check.http_code.map(|code| code as u16),
                 latency_ms: check.latency_ms.map(|latency| latency as u64),
                 error: check.error.clone(),
                 network_ok: check.network_ok,

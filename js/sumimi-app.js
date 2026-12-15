@@ -5352,7 +5352,7 @@
     // **The addresses that are down** ⇒ ⇒ (the ones we know about ⇒ ⇒) ⇒ ⇒.
     var addresses = (server.down || []).concat(server.unknown || []);
     var stateText = kind === 'up'
-      ? (last && last.status ? t('uptime.up') + ' · ' + last.status + ' · ' + latency(last.latencyMs) : t('uptime.up'))
+      ? (last && last.httpCode ? t('uptime.up') + ' · ' + last.httpCode + ' · ' + latency(last.latencyMs) : t('uptime.up'))
       : kind === 'down'
       ? t('uptime.down') + (addresses.length ? ' · ' + addresses.join(' · ') : '')
       : kind === 'unknown'

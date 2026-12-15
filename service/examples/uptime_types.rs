@@ -868,7 +868,7 @@ fn read_checks(csv: &Path) -> Vec<sumimi_service::uptime::UptimeCheck> {
             url: Some(f[1].to_string()),
             at,
             ok: f[3] == "1",
-            status: empty(f[4]).and_then(|v| v.parse().ok()),
+            http_code: empty(f[4]).and_then(|v| v.parse().ok()),
             latency_ms: empty(f[5]).and_then(|v| v.parse().ok()),
             error: empty(f[6]).map(|v| v.to_string()),
             network_ok: empty(f[7]).and_then(|v| v.parse().ok()),

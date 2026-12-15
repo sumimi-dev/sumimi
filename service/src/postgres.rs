@@ -1669,14 +1669,14 @@ impl Storage for PostgresBackend {
         self.with(|client| async move {
             let mut client = client;
             let tx = client.transaction().await?;
-            let sql = "INSERT INTO uptime_check (target_id, checked_at, ok, status, latency_ms, error, network_ok, url)
+            let sql = "INSERT INTO uptime_check (target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
             for check in checks {
                 let at = ts(check.at);
                 // **The status is a small number** — the column is an
                 // `INTEGER` (int4) here, and the driver wants the width the
                 // column has (the same as the retention days of a site).
-                let status = check.status.map(|status| status as i32);
+                let http_code = check.http_code.map(|code| code as i32);
                 let latency = check.latency_ms.map(|latency| latency as i64);
                 tx.execute(
                     sql,
@@ -1684,7 +1684,7 @@ impl Storage for PostgresBackend {
                         &check.target_id,
                         &at,
                         &check.ok,
-                        &status,
+                        &http_code,
                         &latency,
                         &check.error,
                         &check.network_ok,
@@ -1710,7 +1710,7 @@ impl Storage for PostgresBackend {
         self.with(|client| async move {
             let rows = client
                 .query(
-                    "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+                    "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
                      FROM uptime_check WHERE target_id = $1 AND checked_at >= $2 ORDER BY checked_at DESC LIMIT $3",
                     &[&target_id, &since, &limit],
                 )

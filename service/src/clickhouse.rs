@@ -965,7 +965,7 @@ fn uptime_rows(checks: &[crate::uptime::UptimeCheck]) -> Vec<String> {
             "target_id": check.target_id,
             "checked_at": moment(Some(check.at)),
             "ok": check.ok,
-            "status": check.status.map(|status| status as u64),
+            "http_code": check.http_code.map(|code| code as u64),
             "latency_ms": check.latency_ms,
             "error": check.error,
             "network_ok": check.network_ok,
@@ -1263,7 +1263,7 @@ impl Storage for ClickHouseBackend {
     ) -> Result<Vec<crate::uptime::UptimeCheck>> {
         let limit = limit.clamp(1, 10_000);
         let statement = crate::query::Statement {
-            sql: "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+            sql: "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
                   FROM uptime_check
                   WHERE target_id = {p1} AND checked_at >= toDateTime64({p2}, 3)
                   ORDER BY checked_at DESC LIMIT {p3}"

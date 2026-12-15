@@ -74,7 +74,7 @@ fn main() -> anyhow::Result<()> {
                     url: Some(format!("https://host-{index}.example.com/health")),
                     at,
                     ok: !down,
-                    status: if down { Some(503) } else { Some(200) },
+                    http_code: if down { Some(503) } else { Some(200) },
                     latency_ms: Some(if slow { 8_000 + index as u64 * 37 } else { 90 + index as u64 }),
                     error: if down { Some("the server answered with 503".to_string()) } else { None },
                     network_ok: None,

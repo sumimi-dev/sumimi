@@ -425,6 +425,19 @@ async fn an_uptime_check_is_recorded() {
     assert_eq!(status, StatusCode::OK, "the check should be recorded");
     assert_eq!(checked["check"]["targetId"], id);
     assert!(checked["check"]["ok"].as_bool().is_some());
+    // **The HTTP code says what it is** — the column is `http_code`, and the
+    // JSON says the same. The check here is against an address that does not
+    // answer, so the code is null — but the name is there.
+    assert!(
+        checked["check"].get("httpCode").is_some(),
+        "the check says the code in `httpCode`: {}",
+        checked["check"]
+    );
+    assert!(
+        checked["check"].get("status").is_none(),
+        "and not in `status`: {}",
+        checked["check"]
+    );
 
     // The history holds it.
     let (status, history) = call(&app, "GET", &format!("/api/uptime/targets/{id}"), None).await;

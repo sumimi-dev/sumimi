@@ -1015,7 +1015,7 @@ fn uptime_checks(
         // was added does not have it ⇒ ⇒ that column is NULL in its rows).
         Some(cold) => {
             let mut stmt = conn.prepare(&format!(
-                "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+                "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
                  FROM (
                      SELECT * FROM uptime_check WHERE target_id = ? AND checked_at >= ?
                      UNION ALL BY NAME
@@ -1030,7 +1030,7 @@ fn uptime_checks(
         // tier of its own.
         None => {
             let mut stmt = conn.prepare(
-                "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+                "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
                  FROM uptime_check WHERE target_id = ? AND checked_at >= ?
                  ORDER BY checked_at DESC LIMIT ?",
             )?;
@@ -1071,7 +1071,7 @@ fn write_uptime_checks(
             check.target_id,
             check.at,
             check.ok,
-            check.status.map(|status| status as i64),
+            check.http_code.map(|code| code as i64),
             check.latency_ms.map(|latency| latency as i64),
             check.error,
             check.network_ok,

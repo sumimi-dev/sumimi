@@ -46,8 +46,12 @@ pub struct UptimeCheck {
     pub at: NaiveDateTime,
     /// Did the website answer?
     pub ok: bool,
-    /// The HTTP status, if the server answered at all.
-    pub status: Option<u16>,
+    /// The HTTP status code, if the server answered at all.
+    ///
+    /// **It is the HTTP code, and it says so** — the uptime is HTTP for the
+    /// ninety per cent, and a column that says what it is does not have to be
+    /// renamed the day another kind of check arrives.
+    pub http_code: Option<u16>,
     /// How long it took, in milliseconds.
     pub latency_ms: Option<u64>,
     /// What went wrong, if something did.
@@ -78,7 +82,7 @@ pub fn check_from_row(row: &dyn crate::row::Row) -> anyhow::Result<UptimeCheck> 
             .time("checked_at")?
             .ok_or_else(|| anyhow::anyhow!("the check has no moment"))?,
         ok: row.bool("ok")?.unwrap_or(false),
-        status: row.int("status")?.map(|status| status as u16),
+        http_code: row.int("http_code")?.map(|code| code as u16),
         latency_ms: row.int("latency_ms")?.map(|latency| latency as u64),
         error: row.text("error")?,
         network_ok: row.bool("network_ok")?,
@@ -109,8 +113,8 @@ pub struct UptimeTarget {
 pub enum Verdict {
     /// The website answered.
     Up {
-        /// The HTTP status.
-        status: u16,
+        /// The HTTP status code.
+        http_code: u16,
         /// How long it took, in milliseconds.
         latency_ms: u64,
     },
@@ -140,9 +144,9 @@ impl Verdict {
     pub fn summary(&self) -> String {
         match self {
             Verdict::Up {
-                status,
+                http_code,
                 latency_ms,
-            } => format!("up — {status} in {latency_ms} ms"),
+            } => format!("up — {http_code} in {latency_ms} ms"),
             Verdict::Down { error } => format!("down — {error}"),
             Verdict::NetworkDown {
                 error,
@@ -193,17 +197,17 @@ impl Checker {
     pub fn check(&self, url: &str) -> Verdict {
         let started = Instant::now();
         match self.request(url) {
-            Ok((status, _)) => {
+            Ok((http_code, _)) => {
                 let latency = started.elapsed().as_millis() as u64;
                 // The server answered. A 404 or a 500 still means it is there.
-                if status < 500 {
+                if http_code < 500 {
                     Verdict::Up {
-                        status,
+                        http_code,
                         latency_ms: latency,
                     }
                 } else {
                     Verdict::Down {
-                        error: format!("the server answered with {status}"),
+                        error: format!("the server answered with {http_code}"),
                     }
                 }
             }
@@ -226,17 +230,17 @@ impl Checker {
     pub fn record(&self, target_id: &str, url: &str) -> UptimeCheck {
         let at = crate::db::now();
         let started = Instant::now();
-        let (ok, status, latency_ms, error, network_ok) = match self.request(url) {
-            Ok((status, _)) => {
+        let (ok, http_code, latency_ms, error, network_ok) = match self.request(url) {
+            Ok((http_code, _)) => {
                 let latency = started.elapsed().as_millis() as u64;
-                if status < 500 {
-                    (true, Some(status), Some(latency), None, None)
+                if http_code < 500 {
+                    (true, Some(http_code), Some(latency), None, None)
                 } else {
                     (
                         false,
-                        Some(status),
+                        Some(http_code),
                         Some(latency),
-                        Some(format!("the server answered with {status}")),
+                        Some(format!("the server answered with {http_code}")),
                         None,
                     )
                 }
@@ -258,7 +262,7 @@ impl Checker {
             url: Some(url.to_string()),
             at,
             ok,
-            status,
+            http_code,
             latency_ms,
             error,
             network_ok,

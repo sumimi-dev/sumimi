@@ -2218,7 +2218,7 @@ INSERT INTO {table} (
         self.with(|conn| {
             let tx = conn.transaction()?;
             let mut insert = tx.prepare(
-                "INSERT INTO uptime_check (target_id, checked_at, ok, status, latency_ms, error, network_ok, url)
+                "INSERT INTO uptime_check (target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
             for check in checks {
@@ -2226,7 +2226,7 @@ INSERT INTO {table} (
                     check.target_id,
                     ts(check.at),
                     check.ok,
-                    check.status.map(|status| status as i64),
+                    check.http_code.map(|code| code as i64),
                     check.latency_ms.map(|latency| latency as i64),
                     check.error,
                     check.network_ok,
@@ -2250,7 +2250,7 @@ INSERT INTO {table} (
         let since = since.max(0) * 1_000_000;
         self.with_reader(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+                "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
                  FROM uptime_check WHERE target_id = ?1 AND checked_at >= ?2 ORDER BY checked_at DESC LIMIT ?3",
             )?;
             let mut rows = stmt.query(params![target_id, since, limit])?;

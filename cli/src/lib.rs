@@ -946,12 +946,12 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
     if cli.json {
         let value = match &verdict {
             sumimi_service::uptime::Verdict::Up {
-                status,
+                http_code,
                 latency_ms,
             } => serde_json::json!({
                 "url": url,
                 "up": true,
-                "status": status,
+                "httpCode": http_code,
                 "latencyMs": latency_ms,
             }),
             sumimi_service::uptime::Verdict::Down { error } => serde_json::json!({
