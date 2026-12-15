@@ -438,6 +438,18 @@ async fn an_uptime_check_is_recorded() {
         "and not in `status`: {}",
         checked["check"]
     );
+    // **The stage the transport failed at is there too** — the address does
+    // not answer, so the stage is not zero.
+    assert!(
+        checked["check"].get("transportCode").is_some(),
+        "the check says the stage in `transportCode`: {}",
+        checked["check"]
+    );
+    assert_eq!(
+        checked["check"]["monitorType"], "http",
+        "and the kind of probe: {}",
+        checked["check"]
+    );
 
     // The history holds it.
     let (status, history) = call(&app, "GET", &format!("/api/uptime/targets/{id}"), None).await;

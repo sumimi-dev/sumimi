@@ -499,14 +499,16 @@ fn the_uptime_has_a_cold_tier_of_its_own() {
     let now = chrono::Utc::now().naive_utc();
     let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..24)
         .map(|index| sumimi_service::uptime::UptimeCheck {
-            target_id: if index % 2 == 0 { "target-a" } else { "target-b" }.to_string(),
-            at: now - chrono::Duration::days(2 + index % 3) + chrono::Duration::minutes(index),
             ok: index % 5 != 0,
             http_code: Some(200),
             latency_ms: Some(100 + index as u64),
             error: None,
             network_ok: None,
-            url: Some("https://example.com/health".to_string()),
+            ..sumimi_service::uptime::UptimeCheck::new(
+                if index % 2 == 0 { "target-a" } else { "target-b" },
+                Some("https://example.com/health".to_string()),
+                now - chrono::Duration::days(2 + index % 3) + chrono::Duration::minutes(index),
+            )
         })
         .collect();
     db.write_uptime_checks(&checks).unwrap();
@@ -579,14 +581,16 @@ fn the_uptime_rows_have_a_retention_window() {
     let now = chrono::Utc::now().naive_utc();
     let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..12)
         .map(|index| sumimi_service::uptime::UptimeCheck {
-            target_id: "target-a".to_string(),
-            at: now - chrono::Duration::days(3 + index % 3),
             ok: true,
             http_code: Some(200),
             latency_ms: Some(120),
             error: None,
             network_ok: None,
-            url: None,
+            ..sumimi_service::uptime::UptimeCheck::new(
+                "target-a",
+                None,
+                now - chrono::Duration::days(3 + index % 3),
+            )
         })
         .collect();
     db.write_uptime_checks(&checks).unwrap();
@@ -637,14 +641,16 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
     let now = chrono::Utc::now().naive_utc();
     let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..40)
         .map(|index| sumimi_service::uptime::UptimeCheck {
-            target_id: "target-a".to_string(),
-            at: now - chrono::Duration::days(10) + chrono::Duration::hours(index),
             ok: true,
             http_code: Some(200),
             latency_ms: Some(120),
             error: None,
             network_ok: None,
-            url: None,
+            ..sumimi_service::uptime::UptimeCheck::new(
+                "target-a",
+                None,
+                now - chrono::Duration::days(10) + chrono::Duration::hours(index),
+            )
         })
         .collect();
     db.write_uptime_checks(&checks).unwrap();

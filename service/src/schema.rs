@@ -484,28 +484,44 @@ pub const META: &[Column] = &[
 /// DuckDB and in PostgreSQL, and a column that has to be quoted in every
 /// statement is a column that breaks one day.
 ///
-/// **The three columns that say what happened** are the check's own: whether
-/// the server answered (`ok`), the status it answered with (`http_code`), and
-/// how long it took (`latency_ms`). **The two that say whose fault it was**
-/// are `network_ok` (ours, not the site's) and `error` (what went wrong).
+/// **The columns come in four groups** — who was asked (`target_id` · `url` ·
+/// `monitor_type`), when (`checked_at`), what came back (`ok` · the three
+/// codes · `latency_ms` · `attempt_no` · `is_final`), and what went wrong
+/// (`error` · `details` · `network_ok`).
+///
+/// ⇒ ⇒ **The three codes are three columns** (`http_code` · `transport_code`
+/// · `biz_code`) ⇒ ⇒ — when the transport did not carry the request, the
+/// other two are null ⇒ ⇒ — and they must not be folded into one field ⇒ ⇒
+/// ⇒.
+///
+/// ⇒ ⇒ **Every column is open now** ⇒ ⇒ (the uptime has to be able to do
+/// what Uptime Kuma does — twenty-nine kinds of probe, keyword and json
+/// checks, a retry ladder ⇒ ⇒ — and a column that is added later is a
+/// column the table has to be altered for ⇒ ⇒) ⇒ ⇒ ⇒.
 ///
 /// ⇒ ⇒ `network_ok` is **null when the question did not arise** — a check
 /// that succeeded says nothing about our network ⇒ ⇒ — and that is not the
 /// same as `false` (we were offline) ⇒ ⇒.
-///
-/// ⇒ ⇒ **The column is `http_code`, not `status`** ⇒ ⇒ (the uptime is HTTP
-/// for the ninety per cent ⇒ ⇒ — the code the server answered with belongs
-/// to the HTTP layer ⇒ ⇒ — and a column that says what it is does not have
-/// to be renamed the day another kind of check arrives ⇒ ⇒) ⇒ ⇒.
 pub const UPTIME_CHECK: &[Column] = &[
+    // **Who was asked.**
     Column::required("target_id", Kind::Text),
+    Column::new("url", Kind::Text),
+    Column::new("monitor_type", Kind::Text),
+    // **When.**
     Column::required("checked_at", Kind::Time),
+    // **What came back.**
     Column::required("ok", Kind::Bool),
     Column::new("http_code", Kind::Small),
+    Column::new("transport_code", Kind::Small),
+    Column::new("biz_code", Kind::Small),
     Column::new("latency_ms", Kind::Int),
+    // **Which attempt of the round.**
+    Column::new("attempt_no", Kind::Small),
+    Column::new("is_final", Kind::Bool),
+    // **What went wrong.**
     Column::new("error", Kind::Text),
+    Column::new("details", Kind::Text),
     Column::new("network_ok", Kind::Bool),
-    Column::new("url", Kind::Text),
 ];
 
 #[cfg(test)]

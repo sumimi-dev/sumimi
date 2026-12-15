@@ -954,17 +954,26 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
                 "httpCode": http_code,
                 "latencyMs": latency_ms,
             }),
-            sumimi_service::uptime::Verdict::Down { error } => serde_json::json!({
+            sumimi_service::uptime::Verdict::Down {
+                error,
+                transport_code,
+            } => serde_json::json!({
                 "url": url,
                 "up": false,
                 "error": error,
+                "transportCode": transport_code,
                 "networkOk": true,
             }),
-            sumimi_service::uptime::Verdict::NetworkDown { error, references } => {
+            sumimi_service::uptime::Verdict::NetworkDown {
+                error,
+                transport_code,
+                references,
+            } => {
                 serde_json::json!({
                     "url": url,
                     "up": false,
                     "error": error,
+                    "transportCode": transport_code,
                     "networkOk": false,
                     "references": references,
                 })

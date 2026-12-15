@@ -963,13 +963,19 @@ fn uptime_rows(checks: &[crate::uptime::UptimeCheck]) -> Vec<String> {
     for check in checks {
         let row = serde_json::json!({
             "target_id": check.target_id,
+            "url": check.url,
+            "monitor_type": check.monitor_type,
             "checked_at": moment(Some(check.at)),
             "ok": check.ok,
             "http_code": check.http_code.map(|code| code as u64),
+            "transport_code": check.transport_code.map(|code| code as i64),
+            "biz_code": check.biz_code.map(|code| code as i64),
             "latency_ms": check.latency_ms,
+            "attempt_no": check.attempt_no as i64,
+            "is_final": check.is_final,
             "error": check.error,
+            "details": check.details,
             "network_ok": check.network_ok,
-            "url": check.url,
         });
         out.push(row.to_string());
     }
@@ -1263,7 +1269,8 @@ impl Storage for ClickHouseBackend {
     ) -> Result<Vec<crate::uptime::UptimeCheck>> {
         let limit = limit.clamp(1, 10_000);
         let statement = crate::query::Statement {
-            sql: "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
+            sql: "SELECT target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                        biz_code, latency_ms, attempt_no, is_final, error, details, network_ok
                   FROM uptime_check
                   WHERE target_id = {p1} AND checked_at >= toDateTime64({p2}, 3)
                   ORDER BY checked_at DESC LIMIT {p3}"

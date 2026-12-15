@@ -864,14 +864,12 @@ fn read_checks(csv: &Path) -> Vec<sumimi_service::uptime::UptimeCheck> {
             .map(|moment| moment.naive_utc())
             .unwrap_or_default();
         out.push(sumimi_service::uptime::UptimeCheck {
-            target_id: f[0].to_string(),
-            url: Some(f[1].to_string()),
-            at,
             ok: f[3] == "1",
             http_code: empty(f[4]).and_then(|v| v.parse().ok()),
             latency_ms: empty(f[5]).and_then(|v| v.parse().ok()),
             error: empty(f[6]).map(|v| v.to_string()),
             network_ok: empty(f[7]).and_then(|v| v.parse().ok()),
+            ..sumimi_service::uptime::UptimeCheck::new(f[0], Some(f[1].to_string()), at)
         });
     }
     out

@@ -2218,19 +2218,26 @@ INSERT INTO {table} (
         self.with(|conn| {
             let tx = conn.transaction()?;
             let mut insert = tx.prepare(
-                "INSERT INTO uptime_check (target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT INTO uptime_check (target_id, url, monitor_type, checked_at, ok, http_code, \
+                        transport_code, biz_code, latency_ms, attempt_no, is_final, error, details, network_ok)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             )?;
             for check in checks {
                 insert.execute(params![
                     check.target_id,
+                    check.url,
+                    check.monitor_type,
                     ts(check.at),
                     check.ok,
                     check.http_code.map(|code| code as i64),
+                    check.transport_code.map(|code| code as i64),
+                    check.biz_code.map(|code| code as i64),
                     check.latency_ms.map(|latency| latency as i64),
+                    check.attempt_no as i64,
+                    check.is_final,
                     check.error,
+                    check.details,
                     check.network_ok,
-                    check.url,
                 ])?;
             }
             drop(insert);
@@ -2250,7 +2257,8 @@ INSERT INTO {table} (
         let since = since.max(0) * 1_000_000;
         self.with_reader(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
+                "SELECT target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                        biz_code, latency_ms, attempt_no, is_final, error, details, network_ok
                  FROM uptime_check WHERE target_id = ?1 AND checked_at >= ?2 ORDER BY checked_at DESC LIMIT ?3",
             )?;
             let mut rows = stmt.query(params![target_id, since, limit])?;

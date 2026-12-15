@@ -42,6 +42,19 @@ pub struct UptimeCheck {
     /// host ⇒ ⇒ ⇒ — a website is only one thing that can be watched ⇒ ⇒ ⇒)
     /// ⇒ ⇒ ⇒.
     pub target_id: String,
+    /// **The address that was asked** — the target's own, or one of its
+    /// endpoints (the health check, the login page, the API).
+    ///
+    /// It is what lets the page say **which** address is down, instead of
+    /// only that one of them is (Kuma's rule for a parent).
+    pub url: Option<String>,
+    /// **What kind of probe asked** — `http` today.
+    ///
+    /// The others are the shapes Uptime Kuma has (`tcp` · `dns` · `ping` ·
+    /// `keyword` · `json_query` · `push` · …) ⇒ ⇒ **the column is open now,
+    /// so the table does not have to be altered the day one of them arrives**
+    /// ⇒ ⇒ ⇒.
+    pub monitor_type: String,
     /// When the check happened.
     pub at: NaiveDateTime,
     /// Did the website answer?
@@ -52,22 +65,85 @@ pub struct UptimeCheck {
     /// ninety per cent, and a column that says what it is does not have to be
     /// renamed the day another kind of check arrives.
     pub http_code: Option<u16>,
+    /// **Which stage the transport failed at** — `0` when the request went
+    /// out and an answer came back.
+    ///
+    /// | code | stage |
+    /// |---:|---|
+    /// | 0 | the transport carried it |
+    /// | 1 | the name did not resolve |
+    /// | 2 | the connection was refused |
+    /// | 3 | the TLS handshake failed |
+    /// | 4 | the answer did not come in time |
+    /// | 5 | the connection broke |
+    /// | 6 | the request could not be sent |
+    /// | 7 | the answer could not be read |
+    /// | 8 | the network was not there |
+    /// | 9 | the server did not speak what we asked for |
+    /// | 10 | **we** are the ones who are broken (a bad url, a bad certificate, a bug of ours) |
+    /// | 11 | a transport fault that does not have a name yet |
+    ///
+    /// **The codes are by stage, not by how bad it is** ⇒ ⇒ 1 → 9 is the
+    /// order of the pipeline (the name, then the connection, then the
+    /// handshake, then the answer) ⇒ ⇒ ⇒.
+    pub transport_code: Option<i16>,
+    /// **The business check's code** — null when there is no business check.
+    ///
+    /// This is where a keyword or a json query lands: the server answered
+    /// (so `http_code` is set) but the thing we asked for was not in the
+    /// answer (so this is not zero).
+    pub biz_code: Option<i16>,
     /// How long it took, in milliseconds.
     pub latency_ms: Option<u64>,
+    /// **Which attempt of the round** — `0` is the first try.
+    ///
+    /// A round that retries writes one row per try ⇒ ⇒ and this says which
+    /// try a row is ⇒ ⇒ (Kuma's heartbeats carry a `retries` count ⇒ ⇒ —
+    /// ours can be counted from the rows ⇒ ⇒) ⇒ ⇒ ⇒.
+    pub attempt_no: i16,
+    /// **Is this the last attempt of the round?**
+    pub is_final: bool,
     /// What went wrong, if something did.
     pub error: Option<String>,
-    /// **The address that was asked** — the target's own, or one of its
-    /// endpoints (the health check, the login page, the API).
+    /// **The structured details** — a JSON document.
     ///
-    /// It is what lets the page say **which** address is down, instead of
-    /// only that one of them is (Kuma's rule for a parent).
-    pub url: Option<String>,
+    /// `{"error_kind":"ConnectionRefused","error_code":61}` — the name the
+    /// failure is known by and the operating system's own number for it
+    /// (`ECONNREFUSED` is 61 on macOS and 111 on Linux: the number is the
+    /// same fact, the name is not).
+    pub details: Option<String>,
     /// Was the network itself fine?
     ///
     /// `None` when the check succeeded — the question did not arise.
     /// `Some(false)` when the references failed too: **we** are offline, and
     /// the site is not to blame.
     pub network_ok: Option<bool>,
+}
+
+impl UptimeCheck {
+    /// **A check with nothing known yet** — the target, the address and the
+    /// moment. Everything else the checker fills in.
+    ///
+    /// The codes are empty until they are known, and one try is one round
+    /// until the retry ladder arrives.
+    pub fn new(target_id: &str, url: Option<String>, at: NaiveDateTime) -> Self {
+        UptimeCheck {
+            target_id: target_id.to_string(),
+            url,
+            monitor_type: "http".to_string(),
+            at,
+            ok: false,
+            http_code: None,
+            transport_code: None,
+            biz_code: None,
+            latency_ms: None,
+            attempt_no: 0,
+            is_final: true,
+            error: None,
+            details: None,
+            network_ok: None,
+        }
+    }
 }
 
 /// **A check, read out of a row** — the same in every engine.
@@ -78,15 +154,23 @@ pub struct UptimeCheck {
 pub fn check_from_row(row: &dyn crate::row::Row) -> anyhow::Result<UptimeCheck> {
     Ok(UptimeCheck {
         target_id: row.text("target_id")?.unwrap_or_default(),
+        url: row.text("url")?,
+        monitor_type: row
+            .text("monitor_type")?
+            .unwrap_or_else(|| "http".to_string()),
         at: row
             .time("checked_at")?
             .ok_or_else(|| anyhow::anyhow!("the check has no moment"))?,
         ok: row.bool("ok")?.unwrap_or(false),
         http_code: row.int("http_code")?.map(|code| code as u16),
+        transport_code: row.int("transport_code")?.map(|code| code as i16),
+        biz_code: row.int("biz_code")?.map(|code| code as i16),
         latency_ms: row.int("latency_ms")?.map(|latency| latency as u64),
+        attempt_no: row.int("attempt_no")?.unwrap_or(0) as i16,
+        is_final: row.bool("is_final")?.unwrap_or(true),
         error: row.text("error")?,
+        details: row.text("details")?,
         network_ok: row.bool("network_ok")?,
-        url: row.text("url")?,
     })
 }
 
@@ -123,12 +207,16 @@ pub enum Verdict {
     Down {
         /// What went wrong.
         error: String,
+        /// Which stage of the transport it failed at.
+        transport_code: i16,
     },
     /// The website did not answer, and neither did the references — **we are
     /// offline**, so nothing can be said about the site.
     NetworkDown {
         /// What went wrong with the website.
         error: String,
+        /// Which stage of the transport it failed at.
+        transport_code: i16,
         /// What went wrong with the references.
         references: Vec<String>,
     },
@@ -147,16 +235,113 @@ impl Verdict {
                 http_code,
                 latency_ms,
             } => format!("up — {http_code} in {latency_ms} ms"),
-            Verdict::Down { error } => format!("down — {error}"),
+            Verdict::Down {
+                error,
+                transport_code,
+            } => format!("down — {error} (stage {transport_code})"),
             Verdict::NetworkDown {
                 error,
+                transport_code,
                 references,
             } => format!(
-                "cannot tell — {error} (and our own network failed: {})",
+                "cannot tell — {error} (stage {transport_code}; and our own network failed: {})",
                 references.join("; ")
             ),
         }
     }
+}
+
+/// **Which stage of the transport the failure happened at, and what it is
+/// called.**
+///
+/// **The codes are the owner's** (the design, #404): 0 the request went out
+/// and an answer came back · 1 the name did not resolve · 2 the connection
+/// was refused · 3 the handshake failed · 4 the answer did not come in time ·
+/// 5 the connection broke · 6 the request could not be sent · 7 the answer
+/// could not be read · 8 the network was not there · 9 the server did not
+/// speak what we asked for · 10 **we** are the ones who are broken · 11 a
+/// fault that does not have a name yet.
+///
+/// **The codes are by stage, not by how bad it is** ⇒ ⇒ 1 → 9 is the order
+/// of the pipeline ⇒ ⇒ ⇒.
+fn classify(err: &ureq::Error) -> (i16, String) {
+    match err {
+        // **The name did not resolve.**
+        ureq::Error::HostNotFound => (1, "HostNotFound".to_string()),
+        // **The connection was refused.**
+        ureq::Error::ConnectionFailed => (2, "ConnectionFailed".to_string()),
+        // **The handshake failed.**
+        ureq::Error::Tls(_) => (3, "Tls".to_string()),
+        ureq::Error::Rustls(_) => (3, "Rustls".to_string()),
+        ureq::Error::Pem(_) => (3, "Pem".to_string()),
+        ureq::Error::TlsRequired => (3, "TlsRequired".to_string()),
+        // **The answer did not come in time** — a name that did not come is
+        // still a name that did not come.
+        ureq::Error::Timeout(timeout) => (timeout_code(timeout), "Timeout".to_string()),
+        // **The proxy was not there.**
+        ureq::Error::InvalidProxyUrl => (8, "InvalidProxyUrl".to_string()),
+        ureq::Error::ConnectProxyFailed(_) => (8, "ConnectProxyFailed".to_string()),
+        // **The request could not be sent.**
+        ureq::Error::BodyExceedsLimit(_) => (6, "BodyExceedsLimit".to_string()),
+        // **The server did not speak what we asked for.**
+        ureq::Error::Protocol(_) => (9, "Protocol".to_string()),
+        ureq::Error::TooManyRedirects => (9, "TooManyRedirects".to_string()),
+        ureq::Error::RedirectFailed => (9, "RedirectFailed".to_string()),
+        // **The answer could not be read.**
+        ureq::Error::BodyStalled => (7, "BodyStalled".to_string()),
+        // **We are the ones who are broken.**
+        ureq::Error::BadUri(_) => (10, "BadUri".to_string()),
+        ureq::Error::Http(_) => (10, "Http".to_string()),
+        ureq::Error::RequireHttpsOnly(_) => (10, "RequireHttpsOnly".to_string()),
+        ureq::Error::LargeResponseHeader(_, _) => (10, "LargeResponseHeader".to_string()),
+        // **The network said something we do not have a name for.**
+        ureq::Error::Io(io) => (io_code(io.kind()), format!("{:?}", io.kind())),
+        _ => (11, "Other".to_string()),
+    }
+}
+
+/// **Which stage a timeout belongs to** — a name that did not come is a name
+/// that did not come, and a connection that did not come is a connection.
+fn timeout_code(timeout: &ureq::Timeout) -> i16 {
+    match timeout {
+        ureq::Timeout::Resolve => 1,
+        ureq::Timeout::Connect => 2,
+        _ => 4,
+    }
+}
+
+/// **Which stage an operating system's error belongs to**.
+fn io_code(kind: std::io::ErrorKind) -> i16 {
+    use std::io::ErrorKind::*;
+    match kind {
+        NotFound => 1,
+        ConnectionRefused => 2,
+        TimedOut => 4,
+        ConnectionReset | ConnectionAborted => 5,
+        BrokenPipe => 6,
+        UnexpectedEof => 7,
+        NetworkUnreachable | HostUnreachable => 8,
+        PermissionDenied => 10,
+        _ => 11,
+    }
+}
+
+/// **The details of a failure** — a JSON document.
+///
+/// The name the failure is known by, and the operating system's own number
+/// for it (`ECONNREFUSED` is 61 on macOS and 111 on Linux: the number is the
+/// same fact, the name is not).
+fn details_of(err: &ureq::Error) -> Option<String> {
+    let (code, kind) = classify(err);
+    let mut document = serde_json::Map::new();
+    document.insert("error_kind".to_string(), serde_json::json!(kind));
+    document.insert("transport_code".to_string(), serde_json::json!(code));
+    if let ureq::Error::Io(io) = err {
+        if let Some(number) = io.raw_os_error() {
+            document.insert("error_code".to_string(), serde_json::json!(number));
+        }
+    }
+    Some(serde_json::Value::Object(document).to_string())
 }
 
 /// The checker: it asks a website whether it is there.
@@ -208,17 +393,26 @@ impl Checker {
                 } else {
                     Verdict::Down {
                         error: format!("the server answered with {http_code}"),
+                        // **The transport carried it** — the answer was a 500,
+                        // not a failure of the way there.
+                        transport_code: 0,
                     }
                 }
             }
             Err(error) => {
+                let (transport_code, _) = classify(&error);
+                let message = error.to_string();
                 // It did not answer. Is that the site, or us?
                 let references = self.check_references();
                 if references.is_empty() {
-                    Verdict::Down { error }
+                    Verdict::Down {
+                        error: message,
+                        transport_code,
+                    }
                 } else {
                     Verdict::NetworkDown {
-                        error,
+                        error: message,
+                        transport_code,
                         references,
                     }
                 }
@@ -230,47 +424,80 @@ impl Checker {
     pub fn record(&self, target_id: &str, url: &str) -> UptimeCheck {
         let at = crate::db::now();
         let started = Instant::now();
-        let (ok, http_code, latency_ms, error, network_ok) = match self.request(url) {
-            Ok((http_code, _)) => {
-                let latency = started.elapsed().as_millis() as u64;
-                if http_code < 500 {
-                    (true, Some(http_code), Some(latency), None, None)
-                } else {
+        let (ok, http_code, transport_code, latency_ms, error, details, network_ok) =
+            match self.request(url) {
+                Ok((http_code, _)) => {
+                    let latency = started.elapsed().as_millis() as u64;
+                    if http_code < 500 {
+                        (
+                            true,
+                            Some(http_code),
+                            Some(0),
+                            Some(latency),
+                            None,
+                            None,
+                            None,
+                        )
+                    } else {
+                        (
+                            false,
+                            Some(http_code),
+                            Some(0),
+                            Some(latency),
+                            Some(format!("the server answered with {http_code}")),
+                            None,
+                            None,
+                        )
+                    }
+                }
+                Err(error) => {
+                    let (transport_code, _) = classify(&error);
+                    let details = details_of(&error);
+                    let references = self.check_references();
+                    let network_ok = Some(references.is_empty());
+                    let error = if references.is_empty() {
+                        error.to_string()
+                    } else {
+                        format!(
+                            "{error} (our own network failed too: {})",
+                            references.join("; ")
+                        )
+                    };
                     (
                         false,
-                        Some(http_code),
-                        Some(latency),
-                        Some(format!("the server answered with {http_code}")),
                         None,
+                        Some(transport_code),
+                        None,
+                        Some(error),
+                        details,
+                        network_ok,
                     )
                 }
-            }
-            Err(error) => {
-                let references = self.check_references();
-                let network_ok = Some(references.is_empty());
-                let error = if references.is_empty() {
-                    error
-                } else {
-                    format!("{error} (our own network failed too: {})", references.join("; "))
-                };
-                (false, None, None, Some(error), network_ok)
-            }
-        };
+            };
 
         UptimeCheck {
             target_id: target_id.to_string(),
             url: Some(url.to_string()),
+            monitor_type: "http".to_string(),
             at,
             ok,
             http_code,
+            transport_code,
+            // **No business check yet** — the column is open, the rule is not.
+            biz_code: None,
             latency_ms,
+            // **One try for now** — the retry ladder comes later, and these
+            // two columns are what it will fill.
+            attempt_no: 0,
+            is_final: true,
             error,
+            details,
             network_ok,
         }
     }
 
     /// Ask a URL for its page.
-    fn request(&self, url: &str) -> Result<(u16, String), String> {
+    fn request(&self, url: &str) -> Result<(u16, String), ureq::Error> {
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(self.timeout))
             .build()
@@ -280,7 +507,7 @@ impl Checker {
             Ok(response) => Ok((response.status().as_u16(), String::new())),
             // A status code is still an answer: the server is there.
             Err(ureq::Error::StatusCode(code)) => Ok((code, String::new())),
-            Err(err) => Err(err.to_string()),
+            Err(err) => Err(err),
         }
     }
 

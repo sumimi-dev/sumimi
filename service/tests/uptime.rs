@@ -87,8 +87,12 @@ fn a_site_that_does_not_answer_is_down() {
 
     let verdict = checker.check(&format!("http://127.0.0.1:{dead}/"));
     match verdict {
-        Verdict::Down { error } => {
+        Verdict::Down { error, transport_code } => {
             assert!(!error.is_empty(), "the failure is described");
+            assert_eq!(
+                transport_code, 2,
+                "the connection was refused — the stage is said"
+            );
         }
         other => panic!("the network was fine, so the site is down: {other:?}"),
     }
@@ -105,12 +109,17 @@ fn a_network_that_does_not_answer_is_not_the_sites_fault() {
     match verdict {
         Verdict::NetworkDown {
             error,
+            transport_code,
             references,
         } => {
             assert!(!error.is_empty());
             assert!(
                 !references.is_empty(),
                 "the references are named, so the owner can see why"
+            );
+            assert!(
+                transport_code > 0,
+                "the failure says which stage it was at: {transport_code}"
             );
         }
         other => panic!("our own network failed, so it is not the site's fault: {other:?}"),
@@ -137,7 +146,13 @@ fn a_server_error_is_down_and_a_not_found_is_up() {
     let broken = checker(port);
     let verdict = broken.check(&format!("http://127.0.0.1:{port}/"));
     match verdict {
-        Verdict::Down { error } => assert!(error.contains("503"), "{error}"),
+        Verdict::Down { error, transport_code } => {
+            assert!(error.contains("503"), "{error}");
+            assert_eq!(
+                transport_code, 0,
+                "the transport carried it — the answer was a 503, not a failure on the way"
+            );
+        }
         other => panic!("the server is broken, so it is down: {other:?}"),
     }
 }
@@ -164,6 +179,24 @@ fn the_record_says_what_happened() {
     let check = checker.record("w1", &format!("http://127.0.0.1:{dead}/"));
     assert!(!check.ok);
     assert_eq!(check.network_ok, Some(true), "the network was fine");
+    // **The stage is in the row** — the connection was refused, and the row
+    // says so without the text having to be read.
+    assert_eq!(
+        check.transport_code,
+        Some(2),
+        "the row says which stage it was at"
+    );
+    assert_eq!(
+        check.monitor_type, "http",
+        "and which kind of probe asked"
+    );
+    assert_eq!(check.attempt_no, 0, "the first try of the round");
+    assert!(check.is_final, "and the only one");
+    assert!(
+        check.details.is_some(),
+        "the details say it in a structured way too: {:?}",
+        check.details
+    );
 }
 
 /// The availability counts the checks that could say something.
@@ -171,14 +204,12 @@ fn the_record_says_what_happened() {
 fn the_availability_leaves_out_what_it_cannot_know() {
     let now = chrono::Utc::now().naive_utc();
     let check = |ok: bool, network_ok: Option<bool>| UptimeCheck {
-        target_id: "w1".to_string(),
-            url: None,
-        at: now,
         ok,
         http_code: None,
         latency_ms: Some(100),
         error: None,
         network_ok,
+        ..UptimeCheck::new("w1", None, now)
     };
 
     // Ten checks, all of them up.
@@ -218,24 +249,20 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
     let now = chrono::Utc::now().naive_utc();
     let checks = vec![
         UptimeCheck {
-            target_id: "w1".to_string(),
-            url: None,
-            at: now,
             ok: true,
             http_code: Some(200),
             latency_ms: Some(50),
             error: None,
             network_ok: None,
+            ..UptimeCheck::new("w1", None, now)
         },
         UptimeCheck {
-            target_id: "w1".to_string(),
-            url: None,
-            at: now,
             ok: false,
             http_code: None,
             latency_ms: None,
             error: Some("we were offline".to_string()),
             network_ok: Some(false),
+            ..UptimeCheck::new("w1", None, now)
         },
     ];
     let availability = Availability::of(&checks);
@@ -293,14 +320,16 @@ fn the_reference_check_notices_a_dead_network() {
 fn the_state_of_a_server_is_the_worst_of_its_addresses() {
     let now = chrono::Utc::now().naive_utc();
     let check = |url: &str, ok: bool, minutes_ago: i64| UptimeCheck {
-        target_id: "w1".to_string(),
-        url: Some(url.to_string()),
-        at: now - chrono::Duration::minutes(minutes_ago),
         ok,
         http_code: None,
         latency_ms: None,
         error: None,
         network_ok: None,
+        ..UptimeCheck::new(
+            "w1",
+            Some(url.to_string()),
+            now - chrono::Duration::minutes(minutes_ago),
+        )
     };
 
     // **One address is down** ⇒ ⇒ — and the state says so ⇒ ⇒.
@@ -368,44 +397,48 @@ impl Drop for Temp {
 fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
     vec![
         UptimeCheck {
-            target_id: "t1".to_string(),
-            url: Some("https://a.example/".to_string()),
-            at: now - chrono::Duration::minutes(3),
             ok: true,
             http_code: Some(200),
             latency_ms: Some(123),
             error: None,
             network_ok: None,
+            ..UptimeCheck::new(
+                "t1",
+                Some("https://a.example/".to_string()),
+                now - chrono::Duration::minutes(3),
+            )
         },
         UptimeCheck {
-            target_id: "t1".to_string(),
-            url: Some("https://a.example/".to_string()),
-            at: now - chrono::Duration::minutes(2),
             ok: false,
             http_code: Some(503),
             latency_ms: Some(4567),
             error: Some("the server answered with 503".to_string()),
             network_ok: None,
+            ..UptimeCheck::new(
+                "t1",
+                Some("https://a.example/".to_string()),
+                now - chrono::Duration::minutes(2),
+            )
         },
         UptimeCheck {
-            target_id: "t1".to_string(),
-            url: Some("https://b.example/".to_string()),
-            at: now - chrono::Duration::minutes(1),
             ok: false,
             http_code: None,
             latency_ms: None,
             error: Some("the request timed out".to_string()),
             network_ok: Some(false),
+            ..UptimeCheck::new(
+                "t1",
+                Some("https://b.example/".to_string()),
+                now - chrono::Duration::minutes(1),
+            )
         },
         UptimeCheck {
-            target_id: "t2".to_string(),
-            url: Some("https://c.example/".to_string()),
-            at: now,
             ok: true,
             http_code: Some(200),
             latency_ms: Some(42),
             error: None,
             network_ok: None,
+            ..UptimeCheck::new("t2", Some("https://c.example/".to_string()), now)
         },
     ]
 }

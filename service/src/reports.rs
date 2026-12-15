@@ -1015,7 +1015,8 @@ fn uptime_checks(
         // was added does not have it ⇒ ⇒ that column is NULL in its rows).
         Some(cold) => {
             let mut stmt = conn.prepare(&format!(
-                "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
+                "SELECT target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                        biz_code, latency_ms, attempt_no, is_final, error, details, network_ok
                  FROM (
                      SELECT * FROM uptime_check WHERE target_id = ? AND checked_at >= ?
                      UNION ALL BY NAME
@@ -1030,7 +1031,8 @@ fn uptime_checks(
         // tier of its own.
         None => {
             let mut stmt = conn.prepare(
-                "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
+                "SELECT target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                        biz_code, latency_ms, attempt_no, is_final, error, details, network_ok
                  FROM uptime_check WHERE target_id = ? AND checked_at >= ?
                  ORDER BY checked_at DESC LIMIT ?",
             )?;
@@ -1069,13 +1071,19 @@ fn write_uptime_checks(
     for check in checks {
         appender.append_row(duckdb::params![
             check.target_id,
+            check.url,
+            check.monitor_type,
             check.at,
             check.ok,
             check.http_code.map(|code| code as i64),
+            check.transport_code.map(|code| code as i64),
+            check.biz_code.map(|code| code as i64),
             check.latency_ms.map(|latency| latency as i64),
+            check.attempt_no as i64,
+            check.is_final,
             check.error,
+            check.details,
             check.network_ok,
-            check.url,
         ])?;
     }
     appender.flush()?;

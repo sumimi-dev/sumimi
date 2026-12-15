@@ -1,9 +1,10 @@
 //! **The uptime's fact table — what its columns cost, measured on the real
 //! rows.**
 //!
-//! The question: the shape of `uptime_check` is about to change (the HTTP code
-//! gets its own column), and some of the columns may not need to exist at all.
-//! What does each column actually cost on the disk?
+//! The question: the shape of `uptime_check` has all its columns open (the
+//! uptime has to be able to do what Uptime Kuma does, and a column added
+//! later is a column the table has to be altered for). What does each column
+//! actually cost on the disk?
 //!
 //! **The rows are the real ones** — the checks this machine's instance really
 //! made (eight targets, every five minutes, a couple of days). Nothing is
@@ -20,12 +21,9 @@
 //!
 //! | name | the shape |
 //! |---|---|
-//! | `current` | the eight columns the product writes today |
-//! | `http_code` | the same, with `status` renamed |
-//! | `no_ok` | without `ok` — the judgement is derived, not stored |
-//! | `no_ok_url` | without `ok` and `url` — the address is in the control plane |
-//! | `minimal` | only the four that any rule needs |
-//! | `transport` | with a `transport_code` beside the HTTP code |
+//! | `old` | the eight columns the table had before the rename |
+//! | `full` | the fourteen columns it has now |
+//! | `no_details` | the same, without the JSON details |
 //!
 //! ```bash
 //! cargo run --release --example uptime_shape -p sumimi-service -- <control.sqlite>
@@ -154,28 +152,18 @@ struct Shape {
 
 const SHAPES: &[Shape] = &[
     Shape {
-        name: "current",
+        name: "old",
         columns: "target_id, checked_at, ok, status, latency_ms, error, network_ok, url",
     },
     Shape {
-        name: "http_code",
-        columns: "target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url",
+        name: "full",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_ms, attempt_no, is_final, error, details, network_ok",
     },
     Shape {
-        name: "no_ok",
-        columns: "target_id, checked_at, http_code, latency_ms, error, network_ok, url",
-    },
-    Shape {
-        name: "no_ok_url",
-        columns: "target_id, checked_at, http_code, latency_ms, error, network_ok",
-    },
-    Shape {
-        name: "minimal",
-        columns: "target_id, checked_at, http_code, latency_ms",
-    },
-    Shape {
-        name: "transport",
-        columns: "target_id, checked_at, http_code, latency_ms, error, network_ok, url, transport_code",
+        name: "no_details",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_ms, attempt_no, is_final, error, network_ok",
     },
 ];
 
@@ -199,25 +187,43 @@ fn main() -> Result<()> {
     fs::create_dir_all(&dir)?;
 
     let conn = build(&checks)?;
-    // **The transport code** — a column that does not exist yet, derived from
-    // the error text so that its cost can be measured on the real failures.
+    // **The shape the table has now** — the columns that do not exist in the
+    // old rows are filled with what the checker would put in them: the stage
+    // read off the error text, the kind of probe, the attempt of the round,
+    // and the JSON details.
     conn.execute_batch(
-        "CREATE TABLE shaped AS
-         SELECT target_id, checked_at, ok, status, status AS http_code,
-                latency_ms, error, network_ok, url
-         FROM uptime_check",
-    )?;
-    conn.execute_batch(
-        "ALTER TABLE shaped ADD COLUMN transport_code BIGINT;
-         UPDATE shaped SET transport_code = CASE
-            WHEN http_code IS NOT NULL THEN 0
+        "CREATE TABLE staged AS
+         SELECT *, CASE
+            WHEN status IS NOT NULL THEN 0
             WHEN lower(coalesce(error, '')) LIKE '%lookup address%'
               OR lower(coalesce(error, '')) LIKE '%dns%' THEN 1
             WHEN lower(coalesce(error, '')) LIKE '%refused%' THEN 2
             WHEN lower(coalesce(error, '')) LIKE '%timeout%' THEN 4
             WHEN lower(coalesce(error, '')) LIKE '%reset%'
               OR lower(coalesce(error, '')) LIKE '%broken pipe%' THEN 5
-            ELSE 9 END",
+            ELSE 9 END AS transport_code,
+           CASE
+            WHEN status IS NOT NULL THEN 'Ok'
+            WHEN lower(coalesce(error, '')) LIKE '%lookup address%'
+              OR lower(coalesce(error, '')) LIKE '%dns%' THEN 'HostNotFound'
+            WHEN lower(coalesce(error, '')) LIKE '%refused%' THEN 'ConnectionRefused'
+            WHEN lower(coalesce(error, '')) LIKE '%timeout%' THEN 'Timeout'
+            WHEN lower(coalesce(error, '')) LIKE '%reset%'
+              OR lower(coalesce(error, '')) LIKE '%broken pipe%' THEN 'ConnectionReset'
+            ELSE 'Other' END AS error_kind
+         FROM uptime_check",
+    )?;
+    conn.execute_batch(
+        "CREATE TABLE shaped AS
+         SELECT target_id, url, 'http' AS monitor_type, checked_at, ok,
+                status, status AS http_code,
+                transport_code, NULL::INTEGER AS biz_code, latency_ms,
+                0 AS attempt_no, true AS is_final, error,
+                CASE WHEN status IS NOT NULL THEN NULL
+                     ELSE json_object('transport_code', transport_code,
+                                      'error_kind', error_kind)::VARCHAR END AS details,
+                network_ok
+         FROM staged",
     )?;
 
     let mut totals: Vec<(String, u64, f64)> = Vec::new();
@@ -234,7 +240,6 @@ fn main() -> Result<()> {
         totals.push((shape.name.to_string(), bytes, bytes as f64 / rows));
 
         println!("\n· {}", shape.name);
-        println!("  {}", shape.columns);
         for (column, size) in column_bytes(&conn, &out)? {
             println!(
                 "    {:<14} {:>7} B  {:>6.3} B/row",
@@ -255,7 +260,7 @@ fn main() -> Result<()> {
     println!("\n— the totals —");
     let base = totals
         .iter()
-        .find(|(name, _, _)| name == "current")
+        .find(|(name, _, _)| name == "old")
         .map(|(_, bytes, _)| *bytes as f64)
         .unwrap_or_default();
     for (name, bytes, per_row) in &totals {

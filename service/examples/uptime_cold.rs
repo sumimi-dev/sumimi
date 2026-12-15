@@ -405,16 +405,18 @@ fn main() -> Result<()> {
         let rows: Vec<sumimi_service::uptime::UptimeCheck> = checks
             .iter()
             .map(|check| sumimi_service::uptime::UptimeCheck {
-                target_id: check.target_id.clone(),
-                url: Some(check.url.clone()),
-                at: chrono::DateTime::from_timestamp(check.at, 0)
-                    .map(|moment| moment.naive_utc())
-                    .unwrap_or_default(),
                 ok: check.ok,
                 http_code: check.http_code.map(|code| code as u16),
                 latency_ms: check.latency_ms.map(|latency| latency as u64),
                 error: check.error.clone(),
                 network_ok: check.network_ok,
+                ..sumimi_service::uptime::UptimeCheck::new(
+                    &check.target_id,
+                    Some(check.url.clone()),
+                    chrono::DateTime::from_timestamp(check.at, 0)
+                        .map(|moment| moment.naive_utc())
+                        .unwrap_or_default(),
+                )
             })
             .collect();
         let started = Instant::now();

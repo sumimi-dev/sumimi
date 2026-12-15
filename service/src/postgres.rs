@@ -1669,26 +1669,36 @@ impl Storage for PostgresBackend {
         self.with(|client| async move {
             let mut client = client;
             let tx = client.transaction().await?;
-            let sql = "INSERT INTO uptime_check (target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
+            let sql = "INSERT INTO uptime_check (target_id, url, monitor_type, checked_at, ok, http_code, \
+                    transport_code, biz_code, latency_ms, attempt_no, is_final, error, details, network_ok)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)";
             for check in checks {
                 let at = ts(check.at);
                 // **The status is a small number** — the column is an
                 // `INTEGER` (int4) here, and the driver wants the width the
                 // column has (the same as the retention days of a site).
                 let http_code = check.http_code.map(|code| code as i32);
+                let transport_code = check.transport_code.map(|code| code as i32);
+                let biz_code = check.biz_code.map(|code| code as i32);
                 let latency = check.latency_ms.map(|latency| latency as i64);
+                let attempt_no = check.attempt_no as i32;
                 tx.execute(
                     sql,
                     &[
                         &check.target_id,
+                        &check.url,
+                        &check.monitor_type,
                         &at,
                         &check.ok,
                         &http_code,
+                        &transport_code,
+                        &biz_code,
                         &latency,
+                        &attempt_no,
+                        &check.is_final,
                         &check.error,
+                        &check.details,
                         &check.network_ok,
-                        &check.url,
                     ],
                 )
                 .await?;
@@ -1710,7 +1720,8 @@ impl Storage for PostgresBackend {
         self.with(|client| async move {
             let rows = client
                 .query(
-                    "SELECT target_id, checked_at, ok, http_code, latency_ms, error, network_ok, url
+                    "SELECT target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                            biz_code, latency_ms, attempt_no, is_final, error, details, network_ok
                      FROM uptime_check WHERE target_id = $1 AND checked_at >= $2 ORDER BY checked_at DESC LIMIT $3",
                     &[&target_id, &since, &limit],
                 )
