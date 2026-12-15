@@ -747,6 +747,20 @@ fn clickhouse(dir: &str) -> Result<()> {
     let duck_rows = duck.uptime_checks(&first, 0, 1_000_000)?.len();
     let duck_data = duck_used.saturating_sub(empty_used);
 
+    // **Our parquet** — the cold tier's own writer: ZSTD, and the rows
+    // ordered by the key (so a row group is one target's day).
+    let shard = dir.join("checks_shard.parquet");
+    let _ = fs::remove_file(&shard);
+    duck.with_connection(|conn| {
+        conn.execute_batch(&format!(
+            "COPY (SELECT * FROM uptime_check ORDER BY target_id, checked_at)
+             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD)",
+            shard.display()
+        ))?;
+        Ok(())
+    })?;
+    let parquet_bytes = fs::metadata(&shard)?.len();
+
     println!();
     println!("the write            clickhouse {:.3} s · duckdb {:.3} s", write.as_secs_f64(), write_duck.as_secs_f64());
     println!("the rows back        clickhouse {ch_rows} · duckdb {duck_rows}");
@@ -755,8 +769,14 @@ fn clickhouse(dir: &str) -> Result<()> {
     println!("duckdb               {duck_on_disk} B on the disk, {duck_used} B of data ({:.2} B a check)", duck_used as f64 / rows.len() as f64);
     println!("  the empty file     {empty_used} B — DuckDB's own");
     println!("  the rows           {duck_data} B ({:.2} B a check)", duck_data as f64 / rows.len() as f64);
+    println!("our parquet         {parquet_bytes} B ({:.2} B a check)", parquet_bytes as f64 / rows.len() as f64);
+    println!();
     println!(
-        "the ratio            clickhouse is {:.1}% of duckdb's rows",
+        "our parquet is {:.1}% of clickhouse's bytes",
+        100.0 * parquet_bytes as f64 / ch_bytes.max(1) as f64
+    );
+    println!(
+        "clickhouse is {:.1}% of duckdb's rows",
         100.0 * ch_bytes as f64 / duck_data.max(1) as f64
     );
     Ok(())
