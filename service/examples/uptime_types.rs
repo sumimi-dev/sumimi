@@ -74,6 +74,7 @@ fn main() -> Result<()> {
         "sqlitequant" => sqlite_quant(&csv),
         "sqlitecount" => sqlite_count(&dir),
         "clickhouse" => clickhouse(&dir),
+        "zstd" => zstd(&dir),
         "pointread" => point_read(&dir),
         c if c.starts_with("ratio:") => ratio(Path::new(c.trim_start_matches("ratio:"))),
         "shuffle" => shuffle(&dir),
@@ -688,6 +689,62 @@ type QuantRow = (
     Option<i64>,
 );
 
+/// **The cost of the compression level** — the write and the read, for the
+/// settings the cold tier could use.
+///
+/// **The write happens once** (the shard of a day) and **the read happens
+/// every time a report asks** ⇒ ⇒ ⇒ so the two are measured apart ⇒ ⇒ ⇒.
+///
+/// The four settings: the one the cold tier writes today, the same with the
+/// level turned up, and both of those with parquet v2 (the delta
+/// encodings).
+fn zstd(dir: &str) -> Result<()> {
+    let dir = Path::new(dir);
+    let source = dir.join("uptime.duckdb");
+    let conn = Connection::open(&source)?;
+    let settings = [
+        ("the cold tier today", "COMPRESSION ZSTD"),
+        ("the level up", "COMPRESSION ZSTD, COMPRESSION_LEVEL 19"),
+        ("v2", "COMPRESSION ZSTD, PARQUET_VERSION 'v2'"),
+        ("v2 and the level up", "COMPRESSION ZSTD, COMPRESSION_LEVEL 19, PARQUET_VERSION 'v2'"),
+    ];
+    println!();
+    for (label, options) in settings {
+        let out = dir.join(format!("zstd_{}.parquet", label.replace(' ', "_")));
+        let _ = fs::remove_file(&out);
+        // **The write** — the shard of a day, written once.
+        let started = Instant::now();
+        conn.execute_batch(&format!(
+            "COPY (SELECT * FROM uptime_target_check ORDER BY target_id, \"at\")
+             TO '{}' (FORMAT PARQUET, {options})",
+            out.display()
+        ))?;
+        let write = started.elapsed().as_secs_f64() * 1000.0;
+        let bytes = fs::metadata(&out)?.len();
+
+        // **The read** — the scan a report makes over the shard. Five rounds,
+        // the median: the machine is not quiet.
+        let mut times = Vec::new();
+        for _ in 0..5 {
+            let started = Instant::now();
+            let mut stmt = conn.prepare(&format!(
+                "SELECT count(*), sum(latency_ms) FROM read_parquet('{}')",
+                out.display()
+            ))?;
+            let mut out_rows = stmt.query([])?;
+            while out_rows.next()?.is_some() {}
+            times.push(started.elapsed().as_secs_f64() * 1000.0);
+        }
+        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        println!(
+            "{label:<22} {bytes:>10} B ({:.2} B a check) · the write {write:>8.1} ms · the scan {:>8.1} ms (median of 5)",
+            bytes as f64 / 993_600.0,
+            times[2]
+        );
+    }
+    Ok(())
+}
+
 /// **ClickHouse against DuckDB** — the same rows, the two engines, the bytes.
 ///
 /// The rows go in through **the product's own backends** ⇒ ⇒ the table is the
@@ -707,14 +764,23 @@ fn clickhouse(dir: &str) -> Result<()> {
     // **ClickHouse** — the product's backend, the product's table.
     let ch_dir = dir.join("clickhouse");
     fs::create_dir_all(&ch_dir)?;
+    // **The database** — so a table written by hand (with other codecs) can
+    // be measured against the product's own.
+    let database = std::env::var("SUMIMI_TEST_CLICKHOUSE_DB")
+        .unwrap_or_else(|_| "uptime_measure".to_string());
     let backend = sumimi_service::clickhouse::ClickHouseBackend::connect(
         &url,
-        "uptime_measure",
+        &database,
         &ch_dir,
         None,
         None,
     )?;
-    backend.reset()?;
+    // **The reset drops the tables and makes the product's own** — unless
+    // the table is already there with other codecs, which is the point of
+    // the `KEEP` switch.
+    if std::env::var("SUMIMI_TEST_CLICKHOUSE_KEEP").is_err() {
+        backend.reset()?;
+    }
     let started = Instant::now();
     backend.write_uptime_checks(&rows)?;
     let write = started.elapsed();
