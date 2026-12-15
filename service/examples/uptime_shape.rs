@@ -24,6 +24,10 @@
 //! | `old` | the eight columns the table had before the rename |
 //! | `full` | the fourteen columns it has now |
 //! | `no_details` | the same, without the JSON details |
+//! | `quantized` | the same, with the latency in sixteen levels (the lever that is **not** taken — the owner left it for later) |
+//!
+//! It also says **how much of each column is filled** — the empty ones cost
+//! almost nothing, and the ones that carry the rows are the ones that cost.
 //!
 //! ```bash
 //! cargo run --release --example uptime_shape -p sumimi-service -- <control.sqlite>
@@ -144,6 +148,41 @@ fn column_bytes(conn: &Connection, path: &Path) -> Result<Vec<(String, i64)>> {
     Ok(out)
 }
 
+/// **How much of each column is filled** — and how many different values it
+/// holds. The rows that say nothing cost almost nothing: a null is a bit in
+/// the bitmap, and a column with one value is a dictionary of one.
+fn fill_rates(conn: &Connection) -> Result<Vec<(String, f64, i64)>> {
+    let columns = [
+        "target_id",
+        "url",
+        "monitor_type",
+        "checked_at",
+        "ok",
+        "http_code",
+        "transport_code",
+        "biz_code",
+        "latency_ms",
+        "attempt_no",
+        "is_final",
+        "error",
+        "details",
+        "network_ok",
+    ];
+    let mut out = Vec::new();
+    for column in columns {
+        let (filled, distinct): (i64, i64) = conn.query_row(
+            &format!(
+                "SELECT count({column}), count(DISTINCT {column}) FROM shaped"
+            ),
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        let total = conn.query_row("SELECT count(*) FROM shaped", [], |row| row.get::<_, i64>(0))?;
+        out.push((column.to_string(), filled as f64 / total as f64, distinct));
+    }
+    Ok(out)
+}
+
 /// **One candidate** — the columns it has, and what it costs.
 struct Shape {
     name: &'static str,
@@ -164,6 +203,13 @@ const SHAPES: &[Shape] = &[
         name: "no_details",
         columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
                   biz_code, latency_ms, attempt_no, is_final, error, network_ok",
+    },
+    // **The latency quantized into sixteen levels** — the one big lever that
+    // is *not* taken (the owner left it for later).
+    Shape {
+        name: "quantized",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_q, attempt_no, is_final, error, details, network_ok",
     },
 ];
 
@@ -226,14 +272,23 @@ fn main() -> Result<()> {
          FROM staged",
     )?;
 
+    // **The latency in sixteen levels** — the quantised copy of the column.
+    conn.execute_batch(
+        "CREATE TABLE quantized AS
+         SELECT *, least(15, CAST(latency_ms * 16 / greatest(1, max(latency_ms) OVER ()) AS INTEGER))
+                        AS latency_q
+         FROM shaped",
+    )?;
+
     let mut totals: Vec<(String, u64, f64)> = Vec::new();
     for shape in SHAPES {
         let out = dir.join(format!("{}.parquet", shape.name));
         let _ = fs::remove_file(&out);
         conn.execute_batch(&format!(
-            "COPY (SELECT {columns} FROM shaped ORDER BY target_id, checked_at)
+            "COPY (SELECT {columns} FROM {source} ORDER BY target_id, checked_at)
              TO '{path}' (FORMAT PARQUET, COMPRESSION ZSTD, PARQUET_VERSION 'v2')",
             columns = shape.columns,
+            source = if shape.name == "quantized" { "quantized" } else { "shaped" },
             path = out.to_string_lossy().replace('\'', "''")
         ))?;
         let bytes = fs::metadata(&out)?.len();
@@ -254,6 +309,18 @@ fn main() -> Result<()> {
             bytes,
             bytes as f64 / rows,
             bytes
+        );
+    }
+
+    // **How much of each column is empty** — the rows that say nothing are
+    // the ones that cost almost nothing (a null is a bit in the bitmap).
+    println!("\n— how much of each column is empty —");
+    for (column, filled, distinct) in fill_rates(&conn)? {
+        println!(
+            "    {:<14} {:>6.1}% filled   {:>4} different values",
+            column,
+            filled * 100.0,
+            distinct
         );
     }
 
