@@ -516,6 +516,8 @@ const TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("event", crate::schema::EVENT),
     ("revenue", crate::schema::REVENUE),
     ("website", crate::schema::WEBSITE),
+    // **The checks of the watched servers** — the uptime's own time series.
+    ("uptime_check", crate::schema::UPTIME_CHECK),
 ];
 
 /// The schema every PostgreSQL database needs.
@@ -528,7 +530,8 @@ fn schema_ddl() -> String {
     // The two indexes the reports read by.
     ddl.push_str(
         "CREATE INDEX IF NOT EXISTS event_website_created ON event (website_id, created_at);\n\
-         CREATE INDEX IF NOT EXISTS revenue_website_created ON revenue (website_id, created_at);\n",
+         CREATE INDEX IF NOT EXISTS revenue_website_created ON revenue (website_id, created_at);\n\
+         CREATE INDEX IF NOT EXISTS uptime_check_target_at ON uptime_check (target_id, checked_at);\n",
     );
     // The counters of the ids. They are sequences, so two processes that write
     // to the same database never hand out the same number.
@@ -1636,6 +1639,65 @@ impl Storage for PostgresBackend {
                     created_at: crate::row::Row::time(&row, "created_at")?
                         .unwrap_or_default(),
                 });
+            }
+            Ok(out)
+        })
+    }
+
+    fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {
+        if checks.is_empty() {
+            return Ok(());
+        }
+        self.with(|client| async move {
+            let mut client = client;
+            let tx = client.transaction().await?;
+            let sql = "INSERT INTO uptime_check (target_id, checked_at, ok, status, latency_ms, error, network_ok, url)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
+            for check in checks {
+                let at = ts(check.at);
+                let status = check.status.map(|status| status as i64);
+                let latency = check.latency_ms.map(|latency| latency as i64);
+                tx.execute(
+                    sql,
+                    &[
+                        &check.target_id,
+                        &at,
+                        &check.ok,
+                        &status,
+                        &latency,
+                        &check.error,
+                        &check.network_ok,
+                        &check.url,
+                    ],
+                )
+                .await?;
+            }
+            tx.commit().await?;
+            Ok(())
+        })
+    }
+
+    fn uptime_checks(
+        &self,
+        target_id: &str,
+        since: i64,
+        limit: i64,
+    ) -> Result<Vec<crate::uptime::UptimeCheck>> {
+        let limit = limit.clamp(1, 10_000);
+        // **The moment is microseconds here** — the column's own unit.
+        let since = since.max(0) * 1_000_000;
+        self.with(|client| async move {
+            let rows = client
+                .query(
+                    "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+                     FROM uptime_check WHERE target_id = $1 AND checked_at >= $2 ORDER BY checked_at DESC LIMIT $3",
+                    &[&target_id, &since, &limit],
+                )
+                .await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                let row = PgRow(row);
+                out.push(crate::uptime::check_from_row(&row)?);
             }
             Ok(out)
         })

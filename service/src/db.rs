@@ -147,6 +147,10 @@ impl crate::schema::Types for Duck {
 const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("website", crate::schema::WEBSITE),
     ("meta", crate::schema::META),
+    // **The checks of the watched servers** — the uptime's own time series.
+    // They are in the main file because a target is not a site: it belongs to
+    // the instance, not to a customer.
+    ("uptime_check", crate::schema::UPTIME_CHECK),
 ];
 
 /// The tables of a **site's** file: the facts.

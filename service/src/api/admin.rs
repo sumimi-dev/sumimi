@@ -803,7 +803,9 @@ pub async fn check_uptime(
         .await
         .map_err(|err| ApiError::BadRequest(format!("the check failed: {err}")))?;
 
-    state.instance.record_uptime(&check)?;
+    // **The check goes to the data plane** — with the events, not in the
+    // control plane's SQLite.
+    state.storage.write_uptime_checks(std::slice::from_ref(&check))?;
 
     Ok(Json(serde_json::json!({
         "check": check,
@@ -878,8 +880,10 @@ fn checks_in_window(
 ) -> Result<Vec<crate::uptime::UptimeCheck>, ApiError> {
     let limit = query.limit.unwrap_or(10_000).clamp(1, 10_000);
     let since = query.start_at.unwrap_or(0) / 1000;
+    // **The checks live in the data plane** — with the events, not in the
+    // control plane's SQLite.
     let checks = state
-        .instance
+        .storage
         .uptime_checks(target_id, since, limit)
         .map_err(|err| ApiError::BadRequest(err.to_string()))?;
     Ok(match query.end_at {

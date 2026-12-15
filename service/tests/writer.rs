@@ -228,6 +228,17 @@ impl Storage for FlakyStorage {
     fn revenue(&self, query: &ReportQuery) -> Result<Vec<Revenue>> {
         self.inner.revenue(query)
     }
+    fn write_uptime_checks(&self, checks: &[sumimi_service::uptime::UptimeCheck]) -> Result<()> {
+        self.inner.write_uptime_checks(checks)
+    }
+    fn uptime_checks(
+        &self,
+        target_id: &str,
+        since: i64,
+        limit: i64,
+    ) -> Result<Vec<sumimi_service::uptime::UptimeCheck>> {
+        self.inner.uptime_checks(target_id, since, limit)
+    }
     fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
         self.inner.prune(website, default_days)
     }

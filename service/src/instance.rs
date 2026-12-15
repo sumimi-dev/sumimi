@@ -153,26 +153,12 @@ pub trait Instance: Send + Sync {
     fn add_uptime_target(&self, target: &crate::uptime::UptimeTarget) -> Result<()>;
     /// Stop watching a server.
     fn remove_uptime_target(&self, id: &str) -> Result<bool>;
-    /// Record an uptime check.
-    fn record_uptime(&self, check: &crate::uptime::UptimeCheck) -> Result<()>;
     /// Watch another address of a server — the health check, the login page.
     fn add_uptime_endpoint(&self, target_id: &str, url: &str) -> Result<()>;
     /// The extra addresses of a server.
     fn uptime_endpoints(&self, target_id: &str) -> Result<Vec<String>>;
     /// Stop watching an address.
     fn remove_uptime_endpoint(&self, target_id: &str, url: &str) -> Result<bool>;
-    /// The checks of a server, newest first.
-    ///
-    /// **Only the ones since a moment** ⇒ ⇒ ⇒ (the reader is looking at a
-    /// window ⇒ ⇒ ⇒ — and the availability of a window is the availability
-    /// of the checks inside it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **Zero means everything** ⇒ ⇒
-    /// ⇒ (the old call, with no window ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    fn uptime_checks(
-        &self,
-        target_id: &str,
-        since: i64,
-        limit: i64,
-    ) -> Result<Vec<crate::uptime::UptimeCheck>>;
 
     /// Make sure everything is in the file itself.
     ///
@@ -411,26 +397,17 @@ CREATE TABLE IF NOT EXISTS website_org (
 );
 
 -- The uptime is its own kind of thing: **what is watched is a server.**
+--
+-- **Only the watched servers and their addresses are here** — the checks
+-- themselves are a time series, and a time series lives in the data plane
+-- (see `crate::storage::Storage`): 174.9 B a row in this file against 7.93 B
+-- a row in DuckDB, and 91.9 MB a target a year against 4.17 MB.
 CREATE TABLE IF NOT EXISTS uptime_target (
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
     url         TEXT NOT NULL,
     created_at  INTEGER NOT NULL
 );
-
--- The checks: was the server answering? One row per check.
-CREATE TABLE IF NOT EXISTS uptime_target_check (
-    id          INTEGER PRIMARY KEY,
-    target_id   TEXT NOT NULL,
-    url         TEXT,
-    at          INTEGER NOT NULL,
-    ok          INTEGER NOT NULL,
-    status      INTEGER,
-    latency_ms  INTEGER,
-    error       TEXT,
-    network_ok  INTEGER
-);
-CREATE INDEX IF NOT EXISTS uptime_target_check_at ON uptime_target_check (target_id, at);
 
 -- The extra addresses of a server: the health check, the login page, the API.
 CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
@@ -441,21 +418,6 @@ CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
 );
 "#,
         )?;
-
-        // **The address that was asked** — a new column on a table that may
-        // already be there.
-        let check_columns = {
-            let mut stmt = conn.prepare("PRAGMA table_info(uptime_target_check)")?;
-            let mut rows = stmt.query([])?;
-            let mut names = Vec::new();
-            while let Some(row) = rows.next()? {
-                names.push(row.get::<_, String>(1)?);
-            }
-            names
-        };
-        if !check_columns.iter().any(|name| name == "url") {
-            conn.execute("ALTER TABLE uptime_target_check ADD COLUMN url TEXT", [])?;
-        }
 
         // **The access code** — a new column on a table that may already be
         // there. SQLite has no "ADD COLUMN IF NOT EXISTS", so it is asked
@@ -1291,36 +1253,10 @@ impl SqliteInstance {
         self.with_connection(|conn| {
             conn.execute("DELETE FROM uptime_target WHERE id = ?1", params![id])?;
             conn.execute(
-                "DELETE FROM uptime_target_check WHERE target_id = ?1",
-                params![id],
-            )?;
-            conn.execute(
                 "DELETE FROM uptime_target_endpoint WHERE target_id = ?1",
                 params![id],
             )?;
             Ok(true)
-        })
-    }
-
-    /// Record an uptime check.
-    pub fn record_uptime(&self, check: &crate::uptime::UptimeCheck) -> Result<()> {
-        let at = ts(check.at);
-        self.with_connection(|conn| {
-            conn.execute(
-                "INSERT INTO uptime_target_check (target_id, at, ok, status, latency_ms, error, network_ok, url)
-                 VALUES (?1, ?2, ?3, ?4, ?5, $6, $7, $8)",
-                params![
-                    check.target_id,
-                    at,
-                    check.ok as i64,
-                    check.status.map(|status| status as i64),
-                    check.latency_ms.map(|latency| latency as i64),
-                    check.error,
-                    check.network_ok.map(|ok| ok as i64),
-                    check.url,
-                ],
-            )?;
-            Ok(())
         })
     }
 
@@ -1364,41 +1300,6 @@ impl SqliteInstance {
                 params![target_id, url],
             )?;
             Ok(removed > 0)
-        })
-    }
-
-    /// The uptime checks of a server, newest first.
-    pub fn uptime_checks(
-        &self,
-        target_id: &str,
-        since: i64,
-        limit: i64,
-    ) -> Result<Vec<crate::uptime::UptimeCheck>> {
-        self.with_connection(|conn| {
-            let mut stmt = conn.prepare(
-                "SELECT target_id, at, ok, status, latency_ms, error, network_ok, url
-                 FROM uptime_target_check WHERE target_id = ?1 AND at >= ?2
-                 ORDER BY at DESC, id DESC LIMIT ?3",
-            )?;
-            let mut rows = stmt.query(params![
-                target_id,
-                since.max(0),
-                limit.clamp(1, 10_000)
-            ])?;
-            let mut out = Vec::new();
-            while let Some(row) = rows.next()? {
-                out.push(crate::uptime::UptimeCheck {
-                    target_id: row.get(0)?,
-                    at: from_ts(row.get(1)?),
-                    ok: row.get::<_, i64>(2)? != 0,
-                    status: row.get::<_, Option<i64>>(3)?.map(|status| status as u16),
-                    latency_ms: row.get::<_, Option<i64>>(4)?.map(|latency| latency as u64),
-                    error: row.get(5)?,
-                    network_ok: row.get::<_, Option<i64>>(6)?.map(|ok| ok != 0),
-                    url: row.get(7)?,
-                });
-            }
-            Ok(out)
         })
     }
 }
@@ -2203,19 +2104,6 @@ impl Instance for SqliteInstance {
 
     fn remove_uptime_target(&self, id: &str) -> Result<bool> {
         SqliteInstance::remove_uptime_target(self, id)
-    }
-
-    fn record_uptime(&self, check: &crate::uptime::UptimeCheck) -> Result<()> {
-        SqliteInstance::record_uptime(self, check)
-    }
-
-    fn uptime_checks(
-        &self,
-        target_id: &str,
-        since: i64,
-        limit: i64,
-    ) -> Result<Vec<crate::uptime::UptimeCheck>> {
-        SqliteInstance::uptime_checks(self, target_id, since, limit)
     }
 
     fn add_uptime_endpoint(&self, website_id: &str, url: &str) -> Result<()> {

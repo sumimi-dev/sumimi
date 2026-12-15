@@ -66,6 +66,26 @@ pub struct UptimeCheck {
     pub network_ok: Option<bool>,
 }
 
+/// **A check, read out of a row** — the same in every engine.
+///
+/// The checks live in the data plane (see [`crate::storage::Storage`]), so
+/// every engine reads its own columns and hands them over **by name** (see
+/// [`crate::row::Row`]) — the same way the events are read.
+pub fn check_from_row(row: &dyn crate::row::Row) -> anyhow::Result<UptimeCheck> {
+    Ok(UptimeCheck {
+        target_id: row.text("target_id")?.unwrap_or_default(),
+        at: row
+            .time("checked_at")?
+            .ok_or_else(|| anyhow::anyhow!("the check has no moment"))?,
+        ok: row.bool("ok")?.unwrap_or(false),
+        status: row.int("status")?.map(|status| status as u16),
+        latency_ms: row.int("latency_ms")?.map(|latency| latency as u64),
+        error: row.text("error")?,
+        network_ok: row.bool("network_ok")?,
+        url: row.text("url")?,
+    })
+}
+
 /// Something that is watched — **a server.**
 ///
 /// The uptime is its own kind of thing ⇒ ⇒ ⇒: what is watched is a host ⇒

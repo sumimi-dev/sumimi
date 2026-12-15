@@ -697,6 +697,67 @@ fn cmd_gsc(cli: &Cli, command: &GscCommand) -> Result<()> {
     }
 }
 
+/// **Open the data plane** — the backend the configuration asks for.
+///
+/// The four backends store the same tables and answer the same reports, so
+/// the command that writes does not care which one it is.
+fn open_backend(
+    cli: &Cli,
+    paths: &sumimi_service::config::Paths,
+) -> Result<Box<dyn sumimi_service::storage::Storage>> {
+    match cli.backend.to_ascii_lowercase().as_str() {
+        "duckdb" => Ok(Box::new(
+            sumimi_service::pool::Db::open(&paths.data, "256MB")
+                .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?,
+        )),
+        "sqlite" => Ok(Box::new(
+            sumimi_service::sqlite::SqliteBackend::open(&paths.data)
+                .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?,
+        )),
+        "postgres" => {
+            // **Where the database is** — the engine is chosen with
+            // `--backend`, this says which database.
+            let url = std::env::var("SUMIMI_POSTGRES_URL")
+                .ok()
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    anyhow!(
+                        "the backend is postgres, but there is no database to use \
+                         (set SUMIMI_POSTGRES_URL)"
+                    )
+                })?;
+            Ok(Box::new(
+                sumimi_service::postgres::PostgresBackend::connect(&url)?,
+            ))
+        }
+        "clickhouse" => {
+            let url = std::env::var("SUMIMI_CLICKHOUSE_URL")
+                .ok()
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    anyhow!(
+                        "the backend is clickhouse, but there is no server to use \
+                         (set SUMIMI_CLICKHOUSE_URL)"
+                    )
+                })?;
+            let database = std::env::var("SUMIMI_CLICKHOUSE_DATABASE")
+                .unwrap_or_else(|_| "sumimi".to_string());
+            Ok(Box::new(
+                sumimi_service::clickhouse::ClickHouseBackend::connect(
+                    &url,
+                    &database,
+                    &paths.dir,
+                    None,
+                    None,
+                )?,
+            ))
+        }
+        other => Err(anyhow!(
+            "unknown backend '{other}' (duckdb, sqlite, postgres, clickhouse)"
+        )),
+    }
+}
+
 /// Fill the database with synthetic demo data.
 fn cmd_seed(cli: &Cli, options: seed::SeedOptions) -> Result<()> {
     let paths = sumimi_service::config::Paths::new(
@@ -710,56 +771,7 @@ fn cmd_seed(cli: &Cli, options: seed::SeedOptions) -> Result<()> {
 
     // The seed goes through the storage backend, so the same data lands in
     // DuckDB, in SQLite and in PostgreSQL — and the numbers agree.
-    let storage: Box<dyn sumimi_service::storage::Storage> =
-        match cli.backend.to_ascii_lowercase().as_str() {
-            "duckdb" => Box::new(
-                sumimi_service::pool::Db::open(&paths.data, "256MB")
-                    .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?,
-            ),
-            "sqlite" => Box::new(
-                sumimi_service::sqlite::SqliteBackend::open(&paths.data)
-                    .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?,
-            ),
-            "postgres" => {
-                // **Where the database is** — the engine is chosen with
-                // `--backend`, this says which database.
-                let url = std::env::var("SUMIMI_POSTGRES_URL")
-                    .ok()
-                    .filter(|value| !value.is_empty())
-                    .ok_or_else(|| {
-                        anyhow!(
-                            "the backend is postgres, but there is no database to use \
-                             (set SUMIMI_POSTGRES_URL)"
-                        )
-                    })?;
-                Box::new(sumimi_service::postgres::PostgresBackend::connect(&url)?)
-            }
-            "clickhouse" => {
-                let url = std::env::var("SUMIMI_CLICKHOUSE_URL")
-                    .ok()
-                    .filter(|value| !value.is_empty())
-                    .ok_or_else(|| {
-                        anyhow!(
-                            "the backend is clickhouse, but there is no server to use \
-                             (set SUMIMI_CLICKHOUSE_URL)"
-                        )
-                    })?;
-                let database =
-                    std::env::var("SUMIMI_CLICKHOUSE_DATABASE").unwrap_or_else(|_| "sumimi".to_string());
-                Box::new(sumimi_service::clickhouse::ClickHouseBackend::connect(
-                    &url,
-                    &database,
-                    &paths.dir,
-                    None,
-                    None,
-                )?)
-            }
-            other => {
-                return Err(anyhow!(
-                    "unknown backend '{other}' (duckdb, sqlite, postgres, clickhouse)"
-                ));
-            }
-        };
+    let storage = open_backend(cli, &paths)?;
 
     let (website_id, views, events, erased) =
         seed::seed(storage.as_ref(), &options).map_err(|err| anyhow!("{err}"))?;
@@ -906,14 +918,19 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
                 .into_iter()
                 .collect::<Vec<_>>();
             urls.extend(domain);
+            // **The checks go to the data plane** — with the events, not in
+            // the control plane's SQLite.
+            let storage = open_backend(cli, &paths)?;
+            let mut checks = Vec::new();
             for endpoint in urls {
                 let check = checker.record(website, &endpoint);
-                instance.record_uptime(&check)?;
                 println!(
                     "{endpoint}: {}",
                     if check.ok { "up" } else { "down" }
                 );
+                checks.push(check);
             }
+            storage.write_uptime_checks(&checks)?;
         }
         if add.is_some() || list || remove.is_some() || check_all {
             return Ok(());
@@ -983,15 +1000,14 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             }
         }
 
-        // Offline: straight into the instance store.
+        // Offline: the check goes to the data plane.
         let paths = sumimi_service::config::Paths::new(
             Some(cli.dir.clone()),
             cli.db.clone(),
             &cli.backend,
         );
-        let instance = sumimi_service::instance::SqliteInstance::open(&paths.instance)
-            .map_err(|err| anyhow!("opening the instance store: {err}"))?;
-        instance.record_uptime(&check)?;
+        let storage = open_backend(cli, &paths)?;
+        storage.write_uptime_checks(std::slice::from_ref(&check))?;
         println!("recorded for {website}");
     }
     Ok(())

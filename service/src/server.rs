@@ -784,6 +784,9 @@ pub async fn serve_with_geo(
 /// that **our** network was the problem, when that is what it was.
 async fn check_the_websites(state: &AppState, timeout: std::time::Duration) {
     let targets = state.instance.uptime_targets().unwrap_or_default();
+    // **The checks of one round go in together** — the table is append only,
+    // and a batch is one transaction (see `crate::storage::Storage`).
+    let mut checks: Vec<crate::uptime::UptimeCheck> = Vec::new();
     for target in targets {
         let id = target.id.clone();
 
@@ -808,10 +811,15 @@ async fn check_the_websites(state: &AppState, timeout: std::time::Duration) {
             let Ok(check) = checked else {
                 continue;
             };
+            checks.push(check);
+        }
+    }
 
-            if let Err(err) = state.instance.record_uptime(&check) {
-                tracing::error!(error = %err, "could not record the uptime check");
-            }
+    if !checks.is_empty() {
+        // **The checks live in the data plane** — with the events, not in the
+        // control plane's SQLite.
+        if let Err(err) = state.storage.write_uptime_checks(&checks) {
+            tracing::error!(error = %err, "could not record the uptime checks");
         }
     }
 }

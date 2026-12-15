@@ -16,6 +16,7 @@ use std::net::{TcpListener, TcpStream};
 use std::thread;
 use std::time::Duration;
 
+use sumimi_service::storage::Storage;
 use sumimi_service::uptime::{Availability, Checker, TargetState, UptimeCheck, Verdict};
 
 /// A tiny HTTP server that answers everything with a status.
@@ -331,4 +332,186 @@ fn the_state_of_a_server_is_the_worst_of_its_addresses() {
     let state = TargetState::of(&[offline], 60);
     assert_eq!(state.state, "unknown", "our own silence is not its fault");
     assert_eq!(state.unknown.len(), 1, "and it is counted apart");
+}
+
+// --------------------------------------------------------------------------------------
+// The data plane
+// --------------------------------------------------------------------------------------
+
+/// A temporary directory that cleans itself up.
+struct Temp(std::path::PathBuf);
+
+impl Temp {
+    fn new(name: &str) -> Self {
+        let directory = std::env::temp_dir().join(format!(
+            "sumimi-uptime-{name}-{}-{:?}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        Temp(directory)
+    }
+}
+
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// **The checks of one round** — an answer, a server error, and our own
+/// silence.
+fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
+    vec![
+        UptimeCheck {
+            target_id: "t1".to_string(),
+            url: Some("https://a.example/".to_string()),
+            at: now - chrono::Duration::minutes(3),
+            ok: true,
+            status: Some(200),
+            latency_ms: Some(123),
+            error: None,
+            network_ok: None,
+        },
+        UptimeCheck {
+            target_id: "t1".to_string(),
+            url: Some("https://a.example/".to_string()),
+            at: now - chrono::Duration::minutes(2),
+            ok: false,
+            status: Some(503),
+            latency_ms: Some(4567),
+            error: Some("the server answered with 503".to_string()),
+            network_ok: None,
+        },
+        UptimeCheck {
+            target_id: "t1".to_string(),
+            url: Some("https://b.example/".to_string()),
+            at: now - chrono::Duration::minutes(1),
+            ok: false,
+            status: None,
+            latency_ms: None,
+            error: Some("the request timed out".to_string()),
+            network_ok: Some(false),
+        },
+        UptimeCheck {
+            target_id: "t2".to_string(),
+            url: Some("https://c.example/".to_string()),
+            at: now,
+            ok: true,
+            status: Some(200),
+            latency_ms: Some(42),
+            error: None,
+            network_ok: None,
+        },
+    ]
+}
+
+/// Write the checks and read them back.
+///
+/// **The same steps for every engine** — the check that they agree is the
+/// point of the test, and the rows have to be the *same* rows: the moment
+/// they carry is drawn once.
+fn round_trip(
+    storage: &dyn sumimi_service::storage::Storage,
+    rows: &[UptimeCheck],
+) -> Vec<UptimeCheck> {
+    storage.write_uptime_checks(rows).unwrap();
+    storage.uptime_checks("t1", 0, 10_000).unwrap()
+}
+
+/// **The checks live in the data plane** — the events' engine, not the
+/// control plane's SQLite — and they come back the way they went in.
+///
+/// **The two engines that can run here are compared**: DuckDB and SQLite
+/// store the same rows and answer the same question, and a disagreement
+/// means one of them is wrong.
+#[test]
+fn the_checks_live_in_the_data_plane() {
+    let temp = Temp::new("data-plane");
+
+    let duckdb = sumimi_service::pool::Db::open(&temp.0.join("data.duckdb"), "256MB").unwrap();
+    let sqlite = sumimi_service::sqlite::SqliteBackend::open(&temp.0.join("data.sqlite")).unwrap();
+
+    // **The same rows** — the moment they carry is drawn once.
+    let rows = checks(chrono::Utc::now().naive_utc());
+    let from_duckdb = round_trip(&duckdb, &rows);
+    let from_sqlite = round_trip(&sqlite, &rows);
+
+    // **The same three rows** — the fourth check is another target's.
+    assert_eq!(from_duckdb.len(), 3, "three checks of t1");
+    assert_eq!(from_sqlite.len(), 3, "three checks of t1");
+
+    // **Newest first** — the panel draws the timeline that way round.
+    assert_eq!(from_duckdb[0].url.as_deref(), Some("https://b.example/"));
+    assert_eq!(from_duckdb[1].url.as_deref(), Some("https://a.example/"));
+    assert_eq!(from_duckdb[2].url.as_deref(), Some("https://a.example/"));
+
+    // **Our own silence** — the network did not answer, so the check says so
+    // instead of blaming the site.
+    assert_eq!(from_duckdb[0].network_ok, Some(false));
+    assert_eq!(from_duckdb[0].latency_ms, None);
+    assert_eq!(from_duckdb[0].status, None);
+    assert!(!from_duckdb[0].ok);
+
+    // **A check that succeeded says nothing about our network** — the column
+    // is null, not false.
+    assert_eq!(from_duckdb[2].network_ok, None);
+    assert!(from_duckdb[2].ok);
+    assert_eq!(from_duckdb[2].status, Some(200));
+    assert_eq!(from_duckdb[2].latency_ms, Some(123));
+
+    // **A server error** — the status and the text are both there.
+    assert_eq!(from_duckdb[1].status, Some(503));
+    assert_eq!(from_duckdb[1].latency_ms, Some(4567));
+    assert_eq!(
+        from_duckdb[1].error.as_deref(),
+        Some("the server answered with 503")
+    );
+
+    // **The two engines say the same thing** — the same rows, in the same
+    // order, with the same values.
+    let shape = |checks: &[UptimeCheck]| {
+        checks
+            .iter()
+            .map(|check| {
+                (
+                    check.target_id.clone(),
+                    check.at,
+                    check.ok,
+                    check.status,
+                    check.latency_ms,
+                    check.error.clone(),
+                    check.network_ok,
+                    check.url.clone(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shape(&from_duckdb), shape(&from_sqlite));
+}
+
+/// **The window and the limit** — the panel asks for the last ten thousand
+/// checks of a target, and for the ones inside a window.
+#[test]
+fn the_window_and_the_limit_are_honoured() {
+    let temp = Temp::new("window");
+    let duckdb = sumimi_service::pool::Db::open(&temp.0.join("data.duckdb"), "256MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    duckdb.write_uptime_checks(&checks(now)).unwrap();
+
+    // **The last two** — the limit.
+    let two = duckdb.uptime_checks("t1", 0, 2).unwrap();
+    assert_eq!(two.len(), 2);
+    assert_eq!(two[0].url.as_deref(), Some("https://b.example/"));
+
+    // **The last two minutes** — the window.
+    let since = (now - chrono::Duration::minutes(2)).and_utc().timestamp();
+    let window = duckdb.uptime_checks("t1", since, 10_000).unwrap();
+    assert_eq!(window.len(), 2, "the check of three minutes ago is out");
+    assert_eq!(window[0].url.as_deref(), Some("https://b.example/"));
 }

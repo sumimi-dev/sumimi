@@ -731,6 +731,28 @@ pub trait Storage: Send + Sync {
     /// The revenue of a website over a window.
     fn revenue(&self, query: &ReportQuery) -> Result<Vec<crate::models::Revenue>>;
 
+    /// **Persist the checks of the watched servers.**
+    ///
+    /// The uptime is a time series of its own, so it lives in the data plane
+    /// with the events — not in the control plane's SQLite, where it used to
+    /// be (the numbers: 174.9 B a row against 7.93 B a row in DuckDB, and
+    /// 91.9 MB a target a year against 4.17 MB).
+    ///
+    /// **A batch, not a row** — the checker asks every target once an
+    /// interval, so the checks of one round go in together.
+    fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()>;
+
+    /// **The checks of one target, newest first.**
+    ///
+    /// `since` is a moment in **seconds** since the epoch, and `limit` caps
+    /// how many rows come back — the panel asks for the last ten thousand.
+    fn uptime_checks(
+        &self,
+        target_id: &str,
+        since: i64,
+        limit: i64,
+    ) -> Result<Vec<crate::uptime::UptimeCheck>>;
+
     /// Delete data that is older than the retention window of its website.
     ///
     /// Returns how many **events** and how many **revenue records** were removed.

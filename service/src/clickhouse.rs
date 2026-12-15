@@ -323,6 +323,16 @@ pub fn ddl() -> Vec<String> {
              SETTINGS index_granularity = 8192",
             codecs(&crate::schema::columns_ddl(crate::schema::WEBSITE, &Ch))
         ),
+        // **The checks of the watched servers** — the uptime's own time
+        // series. **The order is the target and the moment** — the panel asks
+        // for one target's checks, newest first.
+        format!(
+            "CREATE TABLE IF NOT EXISTS uptime_check (\n  {}\n)\n\
+             ENGINE = MergeTree\n\
+             ORDER BY (target_id, checked_at)\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::UPTIME_CHECK, &Ch))
+        ),
     ]
 }
 
@@ -947,6 +957,25 @@ fn revenue_rows(records: &[Revenue]) -> Vec<String> {
     out
 }
 
+/// **The rows of the uptime table, in ClickHouse's JSON format.**
+fn uptime_rows(checks: &[crate::uptime::UptimeCheck]) -> Vec<String> {
+    let mut out = Vec::with_capacity(checks.len());
+    for check in checks {
+        let row = serde_json::json!({
+            "target_id": check.target_id,
+            "checked_at": moment(Some(check.at)),
+            "ok": check.ok,
+            "status": check.status.map(|status| status as u64),
+            "latency_ms": check.latency_ms,
+            "error": check.error,
+            "network_ok": check.network_ok,
+            "url": check.url,
+        });
+        out.push(row.to_string());
+    }
+    out
+}
+
 /// **The number of a row's column.**
 fn int_of(row: &Value, name: &str) -> i64 {
     row.get(name)
@@ -1216,6 +1245,42 @@ impl Storage for ClickHouseBackend {
                 })
             })
             .collect()
+    }
+
+    fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {
+        if checks.is_empty() {
+            return Ok(());
+        }
+        let rows = uptime_rows(checks);
+        self.insert("uptime_check", &rows)
+    }
+
+    fn uptime_checks(
+        &self,
+        target_id: &str,
+        since: i64,
+        limit: i64,
+    ) -> Result<Vec<crate::uptime::UptimeCheck>> {
+        let limit = limit.clamp(1, 10_000);
+        let statement = crate::query::Statement {
+            sql: "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+                  FROM uptime_check
+                  WHERE target_id = {p1} AND checked_at >= toDateTime64({p2}, 3)
+                  ORDER BY checked_at DESC LIMIT {p3}"
+                .to_string(),
+            values: vec![
+                crate::query::Param::Text(target_id.to_string()),
+                crate::query::Param::Int(since.max(0)),
+                crate::query::Param::Int(limit),
+            ],
+        };
+        let rows = self.query(&statement)?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let row = ChRow(row);
+            out.push(crate::uptime::check_from_row(&row)?);
+        }
+        Ok(out)
     }
 
     fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {

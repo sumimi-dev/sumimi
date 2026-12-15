@@ -471,6 +471,38 @@ pub const META: &[Column] = &[
     Column::new("value", Kind::Text),
 ];
 
+/// The columns of the `uptime_check` table.
+///
+/// **The checks of the watched servers** — the uptime's own time series.
+///
+/// **There is no row id.** The table is append only and is read as a filtered
+/// scan, so a key would buy nothing; and the moment of the check orders the
+/// rows by itself (two checks of one target are never in the same
+/// microsecond).
+///
+/// **The moment is `checked_at`, not `at`** — `at` is a reserved word in
+/// DuckDB and in PostgreSQL, and a column that has to be quoted in every
+/// statement is a column that breaks one day.
+///
+/// **The three columns that say what happened** are the check's own: whether
+/// the server answered (`ok`), the status it answered with (`status`), and
+/// how long it took (`latency_ms`). **The two that say whose fault it was**
+/// are `network_ok` (ours, not the site's) and `error` (what went wrong).
+///
+/// ⇒ ⇒ `network_ok` is **null when the question did not arise** — a check
+/// that succeeded says nothing about our network ⇒ ⇒ — and that is not the
+/// same as `false` (we were offline) ⇒ ⇒.
+pub const UPTIME_CHECK: &[Column] = &[
+    Column::required("target_id", Kind::Text),
+    Column::required("checked_at", Kind::Time),
+    Column::required("ok", Kind::Bool),
+    Column::new("status", Kind::Small),
+    Column::new("latency_ms", Kind::Int),
+    Column::new("error", Kind::Text),
+    Column::new("network_ok", Kind::Bool),
+    Column::new("url", Kind::Text),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

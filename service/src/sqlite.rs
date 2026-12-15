@@ -101,6 +101,10 @@ impl crate::schema::Types for Sqlite {
 const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("website", crate::schema::WEBSITE),
     ("meta", crate::schema::META),
+    // **The checks of the watched servers** — the uptime's own time series.
+    // They are in the main file because a target is not a site: it belongs to
+    // the instance, not to a customer.
+    ("uptime_check", crate::schema::UPTIME_CHECK),
 ];
 
 /// The tables of a **site's** file: the facts.
@@ -2205,6 +2209,60 @@ INSERT INTO {table} (
         self.with_reader_for(&query.website_id, |conn| revenue(conn, query, &self.dialect()))
     }
 
+    fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {
+        if checks.is_empty() {
+            return Ok(());
+        }
+        // **The table is in the main file** — a target belongs to the
+        // instance, not to a site.
+        self.with(|conn| {
+            let tx = conn.transaction()?;
+            let mut insert = tx.prepare(
+                "INSERT INTO uptime_check (target_id, checked_at, ok, status, latency_ms, error, network_ok, url)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            )?;
+            for check in checks {
+                insert.execute(params![
+                    check.target_id,
+                    ts(check.at),
+                    check.ok,
+                    check.status.map(|status| status as i64),
+                    check.latency_ms.map(|latency| latency as i64),
+                    check.error,
+                    check.network_ok,
+                    check.url,
+                ])?;
+            }
+            drop(insert);
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    fn uptime_checks(
+        &self,
+        target_id: &str,
+        since: i64,
+        limit: i64,
+    ) -> Result<Vec<crate::uptime::UptimeCheck>> {
+        let limit = limit.clamp(1, 10_000);
+        // **The moment is microseconds here** — the column's own unit.
+        let since = since.max(0) * 1_000_000;
+        self.with_reader(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT target_id, checked_at, ok, status, latency_ms, error, network_ok, url
+                 FROM uptime_check WHERE target_id = ?1 AND checked_at >= ?2 ORDER BY checked_at DESC LIMIT ?3",
+            )?;
+            let mut rows = stmt.query(params![target_id, since, limit])?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                let row = SqliteRow(row);
+                out.push(crate::uptime::check_from_row(&row)?);
+            }
+            Ok(out)
+        })
+    }
+
     fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
         self.with(|conn| {
             let now = crate_now();
@@ -2677,7 +2735,7 @@ mod tests {
         assert!(crate::db::site_path(&path, &two.id, "sqlite").exists());
 
         // The main file holds the sites and the bookkeeping — and nothing else.
-        assert_eq!(main_tables(&path), vec!["meta", "website"]);
+        assert_eq!(main_tables(&path), vec!["meta", "uptime_check", "website"]);
 
         // The site's file holds the facts — under Umami's names. **The
         // properties are in the event row** (three map columns), so there is
@@ -2854,7 +2912,7 @@ mod tests {
         assert!(backup.exists(), "the old file must be kept");
 
         // The new main file holds the sites and the bookkeeping.
-        assert_eq!(main_tables(&path), vec!["meta", "website"]);
+        assert_eq!(main_tables(&path), vec!["meta", "uptime_check", "website"]);
 
         // The site's file holds the row — with the new names.
         let site_file = crate::db::site_path(&path, "w1", "sqlite");
