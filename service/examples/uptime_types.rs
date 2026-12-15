@@ -27,6 +27,7 @@
 
 use anyhow::Result;
 use duckdb::Connection;
+use sumimi_service::storage::Storage;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
@@ -72,6 +73,7 @@ fn main() -> Result<()> {
         "sqliteflag" => sqlite_flag(&csv),
         "sqlitequant" => sqlite_quant(&csv),
         "sqlitecount" => sqlite_count(&dir),
+        "clickhouse" => clickhouse(&dir),
         "pointread" => point_read(&dir),
         c if c.starts_with("ratio:") => ratio(Path::new(c.trim_start_matches("ratio:"))),
         "shuffle" => shuffle(&dir),
@@ -685,6 +687,109 @@ type QuantRow = (
     Option<String>,
     Option<i64>,
 );
+
+/// **ClickHouse against DuckDB** — the same rows, the two engines, the bytes.
+///
+/// The rows go in through **the product's own backends** ⇒ ⇒ the table is the
+/// one the product makes ⇒ ⇒ (the MergeTree with its codecs, the DuckDB
+/// table in its file) ⇒ ⇒ ⇒ and the bytes are what is on the disk afterwards
+/// ⇒ ⇒ ⇒.
+///
+/// The ClickHouse server comes from `SUMIMI_TEST_CLICKHOUSE` ⇒ ⇒ the server
+/// is the one the tests use ⇒ ⇒ ⇒.
+fn clickhouse(dir: &str) -> Result<()> {
+    let url = std::env::var("SUMIMI_TEST_CLICKHOUSE")
+        .expect("SUMIMI_TEST_CLICKHOUSE — the server the tests use");
+    let dir = Path::new(dir);
+    let rows = read_checks(&dir.join("uptime.csv"));
+    println!("rows                {}", rows.len());
+
+    // **ClickHouse** — the product's backend, the product's table.
+    let ch_dir = dir.join("clickhouse");
+    fs::create_dir_all(&ch_dir)?;
+    let backend = sumimi_service::clickhouse::ClickHouseBackend::connect(
+        &url,
+        "uptime_measure",
+        &ch_dir,
+        None,
+        None,
+    )?;
+    backend.reset()?;
+    let started = Instant::now();
+    backend.write_uptime_checks(&rows)?;
+    let write = started.elapsed();
+    let ch_bytes = backend.size_bytes()?;
+    let first = rows.first().map(|check| check.target_id.clone()).unwrap_or_default();
+    let ch_rows = backend.uptime_checks(&first, 0, 1_000_000)?.len();
+
+    // **DuckDB** — the same rows, the product's backend, the product's file.
+    let duck_path = dir.join("clickhouse_duck.duckdb");
+    let _ = fs::remove_file(&duck_path);
+    let duck = sumimi_service::pool::Db::open(&duck_path, "256MB")?;
+    let started = Instant::now();
+    duck.write_uptime_checks(&rows)?;
+    let write_duck = started.elapsed();
+    duck.with_connection(|conn| {
+        conn.execute_batch("CHECKPOINT")?;
+        Ok(())
+    })?;
+    let (duck_on_disk, duck_used) = sumimi_service::db::file_bytes(&duck_path)?;
+    // **The empty file** — DuckDB's own fixed part, which is not the rows.
+    let empty_path = dir.join("clickhouse_duck_empty.duckdb");
+    let _ = fs::remove_file(&empty_path);
+    let empty = sumimi_service::pool::Db::open(&empty_path, "256MB")?;
+    empty.with_connection(|conn| {
+        conn.execute_batch("CHECKPOINT")?;
+        Ok(())
+    })?;
+    let (_, empty_used) = sumimi_service::db::file_bytes(&empty_path)?;
+
+    let duck_rows = duck.uptime_checks(&first, 0, 1_000_000)?.len();
+    let duck_data = duck_used.saturating_sub(empty_used);
+
+    println!();
+    println!("the write            clickhouse {:.3} s · duckdb {:.3} s", write.as_secs_f64(), write_duck.as_secs_f64());
+    println!("the rows back        clickhouse {ch_rows} · duckdb {duck_rows}");
+    println!();
+    println!("clickhouse           {ch_bytes} B on the disk ({:.2} B a check)", ch_bytes as f64 / rows.len() as f64);
+    println!("duckdb               {duck_on_disk} B on the disk, {duck_used} B of data ({:.2} B a check)", duck_used as f64 / rows.len() as f64);
+    println!("  the empty file     {empty_used} B — DuckDB's own");
+    println!("  the rows           {duck_data} B ({:.2} B a check)", duck_data as f64 / rows.len() as f64);
+    println!(
+        "the ratio            clickhouse is {:.1}% of duckdb's rows",
+        100.0 * ch_bytes as f64 / duck_data.max(1) as f64
+    );
+    Ok(())
+}
+
+/// **The checks of the CSV** — the same shape the product writes.
+fn read_checks(csv: &Path) -> Vec<sumimi_service::uptime::UptimeCheck> {
+    let text = fs::read_to_string(csv).expect("the csv");
+    let mut out = Vec::new();
+    for line in text.lines().skip(1) {
+        let f: Vec<&str> = line.split(',').collect();
+        if f.len() != 8 {
+            continue;
+        }
+        fn empty(v: &str) -> Option<&str> {
+            if v.is_empty() { None } else { Some(v) }
+        }
+        let at = chrono::DateTime::from_timestamp(f[2].parse::<i64>().unwrap_or(0) / 1_000_000, 0)
+            .map(|moment| moment.naive_utc())
+            .unwrap_or_default();
+        out.push(sumimi_service::uptime::UptimeCheck {
+            target_id: f[0].to_string(),
+            url: Some(f[1].to_string()),
+            at,
+            ok: f[3] == "1",
+            status: empty(f[4]).and_then(|v| v.parse().ok()),
+            latency_ms: empty(f[5]).and_then(|v| v.parse().ok()),
+            error: empty(f[6]).map(|v| v.to_string()),
+            network_ok: empty(f[7]).and_then(|v| v.parse().ok()),
+        });
+    }
+    out
+}
 
 /// **The hot layer, quantized** — two shapes:
 ///
