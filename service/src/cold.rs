@@ -957,12 +957,13 @@ pub struct Sealed {
 /// moved into place after it is written: a crash never leaves a half-written
 /// shard behind.
 ///
-/// **The shards are parquet v2** ⇒ ⇒ (the delta encodings are open ⇒ ⇒ the
-/// moments and the counters become almost nothing ⇒ ⇒ — measured on the
-/// uptime's own rows: 5.03 bytes a check under v1, 2.22 under v2 ✓ — and the
-/// write is not slower for it ✓ ⇒ ⇒ ⇒). **The v1 shards of an older instance
-/// are still read** ⇒ ⇒ (DuckDB reads both ✓ ⇒ ⇒ the two generations sit in
-/// the same directory without a migration ✓ ⇒ ⇒ ⇒).
+/// **The shards are parquet v1** ⇒ ⇒ (v2 opens the delta encodings ⇒ ⇒ the
+/// moments get smaller — on the uptime's own rows 5.03 bytes a check under v1,
+/// 2.22 under v2 — but on real traffic the win shrinks to 1.26% while one
+/// column grows 13% ⇒ ⇒ ⇒ so the shards stay v1 ✓ ⇒ ⇒ ⇒). **The v2 shards of
+/// an instance that has written them are still read** ⇒ ⇒ (DuckDB reads both ✓
+/// ⇒ ⇒ the two generations sit in the same directory without a migration ✓ ⇒
+/// ⇒ ⇒).
 pub fn seal_day(
     conn: &Connection,
     cold: &Cold,
@@ -1063,7 +1064,7 @@ pub fn seal_day(
             "COPY (SELECT * FROM {catalog}.{table} \
                WHERE created_at >= TIMESTAMP '{start}' AND created_at < TIMESTAMP '{end}' \
                ORDER BY {key}) \
-             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, PARQUET_VERSION 'v2', FIELD_IDS {{{ids}}})",
+             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}})",
             temporary.to_string_lossy().replace('\'', "''"),
             ids = field_ids(table),
             key = KEY_ONE_DAY
@@ -1220,7 +1221,7 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
         ));
         conn.execute_batch(&format!(
             "COPY (SELECT * FROM read_parquet([{list}]) ORDER BY {key}) \
-             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, PARQUET_VERSION 'v2', FIELD_IDS {{{ids}}})",
+             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}})",
             temporary.to_string_lossy().replace('\'', "''"),
             ids = field_ids(&table),
             key = KEY_SPANS_DAYS
