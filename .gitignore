@@ -32,3 +32,6 @@
 # The tracker package — the build output and the npm dependencies
 /tracker/dist
 /tracker/node_modules
+
+# The id the instance minted — a test run leaves one in the working directory.
+sumimi/event-id-instance
