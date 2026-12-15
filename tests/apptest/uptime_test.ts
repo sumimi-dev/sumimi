@@ -48,6 +48,68 @@ async function card(browser: Browser) {
   })()`);
 }
 
+Deno.test("the heartbeat bar is Kuma's shape", async () => {
+  const instance = await startInstance();
+  const browser = await Browser.launch();
+  try {
+    await browser.initScript(plant(instance.token));
+
+    // **A server that answers** ⇒ ⇒ ⇒ (the instance's own heartbeat ⇒ ⇒ ⇒).
+    await instance.api("/api/uptime/targets", {
+      method: "POST",
+      body: JSON.stringify({ name: "The instance", url: `${instance.url}/api/heartbeat` }),
+    });
+    const targets = await instance.api<{ targets: { id: string }[] }>("/api/uptime/targets");
+    await instance.api(`/api/uptime/targets/${targets.targets[0].id}/check`, { method: "POST" });
+
+    await browser.goto(`${instance.url}/?cb=${Date.now()}#view=uptime`);
+    await browser.waitForLog(/load the uptime/);
+    await browser.waitForSettled();
+
+    const bar = await browser.eval<{
+      cells: number;
+      width: string;
+      height: string;
+      gap: string;
+      label: string;
+      focusable: boolean;
+      caption: string;
+    }>(`(() => {
+      const el = document.querySelector('.uptime-bar');
+      if (!el) return { cells: 0, width: '', height: '', gap: '', label: '', focusable: false, caption: '' };
+      const cell = el.querySelector('.uptime-bar-cell');
+      const style = cell ? getComputedStyle(cell) : null;
+      const barStyle = getComputedStyle(el);
+      return {
+        cells: el.querySelectorAll('.uptime-bar-cell').length,
+        width: style ? style.width : '',
+        height: style ? style.height : '',
+        gap: barStyle.gap,
+        label: el.getAttribute('aria-label') || '',
+        focusable: el.getAttribute('tabindex') === '0',
+        caption: (document.querySelector('.uptime-bar-caption') || {}).textContent || ''
+      };
+    })()`);
+
+    assertEquals(bar.cells > 0, true, "the bar has segments");
+    // **The segment is ten by thirty** ⇒ ⇒ (Kuma's spec ⇒ ⇒) ⇒ ⇒.
+    assertEquals(bar.width, "10px", "the segment is ten wide");
+    assertEquals(bar.height, "30px", "and thirty high");
+    // **There is a two-pixel hover area on each side** ⇒ ⇒ ⇒.
+    assertEquals(bar.gap, "2px", "the hover area is two pixels");
+    // **One focus stop for the whole bar** ⇒ ⇒ (ninety would make the page
+    // unusable ⇒ ⇒) ⇒ ⇒.
+    assertEquals(bar.focusable, true, "the bar is one thing to focus");
+    // **And it says what it holds** ⇒ ⇒ ⇒.
+    assertEquals(bar.label.includes("checks"), true, `the label says it: ${bar.label}`);
+    // **The caption is the window and the percentage** ⇒ ⇒ ⇒.
+    assertEquals(bar.caption.includes("%"), true, `the caption says it: ${bar.caption}`);
+  } finally {
+    await browser.close();
+    await instance.stop();
+  }
+});
+
 Deno.test("the uptime page says whether the servers answer", async () => {
   const instance = await startInstance();
   const browser = await Browser.launch();
