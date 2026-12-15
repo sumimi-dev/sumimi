@@ -182,22 +182,42 @@ The short version: **10 000 requests a second costs about 150 MB** (2 MB of it t
 engine's), which fits the minimum tier with room to spare.
 
 ```
-                    ┌────────────────────────────────────┐
-   browser ───────▶ │  sumimi (one binary)                │
-   (tracker.js)    │  ├─ /sumimi.js   tracker             │
-                    │  ├─ /api/send    collect             │
-                    │  ├─ /api/*       umami compat + the │
-                    │  │               control plane       │
-                    │  ├─ /            app shell ─────────┼──▶ CDN (frontend JS)
-                    │  ├─ /docs/*      docs site           │
-                    │  └─ ./sumimi/    (the instance)      │
-                    │      ├── data.duckdb     the sites   │
-                    │      │   └── data.sites/  the events  │
-                    │      │       └── <site>.duckdb       │
-                    │      │           one per site        │
-                    │      └── instance.sqlite the control │
-                    │                         plane        │
-                    └────────────────────────────────────┘
+```mermaid
+flowchart TB
+  browser["the browser<br/>the dashboard"] --> api["sumimi · one binary"]
+  tracker["the tracker<br/>tracker.js"] --> api
+  api --> collect["/api/send<br/>the collection path"]
+  api --> rest["/api/*<br/>the Umami-compatible API"]
+  subgraph instance["the instance · one directory"]
+    subgraph control["the control plane · instance.sqlite"]
+      accounts["the accounts · the orgs · the memberships"]
+      ownership["website_org<br/>which org a website belongs to"]
+      keys["the API keys<br/>hashed, never read back"]
+      uptime["the uptime<br/>targets · checks · endpoints"]
+    end
+    subgraph data["the data plane · DuckDB"]
+      registry["data.duckdb<br/>the sites · the bookkeeping"]
+      events["data.duckdb.sites/site-id.duckdb<br/>the facts of one website"]
+      cold["data.duckdb.cold/v18/site-id/<br/>the Parquet shards"]
+    end
+  end
+  api --> control
+  collect --> events
+  events --> cold
+  ownership --> registry
+```
+
+```mermaid
+flowchart TD
+  root["the instance directory"]
+  root --> control["instance.sqlite<br/>the accounts · the orgs · the memberships<br/>website_org · the API keys · the uptime"]
+  root --> main["data.duckdb<br/>the sites · the bookkeeping"]
+  root --> sites["data.duckdb.sites/"]
+  root --> cold["data.duckdb.cold/v18/"]
+  root --> favicons["favicons/<br/>one icon per website"]
+  root --> misc["logs/ · acme/ · geoip/<br/>jwt-secret · session-key"]
+  sites --> site["site-id.duckdb<br/>the facts of one website"]
+  cold --> shards["site-id/<br/>the Parquet shards<br/>one directory per website"]
 ```
 
 **An instance is a directory.** The events (DuckDB or SQLite) and the control plane

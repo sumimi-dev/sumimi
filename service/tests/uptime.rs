@@ -313,7 +313,7 @@ fn the_state_of_a_server_is_the_worst_of_its_addresses() {
     assert_eq!(state.state, "down", "the worst of them is down");
     assert_eq!(state.down, vec!["https://example.com/api"], "and it says which");
     assert_eq!(state.up, vec!["https://example.com/"], "the others answered");
-    assert_eq!(state.current, true, "the check is recent enough to speak for now");
+    assert!(state.current, "the check is recent enough to speak for now");
 
     // **All of them answer** ⇒ ⇒ (the state is up ⇒ ⇒).
     let state = TargetState::of(&[check("https://example.com/", true, 0)], 60);
@@ -322,7 +322,7 @@ fn the_state_of_a_server_is_the_worst_of_its_addresses() {
     // **A check that is not recent enough does not speak for now** ⇒ ⇒ (the
     // tolerance is two intervals ⇒ ⇒ — Kuma's rule ⇒ ⇒) ⇒ ⇒.
     let state = TargetState::of(&[check("https://example.com/", true, 5)], 60);
-    assert_eq!(state.current, false, "five minutes ago does not speak for now");
+    assert!(!state.current, "five minutes ago does not speak for now");
 
     // **We were offline** ⇒ ⇒ (the address could not say anything ⇒ ⇒ — and
     // that is not the server's fault ⇒ ⇒) ⇒ ⇒.
