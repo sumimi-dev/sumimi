@@ -242,7 +242,7 @@ impl PostgresBackend {
             client
                 .batch_execute(
                     "DROP VIEW IF EXISTS website_event;\
-                     DROP TABLE IF EXISTS revenue, event, event_data, session, website, meta, \"user\";",
+                     DROP TABLE IF EXISTS revenue, event, event_data, session, website, meta, \"user\", uptime_check;",
                 )
                 .await?;
             client.batch_execute(&schema_ddl()).await?;
@@ -440,7 +440,25 @@ impl crate::row::Row for PgRow<'_> {
         Ok(self.0.try_get::<_, Option<String>>(name)?)
     }
     fn int(&self, name: &str) -> Result<Option<i64>> {
-        Ok(self.0.try_get::<_, Option<i64>>(name)?)
+        // **A whole number is a whole number** — the driver wants the width
+        // the column has, and a small one is an `int4` here (the retention
+        // days of a site, the status of a check) ⇒ ⇒ the width is asked for
+        // before the value is taken ⇒ ⇒.
+        let Some(index) = self
+            .0
+            .columns()
+            .iter()
+            .position(|column| column.name() == name)
+        else {
+            return Err(anyhow::anyhow!("the column '{name}' is not there"));
+        };
+        if self.0.columns()[index].type_() == &tokio_postgres::types::Type::INT4 {
+            return Ok(self
+                .0
+                .try_get::<_, Option<i32>>(index)?
+                .map(|value| value as i64));
+        }
+        Ok(self.0.try_get::<_, Option<i64>>(index)?)
     }
     fn float(&self, name: &str) -> Result<Option<f64>> {
         Ok(self.0.try_get::<_, Option<f64>>(name)?)
@@ -1655,7 +1673,10 @@ impl Storage for PostgresBackend {
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
             for check in checks {
                 let at = ts(check.at);
-                let status = check.status.map(|status| status as i64);
+                // **The status is a small number** — the column is an
+                // `INTEGER` (int4) here, and the driver wants the width the
+                // column has (the same as the retention days of a site).
+                let status = check.status.map(|status| status as i32);
                 let latency = check.latency_ms.map(|latency| latency as i64);
                 tx.execute(
                     sql,

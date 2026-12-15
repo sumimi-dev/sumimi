@@ -423,12 +423,83 @@ fn round_trip(
     storage.uptime_checks("t1", 0, 10_000).unwrap()
 }
 
+/// **What the rows must look like** — the same for every engine.
+///
+/// The three rows are: our own silence, a server that answered with an
+/// error, and a server that answered.
+fn check_the_rows(rows: &[UptimeCheck]) {
+    // **The same three rows** — the fourth check is another target's.
+    assert_eq!(rows.len(), 3, "three checks of t1");
+
+    // **Newest first** — the panel draws the timeline that way round.
+    assert_eq!(rows[0].url.as_deref(), Some("https://b.example/"));
+    assert_eq!(rows[1].url.as_deref(), Some("https://a.example/"));
+    assert_eq!(rows[2].url.as_deref(), Some("https://a.example/"));
+
+    // **Our own silence** — the network did not answer, so the check says so
+    // instead of blaming the site.
+    assert_eq!(rows[0].network_ok, Some(false));
+    assert_eq!(rows[0].latency_ms, None);
+    assert_eq!(rows[0].status, None);
+    assert!(!rows[0].ok);
+
+    // **A check that succeeded says nothing about our network** — the column
+    // is null, not false.
+    assert_eq!(rows[2].network_ok, None);
+    assert!(rows[2].ok);
+    assert_eq!(rows[2].status, Some(200));
+    assert_eq!(rows[2].latency_ms, Some(123));
+
+    // **A server error** — the status and the text are both there.
+    assert_eq!(rows[1].status, Some(503));
+    assert_eq!(rows[1].latency_ms, Some(4567));
+    assert_eq!(
+        rows[1].error.as_deref(),
+        Some("the server answered with 503")
+    );
+}
+
+/// **The shape of a row** — for comparing two engines.
+///
+/// **The moment is the millisecond** — ClickHouse keeps milliseconds where
+/// the others keep microseconds (its own rule), so the comparison is on the
+/// resolution every engine has.
+fn shape(
+    rows: &[UptimeCheck],
+) -> Vec<(
+    String,
+    i64,
+    bool,
+    Option<u16>,
+    Option<u64>,
+    Option<String>,
+    Option<bool>,
+    Option<String>,
+)> {
+    rows.iter()
+        .map(|check| {
+            (
+                check.target_id.clone(),
+                check.at.and_utc().timestamp_millis(),
+                check.ok,
+                check.status,
+                check.latency_ms,
+                check.error.clone(),
+                check.network_ok,
+                check.url.clone(),
+            )
+        })
+        .collect()
+}
+
 /// **The checks live in the data plane** — the events' engine, not the
 /// control plane's SQLite — and they come back the way they went in.
 ///
-/// **The two engines that can run here are compared**: DuckDB and SQLite
-/// store the same rows and answer the same question, and a disagreement
-/// means one of them is wrong.
+/// **The engines that can run here are compared**: they store the same rows
+/// and answer the same question, and a disagreement means one of them is
+/// wrong. PostgreSQL and ClickHouse join in when their servers are there
+/// (`SUMIMI_TEST_PG` and `SUMIMI_TEST_CLICKHOUSE`); a missing server is not
+/// a failure, but it is never silent.
 #[test]
 fn the_checks_live_in_the_data_plane() {
     let temp = Temp::new("data-plane");
@@ -439,59 +510,42 @@ fn the_checks_live_in_the_data_plane() {
     // **The same rows** — the moment they carry is drawn once.
     let rows = checks(chrono::Utc::now().naive_utc());
     let from_duckdb = round_trip(&duckdb, &rows);
+    check_the_rows(&from_duckdb);
+
     let from_sqlite = round_trip(&sqlite, &rows);
-
-    // **The same three rows** — the fourth check is another target's.
-    assert_eq!(from_duckdb.len(), 3, "three checks of t1");
-    assert_eq!(from_sqlite.len(), 3, "three checks of t1");
-
-    // **Newest first** — the panel draws the timeline that way round.
-    assert_eq!(from_duckdb[0].url.as_deref(), Some("https://b.example/"));
-    assert_eq!(from_duckdb[1].url.as_deref(), Some("https://a.example/"));
-    assert_eq!(from_duckdb[2].url.as_deref(), Some("https://a.example/"));
-
-    // **Our own silence** — the network did not answer, so the check says so
-    // instead of blaming the site.
-    assert_eq!(from_duckdb[0].network_ok, Some(false));
-    assert_eq!(from_duckdb[0].latency_ms, None);
-    assert_eq!(from_duckdb[0].status, None);
-    assert!(!from_duckdb[0].ok);
-
-    // **A check that succeeded says nothing about our network** — the column
-    // is null, not false.
-    assert_eq!(from_duckdb[2].network_ok, None);
-    assert!(from_duckdb[2].ok);
-    assert_eq!(from_duckdb[2].status, Some(200));
-    assert_eq!(from_duckdb[2].latency_ms, Some(123));
-
-    // **A server error** — the status and the text are both there.
-    assert_eq!(from_duckdb[1].status, Some(503));
-    assert_eq!(from_duckdb[1].latency_ms, Some(4567));
-    assert_eq!(
-        from_duckdb[1].error.as_deref(),
-        Some("the server answered with 503")
-    );
-
-    // **The two engines say the same thing** — the same rows, in the same
-    // order, with the same values.
-    let shape = |checks: &[UptimeCheck]| {
-        checks
-            .iter()
-            .map(|check| {
-                (
-                    check.target_id.clone(),
-                    check.at,
-                    check.ok,
-                    check.status,
-                    check.latency_ms,
-                    check.error.clone(),
-                    check.network_ok,
-                    check.url.clone(),
-                )
-            })
-            .collect::<Vec<_>>()
-    };
+    check_the_rows(&from_sqlite);
     assert_eq!(shape(&from_duckdb), shape(&from_sqlite));
+
+    // **PostgreSQL**, when its server is there.
+    if let Ok(url) = std::env::var("SUMIMI_TEST_PG") {
+        let backend = sumimi_service::postgres::PostgresBackend::connect(&url).unwrap();
+        backend.reset().unwrap();
+        let from_postgres = round_trip(&backend, &rows);
+        check_the_rows(&from_postgres);
+        assert_eq!(shape(&from_duckdb), shape(&from_postgres));
+    } else {
+        eprintln!("skipped: SUMIMI_TEST_PG is not set");
+    }
+
+    // **ClickHouse**, when its server is there.
+    if let Ok(url) = std::env::var("SUMIMI_TEST_CLICKHOUSE") {
+        let dir = temp.0.join("clickhouse");
+        std::fs::create_dir_all(&dir).unwrap();
+        let backend = sumimi_service::clickhouse::ClickHouseBackend::connect(
+            &url,
+            "sumimi_uptime",
+            &dir,
+            None,
+            None,
+        )
+        .unwrap();
+        backend.reset().unwrap();
+        let from_clickhouse = round_trip(&backend, &rows);
+        check_the_rows(&from_clickhouse);
+        assert_eq!(shape(&from_duckdb), shape(&from_clickhouse));
+    } else {
+        eprintln!("skipped: SUMIMI_TEST_CLICKHOUSE is not set");
+    }
 }
 
 /// **The window and the limit** — the panel asks for the last ten thousand

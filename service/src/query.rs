@@ -384,7 +384,7 @@ pub fn summary_sessions(query: &ReportQuery, dialect: &dyn Dialect) -> Statement
                     END AS d
              FROM {table} WHERE {filters}
              GROUP BY visit_id
-         )",
+         ) AS sessions",
         average = dialect.cast_double("COALESCE(AVG(d), 0)"),
         greatest = dialect.greatest(&span, "0"),
         pageviews = PAGEVIEWS,

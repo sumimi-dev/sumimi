@@ -139,16 +139,16 @@ impl Dialect for ChDialect {
     /// ⇒ ⇒ `%i` is the minute in ClickHouse's own format — `%M` is the **name**
     /// of the month.
     fn bucket(&self, granularity: Granularity, expr: &str) -> String {
-        let (function, format) = match granularity {
-            Granularity::Hour => ("toStartOfHour", "%Y-%m-%dT%H:%i:%SZ"),
-            Granularity::Day => ("toStartOfDay", "%Y-%m-%dT%H:%i:%SZ"),
-            // **Mode 0 is Monday** ⇒ ⇒ ⇒ (the week the other engines cut is
-            // the week this one cuts ⇒ ⇒ ⇒ — the same number on every
-            // backend ⇒ ⇒ ⇒).
-            Granularity::Week => ("toStartOfWeek", "%Y-%m-%dT%H:%i:%SZ"),
-            Granularity::Month => ("toStartOfMonth", "%Y-%m-%dT%H:%i:%SZ"),
+        let (call, format) = match granularity {
+            Granularity::Hour => (format!("toStartOfHour({expr})"), "%Y-%m-%dT%H:%i:%SZ"),
+            Granularity::Day => (format!("toStartOfDay({expr})"), "%Y-%m-%dT%H:%i:%SZ"),
+            // **Mode 1 is Monday** ⇒ ⇒ (mode 0 is **Sunday** in ClickHouse ⇒ ⇒
+            // — and the other engines cut the week on Monday ⇒ ⇒ ⇒ — so the
+            // same number on every backend ⇒ ⇒ ⇒).
+            Granularity::Week => (format!("toStartOfWeek({expr}, 1)"), "%Y-%m-%dT%H:%i:%SZ"),
+            Granularity::Month => (format!("toStartOfMonth({expr})"), "%Y-%m-%dT%H:%i:%SZ"),
         };
-        format!("formatDateTime({function}({expr}), '{format}')")
+        format!("formatDateTime({call}, '{format}')")
     }
 
     /// **ClickHouse keeps every site in one table**, so the fact table is
@@ -587,7 +587,7 @@ impl ClickHouseBackend {
     /// leaves the parts of the old rows behind, and a delete that follows
     /// then merges them away under the reader's feet.
     pub fn reset(&self) -> Result<()> {
-        for table in ["website_event", "revenue", "website"] {
+        for table in ["website_event", "revenue", "website", "uptime_check"] {
             self.execute(&format!("DROP TABLE IF EXISTS {table}"))?;
         }
         for statement in ddl() {
