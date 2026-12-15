@@ -26,6 +26,7 @@
 use anyhow::Result;
 use duckdb::Connection;
 use rusqlite::Connection as Sqlite;
+use sumimi_service::storage::Storage;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
@@ -350,6 +351,81 @@ fn main() -> Result<()> {
         println!("read one target       {time:.4} s · {count} rows (the day file)");
         let (time, count) = read_target(&conn, &target_glob, target_id)?;
         println!("read one target       {time:.4} s · {count} rows (the target's own file)");
+    }
+
+    // **The latency, quantized** — the column the shard pays the most for,
+    // and the one the owner may want to change (16 levels).
+    //
+    // **The levels are equal buckets** up to the largest latency of the
+    // data — the shape of the win, not the final rule.
+    {
+        let max_latency: i64 = checks
+            .iter()
+            .filter_map(|check| check.latency_ms)
+            .max()
+            .unwrap_or(1);
+        let out = dir.join("quant.parquet");
+        let _ = fs::remove_file(&out);
+        conn.execute_batch(&format!(
+            "COPY (SELECT target_id, checked_at, ok, status, \
+                 CASE WHEN latency_ms IS NULL THEN NULL \
+                      ELSE least(15, CAST(latency_ms * 16 / {max_latency} AS INTEGER)) END \
+                      AS latency_ms, error, network_ok, url \
+                 FROM uptime_check ORDER BY target_id, checked_at) \
+             TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, PARQUET_VERSION 'v2')",
+            out.to_string_lossy().replace('\'', "''")
+        ))?;
+        let bytes = fs::metadata(&out)?.len();
+        println!("\n=== the latency, quantized (16 levels) ===");
+        println!(
+            "the shard             {:>10} B · {:.2} B/row",
+            bytes,
+            bytes as f64 / checks.len() as f64
+        );
+    }
+
+    // **ClickHouse** — the product's own backend, on the same rows.
+    //
+    // **The table is the product's** (`ORDER BY (target_id, checked_at)` — the
+    // uptime's natural key) ⇒ ⇒ so this is the other engine's own shape, not
+    // a straw man.
+    if let Ok(url) = std::env::var("SUMIMI_TEST_CLICKHOUSE") {
+        let database = std::env::var("SUMIMI_TEST_CLICKHOUSE_DB")
+            .unwrap_or_else(|_| "uptime_cold".to_string());
+        let ch_dir = dir.join("clickhouse");
+        fs::create_dir_all(&ch_dir)?;
+        let backend = sumimi_service::clickhouse::ClickHouseBackend::connect(
+            &url,
+            &database,
+            &ch_dir,
+            None,
+            None,
+        )?;
+        backend.reset()?;
+        let rows: Vec<sumimi_service::uptime::UptimeCheck> = checks
+            .iter()
+            .map(|check| sumimi_service::uptime::UptimeCheck {
+                target_id: check.target_id.clone(),
+                url: Some(check.url.clone()),
+                at: chrono::DateTime::from_timestamp(check.at, 0)
+                    .map(|moment| moment.naive_utc())
+                    .unwrap_or_default(),
+                ok: check.ok,
+                status: check.status.map(|status| status as u16),
+                latency_ms: check.latency_ms.map(|latency| latency as u64),
+                error: check.error.clone(),
+                network_ok: check.network_ok,
+            })
+            .collect();
+        let started = Instant::now();
+        backend.write_uptime_checks(&rows)?;
+        let write = started.elapsed().as_secs_f64();
+        let bytes = backend.size_bytes()?;
+        println!("\n=== clickhouse ===");
+        println!(
+            "the product's table   {bytes} B ({:.2} B/row) · write {write:.3} s",
+            bytes as f64 / rows.len() as f64
+        );
     }
 
     Ok(())
