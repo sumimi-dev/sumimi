@@ -1,3 +1,4 @@
+
 //! The uptime checker: is the site down, or are we?
 //!
 //! The whole point of the feature is the second question, so the tests are
@@ -18,6 +19,9 @@ use std::time::Duration;
 
 use sumimi_service::storage::Storage;
 use sumimi_service::uptime::{Availability, Checker, TargetState, UptimeCheck, Verdict};
+
+/// **The org the checks belong to** — the tests' own.
+const ORG: &str = "test-org";
 
 /// A tiny HTTP server that answers everything with a status.
 fn server(status: u16) -> u16 {
@@ -163,7 +167,7 @@ fn the_record_says_what_happened() {
     let port = server(200);
     let checker = checker(port);
 
-    let check = checker.record("w1", &format!("http://127.0.0.1:{port}/"));
+    let check = checker.record("w1", &format!("http://127.0.0.1:{port}/"), ORG);
     assert_eq!(check.target_id, "w1");
     assert!(check.ok, "the site answered");
     assert_eq!(check.http_code, Some(200));
@@ -176,7 +180,7 @@ fn the_record_says_what_happened() {
 
     // A site that does not answer, with a fine network.
     let dead = closed_port();
-    let check = checker.record("w1", &format!("http://127.0.0.1:{dead}/"));
+    let check = checker.record("w1", &format!("http://127.0.0.1:{dead}/"), ORG);
     assert!(!check.ok);
     assert_eq!(check.network_ok, Some(true), "the network was fine");
     // **The stage is in the row** — the connection was refused, and the row
@@ -209,7 +213,7 @@ fn the_availability_leaves_out_what_it_cannot_know() {
         latency_ms: Some(100),
         error: None,
         network_ok,
-        ..UptimeCheck::new("w1", None, now)
+        ..UptimeCheck::new("w1", None, now, ORG)
     };
 
     // Ten checks, all of them up.
@@ -254,7 +258,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
             latency_ms: Some(50),
             error: None,
             network_ok: None,
-            ..UptimeCheck::new("w1", None, now)
+            ..UptimeCheck::new("w1", None, now, ORG)
         },
         UptimeCheck {
             ok: false,
@@ -262,7 +266,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
             latency_ms: None,
             error: Some("we were offline".to_string()),
             network_ok: Some(false),
-            ..UptimeCheck::new("w1", None, now)
+            ..UptimeCheck::new("w1", None, now, ORG)
         },
     ];
     let availability = Availability::of(&checks);
@@ -325,10 +329,10 @@ fn the_state_of_a_server_is_the_worst_of_its_addresses() {
         latency_ms: None,
         error: None,
         network_ok: None,
-        ..UptimeCheck::new(
-            "w1",
+        ..UptimeCheck::new("w1",
             Some(url.to_string()),
             now - chrono::Duration::minutes(minutes_ago),
+            ORG,
         )
     };
 
@@ -402,10 +406,10 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             latency_ms: Some(123),
             error: None,
             network_ok: None,
-            ..UptimeCheck::new(
-                "t1",
+            ..UptimeCheck::new("t1",
                 Some("https://a.example/".to_string()),
                 now - chrono::Duration::minutes(3),
+                ORG,
             )
         },
         UptimeCheck {
@@ -414,10 +418,10 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             latency_ms: Some(4567),
             error: Some("the server answered with 503".to_string()),
             network_ok: None,
-            ..UptimeCheck::new(
-                "t1",
+            ..UptimeCheck::new("t1",
                 Some("https://a.example/".to_string()),
                 now - chrono::Duration::minutes(2),
+                ORG,
             )
         },
         UptimeCheck {
@@ -426,10 +430,10 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             latency_ms: None,
             error: Some("the request timed out".to_string()),
             network_ok: Some(false),
-            ..UptimeCheck::new(
-                "t1",
+            ..UptimeCheck::new("t1",
                 Some("https://b.example/".to_string()),
                 now - chrono::Duration::minutes(1),
+                ORG,
             )
         },
         UptimeCheck {
@@ -438,7 +442,7 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             latency_ms: Some(42),
             error: None,
             network_ok: None,
-            ..UptimeCheck::new("t2", Some("https://c.example/".to_string()), now)
+            ..UptimeCheck::new("t2", Some("https://c.example/".to_string()), now, ORG)
         },
     ]
 }
@@ -453,7 +457,7 @@ fn round_trip(
     rows: &[UptimeCheck],
 ) -> Vec<UptimeCheck> {
     storage.write_uptime_checks(rows).unwrap();
-    storage.uptime_checks("t1", 0, 10_000).unwrap()
+    storage.uptime_checks(ORG, "t1", 0, 10_000).unwrap()
 }
 
 /// **What the rows must look like** — the same for every engine.
@@ -594,13 +598,13 @@ fn the_window_and_the_limit_are_honoured() {
     duckdb.write_uptime_checks(&checks(now)).unwrap();
 
     // **The last two** — the limit.
-    let two = duckdb.uptime_checks("t1", 0, 2).unwrap();
+    let two = duckdb.uptime_checks(ORG, "t1", 0, 2).unwrap();
     assert_eq!(two.len(), 2);
     assert_eq!(two[0].url.as_deref(), Some("https://b.example/"));
 
     // **The last two minutes** — the window.
     let since = (now - chrono::Duration::minutes(2)).and_utc().timestamp();
-    let window = duckdb.uptime_checks("t1", since, 10_000).unwrap();
+    let window = duckdb.uptime_checks(ORG, "t1", since, 10_000).unwrap();
     assert_eq!(window.len(), 2, "the check of three minutes ago is out");
     assert_eq!(window[0].url.as_deref(), Some("https://b.example/"));
 }

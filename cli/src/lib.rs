@@ -951,9 +951,12 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             // **The checks go to the data plane** — with the events, not in
             // the control plane's SQLite.
             let storage = open_backend(cli, &paths)?;
+            // **The org the check belongs to** ⇒ ⇒ — the checks live in the
+            // org's folder ⇒ ⇒ ⇒.
+            let org = instance_orgs(&paths)?.default;
             let mut checks = Vec::new();
             for endpoint in urls {
-                let check = checker.record(website, &endpoint);
+                let check = checker.record(website, &endpoint, &org);
                 println!(
                     "{endpoint}: {}",
                     if check.ok { "up" } else { "down" }
@@ -1016,7 +1019,15 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
 
     // The check is recorded when it belongs to a website.
     if let Some(website) = website {
-        let check = checker.record(website, url);
+        // **The org the check belongs to** ⇒ ⇒ — the checks live in the org's
+        // folder ⇒ ⇒ ⇒.
+        let paths = sumimi_service::config::Paths::new(
+            Some(cli.dir.clone()),
+            cli.db.clone(),
+            &cli.backend,
+        );
+        let org = instance_orgs(&paths)?.default;
+        let check = checker.record(website, url, &org);
 
         if let Some(base) = &cli.url {
             // Against a running server, the check goes through the API.

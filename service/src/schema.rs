@@ -518,6 +518,11 @@ pub const WEBSITE: &[Column] = &[
 /// ⇒ ⇒ ⇒.
 pub const OTEL_RESOURCE: &[Column] = &[
     Column::required("resource_id", Kind::Text).as_key(),
+    // **The org the resource belongs to** — the tenant.
+    //
+    // **The engines that have no folders keep it in a column** ⇒ ⇒ (the
+    // engine with folders has it in the file's name ⇒ ⇒) ⇒ ⇒ ⇒.
+    Column::new("org_id", Kind::Text),
     // **The kind of the resource** — `host` · `container` · `cloud` ·
     // `process` · `service` · `agent` · `other`.  It says which of the kind
     // tables the resource's well-known attributes are in (see [`OTEL_HOST`]
@@ -619,6 +624,8 @@ pub const OTEL_SERVICE: &[Column] = &[
 pub const OTEL_METRIC: &[Column] = &[
     // The resource the point is about.
     Column::required("resource_id", Kind::Text),
+    // **The org the point belongs to** — the tenant.
+    Column::new("org_id", Kind::Text),
     // The scope that made it — the instrumentation's name and version.
     Column::new("scope_name", Kind::Text),
     Column::new("scope_version", Kind::Text),
@@ -663,6 +670,8 @@ pub const OTEL_METRIC: &[Column] = &[
 pub const OTEL_LOG: &[Column] = &[
     // The resource the record is about.
     Column::required("resource_id", Kind::Text),
+    // **The org the record belongs to** — the tenant.
+    Column::new("org_id", Kind::Text),
     // The scope that wrote it — the instrumentation's name and version.
     Column::new("scope_name", Kind::Text),
     Column::new("scope_version", Kind::Text),
@@ -733,6 +742,11 @@ pub const META: &[Column] = &[
 pub const UPTIME_CHECK: &[Column] = &[
     // **Who was asked.**
     Column::required("target_id", Kind::Text),
+    // **The org the check belongs to** — the tenant.
+    //
+    // **The engines that have no folders keep it in a column** ⇒ ⇒ (the
+    // engine with folders has it in the file's name ⇒ ⇒) ⇒ ⇒ ⇒.
+    Column::new("org_id", Kind::Text),
     Column::new("url", Kind::Text),
     Column::new("monitor_type", Kind::Text),
     // **When.**

@@ -36,6 +36,11 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UptimeCheck {
+    /// **The org the check belongs to** — the tenant.
+    ///
+    /// **The checks live in the org's folder** ⇒ ⇒ — so the write has to know
+    /// which org it is ⇒ ⇒ ⇒.
+    pub org_id: String,
     /// The target that was checked — **a server, not a website.**
     ///
     /// **The uptime is its own kind of thing** ⇒ ⇒ ⇒ (what is watched is a
@@ -126,8 +131,9 @@ impl UptimeCheck {
     ///
     /// The codes are empty until they are known, and one try is one round
     /// until the retry ladder arrives.
-    pub fn new(target_id: &str, url: Option<String>, at: NaiveDateTime) -> Self {
+    pub fn new(target_id: &str, url: Option<String>, at: NaiveDateTime, org_id: &str) -> Self {
         UptimeCheck {
+            org_id: org_id.to_string(),
             target_id: target_id.to_string(),
             url,
             monitor_type: "http".to_string(),
@@ -153,6 +159,9 @@ impl UptimeCheck {
 /// [`crate::row::Row`]) — the same way the events are read.
 pub fn check_from_row(row: &dyn crate::row::Row) -> anyhow::Result<UptimeCheck> {
     Ok(UptimeCheck {
+        // **The org is not a column** ⇒ ⇒ — the checks live in the org's
+        // file ⇒ ⇒ and the file says which org it is ⇒ ⇒ ⇒.
+        org_id: String::new(),
         target_id: row.text("target_id")?.unwrap_or_default(),
         url: row.text("url")?,
         monitor_type: row
@@ -190,6 +199,11 @@ pub struct UptimeTarget {
     pub url: String,
     /// When it was added.
     pub created_at: NaiveDateTime,
+    /// **The org the target belongs to** — the tenant.
+    ///
+    /// **The checks live in the org's folder** ⇒ ⇒ — the target's history is
+    /// the org's data ⇒ ⇒ ⇒.
+    pub org_id: String,
 }
 
 /// What a check found.
@@ -421,7 +435,7 @@ impl Checker {
     }
 
     /// The check as a record, ready to be stored.
-    pub fn record(&self, target_id: &str, url: &str) -> UptimeCheck {
+    pub fn record(&self, target_id: &str, url: &str, org_id: &str) -> UptimeCheck {
         let at = crate::db::now();
         let started = Instant::now();
         let (ok, http_code, transport_code, latency_ms, error, details, network_ok) =
@@ -476,6 +490,7 @@ impl Checker {
             };
 
         UptimeCheck {
+            org_id: org_id.to_string(),
             target_id: target_id.to_string(),
             url: Some(url.to_string()),
             monitor_type: "http".to_string(),

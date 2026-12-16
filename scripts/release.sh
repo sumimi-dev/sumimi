@@ -23,6 +23,15 @@ version_of() {
   awk -F'"' '/^version = /{print $2; exit}' "$REPO_ROOT/Cargo.toml"
 }
 
+# **The engine's version** — the crate's version encodes it (1.20001.0 is
+# DuckDB 2.0.1), and the extension is fetched for the engine's own version.
+DUCKDB_VERSION=$(
+  CRATE=$(awk '/^name = "libduckdb-sys"/{getline; print $3}' "$REPO_ROOT/Cargo.lock" | tr -d '"')
+  CODE=${CRATE#1.}
+  CODE=${CODE%%.*}
+  echo "$((10#${CODE:0:1})).$((10#${CODE:1:2})).$((10#${CODE:3:2}))"
+)
+
 # ---------------------------------------------------------------- check
 check() {
   note "the lock file is in sync"
@@ -170,6 +179,69 @@ tag() {
   fi
 }
 
+# ----------------------------------------------------------------- mac
+# **The macOS artefacts are built here** ⇒ ⇒ — the runners for them are busy
+# for hours (measured: the job waited fifteen minutes and never got one, and
+# the release job it blocks never ran) ⇒ ⇒ — and uploaded to the release page
+# ⇒ ⇒ ⇒.
+#
+#   scripts/release.sh mac 0.15.0
+#
+# **The two names are the same file** — the program decides its mode by the
+# name it was invoked under ⇒ ⇒ — and the extension (the httpfs one) is
+# fetched for the engine the artefact is for ⇒ ⇒ ⇒.
+mac() {
+  local version="${1:?the version, x.y.z}"
+  local tag="v$version"
+  local repo="${REPO_ROOT}"
+  local dist="${repo}/dist"
+
+  note "the macOS artefacts (built here, uploaded to the page)"
+  mkdir -p "$dist"
+
+  bundle() {
+    local target="$1" suffix="$2" alias="$3" extension="$4"
+    local out="${dist}/sumimi-v${version}-${suffix}"
+    rm -rf "$out" "$out.tar.xz"
+    mkdir -p "$out"
+    cp "${target}/sumimi" "$out/sumimi"
+    ln -sf sumimi "$out/sumimi-server"
+    ln -sf sumimi "$out/sumimi-client"
+    cp -r "$repo/js" "$out/js"
+    cp -r "$repo/service/docs" "$out/docs"
+    cp "$repo/LICENSE" "$repo/NOTICE" "$out/"
+    mkdir -p "$out/extensions"
+    curl -fsSL -o "$out/extensions/httpfs.duckdb_extension.gz" \
+      "https://extensions.duckdb.org/v${DUCKDB_VERSION}/${extension}/httpfs.duckdb_extension.gz"
+    tar cJf "${dist}/sumimi-v${version}-${suffix}.tar.xz" -C "$out" .
+    # **The alias** — the same archive under the name the install page links
+    # to, so `releases/latest/download/<name>` keeps working.
+    cp "${dist}/sumimi-v${version}-${suffix}.tar.xz" "${dist}/sumimi-${alias}.tar.xz"
+    printf '  %s\n' "${dist}/sumimi-v${version}-${suffix}.tar.xz"
+  }
+
+  # **The arm64 one** — this machine is an Apple Silicon one ⇒ ⇒ ⇒.
+  cargo build --release -p sumimi --bin sumimi
+  bundle "${repo}/target/release" "Darwin-arm64" "macos-arm64" "osx_arm64"
+
+  # **The x64 one** — Apple's own clang cross-compiles it ⇒ ⇒ (zig's `cc`
+  # does not know the bare `-dead_strip` rustc passes) ⇒ ⇒ ⇒.
+  CC_x86_64_apple_darwin="clang -arch x86_64" \
+  CXX_x86_64_apple_darwin="clang++ -arch x86_64" \
+  AR_x86_64_apple_darwin="ar" \
+    cargo build --release --target x86_64-apple-darwin -p sumimi --bin sumimi
+  bundle "${repo}/target/x86_64-apple-darwin/release" "Darwin-x86_64" "macos-amd64" "osx_amd64"
+
+  note "uploading"
+  gh release upload "$tag" \
+    "${dist}/sumimi-v${version}-Darwin-arm64.tar.xz" \
+    "${dist}/sumimi-macos-arm64.tar.xz" \
+    "${dist}/sumimi-v${version}-Darwin-x86_64.tar.xz" \
+    "${dist}/sumimi-macos-amd64.tar.xz" \
+    --repo sumimi-dev/sumimi --clobber
+  printf '  the page: https://github.com/sumimi-dev/sumimi/releases/tag/%s\n' "$tag"
+}
+
 # --------------------------------------------------------------- verify
 verify() {
   local version="${1:?the version, x.y.z}"
@@ -190,6 +262,7 @@ case "${1:-}" in
   check) check ;;
   prep)  prep  "${2:-}" ;;
   tag)   tag   "${2:-}" ;;
+  mac)   mac   "${2:-}" ;;
   verify) verify "${2:-}" ;;
   *) die "usage: $0 {check|prep|tag|verify} [version]" ;;
 esac

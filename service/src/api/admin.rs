@@ -679,6 +679,10 @@ pub struct TargetRequest {
     pub name: Option<String>,
     /// The address that is asked.
     pub url: String,
+    /// **The org the target belongs to** — the caller's, when it is not
+    /// named.
+    #[serde(default)]
+    pub org_id: Option<String>,
 }
 
 /// The window of an uptime question.
@@ -702,12 +706,19 @@ pub struct UptimeQuery {
 /// availability over the window ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
 pub async fn uptime_targets(
     State(state): State<AppState>,
+    user: AuthUser,
     Query(query): Query<UptimeQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    let orgs = state.caller_orgs(&user.username)?;
     let targets = state.instance.uptime_targets()?;
     let mut out = Vec::new();
     for target in targets {
-        let checks = checks_in_window(&state, &target.id, &query)?;
+        // **A target belongs to an org** ⇒ ⇒ and the caller sees the orgs
+        // they are a member of ⇒ ⇒ ⇒.
+        if !orgs.contains(&target.org_id) {
+            continue;
+        }
+        let checks = checks_in_window(&state, &target.id, &target.org_id, &query)?;
         let availability = crate::uptime::Availability::of(&checks);
         let mut value = serde_json::to_value(&target).unwrap_or(serde_json::Value::Null);
         if let Some(object) = value.as_object_mut() {
@@ -733,6 +744,7 @@ pub async fn uptime_targets(
 /// `POST /api/uptime/targets` — watch a server.
 pub async fn add_uptime_target(
     State(state): State<AppState>,
+    user: AuthUser,
     Json(request): Json<TargetRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let url = request.url.trim().to_string();
@@ -744,11 +756,27 @@ pub async fn add_uptime_target(
         .map(|name| name.trim().to_string())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| url.clone());
+    // **The org the target is born in** ⇒ ⇒ — the caller's org ⇒ ⇒ — and the
+    // checks live in that org's folder ⇒ ⇒ ⇒.
+    let orgs = state.caller_orgs(&user.username)?;
+    let org = match request.org_id.as_deref() {
+        Some(org_id) if orgs.iter().any(|org| org == org_id) => org_id.to_string(),
+        Some(_) => return Err(ApiError::NotFound("no such org".into())),
+        None => match orgs.into_iter().next() {
+            Some(org) => org,
+            None => {
+                return Err(ApiError::BadRequest(
+                    "you are not a member of any org".into(),
+                ))
+            }
+        },
+    };
     let target = crate::uptime::UptimeTarget {
         id: uuid::Uuid::new_v4().to_string(),
         name,
         url,
         created_at: chrono::Utc::now().naive_utc(),
+        org_id: org,
     };
     state.instance.add_uptime_target(&target)?;
     Ok(Json(serde_json::json!({ "target": target })))
@@ -757,9 +785,11 @@ pub async fn add_uptime_target(
 /// `DELETE /api/uptime/targets/{id}` — stop watching a server.
 pub async fn remove_uptime_target(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    let removed = state.instance.remove_uptime_target(&id)?;
+    let target = may_see_target(&state, &user, &id)?;
+    let removed = state.instance.remove_uptime_target(&target.id)?;
     if !removed {
         return Err(ApiError::NotFound(format!("no target '{id}'")));
     }
@@ -769,16 +799,12 @@ pub async fn remove_uptime_target(
 /// `GET /api/uptime/targets/{id}` — one server, its checks and its addresses.
 pub async fn uptime_target(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<String>,
     Query(query): Query<UptimeQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let target = state
-        .instance
-        .uptime_targets()?
-        .into_iter()
-        .find(|target| target.id == id)
-        .ok_or_else(|| ApiError::NotFound(format!("no target '{id}'")))?;
-    let checks = checks_in_window(&state, &id, &query)?;
+    let target = may_see_target(&state, &user, &id)?;
+    let checks = checks_in_window(&state, &target.id, &target.org_id, &query)?;
     Ok(Json(serde_json::json!({
         "target": target,
         "checks": checks,
@@ -790,14 +816,10 @@ pub async fn uptime_target(
 /// `POST /api/uptime/targets/{id}/check` — ask the server now, and record it.
 pub async fn check_uptime(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let target = state
-        .instance
-        .uptime_targets()?
-        .into_iter()
-        .find(|target| target.id == id)
-        .ok_or_else(|| ApiError::NotFound(format!("no target '{id}'")))?;
+    let target = may_see_target(&state, &user, &id)?;
 
     let checker = crate::uptime::Checker::with_timeout(std::time::Duration::from_secs(
         state.config.uptime_timeout_secs.clamp(1, 60),
@@ -807,7 +829,9 @@ pub async fn check_uptime(
     // to block, never on the request path.
     let url = target.url.clone();
     let target_id = target.id.clone();
-    let check = tokio::task::spawn_blocking(move || checker.record(&target_id, &url))
+    let org_id = target.org_id.clone();
+    let check =
+        tokio::task::spawn_blocking(move || checker.record(&target_id, &url, &org_id))
         .await
         .map_err(|err| ApiError::BadRequest(format!("the check failed: {err}")))?;
 
@@ -840,8 +864,10 @@ pub struct EndpointQuery {
 /// `GET /api/uptime/targets/{id}/endpoints` — the other addresses of a server.
 pub async fn uptime_endpoints(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    may_see_target(&state, &user, &id)?;
     Ok(Json(serde_json::json!({
         "endpoints": state.instance.uptime_endpoints(&id)?,
     })))
@@ -850,9 +876,11 @@ pub async fn uptime_endpoints(
 /// `POST /api/uptime/targets/{id}/endpoints` — watch another address.
 pub async fn add_uptime_endpoint(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<String>,
     Json(request): Json<EndpointRequest>,
 ) -> Result<StatusCode, ApiError> {
+    may_see_target(&state, &user, &id)?;
     let url = request.url.trim();
     if url.is_empty() {
         return Err(ApiError::BadRequest("the endpoint needs a URL".into()));
@@ -867,9 +895,11 @@ pub async fn add_uptime_endpoint(
 /// `DELETE /api/uptime/targets/{id}/endpoints` — stop watching an address.
 pub async fn remove_uptime_endpoint(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<String>,
     Query(query): Query<EndpointQuery>,
 ) -> Result<StatusCode, ApiError> {
+    may_see_target(&state, &user, &id)?;
     let removed = state
         .instance
         .remove_uptime_endpoint(&id, query.url.trim())
@@ -880,10 +910,33 @@ pub async fn remove_uptime_endpoint(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// **A target the caller may see** — the caller's orgs only.
+///
+/// **A target that is not there is a 404** ⇒ ⇒ — the same answer as one that
+/// belongs to somebody else ⇒ ⇒ ⇒ (the existence is not leaked) ⇒ ⇒ ⇒.
+fn may_see_target(
+    state: &AppState,
+    user: &AuthUser,
+    id: &str,
+) -> Result<crate::uptime::UptimeTarget, ApiError> {
+    let target = state
+        .instance
+        .uptime_targets()?
+        .into_iter()
+        .find(|target| target.id == id)
+        .ok_or_else(|| ApiError::NotFound(format!("no target '{id}'")))?;
+    let orgs = state.caller_orgs(&user.username)?;
+    if !orgs.contains(&target.org_id) {
+        return Err(ApiError::NotFound(format!("no target '{id}'")));
+    }
+    Ok(target)
+}
+
 /// The checks of a target inside the window that was asked for.
 fn checks_in_window(
     state: &AppState,
     target_id: &str,
+    org_id: &str,
     query: &UptimeQuery,
 ) -> Result<Vec<crate::uptime::UptimeCheck>, ApiError> {
     let limit = query.limit.unwrap_or(10_000).clamp(1, 10_000);
@@ -892,7 +945,7 @@ fn checks_in_window(
     // control plane's SQLite.
     let checks = state
         .storage
-        .uptime_checks(target_id, since, limit)
+        .uptime_checks(org_id, target_id, since, limit)
         .map_err(|err| ApiError::BadRequest(err.to_string()))?;
     Ok(match query.end_at {
         Some(end) => {

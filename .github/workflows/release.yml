@@ -41,18 +41,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: macOS arm64
-            os: macos-latest
-            target: aarch64-apple-darwin
-            suffix: Darwin-arm64
-            alias: macos-arm64
-            extension: osx_arm64
-          - name: macOS x64
-            os: macos-15-intel
-            target: x86_64-apple-darwin
-            suffix: Darwin-x86_64
-            alias: macos-amd64
-            extension: osx_amd64
+          # **The macOS artefacts are not built here** ⇒ ⇒ — the runners for
+          # them are busy for hours (measured: the job waited fifteen minutes
+          # and never got one ⇒ ⇒ and the release job it blocks never ran
+          # ⇒ ⇒ ⇒) ⇒ ⇒ **they are built on the maintainer's machine and
+          # uploaded** (`scripts/release.sh mac <version>`) ⇒ ⇒ ⇒.
           - name: Linux x64
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu

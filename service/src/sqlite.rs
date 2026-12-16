@@ -543,18 +543,6 @@ impl SqliteBackend {
                     path.display()
                 );
                 write_schema_version(&conn)?;
-            } else if version == 18 {
-                // **v18 → v19**: the org becomes the main location of the data.
-                //
-                // **The rows are carried over** — the registry gains the
-                // column that says which org a site belongs to.
-                tracing::warn!(
-                    "the database {} was written by schema v{version}: the org becomes the main \
-                    location of the data — the rows are carried over",
-                    path.display()
-                );
-                conn.execute_batch("ALTER TABLE website ADD COLUMN org_id TEXT;")?;
-                write_schema_version(&conn)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \
@@ -621,6 +609,7 @@ impl SqliteBackend {
                 &crate::db::Orgs {
                     default: crate::db::NO_ORG.to_string(),
                     sites: orgs,
+                    targets: Default::default(),
                 },
                 "sqlite",
             )?;
@@ -2448,6 +2437,7 @@ INSERT INTO {table} (
 
     fn uptime_checks(
         &self,
+        _org_id: &str,
         target_id: &str,
         since: i64,
         limit: i64,

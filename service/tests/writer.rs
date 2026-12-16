@@ -243,11 +243,12 @@ impl Storage for FlakyStorage {
     }
     fn uptime_checks(
         &self,
+        org_id: &str,
         target_id: &str,
         since: i64,
         limit: i64,
     ) -> Result<Vec<sumimi_service::uptime::UptimeCheck>> {
-        self.inner.uptime_checks(target_id, since, limit)
+        self.inner.uptime_checks(org_id, target_id, since, limit)
     }
     fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
         self.inner.prune(website, default_days)

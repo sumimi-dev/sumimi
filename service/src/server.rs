@@ -491,6 +491,12 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
             .website_orgs()?
             .into_iter()
             .collect::<std::collections::HashMap<_, _>>(),
+        // **The watched servers have orgs too** ⇒ ⇒ — the checks live in the
+        // org's folder ⇒ ⇒ ⇒.
+        targets: instance
+            .uptime_target_orgs()?
+            .into_iter()
+            .collect::<std::collections::HashMap<_, _>>(),
     };
     let storage = open_storage(&config, &args.backend, &orgs)?;
 
@@ -865,8 +871,9 @@ async fn check_the_websites(state: &AppState, timeout: std::time::Duration) {
         for url in urls {
             let checker = crate::uptime::Checker::with_timeout(timeout);
             let id = id.clone();
+            let org_id = target.org_id.clone();
             let checked =
-                tokio::task::spawn_blocking(move || checker.record(&id, &url)).await;
+                tokio::task::spawn_blocking(move || checker.record(&id, &url, &org_id)).await;
             let Ok(check) = checked else {
                 continue;
             };

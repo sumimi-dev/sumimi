@@ -162,12 +162,19 @@ impl crate::schema::Types for Duck {
 const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("website", crate::schema::WEBSITE),
     ("meta", crate::schema::META),
-    // **The checks of the watched servers** — the uptime's own time series.
-    // They are in the main file because a target is not a site: it belongs to
-    // the instance, not to a customer.
+];
+
+/// The tables of an **org's** file: the data that belongs to the org and not
+/// to one site.
+///
+/// **The checks of the watched servers** — the uptime's own time series ⇒ ⇒
+/// — and **the telemetry** ⇒ ⇒ — the OpenTelemetry family: the resources,
+/// the signals, and the well-known attributes of the resources, typed ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **They are in the org's folder** ⇒ ⇒ — the org's data is one
+/// directory ⇒ ⇒ and deleting the org deletes them with it ⇒ ⇒ ⇒.
+const ORG_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("uptime_check", crate::schema::UPTIME_CHECK),
-    // **The telemetry** — the OpenTelemetry family. The resources, the
-    // signals, and the well-known attributes of the resources, typed.
     ("otel_resource", crate::schema::OTEL_RESOURCE),
     ("otel_host", crate::schema::OTEL_HOST),
     ("otel_container", crate::schema::OTEL_CONTAINER),
@@ -474,6 +481,8 @@ pub struct Orgs {
     pub default: String,
     /// The org of each site.
     pub sites: HashMap<String, String>,
+    /// The org of each watched server.
+    pub targets: HashMap<String, String>,
 }
 
 impl Default for Orgs {
@@ -481,6 +490,7 @@ impl Default for Orgs {
         Self {
             default: NO_ORG.to_string(),
             sites: HashMap::new(),
+            targets: HashMap::new(),
         }
     }
 }
@@ -558,6 +568,36 @@ pub fn org_cold_root(path: &Path, org_id: &str) -> PathBuf {
         .join(format!("v{SCHEMA_VERSION}"))
 }
 
+/// **The org's own file** — the data that belongs to the org and not to one
+/// site: the uptime's checks and the telemetry.
+///
+/// **It is a file of its own** ⇒ ⇒ — the sites have one file each ⇒ ⇒ and
+/// the org's own data has none of them ⇒ ⇒ ⇒.
+pub fn org_path(path: &Path, org_id: &str, extension: &str) -> PathBuf {
+    org_dir(path, org_id)
+        .join("data")
+        .join(format!("org.{extension}"))
+}
+
+/// The alias an org's file is attached under.
+///
+/// **It has to be a valid identifier** ⇒ ⇒ — the org's id is a uuid, and a
+/// uuid has dashes in it ⇒ ⇒ — and it has to be **the same every time** ⇒ ⇒
+/// ⇒.
+pub fn org_alias(org_id: &str) -> String {
+    let mut alias = String::from("o_");
+    for character in org_id.chars() {
+        if character.is_ascii_alphanumeric() {
+            alias.push(character);
+        } else {
+            alias.push('_');
+        }
+    }
+    alias.push('_');
+    alias.push_str(&short_hash(org_id));
+    alias
+}
+
 /// One **site's** cold directory, inside its org's cold root.
 pub fn org_site_cold_dir(path: &Path, org_id: &str, website_id: &str) -> PathBuf {
     org_cold_root(path, org_id).join(website_id)
@@ -584,6 +624,80 @@ fn current_cold_root(path: &Path) -> PathBuf {
     name.push_str(".cold");
     path.with_file_name(name)
         .join(format!("v{SCHEMA_VERSION}"))
+}
+
+/// **Attach an org's file** — and make sure its tables are there.
+///
+/// **The alias is the org's own** ⇒ ⇒ — `o_<the org's id>` ⇒ ⇒ — so the
+/// statements can say `o_….uptime_check` and mean **that org's** rows ⇒ ⇒ ⇒.
+pub fn attach_org(conn: &Connection, path: &Path, org_id: &str) -> Result<String> {
+    let alias = org_alias(org_id);
+    let file = org_path(path, org_id, "duckdb");
+    let read_only = is_read_only(conn);
+
+    if let Some(parent) = file.parent() {
+        if !parent.as_os_str().is_empty() {
+            if read_only && !parent.exists() {
+                anyhow::bail!(
+                    "the org's directory {} is not there — the instance looks incomplete",
+                    parent.display()
+                );
+            }
+            std::fs::create_dir_all(parent).map_err(|e| {
+                anyhow::anyhow!("creating the org's directory {}: {e}", parent.display())
+            })?;
+        }
+    }
+
+    let escaped = file.to_string_lossy().replace('\'', "''");
+    let mode = if read_only { " (READ_ONLY)" } else { "" };
+    conn.execute_batch(&format!("ATTACH IF NOT EXISTS '{escaped}' AS {alias}{mode}"))?;
+    if !read_only {
+        for (table, columns) in ORG_TABLES {
+            create_table(conn, Some(&alias), table, columns)?;
+        }
+    }
+    Ok(alias)
+}
+
+/// **The uptime's checks move into the orgs' files** — the v19 layout had
+/// them in the main file ⇒ ⇒ and the v20 layout has them in the orgs' ⇒ ⇒ ⇒.
+///
+/// **The rows are carried over** ⇒ ⇒ — the target says which org it is ⇒ ⇒
+/// and the rows go there ⇒ ⇒ ⇒.
+///
+/// **The old table goes** ⇒ ⇒ — it is empty after the move ⇒ ⇒ and a table
+/// that is empty and is not read any more is a trap for the next reader ⇒ ⇒
+/// ⇒.
+pub fn migrate_uptime_checks(
+    conn: &Connection,
+    targets: &HashMap<String, String>,
+) -> Result<()> {
+    if !column_exists(conn, "uptime_check", "target_id") {
+        return Ok(());
+    }
+    // **The targets of each org** ⇒ ⇒.
+    let mut by_org: HashMap<String, Vec<String>> = HashMap::new();
+    for (target, org) in targets {
+        by_org
+            .entry(org.clone())
+            .or_default()
+            .push(target.clone());
+    }
+    for (org, ids) in by_org {
+        let alias = org_alias(&org);
+        let list: Vec<String> = ids
+            .iter()
+            .map(|id| format!("'{}'", id.replace('\'', "''")))
+            .collect();
+        conn.execute_batch(&format!(
+            "INSERT INTO {alias}.uptime_check \
+             SELECT * FROM main.uptime_check WHERE target_id IN ({})",
+            list.join(", ")
+        ))?;
+    }
+    conn.execute_batch("DROP TABLE IF EXISTS uptime_check;")?;
+    Ok(())
 }
 
 /// **Move a file, and the side files that belong to it.**

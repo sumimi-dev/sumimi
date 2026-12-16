@@ -15,22 +15,28 @@ use crate::otel::{Attributes, OtelLog, OtelMetric, OtelResource};
 /// the resource has to be there before the record is ⇒ ⇒ ⇒.
 pub fn write_otel(
     conn: &Connection,
+    org_id: &str,
     resources: &[OtelResource],
     logs: &[OtelLog],
     metrics: &[OtelMetric],
 ) -> Result<()> {
+    // **The telemetry lives in the org's file** ⇒ ⇒ — the org's data is one
+    // directory ⇒ ⇒ ⇒.
+    let alias = crate::db::org_alias(org_id);
     for resource in resources {
         conn.execute(
-            "INSERT INTO otel_resource (resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date)
-             VALUES (?, ?, ?, ?, ?, ?)
+            &format!("INSERT INTO {alias}.otel_resource (resource_id, org_id, kind, schema_url, attrs_string, attrs_number, attrs_date)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (resource_id) DO UPDATE SET
+                org_id = excluded.org_id,
                 kind = excluded.kind,
                 schema_url = excluded.schema_url,
                 attrs_string = excluded.attrs_string,
                 attrs_number = excluded.attrs_number,
-                attrs_date = excluded.attrs_date",
+                attrs_date = excluded.attrs_date"),
             duckdb::params![
                 resource.resource_id,
+                org_id,
                 resource.kind,
                 resource.schema_url,
                 map_of_text(&resource.attributes.string),
@@ -82,7 +88,7 @@ pub fn write_otel(
                 .collect();
             conn.execute(
                 &format!(
-                    "INSERT INTO {table} (resource_id, {}) VALUES (?1, {})",
+                    "INSERT INTO {alias}.{table} (resource_id, {}) VALUES (?1, {})",
                     columns.join(", "),
                     placeholders.join(", ")
                 ),
@@ -96,12 +102,13 @@ pub fn write_otel(
 
     for log in logs {
         conn.execute(
-            "INSERT INTO otel_log (resource_id, scope_name, scope_version, timestamp, \
+            &format!("INSERT INTO {alias}.otel_log (resource_id, org_id, scope_name, scope_version, timestamp, \
                 observed_timestamp, severity_number, severity_text, body, trace_id, span_id, \
                 flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment)
-             VALUES (?, ?, ?, make_timestamp_ns(?), make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, make_timestamp_ns(?), make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
             duckdb::params![
                 log.resource_id,
+                org_id,
                 log.scope_name,
                 log.scope_version,
                 log.timestamp,
@@ -125,12 +132,13 @@ pub fn write_otel(
 
     for metric in metrics {
         conn.execute(
-            "INSERT INTO otel_metric (resource_id, scope_name, scope_version, name, kind, \
+            &format!("INSERT INTO {alias}.otel_metric (resource_id, org_id, scope_name, scope_version, name, kind, \
                 timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts, \
                 attrs_string, attrs_number, attrs_date)
-             VALUES (?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
             duckdb::params![
                 metric.resource_id,
+                org_id,
                 metric.scope_name,
                 metric.scope_version,
                 metric.name,
@@ -174,13 +182,14 @@ fn map_of_number(entries: &std::collections::BTreeMap<String, f64>) -> duckdb::t
 }
 
 /// **The log records** — the newest first.
-pub fn otel_logs(conn: &Connection, limit: i64) -> Result<Vec<OtelLog>> {
-    let mut stmt = conn.prepare(
+pub fn otel_logs(conn: &Connection, org_id: &str, limit: i64) -> Result<Vec<OtelLog>> {
+    let alias = crate::db::org_alias(org_id);
+    let mut stmt = conn.prepare(&format!(
         "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp, \
             severity_number, severity_text, body, trace_id, span_id, flags, \
             attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment \
-         FROM otel_log ORDER BY timestamp DESC LIMIT ?",
-    )?;
+         FROM {alias}.otel_log ORDER BY timestamp DESC LIMIT ?"
+    ))?;
     let mut rows = stmt.query([limit])?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
@@ -213,9 +222,11 @@ pub fn otel_logs(conn: &Connection, limit: i64) -> Result<Vec<OtelLog>> {
 /// **The metric points** — the newest first.
 pub fn otel_metrics(
     conn: &Connection,
+    org_id: &str,
     name: Option<&str>,
     limit: i64,
 ) -> Result<Vec<OtelMetric>> {
+    let alias = crate::db::org_alias(org_id);
     let columns = "resource_id, scope_name, scope_version, name, kind, timestamp, value, \
                    unit, is_monotonic, count, sum, min, max, bucket_counts, \
                    attrs_string, attrs_number, attrs_date";
@@ -223,7 +234,8 @@ pub fn otel_metrics(
     match name {
         Some(name) => {
             let mut stmt = conn.prepare(&format!(
-                "SELECT {columns} FROM otel_metric WHERE name = ? ORDER BY timestamp DESC LIMIT ?"
+                "SELECT {columns} FROM {alias}.otel_metric WHERE name = ? \
+                 ORDER BY timestamp DESC LIMIT ?"
             ))?;
             let mut rows = stmt.query(duckdb::params![name, limit])?;
             while let Some(row) = rows.next()? {
@@ -232,7 +244,7 @@ pub fn otel_metrics(
         }
         None => {
             let mut stmt = conn.prepare(&format!(
-                "SELECT {columns} FROM otel_metric ORDER BY timestamp DESC LIMIT ?"
+                "SELECT {columns} FROM {alias}.otel_metric ORDER BY timestamp DESC LIMIT ?"
             ))?;
             let mut rows = stmt.query([limit])?;
             while let Some(row) = rows.next()? {
@@ -269,11 +281,12 @@ fn metric_of(row: &duckdb::Row<'_>) -> Result<OtelMetric> {
 }
 
 /// **The resources** — what the telemetry is about.
-pub fn otel_resources(conn: &Connection) -> Result<Vec<OtelResource>> {
-    let mut stmt = conn.prepare(
+pub fn otel_resources(conn: &Connection, org_id: &str) -> Result<Vec<OtelResource>> {
+    let alias = crate::db::org_alias(org_id);
+    let mut stmt = conn.prepare(&format!(
         "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date \
-         FROM otel_resource ORDER BY resource_id",
-    )?;
+         FROM {alias}.otel_resource ORDER BY resource_id"
+    ))?;
     let mut rows = stmt.query([])?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {

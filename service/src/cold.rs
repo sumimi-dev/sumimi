@@ -418,6 +418,20 @@ impl Cold {
         }
     }
 
+    /// **The orgs the tier knows** — the ones of the sites, and the default.
+    pub fn orgs(&self) -> Vec<String> {
+        let mut orgs: Vec<String> = self
+            .orgs
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .values()
+            .cloned()
+            .collect();
+        orgs.sort();
+        orgs.dedup();
+        orgs
+    }
+
     /// **The org a site belongs to** — `None` when it has none.
     pub fn org_of(&self, site: &str) -> Option<String> {
         self.orgs
@@ -454,6 +468,12 @@ impl Cold {
     /// in its org's tree ⇒ ⇒ and a site with no org is in the instance's own
     /// tree — the shape before the orgs.
     pub fn site_dir(&self, site: &str) -> PathBuf {
+        // **A key with a slash is the org's own tree** ⇒ ⇒ — the uptime's
+        // key is `<org>/uptime` ⇒ ⇒ and the tree is in the org's folder
+        // ⇒ ⇒ ⇒.
+        if let Some((org, name)) = site.split_once('/') {
+            return crate::db::org_cold_root(&self.base, org).join(name);
+        }
         match self.org_of(site) {
             Some(org) => crate::db::org_site_cold_dir(&self.base, &org, site),
             None => self.root.join(site),
@@ -570,16 +590,23 @@ impl Cold {
     /// the hot table is therefore **by name**: the column that the shard does
     /// not have is NULL in its rows, and the read goes on.
     pub fn read_expr(&self, site: &str, table: &str) -> Option<String> {
+        self.read_expr_at(&self.site_dir(site), table)
+    }
+
+    /// **The rows of a tree, by the directory it lives in.**
+    ///
+    /// **The uptime has a tree of its own** ⇒ ⇒ — it is not a site's ⇒ ⇒ —
+    /// and it is in the org's folder ⇒ ⇒ ⇒.
+    pub fn read_expr_at(&self, dir: &Path, table: &str) -> Option<String> {
         let mut parts: Vec<String> = Vec::new();
 
         // **The table is named in the glob** — a day holds three tables (the
-        // events, their properties, the revenue) and their shards live in
-        // the same directory ⇒ ⇒ a glob that did not name the table would
-        // read them all as one ⇒ ⇒ the union with the hot table would not
-        // even line up.
-        if self.has_shards_of(site, table) {
-            let glob = self
-                .site_dir(site)
+        // events, their properties, the revenue) and their shards live in the
+        // same directory ⇒ ⇒ a glob that did not name the table would read
+        // them all as one ⇒ ⇒ the union with the hot table would not even
+        // line up.
+        if Self::has_shards_at(dir, table) {
+            let glob = dir
                 .join("part=*")
                 .join(format!("{table}.sumimi.*.parquet"))
                 .to_string_lossy()
@@ -589,9 +616,12 @@ impl Cold {
             ));
         }
 
-        if self.has_iceberg(site, table) {
-            let glob = self
-                .iceberg_data_glob(site, table)
+        if Self::has_iceberg_at(dir, table) {
+            let glob = dir
+                .join(ICEBERG)
+                .join(table)
+                .join("data")
+                .join("*.parquet")
                 .to_string_lossy()
                 .replace('\'', "''");
             parts.push(format!("SELECT * FROM read_parquet('{glob}')"));
@@ -603,14 +633,33 @@ impl Cold {
         Some(parts.join(" UNION ALL BY NAME "))
     }
 
-    /// Whether the site has shards of that table.
+    /// **The uptime's shards, in an org's tree** — the uptime is the org's
+    /// own data ⇒ ⇒ and its tree is in the org's folder ⇒ ⇒ ⇒.
+    pub fn uptime_read_expr(&self, org: &str, table: &str) -> Option<String> {
+        let dir = crate::db::org_cold_root(&self.base, org).join(UPTIME_SITE);
+        self.read_expr_at(&dir, table)
+    }
+
+    /// **The key a site's shards are filed under** — the org and the site.
     ///
-    /// **The check is per table** — a site holds three tables, and a day
-    /// without revenue leaves no revenue shard ⇒ ⇒ a glob that matched
-    /// nothing would make the read fail.
-    fn has_shards_of(&self, site: &str, table: &str) -> bool {
+    /// **The remote's keys are this** ⇒ ⇒ — the bucket is partitioned by org
+    /// as the disk is ⇒ ⇒ ⇒.
+    pub fn cold_key(&self, site: &str) -> String {
+        match self.org_of(site) {
+            Some(org) => format!("{org}/{site}"),
+            None => site.to_string(),
+        }
+    }
+
+    /// **The uptime's cold key** — the org and the tree.
+    pub fn uptime_key(&self, org: &str) -> String {
+        format!("{org}/{UPTIME_SITE}")
+    }
+
+    /// Whether the directory has shards of that table.
+    fn has_shards_at(dir: &Path, table: &str) -> bool {
         let prefix = format!("{table}.sumimi.");
-        let Ok(parts) = std::fs::read_dir(self.site_dir(site)) else {
+        let Ok(parts) = std::fs::read_dir(dir) else {
             return false;
         };
         for part in parts.flatten() {
@@ -621,14 +670,27 @@ impl Cold {
             let Ok(files) = std::fs::read_dir(&path) else {
                 continue;
             };
-            let found = files
-                .flatten()
-                .any(|file| file.file_name().to_string_lossy().starts_with(&prefix));
-            if found {
+            if files.flatten().any(|file| {
+                file.file_name().to_string_lossy().starts_with(&prefix)
+            }) {
                 return true;
             }
         }
         false
+    }
+
+    /// Whether the directory has an Iceberg table of that name.
+    fn has_iceberg_at(dir: &Path, table: &str) -> bool {
+        let data = dir.join(ICEBERG).join(table).join("data");
+        let Ok(files) = std::fs::read_dir(data) else {
+            return false;
+        };
+        files.flatten().any(|file| {
+            file.path()
+                .extension()
+                .and_then(|extension| extension.to_str())
+                == Some("parquet")
+        })
     }
 
     /// Whether the site has an Iceberg table of that table.
@@ -1300,10 +1362,11 @@ fn source_of(catalog: &str, table: &str) -> String {
 /// and every other tree is a site's ⇒ ⇒ its tables are in the site's file ⇒
 /// ⇒ ⇒.
 fn catalog_of(site: &str) -> String {
-    if site == UPTIME_SITE {
-        String::new()
-    } else {
-        crate::db::site_alias(site)
+    // **A key with a slash is the org's own tree** ⇒ ⇒ — the uptime's ⇒ ⇒ —
+    // and its rows are in the org's file ⇒ ⇒ ⇒.
+    match site.split_once('/') {
+        Some((org, _)) => crate::db::org_alias(org),
+        None => crate::db::site_alias(site),
     }
 }
 
@@ -1608,16 +1671,25 @@ pub fn seal_due(
 pub fn seal_due_uptime(
     conn: &Connection,
     cold: &Cold,
+    org: &str,
     grace_days: i64,
     today: NaiveDate,
 ) -> Result<Sealed> {
     let last = today - Duration::days(grace_days + 1);
     let mut total = Sealed::default();
 
+    // **The tree is the org's** ⇒ ⇒ — the checks are in the org's file ⇒ ⇒
+    // and their key is the org and the tree ⇒ ⇒ ⇒.
+    let key = cold.uptime_key(org);
+    let alias = crate::db::org_alias(org);
+
     // **The oldest check still in the hot tier** — the days before it are
     // sealed already (their rows are gone).
-    let earliest: Option<NaiveDateTime> =
-        conn.query_row("SELECT min(checked_at) FROM uptime_check", [], |row| row.get(0))?;
+    let earliest: Option<NaiveDateTime> = conn.query_row(
+        &format!("SELECT min(checked_at) FROM {alias}.uptime_check"),
+        [],
+        |row| row.get(0),
+    )?;
     let Some(earliest) = earliest else {
         return Ok(total);
     };
@@ -1628,10 +1700,10 @@ pub fn seal_due_uptime(
         let end = start + Duration::days(1);
         let part = part_start(day);
         let published = cold
-            .part_dir(UPTIME_SITE, part)
+            .part_dir(&key, part)
             .join(Cold::shard_name(UPTIME_TABLE.table, start, end));
         let waiting_file = cold
-            .pending_dir(UPTIME_SITE, part)
+            .pending_dir(&key, part)
             .join(Cold::shard_name(UPTIME_TABLE.table, start, end));
 
         if published.exists() {
@@ -1645,7 +1717,7 @@ pub fn seal_due_uptime(
                 site: UPTIME_SITE.to_string(),
                 path: waiting_file,
                 relative: published
-                    .strip_prefix(cold.site_dir(UPTIME_SITE))
+                    .strip_prefix(cold.site_dir(&key))
                     .unwrap_or(&published)
                     .to_path_buf(),
                 start,
@@ -1657,7 +1729,7 @@ pub fn seal_due_uptime(
             seal_table(
                 conn,
                 cold,
-                UPTIME_SITE,
+                &key,
                 &UPTIME_TABLE,
                 day,
                 0,
@@ -1672,7 +1744,7 @@ pub fn seal_due_uptime(
             total.shards.extend(sealed.shards);
         }
 
-        total.days.push((UPTIME_SITE.to_string(), day));
+        total.days.push((key.clone(), day));
         day += Duration::days(1);
     }
     Ok(total)
@@ -1725,6 +1797,7 @@ fn delete_hot(
 pub fn merge_due(
     conn: &Connection,
     cold: &Cold,
+    orgs: &[String],
     grace_days: i64,
     today: NaiveDate,
 ) -> Result<Vec<PathBuf>> {
@@ -1733,7 +1806,10 @@ pub fn merge_due(
     for id in crate::db::site_ids(conn)? {
         merged.extend(merge_tree(conn, cold, &id, last)?);
     }
-    merged.extend(merge_tree(conn, cold, UPTIME_SITE, last)?);
+    // **The uptime's tree is the org's** ⇒ ⇒ — one tree per org ⇒ ⇒ ⇒.
+    for org in orgs {
+        merged.extend(merge_tree(conn, cold, &cold.uptime_key(org), last)?);
+    }
     Ok(merged)
 }
 

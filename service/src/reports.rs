@@ -77,8 +77,15 @@ impl Duck {
     fn with_cold_rows(&self, hot: &str, website_id: &str, table: &str) -> String {
         // **One place at a time**: the shards beside the file, or the ones in
         // the bucket — never both, they hold the same days.
+        // **The remote's key is the org and the site** ⇒ ⇒ — the bucket is
+        // partitioned by org as the disk is ⇒ ⇒ ⇒.
+        let key = self
+            .cold
+            .as_ref()
+            .map(|cold| cold.cold_key(website_id))
+            .unwrap_or_else(|| website_id.to_string());
         let cold = match &self.remote {
-            Some(remote) => Some(remote.read_expr(website_id, table)),
+            Some(remote) => Some(remote.read_expr(&key, table)),
             None => self
                 .cold
                 .as_ref()
@@ -450,44 +457,65 @@ impl Storage for Db {
     /// **The telemetry, in** — the resources, the logs and the metrics.
     fn write_otel(
         &self,
+        org_id: &str,
         resources: &[crate::otel::OtelResource],
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
     ) -> Result<()> {
-        self.with_write(|conn| crate::otel_db::write_otel(conn, resources, logs, metrics))
+        // **The org's file is attached first** ⇒ ⇒ — the telemetry is in it ⇒
+        // ⇒ ⇒.
+        self.ensure_org(org_id)?;
+        self.with_write(|conn| {
+            crate::otel_db::write_otel(conn, org_id, resources, logs, metrics)
+        })
     }
 
     /// **The log records** — the newest first.
-    fn otel_logs(&self, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
-        self.with_read(|conn| crate::otel_db::otel_logs(conn, limit))
+    fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
+        self.ensure_org(org_id)?;
+        self.with_read(|conn| crate::otel_db::otel_logs(conn, org_id, limit))
     }
 
     /// **The metric points** — the newest first.
     fn otel_metrics(
         &self,
+        org_id: &str,
         name: Option<&str>,
         limit: i64,
     ) -> Result<Vec<crate::otel::OtelMetric>> {
-        self.with_read(|conn| crate::otel_db::otel_metrics(conn, name, limit))
+        self.ensure_org(org_id)?;
+        self.with_read(|conn| crate::otel_db::otel_metrics(conn, org_id, name, limit))
     }
 
     /// **The resources** — what the telemetry is about.
-    fn otel_resources(&self) -> Result<Vec<crate::otel::OtelResource>> {
-        self.with_read(crate::otel_db::otel_resources)
+    fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
+        self.ensure_org(org_id)?;
+        self.with_read(|conn| crate::otel_db::otel_resources(conn, org_id))
     }
 
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {
+        // **The orgs' files are attached first** ⇒ ⇒ — the checks go into the
+        // org's file ⇒ ⇒ ⇒.
+        for org in orgs_of(checks.iter().map(|check| check.org_id.as_str())) {
+            self.ensure_org(&org)?;
+        }
         self.with_write(|conn| write_uptime_checks(conn, checks))
     }
 
     fn uptime_checks(
         &self,
+        org_id: &str,
         target_id: &str,
         since: i64,
         limit: i64,
     ) -> Result<Vec<crate::uptime::UptimeCheck>> {
-        let cold = self.uptime_read_expr();
-        self.with_read(|conn| uptime_checks(conn, cold.as_deref(), target_id, since, limit))
+        // **The org's file is attached first** ⇒ ⇒ — the checks are in it ⇒
+        // ⇒ ⇒.
+        self.ensure_org(org_id)?;
+        let cold = self.uptime_read_expr(org_id);
+        self.with_read(|conn| {
+            uptime_checks(conn, cold.as_deref(), org_id, target_id, since, limit)
+        })
     }
 
     fn prune(&self, website: Option<&str>, default_days: i32) -> Result<(u64, u64)> {
@@ -499,17 +527,22 @@ impl Storage for Db {
             crate::cold::delete_shards_before(self.cold(), &site, cutoff)?;
         }
         // **The uptime has no site of its own** ⇒ ⇒ its window is the
-        // instance's ⇒ ⇒ and its rows go from both tiers ⇒ ⇒ ⇒.
+        // instance's ⇒ ⇒ and its rows go from both tiers ⇒ ⇒ ⇒ — and the
+        // rows are in the orgs' files ⇒ ⇒ ⇒.
         if website.is_none() && default_days > 0 {
             let cutoff = crate::db::now() - chrono::Duration::days(default_days as i64);
-            self.with_write(|conn| {
-                conn.execute(
-                    "DELETE FROM uptime_check WHERE checked_at < ?",
-                    duckdb::params![cutoff],
-                )?;
-                Ok::<_, anyhow::Error>(())
-            })?;
-            crate::cold::delete_shards_before(self.cold(), crate::cold::UPTIME_SITE, cutoff)?;
+            let cold = self.cold().clone();
+            for org in self.attached_orgs() {
+                let alias = crate::db::org_alias(&org);
+                self.with_write(|conn| {
+                    conn.execute(
+                        &format!("DELETE FROM {alias}.uptime_check WHERE checked_at < ?"),
+                        duckdb::params![cutoff],
+                    )?;
+                    Ok::<_, anyhow::Error>(())
+                })?;
+                crate::cold::delete_shards_before(&cold, &cold.uptime_key(&org), cutoff)?;
+            }
         }
         Ok(removed)
     }
@@ -521,12 +554,16 @@ impl Storage for Db {
         self.with_write(|conn| {
             let mut sealed = crate::cold::seal_due(conn, &cold, grace_days, today, instance)?;
             // **The uptime has a tree of its own** ⇒ ⇒ its days are sealed on
-            // their own ⇒ ⇒ (the checks are in the main file, not in a site's
-            // file ⇒ ⇒ and their key is the target and the moment) ⇒ ⇒ ⇒.
-            let uptime = crate::cold::seal_due_uptime(conn, &cold, grace_days, today)?;
-            sealed.shards.extend(uptime.shards);
-            sealed.rows += uptime.rows;
-            sealed.days.extend(uptime.days);
+            // their own ⇒ ⇒ (the checks are in the org's file, not in a
+            // site's file ⇒ ⇒ and their key is the target and the moment)
+            // ⇒ ⇒ ⇒ — **and the tree is the org's** ⇒ ⇒ ⇒.
+            for org in self.attached_orgs() {
+                let uptime =
+                    crate::cold::seal_due_uptime(conn, &cold, &org, grace_days, today)?;
+                sealed.shards.extend(uptime.shards);
+                sealed.rows += uptime.rows;
+                sealed.days.extend(uptime.days);
+            }
             Ok(sealed)
         })
     }
@@ -542,15 +579,21 @@ impl Storage for Db {
         // **One lock for both** ⇒ ⇒ no report sees the day twice, and none
         // misses it.
         self.with_write(|conn| {
-            if site == crate::cold::UPTIME_SITE {
-                // **The uptime's rows are in the main file** ⇒ ⇒ they go by
-                // the moment, not by a website ⇒ ⇒ ⇒.
-                conn.execute(
-                    "DELETE FROM uptime_check WHERE checked_at < ?",
-                    duckdb::params![end],
-                )?;
-            } else {
-                delete_before(conn, end, Some(site), self.layout())?;
+            match site.split_once('/') {
+                // **The uptime's tree** ⇒ ⇒ — the key is the org and the tree
+                // ⇒ ⇒ and the rows are in the org's file ⇒ ⇒ ⇒.
+                Some((org, _)) => {
+                    let alias = crate::db::org_alias(org);
+                    conn.execute(
+                        &format!(
+                            "DELETE FROM {alias}.uptime_check WHERE checked_at < ?"
+                        ),
+                        duckdb::params![end],
+                    )?;
+                }
+                None => {
+                    delete_before(conn, end, Some(site), self.layout())?;
+                }
             }
             crate::cold::publish(&cold, site, shards)
         })
@@ -563,7 +606,8 @@ impl Storage for Db {
     fn merge_cold(&self, grace_days: i64) -> Result<Vec<std::path::PathBuf>> {
         let cold = self.cold().clone();
         let today = crate::db::now().date();
-        self.with_write(|conn| crate::cold::merge_due(conn, &cold, grace_days, today))
+        let orgs = self.attached_orgs();
+        self.with_write(|conn| crate::cold::merge_due(conn, &cold, &orgs, grace_days, today))
     }
 
     fn delete_before(
@@ -1065,10 +1109,14 @@ fn revenue(
 fn uptime_checks(
     conn: &Connection,
     cold: Option<&str>,
+    org_id: &str,
     target_id: &str,
     since: i64,
     limit: i64,
 ) -> Result<Vec<crate::uptime::UptimeCheck>> {
+    // **The checks live in their org's file** ⇒ ⇒ — the target's history is
+    // the org's data ⇒ ⇒ ⇒.
+    let table = format!("{}.uptime_check", crate::db::org_alias(org_id));
     let since = chrono::DateTime::from_timestamp(since.max(0), 0)
         .map(|moment| moment.naive_utc())
         .unwrap_or_default();
@@ -1085,7 +1133,7 @@ fn uptime_checks(
                 "SELECT target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
                         biz_code, latency_ms, attempt_no, is_final, error, details, network_ok
                  FROM (
-                     SELECT * FROM uptime_check WHERE target_id = ? AND checked_at >= ?
+                     SELECT * FROM {table} WHERE target_id = ? AND checked_at >= ?
                      UNION ALL BY NAME
                      {cold} WHERE target_id = ? AND checked_at >= ?
                  )
@@ -1097,12 +1145,12 @@ fn uptime_checks(
         // **The hot tier alone** — what it was before the uptime had a cold
         // tier of its own.
         None => {
-            let mut stmt = conn.prepare(
+            let mut stmt = conn.prepare(&format!(
                 "SELECT target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
                         biz_code, latency_ms, attempt_no, is_final, error, details, network_ok
-                 FROM uptime_check WHERE target_id = ? AND checked_at >= ?
-                 ORDER BY checked_at DESC LIMIT ?",
-            )?;
+                 FROM {table} WHERE target_id = ? AND checked_at >= ?
+                 ORDER BY checked_at DESC LIMIT ?"
+            ))?;
             let rows = stmt.query(duckdb::params![target_id, since, limit])?;
             checks_from(rows)
         }
@@ -1117,6 +1165,14 @@ fn checks_from(mut rows: duckdb::Rows) -> Result<Vec<crate::uptime::UptimeCheck>
         out.push(crate::uptime::check_from_row(&row)?);
     }
     Ok(out)
+}
+
+/// **The distinct orgs of a list** — the files that have to be attached.
+fn orgs_of<'a>(orgs: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut out: Vec<String> = orgs.map(|org| org.to_string()).collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 // --------------------------------------------------------------------------------------
@@ -1134,26 +1190,39 @@ fn write_uptime_checks(
     if checks.is_empty() {
         return Ok(());
     }
-    let mut appender = conn.appender("uptime_check")?;
+    // **The checks go into their org's file** ⇒ ⇒ — the target's history is
+    // the org's data ⇒ ⇒ ⇒.
+    let mut by_org: Vec<(String, Vec<&crate::uptime::UptimeCheck>)> = Vec::new();
     for check in checks {
-        appender.append_row(duckdb::params![
-            check.target_id,
-            check.url,
-            check.monitor_type,
-            check.at,
-            check.ok,
-            check.http_code.map(|code| code as i64),
-            check.transport_code.map(|code| code as i64),
-            check.biz_code.map(|code| code as i64),
-            check.latency_ms.map(|latency| latency as i64),
-            check.attempt_no as i64,
-            check.is_final,
-            check.error,
-            check.details,
-            check.network_ok,
-        ])?;
+        match by_org.iter_mut().find(|(org, _)| org == &check.org_id) {
+            Some((_, group)) => group.push(check),
+            None => by_org.push((check.org_id.clone(), vec![check])),
+        }
     }
-    appender.flush()?;
+    for (org, group) in by_org {
+        let alias = crate::db::org_alias(&org);
+        let mut appender = conn.appender_to_catalog_and_db("uptime_check", &alias, "main")?;
+        for check in group {
+            appender.append_row(duckdb::params![
+                check.target_id,
+                check.org_id,
+                check.url,
+                check.monitor_type,
+                check.at,
+                check.ok,
+                check.http_code.map(|code| code as i64),
+                check.transport_code.map(|code| code as i64),
+                check.biz_code.map(|code| code as i64),
+                check.latency_ms.map(|latency| latency as i64),
+                check.attempt_no as i64,
+                check.is_final,
+                check.error,
+                check.details,
+                check.network_ok,
+            ])?;
+        }
+        appender.flush()?;
+    }
     Ok(())
 }
 /// Persist a batch of hits.

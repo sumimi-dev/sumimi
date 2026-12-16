@@ -21,6 +21,10 @@
 //! cargo run --release --example uptime_live -p sumimi-service -- <a directory> [rounds] [targets]
 //! ```
 
+
+/// **The org the checks belong to** — the example's own.
+const ORG: &str = "example-org";
+
 use std::time::Instant;
 
 use sumimi_service::pool::Db;
@@ -79,6 +83,7 @@ fn main() -> anyhow::Result<()> {
                         id,
                         Some(format!("https://host-{index}.example.com/health")),
                         at,
+                        ORG,
                     )
                 }
             })
@@ -122,7 +127,7 @@ fn main() -> anyhow::Result<()> {
         let mut out = 0usize;
         for _ in 0..5 {
             let started = Instant::now();
-            let checks = db.uptime_checks(target, 0, limit)?;
+            let checks = db.uptime_checks(ORG, target, 0, limit)?;
             times.push(started.elapsed().as_secs_f64() * 1000.0);
             out = checks.len();
         }

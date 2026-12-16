@@ -1371,6 +1371,7 @@ impl Storage for ClickHouseBackend {
 
     fn uptime_checks(
         &self,
+        _org_id: &str,
         target_id: &str,
         since: i64,
         limit: i64,

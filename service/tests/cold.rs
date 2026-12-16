@@ -5,9 +5,13 @@
 //! cold tier: the old rows leave the DuckDB file and become Parquet shards
 //! beside it, and every report answers the same numbers as before.
 
+
 use sumimi_service::pool::Db;
 use sumimi_service::storage::{Dimension, ReportQuery, Storage, TimeRange};
 use sumimi_service::testing::HitBuilder;
+
+/// **The org the uptime's checks belong to** — the tests' own.
+const ORG: &str = "test-org";
 
 /// A temporary directory that cleans itself up.
 struct Temp(std::path::PathBuf);
@@ -508,13 +512,14 @@ fn the_uptime_has_a_cold_tier_of_its_own() {
                 if index % 2 == 0 { "target-a" } else { "target-b" },
                 Some("https://example.com/health".to_string()),
                 now - chrono::Duration::days(2 + index % 3) + chrono::Duration::minutes(index),
+                ORG,
             )
         })
         .collect();
     db.write_uptime_checks(&checks).unwrap();
 
     let since = (now - chrono::Duration::days(7)).and_utc().timestamp();
-    let before = db.uptime_checks("target-a", since, 100).unwrap();
+    let before = db.uptime_checks(ORG, "target-a", since, 100).unwrap();
     assert_eq!(before.len(), 12, "the twelve checks of the target should be there");
 
     // **The cold tier's turn** —— the uptime's days are sealed with the web's.
@@ -527,15 +532,19 @@ fn the_uptime_has_a_cold_tier_of_its_own() {
         sealed
             .days
             .iter()
-            .any(|(site, _)| site == sumimi_service::cold::UPTIME_SITE),
+            .any(|(site, _)| site.ends_with(sumimi_service::cold::UPTIME_SITE)),
         "the uptime's days should be in the list"
     );
 
     // **The hot rows are still there** —— they go only after the backup.
     let hot: i64 = db
         .with_read(|conn| {
-            let count: i64 =
-                conn.query_row("SELECT count(*) FROM uptime_check", [], |row| row.get(0))?;
+            let alias = sumimi_service::db::org_alias(ORG);
+            let count: i64 = conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.uptime_check"),
+                [],
+                |row| row.get(0),
+            )?;
             Ok(count)
         })
         .unwrap();
@@ -547,8 +556,12 @@ fn the_uptime_has_a_cold_tier_of_its_own() {
     }
     let hot: i64 = db
         .with_read(|conn| {
-            let count: i64 =
-                conn.query_row("SELECT count(*) FROM uptime_check", [], |row| row.get(0))?;
+            let alias = sumimi_service::db::org_alias(ORG);
+            let count: i64 = conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.uptime_check"),
+                [],
+                |row| row.get(0),
+            )?;
             Ok(count)
         })
         .unwrap();
@@ -556,7 +569,7 @@ fn the_uptime_has_a_cold_tier_of_its_own() {
 
     // **The panel reads the same rows** —— the cold tier and the hot tier are
     // one table.
-    let after = db.uptime_checks("target-a", since, 100).unwrap();
+    let after = db.uptime_checks(ORG, "target-a", since, 100).unwrap();
     assert_eq!(
         after.len(),
         before.len(),
@@ -590,6 +603,7 @@ fn the_uptime_rows_have_a_retention_window() {
                 "target-a",
                 None,
                 now - chrono::Duration::days(3 + index % 3),
+                ORG,
             )
         })
         .collect();
@@ -600,7 +614,7 @@ fn the_uptime_rows_have_a_retention_window() {
         db.finish_cold(site, *day, &sealed.shards).unwrap();
     }
     assert!(
-        db.cold().has_shards(sumimi_service::cold::UPTIME_SITE),
+        db.cold().has_shards(&db.cold().uptime_key(ORG)),
         "the shards should be there"
     );
 
@@ -609,15 +623,19 @@ fn the_uptime_rows_have_a_retention_window() {
 
     let hot: i64 = db
         .with_read(|conn| {
-            let count: i64 =
-                conn.query_row("SELECT count(*) FROM uptime_check", [], |row| row.get(0))?;
+            let alias = sumimi_service::db::org_alias(ORG);
+            let count: i64 = conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.uptime_check"),
+                [],
+                |row| row.get(0),
+            )?;
             Ok(count)
         })
         .unwrap();
     assert_eq!(hot, 0, "the checks that are out of the window are gone");
 
     let since = (now - chrono::Duration::days(7)).and_utc().timestamp();
-    let after = db.uptime_checks("target-a", since, 100).unwrap();
+    let after = db.uptime_checks(ORG, "target-a", since, 100).unwrap();
     assert!(
         after.is_empty(),
         "the checks that are out of the window are not counted any more"
@@ -650,6 +668,7 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
                 "target-a",
                 None,
                 now - chrono::Duration::days(10) + chrono::Duration::hours(index),
+                ORG,
             )
         })
         .collect();
@@ -665,7 +684,7 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
         .with_read(|conn| {
             let glob = db
                 .cold()
-                .site_dir(sumimi_service::cold::UPTIME_SITE)
+                .site_dir(&db.cold().uptime_key(ORG))
                 .join("part=*")
                 .join("uptime_check.sumimi.*.parquet")
                 .to_string_lossy()
@@ -686,6 +705,6 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
 
     // **The panel reads the same rows** —— the fold did not change anything.
     let since = (now - chrono::Duration::days(30)).and_utc().timestamp();
-    let after = db.uptime_checks("target-a", since, 100).unwrap();
+    let after = db.uptime_checks(ORG, "target-a", since, 100).unwrap();
     assert_eq!(after.len(), 40, "the forty checks should still be there");
 }

@@ -388,6 +388,46 @@ impl Attributes {
         out
     }
 
+    /// **The attributes as one JSON document** — for the engines that have no
+    /// maps ⇒ ⇒ (they keep the map's contents in a text column ⇒ ⇒) ⇒ ⇒ ⇒.
+    pub fn as_json(&self) -> String {
+        let mut object = serde_json::Map::new();
+        for (key, value) in &self.string {
+            object.insert(key.clone(), serde_json::Value::String(value.clone()));
+        }
+        for (key, value) in &self.number {
+            object.insert(
+                key.clone(),
+                serde_json::Number::from_f64(*value)
+                    .map(serde_json::Value::Number)
+                    .unwrap_or(serde_json::Value::Null),
+            );
+        }
+        serde_json::Value::Object(object).to_string()
+    }
+
+    /// **The attributes out of a JSON document** — the other way round.
+    pub fn from_json(text: &str) -> Self {
+        let mut out = Attributes::default();
+        let Ok(serde_json::Value::Object(object)) = serde_json::from_str(text) else {
+            return out;
+        };
+        for (key, value) in object {
+            match value {
+                serde_json::Value::String(text) => {
+                    out.string.insert(key, text);
+                }
+                serde_json::Value::Number(number) => {
+                    if let Some(value) = number.as_f64() {
+                        out.number.insert(key, value);
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
     /// **The value of one attribute** — as text, whatever kind it was.
     pub fn text_of(&self, key: &str) -> Option<String> {
         if let Some(value) = self.string.get(key) {

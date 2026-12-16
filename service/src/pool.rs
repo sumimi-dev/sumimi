@@ -199,6 +199,11 @@ pub struct Db {
     orgs: Mutex<HashMap<String, String>>,
     /// The org a site with no org of its own belongs to.
     pub(crate) default_org: String,
+    /// The orgs whose file is attached.
+    orgs_attached: Mutex<HashSet<String>>,
+    /// **The org of each watched server** — the checks live in the org's
+    /// file ⇒ ⇒ ⇒.
+    target_orgs: Mutex<HashMap<String, String>>,
 }
 
 /// **The orgs, reconciled** — the registry's copy is refreshed from the
@@ -234,6 +239,7 @@ fn reconcile_orgs(
     let resolved = crate::db::Orgs {
         default: orgs.default.clone(),
         sites: owned,
+        targets: orgs.targets.clone(),
     };
     let site_ids = crate::db::site_ids(conn)?;
     // **Every site has an org** ⇒ ⇒ — the ones with none of their own go into
@@ -252,6 +258,7 @@ fn reconcile_orgs(
     Ok(crate::db::Orgs {
         default: resolved.default,
         sites: every,
+        targets: resolved.targets,
     })
 }
 
@@ -355,6 +362,8 @@ impl Db {
             remote: Mutex::new(None),
             orgs: Mutex::new(orgs.clone()),
             default_org: crate::db::NO_ORG.to_string(),
+            orgs_attached: Mutex::new(HashSet::new()),
+            target_orgs: Mutex::new(HashMap::new()),
         };
         db.cold.set_orgs(&orgs);
         db.attach_all_sites()?;
@@ -434,7 +443,7 @@ impl Db {
     /// `None` when there is nothing to read — the panel then reads the hot
     /// rows alone, which is what it did before the cold tier held the
     /// uptime's checks.
-    pub fn uptime_read_expr(&self) -> Option<String> {
+    pub fn uptime_read_expr(&self, org: &str) -> Option<String> {
         let remote = self
             .remote
             .lock()
@@ -444,18 +453,17 @@ impl Db {
             // **An address cannot be globbed** ⇒ ⇒ the list of the shards comes
             // from the manifest beside them.
             if remote.url.is_some() {
-                if let Err(error) = remote.load_manifest(crate::cold::UPTIME_SITE) {
+                if let Err(error) = remote.load_manifest(&self.cold.cold_key(crate::cold::UPTIME_SITE)) {
                     tracing::warn!(%error, "the manifest of the uptime's cold tier could not be read");
                 }
             }
-            let expr = remote.read_expr(crate::cold::UPTIME_SITE, "uptime_check");
+            let expr = remote.read_expr(&self.cold.cold_key(crate::cold::UPTIME_SITE), "uptime_check");
             if expr.is_empty() {
                 return None;
             }
             return Some(expr);
         }
-        self.cold
-            .read_expr(crate::cold::UPTIME_SITE, "uptime_check")
+        self.cold.uptime_read_expr(org, "uptime_check")
     }
 
     /// Read the cold tier from a bucket instead of from beside the file.
@@ -666,21 +674,6 @@ impl Db {
                     path.display()
                 );
                 crate::db::write_version(&conn, None)?;
-            } else if version == 18 {
-                // **v18 → v19**: the org is the main location of the data.
-                //
-                // **The rows are carried over** — the registry gains the
-                // column that says which org a site belongs to, and the
-                // files move into the orgs' folders (that happens below,
-                // once the orgs are known).
-                tracing::warn!(
-                    "the database {} was written by schema v{version}: the org becomes the main \
-                    location of the data — the files move into the orgs' folders, and the rows \
-                    are carried over",
-                    path.display()
-                );
-                crate::db::migrate_website_org(&conn)?;
-                crate::db::write_version(&conn, None)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \
@@ -736,6 +729,8 @@ impl Db {
             remote: Mutex::new(None),
             orgs: Mutex::new(resolved.sites.clone()),
             default_org: resolved.default.clone(),
+            orgs_attached: Mutex::new(HashSet::new()),
+            target_orgs: Mutex::new(resolved.targets.clone()),
         };
         // **The cold tier knows the orgs too** — the shards live in the same
         // folder as the facts.
@@ -743,6 +738,12 @@ impl Db {
 
         // Every site's file is attached — and created, if it is not there yet.
         db.attach_all_sites()?;
+        // **And every org's file** ⇒ ⇒ — the uptime's checks and the
+        // telemetry live there ⇒ ⇒ ⇒.
+        db.attach_all_orgs()?;
+        // **The uptime's checks move into the orgs' files** ⇒ ⇒ — the v19
+        // layout had them in the main file ⇒ ⇒ ⇒.
+        db.with_write(|conn| crate::db::migrate_uptime_checks(conn, &orgs.targets))?;
 
         // The ids start above every id that is in use, in any of the files.
         let counter = db.largest_counter()?;
@@ -773,6 +774,31 @@ impl Db {
         Ok(())
     }
 
+    /// **The orgs of the instance** — every org that has a file.
+    ///
+    /// **The sites' orgs and the watched servers' orgs** ⇒ ⇒ — both have data
+    /// in their own folder ⇒ ⇒ ⇒.
+    pub fn orgs_of(&self) -> Vec<String> {
+        let mut orgs: Vec<String> = self
+            .orgs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect();
+        orgs.extend(
+            self.target_orgs
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .values()
+                .cloned(),
+        );
+        orgs.push(self.default_org.clone());
+        orgs.sort();
+        orgs.dedup();
+        orgs
+    }
+
     /// **The org a site belongs to** — the map first, the default after.
     ///
     /// The map is the data plane's copy of the control plane's answer ⇒ ⇒ and
@@ -794,6 +820,41 @@ impl Db {
             .unwrap_or_else(|e| e.into_inner())
             .insert(website_id.to_string(), org_id.to_string());
         self.cold.set_org(website_id, org_id);
+    }
+
+    /// **Attach every org's file** — the uptime's checks and the telemetry
+    /// live there ⇒ ⇒.
+    pub fn attach_all_orgs(&self) -> Result<()> {
+        for org in self.orgs_of() {
+            self.ensure_org(&org)?;
+        }
+        Ok(())
+    }
+
+    /// **The orgs whose file is attached** — the ones that may hold data.
+    pub fn attached_orgs(&self) -> Vec<String> {
+        let mut orgs: Vec<String> = self
+            .orgs_attached
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .cloned()
+            .collect();
+        orgs.sort();
+        orgs
+    }
+
+    /// Make sure the org's file is attached, and return its alias.
+    pub fn ensure_org(&self, org_id: &str) -> Result<String> {
+        let alias = crate::db::org_alias(org_id);
+        let mut attached = self.orgs_attached.lock().unwrap_or_else(|e| e.into_inner());
+        if attached.contains(org_id) {
+            return Ok(alias);
+        }
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
+        crate::db::attach_org(&conn, &self.path, org_id)?;
+        attached.insert(org_id.to_string());
+        Ok(alias)
     }
 
     /// Make sure the site's file is attached, and return its alias.
@@ -1029,6 +1090,8 @@ impl Db {
             // An archive is flat — one set of files, no orgs.
             orgs: Mutex::new(HashMap::new()),
             default_org: crate::db::NO_ORG.to_string(),
+            orgs_attached: Mutex::new(HashSet::new()),
+            target_orgs: Mutex::new(HashMap::new()),
         })
     }
 

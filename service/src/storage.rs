@@ -777,17 +777,18 @@ pub trait Storage: Send + Sync {
     /// now ⇒ ⇒ ⇒.
     fn write_otel(
         &self,
+        org_id: &str,
         resources: &[crate::otel::OtelResource],
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
     ) -> Result<()> {
-        let _ = (resources, logs, metrics);
+        let _ = (org_id, resources, logs, metrics);
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
     /// **The log records** — the newest first.
-    fn otel_logs(&self, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
-        let _ = limit;
+    fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
+        let _ = (org_id, limit);
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
@@ -795,15 +796,17 @@ pub trait Storage: Send + Sync {
     /// name is given.
     fn otel_metrics(
         &self,
+        org_id: &str,
         name: Option<&str>,
         limit: i64,
     ) -> Result<Vec<crate::otel::OtelMetric>> {
-        let _ = (name, limit);
+        let _ = (org_id, name, limit);
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
     /// **The resources** — what the telemetry is about.
-    fn otel_resources(&self) -> Result<Vec<crate::otel::OtelResource>> {
+    fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
+        let _ = org_id;
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
@@ -813,6 +816,7 @@ pub trait Storage: Send + Sync {
     /// how many rows come back — the panel asks for the last ten thousand.
     fn uptime_checks(
         &self,
+        org_id: &str,
         target_id: &str,
         since: i64,
         limit: i64,

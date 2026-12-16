@@ -473,18 +473,31 @@ async fn an_uptime_check_is_recorded() {
 async fn the_watched_endpoints_can_be_managed() {
     let (app, _db, _writer, _guard) = app("endpoints").await;
 
+    // **The server to watch** ⇒ ⇒ — the endpoints hang on a target ⇒ ⇒ and
+    // the target belongs to an org ⇒ ⇒ ⇒.
+    let (status, created) = call(
+        &app,
+        "POST",
+        "/api/uptime/targets",
+        Some(r#"{"name": "t1", "url": "https://example.com"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "the server is watched");
+    let target = created["target"]["id"].as_str().unwrap().to_string();
+
     // Add one.
     let (status, _) = call(
         &app,
         "POST",
-        "/api/uptime/targets/t1/endpoints",
+        &format!("/api/uptime/targets/{target}/endpoints"),
         Some(r#"{"url": "https://example.com/health"}"#),
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT, "the endpoint is watched");
 
     // It is listed.
-    let (status, listed) = call(&app, "GET", "/api/uptime/targets/t1/endpoints", None).await;
+    let (status, listed) =
+        call(&app, "GET", &format!("/api/uptime/targets/{target}/endpoints"), None).await;
     assert_eq!(status, StatusCode::OK);
     let endpoints = listed["endpoints"].as_array().unwrap();
     assert_eq!(endpoints.len(), 1);
@@ -494,31 +507,33 @@ async fn the_watched_endpoints_can_be_managed() {
     let (status, _) = call(
         &app,
         "POST",
-        "/api/uptime/targets/t1/endpoints",
+        &format!("/api/uptime/targets/{target}/endpoints"),
         Some(r#"{"url": "https://example.com/health"}"#),
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let (_, listed) = call(&app, "GET", "/api/uptime/targets/t1/endpoints", None).await;
+    let (_, listed) =
+        call(&app, "GET", &format!("/api/uptime/targets/{target}/endpoints"), None).await;
     assert_eq!(listed["endpoints"].as_array().unwrap().len(), 1);
 
     // And it can be removed.
     let (status, _) = call(
         &app,
         "DELETE",
-        "/api/uptime/targets/t1/endpoints?url=https%3A%2F%2Fexample.com%2Fhealth",
+        &format!("/api/uptime/targets/{target}/endpoints?url=https%3A%2F%2Fexample.com%2Fhealth"),
         None,
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let (_, listed) = call(&app, "GET", "/api/uptime/targets/t1/endpoints", None).await;
+    let (_, listed) =
+        call(&app, "GET", &format!("/api/uptime/targets/{target}/endpoints"), None).await;
     assert!(listed["endpoints"].as_array().unwrap().is_empty());
 
     // Removing one that is not watched says so.
     let (status, _) = call(
         &app,
         "DELETE",
-        "/api/uptime/targets/t1/endpoints?url=https%3A%2F%2Fexample.com%2Fnope",
+        &format!("/api/uptime/targets/{target}/endpoints?url=https%3A%2F%2Fexample.com%2Fnope"),
         None,
     )
     .await;

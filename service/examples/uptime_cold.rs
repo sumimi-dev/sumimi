@@ -34,6 +34,7 @@ use std::time::Instant;
 /// **One real check** — the shape the product writes.
 #[derive(Clone)]
 struct Check {
+    org_id: String,
     target_id: String,
     url: String,
     at: i64,
@@ -71,6 +72,7 @@ fn real_checks(path: &Path, day: Option<String>) -> Result<Vec<Check>> {
         let website: String = row.get(0)?;
         let at: i64 = row.get(1)?;
         checks.push(Check {
+            org_id: String::new(),
             target_id: website.clone(),
             url: addresses
                 .get(&website)
@@ -416,6 +418,7 @@ fn main() -> Result<()> {
                     chrono::DateTime::from_timestamp(check.at, 0)
                         .map(|moment| moment.naive_utc())
                         .unwrap_or_default(),
+                    &check.org_id,
                 )
             })
             .collect();

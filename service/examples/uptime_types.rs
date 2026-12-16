@@ -32,6 +32,10 @@ use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
+/// **The org the checks belong to** — the example's own.
+const ORG: &str = "example-org";
+
+
 /// **The CSV's columns** — the latency comes in as text because it can be
 /// empty (the request never came back).
 const CSV_COLUMNS: &str = "columns = {'target_id': 'VARCHAR', 'url': 'VARCHAR', 'at_us': 'BIGINT', 'ok': 'INTEGER', 'status': 'VARCHAR', 'latency_ms': 'VARCHAR', 'error': 'VARCHAR', 'network_ok': 'VARCHAR'}";
@@ -786,7 +790,7 @@ fn clickhouse(dir: &str) -> Result<()> {
     let write = started.elapsed();
     let ch_bytes = backend.size_bytes()?;
     let first = rows.first().map(|check| check.target_id.clone()).unwrap_or_default();
-    let ch_rows = backend.uptime_checks(&first, 0, 1_000_000)?.len();
+    let ch_rows = backend.uptime_checks(ORG, &first, 0, 1_000_000)?.len();
 
     // **DuckDB** — the same rows, the product's backend, the product's file.
     let duck_path = dir.join("clickhouse_duck.duckdb");
@@ -810,7 +814,7 @@ fn clickhouse(dir: &str) -> Result<()> {
     })?;
     let (_, empty_used) = sumimi_service::db::file_bytes(&empty_path)?;
 
-    let duck_rows = duck.uptime_checks(&first, 0, 1_000_000)?.len();
+    let duck_rows = duck.uptime_checks(ORG, &first, 0, 1_000_000)?.len();
     let duck_data = duck_used.saturating_sub(empty_used);
 
     // **Our parquet** — the cold tier's own writer: ZSTD, and the rows
@@ -869,7 +873,7 @@ fn read_checks(csv: &Path) -> Vec<sumimi_service::uptime::UptimeCheck> {
             latency_ms: empty(f[5]).and_then(|v| v.parse().ok()),
             error: empty(f[6]).map(|v| v.to_string()),
             network_ok: empty(f[7]).and_then(|v| v.parse().ok()),
-            ..sumimi_service::uptime::UptimeCheck::new(f[0], Some(f[1].to_string()), at)
+            ..sumimi_service::uptime::UptimeCheck::new(f[0], Some(f[1].to_string()), at, ORG)
         });
     }
     out

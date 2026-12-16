@@ -1,3 +1,4 @@
+
 //! The telemetry — **the OTLP payload in, the rows out**.
 //!
 //! The wire shape is OpenTelemetry's own ⇒ ⇒ — the OTLP/HTTP JSON encoding
@@ -11,6 +12,9 @@
 use sumimi_service::otel::{self, ExportLogsRequest, ExportMetricsRequest};
 use sumimi_service::pool::Db;
 use sumimi_service::storage::Storage;
+
+/// **The org the telemetry belongs to** — the tests' own.
+const ORG: &str = "test-org";
 
 /// A unique temporary database path.
 fn temp_db(name: &str) -> std::path::PathBuf {
@@ -101,10 +105,10 @@ fn an_otlp_log_payload_becomes_rows() {
     assert_eq!(resources.len(), 1, "one resource");
     assert_eq!(logs.len(), 1, "one log record");
 
-    db.write_otel(&resources, &logs, &[]).unwrap();
+    db.write_otel(ORG, &resources, &logs, &[]).unwrap();
 
     // **The record is there** — with its moments, its severity and its body.
-    let read = db.otel_logs(10).unwrap();
+    let read = db.otel_logs(ORG, 10).unwrap();
     assert_eq!(read.len(), 1, "the record came back");
     let record = &read[0];
     assert_eq!(record.timestamp, 1_794_000_000_000_000_000, "nanoseconds");
@@ -143,7 +147,7 @@ fn an_otlp_log_payload_becomes_rows() {
 
     // **The resource is there** — with its kind and its well-known
     // attributes.
-    let resources = db.otel_resources().unwrap();
+    let resources = db.otel_resources(ORG).unwrap();
     assert_eq!(resources.len(), 1, "the resource came back");
     let resource = &resources[0];
     assert_eq!(resource.kind, "host", "the host attributes make it a host");
@@ -168,12 +172,17 @@ fn the_well_known_attributes_become_columns() {
 
     let request: ExportLogsRequest = serde_json::from_str(LOGS).unwrap();
     let (resources, logs) = otel::logs_of(&request).unwrap();
-    db.write_otel(&resources, &logs, &[]).unwrap();
+    db.write_otel(ORG, &resources, &logs, &[]).unwrap();
 
     // **The host's own table** — the columns are the semantic conventions'.
+    let alias = sumimi_service::db::org_alias(ORG);
     let rows: i64 = db
         .with_read(|conn| {
-            Ok(conn.query_row("SELECT count(*) FROM otel_host", [], |row| row.get(0))?)
+            Ok(conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.otel_host"),
+                [],
+                |row| row.get(0),
+            )?)
         })
         .unwrap();
     assert_eq!(rows, 1, "the host's row is there");
@@ -181,7 +190,7 @@ fn the_well_known_attributes_become_columns() {
     let (host_name, arch): (Option<String>, Option<String>) = db
         .with_read(|conn| {
             Ok(conn.query_row(
-                "SELECT host_name, host_arch FROM otel_host LIMIT 1",
+                &format!("SELECT host_name, host_arch FROM {alias}.otel_host LIMIT 1"),
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )?)
@@ -195,7 +204,7 @@ fn the_well_known_attributes_become_columns() {
     let pid: Option<i64> = db
         .with_read(|conn| {
             Ok(conn.query_row(
-                "SELECT process_pid FROM otel_process LIMIT 1",
+                &format!("SELECT process_pid FROM {alias}.otel_process LIMIT 1"),
                 [],
                 |row| row.get(0),
             )?)
@@ -218,9 +227,9 @@ fn an_otlp_metric_payload_becomes_rows() {
     assert_eq!(resources.len(), 1, "one resource");
     assert_eq!(metrics.len(), 2, "two points");
 
-    db.write_otel(&resources, &[], &metrics).unwrap();
+    db.write_otel(ORG, &resources, &[], &metrics).unwrap();
 
-    let read = db.otel_metrics(None, 10).unwrap();
+    let read = db.otel_metrics(ORG, None, 10).unwrap();
     assert_eq!(read.len(), 2, "the points came back");
 
     // **The gauge.**
@@ -240,7 +249,7 @@ fn an_otlp_metric_payload_becomes_rows() {
     assert_eq!(sum.is_monotonic, Some(true));
 
     // **And the one metric is asked for by its name.**
-    let one = db.otel_metrics(Some("http.server.duration"), 10).unwrap();
+    let one = db.otel_metrics(ORG, Some("http.server.duration"), 10).unwrap();
     assert_eq!(one.len(), 1, "one metric");
     assert_eq!(one[0].name, "http.server.duration");
 

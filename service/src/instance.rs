@@ -156,6 +156,9 @@ pub trait Instance: Send + Sync {
     fn uptime_targets(&self) -> Result<Vec<crate::uptime::UptimeTarget>>;
     /// Watch another server.
     fn add_uptime_target(&self, target: &crate::uptime::UptimeTarget) -> Result<()>;
+    /// **The org of every target** — the map the data plane finds the files
+    /// with.
+    fn uptime_target_orgs(&self) -> Result<Vec<(String, String)>>;
     /// Stop watching a server.
     fn remove_uptime_target(&self, id: &str) -> Result<bool>;
     /// Watch another address of a server — the health check, the login page.
@@ -411,7 +414,10 @@ CREATE TABLE IF NOT EXISTS uptime_target (
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
     url         TEXT NOT NULL,
-    created_at  INTEGER NOT NULL
+    created_at  INTEGER NOT NULL,
+    -- **The org the target belongs to** — the tenant. The checks live in the
+    -- org's folder, so the target has to say which one.
+    org_id      TEXT NOT NULL DEFAULT ''
 );
 
 -- The extra addresses of a server: the health check, the login page, the API.
@@ -1225,7 +1231,7 @@ impl SqliteInstance {
     pub fn uptime_targets(&self) -> Result<Vec<crate::uptime::UptimeTarget>> {
         self.with_connection(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT id, name, url, created_at FROM uptime_target ORDER BY created_at, id",
+                "SELECT id, name, url, created_at, org_id FROM uptime_target ORDER BY created_at, id",
             )?;
             let mut rows = stmt.query([])?;
             let mut out = Vec::new();
@@ -1235,7 +1241,22 @@ impl SqliteInstance {
                     name: row.get(1)?,
                     url: row.get(2)?,
                     created_at: from_ts(row.get(3)?),
+                    org_id: row.get(4)?,
                 });
+            }
+            Ok(out)
+        })
+    }
+
+    /// **The org of every target** — the map the data plane finds the files
+    /// with.
+    pub fn uptime_target_orgs(&self) -> Result<Vec<(String, String)>> {
+        self.with_connection(|conn| {
+            let mut stmt = conn.prepare("SELECT id, org_id FROM uptime_target")?;
+            let mut rows = stmt.query([])?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push((row.get(0)?, row.get(1)?));
             }
             Ok(out)
         })
@@ -1245,9 +1266,16 @@ impl SqliteInstance {
     pub fn add_uptime_target(&self, target: &crate::uptime::UptimeTarget) -> Result<()> {
         self.with_connection(|conn| {
             conn.execute(
-                "INSERT INTO uptime_target (id, name, url, created_at) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT (id) DO UPDATE SET name = ?2, url = ?3",
-                params![target.id, target.name, target.url, ts(target.created_at)],
+                "INSERT INTO uptime_target (id, name, url, created_at, org_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (id) DO UPDATE SET name = ?2, url = ?3, org_id = ?5",
+                params![
+                    target.id,
+                    target.name,
+                    target.url,
+                    ts(target.created_at),
+                    target.org_id
+                ],
             )?;
             Ok(())
         })
@@ -2124,6 +2152,10 @@ impl Instance for SqliteInstance {
 
     fn add_uptime_target(&self, target: &crate::uptime::UptimeTarget) -> Result<()> {
         SqliteInstance::add_uptime_target(self, target)
+    }
+
+    fn uptime_target_orgs(&self) -> Result<Vec<(String, String)>> {
+        SqliteInstance::uptime_target_orgs(self)
     }
 
     fn remove_uptime_target(&self, id: &str) -> Result<bool> {
