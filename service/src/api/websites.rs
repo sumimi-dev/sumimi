@@ -162,6 +162,7 @@ pub async fn create(
         domain.as_deref(),
         state.config.retention_days,
         state.config.region_header.as_deref(),
+        &org,
     )?;
     state.instance.set_website_org(&website.id, &org)?;
     // **The switches may be set right away** — a site that is born with them
@@ -226,6 +227,9 @@ pub async fn transfer(
         return Err(ApiError::NotFound("no such website".into()));
     }
     state.instance.set_website_org(&id, &request.org_id)?;
+    // **The files move with it** — the site's facts and its shards change
+    // folders, so the org that receives it holds its whole history.
+    state.storage.set_website_org(&id, &request.org_id)?;
     Ok(Json(serde_json::json!({
         "id": id,
         "websiteId": id,

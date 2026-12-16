@@ -44,7 +44,7 @@ fn database(name: &str) -> (Db, String) {
     let path = temp_db(name);
     let db = Db::open(&path, "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
 
@@ -390,7 +390,7 @@ fn one_is_not_plural() {
     let path = temp_db("plural");
     let db = Db::open(&path, "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
     db.write_batch(&[hit(&website, "s1", "v1", "/one", 1)])

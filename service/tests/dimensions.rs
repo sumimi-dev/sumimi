@@ -16,7 +16,7 @@ fn database(name: &str) -> (Db, String) {
     let db = Db::open(&dir.join("sumimi.duckdb"), "256MB").unwrap();
 
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
 

@@ -35,6 +35,7 @@
 //! are **not** here — they live in the instance store (`service/src/instance.rs`),
 //! in their own small file.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Result};
@@ -91,7 +92,13 @@ use duckdb::Connection;
 ///   old values are dropped (a hash cannot be turned back into the id), and
 ///   the collection endpoint takes Umami's `distinctId` as well as our `id`
 ///   (see [`migrate_site_distinct_id`]).
-pub const SCHEMA_VERSION: i64 = 18;
+/// * v19 — **the org is the main location of the data** ⇒ ⇒ every org has a
+///   directory of its own (`orgs/<org-id>/…`) and the site's facts and shards
+///   live inside it ⇒ ⇒ **an org's data can be handed over or deleted as one
+///   operation** ⇒ ⇒ ⇒. The registry gains the column that says which org a
+///   site belongs to (`org_id`), and the site's file is named after the site's
+///   own id — **the path holds nothing but ids** (see [`migrate_to_orgs`]).
+pub const SCHEMA_VERSION: i64 = 19;
 
 /// How DuckDB spells the kinds.
 pub struct Duck;
@@ -427,11 +434,58 @@ pub fn init_site_schema(conn: &Connection, catalog: &str) -> Result<()> {
     Ok(())
 }
 
+/// **The org of a site that has no org** — the instance's own org.
+///
+/// **It is the zero id** ⇒ ⇒ so it is obviously a placeholder, and it is a
+/// valid id in every shape the org id has elsewhere.
+pub const NO_ORG: &str = "00000000-0000-0000-0000-000000000000";
+
+/// **Which org the sites belong to** — the data plane's own knowledge.
+///
+/// **The control plane is the authority** — the `website_org` table in
+/// [`crate::instance`] says which org owns which site ⇒ ⇒ and the data plane
+/// keeps a copy of that in the registry's `org_id` column ⇒ ⇒ so it can find
+/// a site's file without asking anybody ⇒ ⇒ and the server writes the copy
+/// from the authority at every start ⇒ ⇒ the two cannot drift.
+///
+/// **The default org** is where a site goes when it has no org of its own —
+/// the instance's own org, made once when the instance starts.
+#[derive(Debug, Clone)]
+pub struct Orgs {
+    /// The org a site with no org of its own belongs to.
+    pub default: String,
+    /// The org of each site.
+    pub sites: HashMap<String, String>,
+}
+
+impl Default for Orgs {
+    fn default() -> Self {
+        Self {
+            default: NO_ORG.to_string(),
+            sites: HashMap::new(),
+        }
+    }
+}
+
+impl Orgs {
+    /// The org of a site — the default when the site has none.
+    pub fn org_of(&self, website_id: &str) -> String {
+        self.sites
+            .get(website_id)
+            .cloned()
+            .unwrap_or_else(|| self.default.clone())
+    }
+}
+
 /// The directory that holds the sites' files.
 ///
 /// `data.duckdb` ⇒ `data.sites/`. The files live beside the main file, in a
 /// directory of their own, so the instance is still **one directory** to back
 /// up, move or delete.
+///
+/// **This is the old shape** — the one before the orgs (schema v19). A site
+/// that has no org yet is still here, and the migration to the orgs moves it
+/// out.
 pub fn sites_dir(path: &Path) -> PathBuf {
     let mut name = path
         .file_name()
@@ -439,6 +493,243 @@ pub fn sites_dir(path: &Path) -> PathBuf {
         .unwrap_or_else(|| "sumimi.duckdb".to_string());
     name.push_str(".sites");
     path.with_file_name(name)
+}
+
+/// The directory that holds the **orgs**.
+///
+/// `data.duckdb` ⇒ `orgs/` — beside the main file, so the instance is still
+/// **one directory** to back up, move or delete.
+///
+/// **The org is the main location of the data** (schema v19): every org has a
+/// directory of its own, and everything that belongs to it lives inside it ⇒ ⇒
+/// **an org's data can be handed over (copy the directory) or deleted (remove
+/// it) as one operation** ⇒ ⇒ ⇒.
+pub fn orgs_dir(path: &Path) -> PathBuf {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+        .join("orgs")
+}
+
+/// One **org's** directory — the root of everything that org owns.
+pub fn org_dir(path: &Path, org_id: &str) -> PathBuf {
+    orgs_dir(path).join(org_id)
+}
+
+/// One **site's** file, inside its org's directory.
+///
+/// **The path holds nothing but the ids** — the org's id and the site's own ⇒ ⇒
+/// (the file is named after the site, not after a readable alias of it ⇒ ⇒
+/// and there is no second name on the disk: the file *is* the site).
+pub fn site_path(path: &Path, org_id: &str, website_id: &str, extension: &str) -> PathBuf {
+    org_dir(path, org_id)
+        .join("data")
+        .join("sites")
+        .join(format!("{website_id}.{extension}"))
+}
+
+/// One **org's** cold root — where its sites' shards live.
+///
+/// **The schema version is a level of the path** (the same rule the
+/// instance's own cold tier follows): the shards of one version have one
+/// schema between them.
+pub fn org_cold_root(path: &Path, org_id: &str) -> PathBuf {
+    org_dir(path, org_id)
+        .join("data")
+        .join("cold")
+        .join(format!("v{SCHEMA_VERSION}"))
+}
+
+/// One **site's** cold directory, inside its org's cold root.
+pub fn org_site_cold_dir(path: &Path, org_id: &str, website_id: &str) -> PathBuf {
+    org_cold_root(path, org_id).join(website_id)
+}
+
+/// The cold root of the **previous** schema version — where the shards of an
+/// instance that has not been migrated yet are.
+fn previous_cold_root(path: &Path) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "sumimi.duckdb".to_string());
+    name.push_str(".cold");
+    path.with_file_name(name)
+        .join(format!("v{}", SCHEMA_VERSION - 1))
+}
+
+/// The cold root of the **current** schema version.
+fn current_cold_root(path: &Path) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "sumimi.duckdb".to_string());
+    name.push_str(".cold");
+    path.with_file_name(name)
+        .join(format!("v{SCHEMA_VERSION}"))
+}
+
+/// **Move a file, and the side files that belong to it.**
+///
+/// **The write-ahead log is the file's own** ⇒ ⇒ — DuckDB replays it when
+/// the file is opened ⇒ ⇒ ⇒ so a file that moves without it loses the
+/// transactions that are still in it ⇒ ⇒ **and that is lost data** ⇒ ⇒ ⇒.
+///
+/// **The shared-memory index goes with it** ⇒ ⇒ (it is the WAL's index, and
+/// a stale one would be read as the file's state) ⇒ ⇒ ⇒.
+pub fn move_with_side_files(from: &Path, to: &Path) -> Result<bool> {
+    let moved = move_into(from, to)?;
+    // **Both spellings** ⇒ ⇒ — DuckDB's are `file.wal` and `file.shm` ⇒ ⇒
+    // and SQLite's are `file-wal` and `file-shm` ⇒ ⇒ ⇒.
+    for suffix in [".wal", ".shm", "-wal", "-shm"] {
+        let mut name = from.file_name().unwrap_or_default().to_os_string();
+        name.push(suffix);
+        let side = from.with_file_name(name);
+        if side.exists() {
+            let mut name = to.file_name().unwrap_or_default().to_os_string();
+            name.push(suffix);
+            move_into(&side, &to.with_file_name(name))?;
+        }
+    }
+    Ok(moved)
+}
+
+/// **Move a file or a directory** — and make the place it goes to.
+///
+/// **The move is a rename** ⇒ ⇒ so it is the same filesystem's own operation
+/// and the data is not copied ⇒ ⇒ (a shard tree of ten gigabytes moves in
+/// the time a rename takes).
+pub fn move_into(from: &Path, to: &Path) -> Result<bool> {
+    if !from.exists() {
+        return Ok(false);
+    }
+    if to.exists() {
+        // **The place is already there** ⇒ ⇒ the file is not moved over it —
+        // the old one is kept beside it, so nothing is destroyed.
+        let mut name = to
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| "moved".to_string());
+        name.push_str(".old");
+        let kept = to.with_file_name(name);
+        std::fs::rename(from, &kept).map_err(|e| {
+            anyhow::anyhow!("moving {} to {}: {e}", from.display(), kept.display())
+        })?;
+        return Ok(true);
+    }
+    if let Some(parent) = to.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| {
+            anyhow::anyhow!("creating the directory {}: {e}", parent.display())
+        })?;
+    }
+    std::fs::rename(from, to).map_err(|e| {
+        anyhow::anyhow!("moving {} to {}: {e}", from.display(), to.display())
+    })?;
+    Ok(true)
+}
+
+/// **Add the org column to the registry** — the registry's shape change
+/// (v19).
+///
+/// **The rows are carried over** — the column is empty ⇒ ⇒ every site is in
+/// the instance's own org until the control plane says otherwise.
+pub fn migrate_website_org(conn: &Connection) -> Result<()> {
+    if !column_exists(conn, "website", "org_id") {
+        conn.execute_batch("ALTER TABLE website ADD COLUMN org_id VARCHAR;")?;
+    }
+    Ok(())
+}
+
+/// **The registry's org column** — the data plane's own copy of the
+/// ownership.
+///
+/// **The control plane is the authority** — the `website_org` table in
+/// [`crate::instance`] ⇒ ⇒ and the server writes this copy from it ⇒ ⇒ the
+/// two cannot drift.
+pub fn website_orgs(conn: &Connection) -> Result<HashMap<String, String>> {
+    let mut stmt = match conn.prepare("SELECT id, org_id FROM website") {
+        Ok(stmt) => stmt,
+        Err(_) => return Ok(HashMap::new()),
+    };
+    let mut rows = stmt.query([])?;
+    let mut orgs = HashMap::new();
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        let org: Option<String> = row.get(1)?;
+        if let Some(org) = org {
+            orgs.insert(id, org);
+        }
+    }
+    Ok(orgs)
+}
+
+/// **The sites of an org** — the registry's own copy of the ownership.
+pub fn websites_of_org(conn: &Connection, org_id: &str) -> Result<Vec<String>> {
+    let mut stmt = match conn.prepare("SELECT id FROM website WHERE org_id = ?") {
+        Ok(stmt) => stmt,
+        Err(_) => return Ok(Vec::new()),
+    };
+    let mut rows = stmt.query([org_id])?;
+    let mut sites = Vec::new();
+    while let Some(row) = rows.next()? {
+        sites.push(row.get(0)?);
+    }
+    Ok(sites)
+}
+
+/// **Write the org of a site** — the registry's copy of the ownership.
+pub fn set_website_org(conn: &Connection, id: &str, org: &str) -> Result<()> {
+    conn.execute("UPDATE website SET org_id = ? WHERE id = ?", [org, id])?;
+    Ok(())
+}
+
+/// **Move the data into the orgs' folders** — the migration to the orgs
+/// (schema v19).
+///
+/// The sites' files live beside the main file (`data.duckdb.sites/`) and their
+/// shards under the instance's own cold tree ⇒ ⇒ and both move into the org's
+/// folder ⇒ ⇒ **so an org's data is one directory, and handing it over or
+/// deleting it is one operation** ⇒ ⇒ ⇒.
+///
+/// **The rows are not touched** — the files move, the rows stay ⇒ ⇒ and the
+/// fact table's shape did not change, so the shards move as they are.
+///
+/// **It runs every time** — a file that is already where it belongs is left
+/// alone, so a second run does nothing ⇒ ⇒ and an instance that has never
+/// been in the old shape is not touched at all.
+pub fn migrate_to_orgs(
+    path: &Path,
+    sites: &[String],
+    orgs: &Orgs,
+    extension: &str,
+) -> Result<()> {
+    // **The sites' files.** A site with no org of its own goes into the
+    // instance's own org — the default.
+    for site in sites {
+        let org = orgs.org_of(site);
+        let from = sites_dir(path).join(format!("{}.{extension}", site_alias(site)));
+        let to = site_path(path, &org, site, extension);
+        move_with_side_files(&from, &to)?;
+    }
+
+    // **The shards.** The old tree is a version behind ⇒ ⇒ the uptime's tree
+    // stays in the instance's own cold root, and the sites' trees go into
+    // their orgs'.
+    let old_cold = previous_cold_root(path);
+    let new_cold = current_cold_root(path);
+    if old_cold.is_dir() {
+        move_into(
+            &old_cold.join(crate::cold::UPTIME_SITE),
+            &new_cold.join(crate::cold::UPTIME_SITE),
+        )?;
+        for site in sites {
+            let org = orgs.org_of(site);
+            move_into(
+                &old_cold.join(site),
+                &org_site_cold_dir(path, &org, site),
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// The alias a site's file is attached under.
@@ -472,25 +763,43 @@ fn short_hash(value: &str) -> String {
     digest[..8].iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// The file of a site.
+/// The directory that holds the cold tier — beside the main file.
 ///
-/// The extension is the engine's (`duckdb`, `sqlite`) — the site's file is
-/// beside the main file, in the directory of [`sites_dir`].
-pub fn site_path(path: &Path, website_id: &str, extension: &str) -> PathBuf {
-    sites_dir(path).join(format!("{}.{extension}", site_alias(website_id)))
+/// `data.duckdb` ⇒ `data.duckdb.cold/` — the version is a level under it.
+pub fn cold_dir(path: &Path) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "sumimi.duckdb".to_string());
+    name.push_str(".cold");
+    path.with_file_name(name)
 }
 
 /// The files of an instance: the main file and every site's file.
+///
+/// **The sites live in their orgs' folders** (schema v19) ⇒ ⇒ the walk goes
+/// through the orgs ⇒ ⇒ and the old shape's directory is walked too, because a
+/// site that has no org yet is still there.
 pub fn instance_files(path: &Path, extension: &str) -> Vec<PathBuf> {
     let mut files = vec![path.to_path_buf()];
-    if let Ok(entries) = std::fs::read_dir(sites_dir(path)) {
-        for entry in entries.filter_map(|entry| entry.ok()) {
-            let file = entry.path();
-            if file.extension().and_then(|e| e.to_str()) == Some(extension) {
-                files.push(file);
+    let push = |directory: PathBuf, files: &mut Vec<PathBuf>| {
+        if let Ok(entries) = std::fs::read_dir(&directory) {
+            for entry in entries.filter_map(|entry| entry.ok()) {
+                let file = entry.path();
+                if file.extension().and_then(|e| e.to_str()) == Some(extension) {
+                    files.push(file);
+                }
             }
         }
+    };
+    // **The orgs' sites** — one directory of files per org.
+    if let Ok(orgs) = std::fs::read_dir(orgs_dir(path)) {
+        for org in orgs.filter_map(|entry| entry.ok()) {
+            push(org.path().join("data").join("sites"), &mut files);
+        }
     }
+    // **The old shape** — the sites that have no org yet.
+    push(sites_dir(path), &mut files);
     files
 }
 
@@ -499,6 +808,10 @@ pub fn instance_files(path: &Path, extension: &str) -> Vec<PathBuf> {
 /// **The file is created if it is not there** — a site that has never been
 /// written to still gets a file of its own, so the operator can see one file
 /// per site.
+///
+/// **The org says where the file is** (schema v19): the site's facts live in
+/// its org's folder ⇒ ⇒ and `None` is the **old shape** — the file beside the
+/// main file, which is where the migration to the orgs finds it.
 ///
 /// The alias is the site's own: `ATTACH … AS s_<the site's id>` ⇒ ⇒ the
 /// statements can say `s_….website_event` and mean **that site's** rows.
@@ -509,9 +822,17 @@ pub fn instance_files(path: &Path, extension: &str) -> Vec<PathBuf> {
 /// (`READ_ONLY`), because the alternative — letting it be inherited — means
 /// the mode of the site files is decided by the main file's, and a reader
 /// that forgot to say so would open the facts **writable**.
-pub fn attach_site(conn: &Connection, path: &Path, website_id: &str) -> Result<String> {
+pub fn attach_site(
+    conn: &Connection,
+    path: &Path,
+    org_id: Option<&str>,
+    website_id: &str,
+) -> Result<String> {
     let alias = site_alias(website_id);
-    let file = site_path(path, website_id, "duckdb");
+    let file = match org_id {
+        Some(org) => site_path(path, org, website_id, "duckdb"),
+        None => sites_dir(path).join(format!("{}.duckdb", site_alias(website_id))),
+    };
     let read_only = is_read_only(conn);
 
     if let Some(parent) = file.parent() {
@@ -912,7 +1233,10 @@ pub fn split_into_sites(path: &Path, conn: &Connection, instance: u128) -> Resul
 
     // Every site's rows move into a file of its own.
     for id in &ids {
-        let alias = attach_site(conn, path, id)?;
+        // **The old shape** — the file lands beside the main file, and the
+        // migration to the orgs (see [`migrate_to_orgs`]) moves it into its
+        // org's folder afterwards.
+        let alias = attach_site(conn, path, None, id)?;
         copy_site_rows(conn, &alias, id)?;
     }
 
@@ -935,7 +1259,11 @@ pub fn split_into_sites(path: &Path, conn: &Connection, instance: u128) -> Resul
     };
     let carried = crate::schema::names(crate::schema::WEBSITE)
         .iter()
-        .filter(|name| **name != "settings")
+        // **The old file has neither the settings nor the org** ⇒ ⇒ both are
+        // left out ⇒ ⇒ the rows are carried over and the two columns are
+        // empty ⇒ ⇒ (the org is the control plane's business, and it fills
+        // the column in).
+        .filter(|name| **name != "settings" && **name != "org_id")
         .map(|name| {
             let old = if *name == "region_header" {
                 old_header

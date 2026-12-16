@@ -32,7 +32,7 @@
 //! The CLI opens the file read-only instead (see `cli/src/main.rs`), because a snapshot
 //! is exactly what an offline analysis wants.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex};
@@ -150,7 +150,8 @@ impl<T> Drop for Pooled<'_, T> {
 /// One connection, guarded by a mutex: the writer and the dashboard share it.
 /// See the module documentation for why DuckDB cannot have more than one.
 pub struct Db {
-    path: PathBuf,
+    /// The data file — the path the orgs' folders are found from.
+    pub(crate) path: PathBuf,
     memory_limit: String,
     /// The one and only connection.
     conn: Mutex<Connection>,
@@ -188,6 +189,70 @@ pub struct Db {
     /// The cold tier in a bucket — when the shards live there instead of
     /// beside the file.
     remote: Mutex<Option<crate::cold::Remote>>,
+    /// **Which org each site belongs to** — the site is the key, the org is
+    /// the value.
+    ///
+    /// **The org says where the site's file is** (schema v19): the facts of a
+    /// site live in its org's folder ⇒ ⇒ and the map is what finds it ⇒ ⇒
+    /// and the same map is given to the cold tier, whose shards live in the
+    /// same folder.
+    orgs: Mutex<HashMap<String, String>>,
+    /// The org a site with no org of its own belongs to.
+    pub(crate) default_org: String,
+}
+
+/// **The orgs, reconciled** — the registry's copy is refreshed from the
+/// control plane's answer, and the files move into the folders it names.
+///
+/// **The control plane is the authority** ⇒ ⇒ the registry's `org_id` column
+/// is written from it ⇒ ⇒ and the two cannot drift ⇒ ⇒ ⇒.
+///
+/// **The files move** ⇒ ⇒ — the site's file and its shards ⇒ ⇒ — so an
+/// instance that is still in the old shape becomes one whose orgs' folders
+/// hold everything ⇒ ⇒ ⇒.
+///
+/// **It runs on a read-only connection too** ⇒ ⇒ (the registry's column is
+/// then left alone, but the files still move ⇒ ⇒ — and the map in memory is
+/// enough for the reads ⇒ ⇒ ⇒).
+fn reconcile_orgs(
+    path: &Path,
+    conn: &Connection,
+    orgs: &crate::db::Orgs,
+    extension: &str,
+) -> Result<crate::db::Orgs> {
+    let mut owned = crate::db::website_orgs(conn)?;
+    if !crate::db::is_read_only(conn) {
+        for (site, org) in &orgs.sites {
+            if owned.get(site) != Some(org) {
+                crate::db::set_website_org(conn, site, org)?;
+            }
+        }
+    }
+    for (site, org) in &orgs.sites {
+        owned.insert(site.clone(), org.clone());
+    }
+    let resolved = crate::db::Orgs {
+        default: orgs.default.clone(),
+        sites: owned,
+    };
+    let site_ids = crate::db::site_ids(conn)?;
+    // **Every site has an org** ⇒ ⇒ — the ones with none of their own go into
+    // the instance's own org ⇒ ⇒ ⇒.
+    //
+    // **This matters for the cold tier** ⇒ ⇒: the shards of a site live in
+    // its org's tree ⇒ ⇒ and a site that is in no map would be looked for in
+    // the instance's own tree ⇒ ⇒ ⇒ — where it is not ⇒ ⇒ ⇒.
+    let mut every = resolved.sites.clone();
+    for site in &site_ids {
+        every
+            .entry(site.clone())
+            .or_insert_with(|| resolved.default.clone());
+    }
+    crate::db::migrate_to_orgs(path, &site_ids, &resolved, extension)?;
+    Ok(crate::db::Orgs {
+        default: resolved.default,
+        sites: every,
+    })
 }
 
 /// Where an extension is, if it is shipped with the product.
@@ -267,6 +332,14 @@ impl Db {
     pub fn from_connection(path: &Path, conn: Connection) -> Result<Self> {
         let layout = Self::detect_layout(&conn);
         let instance = event_id_instance(&conn);
+        // **The orgs** — the registry's own copy (the control plane is not
+        // here: this is the CLI, opening the file on its own) ⇒ ⇒ and the
+        // files move into the folders it names ⇒ ⇒ (an instance that is still
+        // in the old shape becomes one whose orgs' folders hold everything).
+        let orgs: std::collections::HashMap<String, String> =
+            reconcile_orgs(path, &conn, &crate::db::Orgs::default(), "duckdb")
+                .map(|orgs| orgs.sites)
+                .unwrap_or_default();
         let db = Self {
             path: path.to_path_buf(),
             cold: crate::cold::Cold::beside(path),
@@ -280,7 +353,10 @@ impl Db {
             layout,
             sites: Mutex::new(HashSet::new()),
             remote: Mutex::new(None),
+            orgs: Mutex::new(orgs.clone()),
+            default_org: crate::db::NO_ORG.to_string(),
         };
+        db.cold.set_orgs(&orgs);
         db.attach_all_sites()?;
         let counter = db.largest_counter()?;
         let visits = db.largest_visit_counter()?;
@@ -426,16 +502,23 @@ impl Db {
 
     /// Open the database (creating it if needed) and make sure the schema exists.
     pub fn open(path: &Path, memory_limit: &str) -> Result<Self> {
-        Self::open_with(path, memory_limit, "32MB", "2GB", 0)
+        Self::open_with(path, memory_limit, "32MB", "2GB", 0, &crate::db::Orgs::default())
     }
 
     /// Open the database and apply the full set of DuckDB settings.
+    ///
+    /// **The orgs say where the sites live** (schema v19): the map is the
+    /// control plane's answer to "which org owns which site" ⇒ ⇒ and the
+    /// files are moved into the orgs' folders ⇒ ⇒ and the registry is written
+    /// from it ⇒ ⇒ so the data plane's copy of the ownership cannot drift
+    /// from the control plane's.
     pub fn open_with(
         path: &Path,
         memory_limit: &str,
         flush_threshold: &str,
         temp_limit: &str,
         threads: usize,
+        orgs: &crate::db::Orgs,
     ) -> Result<Self> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
@@ -572,6 +655,21 @@ impl Db {
                     path.display()
                 );
                 crate::db::write_version(&conn, None)?;
+            } else if version == 18 {
+                // **v18 → v19**: the org is the main location of the data.
+                //
+                // **The rows are carried over** — the registry gains the
+                // column that says which org a site belongs to, and the
+                // files move into the orgs' folders (that happens below,
+                // once the orgs are known).
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the org becomes the main \
+                    location of the data — the files move into the orgs' folders, and the rows \
+                    are carried over",
+                    path.display()
+                );
+                crate::db::migrate_website_org(&conn)?;
+                crate::db::write_version(&conn, None)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \
@@ -600,6 +698,16 @@ impl Db {
         // The main file holds the sites and the bookkeeping; the facts live in
         // a file per site.
         crate::db::init_main_schema(&conn)?;
+        // **The registry's org column** — a file that has not got it yet gets
+        // it now (the version ladder above handles the old versions; this
+        // covers the files that were written before the column existed and
+        // are opened through another path).
+        crate::db::migrate_website_org(&conn)?;
+
+        // **The orgs** — the control plane's answer is the authority, and the
+        // registry's own copy is refreshed from it ⇒ ⇒ so the two cannot
+        // drift ⇒ ⇒ and the files move into the folders the answer names.
+        let resolved = reconcile_orgs(path, &conn, orgs, "duckdb")?;
 
         let instance = event_id_instance(&conn);
         let db = Self {
@@ -615,7 +723,12 @@ impl Db {
             cold: crate::cold::Cold::beside(path),
             sites: Mutex::new(HashSet::new()),
             remote: Mutex::new(None),
+            orgs: Mutex::new(resolved.sites.clone()),
+            default_org: resolved.default.clone(),
         };
+        // **The cold tier knows the orgs too** — the shards live in the same
+        // folder as the facts.
+        db.cold.set_orgs(&resolved.sites);
 
         // Every site's file is attached — and created, if it is not there yet.
         db.attach_all_sites()?;
@@ -649,6 +762,29 @@ impl Db {
         Ok(())
     }
 
+    /// **The org a site belongs to** — the map first, the default after.
+    ///
+    /// The map is the data plane's copy of the control plane's answer ⇒ ⇒ and
+    /// the default is the instance's own org, for a site that has none.
+    pub fn org_of(&self, website_id: &str) -> String {
+        self.orgs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(website_id)
+            .cloned()
+            .unwrap_or_else(|| self.default_org.clone())
+    }
+
+    /// **Say which org a site belongs to** — the map, the cold tier and the
+    /// registry all learn it at once.
+    pub fn set_org(&self, website_id: &str, org_id: &str) {
+        self.orgs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(website_id.to_string(), org_id.to_string());
+        self.cold.set_org(website_id, org_id);
+    }
+
     /// Make sure the site's file is attached, and return its alias.
     ///
     /// The file is created if it is not there — a site that has never been
@@ -661,8 +797,9 @@ impl Db {
         if sites.contains(website_id) {
             return Ok(crate::db::site_alias(website_id));
         }
+        let org = self.org_of(website_id);
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
-        let alias = crate::db::attach_site(&conn, &self.path, website_id)?;
+        let alias = crate::db::attach_site(&conn, &self.path, Some(&org), website_id)?;
         sites.insert(website_id.to_string());
         Ok(alias)
     }
@@ -687,7 +824,43 @@ impl Db {
         // The file is attached — let it go before the file is taken away.
         let _ = self.with_write(|conn| Ok(conn.execute_batch(&format!("DETACH {alias}"))?));
         self.forget_site(website_id);
-        let _ = std::fs::remove_file(crate::db::site_path(&self.path, website_id, "duckdb"));
+        let org = self.org_of(website_id);
+        let _ = std::fs::remove_file(crate::db::site_path(&self.path, &org, website_id, "duckdb"));
+        Ok(())
+    }
+
+    /// **Move a site to another org** — its file, its shards and its place in
+    /// the registry.
+    ///
+    /// **The files move, the rows do not** ⇒ ⇒ the site's history is the same
+    /// rows in the same order ⇒ ⇒ and the site's folder is the org's folder
+    /// ⇒ ⇒ which is what makes an org's data one directory ⇒ ⇒ ⇒.
+    pub fn move_site(&self, website_id: &str, org_id: &str) -> Result<()> {
+        let old = self.org_of(website_id);
+        if old == org_id {
+            return Ok(());
+        }
+        // The file is attached — let it go before it is moved.
+        let alias = crate::db::site_alias(website_id);
+        let _ = self.with_write(|conn| Ok(conn.execute_batch(&format!("DETACH {alias}"))?));
+        self.forget_site(website_id);
+
+        let from = crate::db::site_path(&self.path, &old, website_id, "duckdb");
+        let to = crate::db::site_path(&self.path, org_id, website_id, "duckdb");
+        if from.is_file() {
+            crate::db::move_with_side_files(&from, &to)?;
+        }
+        // **The shards move too** — they are the site's history as well.
+        let from = crate::db::org_site_cold_dir(&self.path, &old, website_id);
+        let to = crate::db::org_site_cold_dir(&self.path, org_id, website_id);
+        if from.is_dir() {
+            crate::db::move_into(&from, &to)?;
+        }
+        // **And the registry says so.**
+        self.with_write(|conn| crate::db::set_website_org(conn, website_id, org_id))?;
+        self.set_org(website_id, org_id);
+        // The file is attached again — at its new place.
+        self.ensure_site(website_id)?;
         Ok(())
     }
 
@@ -842,6 +1015,9 @@ impl Db {
             cold: crate::cold::Cold::beside(Path::new(&pattern)),
             sites: Mutex::new(HashSet::new()),
             remote: Mutex::new(None),
+            // An archive is flat — one set of files, no orgs.
+            orgs: Mutex::new(HashMap::new()),
+            default_org: crate::db::NO_ORG.to_string(),
         })
     }
 

@@ -22,7 +22,7 @@
 //! The SQL is SQLite's dialect on purpose — bucketing, distinct counting and the
 //! "the row of the newest hit" lookups all differ between engines.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -387,6 +387,11 @@ pub struct SqliteBackend {
     /// The same shape as the DuckDB backend's (`crate::event_id`) — the two
     /// engines have to answer the same, down to the id in the log.
     event_ids: crate::event_id::Generator,
+    /// **Which org each site belongs to** — the org says where the site's
+    /// file is (schema v19).
+    orgs: Mutex<HashMap<String, String>>,
+    /// The org a site with no org of its own belongs to.
+    default_org: String,
 }
 
 impl SqliteBackend {
@@ -513,6 +518,18 @@ impl SqliteBackend {
                     path.display()
                 );
                 write_schema_version(&conn)?;
+            } else if version == 18 {
+                // **v18 → v19**: the org becomes the main location of the data.
+                //
+                // **The rows are carried over** — the registry gains the
+                // column that says which org a site belongs to.
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the org becomes the main \
+                    location of the data — the rows are carried over",
+                    path.display()
+                );
+                conn.execute_batch("ALTER TABLE website ADD COLUMN org_id TEXT;")?;
+                write_schema_version(&conn)?;
             } else {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: it is replaced by an empty v{} one — \
@@ -550,11 +567,39 @@ impl SqliteBackend {
                 crate::event_id::VISIT_VERSION,
                 0,
             ),
+            orgs: Mutex::new(HashMap::new()),
+            default_org: crate::db::NO_ORG.to_string(),
         };
 
         // The main file holds the sites and the bookkeeping; the facts live in a
         // file per site.
         backend.prepare_main()?;
+        // **The orgs** — the registry's own copy of the ownership ⇒ ⇒ and the
+        // files move into the folders it names.
+        {
+            let orgs = {
+                let conn = backend.writer.lock().unwrap_or_else(|e| e.into_inner());
+                website_orgs(&conn)?
+            };
+            let mut map = backend.orgs.lock().unwrap_or_else(|e| e.into_inner());
+            for (site, org) in &orgs {
+                map.insert(site.clone(), org.clone());
+            }
+            drop(map);
+            let sites = {
+                let conn = backend.writer.lock().unwrap_or_else(|e| e.into_inner());
+                site_ids(&conn)?
+            };
+            crate::db::migrate_to_orgs(
+                path,
+                &sites,
+                &crate::db::Orgs {
+                    default: crate::db::NO_ORG.to_string(),
+                    sites: orgs,
+                },
+                "sqlite",
+            )?;
+        }
         // Every site's file is attached — and created, if it is not there yet.
         backend.attach_all_sites()?;
 
@@ -602,6 +647,8 @@ impl SqliteBackend {
                 crate::event_id::VISIT_VERSION,
                 0,
             ),
+            orgs: Mutex::new(HashMap::new()),
+            default_org: crate::db::NO_ORG.to_string(),
         })
     }
 
@@ -715,6 +762,8 @@ impl SqliteBackend {
         // and the rename happens here so that it does not matter which
         // version the file was written by.
         migrate_website_header(&conn)?;
+        // **The org column** — a file that has not got it yet gets it now.
+        migrate_website_org(&conn)?;
         write_schema_version(&conn)?;
         Ok(())
     }
@@ -747,6 +796,24 @@ impl SqliteBackend {
         Ok(())
     }
 
+    /// **The org a site belongs to** — the map first, the default after.
+    pub fn org_of(&self, website_id: &str) -> String {
+        self.orgs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(website_id)
+            .cloned()
+            .unwrap_or_else(|| self.default_org.clone())
+    }
+
+    /// **Say which org a site belongs to.**
+    pub fn set_org(&self, website_id: &str, org_id: &str) {
+        self.orgs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(website_id.to_string(), org_id.to_string());
+    }
+
     /// Make sure the site's file is attached to the writer, and return its alias.
     ///
     /// The file is created if it is not there — a site that has never been
@@ -763,7 +830,8 @@ impl SqliteBackend {
             }
         }
 
-        let file = site_file(&self.path, website_id)?;
+        let org = self.org_of(website_id);
+        let file = site_file(&self.path, &org, website_id)?;
 
         {
             let conn = self.writer.lock().unwrap_or_else(|e| e.into_inner());
@@ -818,7 +886,8 @@ impl SqliteBackend {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(website_id);
-        let _ = std::fs::remove_file(crate::db::site_path(&self.path, website_id, "sqlite"));
+        let org = self.org_of(website_id);
+        let _ = std::fs::remove_file(crate::db::site_path(&self.path, &org, website_id, "sqlite"));
         Ok(())
     }
 
@@ -931,7 +1000,8 @@ impl SqliteBackend {
             return Ok(());
         }
         let alias = crate::db::site_alias(website_id);
-        let file = site_file(&self.path, website_id)?;
+        let org = self.org_of(website_id);
+        let file = site_file(&self.path, &org, website_id)?;
         attach_site(conn, &file, &alias)?;
         init_site_schema(conn, &alias)?;
         Ok(())
@@ -1164,8 +1234,8 @@ fn attach_site(conn: &Connection, file: &Path, alias: &str) -> Result<()> {
 /// ⇒ ⇒ The directory is made here, because a site that is registered but was
 /// never written to still gets a file of its own, and SQLite cannot open a
 /// file whose directory is not there.
-fn site_file(path: &Path, website_id: &str) -> Result<PathBuf> {
-    let file = crate::db::site_path(path, website_id, "sqlite");
+fn site_file(path: &Path, org_id: &str, website_id: &str) -> Result<PathBuf> {
+    let file = crate::db::site_path(path, org_id, website_id, "sqlite");
     if let Some(parent) = file.parent() {
         if !parent.as_os_str().is_empty() {
             std::fs::create_dir_all(parent).map_err(|e| {
@@ -1464,6 +1534,36 @@ fn migrate_website_header(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// **Add the org column to the registry** — the registry's shape change (v19).
+///
+/// **The rows are carried over** — the column is empty ⇒ ⇒ every site is in
+/// the instance's own org until the control plane says otherwise.
+fn migrate_website_org(conn: &Connection) -> Result<()> {
+    if !column_exists(conn, "website", "org_id") {
+        conn.execute_batch("ALTER TABLE website ADD COLUMN org_id TEXT;")?;
+    }
+    Ok(())
+}
+
+/// **The registry's org column** — the data plane's own copy of the
+/// ownership.
+fn website_orgs(conn: &Connection) -> Result<HashMap<String, String>> {
+    let mut stmt = match conn.prepare("SELECT id, org_id FROM website") {
+        Ok(stmt) => stmt,
+        Err(_) => return Ok(HashMap::new()),
+    };
+    let mut rows = stmt.query([])?;
+    let mut orgs = HashMap::new();
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        let org: Option<String> = row.get(1)?;
+        if let Some(org) = org {
+            orgs.insert(id, org);
+        }
+    }
+    Ok(orgs)
+}
+
 /// Take away the log and the index that belong to a file.
 ///
 /// They are the old file's own — a `-wal` left behind would be replayed into
@@ -1517,7 +1617,7 @@ fn split_into_sites(path: &Path, conn: &Connection, instance: u128) -> Result<Pa
     // Every site's rows move into a file of its own.
     for id in &ids {
         let alias = crate::db::site_alias(id);
-        let file = site_file(path, id)?;
+        let file = site_file(path, crate::db::NO_ORG, id)?;
         attach_site(conn, &file, &alias)?;
         init_site_schema(conn, &alias)?;
         copy_site_rows(conn, &alias, id)?;
@@ -1808,6 +1908,7 @@ impl Storage for SqliteBackend {
         domain: Option<&str>,
         retention_days: i32,
         region_header: Option<&str>,
+        org_id: &str,
     ) -> Result<Website> {
         let now = crate_now();
         let website = Website {
@@ -1824,8 +1925,8 @@ impl Storage for SqliteBackend {
         };
         self.with(|conn| {
             conn.execute(
-                "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header, settings)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header, settings, org_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![
                     website.id,
                     website.name,
@@ -1835,15 +1936,89 @@ impl Storage for SqliteBackend {
                     website.retention_days,
                     website.region_header,
                     // Nothing in the column ⇒ ⇒ the instance's default stands.
-                    Option::<String>::None
+                    Option::<String>::None,
+                    // **The org the site belongs to** — the folder its facts
+                    // live in.
+                    org_id,
                 ],
             )?;
             Ok(())
         })?;
+        // **The site is in its org** — the map knows it, so the file lands in
+        // the org's folder.
+        self.set_org(&website.id, org_id);
         // The site gets a file of its own — attached, and created if it is not
         // there yet, so the operator sees one file per site.
         self.attach_site(&website.id)?;
         Ok(website)
+    }
+
+    fn default_org(&self) -> String {
+        self.default_org.clone()
+    }
+
+    fn set_website_org(&self, id: &str, org_id: &str) -> Result<bool> {
+        let there = self.with(|conn| {
+            conn.query_row(
+                "SELECT count(*) FROM website WHERE id = ?1",
+                params![id],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(Into::into)
+        })?;
+        if there == 0 {
+            return Ok(false);
+        }
+        let old = self.org_of(id);
+        if old == org_id {
+            return Ok(true);
+        }
+        // **The file moves** — the site's history is the same rows in the
+        // same order, in the new org's folder.
+        let alias = crate::db::site_alias(id);
+        {
+            let conn = self.writer.lock().unwrap_or_else(|e| e.into_inner());
+            let _ = conn.execute_batch(&format!("DETACH {alias}"));
+        }
+        self.sites.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+        let from = crate::db::site_path(&self.path, &old, id, "sqlite");
+        let to = crate::db::site_path(&self.path, org_id, id, "sqlite");
+        crate::db::move_with_side_files(&from, &to)?;
+        self.with(|conn| {
+            conn.execute(
+                "UPDATE website SET org_id = ?2 WHERE id = ?1",
+                params![id, org_id],
+            )?;
+            Ok(())
+        })?;
+        self.set_org(id, org_id);
+        self.attach_site(id)?;
+        Ok(true)
+    }
+
+    fn delete_org_data(&self, org_id: &str) -> Result<()> {
+        // **The sites of the org go first** — their rows and their files.
+        let sites = self.with(|conn| {
+            let mut stmt = conn.prepare("SELECT id FROM website WHERE org_id = ?1")?;
+            let mut rows = stmt.query(params![org_id])?;
+            let mut sites = Vec::new();
+            while let Some(row) = rows.next()? {
+                sites.push(row.get::<_, String>(0)?);
+            }
+            Ok(sites)
+        })?;
+        for site in sites {
+            Storage::delete_website(self, &site)?;
+        }
+        // **And then the folder** — the org's data is the folder that holds
+        // it ⇒ ⇒ and nothing of the org is left behind.
+        let directory = crate::db::org_dir(&self.path, org_id);
+        if directory.exists() {
+            std::fs::remove_dir_all(&directory).map_err(|error| {
+                anyhow::anyhow!("removing the org's directory {}: {error}", directory.display())
+            })?;
+        }
+        Ok(())
     }
 
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {
@@ -2736,22 +2911,22 @@ mod tests {
         let backend = SqliteBackend::open(&path).unwrap();
 
         let one = backend
-            .create_website("One", Some("one.example"), 0, None)
+            .create_website("One", Some("one.example"), 0, None, crate::db::NO_ORG)
             .unwrap();
         let two = backend
-            .create_website("Two", Some("two.example"), 0, None)
+            .create_website("Two", Some("two.example"), 0, None, crate::db::NO_ORG)
             .unwrap();
 
-        // One file per site, beside the main file.
-        let sites = crate::db::sites_dir(&path);
+        // One file per site, in its org's folder.
+        let sites = crate::db::org_dir(&path, crate::db::NO_ORG).join("data").join("sites");
         let files: Vec<PathBuf> = std::fs::read_dir(&sites)
             .unwrap()
             .filter_map(|entry| entry.ok())
             .map(|entry| entry.path())
             .collect();
         assert_eq!(files.len(), 2, "every site has a file of its own");
-        assert!(crate::db::site_path(&path, &one.id, "sqlite").exists());
-        assert!(crate::db::site_path(&path, &two.id, "sqlite").exists());
+        assert!(crate::db::site_path(&path, crate::db::NO_ORG, &one.id, "sqlite").exists());
+        assert!(crate::db::site_path(&path, crate::db::NO_ORG, &two.id, "sqlite").exists());
 
         // The main file holds the sites and the bookkeeping — and nothing else.
         assert_eq!(main_tables(&path), vec!["meta", "uptime_check", "website"]);
@@ -2759,7 +2934,7 @@ mod tests {
         // The site's file holds the facts — under Umami's names. **The
         // properties are in the event row** (three map columns), so there is
         // no property table.
-        let site_file = crate::db::site_path(&path, &one.id, "sqlite");
+        let site_file = crate::db::site_path(&path, crate::db::NO_ORG, &one.id, "sqlite");
         assert_eq!(main_tables(&site_file), vec!["revenue", "website_event"]);
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -2773,7 +2948,7 @@ mod tests {
         let path = dir.join("sumimi.sqlite");
         let backend = SqliteBackend::open(&path).unwrap();
         let site = backend
-            .create_website("One", Some("one.example"), 0, None)
+            .create_website("One", Some("one.example"), 0, None, crate::db::NO_ORG)
             .unwrap();
 
         let hit = HitBuilder::new(&site.id, "s1", "v1")
@@ -2784,7 +2959,7 @@ mod tests {
         backend.write_batch(&[hit]).unwrap();
 
         // The site's file holds the row.
-        let site_file = crate::db::site_path(&path, &site.id, "sqlite");
+        let site_file = crate::db::site_path(&path,crate::db::NO_ORG, &site.id, "sqlite");
         let conn = Connection::open(&site_file).unwrap();
         let count: i64 = conn
             .query_row("SELECT count(*) FROM website_event", [], |row| row.get(0))
@@ -2812,10 +2987,10 @@ mod tests {
         let path = dir.join("sumimi.sqlite");
         let backend = SqliteBackend::open(&path).unwrap();
         let one = backend
-            .create_website("One", Some("one.example"), 0, None)
+            .create_website("One", Some("one.example"), 0, None, crate::db::NO_ORG)
             .unwrap();
         let two = backend
-            .create_website("Two", Some("two.example"), 0, None)
+            .create_website("Two", Some("two.example"), 0, None, crate::db::NO_ORG)
             .unwrap();
 
         let hits = vec![
@@ -2826,7 +3001,7 @@ mod tests {
         backend.write_batch(&hits).unwrap();
 
         let count = |website_id: &str| -> i64 {
-            let file = crate::db::site_path(&path, website_id, "sqlite");
+            let file = crate::db::site_path(&path,crate::db::NO_ORG, website_id, "sqlite");
             let conn = Connection::open(&file).unwrap();
             conn.query_row("SELECT count(*) FROM website_event", [], |row| row.get(0))
                 .unwrap()
@@ -2934,7 +3109,7 @@ mod tests {
         assert_eq!(main_tables(&path), vec!["meta", "uptime_check", "website"]);
 
         // The site's file holds the row — with the new names.
-        let site_file = crate::db::site_path(&path, "w1", "sqlite");
+        let site_file = crate::db::site_path(&path,crate::db::NO_ORG, "w1", "sqlite");
         assert!(site_file.exists(), "the site must have a file of its own");
         let conn = Connection::open(&site_file).unwrap();
         let (url, title, referrer, name, count): (String, String, String, String, i64) = conn
@@ -2975,7 +3150,7 @@ mod tests {
         assert_eq!(backend.layout(), Layout::Flat);
 
         let site = backend
-            .create_website("One", Some("one.example"), 0, None)
+            .create_website("One", Some("one.example"), 0, None, crate::db::NO_ORG)
             .unwrap();
         let hit = HitBuilder::new(&site.id, "s1", "v1").url("/one").build();
         backend.write_batch(&[hit]).unwrap();
@@ -3008,7 +3183,7 @@ mod tests {
         // Take a connection out of the pool, so it is open before the site
         // exists.
         let site = backend
-            .create_website("One", Some("one.example"), 0, None)
+            .create_website("One", Some("one.example"), 0, None, crate::db::NO_ORG)
             .unwrap();
         let hit = HitBuilder::new(&site.id, "s1", "v1").url("/one").build();
         backend.write_batch(&[hit]).unwrap();
@@ -3039,12 +3214,12 @@ mod tests {
         let path = dir.join("sumimi.sqlite");
         let backend = SqliteBackend::open(&path).unwrap();
         let site = backend
-            .create_website("One", Some("one.example"), 0, None)
+            .create_website("One", Some("one.example"), 0, None, crate::db::NO_ORG)
             .unwrap();
         let hit = HitBuilder::new(&site.id, "s1", "v1").url("/one").build();
         backend.write_batch(&[hit]).unwrap();
 
-        let file = crate::db::site_path(&path, &site.id, "sqlite");
+        let file = crate::db::site_path(&path,crate::db::NO_ORG, &site.id, "sqlite");
         assert!(file.exists());
 
         assert!(backend.delete_website(&site.id).unwrap());

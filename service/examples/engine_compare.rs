@@ -35,14 +35,14 @@ fn main() -> anyhow::Result<()> {
     // --- DuckDB ---------------------------------------------------------
     let duck_path = temp("duckdb");
     let duck = Db::open(&duck_path, "256MB")?;
-    duck.create_website("Example", Some("example.com"), 0, None)?;
+    duck.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?;
     let duck_write = time(|| duck.write_batch(&hits));
     let duck_size = file_size(&duck_path);
 
     // --- SQLite ---------------------------------------------------------
     let sqlite_path = temp("sqlite");
     let sqlite = SqliteBackend::open(&sqlite_path)?;
-    sqlite.create_website("Example", Some("example.com"), 0, None)?;
+    sqlite.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?;
     let sqlite_write = time(|| sqlite.write_batch(&hits));
     let sqlite_size = file_size(&sqlite_path);
 

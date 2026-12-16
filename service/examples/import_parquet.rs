@@ -154,7 +154,7 @@ fn main() -> anyhow::Result<()> {
         conn.execute_batch("CHECKPOINT;")
             .map_err(|err| anyhow::anyhow!("{err}"))
     })?;
-    let site = sumimi_service::db::site_path(&instance.join("sumimi.duckdb"), &website_id, "duckdb");
+    let site = sumimi_service::db::site_path(&instance.join("sumimi.duckdb"),sumimi_service::db::NO_ORG, &website_id, "duckdb");
     let bytes = std::fs::metadata(&site).map(|m| m.len()).unwrap_or(0);
     println!("--- the disk ---");
     println!(

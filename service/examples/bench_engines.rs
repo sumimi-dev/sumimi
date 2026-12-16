@@ -146,7 +146,7 @@ fn main() -> anyhow::Result<()> {
         .unwrap_or(1_000_000);
 
     let (storage, path) = open(&name);
-    storage.create_website("Example", Some("example.com"), 0, None)?;
+    storage.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?;
 
     // **The write** — the product's own write path, in batches.
     let rows = hits(count);

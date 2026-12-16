@@ -37,7 +37,7 @@ fn hit(website_id: &str, index: i64) -> Hit {
 
 /// The file of a site.
 fn site_file(path: &Path, website_id: &str) -> PathBuf {
-    db::site_path(path, website_id, "duckdb")
+    db::site_path(path,sumimi_service::db::NO_ORG, website_id, "duckdb")
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn the_compaction_gives_the_dead_space_back_and_keeps_the_rows() {
     let dir = temp_dir("site");
     let path = dir.join("sumimi.duckdb");
     let db = Db::open(&path, "256MB").unwrap();
-    let website = db.create_website("Example", Some("example.com"), 0, None).unwrap();
+    let website = db.create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG).unwrap();
     let website_id = website.id.clone();
     db.ensure_site(&website_id).unwrap();
 
@@ -97,7 +97,7 @@ fn the_main_file_is_compacted_the_same_way() {
     let dir = temp_dir("main");
     let path = dir.join("sumimi.duckdb");
     let db = Db::open(&path, "256MB").unwrap();
-    let website = db.create_website("Example", Some("example.com"), 0, None).unwrap();
+    let website = db.create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG).unwrap();
     drop(db);
 
     let (on_disk, used) = db::file_bytes(&path).unwrap();

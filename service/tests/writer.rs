@@ -164,9 +164,19 @@ impl Storage for FlakyStorage {
         domain: Option<&str>,
         retention_days: i32,
         region_header: Option<&str>,
+        org_id: &str,
     ) -> Result<Website> {
         self.inner
-            .create_website(name, domain, retention_days, region_header)
+            .create_website(name, domain, retention_days, region_header, org_id)
+    }
+    fn default_org(&self) -> String {
+        self.inner.default_org()
+    }
+    fn set_website_org(&self, id: &str, org_id: &str) -> Result<bool> {
+        self.inner.set_website_org(id, org_id)
+    }
+    fn delete_org_data(&self, org_id: &str) -> Result<()> {
+        self.inner.delete_org_data(org_id)
     }
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {
         self.inner.update_website(id, patch)

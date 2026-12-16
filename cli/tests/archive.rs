@@ -149,7 +149,7 @@ FROM generate_series(1, 50000) t(i);
         .sum();
     // **The facts are in the site's file**, not in the main one — so that is the
     // file the archive is compared with.
-    let site_file = db::site_path(&db_path, "w1", "duckdb");
+    let site_file = db::site_path(&db_path, db::NO_ORG, "w1", "duckdb");
     let db_size = std::fs::metadata(&site_file).unwrap().len();
     assert!(
         archive_size < db_size,

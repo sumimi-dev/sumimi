@@ -75,7 +75,7 @@ fn the_old_column_is_renamed_and_its_values_are_dropped() {
         conn.execute_batch(&format!(
             "CREATE TABLE website ({website}); CREATE TABLE meta ({meta});
              INSERT INTO website VALUES ('{site}', 'Example', 'example.com',
-                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, '', NULL);
+                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, '', NULL, NULL);
              INSERT INTO meta VALUES ('schema_version', '15');"
         ))
         .unwrap();
@@ -83,7 +83,7 @@ fn the_old_column_is_renamed_and_its_values_are_dropped() {
 
     // The site's own file: the events — the **v15** shape, with the old column.
     {
-        let file = sumimi_service::db::site_path(&path, site, "duckdb");
+        let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         let conn = duckdb::Connection::open(&file).unwrap();
         conn.execute_batch(&format!(
@@ -106,7 +106,7 @@ fn the_old_column_is_renamed_and_its_values_are_dropped() {
     let _db = Db::open(&path, "256MB").unwrap();
 
     // The column is renamed, and it is text now.
-    let file = sumimi_service::db::site_path(&path, site, "duckdb");
+    let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
     let columns = column_types(&file, "website_event");
     let names: Vec<&str> = columns.iter().map(|(name, _)| name.as_str()).collect();
     assert!(
@@ -152,7 +152,7 @@ fn the_id_is_stored_as_it_was_sent() {
     let path = temp_path("duckdb-raw");
     let db = Db::open(&path, "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
 

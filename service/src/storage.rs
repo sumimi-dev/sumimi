@@ -665,19 +665,44 @@ pub trait Storage: Send + Sync {
     fn website(&self, id: &str) -> Result<Option<Website>>;
 
     /// Create a website.
+    ///
+    /// **The org says where it is born** — the site's facts live in its org's
+    /// folder from the first row on (see [`crate::db::org_dir`]).
     fn create_website(
         &self,
         name: &str,
         domain: Option<&str>,
         retention_days: i32,
         region_header: Option<&str>,
+        org_id: &str,
     ) -> Result<Website>;
+
+    /// **The org a site with no org of its own belongs to** — the instance's
+    /// own org.
+    fn default_org(&self) -> String;
+
+    /// **Move a website to another org.**
+    ///
+    /// The facts and the shards move with it — the site's file changes
+    /// folders, and so does its cold tree ⇒ ⇒ **an org's data is the folder
+    /// that holds it**, and moving a site between orgs is a move of files.
+    ///
+    /// Returns whether the website was there.
+    fn set_website_org(&self, id: &str, org_id: &str) -> Result<bool>;
 
     /// Update a website.
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website>;
 
     /// Delete a website and all of its data. Returns whether it existed.
     fn delete_website(&self, id: &str) -> Result<bool>;
+
+    /// **Delete an org's data** — the folder that holds it, and the rows of
+    /// the sites in it.
+    ///
+    /// **This is the sovereignty promise** (schema v19): the org's data is
+    /// one directory ⇒ ⇒ and removing it removes the data ⇒ ⇒ and nothing of
+    /// the org is left behind in the instance's own files.
+    fn delete_org_data(&self, org_id: &str) -> Result<()>;
 
     /// The summary metrics for a window.
     fn summary(&self, query: &ReportQuery) -> Result<SummaryMetrics>;

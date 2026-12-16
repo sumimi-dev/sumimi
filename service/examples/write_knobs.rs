@@ -151,14 +151,14 @@ fn write_duckdb(variant: &Variant, hits: &[Hit]) -> anyhow::Result<(f64, u64)> {
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_dir_all(sumimi_service::db::sites_dir(&path));
 
-    let db = Db::open_with(&path, variant.memory, "256MB", "1GB", variant.threads)?;
+    let db = Db::open_with(&path, variant.memory, "256MB", "1GB", variant.threads, &sumimi_service::db::Orgs::default())?;
     for setting in &variant.settings {
         db.with_connection(|conn| {
             conn.execute_batch(setting)?;
             Ok(())
         })?;
     }
-    let website = db.create_website("The Blog", Some("blog.example.com"), 0, None)?;
+    let website = db.create_website("The Blog", Some("blog.example.com"), 0, None,sumimi_service::db::NO_ORG)?;
     let remapped = remap(hits, &website.id);
 
     let started = Instant::now();
@@ -194,7 +194,7 @@ fn write_sqlite(hits: &[Hit]) -> anyhow::Result<(f64, u64)> {
     let _ = std::fs::remove_dir_all(sumimi_service::db::sites_dir(&path));
 
     let backend = sumimi_service::sqlite::SqliteBackend::open(&path)?;
-    let website = backend.create_website("The Blog", Some("blog.example.com"), 0, None)?;
+    let website = backend.create_website("The Blog", Some("blog.example.com"), 0, None,sumimi_service::db::NO_ORG)?;
     let remapped = remap(hits, &website.id);
 
     let started = Instant::now();

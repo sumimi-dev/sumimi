@@ -13,8 +13,8 @@ fn main() -> anyhow::Result<()> {
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_dir_all(sumimi_service::db::sites_dir(&path));
 
-    let db = Db::open_with(&path, "256MB", "256MB", "1GB", 0)?;
-    let website = db.create_website("The Blog", Some("blog.example.com"), 0, None)?;
+    let db = Db::open_with(&path, "256MB", "256MB", "1GB", 0, &sumimi_service::db::Orgs::default())?;
+    let website = db.create_website("The Blog", Some("blog.example.com"), 0, None, sumimi_service::db::NO_ORG)?;
     let mut remapped = hits.clone();
     for hit in remapped.iter_mut() {
         hit.website_id = website.id.clone();

@@ -554,7 +554,7 @@ fn migration() -> anyhow::Result<()> {
         })?;
     }
     // The rows are in the site's own file now.
-    let site_file = sumimi_service::db::site_path(&path, "w1", "duckdb");
+    let site_file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, "w1", "duckdb");
     let after = std::fs::metadata(&site_file)?.len();
     println!("  after the migration:              {}", fmt_bytes(after));
 

@@ -125,7 +125,7 @@ fn the_cli_reads_the_facts_out_of_the_sites_files() {
     assert_eq!(main_rows, 0, "the main file holds no facts");
 
     // The site's file is there, beside it.
-    let site_file = sumimi_service::db::site_path(&paths.data, &website, "duckdb");
+    let site_file = sumimi_service::db::site_path(&paths.data, sumimi_service::db::NO_ORG, &website, "duckdb");
     assert!(site_file.exists(), "the site's file: {}", site_file.display());
 
     // The CLI reads it — read-only.
@@ -171,7 +171,7 @@ fn the_cli_does_not_write_to_the_instance() {
     )
     .unwrap();
 
-    let site_file = sumimi_service::db::site_path(&paths.data, &website, "duckdb");
+    let site_file = sumimi_service::db::site_path(&paths.data, sumimi_service::db::NO_ORG, &website, "duckdb");
     let before = std::fs::metadata(&site_file).unwrap().len();
 
     let source = sumimi_cli::source::Source::local(&paths.data).unwrap();
@@ -222,7 +222,7 @@ fn an_instance_without_the_sites_files_says_so() {
         .unwrap();
     }
     // The site's file is taken away.
-    let site_file = sumimi_service::db::site_path(&paths.data, "w1", "duckdb");
+    let site_file = sumimi_service::db::site_path(&paths.data, sumimi_service::db::NO_ORG, "w1", "duckdb");
     let _ = std::fs::remove_file(&site_file);
     let _ = std::fs::remove_dir_all(sumimi_service::db::sites_dir(&paths.data));
 
@@ -260,11 +260,11 @@ fn a_snapshot_holds_the_facts_too() {
     // The snapshot.
     let snapshot = sumimi_cli::source::Source::snapshot(&paths.data).unwrap();
 
-    // **The sites' directory came along**, and it kept its name — the site's
+    // **The orgs' folders came along**, and they kept their names — the site's
     // file is found through the **main file's** path.
-    let sites = sumimi_service::db::sites_dir(&snapshot);
-    assert!(sites.is_dir(), "the snapshot holds the sites' directory");
-    let site_file = sumimi_service::db::site_path(&snapshot, &website, "duckdb");
+    let orgs = sumimi_service::db::orgs_dir(&snapshot);
+    assert!(orgs.is_dir(), "the snapshot holds the orgs' folders");
+    let site_file = sumimi_service::db::site_path(&snapshot, sumimi_service::db::NO_ORG, &website, "duckdb");
     assert!(
         site_file.exists(),
         "the snapshot holds the site's file: {}",

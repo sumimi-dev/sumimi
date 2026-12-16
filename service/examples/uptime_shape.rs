@@ -59,11 +59,38 @@ fn real_checks(path: &Path) -> Result<Vec<Check>> {
         path,
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_URI,
     )?;
+    // **Which table is the live one** — the checks moved from `uptime_check`
+    // (the old name, the old target column) to `uptime_target_check`; the old
+    // table is still there with its old rows.
+    let (table, id_column) = {
+        let mut stmt = conn.prepare(
+            "SELECT name FROM sqlite_master
+             WHERE type = 'table' AND name IN ('uptime_target_check', 'uptime_check')",
+        )?;
+        let mut names: Vec<String> = Vec::new();
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            names.push(row.get::<_, String>(0)?);
+        }
+        if names.iter().any(|n| n == "uptime_target_check") {
+            ("uptime_target_check", "target_id")
+        } else {
+            ("uptime_check", "website_id")
+        }
+    };
+
     // **The address that was asked** — the target's own, or one of its
     // endpoints.
     let mut addresses = std::collections::HashMap::new();
     {
-        let mut stmt = conn.prepare("SELECT website_id, url FROM uptime_endpoint")?;
+        let endpoint_table = if id_column == "target_id" {
+            "uptime_target_endpoint"
+        } else {
+            "uptime_endpoint"
+        };
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {id_column}, url FROM {endpoint_table}"
+        ))?;
         let mut rows = stmt.query([])?;
         while let Some(row) = rows.next()? {
             addresses.insert(row.get::<_, String>(0)?, row.get::<_, String>(1)?);
@@ -71,10 +98,10 @@ fn real_checks(path: &Path) -> Result<Vec<Check>> {
     }
 
     let mut checks = Vec::new();
-    let mut stmt = conn.prepare(
-        "SELECT website_id, at, ok, status, latency_ms, error, network_ok
-         FROM uptime_check ORDER BY website_id, at",
-    )?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {id_column}, at, ok, status, latency_ms, error, network_ok
+         FROM {table} ORDER BY {id_column}, at"
+    ))?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
         let target: String = row.get(0)?;
@@ -168,6 +195,7 @@ fn fill_rates(conn: &Connection) -> Result<Vec<(String, f64, i64)>> {
         "details",
         "network_ok",
     ];
+
     let mut out = Vec::new();
     for column in columns {
         let (filled, distinct): (i64, i64) = conn.query_row(
@@ -187,29 +215,103 @@ fn fill_rates(conn: &Connection) -> Result<Vec<(String, f64, i64)>> {
 struct Shape {
     name: &'static str,
     columns: &'static str,
+    source: &'static str,
 }
 
 const SHAPES: &[Shape] = &[
     Shape {
         name: "old",
         columns: "target_id, checked_at, ok, status, latency_ms, error, network_ok, url",
+        source: "shaped",
     },
     Shape {
         name: "full",
         columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
                   biz_code, latency_ms, attempt_no, is_final, error, details, network_ok",
-    },
+
+        source: "shaped",    },
     Shape {
         name: "no_details",
         columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
                   biz_code, latency_ms, attempt_no, is_final, error, network_ok",
-    },
+
+        source: "shaped",    },
     // **The latency quantized into sixteen levels** — the one big lever that
     // is *not* taken (the owner left it for later).
     Shape {
         name: "quantized",
         columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
                   biz_code, latency_q, attempt_no, is_final, error, details, network_ok",
+
+        source: "quantized",    },
+    // **The verdict as a small number instead of a boolean** — Kuma's four
+    // values plus ours (unknown) ⇒ ⇒ the row says how it went without the
+    // reader having to work it out.
+    Shape {
+        name: "status_int",
+        columns: "target_id, url, monitor_type, checked_at, status_int, http_code, \
+                  transport_code, biz_code, latency_ms, attempt_no, is_final, error, \
+                  details, network_ok",
+
+        source: "shaped",    },
+    // **The same, without the business code** — the column that Kuma does not
+    // have either.
+    Shape {
+        name: "no_biz",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  latency_ms, attempt_no, is_final, error, details, network_ok",
+
+        source: "shaped",    },
+        // **The body of the response** — the one thing Kuma keeps and we do not
+    // (the owner's call: keep it). The sample is a real body of a real
+    // monitored endpoint, cut at a few caps: a column that is empty on
+    // 99.4% of the rows but carries a kilobyte on the rest is not an empty
+    // column.
+    Shape {
+        name: "body_1024",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_ms, attempt_no, is_final, error, details, network_ok, \
+                  body_1024",
+        source: "shaped_body",
+    },
+    Shape {
+        name: "body_512",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_ms, attempt_no, is_final, error, details, network_ok, \
+                  body_512",
+        source: "shaped_body",
+    },
+    Shape {
+        name: "body_256",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_ms, attempt_no, is_final, error, details, network_ok, \
+                  body_256",
+        source: "shaped_body",
+    },
+    Shape {
+        name: "body_full",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_ms, attempt_no, is_final, error, details, network_ok, \
+                  body_full",
+        source: "shaped_body",
+    },
+    Shape {
+        name: "body_in_details",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_ms, attempt_no, is_final, error, details_body, network_ok",
+        source: "shaped_body",
+    },
+    Shape {
+        name: "details_body_512",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_ms, attempt_no, is_final, error, details_body_512, network_ok",
+        source: "shaped_body",
+    },
+    Shape {
+        name: "details_body_256",
+        columns: "target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
+                  biz_code, latency_ms, attempt_no, is_final, error, details_body_256, network_ok",
+        source: "shaped_body",
     },
 ];
 
@@ -268,7 +370,9 @@ fn main() -> Result<()> {
                 CASE WHEN status IS NOT NULL THEN NULL
                      ELSE json_object('transport_code', transport_code,
                                       'error_kind', error_kind)::VARCHAR END AS details,
-                network_ok
+                network_ok,
+                CASE WHEN network_ok = false THEN 4
+                     WHEN ok THEN 1 ELSE 0 END AS status_int
          FROM staged",
     )?;
 
@@ -280,6 +384,37 @@ fn main() -> Result<()> {
          FROM shaped",
     )?;
 
+    // **The body of the response** — the sample is a real body of a real
+    // monitored endpoint (the second argument), cut at a few caps. The rows
+    // that carry it are the failing ones: in the real data every failure is
+    // a transport failure, so it stands in for "the response arrived but the
+    // check said no".
+    if let Some(sample) = args.next() {
+        let body = fs::read_to_string(&sample)?;
+        let mut stmt = conn.prepare(
+            "CREATE TABLE shaped_body AS
+             SELECT *,
+                    CASE WHEN status IS NULL THEN substr(?1, 1, 1024) END AS body_1024,
+                    CASE WHEN status IS NULL THEN substr(?1, 1, 512) END AS body_512,
+                    CASE WHEN status IS NULL THEN substr(?1, 1, 256) END AS body_256,
+                    CASE WHEN status IS NULL THEN ?1 END AS body_full,
+                    CASE WHEN status IS NULL
+                         THEN json_object('transport_code', transport_code,
+                                          'body', substr(?1, 1, 1024))::VARCHAR
+                         ELSE details END AS details_body,
+                    CASE WHEN status IS NULL
+                         THEN json_object('transport_code', transport_code,
+                                          'body', substr(?1, 1, 512))::VARCHAR
+                         ELSE details END AS details_body_512,
+                    CASE WHEN status IS NULL
+                         THEN json_object('transport_code', transport_code,
+                                          'body', substr(?1, 1, 256))::VARCHAR
+                         ELSE details END AS details_body_256
+             FROM shaped",
+        )?;
+        stmt.execute([body.as_str()])?;
+    }
+
     let mut totals: Vec<(String, u64, f64)> = Vec::new();
     for shape in SHAPES {
         let out = dir.join(format!("{}.parquet", shape.name));
@@ -288,7 +423,7 @@ fn main() -> Result<()> {
             "COPY (SELECT {columns} FROM {source} ORDER BY target_id, checked_at)
              TO '{path}' (FORMAT PARQUET, COMPRESSION ZSTD, PARQUET_VERSION 'v2')",
             columns = shape.columns,
-            source = if shape.name == "quantized" { "quantized" } else { "shaped" },
+            source = shape.source,
             path = out.to_string_lossy().replace('\'', "''")
         ))?;
         let bytes = fs::metadata(&out)?.len();

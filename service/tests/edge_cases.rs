@@ -61,7 +61,7 @@ fn check(storage: &dyn Storage) {
     // An empty database
     // ------------------------------------------------------------------
     storage
-        .create_website("Edge", Some("edge.example.com"), 0, None)
+        .create_website("Edge", Some("edge.example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap();
     let empty = ReportQuery::new("w1", window());
 

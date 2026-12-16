@@ -697,6 +697,29 @@ fn cmd_gsc(cli: &Cli, command: &GscCommand) -> Result<()> {
     }
 }
 
+/// **The orgs of the instance** — the control plane's answer, and the
+/// instance's own org for the rest.
+///
+/// **An instance without a control plane** — one that has never been served
+/// — has no orgs yet ⇒ ⇒ and its sites go into the instance's own org ⇒ ⇒.
+fn instance_orgs(paths: &sumimi_service::config::Paths) -> Result<sumimi_service::db::Orgs> {
+    let mut orgs = sumimi_service::db::Orgs::default();
+    if !paths.instance.is_file() {
+        return Ok(orgs);
+    }
+    let instance = sumimi_service::instance::SqliteInstance::open(&paths.instance)
+        .map_err(|err| anyhow!("opening {}: {err}", paths.instance.display()))?;
+    // **The instance's own org** — the first one, or the one the server
+    // made. The rule is the server's (see `server::default_org`).
+    if let Some(org) = instance.teams().map_err(|err| anyhow!("{err}"))?.into_iter().next() {
+        orgs.default = org.id;
+    }
+    for (site, org) in instance.website_orgs().map_err(|err| anyhow!("{err}"))? {
+        orgs.sites.insert(site, org);
+    }
+    Ok(orgs)
+}
+
 /// **Open the data plane** — the backend the configuration asks for.
 ///
 /// The four backends store the same tables and answer the same reports, so
@@ -707,8 +730,15 @@ fn open_backend(
 ) -> Result<Box<dyn sumimi_service::storage::Storage>> {
     match cli.backend.to_ascii_lowercase().as_str() {
         "duckdb" => Ok(Box::new(
-            sumimi_service::pool::Db::open(&paths.data, "256MB")
-                .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?,
+            sumimi_service::pool::Db::open_with(
+                &paths.data,
+                "256MB",
+                "32MB",
+                "2GB",
+                0,
+                &instance_orgs(paths)?,
+            )
+            .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?,
         )),
         "sqlite" => Ok(Box::new(
             sumimi_service::sqlite::SqliteBackend::open(&paths.data)
@@ -1096,7 +1126,7 @@ fn cmd_compact(cli: &Cli, website: Option<&str>, force: bool) -> Result<()> {
     let files = match website {
         None => sumimi_service::db::instance_files(&path, "duckdb"),
         Some(id) => {
-            let file = sumimi_service::db::site_path(&path, id, "duckdb");
+            let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, id, "duckdb");
             if !file.exists() {
                 return Err(anyhow!("the site {id} has no file of its own"));
             }
@@ -1371,8 +1401,19 @@ fn cmd_migrate(cli: &Cli, command: &MigrateCommand) -> Result<()> {
         "duckdb",
     );
     paths.prepare()?;
-    let db = sumimi_service::pool::Db::open(&paths.data, "4GB")
-        .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
+    // **The orgs** — the control plane says which org owns which site ⇒ ⇒ and
+    // the imported rows land in the instance's own org ⇒ ⇒ (the same place
+    // the server would put them ⇒ ⇒ ⇒).
+    let orgs = instance_orgs(&paths)?;
+    let db = sumimi_service::pool::Db::open_with(
+        &paths.data,
+        "4GB",
+        "32MB",
+        "2GB",
+        0,
+        &orgs,
+    )
+    .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
 
     let report = match command {
         MigrateCommand::Umami { pg } => sumimi_service::migrate::umami(&db, pg)?,

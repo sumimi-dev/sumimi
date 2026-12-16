@@ -167,7 +167,7 @@ fn main() -> anyhow::Result<()> {
     let db = Db::open(&path, "4GB")?;
     let mut ids = Vec::new();
     for (name, domain) in sumimi_service::testing::SITES.iter() {
-        let id = db.create_website(name, Some(domain), 0, None)?.id;
+        let id = db.create_website(name, Some(domain), 0, None,sumimi_service::db::NO_ORG)?.id;
         ids.push(id);
     }
     let dataset = sumimi_service::testing::dataset::build(

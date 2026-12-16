@@ -68,7 +68,7 @@ fn the_columns_are_renamed_and_the_old_subdivision_is_dropped() {
         conn.execute_batch(&format!(
             "CREATE TABLE website ({website}); CREATE TABLE meta ({meta});
              INSERT INTO website VALUES ('{site}', 'Example', 'example.com',
-                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, 'CF-IPCountry', NULL);
+                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, 'CF-IPCountry', NULL, NULL);
              INSERT INTO meta VALUES ('schema_version', '16');"
         ))
         .unwrap();
@@ -77,7 +77,7 @@ fn the_columns_are_renamed_and_the_old_subdivision_is_dropped() {
     // The site's own file: the events — the **v16** shape, with the old
     // columns.
     {
-        let file = sumimi_service::db::site_path(&path, site, "duckdb");
+        let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         let conn = duckdb::Connection::open(&file).unwrap();
         conn.execute_batch(&format!(
@@ -99,7 +99,7 @@ fn the_columns_are_renamed_and_the_old_subdivision_is_dropped() {
     let _db = Db::open(&path, "256MB").unwrap();
 
     // The columns are renamed.
-    let file = sumimi_service::db::site_path(&path, site, "duckdb");
+    let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
     let columns = column_types(&file, "website_event");
     let names: Vec<&str> = columns.iter().map(|(name, _)| name.as_str()).collect();
     assert!(
@@ -162,7 +162,7 @@ fn the_header_column_is_renamed_and_its_value_stays() {
         conn.execute_batch(&format!(
             "CREATE TABLE website ({website}); CREATE TABLE meta ({meta});
              INSERT INTO website VALUES ('{site}', 'Example', 'example.com',
-                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, 'CF-IPCountry', NULL);
+                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, 'CF-IPCountry', NULL, NULL);
              INSERT INTO meta VALUES ('schema_version', '16');"
         ))
         .unwrap();

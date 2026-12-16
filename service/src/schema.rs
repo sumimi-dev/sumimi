@@ -463,6 +463,17 @@ pub const WEBSITE: &[Column] = &[
     // **The site's own switches** — a JSON object (see [`crate::settings`]).
     // Nothing in it means "inherit the instance's default".
     Column::new("settings", Kind::Text),
+    // **The org the site belongs to** — the tenant.
+    //
+    // **The ownership is the control plane's business** (the `website_org`
+    // table in [`crate::instance`]) ⇒ ⇒ this column is the **placement**: which
+    // of the orgs' folders the site's facts live in. The control plane is the
+    // authority; the server writes this column from it at every start, so the
+    // two cannot drift.
+    //
+    // **It is empty only for a site that has no org yet** — and such a site
+    // is in nobody's folder.
+    Column::new("org_id", Kind::Text),
 ];
 
 /// The columns of the `meta` table.

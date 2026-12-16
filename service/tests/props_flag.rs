@@ -82,7 +82,7 @@ fn the_flag_becomes_a_level_and_the_mask_appears() {
         conn.execute_batch(&format!(
             "CREATE TABLE website ({website}); CREATE TABLE meta ({meta});
              INSERT INTO website VALUES ('{site}', 'Example', 'example.com',
-                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, NULL, NULL);
+                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, NULL, NULL, NULL);
              INSERT INTO meta VALUES ('schema_version', '17');"
         ))
         .unwrap();
@@ -91,7 +91,7 @@ fn the_flag_becomes_a_level_and_the_mask_appears() {
     // The site's own file: the events — the **v17** shape, with the boolean
     // flag and without the mask.
     {
-        let file = sumimi_service::db::site_path(&path, site, "duckdb");
+        let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         let conn = duckdb::Connection::open(&file).unwrap();
         conn.execute_batch(&format!(
@@ -112,7 +112,7 @@ fn the_flag_becomes_a_level_and_the_mask_appears() {
     // Opening the instance migrates it.
     let _db = Db::open(&path, "256MB").unwrap();
 
-    let file = sumimi_service::db::site_path(&path, site, "duckdb");
+    let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
     let columns = column_types(&file, "website_event");
     let names: Vec<&str> = columns.iter().map(|(name, _)| name.as_str()).collect();
 
@@ -166,7 +166,7 @@ fn the_flag_says_the_level() {
     let path = temp_path("duckdb-write");
     let db = Db::open(&path, "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
 
@@ -185,7 +185,7 @@ fn the_flag_says_the_level() {
         .build();
     db.write_batch(&[with, without]).unwrap();
 
-    let file = sumimi_service::db::site_path(&path, &website, "duckdb");
+    let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, &website, "duckdb");
     let conn = duckdb::Connection::open(&file).unwrap();
     let levels: Vec<i64> = {
         let mut stmt = conn

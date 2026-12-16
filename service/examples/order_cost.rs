@@ -265,7 +265,7 @@ fn main() -> anyhow::Result<()> {
             let _ = std::fs::remove_dir_all(&directory);
             std::fs::create_dir_all(&directory)?;
             let db = sumimi_service::pool::Db::open(&directory.join("data.duckdb"), "1GB")?;
-            let site = db.create_website("Example", Some("example.com"), 0, None)?.id;
+            let site = db.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?.id;
             for batch in hits(&site, count).chunks(1_000) {
                 db.write_batch(batch)?;
             }
@@ -297,7 +297,7 @@ fn main() -> anyhow::Result<()> {
                 None,
             )?;
             ch.reset()?;
-            let site = ch.create_website("Example", Some("example.com"), 0, None)?.id;
+            let site = ch.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?.id;
             let mut rows = hits(&site, count);
             for hit in rows.iter_mut() {
                 hit.website_id = site.clone();

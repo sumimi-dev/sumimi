@@ -114,7 +114,7 @@ fn main() -> anyhow::Result<()> {
 
     let db = Db::open(&path, "256MB")?;
     let _website = db
-        .create_website("Example", Some("example.com"), 0, None)?
+        .create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?
         .id;
 
     // **The write** — a batch at a time, the way the server writes.

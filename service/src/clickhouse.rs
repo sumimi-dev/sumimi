@@ -1041,6 +1041,7 @@ impl Storage for ClickHouseBackend {
         domain: Option<&str>,
         retention_days: i32,
         region_header: Option<&str>,
+        org_id: &str,
     ) -> Result<Website> {
         let now = crate::db::now();
         let website = Website {
@@ -1053,8 +1054,42 @@ impl Storage for ClickHouseBackend {
             region_header: region_header.map(|value| value.to_string()),
             settings: serde_json::Value::Null,
         };
-        self.write_website(&website)?;
+        self.write_website(&website, org_id)?;
         Ok(website)
+    }
+
+    fn default_org(&self) -> String {
+        // **A server backend has no folders** ⇒ ⇒ the org is a column, not a
+        // place ⇒ ⇒ and the instance's own org is the placeholder.
+        crate::db::NO_ORG.to_string()
+    }
+
+    fn set_website_org(&self, id: &str, org_id: &str) -> Result<bool> {
+        let Some(mut website) = self.website(id)? else {
+            return Ok(false);
+        };
+        // **The row is written again** — the table keeps the newest row of
+        // each site, so the new one replaces the old.
+        website.updated_at = crate::db::now();
+        self.write_website(&website, org_id)?;
+        Ok(true)
+    }
+
+    fn delete_org_data(&self, org_id: &str) -> Result<()> {
+        // **A server backend has no folder** ⇒ ⇒ the org's data is its rows.
+        let rows = self.rows(&format!(
+            "SELECT id FROM website FINAL WHERE org_id = {}",
+            quote(org_id)
+        ))?;
+        let sites: Vec<String> = rows
+            .iter()
+            .filter_map(|row| row.get("id").and_then(|value| value.as_str()))
+            .map(|value| value.to_string())
+            .collect();
+        for site in sites {
+            Storage::delete_website(self, &site)?;
+        }
+        Ok(())
     }
 
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {
@@ -1081,7 +1116,10 @@ impl Storage for ClickHouseBackend {
             website.settings = settings.clone();
         }
         website.updated_at = crate::db::now();
-        self.write_website(&website)?;
+        // **The org stays the org's** — the row is written again, and the
+        // column keeps the org the site belongs to.
+        let org = self.website_org(id)?;
+        self.write_website(&website, &org)?;
         Ok(website)
     }
 
@@ -1408,7 +1446,20 @@ impl crate::testing::DeepRead for ClickHouseBackend {
 
 impl ClickHouseBackend {
     /// **Write the site's row** — a ReplacingMergeTree keeps the newest one.
-    fn write_website(&self, website: &Website) -> Result<()> {
+    /// **The org a site belongs to** — the row's own column.
+    fn website_org(&self, id: &str) -> Result<String> {
+        let rows = self.rows(&format!(
+            "SELECT org_id FROM website FINAL WHERE id = {}",
+            quote(id)
+        ))?;
+        Ok(rows
+            .first()
+            .and_then(|row| row.get("org_id").and_then(|value| value.as_str()))
+            .unwrap_or_default()
+            .to_string())
+    }
+
+    fn write_website(&self, website: &Website, org_id: &str) -> Result<()> {
         let row = serde_json::json!({
             "id": website.id,
             "name": website.name,
@@ -1418,6 +1469,7 @@ impl ClickHouseBackend {
             "retention_days": website.retention_days,
             "region_header": website.region_header,
             "settings": crate::settings::to_text(&website.settings),
+            "org_id": org_id,
         });
         self.insert("website", &[row.to_string()])
     }

@@ -118,8 +118,16 @@ pub fn run(engine_limit: &str, events: usize, dir: &Path) -> anyhow::Result<Budg
     let path = dir.join("sumimi.duckdb");
 
     let started = Instant::now();
-    let db = Arc::new(Db::open_with(&path, engine_limit, "32MB", "2GB", 0)?);
-    let website = db.create_website("Budget", Some("example.com"), 0, None)?.id;
+    let db = Arc::new(Db::open_with(
+        &path,
+        engine_limit,
+        "32MB",
+        "2GB",
+        0,
+        &crate::db::Orgs::default(),
+    )?);
+    let website =
+        db.create_website("Budget", Some("example.com"), 0, None, crate::db::NO_ORG)?.id;
 
     // Watch the process's memory while it runs. On Linux this is the exact
     // high-water mark; elsewhere it is a sampled maximum.

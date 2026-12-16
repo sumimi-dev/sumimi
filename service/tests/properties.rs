@@ -75,7 +75,7 @@ fn the_properties_come_back_as_json() {
     let path = temp_path("duckdb");
     let db = Db::open(&path, "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
     db.write_batch(&events(&website)).unwrap();
@@ -106,11 +106,11 @@ fn the_two_engines_give_the_same_json() {
     let sqlite = SqliteBackend::open(&temp_path("sqlite")).unwrap();
 
     let duck_site = duck
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
     let sqlite_site = sqlite
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
 
@@ -139,7 +139,7 @@ fn the_properties_survive_the_round_trip() {
     let path = temp_path("duckdb");
     let db = Db::open(&path, "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
     let hits = events(&website);
@@ -165,7 +165,7 @@ fn the_later_property_wins() {
     let path = temp_path("duckdb-dedupe");
     let db = Db::open(&path, "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
 
@@ -207,7 +207,7 @@ fn a_date_keeps_its_type() {
     let path = temp_path("duckdb-date");
     let db = Db::open(&path, "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
 
@@ -277,7 +277,7 @@ fn an_old_file_keeps_its_properties() {
         conn.execute_batch(&format!(
             "CREATE TABLE website ({website}); CREATE TABLE meta ({meta});
              INSERT INTO website VALUES ('{site}', 'Example', 'example.com',
-                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, '', NULL);
+                TIMESTAMP '2026-12-01 00:00:00', TIMESTAMP '2026-12-01 00:00:00', 0, '', NULL, NULL);
              INSERT INTO meta VALUES ('schema_version', '14');"
         ))
         .unwrap();
@@ -285,7 +285,7 @@ fn an_old_file_keeps_its_properties() {
 
     // The site's own file: the events and the property rows — the v0.6 shape.
     {
-        let file = sumimi_service::db::site_path(&path, site, "duckdb");
+        let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         let conn = duckdb::Connection::open(&file).unwrap();
         let properties = sumimi_service::schema::columns_ddl(
@@ -339,7 +339,7 @@ fn an_old_file_keeps_its_properties() {
 
     // **The old table is gone** — and only after the properties were read
     // back and compared.
-    let file = sumimi_service::db::site_path(&path, site, "duckdb");
+    let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
     let conn = duckdb::Connection::open(&file).unwrap();
     let tables: i64 = conn
         .query_row(
@@ -372,7 +372,7 @@ fn an_old_sqlite_file_keeps_its_properties() {
         conn.execute_batch(&format!(
             "CREATE TABLE website ({website}); CREATE TABLE meta ({meta});
              INSERT INTO website VALUES ('{site}', 'Example', 'example.com',
-                0, 0, 0, '', NULL);
+                0, 0, 0, '', NULL, NULL);
              INSERT INTO meta VALUES ('schema_version', '14');"
         ))
         .unwrap();
@@ -380,7 +380,7 @@ fn an_old_sqlite_file_keeps_its_properties() {
 
     // The site's own file: the events and the property rows — the v0.6 shape.
     {
-        let file = sumimi_service::db::site_path(&path, site, "sqlite");
+        let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "sqlite");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         let conn = rusqlite::Connection::open(&file).unwrap();
         let columns: Vec<sumimi_service::schema::Column> = sumimi_service::schema::EVENT

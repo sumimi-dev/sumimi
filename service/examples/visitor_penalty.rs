@@ -111,7 +111,7 @@ fn main() -> anyhow::Result<()> {
     let source = PathBuf::from("/tmp/visitor-penalty-source.duckdb");
     let _ = std::fs::remove_file(&source);
     let db = Db::open(&source, "256MB")?;
-    let site = db.create_website("Example", Some("example.com"), 0, None)?;
+    let site = db.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?;
     let mut hits = sumimi_service::testing::traffic(rows);
     for hit in &mut hits {
         hit.website_id = site.id.clone();

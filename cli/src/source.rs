@@ -352,35 +352,64 @@ fn check_shape(path: &Path, conn: &Connection) -> Result<()> {
         return Ok(());
     }
 
-    let dir = sumimi_service::db::sites_dir(path);
-    if !dir.is_dir() {
+    // **The sites the registry knows about** — if there are any, their files
+    // have to be there ⇒ ⇒ (an instance whose sites have all been erased has
+    // no files, and that is not a broken instance ⇒ ⇒ — it is an empty one).
+    let sites: i64 = conn
+        .query_row("SELECT count(*) FROM website", [], |row| row.get(0))
+        .unwrap_or(0);
+    // **The sites' files** — in the orgs' folders (since v19), or beside the
+    // main file (the shape before the orgs).
+    let files = sumimi_service::db::instance_files(path, "duckdb");
+    if sites > 0 && files.len() <= 1 {
         return Err(anyhow!(
-            "the database {} has no facts in it: the sites' files are missing ({} is not there).\n\
+            "the database {} has no facts in it: the sites' files are missing.\n\
              Since v12 the facts of a site live in a file of that site's own — a main file \
-             without them holds the sites and nothing else. Start the server once so it can \
-             write the files, or point --db at the right file.",
+             without them holds the sites and nothing else — and since v19 those files live \
+             in the orgs' folders ({}/). Start the server once so it can write the files, \
+             or point --db at the right file.",
             path.display(),
-            dir.display()
+            sumimi_service::db::orgs_dir(path).display()
         ));
     }
     Ok(())
 }
 
-/// Copy the sites' directory of an instance beside a copy of its main file.
+/// Copy the data directories of an instance beside a copy of its main file.
 ///
-/// **The directory keeps its name.** The site's file is found through the
-/// **main file's** path — `sites_dir()` appends `.sites` to the main file's
-/// name — so the copy has to be named the same way, or the copied facts are
-/// not the ones that are opened.
+/// **The directories keep their names.** The site's file is found through the
+/// **main file's** path — the orgs' folders are beside it, and the site file
+/// is worked out from the site's id — so the copy has to be named the same
+/// way, or the copied facts are not the ones that are opened.
+///
+/// **The cold tier comes along** — the shards are the site's history as well.
 fn copy_sites(path: &Path, target: &Path) -> Result<()> {
-    let from = sumimi_service::db::sites_dir(path);
-    if !from.is_dir() {
-        return Ok(());
+    // **The orgs' folders** — the sites' files and their shards.
+    let from = sumimi_service::db::orgs_dir(path);
+    if from.is_dir() {
+        let to = sumimi_service::db::orgs_dir(target);
+        let _ = std::fs::remove_dir_all(&to);
+        std::fs::create_dir_all(&to)?;
+        copy_dir(&from, &to)?;
     }
-    let to = sumimi_service::db::sites_dir(target);
-    let _ = std::fs::remove_dir_all(&to);
-    std::fs::create_dir_all(&to)?;
-    copy_dir(&from, &to)
+    // **The old shape** — the sites that have no org yet.
+    let from = sumimi_service::db::sites_dir(path);
+    if from.is_dir() {
+        let to = sumimi_service::db::sites_dir(target);
+        let _ = std::fs::remove_dir_all(&to);
+        std::fs::create_dir_all(&to)?;
+        copy_dir(&from, &to)?;
+    }
+    // **The cold tier** — the uptime's shards, and the ones of an instance
+    // that has not been moved into the orgs yet.
+    let from = sumimi_service::db::cold_dir(path);
+    if from.is_dir() {
+        let to = sumimi_service::db::cold_dir(target);
+        let _ = std::fs::remove_dir_all(&to);
+        std::fs::create_dir_all(&to)?;
+        copy_dir(&from, &to)?;
+    }
+    Ok(())
 }
 
 /// Copy a directory, file by file.

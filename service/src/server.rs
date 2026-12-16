@@ -211,6 +211,7 @@ pub async fn serve_on_runtime(args: ServeArgs) -> Result<()> {
 fn ensure_self_site(
     storage: &dyn crate::storage::Storage,
     instance: &dyn crate::instance::Instance,
+    org_id: &str,
 ) -> anyhow::Result<String> {
     const KEY: &str = "self_site";
     if let Some(id) = instance.setting(KEY)? {
@@ -218,9 +219,36 @@ fn ensure_self_site(
             return Ok(id);
         }
     }
-    let website = storage.create_website("Sumimi", None, 0, None)?;
+    let website = storage.create_website("Sumimi", None, 0, None, org_id)?;
+    instance.set_website_org(&website.id, org_id)?;
     instance.set_setting(KEY, &website.id)?;
     Ok(website.id)
+}
+
+/// **Make sure there is an admin account to log in with**.
+///
+/// The accounts live in the instance store, not in the analytics file ⇒ ⇒ and
+/// the instance's org is owned by the admin ⇒ ⇒ so the account has to be
+/// there before the org is made.
+pub fn ensure_admin(
+    instance: &dyn crate::instance::Instance,
+    config: &Config,
+) -> anyhow::Result<()> {
+    let has_admin = instance.account(&config.admin_user)?.is_some();
+    if !has_admin {
+        let password = config
+            .admin_password
+            .clone()
+            .unwrap_or_else(config::random_secret);
+        let generated = config.admin_password.is_none();
+        instance.set_password(&config.admin_user, &auth::hash_password(&password)?)?;
+        println!("[sumimi] created the admin user '{}'", config.admin_user);
+        if generated {
+            println!("[sumimi] password: {password}");
+            println!("[sumimi] store it now — it is not shown again");
+        }
+    }
+    Ok(())
 }
 
 /// **The instance's own org** — the tenant the instance's accounts live in.
@@ -232,6 +260,29 @@ fn ensure_self_site(
 /// existed** ⇒ ⇒ ⇒ — they belong to the instance's org ⇒ ⇒ ⇒ ⇒ ⇒.
 pub fn ensure_default_org(
     storage: &dyn crate::storage::Storage,
+    instance: &dyn crate::instance::Instance,
+    admin: &str,
+) -> anyhow::Result<String> {
+    let org = default_org(instance, admin)?;
+
+    // **The websites that have no org belong to it** — the ones that were
+    // there before the orgs existed.
+    for website in storage.websites()? {
+        if instance.website_org(&website.id)?.is_none() {
+            instance.set_website_org(&website.id, &org)?;
+            // **And the data plane learns it** ⇒ ⇒ the site's files move into
+            // the org's folder.
+            storage.set_website_org(&website.id, &org)?;
+        }
+    }
+    Ok(org)
+}
+
+/// **The instance's own org** — made once, and the admin owns it.
+///
+/// **It does not need the data plane** ⇒ ⇒ so it can be made *before* the
+/// data plane opens ⇒ ⇒ and a site with no org yet knows where it goes ⇒ ⇒.
+pub fn default_org(
     instance: &dyn crate::instance::Instance,
     admin: &str,
 ) -> anyhow::Result<String> {
@@ -249,14 +300,6 @@ pub fn ensure_default_org(
     if !members.iter().any(|member| member.username == admin) {
         instance.add_member(&org.id, admin, crate::instance::TEAM_OWNER)?;
     }
-
-    // **The websites that have no org belong to it** — the ones that were
-    // there before the orgs existed.
-    for website in storage.websites()? {
-        if instance.website_org(&website.id)?.is_none() {
-            instance.set_website_org(&website.id, &org.id)?;
-        }
-    }
     Ok(org.id)
 }
 
@@ -264,7 +307,11 @@ pub fn ensure_default_org(
 ///
 /// The build has DuckDB, SQLite and PostgreSQL. They store the same tables and
 /// answer the same reports — the numbers are the same on all three.
-fn open_storage(config: &Config, backend: &str) -> Result<Arc<dyn Storage>> {
+fn open_storage(
+    config: &Config,
+    backend: &str,
+    orgs: &crate::db::Orgs,
+) -> Result<Arc<dyn Storage>> {
     let storage: Arc<dyn Storage> = match backend.to_ascii_lowercase().as_str() {
         "duckdb" => {
             let db = Db::open_with(
@@ -273,6 +320,7 @@ fn open_storage(config: &Config, backend: &str) -> Result<Arc<dyn Storage>> {
                 &config.duckdb_flush_threshold,
                 &config.duckdb_temp_limit,
                 config.duckdb_threads,
+                orgs,
             )?;
             // **The cold tier in a bucket** — the reports read the shards
             // there instead of the ones beside the file. The credentials are
@@ -427,13 +475,29 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     config.ssl_port = args.ssl_port;
 
     config.paths.prepare()?;
-    let storage = open_storage(&config, &args.backend)?;
+    // **The control plane comes first** — it says which org owns which site
+    // ⇒ ⇒ and the data plane needs that to know where the files are ⇒ ⇒.
     let instance = open_instance(&config)?;
+    // **The admin account comes first** — the instance's org is owned by the
+    // admin ⇒ ⇒ so the account has to be there before the org is made.
+    ensure_admin(instance.as_ref(), &config)?;
+    // **The instance's own org** — made before the data plane opens, so a
+    // site with no org yet knows where it goes.
+    let default_org = default_org(instance.as_ref(), &config.admin_user)?;
+    // **The org map** — the control plane's answer, and the authority.
+    let orgs = crate::db::Orgs {
+        default: default_org.clone(),
+        sites: instance
+            .website_orgs()?
+            .into_iter()
+            .collect::<std::collections::HashMap<_, _>>(),
+    };
+    let storage = open_storage(&config, &args.backend, &orgs)?;
 
     // **The instance watches itself** ⇒ ⇒ ⇒ (the dashboard is a website of
     // the instance ⇒ ⇒ ⇒ — the panel collects its own visits ⇒ ⇒ ⇒, so the
     // instance knows who looked at it ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-    ensure_self_site(storage.as_ref(), instance.as_ref())?;
+    ensure_self_site(storage.as_ref(), instance.as_ref(), &default_org)?;
 
     // The geolocation database, if the site owner downloaded one.
     //
@@ -480,25 +544,20 @@ pub async fn serve_with_geo(
 
     // Make sure there is always an admin account to log in with. The accounts live
     // in the instance store, not in the analytics file.
-    let has_admin = instance.account(&config.admin_user)?.is_some();
-    if !has_admin {
-        let password = config
-            .admin_password
-            .clone()
-            .unwrap_or_else(config::random_secret);
-        let generated = config.admin_password.is_none();
-        instance.set_password(&config.admin_user, &auth::hash_password(&password)?)?;
-        println!("[sumimi] created the admin user '{}'", config.admin_user);
-        if generated {
-            println!("[sumimi] password: {password}");
-            println!("[sumimi] store it now — it is not shown again");
-        }
-    }
+    ensure_admin(instance.as_ref(), &config)?;
 
     // **The instance's org** — the tenant the accounts live in. It is made
     // once, the admin owns it, and the websites that have no org yet (the
     // ones from before the orgs existed) are put in it.
     ensure_default_org(storage.as_ref(), instance.as_ref(), &config.admin_user)?;
+
+    // **The orgs are the control plane's business** ⇒ ⇒ and the data plane
+    // keeps a copy of the ownership ⇒ ⇒ so the copy is refreshed from the
+    // authority here ⇒ ⇒ and a site whose org is not where its files are
+    // moves them ⇒ ⇒ ⇒.
+    for (site, org) in instance.website_orgs()? {
+        storage.set_website_org(&site, &org)?;
+    }
 
     // **The write path's strategy** — the streaming one by default; the
     // batched one (one bucket per site) is the comparison.

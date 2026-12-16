@@ -81,7 +81,7 @@ fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&directory)?;
     let path = directory.join("data.duckdb");
     let db = sumimi_service::pool::Db::open(&path, "256MB")?;
-    let site = db.create_website("Example", Some("example.com"), 0, None)?.id;
+    let site = db.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?.id;
 
     let rows = hits(&site, count);
     let started = Instant::now();
@@ -165,7 +165,7 @@ fn main() -> anyhow::Result<()> {
         None,
     )?;
     ch.reset()?;
-    let ch_site = ch.create_website("Example", Some("example.com"), 0, None)?.id;
+    let ch_site = ch.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?.id;
     let rows = hits(&ch_site, count);
     let started = Instant::now();
     for batch in rows.chunks(1_000) {

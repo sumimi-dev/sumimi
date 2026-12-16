@@ -11,7 +11,7 @@ fn main() -> anyhow::Result<()> {
     let path = std::path::PathBuf::from("/tmp/viskey.duckdb");
     let _ = std::fs::remove_file(&path);
     let db = Db::open(&path, "256MB")?;
-    db.create_website("Example", Some("example.com"), 0, None)?;
+    db.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?;
     db.write_batch(&sumimi_service::testing::traffic(2_000_000))?;
 
     // The facts live in the site's own file (one file per site), so the

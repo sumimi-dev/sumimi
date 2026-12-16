@@ -88,7 +88,7 @@ fn the_fact_tables_have_no_primary_key() {
     let path = temp_db("no-pk");
     let db = Db::open(&path, "256MB").unwrap();
 
-    let website = db.create_website("One", Some("one.example"), 0, None).unwrap();
+    let website = db.create_website("One", Some("one.example"), 0, None, sumimi_service::db::NO_ORG).unwrap();
 
     db.with_read(|conn| {
         let alias = alias(&website.id);
@@ -132,7 +132,7 @@ fn the_ids_are_unique_without_a_constraint() {
     let path = temp_db("ids");
     let db = Db::open(&path, "256MB").unwrap();
 
-    let website = db.create_website("One", Some("one.example"), 0, None).unwrap();
+    let website = db.create_website("One", Some("one.example"), 0, None, sumimi_service::db::NO_ORG).unwrap();
     let alias = alias(&website.id);
 
     for i in 0..500 {
@@ -183,8 +183,8 @@ fn deleting_a_website_removes_its_events() {
     let path = temp_db("delete");
     let db = Db::open(&path, "256MB").unwrap();
 
-    let one = db.create_website("One", Some("one.example"), 0, None).unwrap();
-    let two = db.create_website("Two", Some("two.example"), 0, None).unwrap();
+    let one = db.create_website("One", Some("one.example"), 0, None, sumimi_service::db::NO_ORG).unwrap();
+    let two = db.create_website("Two", Some("two.example"), 0, None, sumimi_service::db::NO_ORG).unwrap();
 
     for (counter, website) in [(1u64, &one.id), (2, &one.id), (3, &two.id)] {
         let alias = alias(website);
@@ -370,19 +370,22 @@ fn the_facts_live_in_the_sites_own_file() {
     let path = temp_db("per-site");
     let db = Db::open(&path, "256MB").unwrap();
 
-    let website = db.create_website("One", Some("one.example"), 0, None).unwrap();
+    let website = db.create_website("One", Some("one.example"), 0, None, sumimi_service::db::NO_ORG).unwrap();
     db.write_batch(&[HitBuilder::new(&website.id, "s1", "v1").build()])
         .unwrap();
 
     assert_eq!(db.layout(), Layout::PerSite, "the server's shape is one file per site");
 
-    // The site's file is there, beside the main file.
-    let site_file = db::site_path(&path, &website.id, "duckdb");
+    // The site's file is there, in its org's folder.
+    let site_file = db::site_path(&path, sumimi_service::db::NO_ORG, &website.id, "duckdb");
     assert!(site_file.exists(), "the site's file must be at {}", site_file.display());
     assert_eq!(
         site_file.parent().unwrap(),
-        db::sites_dir(&path).as_path(),
-        "the site's file lives in the sites directory"
+        db::org_dir(&path, sumimi_service::db::NO_ORG)
+            .join("data")
+            .join("sites")
+            .as_path(),
+        "the site's file lives in its org's folder"
     );
 
     // The instance is the main file and every site's file.
@@ -759,7 +762,7 @@ fn an_older_database_is_replaced_by_an_empty_one() {
         // sites' files, so the columns are checked against the site's schema.
         let probe = path.parent().unwrap().join("probe.duckdb");
         let _ = std::fs::remove_file(&probe);
-        db::attach_site(conn, &probe, "w-probe")?;
+        db::attach_site(conn, &probe, None, "w-probe")?;
         let visit_id: i64 = conn.query_row(
             "SELECT count(*) FROM duckdb_columns()
              WHERE table_name = 'website_event' AND column_name = 'visit_id'

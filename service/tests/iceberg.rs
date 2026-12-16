@@ -111,7 +111,7 @@ fn the_imported_rows_are_read_by_the_reports() {
 /// away — the same move a migration makes.
 fn child(path: &Path) -> ! {
     let db = Db::open(path, "128MB").unwrap();
-    let site = db.create_website("Example", None, 0, None).unwrap();
+    let site = db.create_website("Example", None, 0, None,sumimi_service::db::NO_ORG).unwrap();
     db.write_batch(&hits(&site.id)).unwrap();
     let alias = sumimi_service::db::site_alias(&site.id);
 

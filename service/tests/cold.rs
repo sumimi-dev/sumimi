@@ -57,7 +57,7 @@ fn the_cold_tier_holds_the_old_rows() {
     let directory = Temp::new("cold-tier");
     let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
     let site = db
-        .create_website("Example", None, 0, None)
+        .create_website("Example", None, 0, None,sumimi_service::db::NO_ORG)
         .unwrap();
     db.write_batch(&old_hits(&site.id)).unwrap();
 
@@ -139,7 +139,7 @@ fn a_restart_does_not_hand_out_the_ids_the_shards_hold() {
 
     let site_id = {
         let db = Db::open(&path, "128MB").unwrap();
-        let site = db.create_website("Example", None, 0, None).unwrap();
+        let site = db.create_website("Example", None, 0, None,sumimi_service::db::NO_ORG).unwrap();
         db.write_batch(&old_hits(&site.id)).unwrap();
         let sealed = db.seal_cold(0).unwrap();
         for (site_id, day) in &sealed.days {
@@ -196,7 +196,7 @@ fn a_restart_does_not_hand_out_the_ids_the_shards_hold() {
 fn the_cold_read_names_its_table() {
     let directory = Temp::new("cold-tables");
     let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
-    let site = db.create_website("Example", None, 0, None).unwrap();
+    let site = db.create_website("Example", None, 0, None,sumimi_service::db::NO_ORG).unwrap();
 
     let now = chrono::Utc::now().naive_utc();
     let hits: Vec<sumimi_service::models::Hit> = (0..10)
@@ -240,7 +240,7 @@ fn the_cold_read_names_its_table() {
 fn an_unfinished_day_is_picked_up_again() {
     let directory = Temp::new("cold-resume");
     let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
-    let site = db.create_website("Example", None, 0, None).unwrap();
+    let site = db.create_website("Example", None, 0, None,sumimi_service::db::NO_ORG).unwrap();
     db.write_batch(&old_hits(&site.id)).unwrap();
 
     // **The first round** — the shards are written and they wait.
@@ -279,7 +279,7 @@ fn an_unfinished_day_is_picked_up_again() {
 fn the_shards_carry_the_field_ids() {
     let directory = Temp::new("cold-field-ids");
     let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
-    let site = db.create_website("Example", None, 0, None).unwrap();
+    let site = db.create_website("Example", None, 0, None,sumimi_service::db::NO_ORG).unwrap();
     db.write_batch(&old_hits(&site.id)).unwrap();
     let sealed = db.seal_cold(0).unwrap();
     for (site_id, day) in &sealed.days {
@@ -364,7 +364,7 @@ fn the_shards_carry_the_field_ids() {
 fn the_shards_group_the_visits() {
     let directory = Temp::new("cold-group");
     let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
-    let site = db.create_website("Example", None, 0, None).unwrap();
+    let site = db.create_website("Example", None, 0, None,sumimi_service::db::NO_ORG).unwrap();
 
     let now = chrono::Utc::now().naive_utc();
     let day = now - chrono::Duration::days(3);
@@ -454,7 +454,7 @@ fn the_retention_window_takes_the_shards_too() {
     let directory = Temp::new("cold-prune");
     let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
     // **A site that keeps one day of history.**
-    let site = db.create_website("Example", None, 1, None).unwrap();
+    let site = db.create_website("Example", None, 1, None,sumimi_service::db::NO_ORG).unwrap();
     db.write_batch(&old_hits(&site.id)).unwrap();
 
     // **The days are sealed and published** —— the rows are in the shards now.

@@ -131,6 +131,11 @@ pub trait Instance: Send + Sync {
     fn website_org(&self, website_id: &str) -> Result<Option<String>>;
     /// Put a website in an org.
     fn set_website_org(&self, website_id: &str, org_id: &str) -> Result<()>;
+    /// **Every website and the org it belongs to** — the whole map.
+    ///
+    /// **This is the authority** ⇒ ⇒ the data plane writes its own copy from
+    /// it ⇒ ⇒ and the two cannot drift.
+    fn website_orgs(&self) -> Result<Vec<(String, String)>>;
     /// The orgs an account belongs to.
     fn account_orgs(&self, username: &str) -> Result<Vec<String>>;
     /// The API keys of an account — **without the keys themselves.**
@@ -1500,6 +1505,9 @@ impl SqliteInstance {
                 params![id],
             )?;
             tx.execute("DELETE FROM membership WHERE team_id = ?1", params![id])?;
+            // **The org's sites go with it** — the ownership rows are the
+            // org's, and the org is gone ⇒ ⇒ so nothing points at it any more.
+            tx.execute("DELETE FROM website_org WHERE org_id = ?1", params![id])?;
             let removed = tx.execute("DELETE FROM team WHERE id = ?1", params![id])?;
             tx.commit()?;
             Ok(removed > 0)
@@ -1641,6 +1649,18 @@ impl SqliteInstance {
     }
 
     /// **The org a website belongs to.**
+    pub fn website_orgs(&self) -> Result<Vec<(String, String)>> {
+        self.with_connection(|conn| {
+            let mut stmt = conn.prepare("SELECT website_id, org_id FROM website_org")?;
+            let mut rows = stmt.query([])?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push((row.get(0)?, row.get(1)?));
+            }
+            Ok(out)
+        })
+    }
+
     pub fn website_org(&self, website_id: &str) -> Result<Option<String>> {
         self.with_connection(|conn| {
             let org = conn
@@ -2064,6 +2084,10 @@ impl Instance for SqliteInstance {
 
     fn website_org(&self, website_id: &str) -> Result<Option<String>> {
         SqliteInstance::website_org(self, website_id)
+    }
+
+    fn website_orgs(&self) -> Result<Vec<(String, String)>> {
+        SqliteInstance::website_orgs(self)
     }
 
     fn set_website_org(&self, website_id: &str, org_id: &str) -> Result<()> {

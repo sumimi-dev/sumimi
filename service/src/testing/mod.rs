@@ -78,7 +78,7 @@ pub fn run_all(
 pub fn prepare(storage: &dyn Storage, visitors_per_day: i64) -> Result<Dataset> {
     let mut ids = Vec::new();
     for (name, domain) in SITES {
-        let website = storage.create_website(name, Some(domain), 0, None)?;
+        let website = storage.create_website(name, Some(domain), 0, None, crate::db::NO_ORG)?;
         ids.push(website.id);
     }
     Ok(dataset::build(visitors_per_day, &ids))

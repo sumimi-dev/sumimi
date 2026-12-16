@@ -108,8 +108,8 @@ pub fn umami(db: &Db, source: &str) -> Result<Report> {
     let half = Half::of(db);
     let work = Work::new("umami")?;
 
-    let mut report = Report::default();
-    db.with_write(|conn| {
+    // **The sites and the shape** — read once, out of Umami's own database.
+    let (sites, shaped) = db.with_write(|conn| {
         room(conn)?;
         attach_postgres(conn, UMAMI_ALIAS, source)?;
         read_umami(conn)?;
@@ -150,7 +150,19 @@ pub fn umami(db: &Db, source: &str) -> Result<Report> {
             "COPY ({script}) TO '{shaped}' (FORMAT PARQUET, COMPRESSION zstd)"
         ))
         .context("shaping Umami's rows")?;
+        Ok((sites?, shaped))
+    })?;
 
+    // **The sites are registered** ⇒ ⇒ — before their rows are cut ⇒ ⇒ —
+    // because the rows land in the site's **cold tree** ⇒ ⇒ and that tree is
+    // in the org's folder ⇒ ⇒ ⇒.
+    for (id, name, domain) in &sites {
+        register_site(db, id, name, domain.as_deref())?;
+    }
+
+    // **The rows are cut**, site by site.
+    let mut report = Report::default();
+    db.with_write(|conn| {
         let run = Run {
             conn,
             db,
@@ -158,7 +170,7 @@ pub fn umami(db: &Db, source: &str) -> Result<Report> {
             work: &work,
             shaped: shaped.clone(),
         };
-        for (id, name, domain) in sites? {
+        for (id, name, domain) in sites {
             let site = cut_site(&run, &id, &name, domain)?;
             report.events += site.events;
             report.visits += site.visits;
@@ -168,9 +180,8 @@ pub fn umami(db: &Db, source: &str) -> Result<Report> {
         Ok(())
     })?;
 
-    register(db, &report)?;
     raise(db, &half, &report)?;
-    report.bytes = size_of_tree(db.cold().root());
+    report.bytes = db.cold().roots().iter().map(|root| size_of_tree(root)).sum();
     for site in &mut report.sites {
         site.bytes = size_of_tree(&db.cold().iceberg_table_dir(&site.id, "website_event"));
     }
@@ -193,8 +204,9 @@ pub fn plausible(
     let half = Half::of(db);
     let work = Work::new("plausible")?;
 
-    let mut report = Report::default();
-    db.with_write(|conn| {
+    // **The sites and the shape** — read once, out of Plausible's own
+    // databases.
+    let (site_list, shaped) = db.with_write(|conn| {
         room(conn)?;
         attach_postgres(conn, PLAUSIBLE_ALIAS, sites)?;
         read_sites(conn)?;
@@ -250,7 +262,19 @@ pub fn plausible(
             "COPY ({script}) TO '{shaped}' (FORMAT PARQUET, COMPRESSION zstd)"
         ))
         .context("shaping Plausible's rows")?;
+        Ok((site_list?, shaped))
+    })?;
 
+    // **The sites are registered** ⇒ ⇒ — before their rows are cut ⇒ ⇒ —
+    // because the rows land in the site's **cold tree** ⇒ ⇒ and that tree is
+    // in the org's folder ⇒ ⇒ ⇒.
+    for (_id, domain) in &site_list {
+        register_site(db, domain, domain, Some(domain.as_str()))?;
+    }
+
+    // **The rows are cut**, site by site.
+    let mut report = Report::default();
+    db.with_write(|conn| {
         let run = Run {
             conn,
             db,
@@ -258,7 +282,7 @@ pub fn plausible(
             work: &work,
             shaped: shaped.clone(),
         };
-        for (_id, domain) in site_list? {
+        for (_id, domain) in site_list {
             let site = cut_site(&run, &domain, &domain, Some(domain.clone()))?;
             report.events += site.events;
             report.visits += site.visits;
@@ -268,9 +292,8 @@ pub fn plausible(
         Ok(())
     })?;
 
-    register(db, &report)?;
     raise(db, &half, &report)?;
-    report.bytes = size_of_tree(db.cold().root());
+    report.bytes = db.cold().roots().iter().map(|root| size_of_tree(root)).sum();
     for site in &mut report.sites {
         site.bytes = size_of_tree(&db.cold().iceberg_table_dir(&site.id, "website_event"));
     }
@@ -746,27 +769,34 @@ fn event_values(row: &serde_json::Value) -> Vec<Value> {
     ]
 }
 
-/// **The sites are registered** in the instance — under their own ids.
-fn register(db: &Db, report: &Report) -> Result<()> {
-    for site in &report.sites {
-        db.with_write(|conn| {
-            let domain = site
-                .domain
-                .as_ref()
-                .map(|value| format!("'{}'", value.replace('\'', "''")))
-                .unwrap_or_else(|| "NULL".to_string());
-            conn.execute_batch(&format!(
-                "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, \
-                                      region_header, settings) \
-                 SELECT '{id}', '{name}', {domain}, now(), now(), 0, NULL, NULL \
-                 WHERE NOT EXISTS (SELECT 1 FROM website WHERE id = '{id}');",
-                id = site.id.replace('\'', "''"),
-                name = site.name.replace('\'', "''"),
-            ))
-            .map_err(|err| anyhow::anyhow!("{err}"))
-        })?;
-        db.ensure_site(&site.id)?;
-    }
+/// **A site is registered** in the instance — under its own id.
+///
+/// **The org says where it goes** ⇒ ⇒ — the imported rows land in the
+/// instance's own org (the default) ⇒ ⇒ and the registry says so ⇒ ⇒ so the
+/// next start finds them where they are ⇒ ⇒ ⇒.
+///
+/// **It happens before the rows are written** ⇒ ⇒ — the rows land in the
+/// site's **cold tree** ⇒ ⇒ and that tree is in the org's folder ⇒ ⇒ ⇒ — so
+/// the site has to know its org before it has rows ⇒ ⇒ ⇒.
+fn register_site(db: &Db, id: &str, name: &str, domain: Option<&str>) -> Result<()> {
+    let org = db.org_of(id);
+    db.with_write(|conn| {
+        let domain = domain
+            .map(|value| format!("'{}'", value.replace('\'', "''")))
+            .unwrap_or_else(|| "NULL".to_string());
+        conn.execute_batch(&format!(
+            "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, \
+                                  region_header, settings, org_id) \
+             SELECT '{id}', '{name}', {domain}, now(), now(), 0, NULL, NULL, '{org}' \
+             WHERE NOT EXISTS (SELECT 1 FROM website WHERE id = '{id}');",
+            id = id.replace('\'', "''"),
+            name = name.replace('\'', "''"),
+            org = org.replace('\'', "''"),
+        ))
+        .map_err(|err| anyhow::anyhow!("{err}"))
+    })?;
+    db.set_org(id, &org);
+    db.ensure_site(id)?;
     Ok(())
 }
 

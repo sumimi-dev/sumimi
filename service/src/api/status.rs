@@ -297,16 +297,34 @@ fn percent(part: Option<u64>, whole: Option<u64>) -> Option<u8> {
 /// is the space it really takes ⇒ ⇒, not a number somebody remembered ⇒ ⇒.
 fn site_sizes(config: &crate::config::Config) -> Vec<Value> {
     use std::collections::HashMap;
-    use std::path::PathBuf;
 
-    let data = config.paths.data.display().to_string();
-    let hot = PathBuf::from(format!("{data}.sites"));
-    let cold = PathBuf::from(format!("{data}.cold"));
+    let data = &config.paths.data;
+    let orgs = crate::db::orgs_dir(data);
+    // **The old shape** — the sites that have no org yet.
+    let hot = crate::db::sites_dir(data);
+    let cold = crate::db::cold_dir(data);
 
     let mut hot_sizes: HashMap<String, u64> = HashMap::new();
     let mut cold_sizes: HashMap<String, u64> = HashMap::new();
 
-    // **The hot files** ⇒ ⇒ — the name carries the website's id ⇒ ⇒.
+    // **The hot files** ⇒ ⇒ — in the orgs' folders ⇒ ⇒, and the name is the
+    // site's own id ⇒ ⇒.
+    if let Ok(orgs) = std::fs::read_dir(&orgs) {
+        for org in orgs.flatten() {
+            let sites = org.path().join("data").join("sites");
+            if let Ok(entries) = std::fs::read_dir(&sites) {
+                for entry in entries.flatten() {
+                    let id = entry
+                        .path()
+                        .file_stem()
+                        .map(|stem| stem.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    let size = entry.metadata().map(|meta| meta.len()).unwrap_or(0);
+                    *hot_sizes.entry(id).or_insert(0) += size;
+                }
+            }
+        }
+    }
     if let Ok(entries) = std::fs::read_dir(&hot) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
@@ -324,7 +342,29 @@ fn site_sizes(config: &crate::config::Config) -> Vec<Value> {
         }
     }
 
-    // **The cold shards** ⇒ ⇒ — one directory per website ⇒ ⇒.
+    // **The cold shards** ⇒ ⇒ — in the orgs' folders ⇒ ⇒, one directory per
+    // website ⇒ ⇒.
+    if let Ok(orgs) = std::fs::read_dir(&orgs) {
+        for org in orgs.flatten() {
+            let versions = org.path().join("data").join("cold");
+            if let Ok(versions) = std::fs::read_dir(&versions) {
+                for version in versions.flatten() {
+                    let dir = version.path();
+                    if !dir.is_dir() {
+                        continue;
+                    }
+                    if let Ok(websites) = std::fs::read_dir(&dir) {
+                        for website in websites.flatten() {
+                            let id = website.file_name().to_string_lossy().to_string();
+                            let size = dir_size(&website.path());
+                            *cold_sizes.entry(id).or_insert(0) += size;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // **The old shape** — the instance's own cold tree.
     if let Ok(versions) = std::fs::read_dir(&cold) {
         for version in versions.flatten() {
             let dir = version.path();

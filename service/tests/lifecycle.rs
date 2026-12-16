@@ -55,11 +55,11 @@ fn hit(website: &str, session: &str, days_ago: i64) -> Hit {
 fn check(storage: &dyn Storage) {
     // Two websites: one keeps everything, the other keeps 30 days.
     let forever = storage
-        .create_website("Forever", Some("forever.example.com"), 0, None)
+        .create_website("Forever", Some("forever.example.com"), 0, None,sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
     let thirty = storage
-        .create_website("Thirty", Some("thirty.example.com"), 30, None)
+        .create_website("Thirty", Some("thirty.example.com"), 30, None,sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
 
@@ -157,7 +157,7 @@ fn check(storage: &dyn Storage) {
 
     // --- the website itself ---
     let website = storage
-        .create_website("Third", Some("third.example.com"), 7, Some("CF-IPCountry"))
+        .create_website("Third", Some("third.example.com"), 7, Some("CF-IPCountry"),sumimi_service::db::NO_ORG)
         .unwrap();
     assert_eq!(website.retention_days, 7);
     assert_eq!(website.region_header.as_deref(), Some("CF-IPCountry"));

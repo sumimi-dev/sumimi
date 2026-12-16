@@ -32,7 +32,7 @@ fn hit(website: &str, url: &str) -> Hit {
 fn instance(dir: &std::path::Path) -> String {
     let db = Db::open(&dir.join("data.duckdb"), "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None)
+        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
         .unwrap()
         .id;
     let hits: Vec<Hit> = (0..10)

@@ -513,6 +513,12 @@ pub async fn team(
 /// `DELETE /api/teams/{id}` — delete a team.
 ///
 /// **Only the owner** may delete it (or the instance's admin) — Umami's rule.
+///
+/// **The org's data goes with it** ⇒ ⇒ — the folder that holds it is removed,
+/// and so are the rows of the sites in it ⇒ ⇒ **so nothing of the org is left
+/// behind in the instance's own files** ⇒ ⇒ ⇒. That is the sovereignty
+/// promise: the org's data is one directory, and deleting the org deletes
+/// the data.
 pub async fn delete_team(
     State(state): State<AppState>,
     user: AuthUser,
@@ -523,6 +529,8 @@ pub async fn delete_team(
         return Err(ApiError::NotFound(format!("no team '{id}'")));
     }
     if state.instance.delete_team(&id)? {
+        // **The data goes with the org.**
+        state.storage.delete_org_data(&id)?;
         Ok(StatusCode::NO_CONTENT)
     } else {
         Err(ApiError::NotFound(format!("no team '{id}'")))

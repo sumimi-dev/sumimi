@@ -263,7 +263,13 @@ pub fn seed(storage: &dyn Storage, options: &SeedOptions) -> Result<(String, u64
     }) {
         Some(website) => website.id,
         None => storage
-            .create_website(&options.website, Some(&options.domain), 0, None)?
+            .create_website(
+                &options.website,
+                Some(&options.domain),
+                0,
+                None,
+                &storage.default_org(),
+            )?
             .id,
     };
 

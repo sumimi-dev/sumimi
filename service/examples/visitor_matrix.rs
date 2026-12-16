@@ -411,7 +411,7 @@ fn main() -> anyhow::Result<()> {
             // through the site's alias, and the queries name the site's id.
             let site = if engine == "duckdb" {
                 let db = Db::open(&source, "256MB")?;
-                let site = db.create_website("Example", Some("example.com"), 0, None)?;
+                let site = db.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?;
                 let mut hits = hits.clone();
                 for hit in &mut hits {
                     hit.website_id = site.id.clone();
@@ -420,7 +420,7 @@ fn main() -> anyhow::Result<()> {
                 site
             } else {
                 let db = SqliteBackend::open(&source)?;
-                let site = db.create_website("Example", Some("example.com"), 0, None)?;
+                let site = db.create_website("Example", Some("example.com"), 0, None,sumimi_service::db::NO_ORG)?;
                 let mut hits = hits.clone();
                 for hit in &mut hits {
                     hit.website_id = site.id.clone();
@@ -529,7 +529,7 @@ fn main() -> anyhow::Result<()> {
                     register_hash16_text(&conn)?;
                     // The facts live in the site's own file — attach it, or the
                     // source table is not there.
-                    let site_file = site_path(&source, &site.id, "sqlite");
+                    let site_file = site_path(&source,sumimi_service::db::NO_ORG, &site.id, "sqlite");
                     conn.execute_batch(&format!(
                         "ATTACH DATABASE '{}' AS {};",
                         site_file.display(),
@@ -655,7 +655,7 @@ fn main() -> anyhow::Result<()> {
                 register_hash16_text(&conn)?;
                 // The facts live in the site's own file — it has to be attached
                 // here too, or the source table is not there.
-                let site_file = site_path(&source, &site.id, "sqlite");
+                let site_file = site_path(&source,sumimi_service::db::NO_ORG, &site.id, "sqlite");
                 conn.execute_batch(&format!(
                     "ATTACH DATABASE '{}' AS {};",
                     site_file.display(),

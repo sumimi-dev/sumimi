@@ -65,7 +65,7 @@ async fn write_and_count(
     let mut sites = Vec::new();
     for name in ["one", "two", "three"] {
         sites.push(
-            db.create_website(name, None, 0, None)
+            db.create_website(name, None, 0, None,sumimi_service::db::NO_ORG)
                 .unwrap()
                 .id,
         );
@@ -121,7 +121,7 @@ async fn the_batched_strategy_waits_for_its_delay() {
     // **The delay is a knob** — with a long one the rows stay in the buckets.
     let directory = Temp::new("strategies-delay");
     let db = Arc::new(Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap());
-    let site = db.create_website("one", None, 0, None).unwrap();
+    let site = db.create_website("one", None, 0, None,sumimi_service::db::NO_ORG).unwrap();
 
     let strategy = Arc::new(Batched::new(10_000, 1_000, Duration::from_secs(30)));
     let (writer, handle) = Writer::spawn_with_strategy(db.clone(), strategy, 1_000);

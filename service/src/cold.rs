@@ -58,7 +58,9 @@
 //! The instance is **one directory** to back up, move or delete: the DuckDB
 //! file, the sites' files beside it, and the cold tier beside them.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
 
 use anyhow::{Context, Result};
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
@@ -342,9 +344,16 @@ const KEY_SPANS_DAYS: &str = "date_trunc('day', created_at), visit_id, event_id"
 const KEY_ONE_DAY: &str = "visit_id, event_id";
 
 /// The cold tier of one instance.
+///
+/// **The shards live in the orgs' folders** (schema v19) ⇒ ⇒ the tier knows
+/// which org a site belongs to ⇒ ⇒ and the map is shared: it is filled when
+/// the sites are attached, and it is the same map the data plane uses to find
+/// the site's file.
 #[derive(Debug, Clone)]
 pub struct Cold {
     root: PathBuf,
+    base: PathBuf,
+    orgs: Arc<RwLock<HashMap<String, String>>>,
 }
 
 impl Cold {
@@ -370,17 +379,84 @@ impl Cold {
             root: path
                 .with_file_name(name)
                 .join(format!("v{}", crate::db::SCHEMA_VERSION)),
+            base: path.to_path_buf(),
+            orgs: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 
-    /// The root of the cold tier.
+    /// The root of the cold tier — the instance's own tree.
+    ///
+    /// **The uptime's shards live here** (the uptime is the instance's, not a
+    /// site's) ⇒ ⇒ and so do the shards of a site that has no org yet.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
+    /// The data file the tier belongs to — the path the orgs' folders are
+    /// found from.
+    pub fn base(&self) -> &Path {
+        &self.base
+    }
+
+    /// Say which org a site belongs to.
+    pub fn set_org(&self, site: &str, org: &str) {
+        self.orgs
+            .write()
+            .unwrap_or_else(|error| error.into_inner())
+            .insert(site.to_string(), org.to_string());
+    }
+
+    /// Say which orgs the sites belong to.
+    pub fn set_orgs(&self, orgs: &HashMap<String, String>) {
+        let mut map = self
+            .orgs
+            .write()
+            .unwrap_or_else(|error| error.into_inner());
+        for (site, org) in orgs {
+            map.insert(site.clone(), org.clone());
+        }
+    }
+
+    /// **The org a site belongs to** — `None` when it has none.
+    pub fn org_of(&self, site: &str) -> Option<String> {
+        self.orgs
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .get(site)
+            .cloned()
+    }
+
+    /// **Every root the shards live under** — the instance's own tree and the
+    /// orgs' trees.
+    pub fn roots(&self) -> Vec<PathBuf> {
+        let mut roots = vec![self.root.clone()];
+        let orgs: Vec<String> = self
+            .orgs
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .values()
+            .cloned()
+            .collect();
+        let mut seen = std::collections::HashSet::new();
+        for org in orgs {
+            if !seen.insert(org.clone()) {
+                continue;
+            }
+            roots.push(crate::db::org_cold_root(&self.base, &org));
+        }
+        roots
+    }
+
     /// The directory of one site.
+    ///
+    /// **The org says where it is** (schema v19): the shards of a site live
+    /// in its org's tree ⇒ ⇒ and a site with no org is in the instance's own
+    /// tree — the shape before the orgs.
     pub fn site_dir(&self, site: &str) -> PathBuf {
-        self.root.join(site)
+        match self.org_of(site) {
+            Some(org) => crate::db::org_site_cold_dir(&self.base, &org, site),
+            None => self.root.join(site),
+        }
     }
 
     /// The directory the shards of a part wait in.

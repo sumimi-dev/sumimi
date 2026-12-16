@@ -284,14 +284,48 @@ impl Storage for Db {
         domain: Option<&str>,
         retention_days: i32,
         region_header: Option<&str>,
+        org_id: &str,
     ) -> Result<Website> {
         let site = self.with_write(|conn| {
-            create_website(conn, name, domain, retention_days, region_header)
+            create_website(conn, name, domain, retention_days, region_header, org_id)
         })?;
+        // **The site is in its org** — the map knows it, so the file lands in
+        // the org's folder.
+        self.set_org(&site.id, org_id);
         // The site gets a file of its own — attached, and created if it is not
         // there yet, so the operator sees one file per site.
         self.ensure_site(&site.id)?;
         Ok(site)
+    }
+
+    fn default_org(&self) -> String {
+        self.default_org.clone()
+    }
+
+    fn set_website_org(&self, id: &str, org_id: &str) -> Result<bool> {
+        if self.with_read(|conn| website(conn, id))?.is_none() {
+            return Ok(false);
+        }
+        self.move_site(id, org_id)?;
+        Ok(true)
+    }
+
+    fn delete_org_data(&self, org_id: &str) -> Result<()> {
+        // **The sites of the org go first** — their rows and their files.
+        let sites = self.with_read(|conn| crate::db::websites_of_org(conn, org_id))?;
+        for site in sites {
+            Storage::delete_website(self, &site)?;
+        }
+        // **And then the folder** — the org's data is the folder that holds
+        // it ⇒ ⇒ and removing it removes the data ⇒ ⇒ and nothing of the org
+        // is left behind in the instance's own files.
+        let directory = crate::db::org_dir(&self.path, org_id);
+        if directory.exists() {
+            std::fs::remove_dir_all(&directory).map_err(|error| {
+                anyhow::anyhow!("removing the org's directory {}: {error}", directory.display())
+            })?;
+        }
+        Ok(())
     }
 
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {
@@ -670,12 +704,13 @@ fn create_website(
     domain: Option<&str>,
     retention_days: i32,
     region_header: Option<&str>,
+    org_id: &str,
 ) -> Result<Website> {
     let id = uuid::Uuid::new_v4().to_string();
     let now = crate::db::now();
     conn.execute(
-        "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header, settings)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header, settings, org_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         duckdb::params![
             id,
             name,
@@ -686,7 +721,9 @@ fn create_website(
             region_header,
             // **A new site says nothing** ⇒ ⇒ every switch inherits the
             // instance's default.
-            Option::<String>::None
+            Option::<String>::None,
+            // **The org the site belongs to** — the folder its facts live in.
+            org_id,
         ],
     )?;
     Ok(Website {

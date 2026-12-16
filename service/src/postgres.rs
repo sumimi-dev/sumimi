@@ -565,6 +565,11 @@ fn schema_ddl() -> String {
     // that was there before gets it now, and the rows are carried over (the
     // column is empty ⇒ ⇒ every switch inherits the instance's default).
     ddl.push_str("ALTER TABLE website ADD COLUMN IF NOT EXISTS settings TEXT;\n");
+    // **The org the site belongs to** (v19) ⇒ ⇒ a database that was there
+    // before gets it now, and the rows are carried over (the column is empty
+    // ⇒ ⇒ every site is in the instance's own org until the control plane
+    // says otherwise).
+    ddl.push_str("ALTER TABLE website ADD COLUMN IF NOT EXISTS org_id TEXT;\n");
     ddl
 }
 
@@ -1244,6 +1249,7 @@ impl Storage for PostgresBackend {
         domain: Option<&str>,
         retention_days: i32,
         region_header: Option<&str>,
+        org_id: &str,
     ) -> Result<Website> {
         let id = uuid::Uuid::new_v4().to_string();
         let now = ts(crate_now());
@@ -1256,11 +1262,12 @@ impl Storage for PostgresBackend {
             let name = name.clone();
             let domain = domain.clone();
             let region_header = region_header.clone();
+            let org_id = org_id.to_string();
             self.with(|client| async move {
                 client
                     .execute(
-                        "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header, settings)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+                        "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header, settings, org_id)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
                         &[
                             &id,
                             &name,
@@ -1272,6 +1279,8 @@ impl Storage for PostgresBackend {
                             // **A new site says nothing** ⇒ ⇒ every switch
                             // inherits the instance's default.
                             &Option::<String>::None,
+                            // **The org the site belongs to.**
+                            &org_id,
                         ],
                     )
                     .await?;
@@ -1289,6 +1298,48 @@ impl Storage for PostgresBackend {
             region_header,
             settings: serde_json::Value::Object(serde_json::Map::new()),
         })
+    }
+
+    fn default_org(&self) -> String {
+        // **A server backend has no folders** ⇒ ⇒ the org is a column, not a
+        // place ⇒ ⇒ and the instance's own org is the placeholder.
+        crate::db::NO_ORG.to_string()
+    }
+
+    fn set_website_org(&self, id: &str, org_id: &str) -> Result<bool> {
+        let org_id = org_id.to_string();
+        let id = id.to_string();
+        let updated = self.with(|client| async move {
+            client
+                .execute(
+                    "UPDATE website SET org_id = $1 WHERE id = $2",
+                    &[&org_id, &id],
+                )
+                .await
+                .map_err(anyhow::Error::from)
+        })?;
+        Ok(updated > 0)
+    }
+
+    fn delete_org_data(&self, org_id: &str) -> Result<()> {
+        // **A server backend has no folder** ⇒ ⇒ the org's data is its rows.
+        let org_id = org_id.to_string();
+        let sites = self.with(|client| async move {
+            let rows = client
+                .query(
+                    "SELECT id FROM website WHERE org_id = $1",
+                    &[&org_id],
+                )
+                .await?;
+            Ok(rows
+                .iter()
+                .filter_map(|row| row.get::<_, Option<String>>("id"))
+                .collect::<Vec<String>>())
+        })?;
+        for site in sites {
+            Storage::delete_website(self, &site)?;
+        }
+        Ok(())
     }
 
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {
