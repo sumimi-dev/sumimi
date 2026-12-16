@@ -1802,7 +1802,7 @@ impl Storage for PostgresBackend {
         })
     }
 
-fn write_otel(
+    fn write_otel(
         &self,
         org_id: &str,
         resources: &[crate::otel::OtelResource],
