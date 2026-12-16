@@ -96,23 +96,40 @@ matrix over the native arm64 runner and merging the two manifests with
 ## The local fast path
 
 **The release does not have to wait for CI** (six runners each compiling DuckDB from
-source is half an hour of wall clock). The local builds are:
+source is half an hour of wall clock). The macOS artefacts are built here and uploaded
+(`scripts/release.sh mac <version>`); the rest still come from the CI.
+
+**The traps** — three, and the first one is the reason the Linux artefacts are **not**
+built with zig:
+
+1. **A zig-built DuckDB on Linux must not be shipped.** It **segfaults the moment a
+   DuckDB extension is loaded** — the cold tier's sealing (`COPY … TO … FORMAT PARQUET`)
+   dies in `duckdb::LoadInternal` inside the extension. The reason is the **C++ ABI**:
+   zig's `cc` builds the core against **libc++** (`std::__1::`), while DuckDB's official
+   extensions are built against **libstdc++** (`std::__cxx11::`) — and `std::string` has
+   a different layout in the two, so the extension's `ExtensionLoader` writes 32 bytes
+   where the core reads 24, and the pointer it gets back is garbage. The Rust half is
+   fine; the C++ half is not. **Build the Linux ones in the target architecture's
+   container** (`docker run --platform linux/arm64 …
+   public.ecr.aws/docker/library/ubuntu:24.04` — **this machine does not reach Docker
+   Hub; the ECR images are the ones that work**), or wait for the CI.
+2. **A static musl build cannot load any extension at all** — musl's `dlopen` in a
+   static binary answers *"Dynamic loading not supported"*. A self-contained musl
+   product needs every extension inside the binary.
+3. **Windows only comes from CI** — `windows-msvc` needs Microsoft's libraries and
+   `windows-gnu` needs the runtime bundled.
+
+**`cargo zigbuild` cannot link for macOS at all** — zig's `cc` does not know the bare
+`-dead_strip` rustc passes for an Apple target, and the link dies with *"unrecognized
+file extension"*. **Both** architectures fail the same way. Apple's own clang
+cross-compiles: `-arch x86_64` on the C and C++ compilers is all it takes.
+
+**Before a cross-built artefact is shipped, run the Parquet probe against it** — it is
+the statement that dies:
 
 ```bash
-cargo zigbuild --release --target <target> -p sumimi --bin sumimi
-gh release upload v0.9.0 sumimi-v0.9.0-<os>-<arch>.tar.xz
+cargo run --release --example parquet_probe -p sumimi-service
 ```
-
-**Two traps**:
-
-1. **The Linux artefacts must be built in the target architecture's container.** A
-   zig-cross-compiled DuckDB **segfaults when it writes Parquet** — it dies in the cold
-   tier's sealing (`COPY … TO … FORMAT PARQUET`), so the Rust half is fine and the C++
-   half is not. Build the Linux ones natively:
-   `docker run --platform linux/arm64 … public.ecr.aws/docker/library/ubuntu:24.04`
-   (**this machine does not reach Docker Hub; the ECR images are the ones that work**).
-2. **Windows only comes from CI** — `windows-msvc` needs Microsoft's libraries and
-   `windows-gnu` needs the runtime bundled.
 
 **Keep the CI workflow** — it is the fallback and the only source of the Windows
 artefacts. It is not the only path.
@@ -133,10 +150,10 @@ gh release create v0.9.1 --repo sumimi-dev/sumimi-pro --title "Sumimi Pro v0.9.1
   --notes-file .github/release-notes/v0.9.1.md dist/sumimi-pro-*.tar.xz
 ```
 
-**`cargo zigbuild` does not work for macOS x64** — zig's `cc` does not know the bare
+**`cargo zigbuild` does not work for macOS** — zig's `cc` does not know the bare
 `-dead_strip` rustc passes for an Apple target, and the link dies with *"unrecognized
-file extension"*. Apple's own clang does cross-compile: `-arch x86_64` on the C and C++
-compilers is all it takes.
+file extension"* (on x64 **and** on arm64). Apple's own clang does cross-compile:
+`-arch x86_64` on the C and C++ compilers is all it takes.
 
 **And the bundle's two aliases must be symlinks** — `cp -r` on macOS dereferences them,
 and the archive then carries the binary twice (55 MB instead of 24 MB).
@@ -148,7 +165,7 @@ and the archive then carries the binary twice (55 MB instead of 24 MB).
 | the trap | what it did |
 |---|---|
 | **the lock file out of sync at the tag** | the v0.8.0 container image was never built; `:latest` stayed on v0.7.0 |
-| **a zig-built DuckDB on Linux** | segfaults when it writes Parquet ⇒ the artefact is broken and nothing says so |
+| **a zig-built DuckDB on Linux** | segfaults when an extension is loaded — libc++ against libstdc++ ⇒ the artefact is broken and nothing says so |
 | **the version in one repository only** | the two repositories report different versions |
 | **the notes written after the tag** | the release page falls back to a bare file list |
 | **the prep script rewriting a dependency's version** | `object_store` is 0.12.5 and the script wrote 0.9.1 over it ⇒ the lock file no longer matched the workspace, and the container build would have refused |
