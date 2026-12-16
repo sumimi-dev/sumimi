@@ -990,6 +990,56 @@ p {
   letter-spacing: 0;
 }
 
+/* **The telemetry page** — the resources, the logs and the metrics. */
+.otel-head {
+  color: var(--text);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  margin: 22px 0 10px;
+}
+
+.otel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.otel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.otel-cell {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.otel-cell-name {
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+  font-weight: 500;
+}
+
+.otel-cell-value {
+  color: var(--text);
+  font-size: var(--fs-label);
+  overflow-wrap: anywhere;
+}
+
+.otel-empty {
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+  margin: 0;
+}
+
 .wall-sub {
   color: var(--text-muted);
   font-size: var(--fs-label);

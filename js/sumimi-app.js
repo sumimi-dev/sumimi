@@ -118,6 +118,12 @@
     'shell.websites': { en: 'Websites', zh: '网站', ja: 'サイト', es: 'Sitios web' },
     'shell.wall': { en: 'Site overview', zh: '站点总览', ja: 'サイト一覧', es: 'Resumen de sitios' },
     'shell.health': { en: 'Health management', zh: '健康管理', ja: 'ヘルス管理', es: 'Gestión de salud' },    'uptime.title': { en: 'Uptime', zh: '可用性', ja: '稼働状況', es: 'Disponibilidad' },
+    'otel.title': { en: 'Telemetry', zh: '遥测', ja: 'テレメトリ', es: 'Telemetría' },
+    'otel.subtitle': { en: 'What the OpenTelemetry data says — the resources, the logs, the metrics', zh: 'OpenTelemetry 的数据 —— 资源、日志、指标', ja: 'OpenTelemetry のデータ —— リソース、ログ、メトリクス', es: 'Lo que dicen los datos de OpenTelemetry — los recursos, los registros, las métricas' },
+    'otel.resources': { en: 'The resources', zh: '资源', ja: 'リソース', es: 'Los recursos' },
+    'otel.logs': { en: 'The logs', zh: '日志', ja: 'ログ', es: 'Los registros' },
+    'otel.metrics': { en: 'The metrics', zh: '指标', ja: 'メトリクス', es: 'Las métricas' },
+    'otel.empty': { en: 'Nothing yet', zh: '还没有', ja: 'まだない', es: 'Nada todavía' },
     'uptime.subtitle': { en: 'The servers you watch, and whether they answer', zh: '你看着的那些机器，它们答不答话', ja: '見守っているサーバーと、その応答', es: 'Los servidores que vigilas y si responden' },
     'uptime.addName': { en: 'Name', zh: '名字', ja: '名前', es: 'Nombre' },
     'uptime.addUrl': { en: 'Address', zh: '地址', ja: 'アドレス', es: 'Dirección' },
@@ -2572,6 +2578,7 @@
         el('div', { class: 'side-list' }, [
           navLink(t('shell.wall'), 'wall'),
           navLink(t('uptime.title'), 'uptime'),
+          navLink(t('otel.title'), 'otel'),
           navLink(t('org.title'), 'org'),
           navLink(t('shell.health'), 'status'),
           navLink(t('shell.settings'), 'settings'),
@@ -2820,6 +2827,7 @@
       return website ? (website.name || website.domain || website.id) : t('shell.tvTitleName');
     }
     if (state.view === 'uptime') return t('uptime.title');
+    if (state.view === 'otel') return t('otel.title');
     if (state.view === 'status') return t('shell.health');
     if (state.view === 'org') {
       var org = orgById(state.orgId);
@@ -2849,6 +2857,10 @@
     }
     if (state.view === 'uptime') {
       renderUptime();
+      return;
+    }
+    if (state.view === 'otel') {
+      renderOtel();
       return;
     }
     if (state.view === 'org') {
@@ -3364,6 +3376,10 @@
     }
     if (view === 'uptime') {
       openUptime();
+      return;
+    }
+    if (view === 'otel') {
+      openOtel();
       return;
     }
     if (view === 'status') {
@@ -5169,6 +5185,16 @@
    * ⇒ ⇒ — not a website ⇒ ⇒ ⇒ — and the websites have their own question ⇒
    * ⇒ ⇒) ⇒ ⇒ ⇒.
    */
+  /** The telemetry page — the resources, the logs and the metrics. */
+  function openOtel() {
+    state.view = 'otel';
+    state.openSiteId = null;
+    writeHashState();
+    syncTitle();
+    renderOtel();
+    scheduleRefresh();
+  }
+
   function openUptime() {
     state.view = 'uptime';
     state.openSiteId = null;
@@ -5194,6 +5220,106 @@
     inner.appendChild(uptimeAddForm());
     inner.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-list' }));
     paintUptime(state.uptimeTargets || []);
+  }
+
+/**
+   * The telemetry — **what the OpenTelemetry data says.**
+   *
+   * **The resources, the logs and the metrics** ⇒ ⇒ — the three tables the
+   * instance keeps ⇒ ⇒ — and the names are OpenTelemetry's ⇒ ⇒ (the dotted
+   * ones ⇒ ⇒) ⇒ ⇒ ⇒.
+   */
+  function renderOtel() {
+    if (!wallRoot) return;
+    clear(wallRoot);
+    wallRoot.className = 'wall is-otel';
+
+    var body = el('div', { class: 'page-body' });
+    wallRoot.appendChild(body);
+    var inner = el('div', { class: 'page-body-inner' });
+    body.appendChild(inner);
+    inner.appendChild(el('p', { class: 'wall-sub', text: t('otel.subtitle') }));
+
+    var resources = el('div', { class: 'otel-list', id: 'sumimi-otel-resources' });
+    var logs = el('div', { class: 'otel-list', id: 'sumimi-otel-logs' });
+    var metrics = el('div', { class: 'otel-list', id: 'sumimi-otel-metrics' });
+    inner.appendChild(el('h3', { class: 'otel-head', text: t('otel.resources') }));
+    inner.appendChild(resources);
+    inner.appendChild(el('h3', { class: 'otel-head', text: t('otel.logs') }));
+    inner.appendChild(logs);
+    inner.appendChild(el('h3', { class: 'otel-head', text: t('otel.metrics') }));
+    inner.appendChild(metrics);
+
+    // **The three tables** ⇒ ⇒ — one request each ⇒ ⇒ ⇒.
+    request('/api/otel/resources').then(function (answer) {
+      paintOtel(resources, (answer.resources || []).map(function (resource) {
+        return [
+          { name: 'resource_id', value: resource.resource_id },
+          { name: 'kind', value: resource.kind },
+          { name: 'attributes', value: otelAttributes(resource.attributes) }
+        ];
+      }));
+    });
+    request('/api/otel/logs?limit=50').then(function (answer) {
+      paintOtel(logs, (answer.logs || []).map(function (log) {
+        return [
+          { name: 'timestamp', value: otelMoment(log.timestamp) },
+          { name: 'severity', value: log.severityText || log.severity_number || '' },
+          { name: 'state', value: log.state || '' },
+          { name: 'body', value: log.body || '' }
+        ];
+      }));
+    });
+    request('/api/otel/metrics?limit=50').then(function (answer) {
+      paintOtel(metrics, (answer.metrics || []).map(function (metric) {
+        return [
+          { name: 'name', value: metric.name },
+          { name: 'kind', value: metric.kind },
+          { name: 'value', value: metric.value === null ? '' : metric.value },
+          { name: 'unit', value: metric.unit || '' }
+        ];
+      }));
+    });
+  }
+
+  /**
+   * **The attributes of a row** — the dotted names, in a line.
+   */
+  function otelAttributes(attributes) {
+    if (!attributes) return '';
+    var text = attributes.attrsString || attributes.attrs_string || {};
+    var names = Object.keys(text).sort();
+    if (!names.length) return '';
+    return names.map(function (name) { return name + '=' + text[name]; }).join(' · ');
+  }
+
+  /**
+   * **A moment in nanoseconds** — as the reader knows it.
+   */
+  function otelMoment(nanos) {
+    if (!nanos) return '';
+    var date = new Date(nanos / 1000000);
+    return date.toISOString().replace('T', ' ').replace('Z', '');
+  }
+
+  /**
+   * **A list of rows** — the name and the value of each column.
+   */
+  function paintOtel(target, rows) {
+    clear(target);
+    if (!rows.length) {
+      target.appendChild(el('p', { class: 'otel-empty', text: t('otel.empty') }));
+      return;
+    }
+    rows.forEach(function (row) {
+      var cells = row.map(function (column) {
+        return el('span', { class: 'otel-cell' }, [
+          el('b', { class: 'otel-cell-name', text: column.name }),
+          el('span', { class: 'otel-cell-value', text: String(column.value) })
+        ]);
+      });
+      target.appendChild(el('div', { class: 'otel-row' }, cells));
+    });
   }
 
   /**
@@ -8183,6 +8309,8 @@
       loadTv();
     } else if (state.view === 'uptime') {
       openUptime();
+    } else if (state.view === 'otel') {
+      openOtel();
     } else if (state.view === 'status') {
       loadStatus().then(refreshStatus);
     } else if (state.view === 'sessions' || state.view === 'events') {
@@ -8313,6 +8441,9 @@
     if (state.view === 'uptime') {
       openUptime();
       scheduleRefresh();
+    } else if (state.view === 'otel') {
+      openOtel();
+      scheduleRefresh();
     } else if (state.view === 'org') {
       openOrg(state.orgId);
     } else if (state.view === 'status') {
@@ -8338,6 +8469,8 @@
         openSite(state.openSiteId);
       } else if (state.view === 'uptime') {
         openUptime();
+      } else if (state.view === 'otel') {
+        openOtel();
       } else if (state.view === 'status') {
         // **A link to a page opens that page** ⇒ ⇒ ⇒ (#view=status used to
         // show the wall ⇒ ⇒ ⇒ — the address said one thing and the screen
@@ -8374,6 +8507,8 @@
       openSite(state.openSiteId);
     } else if (state.view === 'uptime') {
       openUptime();
+    } else if (state.view === 'otel') {
+      openOtel();
     } else if (state.view === 'status') {
       openStatus();
     } else if (state.view === 'settings') {
