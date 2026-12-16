@@ -437,6 +437,132 @@ impl Attributes {
     }
 }
 
+/// **A map as a JSON object** — for the engines that keep a map in a text
+/// column ⇒ ⇒ ⇒.
+pub fn map_json(entries: &BTreeMap<String, String>) -> serde_json::Value {
+    let mut object = serde_json::Map::new();
+    for (key, value) in entries {
+        object.insert(key.clone(), serde_json::Value::String(value.clone()));
+    }
+    serde_json::Value::Object(object)
+}
+
+/// **A map of numbers as a JSON object** — the same, with the numbers.
+pub fn number_json(entries: &BTreeMap<String, f64>) -> serde_json::Value {
+    let mut object = serde_json::Map::new();
+    for (key, value) in entries {
+        object.insert(
+            key.clone(),
+            serde_json::Number::from_f64(*value)
+                .map(serde_json::Value::Number)
+                .unwrap_or(serde_json::Value::Null),
+        );
+    }
+    serde_json::Value::Object(object)
+}
+
+/// **A map out of a JSON object** — the text map.
+fn text_of(value: &serde_json::Value) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    if let serde_json::Value::Object(object) = value {
+        for (key, value) in object {
+            if let serde_json::Value::String(text) = value {
+                out.insert(key.clone(), text.clone());
+            }
+        }
+    }
+    out
+}
+
+/// **A map of numbers out of a JSON object** — the number map.
+fn numbers_of(value: &serde_json::Value) -> BTreeMap<String, f64> {
+    let mut out = BTreeMap::new();
+    if let serde_json::Value::Object(object) = value {
+        for (key, value) in object {
+            if let Some(number) = value.as_f64() {
+                out.insert(key.clone(), number);
+            }
+        }
+    }
+    out
+}
+
+/// **A log record out of a JSON row** — for the engines that answer in JSON.
+pub fn log_from_value(row: &serde_json::Value) -> Result<OtelLog> {
+    Ok(OtelLog {
+        resource_id: text(row, "resource_id"),
+        scope_name: optional_text(row, "scope_name"),
+        scope_version: optional_text(row, "scope_version"),
+        timestamp: row.get("timestamp").and_then(|value| value.as_i64()).unwrap_or(0),
+        observed_timestamp: row.get("observed_timestamp").and_then(|value| value.as_i64()),
+        severity_number: row.get("severity_number").and_then(|value| value.as_i64()),
+        severity_text: optional_text(row, "severity_text"),
+        body: optional_text(row, "body"),
+        trace_id: optional_text(row, "trace_id"),
+        span_id: optional_text(row, "span_id"),
+        flags: row.get("flags").and_then(|value| value.as_i64()),
+        attributes: Attributes {
+            string: text_of(row.get("attrs_string").unwrap_or(&serde_json::Value::Null)),
+            number: numbers_of(row.get("attrs_number").unwrap_or(&serde_json::Value::Null)),
+            date: BTreeMap::new(),
+        },
+        state: optional_text(row, "state"),
+        state_from: optional_text(row, "state_from"),
+        state_to: optional_text(row, "state_to"),
+        comment: optional_text(row, "comment"),
+    })
+}
+
+/// **A metric point out of a JSON row**.
+pub fn metric_from_value(row: &serde_json::Value) -> Result<OtelMetric> {
+    Ok(OtelMetric {
+        resource_id: text(row, "resource_id"),
+        scope_name: optional_text(row, "scope_name"),
+        scope_version: optional_text(row, "scope_version"),
+        name: text(row, "name"),
+        kind: text(row, "kind"),
+        timestamp: row.get("timestamp").and_then(|value| value.as_i64()).unwrap_or(0),
+        value: row.get("value").and_then(|value| value.as_f64()),
+        unit: optional_text(row, "unit"),
+        is_monotonic: row.get("is_monotonic").and_then(|value| value.as_bool()),
+        count: row.get("count").and_then(|value| value.as_i64()),
+        sum: row.get("sum").and_then(|value| value.as_f64()),
+        min: row.get("min").and_then(|value| value.as_f64()),
+        max: row.get("max").and_then(|value| value.as_f64()),
+        buckets: numbers_of(row.get("bucket_counts").unwrap_or(&serde_json::Value::Null)),
+        attributes: Attributes {
+            string: text_of(row.get("attrs_string").unwrap_or(&serde_json::Value::Null)),
+            number: numbers_of(row.get("attrs_number").unwrap_or(&serde_json::Value::Null)),
+            date: BTreeMap::new(),
+        },
+    })
+}
+
+/// **A resource out of a JSON row**.
+pub fn resource_from_value(row: &serde_json::Value) -> Result<OtelResource> {
+    Ok(OtelResource {
+        resource_id: text(row, "resource_id"),
+        kind: text(row, "kind"),
+        schema_url: optional_text(row, "schema_url"),
+        attributes: Attributes {
+            string: text_of(row.get("attrs_string").unwrap_or(&serde_json::Value::Null)),
+            number: numbers_of(row.get("attrs_number").unwrap_or(&serde_json::Value::Null)),
+            date: BTreeMap::new(),
+        },
+        known: BTreeMap::new(),
+    })
+}
+
+/// **The text of a column** — the empty string when it is not there.
+fn text(row: &serde_json::Value, name: &str) -> String {
+    optional_text(row, name).unwrap_or_default()
+}
+
+/// **The text of a column that may be null**.
+fn optional_text(row: &serde_json::Value, name: &str) -> Option<String> {
+    row.get(name).and_then(|value| value.as_str()).map(|value| value.to_string())
+}
+
 /// **A resource, as we keep it.**
 #[derive(Debug, Default, Clone, serde::Serialize)]
 pub struct OtelResource {

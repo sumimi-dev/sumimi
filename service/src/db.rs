@@ -173,7 +173,7 @@ const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
 ///
 /// ⇒ ⇒ **They are in the org's folder** ⇒ ⇒ — the org's data is one
 /// directory ⇒ ⇒ and deleting the org deletes them with it ⇒ ⇒ ⇒.
-const ORG_TABLES: &[(&str, &[crate::schema::Column])] = &[
+pub const ORG_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("uptime_check", crate::schema::UPTIME_CHECK),
     ("otel_resource", crate::schema::OTEL_RESOURCE),
     ("otel_host", crate::schema::OTEL_HOST),

@@ -1802,6 +1802,214 @@ impl Storage for PostgresBackend {
         })
     }
 
+fn write_otel(
+        &self,
+        org_id: &str,
+        resources: &[crate::otel::OtelResource],
+        logs: &[crate::otel::OtelLog],
+        metrics: &[crate::otel::OtelMetric],
+    ) -> Result<()> {
+        // **The org is a column here** ⇒ ⇒ — a server backend has no folders
+        // ⇒ ⇒ and the rows of two orgs live in the same table ⇒ ⇒ ⇒.
+        let org_id = org_id.to_string();
+        self.with(|client| async move {
+            let mut client = client;
+            let tx = client.transaction().await?;
+            for resource in resources {
+                tx.execute(
+                    "INSERT INTO otel_resource (resource_id, org_id, kind, schema_url, attrs_string, attrs_number, attrs_date)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7)
+                     ON CONFLICT (resource_id) DO UPDATE SET
+                        org_id = excluded.org_id, kind = excluded.kind,
+                        schema_url = excluded.schema_url, attrs_string = excluded.attrs_string,
+                        attrs_number = excluded.attrs_number, attrs_date = excluded.attrs_date",
+                    &[
+                        &resource.resource_id,
+                        &org_id,
+                        &resource.kind,
+                        &resource.schema_url,
+                        &crate::otel::map_json(&resource.attributes.string),
+                        &crate::otel::number_json(&resource.attributes.number),
+                        &crate::otel::map_json(&resource.attributes.date),
+                    ],
+                )
+                .await?;
+                // **The well-known attributes go into the kind's own table**
+                // ⇒ ⇒ — so a query filters on a column and not on a map ⇒ ⇒.
+                let kind_table = match resource.kind.as_str() {
+                    "host" => Some("otel_host"),
+                    "container" => Some("otel_container"),
+                    "cloud" => Some("otel_cloud"),
+                    "process" => Some("otel_process"),
+                    "service" => Some("otel_service"),
+                    _ => None,
+                };
+                let Some(kind_table) = kind_table else { continue };
+                for (column, value) in &resource.known {
+                    let column = column.clone();
+                    let value = value.clone();
+                    let sql = format!(
+                        "INSERT INTO {kind_table} (resource_id, org_id, {column})
+                         VALUES ($1, $2, $3)
+                         ON CONFLICT (resource_id) DO UPDATE SET org_id = excluded.org_id, {column} = excluded.{column}"
+                    );
+                    let pid = value.parse::<i32>().ok();
+                    let value = if column == "process_pid" {
+                        pid.map(|pid| pid.to_string())
+                    } else {
+                        Some(value)
+                    };
+                    tx.execute(
+                        &sql,
+                        &[&resource.resource_id, &org_id, &value],
+                    )
+                    .await?;
+                }
+            }
+            for log in logs {
+                tx.execute(
+                    "INSERT INTO otel_log (resource_id, org_id, scope_name, scope_version, timestamp,
+                            observed_timestamp, severity_number, severity_text, body, trace_id, span_id,
+                            flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
+                    &[
+                        &log.resource_id,
+                        &org_id,
+                        &log.scope_name,
+                        &log.scope_version,
+                        &log.timestamp,
+                        &log.observed_timestamp,
+                        &log.severity_number,
+                        &log.severity_text,
+                        &log.body,
+                        &log.trace_id,
+                        &log.span_id,
+                        &log.flags,
+                        &crate::otel::map_json(&log.attributes.string),
+                        &crate::otel::number_json(&log.attributes.number),
+                        &crate::otel::map_json(&log.attributes.date),
+                        &log.state,
+                        &log.state_from,
+                        &log.state_to,
+                        &log.comment,
+                    ],
+                )
+                .await?;
+            }
+            for metric in metrics {
+                tx.execute(
+                    "INSERT INTO otel_metric (resource_id, org_id, scope_name, scope_version, name, kind,
+                            timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts,
+                            attrs_string, attrs_number, attrs_date)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
+                    &[
+                        &metric.resource_id,
+                        &org_id,
+                        &metric.scope_name,
+                        &metric.scope_version,
+                        &metric.name,
+                        &metric.kind,
+                        &metric.timestamp,
+                        &metric.value,
+                        &metric.unit,
+                        &metric.is_monotonic,
+                        &metric.count,
+                        &metric.sum,
+                        &metric.min,
+                        &metric.max,
+                        &crate::otel::number_json(&metric.buckets),
+                        &crate::otel::map_json(&metric.attributes.string),
+                        &crate::otel::number_json(&metric.attributes.number),
+                        &crate::otel::map_json(&metric.attributes.date),
+                    ],
+                )
+                .await?;
+            }
+            tx.commit().await?;
+            Ok(())
+        })
+    }
+
+    fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
+        let limit = limit.clamp(1, 10_000);
+        let org_id = org_id.to_string();
+        self.with(|client| async move {
+            let rows = client
+                .query(
+                    "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp,
+                            severity_number, severity_text, body, trace_id, span_id, flags,
+                            attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment
+                     FROM otel_log WHERE org_id = $1 ORDER BY timestamp DESC LIMIT $2",
+                    &[&org_id, &limit],
+                )
+                .await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                out.push(otel_log_from(row)?);
+            }
+            Ok(out)
+        })
+    }
+
+    fn otel_metrics(
+        &self,
+        org_id: &str,
+        name: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<crate::otel::OtelMetric>> {
+        let limit = limit.clamp(1, 10_000);
+        let org_id = org_id.to_string();
+        self.with(|client| async move {
+            let rows = match name {
+                Some(name) => {
+                    client
+                        .query(
+                            "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value,
+                                    unit, is_monotonic, count, sum, min, max, bucket_counts,
+                                    attrs_string, attrs_number, attrs_date
+                             FROM otel_metric WHERE org_id = $1 AND name = $2 ORDER BY timestamp DESC LIMIT $3",
+                            &[&org_id, &name, &limit],
+                        )
+                        .await?
+                }
+                None => {
+                    client
+                        .query(
+                            "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value,
+                                    unit, is_monotonic, count, sum, min, max, bucket_counts,
+                                    attrs_string, attrs_number, attrs_date
+                             FROM otel_metric WHERE org_id = $1 ORDER BY timestamp DESC LIMIT $2",
+                            &[&org_id, &limit],
+                        )
+                        .await?
+                }
+            };
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                out.push(otel_metric_from(row)?);
+            }
+            Ok(out)
+        })
+    }
+
+    fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
+        let org_id = org_id.to_string();
+        self.with(|client| async move {
+            let rows = client
+                .query(
+                    "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date
+                     FROM otel_resource WHERE org_id = $1 ORDER BY resource_id",
+                    &[&org_id],
+                )
+                .await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                out.push(otel_resource_from(row)?);
+            }
+            Ok(out)
+        })
+    }
+
     fn delete_before(
         &self,
         before: chrono::NaiveDateTime,
@@ -2300,6 +2508,97 @@ fn bytea(bytes: &[u8]) -> String {
     text
 }
 
+// --------------------------------------------------------------------------------------
+// The telemetry
+// --------------------------------------------------------------------------------------
+
+/// **A log record, read back.**
+fn otel_log_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelLog> {
+    use crate::row::Row as _;
+    let row = PgRow(row);
+    Ok(crate::otel::OtelLog {
+        resource_id: row.text("resource_id")?.unwrap_or_default(),
+        scope_name: row.text("scope_name")?,
+        scope_version: row.text("scope_version")?,
+        timestamp: row.int("timestamp")?.unwrap_or(0),
+        observed_timestamp: row.int("observed_timestamp")?,
+        severity_number: row.int("severity_number")?,
+        severity_text: row.text("severity_text")?,
+        body: row.text("body")?,
+        trace_id: row.text("trace_id")?,
+        span_id: row.text("span_id")?,
+        flags: row.int("flags")?,
+        attributes: crate::otel::Attributes {
+            string: row.map_text("attrs_string")?.unwrap_or_default().into_iter().collect(),
+            number: row.map_number("attrs_number")?.unwrap_or_default().into_iter().collect(),
+            date: row
+                .map_time("attrs_date")?
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(key, value)| (key, value.to_string()))
+                .collect(),
+        },
+        state: row.text("state")?,
+        state_from: row.text("state_from")?,
+        state_to: row.text("state_to")?,
+        comment: row.text("comment")?,
+    })
+}
+
+/// **A metric point, read back.**
+fn otel_metric_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelMetric> {
+    use crate::row::Row as _;
+    let row = PgRow(row);
+    Ok(crate::otel::OtelMetric {
+        resource_id: row.text("resource_id")?.unwrap_or_default(),
+        scope_name: row.text("scope_name")?,
+        scope_version: row.text("scope_version")?,
+        name: row.text("name")?.unwrap_or_default(),
+        kind: row.text("kind")?.unwrap_or_default(),
+        timestamp: row.int("timestamp")?.unwrap_or(0),
+        value: row.float("value")?,
+        unit: row.text("unit")?,
+        is_monotonic: row.bool("is_monotonic")?,
+        count: row.int("count")?,
+        sum: row.float("sum")?,
+        min: row.float("min")?,
+        max: row.float("max")?,
+        buckets: row.map_number("bucket_counts")?.unwrap_or_default().into_iter().collect(),
+        attributes: crate::otel::Attributes {
+            string: row.map_text("attrs_string")?.unwrap_or_default().into_iter().collect(),
+            number: row.map_number("attrs_number")?.unwrap_or_default().into_iter().collect(),
+            date: row
+                .map_time("attrs_date")?
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(key, value)| (key, value.to_string()))
+                .collect(),
+        },
+    })
+}
+
+/// **A resource, read back.**
+fn otel_resource_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelResource> {
+    use crate::row::Row as _;
+    let row = PgRow(row);
+    Ok(crate::otel::OtelResource {
+        resource_id: row.text("resource_id")?.unwrap_or_default(),
+        kind: row.text("kind")?.unwrap_or_default(),
+        schema_url: row.text("schema_url")?,
+        attributes: crate::otel::Attributes {
+            string: row.map_text("attrs_string")?.unwrap_or_default().into_iter().collect(),
+            number: row.map_number("attrs_number")?.unwrap_or_default().into_iter().collect(),
+            date: row
+                .map_time("attrs_date")?
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(key, value)| (key, value.to_string()))
+                .collect(),
+        },
+        known: Default::default(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2407,3 +2706,4 @@ mod tests {
         assert_eq!(PgDialect.revenue_table("site-1"), "revenue");
     }
 }
+

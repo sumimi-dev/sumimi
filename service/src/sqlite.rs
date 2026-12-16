@@ -391,6 +391,8 @@ pub struct SqliteBackend {
     /// attachment belongs to the connection, not to the database — so the set
     /// says which files exist, not which connections have them.
     sites: Mutex<HashSet<String>>,
+    /// The orgs whose file is attached.
+    orgs_attached: Mutex<HashSet<String>>,
     /// The visit ids — the counter that mints them.
     ///
     /// It is a **second counter**, in the visit layout (version 9): the event
@@ -575,6 +577,7 @@ impl SqliteBackend {
             path: path.to_path_buf(),
             layout: Layout::PerSite,
             sites: Mutex::new(HashSet::new()),
+            orgs_attached: Mutex::new(HashSet::new()),
             event_ids: crate::event_id::Generator::new(0),
             visit_ids: crate::event_id::Generator::with_version(
                 crate::event_id::VISIT_VERSION,
@@ -656,6 +659,7 @@ impl SqliteBackend {
             path: PathBuf::from(":memory:"),
             layout: Layout::Flat,
             sites: Mutex::new(HashSet::new()),
+            orgs_attached: Mutex::new(HashSet::new()),
             event_ids: crate::event_id::Generator::new(0),
             visit_ids: crate::event_id::Generator::with_version(
                 crate::event_id::VISIT_VERSION,
@@ -826,6 +830,29 @@ impl SqliteBackend {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .insert(website_id.to_string(), org_id.to_string());
+    }
+
+    /// **Attach an org's file** — the uptime's checks and the telemetry live
+    /// there ⇒ ⇒.
+    fn attach_org(&self, org_id: &str) -> Result<String> {
+        let alias = crate::db::org_alias(org_id);
+        {
+            let attached = self.orgs_attached.lock().unwrap_or_else(|e| e.into_inner());
+            if attached.contains(org_id) {
+                return Ok(alias);
+            }
+        }
+        let file = org_file(&self.path, org_id)?;
+        {
+            let conn = self.writer.lock().unwrap_or_else(|e| e.into_inner());
+            attach_site(&conn, &file, &alias)?;
+            init_org_schema(&conn, &alias)?;
+        }
+        self.orgs_attached
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(org_id.to_string());
+        Ok(alias)
     }
 
     /// Make sure the site's file is attached to the writer, and return its alias.
@@ -1292,6 +1319,58 @@ fn attached_aliases(conn: &Connection) -> Result<Vec<String>> {
 /// qualified — it is a syntax error. The index's **own** name may be: naming
 /// it `s_….website_event_website_created` is what tells SQLite which database
 /// the table is in, and where the index is to live.
+/// **The org's own file** — the uptime's checks and the telemetry.
+fn init_org_schema(conn: &Connection, alias: &str) -> Result<()> {
+    let mut ddl = String::new();
+    for (table, columns) in crate::db::ORG_TABLES {
+        ddl.push_str(&crate::schema::table_ddl(
+            &format!("{alias}.{table}"),
+            columns,
+            &Sqlite,
+        ));
+        ddl.push('\n');
+    }
+    conn.execute_batch(&ddl)?;
+    Ok(())
+}
+
+/// **The file of an org** — the data that belongs to the org and not to one
+/// site.
+fn org_file(path: &Path, org_id: &str) -> Result<PathBuf> {
+    let file = crate::db::org_path(path, org_id, "sqlite");
+    if let Some(parent) = file.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(|e| {
+                anyhow::anyhow!("creating the org's directory {}: {e}", parent.display())
+            })?;
+        }
+    }
+    Ok(file)
+}
+
+/// **One row as a JSON value** — the shape the telemetry's readers take.
+fn sqlite_json(row: &rusqlite::Row<'_>, index: usize) -> Result<serde_json::Value> {
+    let mut object = serde_json::Map::new();
+    let count = row.as_ref().column_count();
+    for column in 0..count {
+        let name = row.as_ref().column_name(column)?.to_string();
+        let value = match row.get_ref(column)? {
+            rusqlite::types::ValueRef::Null => serde_json::Value::Null,
+            rusqlite::types::ValueRef::Integer(value) => serde_json::Value::from(value),
+            rusqlite::types::ValueRef::Real(value) => serde_json::Value::from(value),
+            rusqlite::types::ValueRef::Text(value) => {
+                serde_json::Value::String(String::from_utf8_lossy(value).to_string())
+            }
+            rusqlite::types::ValueRef::Blob(value) => {
+                serde_json::Value::String(String::from_utf8_lossy(value).to_string())
+            }
+        };
+        object.insert(name, value);
+    }
+    let _ = index;
+    Ok(serde_json::Value::Object(object))
+}
+
 fn init_site_schema(conn: &Connection, alias: &str) -> Result<()> {
     let mut ddl = String::new();
     for (table, columns) in SITE_TABLES {
@@ -2033,6 +2112,175 @@ impl Storage for SqliteBackend {
             })?;
         }
         Ok(())
+    }
+
+fn write_otel(
+        &self,
+        org_id: &str,
+        resources: &[crate::otel::OtelResource],
+        logs: &[crate::otel::OtelLog],
+        metrics: &[crate::otel::OtelMetric],
+    ) -> Result<()> {
+        // **The telemetry lives in the org's file** ⇒ ⇒ ⇒.
+        let alias = self.attach_org(org_id)?;
+        self.with(|conn| {
+            let tx = conn.transaction()?;
+            for resource in resources {
+                tx.execute(
+                    &format!("INSERT INTO {alias}.otel_resource (resource_id, org_id, kind, schema_url, attrs_string, attrs_number, attrs_date)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                     ON CONFLICT (resource_id) DO UPDATE SET
+                        org_id = excluded.org_id, kind = excluded.kind,
+                        schema_url = excluded.schema_url, attrs_string = excluded.attrs_string,
+                        attrs_number = excluded.attrs_number, attrs_date = excluded.attrs_date"),
+                    params![
+                        resource.resource_id,
+                        org_id,
+                        resource.kind,
+                        resource.schema_url,
+                        serde_json::to_string(&crate::otel::map_json(&resource.attributes.string))?,
+                        serde_json::to_string(&crate::otel::number_json(&resource.attributes.number))?,
+                        serde_json::to_string(&crate::otel::map_json(&resource.attributes.date))?,
+                    ],
+                )?;
+            }
+            for log in logs {
+                tx.execute(
+                    &format!("INSERT INTO {alias}.otel_log (resource_id, org_id, scope_name, scope_version, timestamp,
+                            observed_timestamp, severity_number, severity_text, body, trace_id, span_id,
+                            flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)"),
+                    params![
+                        log.resource_id,
+                        org_id,
+                        log.scope_name,
+                        log.scope_version,
+                        log.timestamp,
+                        log.observed_timestamp,
+                        log.severity_number,
+                        log.severity_text,
+                        log.body,
+                        log.trace_id,
+                        log.span_id,
+                        log.flags,
+                        serde_json::to_string(&crate::otel::map_json(&log.attributes.string))?,
+                        serde_json::to_string(&crate::otel::number_json(&log.attributes.number))?,
+                        serde_json::to_string(&crate::otel::map_json(&log.attributes.date))?,
+                        log.state,
+                        log.state_from,
+                        log.state_to,
+                        log.comment,
+                    ],
+                )?;
+            }
+            for metric in metrics {
+                tx.execute(
+                    &format!("INSERT INTO {alias}.otel_metric (resource_id, org_id, scope_name, scope_version, name, kind,
+                            timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts,
+                            attrs_string, attrs_number, attrs_date)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"),
+                    params![
+                        metric.resource_id,
+                        org_id,
+                        metric.scope_name,
+                        metric.scope_version,
+                        metric.name,
+                        metric.kind,
+                        metric.timestamp,
+                        metric.value,
+                        metric.unit,
+                        metric.is_monotonic,
+                        metric.count,
+                        metric.sum,
+                        metric.min,
+                        metric.max,
+                        serde_json::to_string(&crate::otel::number_json(&metric.buckets))?,
+                        serde_json::to_string(&crate::otel::map_json(&metric.attributes.string))?,
+                        serde_json::to_string(&crate::otel::number_json(&metric.attributes.number))?,
+                        serde_json::to_string(&crate::otel::map_json(&metric.attributes.date))?,
+                    ],
+                )?;
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
+        let alias = self.attach_org(org_id)?;
+        let limit = limit.clamp(1, 10_000);
+        self.with(|conn| {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp,
+                        severity_number, severity_text, body, trace_id, span_id, flags,
+                        attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment
+                 FROM {alias}.otel_log ORDER BY timestamp DESC LIMIT ?"
+            ))?;
+            let mut rows = stmt.query(params![limit])?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push(crate::otel::log_from_value(&sqlite_json(row, 0)?)?);
+            }
+            Ok(out)
+        })
+    }
+
+    fn otel_metrics(
+        &self,
+        org_id: &str,
+        name: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<crate::otel::OtelMetric>> {
+        let alias = self.attach_org(org_id)?;
+        let limit = limit.clamp(1, 10_000);
+        self.with(|conn| {
+            let (sql, parameter): (String, Option<String>) = match name {
+                Some(name) => (
+                    format!(
+                        "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value,
+                                unit, is_monotonic, count, sum, min, max, bucket_counts,
+                                attrs_string, attrs_number, attrs_date
+                         FROM {alias}.otel_metric WHERE name = ?1 ORDER BY timestamp DESC LIMIT ?2"
+                    ),
+                    Some(name.to_string()),
+                ),
+                None => (
+                    format!(
+                        "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value,
+                                unit, is_monotonic, count, sum, min, max, bucket_counts,
+                                attrs_string, attrs_number, attrs_date
+                         FROM {alias}.otel_metric ORDER BY timestamp DESC LIMIT ?1"
+                    ),
+                    None,
+                ),
+            };
+            let mut stmt = conn.prepare(&sql)?;
+            let mut rows = match &parameter {
+                Some(name) => stmt.query(params![name, limit])?,
+                None => stmt.query(params![limit])?,
+            };
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push(crate::otel::metric_from_value(&sqlite_json(row, 0)?)?);
+            }
+            Ok(out)
+        })
+    }
+
+    fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
+        let alias = self.attach_org(org_id)?;
+        self.with(|conn| {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date
+                 FROM {alias}.otel_resource ORDER BY resource_id"
+            ))?;
+            let mut rows = stmt.query([])?;
+            let mut out = Vec::new();
+            while let Some(row) = rows.next()? {
+                out.push(crate::otel::resource_from_value(&sqlite_json(row, 0)?)?);
+            }
+            Ok(out)
+        })
     }
 
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {

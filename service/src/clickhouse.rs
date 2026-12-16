@@ -1369,6 +1369,154 @@ impl Storage for ClickHouseBackend {
         self.insert("uptime_check", &rows)
     }
 
+fn write_otel(
+        &self,
+        org_id: &str,
+        resources: &[crate::otel::OtelResource],
+        logs: &[crate::otel::OtelLog],
+        metrics: &[crate::otel::OtelMetric],
+    ) -> Result<()> {
+        // **The org is a column here** ⇒ ⇒ — a server backend has no folders
+        // ⇒ ⇒ ⇒.
+        let mut rows: Vec<String> = Vec::new();
+        for resource in resources {
+            rows.push(
+                serde_json::json!({
+                    "resource_id": resource.resource_id,
+                    "org_id": org_id,
+                    "kind": resource.kind,
+                    "schema_url": resource.schema_url,
+                    "attrs_string": crate::otel::map_json(&resource.attributes.string),
+                    "attrs_number": crate::otel::number_json(&resource.attributes.number),
+                    "attrs_date": crate::otel::map_json(&resource.attributes.date),
+                })
+                .to_string(),
+            );
+        }
+        self.insert("otel_resource", &rows)?;
+
+        let mut rows: Vec<String> = Vec::new();
+        for log in logs {
+            rows.push(
+                serde_json::json!({
+                    "resource_id": log.resource_id,
+                    "org_id": org_id,
+                    "scope_name": log.scope_name,
+                    "scope_version": log.scope_version,
+                    "timestamp": log.timestamp,
+                    "observed_timestamp": log.observed_timestamp,
+                    "severity_number": log.severity_number,
+                    "severity_text": log.severity_text,
+                    "body": log.body,
+                    "trace_id": log.trace_id,
+                    "span_id": log.span_id,
+                    "flags": log.flags,
+                    "attrs_string": crate::otel::map_json(&log.attributes.string),
+                    "attrs_number": crate::otel::number_json(&log.attributes.number),
+                    "attrs_date": crate::otel::map_json(&log.attributes.date),
+                    "state": log.state,
+                    "state_from": log.state_from,
+                    "state_to": log.state_to,
+                    "comment": log.comment,
+                })
+                .to_string(),
+            );
+        }
+        self.insert("otel_log", &rows)?;
+
+        let mut rows: Vec<String> = Vec::new();
+        for metric in metrics {
+            rows.push(
+                serde_json::json!({
+                    "resource_id": metric.resource_id,
+                    "org_id": org_id,
+                    "scope_name": metric.scope_name,
+                    "scope_version": metric.scope_version,
+                    "name": metric.name,
+                    "kind": metric.kind,
+                    "timestamp": metric.timestamp,
+                    "value": metric.value,
+                    "unit": metric.unit,
+                    "is_monotonic": metric.is_monotonic,
+                    "count": metric.count,
+                    "sum": metric.sum,
+                    "min": metric.min,
+                    "max": metric.max,
+                    "bucket_counts": crate::otel::number_json(&metric.buckets),
+                    "attrs_string": crate::otel::map_json(&metric.attributes.string),
+                    "attrs_number": crate::otel::number_json(&metric.attributes.number),
+                    "attrs_date": crate::otel::map_json(&metric.attributes.date),
+                })
+                .to_string(),
+            );
+        }
+        self.insert("otel_metric", &rows)
+    }
+
+    fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
+        let limit = limit.clamp(1, 10_000);
+        let rows = self.rows(&format!(
+            "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp, \
+                    severity_number, severity_text, body, trace_id, span_id, flags, \
+                    attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment \
+             FROM otel_log WHERE org_id = {org} ORDER BY timestamp DESC LIMIT {limit}",
+            org = quote(org_id),
+            limit = limit,
+        ))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(crate::otel::log_from_value(row)?);
+        }
+        Ok(out)
+    }
+
+    fn otel_metrics(
+        &self,
+        org_id: &str,
+        name: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<crate::otel::OtelMetric>> {
+        let limit = limit.clamp(1, 10_000);
+        let rows = match name {
+            Some(name) => self.rows(&format!(
+                "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value, \
+                        unit, is_monotonic, count, sum, min, max, bucket_counts, \
+                        attrs_string, attrs_number, attrs_date \
+                 FROM otel_metric WHERE org_id = {org} AND name = {name} \
+                 ORDER BY timestamp DESC LIMIT {limit}",
+                org = quote(org_id),
+                name = quote(name),
+                limit = limit,
+            ))?,
+            None => self.rows(&format!(
+                "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value, \
+                        unit, is_monotonic, count, sum, min, max, bucket_counts, \
+                        attrs_string, attrs_number, attrs_date \
+                 FROM otel_metric WHERE org_id = {org} ORDER BY timestamp DESC LIMIT {limit}",
+                org = quote(org_id),
+                limit = limit,
+            ))?,
+        };
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(crate::otel::metric_from_value(row)?);
+        }
+        Ok(out)
+    }
+
+    fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
+        let rows = self.rows(&format!(
+            "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date \
+             FROM otel_resource WHERE org_id = {org} ORDER BY resource_id",
+            org = quote(org_id),
+        ))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(crate::otel::resource_from_value(row)?);
+        }
+        Ok(out)
+    }
+
     fn uptime_checks(
         &self,
         _org_id: &str,
