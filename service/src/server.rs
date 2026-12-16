@@ -484,6 +484,15 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     // **The instance's own org** — made before the data plane opens, so a
     // site with no org yet knows where it goes.
     let default_org = default_org(instance.as_ref(), &config.admin_user)?;
+    // **The watched servers with no org get one** ⇒ ⇒ — the ones from before
+    // the orgs existed ⇒ ⇒ — and the checks land in its folder ⇒ ⇒ ⇒.
+    for target in instance.uptime_targets()? {
+        if target.org_id.is_empty() {
+            let mut target = target;
+            target.org_id = default_org.clone();
+            instance.add_uptime_target(&target)?;
+        }
+    }
     // **The org map** — the control plane's answer, and the authority.
     let orgs = crate::db::Orgs {
         default: default_org.clone(),
@@ -496,6 +505,16 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         targets: instance
             .uptime_target_orgs()?
             .into_iter()
+            // **A target with no org of its own is the instance's** ⇒ ⇒ —
+            // the ones from before the orgs existed ⇒ ⇒ ⇒.
+            .map(|(target, org)| {
+                let org = if org.is_empty() {
+                    default_org.clone()
+                } else {
+                    org
+                };
+                (target, org)
+            })
             .collect::<std::collections::HashMap<_, _>>(),
     };
     let storage = open_storage(&config, &args.backend, &orgs)?;

@@ -672,17 +672,31 @@ pub fn attach_org(conn: &Connection, path: &Path, org_id: &str) -> Result<String
 pub fn migrate_uptime_checks(
     conn: &Connection,
     targets: &HashMap<String, String>,
+    default_org: &str,
 ) -> Result<()> {
-    if !column_exists(conn, "uptime_check", "target_id") {
+    // **The main file's own table** ⇒ ⇒ — the org's files have one too ⇒ ⇒
+    // and the rows move from the main file into them ⇒ ⇒ ⇒.
+    let tables: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM information_schema.tables \
+             WHERE table_name = 'uptime_check' AND table_catalog = 'main'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    if tables == 0 {
         return Ok(());
     }
     // **The targets of each org** ⇒ ⇒.
     let mut by_org: HashMap<String, Vec<String>> = HashMap::new();
     for (target, org) in targets {
-        by_org
-            .entry(org.clone())
-            .or_default()
-            .push(target.clone());
+        // **A target with no org of its own is the instance's** ⇒ ⇒ ⇒.
+        let org = if org.is_empty() {
+            default_org.to_string()
+        } else {
+            org.clone()
+        };
+        by_org.entry(org).or_default().push(target.clone());
     }
     for (org, ids) in by_org {
         let alias = org_alias(&org);

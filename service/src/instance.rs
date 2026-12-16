@@ -445,6 +445,26 @@ CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
         if !columns.iter().any(|name| name == "access_code") {
             conn.execute("ALTER TABLE team ADD COLUMN access_code TEXT", [])?;
         }
+        // **The org a watched server belongs to** ⇒ ⇒ — the checks live in the
+        // org's folder ⇒ ⇒ so the target has to say which one ⇒ ⇒ ⇒.
+        //
+        // **The column comes after the fact** ⇒ ⇒ (SQLite has no
+        // `ADD COLUMN IF NOT EXISTS` ⇒ ⇒) ⇒ ⇒ ⇒.
+        let columns = {
+            let mut stmt = conn.prepare("PRAGMA table_info(uptime_target)")?;
+            let mut names = Vec::new();
+            let mut rows = stmt.query([])?;
+            while let Some(row) = rows.next()? {
+                names.push(row.get::<_, String>(1)?);
+            }
+            names
+        };
+        if !columns.iter().any(|name| name == "org_id") {
+            conn.execute(
+                "ALTER TABLE uptime_target ADD COLUMN org_id TEXT NOT NULL DEFAULT ''",
+                [],
+            )?;
+        }
         // **The index comes after the column** — an existing table has neither
         // until the line above.
         conn.execute(

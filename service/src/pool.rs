@@ -743,7 +743,9 @@ impl Db {
         db.attach_all_orgs()?;
         // **The uptime's checks move into the orgs' files** ⇒ ⇒ — the v19
         // layout had them in the main file ⇒ ⇒ ⇒.
-        db.with_write(|conn| crate::db::migrate_uptime_checks(conn, &orgs.targets))?;
+        db.with_write(|conn| {
+            crate::db::migrate_uptime_checks(conn, &orgs.targets, &orgs.default)
+        })?;
 
         // The ids start above every id that is in use, in any of the files.
         let counter = db.largest_counter()?;
@@ -846,6 +848,13 @@ impl Db {
 
     /// Make sure the org's file is attached, and return its alias.
     pub fn ensure_org(&self, org_id: &str) -> Result<String> {
+        // **An empty org is the instance's own** ⇒ ⇒ — the org of a target
+        // that has none yet ⇒ ⇒ ⇒.
+        let org_id = if org_id.is_empty() {
+            self.default_org.as_str()
+        } else {
+            org_id
+        };
         let alias = crate::db::org_alias(org_id);
         let mut attached = self.orgs_attached.lock().unwrap_or_else(|e| e.into_inner());
         if attached.contains(org_id) {
