@@ -49,6 +49,9 @@ impl Types for ClickHouse {
     fn time(&self) -> String {
         "DateTime64(3)".to_string()
     }
+    fn time_nano(&self) -> String {
+        "DateTime64(9)".to_string()
+    }
     fn bool(&self) -> String {
         "Bool".to_string()
     }
@@ -95,6 +98,9 @@ impl Types for Sqlite {
         "REAL".to_string()
     }
     fn time(&self) -> String {
+        "INTEGER".to_string()
+    }
+    fn time_nano(&self) -> String {
         "INTEGER".to_string()
     }
     fn bool(&self) -> String {

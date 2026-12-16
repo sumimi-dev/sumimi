@@ -8,6 +8,7 @@ pub mod auth;
 pub mod collect;
 pub mod dashboard;
 pub mod health;
+pub mod otel;
 pub mod sessions;
 pub mod status;
 pub mod stats;
@@ -553,6 +554,13 @@ pub fn router(state: AppState) -> Router {
                 )),
         )
         .route("/api/heartbeat", get(health::heartbeat))
+        // **The telemetry** — the receivers are OTLP's own addresses ⇒ ⇒, and
+        // the reads are ours ⇒ ⇒.
+        .route("/v1/logs", post(otel::logs))
+        .route("/v1/metrics", post(otel::metrics))
+        .route("/api/otel/logs", get(otel::read_logs))
+        .route("/api/otel/metrics", get(otel::read_metrics))
+        .route("/api/otel/resources", get(otel::read_resources))
         // The instance's own health — the self-check.
         .route("/api/status", get(status::status))
         .route("/api/status/samples", get(status::samples))

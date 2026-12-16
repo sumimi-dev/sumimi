@@ -85,6 +85,10 @@ impl crate::schema::Types for Sqlite {
         // Microseconds since the epoch — an integer comparison.
         "INTEGER".to_string()
     }
+    fn time_nano(&self) -> String {
+        // Nanoseconds since the epoch — an integer comparison.
+        "INTEGER".to_string()
+    }
     fn bool(&self) -> String {
         "BOOLEAN".to_string()
     }
@@ -105,6 +109,16 @@ const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
     // They are in the main file because a target is not a site: it belongs to
     // the instance, not to a customer.
     ("uptime_check", crate::schema::UPTIME_CHECK),
+    // **The telemetry** — the OpenTelemetry family. The resources, the
+    // signals, and the well-known attributes of the resources, typed.
+    ("otel_resource", crate::schema::OTEL_RESOURCE),
+    ("otel_host", crate::schema::OTEL_HOST),
+    ("otel_container", crate::schema::OTEL_CONTAINER),
+    ("otel_cloud", crate::schema::OTEL_CLOUD),
+    ("otel_process", crate::schema::OTEL_PROCESS),
+    ("otel_service", crate::schema::OTEL_SERVICE),
+    ("otel_metric", crate::schema::OTEL_METRIC),
+    ("otel_log", crate::schema::OTEL_LOG),
 ];
 
 /// The tables of a **site's** file: the facts.
@@ -518,6 +532,17 @@ impl SqliteBackend {
                     path.display()
                 );
                 write_schema_version(&conn)?;
+            } else if version == 19 {
+                // **v19 → v20**: the telemetry family.
+                //
+                // **The rows are carried over** — the OpenTelemetry tables
+                // are added, and nothing that was there changes.
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the telemetry family is \
+                    added — the rows are carried over",
+                    path.display()
+                );
+                write_schema_version(&conn)?;
             } else if version == 18 {
                 // **v18 → v19**: the org becomes the main location of the data.
                 //
@@ -590,7 +615,7 @@ impl SqliteBackend {
                 let conn = backend.writer.lock().unwrap_or_else(|e| e.into_inner());
                 site_ids(&conn)?
             };
-            crate::db::migrate_to_orgs(
+            crate::db::migrate_layout(
                 path,
                 &sites,
                 &crate::db::Orgs {
@@ -2929,7 +2954,22 @@ mod tests {
         assert!(crate::db::site_path(&path, crate::db::NO_ORG, &two.id, "sqlite").exists());
 
         // The main file holds the sites and the bookkeeping — and nothing else.
-        assert_eq!(main_tables(&path), vec!["meta", "uptime_check", "website"]);
+        assert_eq!(
+            main_tables(&path),
+            vec![
+                "meta",
+                "otel_cloud",
+                "otel_container",
+                "otel_host",
+                "otel_log",
+                "otel_metric",
+                "otel_process",
+                "otel_resource",
+                "otel_service",
+                "uptime_check",
+                "website",
+            ]
+        );
 
         // The site's file holds the facts — under Umami's names. **The
         // properties are in the event row** (three map columns), so there is
@@ -3106,7 +3146,22 @@ mod tests {
         assert!(backup.exists(), "the old file must be kept");
 
         // The new main file holds the sites and the bookkeeping.
-        assert_eq!(main_tables(&path), vec!["meta", "uptime_check", "website"]);
+        assert_eq!(
+            main_tables(&path),
+            vec![
+                "meta",
+                "otel_cloud",
+                "otel_container",
+                "otel_host",
+                "otel_log",
+                "otel_metric",
+                "otel_process",
+                "otel_resource",
+                "otel_service",
+                "uptime_check",
+                "website",
+            ]
+        );
 
         // The site's file holds the row — with the new names.
         let site_file = crate::db::site_path(&path,crate::db::NO_ORG, "w1", "sqlite");

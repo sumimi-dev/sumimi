@@ -1,0 +1,323 @@
+//! The telemetry in the DuckDB backend — **the SQL that takes it in and gives
+//! it back**.
+//!
+//! **The tables are the ones in [`crate::schema`]** ⇒ ⇒ — the resources, the
+//! well-known attributes of the resources, and the two signals ⇒ ⇒ ⇒.
+
+use anyhow::Result;
+use duckdb::Connection;
+
+use crate::otel::{Attributes, OtelLog, OtelMetric, OtelResource};
+
+/// **The telemetry, in** — the resources, the logs and the metrics.
+///
+/// **The resources come first** ⇒ ⇒ — a record points at a resource ⇒ ⇒ and
+/// the resource has to be there before the record is ⇒ ⇒ ⇒.
+pub fn write_otel(
+    conn: &Connection,
+    resources: &[OtelResource],
+    logs: &[OtelLog],
+    metrics: &[OtelMetric],
+) -> Result<()> {
+    for resource in resources {
+        conn.execute(
+            "INSERT INTO otel_resource (resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT (resource_id) DO UPDATE SET
+                kind = excluded.kind,
+                schema_url = excluded.schema_url,
+                attrs_string = excluded.attrs_string,
+                attrs_number = excluded.attrs_number,
+                attrs_date = excluded.attrs_date",
+            duckdb::params![
+                resource.resource_id,
+                resource.kind,
+                resource.schema_url,
+                map_of_text(&resource.attributes.string),
+                map_of_number(&resource.attributes.number),
+                map_of_text(&resource.attributes.date),
+            ],
+        )?;
+        // **The well-known attributes go into the tables of the kinds they
+        // belong to** ⇒ ⇒ — so a query filters on a column and not on a map
+        // ⇒ ⇒ ⇒.
+        //
+        // **A resource is often more than one kind** ⇒ ⇒ — a process runs on
+        // a host, in a container, in a cloud ⇒ ⇒ — and each kind's table
+        // takes the attributes that are its own ⇒ ⇒ ⇒.
+        for (kind, table) in [
+            ("host", "otel_host"),
+            ("container", "otel_container"),
+            ("cloud", "otel_cloud"),
+            ("process", "otel_process"),
+            ("service", "otel_service"),
+        ] {
+            let columns: Vec<String> = resource
+                .known
+                .keys()
+                .filter(|column| {
+                    column.starts_with(&format!("{kind}_"))
+                })
+                .cloned()
+                .collect();
+            if columns.is_empty() {
+                continue;
+            }
+            // **The parameters are numbered** ⇒ ⇒ — the resource's id is the
+            // first one ⇒ ⇒ and the columns come after it ⇒ ⇒ ⇒.
+            let placeholders: Vec<String> = (2..=columns.len() + 1)
+                .map(|index| format!("?{index}"))
+                .collect();
+            let values: Vec<duckdb::types::Value> = columns
+                .iter()
+                .map(|column| {
+                    let value = resource.known.get(column).cloned().unwrap_or_default();
+                    // **The one column that is a number** — the process's pid.
+                    if column == "process_pid" {
+                        duckdb::types::Value::BigInt(value.parse::<i64>().unwrap_or(0))
+                    } else {
+                        duckdb::types::Value::Text(value)
+                    }
+                })
+                .collect();
+            conn.execute(
+                &format!(
+                    "INSERT INTO {table} (resource_id, {}) VALUES (?1, {})",
+                    columns.join(", "),
+                    placeholders.join(", ")
+                ),
+                duckdb::params_from_iter(
+                    std::iter::once(duckdb::types::Value::Text(resource.resource_id.clone()))
+                        .chain(values),
+                ),
+            )?;
+        }
+    }
+
+    for log in logs {
+        conn.execute(
+            "INSERT INTO otel_log (resource_id, scope_name, scope_version, timestamp, \
+                observed_timestamp, severity_number, severity_text, body, trace_id, span_id, \
+                flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment)
+             VALUES (?, ?, ?, make_timestamp_ns(?), make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            duckdb::params![
+                log.resource_id,
+                log.scope_name,
+                log.scope_version,
+                log.timestamp,
+                log.observed_timestamp,
+                log.severity_number,
+                log.severity_text,
+                log.body,
+                log.trace_id,
+                log.span_id,
+                log.flags,
+                map_of_text(&log.attributes.string),
+                map_of_number(&log.attributes.number),
+                map_of_text(&log.attributes.date),
+                log.state,
+                log.state_from,
+                log.state_to,
+                log.comment,
+            ],
+        )?;
+    }
+
+    for metric in metrics {
+        conn.execute(
+            "INSERT INTO otel_metric (resource_id, scope_name, scope_version, name, kind, \
+                timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts, \
+                attrs_string, attrs_number, attrs_date)
+             VALUES (?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            duckdb::params![
+                metric.resource_id,
+                metric.scope_name,
+                metric.scope_version,
+                metric.name,
+                metric.kind,
+                metric.timestamp,
+                metric.value,
+                metric.unit,
+                metric.is_monotonic,
+                metric.count,
+                metric.sum,
+                metric.min,
+                metric.max,
+                map_of_number(&metric.buckets),
+                map_of_text(&metric.attributes.string),
+                map_of_number(&metric.attributes.number),
+                map_of_text(&metric.attributes.date),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// **A map of text** — as DuckDB wants it.
+fn map_of_text(entries: &std::collections::BTreeMap<String, String>) -> duckdb::types::Value {
+    crate::db::map_value(entries.iter().map(|(key, value)| {
+        (
+            duckdb::types::Value::Text(key.clone()),
+            duckdb::types::Value::Text(value.clone()),
+        )
+    }))
+}
+
+/// **A map of numbers** — as DuckDB wants it.
+fn map_of_number(entries: &std::collections::BTreeMap<String, f64>) -> duckdb::types::Value {
+    crate::db::map_value(entries.iter().map(|(key, value)| {
+        (
+            duckdb::types::Value::Text(key.clone()),
+            duckdb::types::Value::Double(*value),
+        )
+    }))
+}
+
+/// **The log records** — the newest first.
+pub fn otel_logs(conn: &Connection, limit: i64) -> Result<Vec<OtelLog>> {
+    let mut stmt = conn.prepare(
+        "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp, \
+            severity_number, severity_text, body, trace_id, span_id, flags, \
+            attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment \
+         FROM otel_log ORDER BY timestamp DESC LIMIT ?",
+    )?;
+    let mut rows = stmt.query([limit])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(OtelLog {
+            resource_id: row.get(0)?,
+            scope_name: row.get(1)?,
+            scope_version: row.get(2)?,
+            timestamp: row.get(3)?,
+            observed_timestamp: row.get(4)?,
+            severity_number: row.get(5)?,
+            severity_text: row.get(6)?,
+            body: row.get(7)?,
+            trace_id: row.get(8)?,
+            span_id: row.get(9)?,
+            flags: row.get(10)?,
+            attributes: Attributes {
+                string: map_of_text_read(row.get(11)?),
+                number: map_of_number_read(row.get(12)?),
+                date: map_of_text_read(row.get(13)?),
+            },
+            state: row.get(14)?,
+            state_from: row.get(15)?,
+            state_to: row.get(16)?,
+            comment: row.get(17)?,
+        });
+    }
+    Ok(out)
+}
+
+/// **The metric points** — the newest first.
+pub fn otel_metrics(
+    conn: &Connection,
+    name: Option<&str>,
+    limit: i64,
+) -> Result<Vec<OtelMetric>> {
+    let columns = "resource_id, scope_name, scope_version, name, kind, timestamp, value, \
+                   unit, is_monotonic, count, sum, min, max, bucket_counts, \
+                   attrs_string, attrs_number, attrs_date";
+    let mut out = Vec::new();
+    match name {
+        Some(name) => {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {columns} FROM otel_metric WHERE name = ? ORDER BY timestamp DESC LIMIT ?"
+            ))?;
+            let mut rows = stmt.query(duckdb::params![name, limit])?;
+            while let Some(row) = rows.next()? {
+                out.push(metric_of(row)?);
+            }
+        }
+        None => {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {columns} FROM otel_metric ORDER BY timestamp DESC LIMIT ?"
+            ))?;
+            let mut rows = stmt.query([limit])?;
+            while let Some(row) = rows.next()? {
+                out.push(metric_of(row)?);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// **One metric point, read back.**
+fn metric_of(row: &duckdb::Row<'_>) -> Result<OtelMetric> {
+    Ok(OtelMetric {
+        resource_id: row.get(0)?,
+        scope_name: row.get(1)?,
+        scope_version: row.get(2)?,
+        name: row.get(3)?,
+        kind: row.get(4)?,
+        timestamp: row.get(5)?,
+        value: row.get(6)?,
+        unit: row.get(7)?,
+        is_monotonic: row.get(8)?,
+        count: row.get(9)?,
+        sum: row.get(10)?,
+        min: row.get(11)?,
+        max: row.get(12)?,
+        buckets: map_of_number_read(row.get(13)?),
+        attributes: Attributes {
+            string: map_of_text_read(row.get(14)?),
+            number: map_of_number_read(row.get(15)?),
+            date: map_of_text_read(row.get(16)?),
+        },
+    })
+}
+
+/// **The resources** — what the telemetry is about.
+pub fn otel_resources(conn: &Connection) -> Result<Vec<OtelResource>> {
+    let mut stmt = conn.prepare(
+        "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date \
+         FROM otel_resource ORDER BY resource_id",
+    )?;
+    let mut rows = stmt.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(OtelResource {
+            resource_id: row.get(0)?,
+            kind: row.get(1)?,
+            schema_url: row.get(2)?,
+            attributes: Attributes {
+                string: map_of_text_read(row.get(3)?),
+                number: map_of_number_read(row.get(4)?),
+                date: map_of_text_read(row.get(5)?),
+            },
+            known: Default::default(),
+        });
+    }
+    Ok(out)
+}
+
+/// **A map of text, read back** — as the map it was written as.
+fn map_of_text_read(value: duckdb::types::Value) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    if let duckdb::types::Value::Map(map) = value {
+        for (key, value) in map.iter() {
+            if let (duckdb::types::Value::Text(key), duckdb::types::Value::Text(value)) =
+                (key, value)
+            {
+                out.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    out
+}
+
+/// **A map of numbers, read back** — as the map it was written as.
+fn map_of_number_read(value: duckdb::types::Value) -> std::collections::BTreeMap<String, f64> {
+    let mut out = std::collections::BTreeMap::new();
+    if let duckdb::types::Value::Map(map) = value {
+        for (key, value) in map.iter() {
+            if let (duckdb::types::Value::Text(key), duckdb::types::Value::Double(value)) =
+                (key, value)
+            {
+                out.insert(key.clone(), *value);
+            }
+        }
+    }
+    out
+}

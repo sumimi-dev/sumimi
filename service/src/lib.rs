@@ -25,6 +25,8 @@ pub mod machine;
 pub mod memcheck;
 pub mod migrate;
 pub mod models;
+pub mod otel;
+pub mod otel_db;
 pub mod pool;
 pub mod postgres;
 pub mod props;

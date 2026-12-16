@@ -92,13 +92,18 @@ use duckdb::Connection;
 ///   old values are dropped (a hash cannot be turned back into the id), and
 ///   the collection endpoint takes Umami's `distinctId` as well as our `id`
 ///   (see [`migrate_site_distinct_id`]).
+/// * v20 — **the telemetry family** ⇒ ⇒ — the OpenTelemetry tables:
+///   the resources, the metrics and the logs ⇒ ⇒ — with the timestamps in
+///   **nanoseconds** ⇒ ⇒ (OTel's own unit ⇒ ⇒ — the web's are microseconds
+///   ⇒ ⇒ ⇒) ⇒ ⇒ and the well-known attributes of the resources typed into
+///   columns of their own ⇒ ⇒ ⇒.
 /// * v19 — **the org is the main location of the data** ⇒ ⇒ every org has a
 ///   directory of its own (`orgs/<org-id>/…`) and the site's facts and shards
 ///   live inside it ⇒ ⇒ **an org's data can be handed over or deleted as one
 ///   operation** ⇒ ⇒ ⇒. The registry gains the column that says which org a
 ///   site belongs to (`org_id`), and the site's file is named after the site's
 ///   own id — **the path holds nothing but ids** (see [`migrate_to_orgs`]).
-pub const SCHEMA_VERSION: i64 = 19;
+pub const SCHEMA_VERSION: i64 = 20;
 
 /// How DuckDB spells the kinds.
 pub struct Duck;
@@ -134,6 +139,9 @@ impl crate::schema::Types for Duck {
     fn time(&self) -> String {
         "TIMESTAMP".to_string()
     }
+    fn time_nano(&self) -> String {
+        "TIMESTAMP_NS".to_string()
+    }
     fn bool(&self) -> String {
         "BOOLEAN".to_string()
     }
@@ -158,6 +166,16 @@ const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
     // They are in the main file because a target is not a site: it belongs to
     // the instance, not to a customer.
     ("uptime_check", crate::schema::UPTIME_CHECK),
+    // **The telemetry** — the OpenTelemetry family. The resources, the
+    // signals, and the well-known attributes of the resources, typed.
+    ("otel_resource", crate::schema::OTEL_RESOURCE),
+    ("otel_host", crate::schema::OTEL_HOST),
+    ("otel_container", crate::schema::OTEL_CONTAINER),
+    ("otel_cloud", crate::schema::OTEL_CLOUD),
+    ("otel_process", crate::schema::OTEL_PROCESS),
+    ("otel_service", crate::schema::OTEL_SERVICE),
+    ("otel_metric", crate::schema::OTEL_METRIC),
+    ("otel_log", crate::schema::OTEL_LOG),
 ];
 
 /// The tables of a **site's** file: the facts.
@@ -682,8 +700,13 @@ pub fn set_website_org(conn: &Connection, id: &str, org: &str) -> Result<()> {
     Ok(())
 }
 
-/// **Move the data into the orgs' folders** — the migration to the orgs
-/// (schema v19).
+/// **Move the data into the current layout** — the site's files into their
+/// orgs' folders, and the shards into the current version's tree.
+///
+/// **It is the migration to the orgs** (schema v19) **and the move of the
+/// cold tree to the current version** (the version is a level of the path)
+/// — the same operation, because both are "the data moves to where this
+/// version keeps it".
 ///
 /// The sites' files live beside the main file (`data.duckdb.sites/`) and their
 /// shards under the instance's own cold tree ⇒ ⇒ and both move into the org's
@@ -696,7 +719,7 @@ pub fn set_website_org(conn: &Connection, id: &str, org: &str) -> Result<()> {
 /// **It runs every time** — a file that is already where it belongs is left
 /// alone, so a second run does nothing ⇒ ⇒ and an instance that has never
 /// been in the old shape is not touched at all.
-pub fn migrate_to_orgs(
+pub fn migrate_layout(
     path: &Path,
     sites: &[String],
     orgs: &Orgs,
@@ -1787,7 +1810,9 @@ impl MapValues {
 }
 
 /// **A map, as DuckDB wants it** — NULL when it is empty.
-fn map_value(entries: impl Iterator<Item = (duckdb::types::Value, duckdb::types::Value)>) -> duckdb::types::Value {
+pub fn map_value(
+    entries: impl Iterator<Item = (duckdb::types::Value, duckdb::types::Value)>,
+) -> duckdb::types::Value {
     let entries: Vec<(duckdb::types::Value, duckdb::types::Value)> = entries.collect();
     if entries.is_empty() {
         return duckdb::types::Value::Null;

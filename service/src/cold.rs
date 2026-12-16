@@ -179,6 +179,7 @@ fn iceberg_type(kind: crate::schema::Kind) -> &'static str {
         Kind::Small => "int",
         Kind::Real => "double",
         Kind::Time => "timestamp",
+        Kind::TimeNano => "timestamp_ns",
         Kind::Bool => "boolean",
         Kind::Map(value) => match value {
             crate::schema::MapValue::Text => "map<string, string>",
@@ -780,6 +781,7 @@ fn cast_type(column: &crate::schema::Column, types: &dyn crate::schema::Types) -
         Kind::Small => types.small(),
         Kind::Real => types.real(),
         Kind::Time => types.time(),
+        Kind::TimeNano => types.time_nano(),
         Kind::Bool => types.bool(),
         Kind::Map(value) => types.map(value),
     };

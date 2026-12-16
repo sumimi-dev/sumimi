@@ -350,6 +350,10 @@ impl crate::schema::Types for Pg {
         // Microseconds since the epoch — an integer comparison.
         "BIGINT".to_string()
     }
+    fn time_nano(&self) -> String {
+        // Nanoseconds since the epoch — an integer comparison.
+        "BIGINT".to_string()
+    }
     fn bool(&self) -> String {
         "BOOLEAN".to_string()
     }
@@ -536,6 +540,16 @@ const TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("website", crate::schema::WEBSITE),
     // **The checks of the watched servers** — the uptime's own time series.
     ("uptime_check", crate::schema::UPTIME_CHECK),
+    // **The telemetry** — the OpenTelemetry family. The resources, the
+    // signals, and the well-known attributes of the resources, typed.
+    ("otel_resource", crate::schema::OTEL_RESOURCE),
+    ("otel_host", crate::schema::OTEL_HOST),
+    ("otel_container", crate::schema::OTEL_CONTAINER),
+    ("otel_cloud", crate::schema::OTEL_CLOUD),
+    ("otel_process", crate::schema::OTEL_PROCESS),
+    ("otel_service", crate::schema::OTEL_SERVICE),
+    ("otel_metric", crate::schema::OTEL_METRIC),
+    ("otel_log", crate::schema::OTEL_LOG),
 ];
 
 /// The schema every PostgreSQL database needs.
@@ -689,6 +703,7 @@ fn catalog_type(column: &crate::schema::Column) -> &'static str {
         Kind::Small => "integer",
         Kind::Real => "double precision",
         Kind::Time => "bigint",
+        Kind::TimeNano => "bigint",
         Kind::Bool => "boolean",
         Kind::Map(_) => "jsonb",
     }

@@ -446,6 +446,36 @@ impl Storage for Db {
         self.with_read(|conn| revenue(conn, query, &dialect))
     }
 
+
+    /// **The telemetry, in** — the resources, the logs and the metrics.
+    fn write_otel(
+        &self,
+        resources: &[crate::otel::OtelResource],
+        logs: &[crate::otel::OtelLog],
+        metrics: &[crate::otel::OtelMetric],
+    ) -> Result<()> {
+        self.with_write(|conn| crate::otel_db::write_otel(conn, resources, logs, metrics))
+    }
+
+    /// **The log records** — the newest first.
+    fn otel_logs(&self, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
+        self.with_read(|conn| crate::otel_db::otel_logs(conn, limit))
+    }
+
+    /// **The metric points** — the newest first.
+    fn otel_metrics(
+        &self,
+        name: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<crate::otel::OtelMetric>> {
+        self.with_read(|conn| crate::otel_db::otel_metrics(conn, name, limit))
+    }
+
+    /// **The resources** — what the telemetry is about.
+    fn otel_resources(&self) -> Result<Vec<crate::otel::OtelResource>> {
+        self.with_read(crate::otel_db::otel_resources)
+    }
+
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {
         self.with_write(|conn| write_uptime_checks(conn, checks))
     }

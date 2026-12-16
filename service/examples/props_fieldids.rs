@@ -163,6 +163,9 @@ impl sumimi_service::schema::Types for Duck {
     fn time(&self) -> String {
         "TIMESTAMP".to_string()
     }
+    fn time_nano(&self) -> String {
+        "TIMESTAMP_NS".to_string()
+    }
     fn bool(&self) -> String {
         "BOOLEAN".to_string()
     }

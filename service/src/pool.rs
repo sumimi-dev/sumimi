@@ -248,7 +248,7 @@ fn reconcile_orgs(
             .entry(site.clone())
             .or_insert_with(|| resolved.default.clone());
     }
-    crate::db::migrate_to_orgs(path, &site_ids, &resolved, extension)?;
+    crate::db::migrate_layout(path, &site_ids, &resolved, extension)?;
     Ok(crate::db::Orgs {
         default: resolved.default,
         sites: every,
@@ -652,6 +652,17 @@ impl Db {
                 tracing::warn!(
                     "the database {} was written by schema v{version}: the flag becomes a level \
                     and the mask column appears — the rows are carried over",
+                    path.display()
+                );
+                crate::db::write_version(&conn, None)?;
+            } else if version == 19 {
+                // **v19 → v20**: the telemetry family.
+                //
+                // **The rows are carried over** — the OpenTelemetry tables
+                // are added, and nothing that was there changes.
+                tracing::warn!(
+                    "the database {} was written by schema v{version}: the telemetry family is \
+                    added — the rows are carried over",
                     path.display()
                 );
                 crate::db::write_version(&conn, None)?;

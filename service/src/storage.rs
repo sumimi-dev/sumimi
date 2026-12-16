@@ -767,6 +767,46 @@ pub trait Storage: Send + Sync {
     /// interval, so the checks of one round go in together.
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()>;
 
+    /// **Write the telemetry** — the resources, the logs and the metrics.
+    ///
+    /// **The resources come first** ⇒ ⇒ — a record points at a resource ⇒ ⇒
+    /// and the resource has to be there before the record is ⇒ ⇒ ⇒.
+    ///
+    /// **A backend that does not keep the telemetry yet says so** ⇒ ⇒ — the
+    /// default is the answer, and the DuckDB backend is the one that has it
+    /// now ⇒ ⇒ ⇒.
+    fn write_otel(
+        &self,
+        resources: &[crate::otel::OtelResource],
+        logs: &[crate::otel::OtelLog],
+        metrics: &[crate::otel::OtelMetric],
+    ) -> Result<()> {
+        let _ = (resources, logs, metrics);
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The log records** — the newest first.
+    fn otel_logs(&self, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
+        let _ = limit;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The metric points** — the newest first, and of one metric when the
+    /// name is given.
+    fn otel_metrics(
+        &self,
+        name: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<crate::otel::OtelMetric>> {
+        let _ = (name, limit);
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The resources** — what the telemetry is about.
+    fn otel_resources(&self) -> Result<Vec<crate::otel::OtelResource>> {
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
     /// **The checks of one target, newest first.**
     ///
     /// `since` is a moment in **seconds** since the epoch, and `limit` caps

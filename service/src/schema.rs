@@ -54,6 +54,14 @@ pub enum Kind {
     Real,
     /// A moment in time — microseconds since the epoch.
     Time,
+    /// **A moment in time — nanoseconds since the epoch.**
+    ///
+    /// **The telemetry's kind, and not the web's** ⇒ ⇒ — the OpenTelemetry
+    /// timestamps are nanoseconds ⇒ ⇒ and the web's are microseconds ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ So the two are **two kinds** ⇒ ⇒ and a table that wants
+    /// nanoseconds says so ⇒ ⇒ — and the web's tables are not touched ⇒ ⇒ ⇒.
+    TimeNano,
     /// **A flag** — yes or no.
     Bool,
     /// **A map** — a key and a value in one column.
@@ -176,6 +184,9 @@ pub trait Types {
     /// A moment in time.
     fn time(&self) -> String;
 
+    /// **A moment in nanoseconds** — the telemetry's own.
+    fn time_nano(&self) -> String;
+
     /// A flag — yes or no.
     fn bool(&self) -> String;
 
@@ -218,6 +229,7 @@ pub fn column_ddl(column: &Column, types: &dyn Types) -> String {
         Kind::Small => types.small(),
         Kind::Real => types.real(),
         Kind::Time => types.time(),
+        Kind::TimeNano => types.time_nano(),
         Kind::Bool => types.bool(),
         Kind::Map(value) => types.map(value),
     };
@@ -476,7 +488,212 @@ pub const WEBSITE: &[Column] = &[
     Column::new("org_id", Kind::Text),
 ];
 
-/// The columns of the `meta` table.
+// **The telemetry family** — the tables of the OpenTelemetry data.
+//
+// **The names are OTel's** ⇒ ⇒ — the resource attributes, the metric kinds,
+// the log record's fields ⇒ ⇒ — and the columns are **snake_case** of those
+// names ⇒ ⇒ (`host.name` is the column `host_name`) ⇒ ⇒ ⇒.
+//
+// **The prefix is the classification** ⇒ ⇒ — `otel_` says "this is the
+// telemetry's", and the web's tables say `wa_` ⇒ ⇒ ⇒.
+//
+// **The timestamps are nanoseconds** ⇒ ⇒ — OTel's own unit ⇒ ⇒ — and the web's
+// are microseconds ⇒ ⇒ ⇒, so the two are two kinds (`Kind::TimeNano`) ⇒ ⇒ ⇒.
+// ⇒ ⇒ The web's tables are not touched ⇒ ⇒ ⇒.
+// --------------------------------------------------------------------------------------
+// The resources
+// --------------------------------------------------------------------------------------
+
+/// **The resource** — the thing the telemetry is about.
+///
+/// **One row per distinct resource** ⇒ ⇒ — the attributes are its identity
+/// ⇒ ⇒ and the id is their hash ⇒ ⇒ ⇒.
+///
+/// **The attributes are in three maps** ⇒ ⇒ — the same model the web's
+/// properties have (see [`crate::props`]) ⇒ ⇒, because it is the same model:
+/// **the fields are an open set and the columns are a closed set** ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ The key of a map is the **dotted name** the attribute came with
+/// (`service.name`) ⇒ ⇒ — the name OTel and the semantic conventions use
+/// ⇒ ⇒ ⇒.
+pub const OTEL_RESOURCE: &[Column] = &[
+    Column::required("resource_id", Kind::Text).as_key(),
+    // **The kind of the resource** — `host` · `container` · `cloud` ·
+    // `process` · `service` · `agent` · `other`.  It says which of the kind
+    // tables the resource's well-known attributes are in (see [`OTEL_HOST`]
+    // and its friends).
+    Column::new("kind", Kind::Text),
+    // The schema url the resource came with.
+    Column::new("schema_url", Kind::Text),
+    Column::new("attrs_string", Kind::Map(MapValue::Text)),
+    Column::new("attrs_number", Kind::Map(MapValue::Real)),
+    Column::new("attrs_date", Kind::Map(MapValue::Time)),
+];
+
+    // **The host resource** — the well-known attributes of a host, typed.
+    //
+    // **The columns are the semantic conventions'** ⇒ ⇒ (`host.id`, `host.name`,
+    // `host.type`, `host.arch`, `host.os.name`, `host.os.type`,
+    // `host.os.version`, `host.image.id`, `host.image.name`,
+    // `host.image.version`) ⇒ ⇒ — in snake_case ⇒ ⇒ ⇒.
+    //
+    // **They are a projection, not the truth** ⇒ ⇒ — the truth is the resource's
+    // attributes, in the maps ⇒ ⇒; these are the ones a query filters on ⇒ ⇒ ⇒.
+pub const OTEL_HOST: &[Column] = &[
+    Column::required("resource_id", Kind::Text).as_key(),
+    Column::new("host_id", Kind::Text),
+    Column::new("host_name", Kind::Text),
+    Column::new("host_type", Kind::Text),
+    Column::new("host_arch", Kind::Text),
+    Column::new("host_os_name", Kind::Text),
+    Column::new("host_os_type", Kind::Text),
+    Column::new("host_os_version", Kind::Text),
+    Column::new("host_image_id", Kind::Text),
+    Column::new("host_image_name", Kind::Text),
+    Column::new("host_image_version", Kind::Text),
+];
+
+    // **The container resource** — the semantic conventions' container
+    // attributes, typed.
+pub const OTEL_CONTAINER: &[Column] = &[
+    Column::required("resource_id", Kind::Text).as_key(),
+    Column::new("container_id", Kind::Text),
+    Column::new("container_name", Kind::Text),
+    Column::new("container_image_name", Kind::Text),
+    Column::new("container_image_id", Kind::Text),
+    Column::new("container_image_tags", Kind::Text),
+    Column::new("container_runtime", Kind::Text),
+];
+
+    // **The cloud resource** — the semantic conventions' cloud attributes, typed.
+pub const OTEL_CLOUD: &[Column] = &[
+    Column::required("resource_id", Kind::Text).as_key(),
+    Column::new("cloud_provider", Kind::Text),
+    Column::new("cloud_account_id", Kind::Text),
+    Column::new("cloud_region", Kind::Text),
+    Column::new("cloud_availability_zone", Kind::Text),
+    Column::new("cloud_platform", Kind::Text),
+];
+
+    // **The process resource** — the semantic conventions' process attributes,
+    // typed.
+pub const OTEL_PROCESS: &[Column] = &[
+    Column::required("resource_id", Kind::Text).as_key(),
+    Column::new("process_pid", Kind::Small),
+    Column::new("process_executable_name", Kind::Text),
+    Column::new("process_executable_path", Kind::Text),
+    Column::new("process_command_line", Kind::Text),
+    Column::new("process_command_args", Kind::Text),
+    Column::new("process_owner", Kind::Text),
+    Column::new("process_runtime_name", Kind::Text),
+    Column::new("process_runtime_version", Kind::Text),
+];
+
+    // **The service resource** — the semantic conventions' service attributes,
+    // typed.
+    //
+    // **The agent is a service too** ⇒ ⇒ — so it is not a kind of its own
+    // ⇒ ⇒ ⇒.
+pub const OTEL_SERVICE: &[Column] = &[
+    Column::required("resource_id", Kind::Text).as_key(),
+    Column::new("service_name", Kind::Text),
+    Column::new("service_namespace", Kind::Text),
+    Column::new("service_instance_id", Kind::Text),
+    Column::new("service_version", Kind::Text),
+];
+
+// --------------------------------------------------------------------------------------
+// The signals
+// --------------------------------------------------------------------------------------
+
+    // **A metric point** — one measurement, at one moment.
+    //
+    // **The kinds are OTel's** ⇒ ⇒ — `gauge` · `sum` · `histogram` ·
+    // `exponential_histogram` · `summary` ⇒ ⇒ — and the columns of the kinds that
+    // carry more than a value are here too ⇒ ⇒ (`count` · `sum` · `min` · `max` ·
+    // the buckets) ⇒ ⇒ ⇒.
+    //
+    // **A sum's monotonicity is a column** ⇒ ⇒ (`is_monotonic`) ⇒ ⇒ — it is the
+    // difference between a counter and a gauge, and a query has to know it
+    // ⇒ ⇒ ⇒.
+pub const OTEL_METRIC: &[Column] = &[
+    // The resource the point is about.
+    Column::required("resource_id", Kind::Text),
+    // The scope that made it — the instrumentation's name and version.
+    Column::new("scope_name", Kind::Text),
+    Column::new("scope_version", Kind::Text),
+    // **The metric's name** — `http.server.duration` and the like.
+    Column::required("name", Kind::Text),
+    // The kind of the point.
+    Column::new("kind", Kind::Text),
+    // **When it was measured** — nanoseconds, OTel's own unit.
+    Column::required("timestamp", Kind::TimeNano),
+    // The value — the gauge's, the sum's, the summary's last value.
+    Column::new("value", Kind::Real),
+    // The unit — `ms`, `By`, and the like.
+    Column::new("unit", Kind::Text),
+    // **A sum that only goes up** — the counter's own flag.
+    Column::new("is_monotonic", Kind::Bool),
+    // The histogram's and the summary's count of the values.
+    Column::new("count", Kind::Int),
+    // The histogram's and the summary's sum of the values.
+    Column::new("sum", Kind::Real),
+    Column::new("min", Kind::Real),
+    Column::new("max", Kind::Real),
+    // **The histogram's buckets** — the bound, and how many values fell in
+    // it.  The key is the bound as text: the bounds are not round numbers and
+    // a map's key is text.
+    Column::new("bucket_counts", Kind::Map(MapValue::Real)),
+    // The point's own attributes — the three maps, as everywhere else.
+    Column::new("attrs_string", Kind::Map(MapValue::Text)),
+    Column::new("attrs_number", Kind::Map(MapValue::Real)),
+    Column::new("attrs_date", Kind::Map(MapValue::Time)),
+];
+
+    // **A log record** — OTel's own log data model.
+    //
+    // **The fields are OTel's** ⇒ ⇒ — `timeUnixNano` · `observedTimeUnixNano` ·
+    // `severityNumber` · `severityText` · `body` · `traceId` · `spanId` · `flags`
+    // ⇒ ⇒ — and the attributes are in the three maps ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **And the state machine's bones and its skin are here too** ⇒ ⇒ —
+    // `state` · `state_from` · `state_to` are the **bones** (what the record says
+    // happened) and `comment` is the **skin** (what a person says about it)
+    // ⇒ ⇒ ⇒. ⇒ ⇒ A log record **is** a commented state machine snapshot ⇒ ⇒ ⇒.
+pub const OTEL_LOG: &[Column] = &[
+    // The resource the record is about.
+    Column::required("resource_id", Kind::Text),
+    // The scope that wrote it — the instrumentation's name and version.
+    Column::new("scope_name", Kind::Text),
+    Column::new("scope_version", Kind::Text),
+    // **When it happened** — nanoseconds, OTel's own unit.
+    Column::required("timestamp", Kind::TimeNano),
+    // **When it was observed** — the two are not the same moment.
+    Column::new("observed_timestamp", Kind::TimeNano),
+    // **How bad it is** — the severity number, and the severity's text.
+    Column::new("severity_number", Kind::Small),
+    Column::new("severity_text", Kind::Text),
+    // The record's body.
+    Column::new("body", Kind::Text),
+    // **The trace and the span** — the hex forms of OTel's sixteen and eight
+    // bytes.
+    Column::new("trace_id", Kind::Text),
+    Column::new("span_id", Kind::Text),
+    // The record's flags.
+    Column::new("flags", Kind::Small),
+    // The record's own attributes — the three maps, as everywhere else.
+    Column::new("attrs_string", Kind::Map(MapValue::Text)),
+    Column::new("attrs_number", Kind::Map(MapValue::Real)),
+    Column::new("attrs_date", Kind::Map(MapValue::Time)),
+    // **The bones** — the state the record is about, and the two it came from
+    // and went to.  **The skin** — what a person says about it.
+    Column::new("state", Kind::Text),
+    Column::new("state_from", Kind::Text),
+    Column::new("state_to", Kind::Text),
+    Column::new("comment", Kind::Text),
+];
+
+    // The columns of the `meta` table.
 pub const META: &[Column] = &[
     Column::required("key", Kind::Text).as_key(),
     Column::new("value", Kind::Text),
@@ -570,6 +787,9 @@ mod tests {
         fn time(&self) -> String {
             "TIMESTAMP".to_string()
         }
+        fn time_nano(&self) -> String {
+            "TIMESTAMP_NS".to_string()
+        }
         fn bool(&self) -> String {
             "BOOLEAN".to_string()
         }
@@ -614,6 +834,9 @@ mod tests {
         fn time(&self) -> String {
             "INTEGER".to_string()
         }
+        fn time_nano(&self) -> String {
+            "INTEGER".to_string()
+        }
         fn bool(&self) -> String {
             "BOOLEAN".to_string()
         }
@@ -652,6 +875,9 @@ mod tests {
             "DOUBLE PRECISION".to_string()
         }
         fn time(&self) -> String {
+            "BIGINT".to_string()
+        }
+        fn time_nano(&self) -> String {
             "BIGINT".to_string()
         }
         fn bool(&self) -> String {

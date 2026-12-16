@@ -1,0 +1,909 @@
+//! The telemetry — **the OpenTelemetry data model**, as we take it in and as we
+//! keep it.
+//!
+//! **The wire shape is OTel's own** — the OTLP/HTTP JSON encoding of the
+//! `logs` and `metrics` requests ⇒ ⇒ — and the rows land in the tables of
+//! [`crate::schema`] ⇒ ⇒ ⇒.
+//!
+//! **The attributes are in three maps** — the same model the web's properties
+//! have ⇒ ⇒ — and the key of a map is the **dotted name** the attribute came
+//! with (`service.name`) ⇒ ⇒ ⇒.
+
+use std::collections::BTreeMap;
+
+use anyhow::Result;
+use serde::Deserialize;
+
+/// The attributes of a resource or of a record — **OTel's own shape**.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyValue {
+    /// The attribute's name — `service.name`, `http.method`, and the like.
+    pub key: String,
+    /// The value — one of the kinds OTel has.
+    #[serde(default)]
+    pub value: Option<AnyValue>,
+}
+
+/// **One value of an attribute** — the kinds OTel has.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct AnyValue {
+    pub string_value: Option<String>,
+    /// **The 64-bit integer** — the OTLP JSON encoding writes it as a string
+    /// (the protobuf's int64 is a string in JSON) ⇒ ⇒ — and a number is read
+    /// too ⇒ ⇒ ⇒.
+    #[serde(default, deserialize_with = "int64")]
+    pub int_value: Option<i64>,
+    pub double_value: Option<f64>,
+    pub bool_value: Option<bool>,
+    pub array_value: Option<ArrayValue>,
+    pub kvlist_value: Option<KeyValueList>,
+    /// The bytes — base64 on the wire.
+    pub bytes_value: Option<String>,
+}
+
+/// The values of an array attribute.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ArrayValue {
+    #[serde(default)]
+    pub values: Vec<AnyValue>,
+}
+
+/// The values of a map attribute.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyValueList {
+    #[serde(default)]
+    pub values: Vec<KeyValue>,
+}
+
+/// **The resource** — the thing the telemetry is about.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Resource {
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    pub schema_url: Option<String>,
+}
+
+/// **The scope** — the instrumentation that made the record.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Scope {
+    pub name: Option<String>,
+    pub version: Option<String>,
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+}
+
+/// **The OTLP logs request** — the JSON encoding of the protobuf.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportLogsRequest {
+    #[serde(default)]
+    pub resource_logs: Vec<ResourceLogs>,
+}
+
+/// The logs of one resource.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceLogs {
+    #[serde(default)]
+    pub resource: Option<Resource>,
+    #[serde(default)]
+    pub scope_logs: Vec<ScopeLogs>,
+}
+
+/// The logs of one scope.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ScopeLogs {
+    #[serde(default)]
+    pub scope: Option<Scope>,
+    #[serde(default)]
+    pub log_records: Vec<LogRecord>,
+}
+
+/// **One log record** — OTel's own log data model.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LogRecord {
+    /// The moment — **nanoseconds, as a string** (the protobuf's 64-bit int is
+    /// a string in the JSON encoding).
+    pub time_unix_nano: Option<String>,
+    pub observed_time_unix_nano: Option<String>,
+    pub severity_number: Option<i32>,
+    pub severity_text: Option<String>,
+    #[serde(default)]
+    pub body: Option<AnyValue>,
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    /// The trace id — base64 on the wire, hex in our column.
+    pub trace_id: Option<String>,
+    pub span_id: Option<String>,
+    pub flags: Option<u32>,
+}
+
+/// **The OTLP metrics request** — the JSON encoding of the protobuf.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportMetricsRequest {
+    #[serde(default)]
+    pub resource_metrics: Vec<ResourceMetrics>,
+}
+
+/// The metrics of one resource.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceMetrics {
+    #[serde(default)]
+    pub resource: Option<Resource>,
+    #[serde(default)]
+    pub scope_metrics: Vec<ScopeMetrics>,
+}
+
+/// The metrics of one scope.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ScopeMetrics {
+    #[serde(default)]
+    pub scope: Option<Scope>,
+    #[serde(default)]
+    pub metrics: Vec<Metric>,
+}
+
+/// **One metric** — the name, the kind, and the points.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Metric {
+    pub name: String,
+    pub description: Option<String>,
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub gauge: Option<Gauge>,
+    #[serde(default)]
+    pub sum: Option<Sum>,
+    #[serde(default)]
+    pub histogram: Option<Histogram>,
+    #[serde(default)]
+    pub exponential_histogram: Option<ExponentialHistogram>,
+    #[serde(default)]
+    pub summary: Option<Summary>,
+}
+
+/// A gauge — one number.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Gauge {
+    #[serde(default)]
+    pub data_points: Vec<NumberPoint>,
+}
+
+/// A sum — a counter or an up-down counter.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Sum {
+    #[serde(default)]
+    pub data_points: Vec<NumberPoint>,
+    pub aggregation_temporality: Option<i32>,
+    pub is_monotonic: Option<bool>,
+}
+
+/// One number of a gauge or a sum.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct NumberPoint {
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    pub time_unix_nano: Option<String>,
+    pub start_time_unix_nano: Option<String>,
+    pub as_double: Option<f64>,
+    /// **The 64-bit integer** — a string on the wire ⇒ ⇒ (see
+    /// [`AnyValue::int_value`]) ⇒ ⇒ ⇒.
+    #[serde(default, deserialize_with = "int64")]
+    pub as_int: Option<i64>,
+}
+
+/// **A 64-bit integer that may be a string** — the OTLP JSON encoding's own
+/// habit ⇒ ⇒.
+fn int64<'de, D>(deserializer: D) -> Result<Option<i64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match value {
+        Some(serde_json::Value::String(text)) => text.parse::<i64>().ok(),
+        Some(serde_json::Value::Number(number)) => number.as_i64(),
+        _ => None,
+    })
+}
+
+/// A histogram.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Histogram {
+    #[serde(default)]
+    pub data_points: Vec<HistogramPoint>,
+    pub aggregation_temporality: Option<i32>,
+}
+
+/// One point of a histogram.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct HistogramPoint {
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    pub time_unix_nano: Option<String>,
+    pub start_time_unix_nano: Option<String>,
+    pub count: Option<u64>,
+    pub sum: Option<f64>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    #[serde(default)]
+    pub bucket_counts: Vec<u64>,
+    #[serde(default)]
+    pub explicit_bounds: Vec<f64>,
+}
+
+/// An exponential histogram.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ExponentialHistogram {
+    #[serde(default)]
+    pub data_points: Vec<ExponentialHistogramPoint>,
+    pub aggregation_temporality: Option<i32>,
+}
+
+/// One point of an exponential histogram.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ExponentialHistogramPoint {
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    pub time_unix_nano: Option<String>,
+    pub start_time_unix_nano: Option<String>,
+    pub count: Option<u64>,
+    pub sum: Option<f64>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub scale: Option<i32>,
+    pub zero_count: Option<u64>,
+    #[serde(default)]
+    pub positive: Option<Buckets>,
+    #[serde(default)]
+    pub negative: Option<Buckets>,
+}
+
+/// The buckets of an exponential histogram.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Buckets {
+    pub offset: Option<i32>,
+    #[serde(default)]
+    pub bucket_counts: Vec<u64>,
+}
+
+/// A summary.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Summary {
+    #[serde(default)]
+    pub data_points: Vec<SummaryPoint>,
+}
+
+/// One point of a summary.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryPoint {
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    pub time_unix_nano: Option<String>,
+    pub start_time_unix_nano: Option<String>,
+    pub count: Option<u64>,
+    pub sum: Option<f64>,
+    #[serde(default)]
+    pub quantile_values: Vec<QuantileValue>,
+}
+
+/// One quantile of a summary.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct QuantileValue {
+    pub quantile: Option<f64>,
+    pub value: Option<f64>,
+}
+
+// --------------------------------------------------------------------------------------
+// What we keep
+// --------------------------------------------------------------------------------------
+
+/// **The attributes, in the three maps.**
+///
+/// **The rules** — a string goes in the text map, a number in the number map,
+/// and everything else (a flag, an array, a map of values, a byte string) goes
+/// in the text map as the text it has ⇒ ⇒ — so a query reads one map for the
+/// names it knows are text and one for the names it knows are numbers ⇒ ⇒ ⇒.
+#[derive(Debug, Default, Clone, serde::Serialize)]
+pub struct Attributes {
+    #[serde(rename = "attrs_string")]
+    pub string: BTreeMap<String, String>,
+    #[serde(rename = "attrs_number")]
+    pub number: BTreeMap<String, f64>,
+    /// The values that are dates — none of OTel's own kinds is a date, but the
+    /// map is here so the shape does not change when one arrives.
+    #[serde(rename = "attrs_date")]
+    pub date: BTreeMap<String, String>,
+}
+
+impl Attributes {
+    /// **Take an attribute list apart** — into the three maps.
+    pub fn of(list: &[KeyValue]) -> Self {
+        let mut out = Attributes::default();
+        for item in list {
+            let Some(value) = &item.value else {
+                continue;
+            };
+            if let Some(text) = &value.string_value {
+                out.string.insert(item.key.clone(), text.clone());
+            } else if let Some(number) = value.double_value {
+                out.number.insert(item.key.clone(), number);
+            } else if let Some(number) = value.int_value {
+                out.number.insert(item.key.clone(), number as f64);
+            } else if let Some(flag) = value.bool_value {
+                out.string.insert(item.key.clone(), flag.to_string());
+            } else if let Some(bytes) = &value.bytes_value {
+                out.string.insert(item.key.clone(), bytes.clone());
+            } else if let Some(array) = &value.array_value {
+                let parts: Vec<String> = array
+                    .values
+                    .iter()
+                    .map(|value| {
+                        value
+                            .string_value
+                            .clone()
+                            .unwrap_or_else(|| format!("{value:?}"))
+                    })
+                    .collect();
+                out.string.insert(item.key.clone(), parts.join(", "));
+            } else if let Some(list) = &value.kvlist_value {
+                let parts: Vec<String> = list
+                    .values
+                    .iter()
+                    .map(|item| {
+                        format!(
+                            "{}={}",
+                            item.key,
+                            item.value
+                                .as_ref()
+                                .and_then(|value| value.string_value.clone())
+                                .unwrap_or_default()
+                        )
+                    })
+                    .collect();
+                out.string.insert(item.key.clone(), parts.join(", "));
+            }
+        }
+        out
+    }
+
+    /// **The value of one attribute** — as text, whatever kind it was.
+    pub fn text_of(&self, key: &str) -> Option<String> {
+        if let Some(value) = self.string.get(key) {
+            return Some(value.clone());
+        }
+        self.number.get(key).map(|value| value.to_string())
+    }
+}
+
+/// **A resource, as we keep it.**
+#[derive(Debug, Default, Clone, serde::Serialize)]
+pub struct OtelResource {
+    /// The identity of the resource — the hash of its attributes.
+    pub resource_id: String,
+    /// The kind — `host` · `container` · `cloud` · `process` · `service` ·
+    /// `agent` · `other`.
+    pub kind: String,
+    pub schema_url: Option<String>,
+    pub attributes: Attributes,
+    /// **The well-known attributes** — the column and its value.
+    ///
+    /// **They are typed into columns of their own** ⇒ ⇒ — so a query filters
+    /// on `host_name` and not on a map ⇒ ⇒ ⇒.
+    pub known: BTreeMap<String, String>,
+}
+
+/// **A log record, as we keep it.**
+#[derive(Debug, Default, Clone, serde::Serialize)]
+pub struct OtelLog {
+    pub resource_id: String,
+    pub scope_name: Option<String>,
+    pub scope_version: Option<String>,
+    /// **The moment — nanoseconds.**
+    pub timestamp: i64,
+    pub observed_timestamp: Option<i64>,
+    pub severity_number: Option<i64>,
+    pub severity_text: Option<String>,
+    pub body: Option<String>,
+    pub trace_id: Option<String>,
+    pub span_id: Option<String>,
+    pub flags: Option<i64>,
+    pub attributes: Attributes,
+    /// **The bones** — the state the record is about, and the two it came
+    /// from and went to.
+    pub state: Option<String>,
+    pub state_from: Option<String>,
+    pub state_to: Option<String>,
+    /// **The skin** — what a person says about it.
+    pub comment: Option<String>,
+}
+
+/// **A metric point, as we keep it.**
+#[derive(Debug, Default, Clone, serde::Serialize)]
+pub struct OtelMetric {
+    pub resource_id: String,
+    pub scope_name: Option<String>,
+    pub scope_version: Option<String>,
+    pub name: String,
+    /// The kind — `gauge` · `sum` · `histogram` · `exponential_histogram` ·
+    /// `summary`.
+    pub kind: String,
+    /// **The moment — nanoseconds.**
+    pub timestamp: i64,
+    pub value: Option<f64>,
+    pub unit: Option<String>,
+    pub is_monotonic: Option<bool>,
+    pub count: Option<i64>,
+    pub sum: Option<f64>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    /// The histogram's buckets — the bound and how many values fell in it.
+    pub buckets: BTreeMap<String, f64>,
+    pub attributes: Attributes,
+}
+
+/// **The kinds of resource** — and the well-known attributes of each.
+///
+/// **The names are the semantic conventions'** ⇒ ⇒ — `host.name`,
+/// `service.name`, and the like ⇒ ⇒ — and the column is the snake_case of
+/// the name ⇒ ⇒ ⇒.
+pub const KINDS: &[(&str, &[&str])] = &[
+    (
+        "host",
+        &[
+            "host_id",
+            "host_name",
+            "host_type",
+            "host_arch",
+            "host_os_name",
+            "host_os_type",
+            "host_os_version",
+            "host_image_id",
+            "host_image_name",
+            "host_image_version",
+        ],
+    ),
+    (
+        "container",
+        &[
+            "container_id",
+            "container_name",
+            "container_image_name",
+            "container_image_id",
+            "container_image_tags",
+            "container_runtime",
+        ],
+    ),
+    (
+        "cloud",
+        &[
+            "cloud_provider",
+            "cloud_account_id",
+            "cloud_region",
+            "cloud_availability_zone",
+            "cloud_platform",
+        ],
+    ),
+    (
+        "process",
+        &[
+            "process_pid",
+            "process_executable_name",
+            "process_executable_path",
+            "process_command_line",
+            "process_command_args",
+            "process_owner",
+            "process_runtime_name",
+            "process_runtime_version",
+        ],
+    ),
+    (
+        "service",
+        &[
+            "service_name",
+            "service_namespace",
+            "service_instance_id",
+            "service_version",
+        ],
+    ),
+];
+
+/// **The column of a well-known attribute** — the snake_case of its name.
+///
+/// `host.name` ⇒ `host_name` ⇒ ⇒ — and the name that is not in the table of
+/// any kind is an attribute of no kind ⇒ ⇒ (it stays in the maps) ⇒ ⇒ ⇒.
+pub fn column_of(attribute: &str) -> Option<&'static str> {
+    for (kind, columns) in KINDS {
+        let prefix = match *kind {
+            "host" => "host.",
+            "container" => "container.",
+            "cloud" => "cloud.",
+            "process" => "process.",
+            "service" => "service.",
+            _ => continue,
+        };
+        if let Some(rest) = attribute.strip_prefix(prefix) {
+            let column = format!("{kind}_{}", rest.replace('.', "_"));
+            // **The column has to be one we have** ⇒ ⇒ — the semantic
+            // conventions grow, and a name we do not have is an attribute of
+            // no kind ⇒ ⇒ ⇒.
+            if columns.contains(&column.as_str()) {
+                // The list is static, so the lookup is safe.
+                return columns
+                    .iter()
+                    .find(|name| **name == column)
+                    .copied();
+            }
+        }
+    }
+    None
+}
+
+/// **The kind of a resource** — the one whose attributes it carries.
+pub fn kind_of(attributes: &Attributes) -> &'static str {
+    for (kind, _) in KINDS {
+        let prefix = match *kind {
+            "host" => "host.",
+            "container" => "container.",
+            "cloud" => "cloud.",
+            "process" => "process.",
+            "service" => "service.",
+            _ => continue,
+        };
+        if attributes
+            .string
+            .keys()
+            .chain(attributes.number.keys())
+            .any(|name| name.starts_with(prefix))
+        {
+            return kind;
+        }
+    }
+    "other"
+}
+
+/// **The identity of a resource** — the hash of its attributes.
+///
+/// **The same attributes are the same resource** ⇒ ⇒ — and the hash is of the
+/// attributes in the order they are sorted into ⇒ ⇒ ⇒.
+pub fn resource_id(attributes: &Attributes, schema_url: Option<&str>) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    for (key, value) in &attributes.string {
+        hasher.update(key.as_bytes());
+        hasher.update([0]);
+        hasher.update(value.as_bytes());
+        hasher.update([0]);
+    }
+    for (key, value) in &attributes.number {
+        hasher.update(key.as_bytes());
+        hasher.update([0]);
+        hasher.update(value.to_bits().to_le_bytes());
+        hasher.update([0]);
+    }
+    if let Some(url) = schema_url {
+        hasher.update(url.as_bytes());
+    }
+    let digest = hasher.finalize();
+    digest[..8].iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// **The nanoseconds of a moment** — the wire's string, as a number.
+pub fn nanos(value: &Option<String>) -> Option<i64> {
+    value.as_ref().and_then(|text| text.parse::<i64>().ok())
+}
+
+/// **The body of a record** — as text, whatever kind it was.
+pub fn body_of(body: &Option<AnyValue>) -> Option<String> {
+    let body = body.as_ref()?;
+    if let Some(text) = &body.string_value {
+        return Some(text.clone());
+    }
+    if let Some(number) = body.double_value {
+        return Some(number.to_string());
+    }
+    if let Some(number) = body.int_value {
+        return Some(number.to_string());
+    }
+    if let Some(flag) = body.bool_value {
+        return Some(flag.to_string());
+    }
+    if let Some(bytes) = &body.bytes_value {
+        return Some(bytes.clone());
+    }
+    None
+}
+
+/// **The bytes of an id** — base64 on the wire, hex in our column.
+pub fn id_of(value: &Option<String>) -> Option<String> {
+    let text = value.as_ref()?;
+    if text.is_empty() {
+        return None;
+    }
+    // **The hex is the id's own form** ⇒ ⇒ — OTel's ids are sixteen and eight
+    // bytes, and the hex says which bytes they are ⇒ ⇒ ⇒.
+    if text.len() % 2 == 0 && text.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Some(text.to_lowercase());
+    }
+    // **Otherwise it is base64** ⇒ ⇒ — the protobuf's JSON encoding of bytes
+    // ⇒ ⇒ — and the bytes are hexed ⇒ ⇒ ⇒.
+    base64_decode(text).map(|bytes| {
+        bytes
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    })
+}
+
+/// **The bytes of a base64 string** — the wire's own encoding.
+fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = Vec::new();
+    let mut buffer = 0u32;
+    let mut bits = 0u32;
+    for character in text.chars() {
+        if character == '=' || character == '\n' || character == '\r' {
+            continue;
+        }
+        let index = TABLE.iter().position(|byte| *byte as char == character)? as u32;
+        buffer = (buffer << 6) | index;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buffer >> bits) & 0xff) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// **The state machine's bones and its skin** — the attributes that carry them.
+///
+/// **A log record is a commented state machine snapshot** ⇒ ⇒ — so the
+/// record's attributes named `state`, `state_from` and `state_to` are the
+/// **bones** and the one named `comment` is the **skin** ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ They are lifted into their own columns ⇒ ⇒ — so a query asks for
+/// the state without digging into a map ⇒ ⇒ — and they are not in the maps
+/// any more ⇒ ⇒ ⇒.
+pub const STATE_ATTRIBUTES: [&str; 4] = ["state", "state_from", "state_to", "comment"];
+
+/// **The rows of one OTLP logs request** — the resources and the records.
+pub fn logs_of(request: &ExportLogsRequest) -> Result<(Vec<OtelResource>, Vec<OtelLog>)> {
+    let mut resources = Vec::new();
+    let mut logs = Vec::new();
+    for group in &request.resource_logs {
+        let resource = resource_of(group.resource.as_ref());
+        for scope in &group.scope_logs {
+            for record in &scope.log_records {
+                logs.push(log_of(&resource, scope.scope.as_ref(), record));
+            }
+        }
+        resources.push(resource);
+    }
+    Ok((resources, logs))
+}
+
+/// **The rows of one OTLP metrics request** — the resources and the points.
+pub fn metrics_of(
+    request: &ExportMetricsRequest,
+) -> Result<(Vec<OtelResource>, Vec<OtelMetric>)> {
+    let mut resources = Vec::new();
+    let mut metrics = Vec::new();
+    for group in &request.resource_metrics {
+        let resource = resource_of(group.resource.as_ref());
+        for scope in &group.scope_metrics {
+            for metric in &scope.metrics {
+                metrics.extend(metric_of(&resource, scope.scope.as_ref(), metric));
+            }
+        }
+        resources.push(resource);
+    }
+    Ok((resources, metrics))
+}
+
+/// **The resource of a group** — its identity, its kind, and its attributes.
+fn resource_of(resource: Option<&Resource>) -> OtelResource {
+    let attributes = Attributes::of(
+        &resource
+            .map(|resource| resource.attributes.clone())
+            .unwrap_or_default(),
+    );
+    let schema_url = resource.and_then(|resource| resource.schema_url.clone());
+    let kind = kind_of(&attributes);
+    let mut known = BTreeMap::new();
+    for name in attributes.string.keys().chain(attributes.number.keys()) {
+        if let Some(column) = column_of(name) {
+            if let Some(value) = attributes.text_of(name) {
+                known.insert(column.to_string(), value);
+            }
+        }
+    }
+    OtelResource {
+        resource_id: resource_id(&attributes, schema_url.as_deref()),
+        kind: kind.to_string(),
+        schema_url,
+        attributes,
+        known,
+    }
+}
+
+/// **One log record, as we keep it.**
+fn log_of(resource: &OtelResource, scope: Option<&Scope>, record: &LogRecord) -> OtelLog {
+    let mut attributes = Attributes::of(&record.attributes);
+    // **The bones and the skin** are lifted out of the maps ⇒ ⇒ — into their
+    // own columns ⇒ ⇒ ⇒.
+    let state = attributes.string.remove("state");
+    let state_from = attributes.string.remove("state_from");
+    let state_to = attributes.string.remove("state_to");
+    let comment = attributes.string.remove("comment");
+    OtelLog {
+        resource_id: resource.resource_id.clone(),
+        scope_name: scope.and_then(|scope| scope.name.clone()),
+        scope_version: scope.and_then(|scope| scope.version.clone()),
+        timestamp: nanos(&record.time_unix_nano).unwrap_or(0),
+        observed_timestamp: nanos(&record.observed_time_unix_nano),
+        severity_number: record.severity_number.map(|number| number as i64),
+        severity_text: record.severity_text.clone(),
+        body: body_of(&record.body),
+        trace_id: id_of(&record.trace_id),
+        span_id: id_of(&record.span_id),
+        flags: record.flags.map(|flags| flags as i64),
+        attributes,
+        state,
+        state_from,
+        state_to,
+        comment,
+    }
+}
+
+/// **The points of one metric, as we keep them.**
+fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) -> Vec<OtelMetric> {
+    let mut out = Vec::new();
+    let scope_name = scope.and_then(|scope| scope.name.clone());
+    let scope_version = scope.and_then(|scope| scope.version.clone());
+
+    let mut push = |kind: &str, timestamp: Option<String>, attributes: Attributes, point: Point| {
+        out.push(OtelMetric {
+            resource_id: resource.resource_id.clone(),
+            scope_name: scope_name.clone(),
+            scope_version: scope_version.clone(),
+            name: metric.name.clone(),
+            kind: kind.to_string(),
+            timestamp: nanos(&timestamp).unwrap_or(0),
+            value: point.value,
+            unit: metric.unit.clone(),
+            is_monotonic: point.is_monotonic,
+            count: point.count,
+            sum: point.sum,
+            min: point.min,
+            max: point.max,
+            buckets: point.buckets,
+            attributes,
+        });
+    };
+
+    if let Some(gauge) = &metric.gauge {
+        for point in &gauge.data_points {
+            push(
+                "gauge",
+                point.time_unix_nano.clone(),
+                Attributes::of(&point.attributes),
+                Point {
+                    value: point.as_double.or(point.as_int.map(|value| value as f64)),
+                    ..Point::default()
+                },
+            );
+        }
+    }
+    if let Some(sum) = &metric.sum {
+        for point in &sum.data_points {
+            push(
+                "sum",
+                point.time_unix_nano.clone(),
+                Attributes::of(&point.attributes),
+                Point {
+                    value: point.as_double.or(point.as_int.map(|value| value as f64)),
+                    is_monotonic: sum.is_monotonic,
+                    ..Point::default()
+                },
+            );
+        }
+    }
+    if let Some(histogram) = &metric.histogram {
+        for point in &histogram.data_points {
+            let mut buckets = BTreeMap::new();
+            for (index, count) in point.bucket_counts.iter().enumerate() {
+                let bound = point
+                    .explicit_bounds
+                    .get(index)
+                    .copied()
+                    .unwrap_or(index as f64);
+                buckets.insert(bound.to_string(), *count as f64);
+            }
+            push(
+                "histogram",
+                point.time_unix_nano.clone(),
+                Attributes::of(&point.attributes),
+                Point {
+                    count: point.count.map(|count| count as i64),
+                    sum: point.sum,
+                    min: point.min,
+                    max: point.max,
+                    buckets,
+                    ..Point::default()
+                },
+            );
+        }
+    }
+    if let Some(histogram) = &metric.exponential_histogram {
+        for point in &histogram.data_points {
+            let mut buckets = BTreeMap::new();
+            if let Some(positive) = &point.positive {
+                for (index, count) in positive.bucket_counts.iter().enumerate() {
+                    buckets.insert(index.to_string(), *count as f64);
+                }
+            }
+            push(
+                "exponential_histogram",
+                point.time_unix_nano.clone(),
+                Attributes::of(&point.attributes),
+                Point {
+                    count: point.count.map(|count| count as i64),
+                    sum: point.sum,
+                    min: point.min,
+                    max: point.max,
+                    buckets,
+                    ..Point::default()
+                },
+            );
+        }
+    }
+    if let Some(summary) = &metric.summary {
+        for point in &summary.data_points {
+            push(
+                "summary",
+                point.time_unix_nano.clone(),
+                Attributes::of(&point.attributes),
+                Point {
+                    count: point.count.map(|count| count as i64),
+                    sum: point.sum,
+                    ..Point::default()
+                },
+            );
+        }
+    }
+    out
+}
+
+/// **The point of a metric** — the fields the kinds share.
+#[derive(Debug, Default)]
+struct Point {
+    value: Option<f64>,
+    is_monotonic: Option<bool>,
+    count: Option<i64>,
+    sum: Option<f64>,
+    min: Option<f64>,
+    max: Option<f64>,
+    buckets: BTreeMap<String, f64>,
+}

@@ -132,6 +132,11 @@ fn json_row(row: &dyn Row) -> anyhow::Result<String> {
                 }
                 serde_json::Value::Object(map)
             }
+            Kind::TimeNano => {
+                // **The telemetry's moment** — nanoseconds, and not the web's
+                // microseconds.
+                serde_json::Value::String(row.text(column.name)?.unwrap_or_default())
+            }
             Kind::Time => {
                 let moment = row.time(column.name)?;
                 let seconds = match moment {

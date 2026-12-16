@@ -78,6 +78,11 @@ impl crate::schema::Types for Ch {
     fn time(&self) -> String {
         "DateTime64(3)".to_string()
     }
+    fn time_nano(&self) -> String {
+        // **The telemetry's kind** — nanoseconds, and not the web's
+        // milliseconds.
+        "DateTime64(9)".to_string()
+    }
     fn bool(&self) -> String {
         "Bool".to_string()
     }
@@ -332,6 +337,71 @@ pub fn ddl() -> Vec<String> {
              ORDER BY (target_id, checked_at)\n\
              SETTINGS index_granularity = 8192",
             codecs(&crate::schema::columns_ddl(crate::schema::UPTIME_CHECK, &Ch))
+        ),
+        // **The telemetry** — the OpenTelemetry family.
+        //
+        // **The resources are small and they change** ⇒ ⇒ a ReplacingMergeTree
+        // keeps the newest row of each resource ⇒ ⇒ — and the well-known
+        // attributes of a resource are the same shape ⇒ ⇒ (one row per
+        // resource) ⇒ ⇒ ⇒.
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_resource (\n  {}\n)\n\
+             ENGINE = ReplacingMergeTree\n\
+             ORDER BY resource_id\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_RESOURCE, &Ch))
+        ),
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_host (\n  {}\n)\n\
+             ENGINE = ReplacingMergeTree\n\
+             ORDER BY resource_id\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_HOST, &Ch))
+        ),
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_container (\n  {}\n)\n\
+             ENGINE = ReplacingMergeTree\n\
+             ORDER BY resource_id\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_CONTAINER, &Ch))
+        ),
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_cloud (\n  {}\n)\n\
+             ENGINE = ReplacingMergeTree\n\
+             ORDER BY resource_id\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_CLOUD, &Ch))
+        ),
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_process (\n  {}\n)\n\
+             ENGINE = ReplacingMergeTree\n\
+             ORDER BY resource_id\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_PROCESS, &Ch))
+        ),
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_service (\n  {}\n)\n\
+             ENGINE = ReplacingMergeTree\n\
+             ORDER BY resource_id\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_SERVICE, &Ch))
+        ),
+        // **The signals are a time series** ⇒ ⇒ a MergeTree ordered by the
+        // moment ⇒ ⇒ — the metric by its name first (a query asks about one
+        // metric) ⇒ ⇒ and the log by the moment alone ⇒ ⇒ ⇒.
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_metric (\n  {}\n)\n\
+             ENGINE = MergeTree\n\
+             ORDER BY (name, timestamp)\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_METRIC, &Ch))
+        ),
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_log (\n  {}\n)\n\
+             ENGINE = MergeTree\n\
+             ORDER BY timestamp\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_LOG, &Ch))
         ),
     ]
 }
