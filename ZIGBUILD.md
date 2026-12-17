@@ -136,9 +136,18 @@ reads 24, and the pointer that comes back is garbage.
 
 * **(a) Link DuckDB's official static library** (`duckdb-static-libs-<platform>.tar.gz`
   on the DuckDB release page — libstdc++, so the extensions match). Verified: the build
-  takes **37 seconds** instead of forty minutes, and the Parquet path works. It needs a
-  small C shim: the official core has no reference to the extensions, so the application
-  registers them with `duckdb_register_static_extension()` before opening a database.
+  takes **37 seconds** instead of forty minutes, the Parquet path works, and **the
+  loadable extensions load** — it needs a small C shim, because the official core was
+  compiled with the loader's gate shut:
+
+  ```c
+  /* before any database is opened */
+  duckdb_register_static_extension(&duckdb_extension_core_functions_describe);
+  duckdb_register_static_extension(&duckdb_extension_loadable_extensions_describe);
+  ```
+
+  The first is the basics (`version()` and the rest); the second is the dlopen provider.
+  With them, `LOAD parquet` and `LOAD iceberg` work as they always did.
 * **(b) Make the product need no loadable extension** (parquet compiled into the core,
   the cold tier writing plain Parquet, the remote tier using `object_store`). That is a
   change to the product's shape, not to the build.
