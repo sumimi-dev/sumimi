@@ -134,6 +134,10 @@ cargo run --release --example parquet_probe -p sumimi-service
 **Keep the CI workflow** — it is the fallback and the only source of the Windows
 artefacts. It is not the only path.
 
+**`ZIGBUILD.md` is the record of the cross-build** — the toolchain, the recipes that
+work, the five problems (with what each one is and how it was fixed), and the ones that
+are still open.
+
 ### The private edition has no runner
 
 **The private repository's Actions never start a job** — the job is created and fails in
