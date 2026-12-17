@@ -485,7 +485,13 @@ impl Db {
             // matches the engine.
             let shipped = extension("httpfs").filter(|path| {
                 let path = path.to_string_lossy().replace('\'', "''");
-                conn.execute_batch(&format!("LOAD '{path}'")).is_ok()
+                // **INSTALL from the path, then LOAD by name** — DuckDB
+                // refuses to `LOAD` a file whose name does not end in
+                // `.duckdb_extension`, and the shipped one is the compressed
+                // form. The install decompresses it into the extension
+                // directory, and the name loads from there.
+                conn.execute_batch(&format!("INSTALL '{path}'")).is_ok()
+                    && conn.execute_batch("LOAD httpfs").is_ok()
             });
             if shipped.is_none() {
                 conn.execute_batch("LOAD httpfs").or_else(|_| {

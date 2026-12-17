@@ -862,7 +862,13 @@ fn cast_type(column: &crate::schema::Column, types: &dyn crate::schema::Types) -
 fn load_iceberg(conn: &Connection) -> Result<()> {
     if let Some(path) = crate::pool::extension("iceberg") {
         let path = path.to_string_lossy().replace('\'', "''");
-        if conn.execute_batch(&format!("LOAD '{path}'")).is_ok() {
+        // **INSTALL from the path, then LOAD by name** — DuckDB refuses to
+        // `LOAD` a file whose name does not end in `.duckdb_extension`, and
+        // the shipped one is the compressed form. The install decompresses it
+        // into the extension directory, and the name loads from there.
+        if conn.execute_batch(&format!("INSTALL '{path}'")).is_ok()
+            && conn.execute_batch("LOAD iceberg").is_ok()
+        {
             return Ok(());
         }
     }
