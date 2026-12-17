@@ -148,7 +148,26 @@ reads 24, and the pointer that comes back is garbage.
 
   The first is the basics (`version()` and the rest); the second is the dlopen provider.
   With them, `LOAD parquet` and `LOAD iceberg` work as they always did.
-* **(b) Make the product need no loadable extension** (parquet compiled into the core,
+* **(b) Build the C++ half against GCC's libstdc++** — zig's compiler has only its own
+  libc++, but it takes GCC's headers and library like this:
+
+  ```bash
+  zig c++ -target aarch64-linux-gnu.2.35 -nostdinc++ \
+    -I <gcc>/include/c++/13 \
+    -I <gcc>/include/aarch64-linux-gnu/c++/13 \
+    -I <gcc>/include/c++/13/backward \
+    … -lstdc++
+  ```
+
+  **`-I`, not `-isystem`** — zig puts the `-isystem` directories *after* its own, and
+  GCC's headers reach for the C headers with `#include_next`, which then cannot find
+  `stdlib.h`. The `.2.35` on the target is the glibc version.
+
+  Verified: the same file compiled by GCC 13 and by zig's clang this way produces the
+  **same mangled name** (`_Z12probe_markerRKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE`),
+  the same `__cxx11` symbol count, and the same `sizeof(std::string)` — so the ABI is
+  the one the extensions were built against, and they load.
+* **(c) Make the product need no loadable extension** (parquet compiled into the core,
   the cold tier writing plain Parquet, the remote tier using `object_store`). That is a
   change to the product's shape, not to the build.
 
