@@ -119,10 +119,12 @@ built with zig:
 3. **Windows only comes from CI** — `windows-msvc` needs Microsoft's libraries and
    `windows-gnu` needs the runtime bundled.
 
-**`cargo zigbuild` cannot link for macOS at all** — zig's `cc` does not know the bare
-`-dead_strip` rustc passes for an Apple target, and the link dies with *"unrecognized
-file extension"*. **Both** architectures fail the same way. Apple's own clang
-cross-compiles: `-arch x86_64` on the C and C++ compilers is all it takes.
+**`cargo zigbuild` needs a linker wrapper for an Apple target** — rustc hands the linker
+`-Wl,-force_load <archive>` and `-Wl,-dead_strip`, and zig's driver splits a `-Wl,` list
+on commas, so the link dies with *"unrecognized file extension"*. `scripts/zig-macos-linker.py`
+rewrites the two flags into `-Xlinker` form, and the arm64 build then works — **the
+product runs, Parquet and all**. Apple's own clang cross-compiles the x64 one:
+`-arch x86_64` on the C and C++ compilers is all it takes.
 
 **Before a cross-built artefact is shipped, run the Parquet probe against it** — it is
 the statement that dies:
@@ -154,10 +156,13 @@ gh release create v0.9.1 --repo sumimi-dev/sumimi-pro --title "Sumimi Pro v0.9.1
   --notes-file .github/release-notes/v0.9.1.md dist/sumimi-pro-*.tar.xz
 ```
 
-**`cargo zigbuild` does not work for macOS** — zig's `cc` does not know the bare
-`-dead_strip` rustc passes for an Apple target, and the link dies with *"unrecognized
-file extension"* (on x64 **and** on arm64). Apple's own clang does cross-compile:
-`-arch x86_64` on the C and C++ compilers is all it takes.
+**The macOS artefacts are built here, not on a runner** — the runner for them was busy
+for hours (measured: the job waited fifteen minutes and never got one, and the release
+job it blocks never ran) ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ macOS came out of the CI matrix** ⇒ ⇒ ⇒ ⇒ ⇒
+⇒ ⇒ **⇒ ⇒ ⇒ ⇒ and it is uploaded by hand** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
+**The x64 one uses Apple's own clang** (`-arch x86_64` on the C and C++ compilers) and
+the arm64 one is native ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 
 **And the bundle's two aliases must be symlinks** — `cp -r` on macOS dereferences them,
 and the archive then carries the binary twice (55 MB instead of 24 MB).
