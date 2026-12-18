@@ -89,6 +89,12 @@ fn main() {
             if line.is_empty() {
                 continue;
             }
+            // **A framework** — what the archives need on macOS, and what
+            // nothing asks for by name.
+            if let Some(name) = line.strip_prefix("framework:") {
+                println!("cargo:rustc-link-lib=framework={name}");
+                continue;
+            }
             let (name, kind) = match line.strip_suffix(":static") {
                 Some(name) => (name, "static"),
                 None => (line, "dylib"),
