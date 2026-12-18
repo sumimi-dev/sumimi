@@ -114,6 +114,83 @@ jobs:
         run: deno test --allow-all
 
   # ---------------------------------------------------------------------
+  # The macOS cross build.
+  # ---------------------------------------------------------------------
+  # **The release builds the macOS artefacts on a Linux runner** (with zig) ⇒ ⇒
+  # ⇒ ⇒ ⇒ so a pull request has to be able to as well ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+  #
+  # **Without this job, a broken wrapper or a broken stub is found on the day
+  # of the release** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and then the release page does not appear
+  # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (that is what happened to v0.8.0, v0.14.0 and v0.15.0) ⇒
+  # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+  #
+  # **Build only** ⇒ ⇒ — the artefact is a macOS binary ⇒ ⇒ ⇒ ⇒ it cannot run
+  # on this runner ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (the probes run on a
+  # Mac, in the release's own job) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+  macos:
+    name: The macOS cross build
+    runs-on: ubuntu-latest
+    # The build of DuckDB from source is the slow part.
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_RELEASE_DEBUG: 0
+      CARGO_HTTP_TIMEOUT: 600
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # **The same cache key as the release's macOS job** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+      # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+      # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (the two share the objects) ⇒
+      # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      - name: The cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-aarch64-apple-darwin-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-aarch64-apple-darwin-
+
+      # The runner's disk: the build writes about 6 GB of object files.
+      - name: The room
+        run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet
+
+      # **zig** ⇒ ⇒ — the version is pinned: the compiler is part of the
+      # artefact ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      - name: zig
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIG_VERSION=0.17.1
+          case "$(uname -m)" in
+            x86_64) ZIG_ARCH=x86_64 ;;
+            aarch64) ZIG_ARCH=aarch64 ;;
+            *) echo "no zig for $(uname -m)" >&2; exit 1 ;;
+          esac
+          curl -fsSL -o zig.tar.xz \
+            "https://ziglang.org/download/${ZIG_VERSION}/zig-${ZIG_ARCH}-linux-${ZIG_VERSION}.tar.xz"
+          tar xf zig.tar.xz
+          ZIG_DIR="$PWD/zig-${ZIG_ARCH}-linux-${ZIG_VERSION}"
+          echo "$ZIG_DIR" >> "$GITHUB_PATH"
+          # **By its own path** — `$GITHUB_PATH` only takes effect in the
+          # *next* step, so `zig` is not on the PATH here yet.
+          "$ZIG_DIR/zig" version
+
+      - name: cargo-zigbuild
+        run: cargo install cargo-zigbuild --version 0.25.0 --locked
+
+      - name: The Apple Rust target
+        run: rustup target add aarch64-apple-darwin
+
+      # **The build** ⇒ ⇒ — the same command the release runs ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      - name: Build
+        run: ./scripts/macos-cross-build.sh aarch64-apple-darwin
+
+  # ---------------------------------------------------------------------
   # The lint: the code has to be clean.
   # ---------------------------------------------------------------------
   lint:
