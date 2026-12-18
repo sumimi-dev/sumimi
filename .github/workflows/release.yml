@@ -3,9 +3,17 @@
 # **Six artefacts** — macOS, Linux and Windows, each in arm64 and x64 — so the
 # release can be downloaded on any machine, without a toolchain.
 #
-# Each one is built on a runner **of its own architecture**: DuckDB is compiled
-# from source, and compiling it for the target beats cross-compiling it. All
-# six architectures have a runner, so there is no cross-compilation here at all.
+# Linux and Windows are built on a runner **of their own architecture**: DuckDB
+# is compiled from source, and compiling it for the target beats cross-compiling
+# it.
+#
+# **The macOS ones are built on a Linux runner, with zig** — the macOS runners
+# are busy for hours (measured: the job waited fifteen minutes and never got
+# one ⇒ ⇒ and the release job it blocks never ran ⇒ ⇒ ⇒), and zig carries the
+# macOS headers and its own libc++ ⇒ ⇒ so a Linux box builds them. The three
+# framework stubs the product links are in `scripts/macos-frameworks` (written
+# by us — not one byte of Apple's SDK). `scripts/macos-cross-build.sh` is the
+# command; `ZIGBUILD.md` is the record.
 #
 # The tag is the version: push `v0.4.0` and the release appears. The notes come
 # from `.github/release-notes/<tag>.md` when that file is there; otherwise a
@@ -41,11 +49,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # **The macOS artefacts are not built here** ⇒ ⇒ — the runners for
-          # them are busy for hours (measured: the job waited fifteen minutes
-          # and never got one ⇒ ⇒ and the release job it blocks never ran
-          # ⇒ ⇒ ⇒) ⇒ ⇒ **they are built on the maintainer's machine and
-          # uploaded** (`scripts/release.sh mac <version>`) ⇒ ⇒ ⇒.
+          # **The macOS artefacts are cross-compiled here, with zig** — the
+          # macOS runners are busy for hours (measured: the job waited fifteen
+          # minutes and never got one => => and the release job it blocks never
+          # ran => => =>) => => => so they are built on a **Linux** runner => => =>.
+          - name: macOS arm64
+            os: ubuntu-latest
+            target: aarch64-apple-darwin
+            suffix: Darwin-arm64
+            alias: macos-arm64
+            extension: osx_arm64
+            cross: true
+          - name: macOS x64
+            os: ubuntu-latest
+            target: x86_64-apple-darwin
+            suffix: Darwin-x86_64
+            alias: macos-amd64
+            extension: osx_amd64
+            cross: true
           - name: Linux x64
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
@@ -94,6 +115,35 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet
 
+      # **The cross build** — zig carries the macOS headers and its own libc++,
+      # so a Linux runner builds the macOS artefacts. The version is pinned:
+      # the compiler is part of the artefact, and a new one has to be measured
+      # before it ships (the libc++ ABI can move under it).
+      - name: zig
+        if: matrix.cross == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIG_VERSION=0.17.1
+          case "$(uname -m)" in
+            x86_64) ZIG_ARCH=x86_64 ;;
+            aarch64) ZIG_ARCH=aarch64 ;;
+            *) echo "no zig for $(uname -m)" >&2; exit 1 ;;
+          esac
+          curl -fsSL -o zig.tar.xz \
+            "https://ziglang.org/download/${ZIG_VERSION}/zig-${ZIG_ARCH}-linux-${ZIG_VERSION}.tar.xz"
+          tar xf zig.tar.xz
+          echo "$PWD/zig-${ZIG_ARCH}-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
+          zig version
+
+      - name: cargo-zigbuild
+        if: matrix.cross == true
+        run: cargo install cargo-zigbuild --locked
+
+      - name: The Apple Rust target
+        if: matrix.cross == true
+        run: rustup target add ${{ matrix.target }}
+
       # The debug symbols are most of the size of a DuckDB build, and nobody
       # needs them in a release.
       #
@@ -101,10 +151,21 @@ jobs:
       # but naming the target puts the executable in a **predictable** place
       # (`target/<triple>/release/`), and the cache key already knows it.
       - name: Build
+        if: matrix.cross != true
         env:
           CARGO_PROFILE_RELEASE_DEBUG: 0
           CARGO_HTTP_TIMEOUT: 600
         run: cargo build --release --target ${{ matrix.target }} -p sumimi --bin sumimi
+
+      # **The cross build** — the same command the maintainer's machine runs
+      # (`scripts/macos-cross-build.sh`): the wrappers, the framework stubs and
+      # the link arguments all come with it.
+      - name: Build (cross, with zig)
+        if: matrix.cross == true
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: 0
+          CARGO_HTTP_TIMEOUT: 600
+        run: ./scripts/macos-cross-build.sh ${{ matrix.target }}
 
       # The bundle: the binary (under its two alias names as well), the
       # dashboard frontend and the documentation.

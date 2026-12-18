@@ -35,3 +35,4 @@
 
 # The id the instance minted — a test run leaves one in the working directory.
 sumimi/event-id-instance
+__pycache__/

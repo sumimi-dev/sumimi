@@ -180,10 +180,15 @@ tag() {
 }
 
 # ----------------------------------------------------------------- mac
-# **The macOS artefacts are built here** ⇒ ⇒ — the runners for them are busy
-# for hours (measured: the job waited fifteen minutes and never got one, and
-# the release job it blocks never ran) ⇒ ⇒ — and uploaded to the release page
-# ⇒ ⇒ ⇒.
+# **The macOS artefacts are built by the CI now** — on a Linux runner, with
+# zig ⇒ ⇒ (the macOS runners are busy for hours: measured, the job waited
+# fifteen minutes and never got one ⇒ ⇒ and the release job it blocks never
+# ran ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+#
+# **This command is the fallback** — for when that job is broken, or when the
+# artefacts are wanted before the tag is pushed. It builds them **the same way
+# the CI does** (zig, `scripts/macos-cross-build.sh`) and **checks them** with
+# the two probes before anything is uploaded ⇒ ⇒ ⇒.
 #
 #   scripts/release.sh mac 0.15.0
 #
@@ -196,7 +201,7 @@ mac() {
   local repo="${REPO_ROOT}"
   local dist="${repo}/dist"
 
-  note "the macOS artefacts (built here, uploaded to the page)"
+  note "the macOS artefacts (built with zig here, checked, uploaded to the page)"
   mkdir -p "$dist"
 
   bundle() {
@@ -220,17 +225,52 @@ mac() {
     printf '  %s\n' "${dist}/sumimi-v${version}-${suffix}.tar.xz"
   }
 
-  # **The arm64 one** — this machine is an Apple Silicon one ⇒ ⇒ ⇒.
-  cargo build --release -p sumimi --bin sumimi
-  bundle "${repo}/target/release" "Darwin-arm64" "macos-arm64" "osx_arm64"
+  # **The check** — the two probes: the Parquet one (the cold tier seals its
+  # shards with it) and the extension one (the httpfs file is loaded at run
+  # time ⇒ ⇒ and Parquet is inside the core ⇒ ⇒ so only this one covers the
+  # `dlopen` path) ⇒ ⇒ ⇒.
+  #
+  # **The x86_64 ones run under Rosetta** — an Intel binary needs it on an
+  # Apple Silicon machine ⇒ ⇒ ⇒.
+  check() {
+    local target="$1" suffix="$2" dir="$3"
+    local runner=""
+    case "$target" in
+      x86_64-apple-darwin)
+        if arch -x86_64 /usr/bin/true 2>/dev/null; then
+          runner="arch -x86_64"
+        else
+          note "Rosetta is not installed ⇒ ⇒ the x86_64 artefacts are NOT checked"
+          return 0
+        fi
+        ;;
+    esac
+    SUMIMI_EXTENSIONS_DIR="${dist}/sumimi-v${version}-${suffix}/extensions" \
+      $runner "${dir}/parquet_probe" || die "the Parquet probe failed for ${target}"
+    SUMIMI_EXTENSIONS_DIR="${dist}/sumimi-v${version}-${suffix}/extensions" \
+      $runner "${dir}/ext_probe" || die "the extension probe failed for ${target}"
+    note "the probes passed for ${target}"
+  }
 
-  # **The x64 one** — Apple's own clang cross-compiles it ⇒ ⇒ (zig's `cc`
-  # does not know the bare `-dead_strip` rustc passes) ⇒ ⇒ ⇒.
-  CC_x86_64_apple_darwin="clang -arch x86_64" \
-  CXX_x86_64_apple_darwin="clang++ -arch x86_64" \
-  AR_x86_64_apple_darwin="ar" \
-    cargo build --release --target x86_64-apple-darwin -p sumimi --bin sumimi
-  bundle "${repo}/target/x86_64-apple-darwin/release" "Darwin-x86_64" "macos-amd64" "osx_amd64"
+  # **One target** — build it with zig (the CI's command), bundle it, check it.
+  build_one() {
+    local target="$1" suffix="$2" alias="$3" extension="$4"
+    local dir="${repo}/target/macos-cross"
+
+    note "building ${target} with zig"
+    "${repo}/scripts/macos-cross-build.sh" "$target" --target-dir "$dir"
+    bundle "${dir}/${target}/release" "$suffix" "$alias" "$extension"
+
+    note "checking ${target}"
+    CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="${repo}/scripts/zig-macos-linker.py" \
+    CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER="${repo}/scripts/zig-macos-linker.py" \
+      cargo zigbuild --release --target "$target" -p sumimi-service \
+        --example parquet_probe --example ext_probe --target-dir "$dir"
+    check "$target" "$suffix" "${dir}/${target}/release/examples"
+  }
+
+  build_one "aarch64-apple-darwin" "Darwin-arm64" "macos-arm64" "osx_arm64"
+  build_one "x86_64-apple-darwin" "Darwin-x86_64" "macos-amd64" "osx_amd64"
 
   note "uploading"
   gh release upload "$tag" \
