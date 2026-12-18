@@ -37,7 +37,8 @@ url="https://github.com/sumimi-dev/dudb/releases/download/duckdb-$version/duckdb
 package="$repo/target/duckdb-$version-$target.tar.xz"
 
 mkdir -p "$(dirname "$package")"
-if ! curl -fsSL -o "$package" "$url"; then
+if ! curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 30 --max-time 900 \
+  -o "$package" "$url"; then
   rm -f "$package"
   echo "there is no prebuilt DuckDB $version for $target yet" >&2
   echo "  (it would be at $url)" >&2
