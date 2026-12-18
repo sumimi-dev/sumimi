@@ -33,12 +33,25 @@ fn main() {
     });
     let dir = PathBuf::from(dir);
 
-    let library = dir.join("libduckdb_static.a");
+    // **The library's name** — the linker looks for `libduckdb_static.a` on
+    // unix and `duckdb_static.lib` on MSVC.
+    let name = if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        "duckdb_static.lib"
+    } else {
+        "libduckdb_static.a"
+    };
+    let library = dir.join(name);
     assert!(
         library.is_file(),
         "the prebuilt DuckDB is not there: {}",
         library.display()
     );
+
+    // **A library that changes has to be linked again.** Without this the
+    // build would keep the old one: the environment did not change, only the
+    // file did.
+    println!("cargo:rerun-if-changed={}", library.display());
+    println!("cargo:rerun-if-changed={}", dir.join("version.txt").display());
 
     println!("cargo:rustc-env=DUCKDB_LIB_DIR={}", dir.display());
 

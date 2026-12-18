@@ -147,28 +147,25 @@ jobs:
         if: matrix.cross == true
         run: rustup target add ${{ matrix.target }}
 
+      # **The build** ⇒ ⇒ — the script decides: the prebuilt DuckDB that `dudb`
+      # compiled when there is one for this target, and the amalgamation
+      # compiled here when there is not ⇒ ⇒ ⇒.
+      #
       # The debug symbols are most of the size of a DuckDB build, and nobody
       # needs them in a release.
       #
       # `--target` on purpose: the runner is already the right architecture,
       # but naming the target puts the executable in a **predictable** place
       # (`target/<triple>/release/`), and the cache key already knows it.
+      #
+      # **The macOS targets are cross-built** — with zig, on this Linux
+      # runner: the wrappers, the framework stubs and the link arguments all
+      # come with `scripts/macos-cross-build.sh`.
       - name: Build
-        if: matrix.cross != true
         env:
           CARGO_PROFILE_RELEASE_DEBUG: 0
           CARGO_HTTP_TIMEOUT: 600
-        run: cargo build --release --target ${{ matrix.target }} -p sumimi --bin sumimi
-
-      # **The cross build** — the same command the maintainer's machine runs
-      # (`scripts/macos-cross-build.sh`): the wrappers, the framework stubs and
-      # the link arguments all come with it.
-      - name: Build (cross, with zig)
-        if: matrix.cross == true
-        env:
-          CARGO_PROFILE_RELEASE_DEBUG: 0
-          CARGO_HTTP_TIMEOUT: 600
-        run: ./scripts/macos-cross-build.sh ${{ matrix.target }}
+        run: ./scripts/build-target.sh ${{ matrix.target }}
 
       # The bundle: the binary (under its two alias names as well), the
       # dashboard frontend and the documentation.

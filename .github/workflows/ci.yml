@@ -187,8 +187,9 @@ jobs:
         run: rustup target add aarch64-apple-darwin
 
       # **The build** ⇒ ⇒ — the same command the release runs ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      # (the script takes the prebuilt DuckDB when there is one for the target)
       - name: Build
-        run: ./scripts/macos-cross-build.sh aarch64-apple-darwin
+        run: ./scripts/build-target.sh aarch64-apple-darwin
 
   # ---------------------------------------------------------------------
   # The lint: the code has to be clean.
