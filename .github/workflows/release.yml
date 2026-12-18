@@ -133,8 +133,11 @@ jobs:
           curl -fsSL -o zig.tar.xz \
             "https://ziglang.org/download/${ZIG_VERSION}/zig-${ZIG_ARCH}-linux-${ZIG_VERSION}.tar.xz"
           tar xf zig.tar.xz
-          echo "$PWD/zig-${ZIG_ARCH}-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
-          zig version
+          ZIG_DIR="$PWD/zig-${ZIG_ARCH}-linux-${ZIG_VERSION}"
+          echo "$ZIG_DIR" >> "$GITHUB_PATH"
+          # **By its own path** — `$GITHUB_PATH` only takes effect in the
+          # *next* step, so `zig` is not on the PATH here yet.
+          "$ZIG_DIR/zig" version
 
       - name: cargo-zigbuild
         if: matrix.cross == true
