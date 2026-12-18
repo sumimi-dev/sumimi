@@ -12,6 +12,11 @@
 # crate's version (1.20001.0 is 2.0.1) — so the package that is fetched is
 # the one that matches the engine this build links.
 #
+# **Two packages for a version** — the one with `httpfs` compiled in, and the
+# plain one. The first is the one the product wants: the extension is inside
+# the binary, so the package carries no extension file and the product reads
+# https without downloading anything. The second is the fallback.
+#
 # **When there is no package** (the version moved and `dudb` has not published
 # it yet, or the network is not there) the script says so and fails ⇒ ⇒ the
 # caller compiles DuckDB itself ⇒ ⇒ ⇒.
@@ -33,29 +38,46 @@ print(f"{encoded // 10000}.{(encoded // 100) % 100}.{encoded % 100}")
 PY
 )"
 
-url="https://github.com/sumimi-dev/dudb/releases/download/duckdb-$version/duckdb-$version-$target.tar.xz"
-package="$repo/target/duckdb-$version-$target.tar.xz"
+# **Take one package** — the file it is at, and whether it has the right
+# version. The version is what says the package is the DuckDB this build
+# expects: an extension is built for one DuckDB, and the wrong one crashes.
+take() {
+  local url="$1"
+  local package="$2"
 
-mkdir -p "$(dirname "$package")"
-if ! curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 30 --max-time 900 \
-  -o "$package" "$url"; then
-  rm -f "$package"
-  echo "there is no prebuilt DuckDB $version for $target yet" >&2
-  echo "  (it would be at $url)" >&2
-  exit 1
-fi
+  mkdir -p "$(dirname "$package")"
+  if ! curl -fsSL --http1.1 --retry 3 --retry-all-errors --retry-delay 3 --connect-timeout 30 --max-time 900 \
+    -o "$package" "$url"; then
+    rm -f "$package"
+    return 1
+  fi
 
-rm -rf "$dir"
-mkdir -p "$dir"
-tar xJf "$package" -C "$dir"
-
-# **The package has to be the DuckDB this build expects.**
-found="$(cat "$dir/version.txt" 2>/dev/null || echo none)"
-if [[ "$found" != "$version" ]]; then
   rm -rf "$dir"
-  echo "the prebuilt is DuckDB $found, but this build wants $version" >&2
-  exit 1
-fi
+  mkdir -p "$dir"
+  tar xJf "$package" -C "$dir"
 
-echo "the prebuilt DuckDB $version for $target is in $dir"
-echo "$dir"
+  local found
+  found="$(cat "$dir/version.txt" 2>/dev/null || echo none)"
+  if [[ "$found" != "$version" ]]; then
+    rm -rf "$dir"
+    echo "the prebuilt is DuckDB $found, but this build wants $version" >&2
+    return 1
+  fi
+  return 0
+}
+
+urls=""
+for variant in "-httpfs" ""; do
+  url="https://github.com/sumimi-dev/dudb/releases/download/duckdb-$version/duckdb-$version-$target$variant.tar.xz"
+  urls="$urls
+  $url"
+  if take "$url" "$repo/target/duckdb-$version-$target$variant.tar.xz"; then
+    echo "the prebuilt DuckDB $version for $target is in $dir"
+    echo "$dir"
+    exit 0
+  fi
+done
+
+echo "there is no prebuilt DuckDB $version for $target yet" >&2
+echo "  (it would be at$urls)" >&2
+exit 1

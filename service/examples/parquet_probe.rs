@@ -31,7 +31,11 @@ fn main() -> anyhow::Result<()> {
     // reference also loads the prebuilt crate, which is where the link
     // instructions for a library that was compiled elsewhere live.
     #[cfg(feature = "duckdb-prebuilt")]
-    println!("linked against the prebuilt of DuckDB {}", prebuilt_duckdb::version());
+    println!(
+        "linked against the prebuilt of DuckDB {} — inside: {}",
+        prebuilt_duckdb::version(),
+        prebuilt_duckdb::features()
+    );
 
     conn.execute_batch("CREATE TABLE probe (id BIGINT, name VARCHAR, amount DOUBLE)")?;
     conn.execute_batch(

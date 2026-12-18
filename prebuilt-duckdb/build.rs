@@ -61,10 +61,60 @@ fn main() {
         .unwrap_or_else(|_| "unknown".to_string());
     println!("cargo:rustc-env=DUCKDB_VERSION={version}");
 
+    // **What is inside** — the extensions that are compiled in. A product can
+    // ask whether it can read https without downloading anything.
+    let features_file = dir.join("features.txt");
+    let mut features = String::new();
+    if features_file.is_file() {
+        println!("cargo:rerun-if-changed={}", features_file.display());
+        features = std::fs::read_to_string(&features_file).unwrap_or_default();
+    }
+    println!("cargo:rustc-env=DUCKDB_FEATURES={}", features.replace('\n', ","));
+
     println!("cargo:rustc-link-search=native={}", dir.display());
     // The whole archive: the registration of the statically linked extensions
     // is inside it, and nothing references it.
     println!("cargo:rustc-link-lib=static:+whole-archive=duckdb_static");
+
+    // **The libraries the package needs after the DuckDB one** — the cmake
+    // build's httpfs reads https through OpenSSL and libcurl, and they are
+    // not part of the DuckDB archive: they are linked after it. `link.txt`
+    // says which ones (`name:static` when the archive that travels with the
+    // package is the one to use), and `link-search.txt` where they are.
+    let link_file = dir.join("link.txt");
+    if link_file.is_file() {
+        println!("cargo:rerun-if-changed={}", link_file.display());
+        for line in std::fs::read_to_string(&link_file).unwrap_or_default().lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let (name, kind) = match line.strip_suffix(":static") {
+                Some(name) => (name, "static"),
+                None => (line, "dylib"),
+            };
+            println!("cargo:rustc-link-lib={kind}={name}");
+        }
+    }
+
+    let search_file = dir.join("link-search.txt");
+    if search_file.is_file() {
+        println!("cargo:rerun-if-changed={}", search_file.display());
+        for line in std::fs::read_to_string(&search_file).unwrap_or_default().lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            // **A path inside the package** — the archives that travel with
+            // it. The others are the platform's own.
+            let path = if line.starts_with('/') || line.contains(':') {
+                PathBuf::from(line)
+            } else {
+                dir.join(line)
+            };
+            println!("cargo:rustc-link-search=native={}", path.display());
+        }
+    }
 
     // The C++ runtime the amalgamation needs. Which one depends on what the
     // library was compiled with: libstdc++ on Linux, libc++ elsewhere.

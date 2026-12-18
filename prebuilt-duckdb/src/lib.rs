@@ -32,3 +32,12 @@ pub const LIB_DIR: &str = env!("DUCKDB_LIB_DIR");
 pub fn version() -> &'static str {
     env!("DUCKDB_VERSION")
 }
+
+/// The extensions that are compiled into the prebuilt, separated by commas.
+///
+/// `httpfs` is the one that matters: it is what reads https without
+/// downloading anything at runtime.
+#[cfg(feature = "linked")]
+pub fn features() -> &'static str {
+    env!("DUCKDB_FEATURES")
+}

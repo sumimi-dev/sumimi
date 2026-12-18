@@ -1416,6 +1416,12 @@ registration merged into it, so the order of the link flags stops mattering),
 `duckdb.h`, and `version.txt` (the DuckDB version the library was compiled
 from — an extension is built for one DuckDB version) ⇒ ⇒ ⇒.
 
+**The package from `dudb`** ⇒ ⇒ ⇒ `libduckdb_static.a` · `duckdb.h` ·
+`version.txt` · `features.txt` (the extensions that are compiled in) ⇒ ⇒ ⇒
+and, for the build that has **`httpfs` inside**, `deps/` (the TLS libraries
+it reads https through — they are not part of the DuckDB archive, they are
+linked after it) and `link.txt` (what to link) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
 **The two probes cover it** ⇒ ⇒ ⇒ `cargo run --release --example parquet_probe
 -p sumimi-service --no-default-features --features tls,duckdb-prebuilt` ⇒ ⇒ ⇒
 the same numbers as the bundled build (306,894 B) ⇒ ⇒ ⇒.
