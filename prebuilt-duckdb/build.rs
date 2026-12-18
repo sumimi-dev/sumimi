@@ -72,15 +72,18 @@ fn main() {
     println!("cargo:rustc-env=DUCKDB_FEATURES={}", features.replace('\n', ","));
 
     println!("cargo:rustc-link-search=native={}", dir.display());
-    // The whole archive: the registration of the statically linked extensions
-    // is inside it, and nothing references it.
-    println!("cargo:rustc-link-lib=static:+whole-archive=duckdb_static");
 
-    // **The libraries the package needs after the DuckDB one** — the cmake
-    // build's httpfs reads https through OpenSSL and libcurl, and they are
-    // not part of the DuckDB archive: they are linked after it. `link.txt`
-    // says which ones (`name:static` when the archive that travels with the
-    // package is the one to use), and `link-search.txt` where they are.
+    // **How to link** — the package says it, in `link.txt`: one line per
+    // library, in the order they are to be linked.
+    //
+    //   `name`            the platform's own
+    //   `name:static`     the archive that travels with the package
+    //   `name:whole`      the whole archive, members and all
+    //   `framework:Name`  a framework
+    //
+    // A package that has no `link.txt` is the old shape: one library with
+    // the registration of the statically linked extensions inside it, and
+    // nothing asks for the registration — so it goes in whole.
     let link_file = dir.join("link.txt");
     if link_file.is_file() {
         println!("cargo:rerun-if-changed={}", link_file.display());
@@ -95,12 +98,24 @@ fn main() {
                 println!("cargo:rustc-link-lib=framework={name}");
                 continue;
             }
-            let (name, kind) = match line.strip_suffix(":static") {
-                Some(name) => (name, "static"),
-                None => (line, "dylib"),
+            let (name, kind) = match line.strip_suffix(":whole") {
+                Some(name) => (name, "whole"),
+                None => match line.strip_suffix(":static") {
+                    Some(name) => (name, "static"),
+                    None => (line, "dylib"),
+                },
             };
-            println!("cargo:rustc-link-lib={kind}={name}");
+            match kind {
+                // The whole archive: what is inside it is what nothing
+                // references — the registration of the statically linked
+                // extensions lives there.
+                "whole" => println!("cargo:rustc-link-lib=static:+whole-archive={name}"),
+                "static" => println!("cargo:rustc-link-lib=static={name}"),
+                _ => println!("cargo:rustc-link-lib=dylib={name}"),
+            }
         }
+    } else {
+        println!("cargo:rustc-link-lib=static:+whole-archive=duckdb_static");
     }
 
     let search_file = dir.join("link-search.txt");

@@ -17,6 +17,10 @@
 # the binary, so the package carries no extension file and the product reads
 # https without downloading anything. The second is the fallback.
 #
+# **Which one** — `DUCKDB_PREBUILT_VARIANT=httpfs` asks for the first; the
+# default is the plain one, because the httpfs package is newer and its
+# numbers are not measured on every platform yet.
+#
 # **When there is no package** (the version moved and `dudb` has not published
 # it yet, or the network is not there) the script says so and fails ⇒ ⇒ the
 # caller compiles DuckDB itself ⇒ ⇒ ⇒.
@@ -25,6 +29,8 @@ set -euo pipefail
 target="${1:?usage: fetch-prebuilt.sh <target> [dir]}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dir="${2:-$repo/target/duckdb-prebuilt}"
+
+variant="${DUCKDB_PREBUILT_VARIANT:-}"
 
 encoded="$(awk '/^name = "libduckdb-sys"/{getline; print $3}' "$repo/Cargo.lock" | tr -d '"')"
 if [[ -z "$encoded" ]]; then
@@ -67,11 +73,18 @@ take() {
 }
 
 urls=""
-for variant in "-httpfs" ""; do
-  url="https://github.com/sumimi-dev/dudb/releases/download/duckdb-$version/duckdb-$version-$target$variant.tar.xz"
+for suffix in "-httpfs" ""; do
+  # **Only the one that was asked for** — the plain package by default.
+  if [[ "$suffix" == "-httpfs" && "$variant" != "httpfs" ]]; then
+    continue
+  fi
+  if [[ "$suffix" == "" && "$variant" == "httpfs" ]]; then
+    continue
+  fi
+  url="https://github.com/sumimi-dev/dudb/releases/download/duckdb-$version/duckdb-$version-$target$suffix.tar.xz"
   urls="$urls
   $url"
-  if take "$url" "$repo/target/duckdb-$version-$target$variant.tar.xz"; then
+  if take "$url" "$repo/target/duckdb-$version-$target$suffix.tar.xz"; then
     echo "the prebuilt DuckDB $version for $target is in $dir"
     echo "$dir"
     exit 0
