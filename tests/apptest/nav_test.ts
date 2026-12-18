@@ -88,8 +88,8 @@ Deno.test("the bar says where the reader is", async () => {
     // **They are an entry of their own** ⇒ ⇒ (they are what every website
     // inherits ⇒ ⇒ — so they are not one page's own settings ⇒ ⇒) ⇒ ⇒.
     said = await bar(browser);
-    assertEquals(said.pages.join(","), "Site overview,Uptime,Organizations,Health management,Global settings",
-      "the list has the pages, the organizations and the instance's settings");
+    assertEquals(said.pages.join(","), "Site overview,Uptime,Telemetry,Organizations,Health management,Global settings",
+      "the list has the pages, the telemetry, the organizations and the instance's settings");
 
     await browser.goto(`${instance.url}/?cb=${Date.now()}#view=settings`);
     await browser.waitForSettled();
@@ -179,21 +179,23 @@ Deno.test("clicking the bar moves the light with it", async () => {
     assertEquals(now.site, first, "the website that was clicked is lit");
 
     // **Clicking the health page lights it** ⇒ ⇒.
-    await browser.click(".side-list .side-link:nth-of-type(4)");
+    // **By its name, not by its position** ⇒ ⇒ ⇒ ⇒ (the list grows ⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ and a position is a number that goes stale) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    await browser.clickText("Health management", ".side-list .side-link");
     await browser.waitForSettled();
     now = await said();
     assertEquals(now.page, "Health management", "the health page is lit");
     assertEquals(now.site, "", "no website is lit on the health page");
 
     // **Clicking the global settings lights them** ⇒ ⇒.
-    await browser.click(".side-list .side-link:nth-of-type(5)");
+    await browser.clickText("Global settings", ".side-list .side-link");
     await browser.waitForSettled();
     now = await said();
     assertEquals(now.page, "Global settings", "the settings are lit");
     assertEquals(now.site, "", "no website is lit on the settings");
 
     // **And back to the overview** ⇒ ⇒.
-    await browser.click(".side-list .side-link:nth-of-type(1)");
+    await browser.clickText("Site overview", ".side-list .side-link");
     await browser.waitForSettled();
     now = await said();
     assertEquals(now.page, "Site overview", "the overview is lit again");

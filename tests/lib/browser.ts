@@ -365,6 +365,26 @@ export class Browser {
     if (!clicked) throw new Error(`nothing to click: ${selector}`);
   }
 
+  /**
+   * Click the thing that **says** this — not the thing at that position.
+   *
+   * **The bar's items have names** ⇒ ⇒ ⇒ ⇒ and the list grows ⇒ ⇒ ⇒ ⇒ (the
+   * telemetry page, the organizations page) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+   * ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ a test that counts positions breaks every time
+   * somebody adds a page** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  async clickText(text: string, selector = "a, button"): Promise<void> {
+    const clicked = await this.eval<boolean>(`(() => {
+      const wanted = ${JSON.stringify(text)};
+      const nodes = Array.from(document.querySelectorAll(${JSON.stringify(selector)}));
+      const element = nodes.find(n => (n.textContent || '').trim() === wanted);
+      if (!element) return false;
+      element.click();
+      return true;
+    })()`);
+    if (!clicked) throw new Error(`nothing says: ${text}`);
+  }
+
   /** The page's own state — what the dashboard thinks is in force. */
   async state(): Promise<Record<string, unknown> | null> {
     return await this.eval<Record<string, unknown> | null>(
