@@ -6,44 +6,36 @@
     -Wl,-force_load <archive>      the archive is a separate argument
     -Wl,-dead_strip
 
-Apple's clang understands both. **Zig's driver does not**: it splits a `-Wl,` list on
-commas and hands each item to the linker on its own, so `-force_load` arrives without
-its parameter ("expected parameter after -force_load"), and with two `-Wl,` flags in
-the line the second one's `-dead_strip` is taken for a file name ("unrecognized file
-extension"). `-Xlinker` passes an argument straight through, so this wrapper rewrites
-the two flags into that form.
+Apple's clang understands both. **Zig's driver does not**: it splits a `-Wl,` list
+on commas and hands each item to the linker on its own, so `-force_load` arrives
+without its parameter ("expected parameter after -force_load"), and with two
+`-Wl,` flags in the line the second one's `-dead_strip` is taken for a file name
+("unrecognized file extension"). `-Xlinker` passes an argument straight through,
+so this wrapper rewrites the two flags into that form.
 
 **How to use it.**
 
     CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=scripts/zig-macos-linker.py \\
       cargo zigbuild --release --target aarch64-apple-darwin -p sumimi --bin sumimi
 
+    CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER=scripts/zig-macos-linker.py \\
+      cargo zigbuild --release --target x86_64-apple-darwin -p sumimi --bin sumimi
+
 `cargo-zigbuild` honours `CARGO_TARGET_<TRIPLE>_LINKER`, so the wrapper is what the
 link step calls.
 
-**The inner wrapper** (the one cargo-zigbuild generates) is found by its name; the path
-is printed by the build if it moved.
+**The inner wrapper** (the one cargo-zigbuild generates) is found by the target it
+carries: each one has the target in its `-target` line, and the one that matches is
+the one for this build. `ZIG_LINK_TARGET` overrides the choice (it is the machine's
+own architecture by default, which is what a native build wants).
 """
 
-import glob
 import os
 import subprocess
 import sys
 
-# The wrapper cargo-zigbuild generates for this target. It lives in its cache, and the
-# cache is keyed by the toolchain's configuration, so the path is looked up rather than
-# written down.
-CACHE = os.path.expanduser("~/Library/Caches/cargo-zigbuild")
-
-
-def inner_wrapper():
-    """The newest wrapper cargo-zigbuild generated for this target."""
-    found = glob.glob(
-        os.path.join(CACHE, "*", "wrappers", "*", "zigcc-aarch64-apple-darwin-*.sh")
-    )
-    if not found:
-        return None
-    return max(found, key=os.path.getmtime)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import zigmacos
 
 
 def rewrite(args):
@@ -66,15 +58,18 @@ def rewrite(args):
 
 
 def main():
-    inner = inner_wrapper()
+    arch = zigmacos.wanted_arch()
+    inner = zigmacos.inner_wrapper(arch, "cc")
     if inner is None:
         print(
-            "no wrapper from cargo-zigbuild was found under "
-            f"{CACHE}\nrun a zigbuild once, then try again",
+            f"no wrapper from cargo-zigbuild was found for {arch}\n"
+            "run a zigbuild for that target once, then try again",
             file=sys.stderr,
         )
         return 1
-    return subprocess.run([inner] + rewrite(sys.argv[1:])).returncode
+    args = rewrite(sys.argv[1:])
+    zigmacos.trace(args)
+    return subprocess.run([inner] + args).returncode
 
 
 if __name__ == "__main__":

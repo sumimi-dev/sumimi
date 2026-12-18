@@ -119,12 +119,19 @@ built with zig:
 3. **Windows only comes from CI** — `windows-msvc` needs Microsoft's libraries and
    `windows-gnu` needs the runtime bundled.
 
-**`cargo zigbuild` needs a linker wrapper for an Apple target** — rustc hands the linker
+**`cargo zigbuild` needs two wrappers for an Apple target** — rustc hands the linker
 `-Wl,-force_load <archive>` and `-Wl,-dead_strip`, and zig's driver splits a `-Wl,` list
-on commas, so the link dies with *"unrecognized file extension"*. `scripts/zig-macos-linker.py`
-rewrites the two flags into `-Xlinker` form, and the arm64 build then works — **the
-product runs, Parquet and all**. Apple's own clang cross-compiles the x64 one:
-`-arch x86_64` on the C and C++ compilers is all it takes.
+on commas, so the link dies with *"unrecognized file extension"*; `scripts/zig-macos-linker.py`
+rewrites the two flags into `-Xlinker` form. And the `cc` crate passes the target the way
+Apple's clang wants it (`--target=arm64-apple-macosx`), which **zig does not parse** —
+`scripts/zig-macos-cc.py` and `scripts/zig-macos-cxx.py` drop it. With those, **both**
+macOS targets build and **the product runs, Parquet and all**.
+
+**The macOS artefacts can be built on a Linux runner** — `scripts/macos-cross-build.sh`
+does it, and nothing from Apple is needed on that machine (zig carries the macOS headers
+and `libSystem.tbd`; `scripts/macos-frameworks` carries the three framework stubs the
+product links). That is the road to "the whole release happens on GitHub"; it still needs
+a workflow, and a Mac to verify the artefact on.
 
 **Before a cross-built artefact is shipped, run the Parquet probe against it** — it is
 the statement that dies:
