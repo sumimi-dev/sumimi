@@ -1,8 +1,7 @@
 //! Embed the documentation site in the binary.
 //!
-//! The documentation is a handful of HTML pages and a stylesheet — about 60 KB.
-//! Embedding them means a `cargo install sumimi` gives you a server with a
-//! documentation site at `/docs`, with nothing else to deploy: no `docs/`
+//! Embedding the site means a `cargo install sumimi` gives you a server with
+//! a documentation site at `/docs`, with nothing else to deploy: no `docs/`
 //! directory next to the executable, no CDN, no network.
 //!
 //! The files live **inside this crate** (`service/docs/`), because `cargo
@@ -13,6 +12,10 @@
 //! The on-disk copy still wins at runtime (see `static_files`): the release
 //! archive ships the documentation next to the executable, and a user may have
 //! edited it. The embedded copy is the fallback.
+//!
+//! **The prebuilt DuckDB** is not here: its link instructions live in the
+//! `prebuilt-duckdb` crate, because cargo hands a build script's link flags
+//! to the package's library target only.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -22,6 +25,21 @@ use std::path::{Path, PathBuf};
 const DOCS: &str = "docs";
 
 fn main() {
+    // **One DuckDB, one way.** `duckdb-static` compiles the library here;
+    // `duckdb-prebuilt` links one that was compiled elsewhere. Both at once
+    // would put two DuckDB libraries on the link line.
+    if cfg!(feature = "duckdb-static") && cfg!(feature = "duckdb-prebuilt") {
+        panic!(
+            "the two DuckDB builds are exclusive: `duckdb-static` compiles the \
+             library, `duckdb-prebuilt` links one that was compiled elsewhere"
+        );
+    }
+
+    embed_docs();
+}
+
+/// Embed the documentation site in the binary.
+fn embed_docs() {
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let docs = root.join(DOCS);
 

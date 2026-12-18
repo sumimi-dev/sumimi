@@ -17,12 +17,17 @@ name = "sumimi_cli"
 path = "src/lib.rs"
 
 [features]
-default = ["duckdb-static"]
+default = ["duckdb-static", "tls"]
+# TLS (ACME certificate management) — the CLI runs the server too.
+tls = ["sumimi-service/tls"]
 # Static DuckDB: the executable is self-contained (one file to deploy).
 #
 # The feature is forwarded to the service crate: the service links DuckDB too,
 # and one crate can only be built one way.
 duckdb-static = ["duckdb/bundled", "sumimi-service/duckdb-static"]
+# **The prebuilt one** — link the DuckDB that `dudb` compiled instead of
+# compiling the amalgamation here. Mutually exclusive with `duckdb-static`.
+duckdb-prebuilt = ["sumimi-service/duckdb-prebuilt"]
 
 [dependencies]
 anyhow.workspace = true
@@ -50,4 +55,4 @@ uuid = { version = "1", features = ["v4"] }
 #
 # The version is needed for publishing: the path is used locally, and the
 # version is what the published crate depends on.
-sumimi-service = { path = "../service", version = "0.20.0" }
+sumimi-service = { path = "../service", version = "0.20.0", default-features = false }

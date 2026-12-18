@@ -26,8 +26,19 @@ tls = ["dep:rustls-acme", "dep:axum-server", "dep:tokio-stream"]
 # Static DuckDB: the executable is self-contained (one file to deploy).
 # There is one build: this one.
 duckdb-static = ["duckdb/bundled"]
+# **The prebuilt one** — link a DuckDB that was compiled somewhere else
+# (`dudb` compiles it once per target and publishes it). The library is still
+# linked statically, so the executable is still one file to deploy; nothing is
+# compiled here.
+#
+# The path comes from `DUCKDB_LIB_DIR`. Mutually exclusive with
+# `duckdb-static`: that one compiles the amalgamation, this one links it.
+duckdb-prebuilt = ["prebuilt-duckdb/linked"]
 
 [dependencies]
+# The link instructions for a DuckDB that was compiled elsewhere. The feature
+# above is what pulls it in.
+prebuilt-duckdb = { path = "../prebuilt-duckdb", version = "0.1.0", optional = true }
 anyhow.workspace = true
 axum.workspace = true
 chrono.workspace = true

@@ -51,3 +51,21 @@ pub mod token;
 pub mod uptime;
 pub mod ua;
 pub mod writer;
+
+/// Which DuckDB this build links.
+///
+/// **The prebuilt says which version it was compiled from** ⇒ ⇒ ⇒ the
+/// extensions have to match it ⇒ ⇒ ⇒ so the answer is part of the build, not
+/// a guess ⇒ ⇒ ⇒.
+pub fn duckdb_version() -> String {
+    #[cfg(feature = "duckdb-prebuilt")]
+    {
+        prebuilt_duckdb::version().to_string()
+    }
+    #[cfg(not(feature = "duckdb-prebuilt"))]
+    {
+        duckdb::Connection::open_in_memory()
+            .and_then(|conn| conn.version())
+            .unwrap_or_else(|_| "unknown".to_string())
+    }
+}

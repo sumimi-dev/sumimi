@@ -22,13 +22,20 @@ name = "sumimi"
 path = "src/bin/sumimi.rs"
 
 [features]
-default = ["duckdb-static"]
+default = ["duckdb-static", "tls"]
+# TLS (ACME certificate management).
+tls = ["sumimi-service/tls", "sumimi-cli/tls"]
 # Static DuckDB: the executable is self-contained (one file to deploy).
 #
 # There is one build: the static one. A smaller executable was tried — the
 # prebuilt DuckDB is 63 MB on its own, so the "small" release was bigger than
 # the single file, and two files are worse than one.
 duckdb-static = ["sumimi-service/duckdb-static", "sumimi-cli/duckdb-static"]
+# **The prebuilt one** — link the DuckDB that `dudb` compiled instead of
+# compiling the amalgamation here. Compiling DuckDB is 91% to 95% of the build;
+# linking a library somebody else compiled is seconds. Mutually exclusive with
+# `duckdb-static`.
+duckdb-prebuilt = ["sumimi-service/duckdb-prebuilt", "sumimi-cli/duckdb-prebuilt"]
 
 [dependencies]
 anyhow.workspace = true
@@ -38,8 +45,11 @@ tokio.workspace = true
 #
 # The versions are needed for publishing: the paths are used locally, and the
 # versions are what the published crate depends on.
-sumimi-service = { path = "../service", version = "0.20.0" }
-sumimi-cli = { path = "../cli", version = "0.20.0" }
+#
+# The default features are off because the features are forwarded above — one
+# crate can only be built one way, and this is where that is decided.
+sumimi-service = { path = "../service", version = "0.20.0", default-features = false }
+sumimi-cli = { path = "../cli", version = "0.20.0", default-features = false }
 
 [dev-dependencies]
 # The tests run the real executable: one sends it a real SIGTERM, the other

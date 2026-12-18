@@ -29,6 +29,13 @@ fn main() -> anyhow::Result<()> {
     ))?;
     println!("extension dir: {}", dir.display());
 
+    // **Which DuckDB was linked** — the prebuilt says which version it was
+    // compiled from, and an extension is built for one DuckDB version. The
+    // reference also loads the prebuilt crate, which is where the link
+    // instructions for a library that was compiled elsewhere live.
+    #[cfg(feature = "duckdb-prebuilt")]
+    println!("linked against the prebuilt of DuckDB {}", prebuilt_duckdb::version());
+
     let install = conn.execute_batch(&format!(
         "INSTALL '{}'",
         path.to_string_lossy().replace('\'', "''")

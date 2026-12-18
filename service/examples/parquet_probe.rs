@@ -26,6 +26,13 @@ fn main() -> anyhow::Result<()> {
     let version: String = conn.query_row("SELECT version()", [], |row| row.get(0))?;
     println!("duckdb {version}");
 
+    // **Which DuckDB was linked** — the prebuilt says which version it was
+    // compiled from, and an extension is built for one DuckDB version. The
+    // reference also loads the prebuilt crate, which is where the link
+    // instructions for a library that was compiled elsewhere live.
+    #[cfg(feature = "duckdb-prebuilt")]
+    println!("linked against the prebuilt of DuckDB {}", prebuilt_duckdb::version());
+
     conn.execute_batch("CREATE TABLE probe (id BIGINT, name VARCHAR, amount DOUBLE)")?;
     conn.execute_batch(
         "INSERT INTO probe SELECT i, 'row-' || i, i / 7.0 FROM range(100000) t(i)",

@@ -1391,6 +1391,35 @@ run there.
 See [issue #4](https://github.com/sumimi-dev/sumimi/issues/4) for the full
 statement and the remaining work.
 
+### The prebuilt DuckDB
+
+**Compiling DuckDB is 91% to 95% of a build** ⇒ ⇒ ⇒ measured: 11.5 to 20.8
+minutes per target in the release CI, 2m24s on a 16-core Mac ⇒ ⇒ ⇒. **The
+library comes from `dudb`** ⇒ ⇒ ⇒ which compiles it once per target and
+publishes it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
+| | |
+| --- | --- |
+| **the crate** | `prebuilt-duckdb/` — a marker crate whose build script emits the link instructions |
+| **the script** | `scripts/prebuilt-duckdb.sh stage` — compiles DuckDB and stages it |
+| **the feature** | `duckdb-prebuilt` links the library in `DUCKDB_LIB_DIR`; `duckdb-static` compiles it here; **the two are exclusive** |
+| **the build** | `DUCKDB_LIB_DIR=… DUCKDB_STATIC=1 cargo build --release -p sumimi --no-default-features --features duckdb-prebuilt,tls` |
+
+**Two things the `bundled` route gets for free** ⇒ ⇒ ⇒ the C++ runtime (`cc`
+adds it when it compiles the C++ sources) and the archive that registers the
+statically linked extensions (`core_functions` lives in it, and nothing
+references it — the linker drops what nothing asks for) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
+**The staged directory holds** `libduckdb_static.a` (the library, with the
+registration merged into it, so the order of the link flags stops mattering),
+`duckdb.h`, and `version.txt` (the DuckDB version the library was compiled
+from — an extension is built for one DuckDB version) ⇒ ⇒ ⇒.
+
+**The two probes cover it** ⇒ ⇒ ⇒ `cargo run --release --example parquet_probe
+-p sumimi-service --no-default-features --features tls,duckdb-prebuilt` ⇒ ⇒ ⇒
+the same numbers as the bundled build (306,894 B) ⇒ ⇒ ⇒.
+
 ### The storage ledger
 
 `.github/workflows/storage.yml` — **the bytes on the disk**, measured on a
