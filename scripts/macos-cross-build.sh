@@ -32,6 +32,16 @@ export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-F$STUBS -C link-arg=-L$STUBS -C li
 # it `-Wl,-force_load <archive>` and `-Wl,-dead_strip`.
 TRIPLE="$(echo "$TARGET" | tr '[:lower:]-' '[:upper:]_')"
 
+# **Only this target's linker** ⇒ ⇒ — the wrapper refuses to guess when two
+# architectures are set up at once ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+OTHER=""
+case "$TARGET" in
+  aarch64-apple-darwin) OTHER=X86_64_APPLE_DARWIN ;;
+  x86_64-apple-darwin) OTHER=AARCH64_APPLE_DARWIN ;;
+esac
+UNSET=""
+[ -n "$OTHER" ] && UNSET="-u CARGO_TARGET_${OTHER}_LINKER"
+
 # The compilers: the `cc` crate passes the target the way Apple's clang wants it
 # (`--target=arm64-apple-macosx`) and zig does not parse that. Both spellings of
 # the variable are set, because `cargo-zigbuild` sets one of them itself and the
@@ -41,7 +51,7 @@ DASHED="$(echo "$TARGET" | tr '[:upper:]' '[:lower:]')"
 UNDERSCORED="$(echo "$DASHED" | tr '-' '_')"
 
 cd "$ROOT"
-exec env \
+exec env $UNSET \
   "CC_${DASHED}=$ROOT/scripts/zig-macos-cc.py" \
   "CC_${UNDERSCORED}=$ROOT/scripts/zig-macos-cc.py" \
   "CXX_${DASHED}=$ROOT/scripts/zig-macos-cxx.py" \
@@ -49,4 +59,5 @@ exec env \
   "CC_TARGET=$ROOT/scripts/zig-macos-cc.py" \
   "CXX_TARGET=$ROOT/scripts/zig-macos-cxx.py" \
   "CARGO_TARGET_${TRIPLE}_LINKER=$ROOT/scripts/zig-macos-linker.py" \
+  "ZIG_LINK_TARGET=$TARGET" \
   cargo zigbuild --release --target "$TARGET" -p sumimi --bin sumimi "$@"

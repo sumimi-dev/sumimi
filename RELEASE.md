@@ -75,7 +75,26 @@ git -C ../sumimi-pro tag v0.9.0 && git -C ../sumimi-pro push origin release/v0.9
 **The two repositories report the same version number** — the product's version, not a
 number of their own.
 
-### 5 · Verify — before telling anyone
+### 5 · The numbers — every release, every artefact
+
+```bash
+scripts/measure-artefact.sh aarch64-apple-darwin target/aarch64-apple-darwin/release/sumimi
+scripts/measure-artefact.sh x86_64-apple-darwin target/x86_64-apple-darwin/release/sumimi
+```
+
+Each prints one markdown row ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **and the row goes into
+[`ARTEFACTS.md`](ARTEFACTS.md)**, the ledger ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
+**Three numbers, every release** ⇒ ⇒ — the size (raw and compressed), the
+whole run (the process, five times, the median), and the two probes' results
+⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ so a release that is worse than the last one is
+visible in one line** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
+**The thresholds** ⇒ ⇒ — bigger by more than 5%, or a slower start by more
+than 50 ms, or a probe failing once ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
+look at it** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
+### 6 · Verify — before telling anyone
 
 ```bash
 gh release view v0.9.0 --repo sumimi-dev/sumimi            # the page and the six assets
@@ -96,8 +115,9 @@ matrix over the native arm64 runner and merging the two manifests with
 ## The local fast path
 
 **The release does not have to wait for CI** (six runners each compiling DuckDB from
-source is half an hour of wall clock). The macOS artefacts are built here and uploaded
-(`scripts/release.sh mac <version>`); the rest still come from the CI.
+source is half an hour of wall clock). The macOS artefacts can be built **here**, with
+the same zig build the CI uses (`scripts/release.sh mac <version>`) — it checks them with
+the two probes before uploading ⇒ ⇒ ⇒.
 
 **The traps** — three, and the first one is the reason the Linux artefacts are **not**
 built with zig:
@@ -127,11 +147,11 @@ Apple's clang wants it (`--target=arm64-apple-macosx`), which **zig does not par
 `scripts/zig-macos-cc.py` and `scripts/zig-macos-cxx.py` drop it. With those, **both**
 macOS targets build and **the product runs, Parquet and all**.
 
-**The macOS artefacts can be built on a Linux runner** — `scripts/macos-cross-build.sh`
+**The macOS artefacts are built on a Linux runner now** — `scripts/macos-cross-build.sh`
 does it, and nothing from Apple is needed on that machine (zig carries the macOS headers
 and `libSystem.tbd`; `scripts/macos-frameworks` carries the three framework stubs the
-product links). That is the road to "the whole release happens on GitHub"; it still needs
-a workflow, and a Mac to verify the artefact on.
+product links). The workflow's matrix has the two macOS entries (`cross: true`) ⇒ ⇒ ⇒
+**one tag, six jobs, one release page** ⇒ ⇒ ⇒ — no macOS runner, no hand-built upload ⇒ ⇒ ⇒.
 
 **Before a cross-built artefact is shipped, run the Parquet probe against it** — it is
 the statement that dies:
@@ -163,13 +183,12 @@ gh release create v0.9.1 --repo sumimi-dev/sumimi-pro --title "Sumimi Pro v0.9.1
   --notes-file .github/release-notes/v0.9.1.md dist/sumimi-pro-*.tar.xz
 ```
 
-**The macOS artefacts are built here, not on a runner** — the runner for them was busy
-for hours (measured: the job waited fifteen minutes and never got one, and the release
-job it blocks never ran) ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ macOS came out of the CI matrix** ⇒ ⇒ ⇒ ⇒ ⇒
-⇒ ⇒ **⇒ ⇒ ⇒ ⇒ and it is uploaded by hand** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+**The private edition's artefacts are built here, not on a runner** — its Actions never
+start a job (the job is created and fails in two seconds, with no runner) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and they are uploaded by hand ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 
 **The x64 one uses Apple's own clang** (`-arch x86_64` on the C and C++ compilers) and
-the arm64 one is native ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+the arm64 one is native ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 
 **And the bundle's two aliases must be symlinks** — `cp -r` on macOS dereferences them,
 and the archive then carries the binary twice (55 MB instead of 24 MB).

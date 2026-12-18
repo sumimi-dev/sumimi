@@ -257,13 +257,27 @@ mac() {
     local target="$1" suffix="$2" alias="$3" extension="$4"
     local dir="${repo}/target/macos-cross"
 
-    note "building ${target} with zig"
-    "${repo}/scripts/macos-cross-build.sh" "$target" --target-dir "$dir"
+    # **The build** ⇒ ⇒ — the same zig build the CI does ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    # `REUSE=1` skips it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (the artefact is already there ⇒ ⇒ ⇒
+    # ⇒ ⇒ ⇒ ⇒ and only the bundling and the check are wanted) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if [ "${REUSE:-0}" = "1" ] && [ -f "${dir}/${target}/release/sumimi" ]; then
+      note "reusing the ${target} artefact"
+    else
+      note "building ${target} with zig"
+      "${repo}/scripts/macos-cross-build.sh" "$target" --target-dir "$dir"
+    fi
     bundle "${dir}/${target}/release" "$suffix" "$alias" "$extension"
 
     note "checking ${target}"
-    CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="${repo}/scripts/zig-macos-linker.py" \
-    CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER="${repo}/scripts/zig-macos-linker.py" \
+    # **One target at a time** ⇒ ⇒ — the linker wrapper refuses to guess when
+    # both architectures are set up ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    local triple
+    case "$target" in
+      aarch64-apple-darwin) triple=AARCH64_APPLE_DARWIN ;;
+      x86_64-apple-darwin) triple=X86_64_APPLE_DARWIN ;;
+    esac
+    env "CARGO_TARGET_${triple}_LINKER=${repo}/scripts/zig-macos-linker.py" \
+        ZIG_LINK_TARGET="$target" \
       cargo zigbuild --release --target "$target" -p sumimi-service \
         --example parquet_probe --example ext_probe --target-dir "$dir"
     check "$target" "$suffix" "${dir}/${target}/release/examples"
