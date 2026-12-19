@@ -34,3 +34,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # prebuilt libduckdb dynamically (then libduckdb.so has to ship next to it).
 # See AGENTS.md §4.1.
 duckdb = { version = "1", default-features = false, features = ["chrono", "uuid"] }
+
+[profile.release]
+# **Fat LTO, one codegen unit** — the Rust half is a few MB of the binary and
+# the linker needs to see the whole of it to drop what nothing reaches.
+lto = "fat"
+codegen-units = 1

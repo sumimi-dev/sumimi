@@ -14,12 +14,6 @@ use crate::api::AppState;
 /// The tracker, embedded in the binary so it is always available at `/sumimi.js`.
 pub const TRACKER_JS: &str = include_str!("../js/sumimi.js");
 
-// The documentation site, embedded in the binary by `build.rs`.
-//
-// A server installed with `cargo install` has no `docs/` directory next to it —
-// this is what makes `/docs` work anyway.
-include!(concat!(env!("OUT_DIR"), "/docs.rs"));
-
 /// The dashboard shell. Deliberately tiny: everything else lives in the frontend JS.
 const APP_SHELL: &str = r#"<!doctype html>
 <html lang="en">
@@ -201,19 +195,7 @@ async fn read_docs(state: &AppState, path: &str) -> Option<(Vec<u8>, String)> {
         return Some((bytes, name));
     }
 
-    // The embedded copy, file by file.
-    if let Some(bytes) = embedded(relative) {
-        return Some((bytes, name));
-    }
-    let index = format!("{relative}/index.html");
-    embedded(&index).map(|bytes| (bytes, index))
-}
-
-/// A file of the embedded documentation site.
-fn embedded(path: &str) -> Option<Vec<u8>> {
-    DOCS.iter()
-        .find(|(name, _)| *name == path)
-        .map(|(_, bytes)| bytes.to_vec())
+    None
 }
 
 /// Whether a path is a directory.
