@@ -85,8 +85,10 @@ for suffix in "-httpfs" ""; do
   urls="$urls
   $url"
   if take "$url" "$repo/target/duckdb-$version-$target$suffix.tar.xz"; then
+    # **An absolute path** — the build script runs in the crate's directory,
+    # so a relative one would point somewhere else.
     echo "the prebuilt DuckDB $version for $target is in $dir"
-    echo "$dir"
+    (cd "$dir" && pwd)
     exit 0
   fi
 done
