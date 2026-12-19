@@ -17,6 +17,11 @@ name: The binary's size
 
 on:
   workflow_dispatch:
+    inputs:
+      with_the_amalgamation:
+        description: "also build the amalgamation (it is the slow one)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -50,9 +55,11 @@ jobs:
           }
 
           # **The amalgamation, compiled here** — the reference.
-          echo "the amalgamation, compiled here"
-          cargo build --release --target "$target" -p sumimi --bin sumimi
-          report "the amalgamation" "target/$target/release/sumimi"
+          if [ "${{ inputs.with_the_amalgamation }}" = "true" ]; then
+            echo "the amalgamation, compiled here"
+            cargo build --release --target "$target" -p sumimi --bin sumimi
+            report "the amalgamation" "target/$target/release/sumimi"
+          fi
 
           # **The prebuilt** — the same engine, compiled once per target.
           echo "the prebuilt"
