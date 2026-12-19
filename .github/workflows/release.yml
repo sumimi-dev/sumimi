@@ -171,6 +171,33 @@ jobs:
           CXX: ${{ runner.os == 'Linux' && 'clang++' || '' }}
         run: ./scripts/build-target.sh ${{ matrix.target }}
 
+      # **The probes** — the Parquet one (the cold tier seals its shards
+      # with it) and the extension one (the dlopen path). They run against
+      # the engine the artefact has: the prebuilt when there is one for
+      # this target, the amalgamation compiled here when there is not.
+      #
+      # **The Apple targets are not here** — a macOS binary cannot run on a
+      # Linux runner. Those are checked on a Mac (the method is
+      # `edwinjhlee/ai` → skills/zig-rust-dev).
+      - name: The probes
+        if: matrix.cross != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          prebuilt="$(./scripts/fetch-prebuilt.sh ${{ matrix.target }} 2>/dev/null | tail -1 || true)"
+          if [ -n "$prebuilt" ]; then
+            echo "the engine: the prebuilt in $prebuilt"
+            export DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1
+            features="--no-default-features --features sumimi-service/duckdb-prebuilt,tls"
+          else
+            echo "the engine: the amalgamation compiled here (there is no prebuilt for this target)"
+            features=""
+          fi
+          cargo run --release --target ${{ matrix.target }} -p sumimi-service \
+            --example parquet_probe $features
+          cargo run --release --target ${{ matrix.target }} -p sumimi-service \
+            --example ext_probe $features
+
       # The bundle: the binary (under its two alias names as well), the
       # dashboard frontend and the documentation.
       #
