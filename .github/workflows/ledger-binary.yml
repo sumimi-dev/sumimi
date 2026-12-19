@@ -1,0 +1,72 @@
+# **The binary's size** — the ledger of what the customer downloads.
+#
+# Three ways to have DuckDB in the product:
+#
+#   **the amalgamation** compiled here (`duckdb-static`) — what the product
+#   always did
+#   **the prebuilt** that `dudb` compiled and published — the same engine,
+#   compiled once per target instead of once per build
+#   **the prebuilt with httpfs inside** — the extension is in the binary,
+#   so the package carries no extension file
+#
+# The numbers are the binary's, raw and compressed: the compressed one is
+# what the customer downloads, and the raw one is what the process weighs.
+#
+# It runs by hand: it is a measurement, and it takes a runner.
+name: The binary's size
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # **No target cache** — the DuckDB objects are tens of gigabytes,
+          # and what comes back is half a build.
+          cache-targets: false
+
+      - name: The three builds
+        run: |
+          set -euo pipefail
+          target=x86_64-unknown-linux-gnu
+
+          report() {
+            local name="$1" binary="$2"
+            local raw xz
+            raw="$(stat -c %s "$binary")"
+            xz="$(xz -9 -c "$binary" | wc -c)"
+            printf '%-28s raw %12d   xz %12d\n' "$name" "$raw" "$xz"
+          }
+
+          # **The amalgamation, compiled here** — the reference.
+          echo "the amalgamation, compiled here"
+          cargo build --release --target "$target" -p sumimi --bin sumimi
+          report "the amalgamation" "target/$target/release/sumimi"
+
+          # **The prebuilt** — the same engine, compiled once per target.
+          echo "the prebuilt"
+          prebuilt="$(./scripts/fetch-prebuilt.sh "$target" | tail -1)"
+          DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1 \
+            cargo build --release --target "$target" -p sumimi --bin sumimi \
+            --no-default-features --features duckdb-prebuilt,tls
+          report "the prebuilt" "target/$target/release/sumimi"
+
+          # **The prebuilt with httpfs inside** — the extension is in the
+          # binary, so the package carries no extension file.
+          echo "the prebuilt with httpfs"
+          prebuilt="$(DUCKDB_PREBUILT_VARIANT=httpfs ./scripts/fetch-prebuilt.sh "$target" | tail -1)"
+          DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1 \
+            cargo build --release --target "$target" -p sumimi --bin sumimi \
+            --no-default-features --features duckdb-prebuilt,tls
+          report "the prebuilt with httpfs" "target/$target/release/sumimi"
