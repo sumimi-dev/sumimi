@@ -35,7 +35,7 @@ fi
 # carry the source path, and that path is the build machine's home
 # directory (the cargo registry, the checkout). `-C remap-path-prefix` says
 # where they go instead.
-export RUSTFLAGS="${RUSTFLAGS:-} -C remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry=/cargo -C remap-path-prefix=$repo=/src"
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry=/cargo --remap-path-prefix=$repo=/src"
 
 cd "$repo"
 
