@@ -93,3 +93,9 @@ jobs:
             cargo build --release --target "$target" -p sumimi --bin sumimi \
             --no-default-features --features duckdb-prebuilt,tls
           report "the prebuilt with httpfs" "target/$target/release/sumimi"
+
+          # **What it needs at runtime** — the httpfs package links the
+          # closure of libcurl against the platform, so the binary needs
+          # those shared libraries to be there.
+          echo "what the binary needs at runtime"
+          ldd "target/$target/release/sumimi" | sort
