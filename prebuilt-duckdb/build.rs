@@ -129,13 +129,18 @@ fn main() {
                 // The whole archive: what is inside it is what nothing
                 // references — the registration of the statically linked
                 // extensions lives there.
-                "whole" => println!("cargo:rustc-link-lib=static:+whole-archive={name}"),
-                "static" => println!("cargo:rustc-link-lib=static={name}"),
+                // **Not bundled** — rustc's default for a static library is
+                // to put it inside the crate's rlib, and then the archive
+                // carries its own symbol table inside an archive that has
+                // one too: Apple's linker refuses that ("multiple SYMDEF
+                // member files"). The archive goes to the linker as it is.
+                "whole" => println!("cargo:rustc-link-lib=static:+whole-archive,-bundle={name}"),
+                "static" => println!("cargo:rustc-link-lib=static:-bundle={name}"),
                 _ => println!("cargo:rustc-link-lib=dylib={name}"),
             }
         }
     } else {
-        println!("cargo:rustc-link-lib=static:+whole-archive=duckdb_static");
+        println!("cargo:rustc-link-lib=static:+whole-archive,-bundle=duckdb_static");
     }
 
     let search_file = dir.join("link-search.txt");
