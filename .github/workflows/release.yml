@@ -198,6 +198,26 @@ jobs:
           cargo run --release --target ${{ matrix.target }} -p sumimi-service \
             --example ext_probe $features
 
+      # **The build machine's paths are not in the binary** — the panic
+      # locations carry the source path, and that path is the build
+      # machine's home directory. The remap is in `build-target.sh`; this
+      # is the check that it worked.
+      - name: No paths of the build machine
+        if: matrix.cross != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="target/${{ matrix.target }}/release/sumimi"
+          if [ "${{ matrix.target }}" = "x86_64-pc-windows-msvc" ]; then
+            binary="$binary.exe"
+          fi
+          if strings "$binary" | grep -qE '^/home/runner/|^/Users/'; then
+            echo "the binary carries the build machine's paths"
+            strings "$binary" | grep -E '^/home/runner/|^/Users/' | head -5
+            exit 1
+          fi
+          echo "the binary carries no path of the build machine"
+
       # The bundle: the binary (under its two alias names as well), the
       # dashboard frontend and the documentation.
       #
