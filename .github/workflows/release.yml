@@ -58,37 +58,33 @@ jobs:
             target: aarch64-apple-darwin
             suffix: Darwin-arm64
             alias: macos-arm64
-            extension: osx_arm64
             cross: true
           - name: macOS x64
             os: ubuntu-latest
             target: x86_64-apple-darwin
             suffix: Darwin-x86_64
             alias: macos-amd64
-            extension: osx_amd64
             cross: true
           - name: Linux x64
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             suffix: Linux-x86_64
             alias: linux-amd64
-            extension: linux_amd64
           - name: Linux arm64
             os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             suffix: Linux-aarch64
             alias: linux-arm64
-            extension: linux_arm64
           - name: Windows x64
             os: windows-latest
             target: x86_64-pc-windows-msvc
             suffix: Windows-x86_64
-            extension: windows_amd64
+            alias: windows-amd64
           - name: Windows arm64
             os: windows-11-arm
             target: aarch64-pc-windows-msvc
             suffix: Windows-aarch64
-            extension: windows_arm64
+            alias: windows-arm64
     steps:
       - uses: actions/checkout@v4
         with:
@@ -203,13 +199,11 @@ jobs:
           cp -r js bundle/js
           cp -r service/docs bundle/docs
           cp LICENSE NOTICE bundle/
-          # **The httpfs extension** — the product loads it from beside
-          # itself ⇒ ⇒ a box without internet can still read a remote cold
-          # tier (the install is the fallback, and it needs the network).
-          mkdir -p bundle/extensions
-          curl -fsSL -o bundle/extensions/httpfs.duckdb_extension.gz \
-            "https://extensions.duckdb.org/v${{ steps.duckdb.outputs.version }}/${{ matrix.extension }}/httpfs.duckdb_extension.gz"
-          ls -la bundle bundle/extensions
+          # **No extension file** — the httpfs extension is only needed by a
+          # remote cold tier (s3 and https), and it is downloaded when it is
+          # needed (`sumimi extension install httpfs`). Shipping it made the
+          # package 8.5 MB bigger on Linux and 17.4 MB on Windows.
+          ls -la bundle
 
       - name: The bundle (Windows)
         if: runner.os == 'Windows'
@@ -222,12 +216,11 @@ jobs:
           Copy-Item -Recurse js bundle/js
           Copy-Item -Recurse service/docs bundle/docs
           Copy-Item LICENSE, NOTICE bundle/
-          # **The httpfs extension** — the product loads it from beside
-          # itself ⇒ ⇒ a box without internet can still read a remote cold
-          # tier (the install is the fallback, and it needs the network).
-          New-Item -ItemType Directory -Force bundle/extensions | Out-Null
-          Invoke-WebRequest -Uri "https://extensions.duckdb.org/v${{ steps.duckdb.outputs.version }}/${{ matrix.extension }}/httpfs.duckdb_extension.gz" -OutFile "bundle/extensions/httpfs.duckdb_extension.gz"
-          Get-ChildItem bundle, bundle/extensions
+          # **No extension file** — the httpfs extension is only needed by a
+          # remote cold tier (s3 and https), and it is downloaded when it is
+          # needed (`sumimi extension install httpfs`). Shipping it made the
+          # package 17.4 MB bigger on Windows.
+          Get-ChildItem bundle
 
       - name: The archive
         if: runner.os != 'Windows'
@@ -250,7 +243,14 @@ jobs:
         run: |
           $version = "${{ env.TAG }}" -replace '^v', ''
           $name = "sumimi-v$version-${{ matrix.suffix }}"
-          Compress-Archive -Path bundle/* -DestinationPath "dist/$name.zip"
+          # **tar.xz** — the same compression as the other platforms. The zip
+          # gave 42.5 MB for a package that is 17 MB with xz.
+          python -c "import tarfile,sys; t=tarfile.open(sys.argv[1],'w:xz',compresslevel=6); t.add(sys.argv[2],arcname='.'); t.close()" "dist/$name.tar.xz" bundle
+          # **The alias** — the same archive under the name the install page
+          # links to, so `releases/latest/download/<name>` keeps working.
+          if ("${{ matrix.alias }}") {
+            Copy-Item "dist/$name.tar.xz" "dist/sumimi-${{ matrix.alias }}.tar.xz"
+          }
           Get-ChildItem dist/
 
       - uses: actions/upload-artifact@v4

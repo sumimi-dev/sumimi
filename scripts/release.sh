@@ -215,9 +215,8 @@ mac() {
     cp -r "$repo/js" "$out/js"
     cp -r "$repo/service/docs" "$out/docs"
     cp "$repo/LICENSE" "$repo/NOTICE" "$out/"
-    mkdir -p "$out/extensions"
-    curl -fsSL -o "$out/extensions/httpfs.duckdb_extension.gz" \
-      "https://extensions.duckdb.org/v${DUCKDB_VERSION}/${extension}/httpfs.duckdb_extension.gz"
+    # **No extension file** — the httpfs extension is only needed by a remote
+    # cold tier, and it is downloaded when it is needed.
     tar cJf "${dist}/sumimi-v${version}-${suffix}.tar.xz" -C "$out" .
     # **The alias** — the same archive under the name the install page links
     # to, so `releases/latest/download/<name>` keeps working.

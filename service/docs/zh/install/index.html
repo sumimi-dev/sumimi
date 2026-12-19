@@ -183,14 +183,14 @@ ls -l</code></pre>
 
     <h3>Windows</h3>
     <p>
-      Windows 的压缩包按发行版本命名，所以版本号是文件名的一部分 —— 它们没有不带版本号的别名。
+      Windows 的压缩包跟别的平台一样是 <code>tar.xz</code> —— Windows 自带 <code>tar</code>。
     </p>
-    <pre class="shell"><code><span class="cmt"># x86-64 那份；ARM64 那份是 sumimi-v0.8.0-Windows-aarch64.zip</span>
-curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-v0.8.0-Windows-x86_64.zip -o sumimi.zip
-Expand-Archive sumimi.zip</code></pre>
+    <pre class="shell"><code><span class="cmt"># x86-64 那份；ARM64 那份是 sumimi-windows-arm64.tar.xz</span>
+curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-windows-amd64.tar.xz -o sumimi.tar.xz
+tar xJf sumimi.tar.xz</code></pre>
     <p>
       包里有 <code>sumimi.exe</code>、<code>js/</code> 与 <code>docs/</code> 两个目录、
-      <code>extensions/</code> 目录和许可文件。Windows 上没有 <code>sumimi-server</code> /
+      许可文件。Windows 上没有 <code>sumimi-server</code> /
       <code>sumimi-client</code> 那两个符号链接 —— 跑 <code>sumimi.exe serve</code> 是服务器，
       其他子命令是命令行。
     </p>

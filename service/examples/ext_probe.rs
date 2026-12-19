@@ -1,9 +1,13 @@
-//! **Can this build load a shipped extension?** — the dlopen path.
+//! **Can this build load an extension?** — the dlopen path.
 //!
 //! The Parquet path is statically linked into the core, so it proves nothing about
 //! `dlopen`. `httpfs` is a separate file, built by DuckDB's own toolchain ⇒ ⇒ ⇒ so
 //! loading it is where a core and an extension that disagree on the C++ runtime
 //! die.
+//!
+//! **The file is not in the package any more** — the extension is downloaded
+//! when it is needed (`sumimi extension install httpfs`), so the probe covers
+//! that path when there is no shipped file to install.
 //!
 //! ```bash
 //! SUMIMI_EXTENSIONS_DIR=dist/sumimi-v0.19.1-Darwin-arm64/extensions \
@@ -45,8 +49,17 @@ fn main() -> anyhow::Result<()> {
         path.to_string_lossy().replace('\'', "''")
     ));
     match &install {
-        Ok(()) => println!("install: ok"),
-        Err(e) => println!("install: FAILED — {e}"),
+        Ok(()) => println!("install: ok (the shipped file)"),
+        Err(e) => {
+            println!("install: FAILED — {e}");
+            // **No shipped file** — the package does not carry the
+            // extension any more: it is downloaded when it is needed, and
+            // that is the path this probe has to cover now.
+            match conn.execute_batch("INSTALL httpfs") {
+                Ok(()) => println!("install (downloaded): ok"),
+                Err(e) => println!("install (downloaded): FAILED — {e}"),
+            }
+        }
     }
     let load = conn.execute_batch("LOAD httpfs");
     match &load {

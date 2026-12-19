@@ -188,15 +188,15 @@ ls -l</code></pre>
 
     <h3>Windows</h3>
     <p>
-      The Windows archives are named after the release, so the version is part of the file
-      name. There is no unversioned alias for them.
+      The Windows archives are <code>tar.xz</code> like the other platforms — Windows has
+      <code>tar</code> built in.
     </p>
-    <pre class="shell"><code><span class="cmt"># the x86-64 build; the ARM64 one is sumimi-v0.8.0-Windows-aarch64.zip</span>
-curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-v0.8.0-Windows-x86_64.zip -o sumimi.zip
-Expand-Archive sumimi.zip</code></pre>
+    <pre class="shell"><code><span class="cmt"># the x86-64 build; the ARM64 one is sumimi-windows-arm64.tar.xz</span>
+curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-windows-amd64.tar.xz -o sumimi.tar.xz
+tar xJf sumimi.tar.xz</code></pre>
     <p>
       The archive holds <code>sumimi.exe</code>, the <code>js/</code> and <code>docs/</code>
-      directories, the <code>extensions/</code> directory and the licence files. There are no
+      directories and the licence files. There are no
       <code>sumimi-server</code> / <code>sumimi-client</code> symlinks on Windows — run
       <code>sumimi.exe serve</code> for the server and the other subcommands for the CLI.
     </p>

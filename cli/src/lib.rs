@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod backup;
+mod extension;
 mod gsc;
 mod geoip;
 pub mod mcp;
@@ -75,6 +76,22 @@ enum GeoipCommand {
     },
 }
 
+/// The commands of `sumimi extension`.
+#[derive(Debug, Clone, Subcommand)]
+enum ExtensionCommand {
+    /// Download an extension into DuckDB's extension directory.
+    ///
+    /// The `httpfs` extension is only needed by a remote cold tier (s3 and
+    /// https), and it is not in the package: a box that reads one fetches it
+    /// once, with this command.
+    Install {
+        /// The extension's name, for example `httpfs`.
+        name: String,
+    },
+    /// List the extensions this engine knows about.
+    List,
+}
+
 /// The commands.
 #[derive(Debug, Clone, Subcommand)]
 enum Command {
@@ -82,6 +99,11 @@ enum Command {
     Geoip {
         #[command(subcommand)]
         command: GeoipCommand,
+    },
+    /// The DuckDB extensions.
+    Extension {
+        #[command(subcommand)]
+        command: ExtensionCommand,
     },
     /// List the websites.
     Websites,
@@ -481,6 +503,54 @@ pub fn run() -> Result<()> {
                     geoip::Kind::City
                 };
                 geoip::download(&cli.dir, kind)
+            }
+        },
+        Command::Extension { command } => match command {
+            ExtensionCommand::Install { name } => {
+                extension::install(name)?;
+                if cli.json {
+                    println!(
+                        "{}",
+                        serde_json::json!({ "installed": name, "ok": true })
+                    );
+                } else {
+                    println!("the {name} extension is installed");
+                }
+                Ok(())
+            }
+            ExtensionCommand::List => {
+                let extensions = extension::list()?;
+                if cli.json {
+                    let items: Vec<Value> = extensions
+                        .iter()
+                        .map(|extension| {
+                            serde_json::json!({
+                                "name": extension.name,
+                                "installed": extension.installed,
+                                "loaded": extension.loaded,
+                                "install_mode": extension.install_mode,
+                            })
+                        })
+                        .collect();
+                    println!("{}", serde_json::to_string_pretty(&items)?);
+                } else {
+                    let rows: Vec<Vec<String>> = extensions
+                        .iter()
+                        .map(|extension| {
+                            vec![
+                                extension.name.clone(),
+                                extension.install_mode.clone(),
+                                if extension.installed { "yes" } else { "no" }.to_string(),
+                                if extension.loaded { "yes" } else { "no" }.to_string(),
+                            ]
+                        })
+                        .collect();
+                    output::table(
+                        &["extension", "install mode", "installed", "loaded"],
+                        &rows,
+                    );
+                }
+                Ok(())
             }
         },
         Command::Uptime {
