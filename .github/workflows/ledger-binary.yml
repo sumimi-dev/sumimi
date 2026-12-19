@@ -96,6 +96,13 @@ jobs:
           # **The amalgamation, compiled here** — the reference.
           if [ "${{ inputs.with_the_amalgamation }}" = "true" ]; then
             echo "the amalgamation, compiled here"
+            # **The linker drops what nothing reaches** — the functions are
+            # in sections of their own (`-ffunction-sections`), so the
+            # linker can drop the ones DuckDB never calls. macOS's linker
+            # does that anyway; this is the same thing for GNU's.
+            CFLAGS="-ffunction-sections -fdata-sections" \
+            CXXFLAGS="-ffunction-sections -fdata-sections" \
+            RUSTFLAGS="-C link-arg=-Wl,--gc-sections" \
             cargo build --release --target "$target" -p sumimi --bin sumimi
             report "the amalgamation" "target/$target/release/sumimi"
           fi
@@ -122,3 +129,16 @@ jobs:
             --no-default-features --features duckdb-prebuilt,tls
           report "the prebuilt with httpfs" "target/$target/release/sumimi"
           runtime "the prebuilt with httpfs" "target/$target/release/sumimi"
+
+      # **The probe** — the linker dropping what nothing reaches is the
+      # risk of `--gc-sections`: the registration of the statically linked
+      # extensions is what nothing references. The probe says whether
+      # core_functions is there and whether an extension loads.
+      - name: The probe
+        run: |
+          set -euo pipefail
+          target=x86_64-unknown-linux-gnu
+          prebuilt="$(DUCKDB_PREBUILT_VARIANT=httpfs ./scripts/fetch-prebuilt.sh "$target" target/duckdb-prebuilt-httpfs | tail -1)"
+          DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1 \
+            cargo run --release --target "$target" -p sumimi-service --example ext_probe \
+            --features sumimi-service/duckdb-prebuilt

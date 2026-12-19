@@ -161,6 +161,19 @@ fn main() {
     // library was compiled with: libstdc++ on Linux, libc++ elsewhere.
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let target_env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+
+    // **Let the linker drop what nothing reaches.** The library was compiled
+    // with every function in a section of its own (`-ffunction-sections`), so
+    // the linker can drop the functions DuckDB never calls. macOS's linker
+    // does that anyway (`-dead_strip`, by symbol); this is the same thing for
+    // GNU's, and it is worth megabytes.
+    //
+    // **Linux only** — on Windows MSVC already prunes (`/OPT:REF`, with
+    // `/Gy`), and on macOS `ld64` prunes by symbol without being told.
+    if os == "linux" && target_env == "gnu" {
+        println!("cargo:rustc-link-arg=-Wl,--gc-sections");
+    }
+
     match (os.as_str(), target_env.as_str()) {
         ("macos", _) => println!("cargo:rustc-link-lib=dylib=c++"),
         ("linux", "gnu") => println!("cargo:rustc-link-lib=dylib=stdc++"),
