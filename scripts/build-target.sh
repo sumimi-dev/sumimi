@@ -31,6 +31,12 @@ if [[ -n "$prebuilt" ]]; then
   features="--no-default-features --features duckdb-prebuilt,tls"
 fi
 
+# **The build machine's paths are not in the binary** — the panic locations
+# carry the source path, and that path is the build machine's home
+# directory (the cargo registry, the checkout). `-C remap-path-prefix` says
+# where they go instead.
+export RUSTFLAGS="${RUSTFLAGS:-} -C remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry=/cargo -C remap-path-prefix=$repo=/src"
+
 cd "$repo"
 
 # **The macOS targets are cross-built** — with zig, on a Linux machine. On a
