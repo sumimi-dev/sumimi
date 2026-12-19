@@ -205,7 +205,9 @@ jobs:
           ln -sf sumimi bundle/sumimi-server
           ln -sf sumimi bundle/sumimi-client
           cp -r js bundle/js
-          cp -r service/docs bundle/docs
+          # **No docs directory** — the documentation is inside the binary
+          # (the build embeds it, so `/docs` works with nothing else
+          # deployed), and the copy in the package was the same bytes twice.
           cp LICENSE NOTICE bundle/
           # **No extension file** — the httpfs extension is only needed by a
           # remote cold tier (s3 and https), and it is downloaded when it is
@@ -222,7 +224,7 @@ jobs:
           Copy-Item "target/${{ matrix.target }}/release/sumimi.exe" bundle/
           # No symlinks on Windows: the two alias names are Unix-only.
           Copy-Item -Recurse js bundle/js
-          Copy-Item -Recurse service/docs bundle/docs
+          # **No docs directory** — the documentation is inside the binary.
           Copy-Item LICENSE, NOTICE bundle/
           # **No extension file** — the httpfs extension is only needed by a
           # remote cold tier (s3 and https), and it is downloaded when it is

@@ -195,8 +195,9 @@ ls -l</code></pre>
 curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-windows-amd64.tar.xz -o sumimi.tar.xz
 tar xJf sumimi.tar.xz</code></pre>
     <p>
-      The archive holds <code>sumimi.exe</code>, the <code>js/</code> and <code>docs/</code>
-      directories and the licence files. There are no
+      The archive holds <code>sumimi.exe</code>, the <code>js/</code> directory and
+      the licence files — the documentation is inside the binary, so <code>/docs</code>
+      works with nothing else deployed. There are no
       <code>sumimi-server</code> / <code>sumimi-client</code> symlinks on Windows — run
       <code>sumimi.exe serve</code> for the server and the other subcommands for the CLI.
     </p>
