@@ -141,4 +141,4 @@ jobs:
           prebuilt="$(DUCKDB_PREBUILT_VARIANT=httpfs ./scripts/fetch-prebuilt.sh "$target" target/duckdb-prebuilt-httpfs | tail -1)"
           DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1 \
             cargo run --release --target "$target" -p sumimi-service --example ext_probe \
-            --features sumimi-service/duckdb-prebuilt
+            --no-default-features --features sumimi-service/duckdb-prebuilt,tls
