@@ -41,6 +41,18 @@ jobs:
           # and what comes back is half a build.
           cache-targets: false
 
+      # **The platform's libraries** — the httpfs package links OpenSSL and
+      # libcurl statically and the rest of libcurl's closure against the
+      # platform, so the product's link needs the development packages that
+      # put the shared libraries where the linker looks for them.
+      - name: The platform's libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zlib1g-dev libnghttp2-dev libnghttp3-dev \
+            libidn2-dev libpsl-dev libbrotli-dev libzstd-dev libkrb5-dev \
+            libldap2-dev libssh2-1-dev nettle-dev libgmp-dev libicu-dev \
+            librtmp-dev libunistring-dev libcrypt-dev
+
       - name: The three builds
         run: |
           set -euo pipefail
