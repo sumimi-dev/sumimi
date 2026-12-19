@@ -61,6 +61,26 @@ fn main() {
         .unwrap_or_else(|_| "unknown".to_string());
     println!("cargo:rustc-env=DUCKDB_VERSION={version}");
 
+    // **A stamp of the files** — the library can change without the version
+    // changing (the same DuckDB, compiled another way), and then the
+    // product has to be linked again. Cargo watches the *instructions* the
+    // build script gives, and those can be the same for two different
+    // libraries ⇒ ⇒ ⇒ so the stamp goes into the crate ⇒ ⇒ ⇒ and the crates
+    // that depend on it are built again ⇒ ⇒ ⇒.
+    let mut stamp = String::new();
+    for file in [&library, &dir.join("link.txt")] {
+        if let Ok(meta) = std::fs::metadata(file) {
+            let modified = meta
+                .modified()
+                .ok()
+                .and_then(|when| when.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|since| since.as_nanos())
+                .unwrap_or(0);
+            stamp.push_str(&format!("{}:{}:{};", file.display(), meta.len(), modified));
+        }
+    }
+    println!("cargo:rustc-env=DUCKDB_LIB_STAMP={stamp}");
+
     // **What is inside** — the extensions that are compiled in. A product can
     // ask whether it can read https without downloading anything.
     let features_file = dir.join("features.txt");

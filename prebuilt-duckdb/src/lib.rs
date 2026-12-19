@@ -41,3 +41,12 @@ pub fn version() -> &'static str {
 pub fn features() -> &'static str {
     env!("DUCKDB_FEATURES")
 }
+
+/// A stamp of the files the library came from.
+///
+/// **Why it is here.** Cargo watches the *instructions* the build script
+/// gives, and two different libraries can be linked the same way ⇒ ⇒ ⇒ so
+/// the product would keep the old one ⇒ ⇒ ⇒. The stamp goes into the crate,
+/// and then into everything that links it ⇒ ⇒ ⇒.
+#[cfg(feature = "linked")]
+pub const LIB_STAMP: &str = env!("DUCKDB_LIB_STAMP");
