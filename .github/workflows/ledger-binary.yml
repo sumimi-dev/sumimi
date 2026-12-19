@@ -24,7 +24,7 @@ on:
         default: true
       compiler:
         description: "the compiler that compiles DuckDB (gcc or clang)"
-        default: 'gcc'
+        default: 'clang'
 
 permissions:
   contents: read
