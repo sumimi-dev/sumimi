@@ -66,6 +66,23 @@ jobs:
             printf '%-28s raw %12d   xz %12d\n' "$name" "$raw" "$xz"
           }
 
+          # **What it needs at runtime, and how big that is** — the shared
+          # libraries are the platform's, but a machine that does not have
+          # them has to get them from somewhere: they are part of what the
+          # customer needs, and the size of them is part of the bill.
+          runtime() {
+            local name="$1" binary="$2"
+            local list total=0 lib
+            list="$(ldd "$binary" | awk '{for (i = 1; i <= NF; i++) if ($i ~ /^\//) { print $i; break }}')"
+            while IFS= read -r lib; do
+              [[ -f "$lib" ]] || continue
+              total=$((total + $(stat -c %s "$lib")))
+            done <<< "$list"
+            printf '%-28s needs %2d shared libraries, %12d bytes of them, %12d compressed\n' \
+              "$name" "$(wc -l <<< "$list")" "$total" "$(cat $list | xz -9 -c | wc -c)"
+            ldd "$binary" | sort | sed 's/^/    /'
+          }
+
           # **The amalgamation, compiled here** — the reference.
           if [ "${{ inputs.with_the_amalgamation }}" = "true" ]; then
             echo "the amalgamation, compiled here"
@@ -80,6 +97,7 @@ jobs:
             cargo build --release --target "$target" -p sumimi --bin sumimi \
             --no-default-features --features duckdb-prebuilt,tls
           report "the prebuilt" "target/$target/release/sumimi"
+          runtime "the prebuilt" "target/$target/release/sumimi"
 
           # **The prebuilt with httpfs inside** — the extension is in the
           # binary, so the package carries no extension file.
@@ -93,9 +111,4 @@ jobs:
             cargo build --release --target "$target" -p sumimi --bin sumimi \
             --no-default-features --features duckdb-prebuilt,tls
           report "the prebuilt with httpfs" "target/$target/release/sumimi"
-
-          # **What it needs at runtime** — the httpfs package links the
-          # closure of libcurl against the platform, so the binary needs
-          # those shared libraries to be there.
-          echo "what the binary needs at runtime"
-          ldd "target/$target/release/sumimi" | sort
+          runtime "the prebuilt with httpfs" "target/$target/release/sumimi"
