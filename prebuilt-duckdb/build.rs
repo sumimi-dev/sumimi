@@ -107,6 +107,18 @@ fn main() {
     let link_file = dir.join("link.txt");
     if link_file.is_file() {
         println!("cargo:rerun-if-changed={}", link_file.display());
+        // **The order matters** — the archives come on the link line in this
+        // order, and the order is what decides two things: which archive's
+        // symbols the later one resolves against, and **when the static
+        // initializers run**.
+        //
+        // The registration of the statically linked extensions is a static
+        // initializer ⇒ ⇒ ⇒ and it touches DuckDB's own globals ⇒ ⇒ ⇒ so it
+        // has to run **after** them ⇒ ⇒ ⇒ and it has to run after the
+        // library it registers into is there ⇒ ⇒ ⇒ ⇒ the library first, the
+        // registration last.
+        let mut plain: Vec<String> = Vec::new();
+        let mut whole: Vec<String> = Vec::new();
         for line in std::fs::read_to_string(&link_file).unwrap_or_default().lines() {
             let line = line.trim();
             if line.is_empty() {
@@ -115,7 +127,7 @@ fn main() {
             // **A framework** — what the archives need on macOS, and what
             // nothing asks for by name.
             if let Some(name) = line.strip_prefix("framework:") {
-                println!("cargo:rustc-link-lib=framework={name}");
+                plain.push(format!("cargo:rustc-link-lib=framework={name}"));
                 continue;
             }
             let (name, kind) = match line.strip_suffix(":whole") {
@@ -134,10 +146,15 @@ fn main() {
                 // carries its own symbol table inside an archive that has
                 // one too: Apple's linker refuses that ("multiple SYMDEF
                 // member files"). The archive goes to the linker as it is.
-                "whole" => println!("cargo:rustc-link-lib=static:+whole-archive,-bundle={name}"),
-                "static" => println!("cargo:rustc-link-lib=static:-bundle={name}"),
-                _ => println!("cargo:rustc-link-lib=dylib={name}"),
+                "whole" => whole.push(format!(
+                    "cargo:rustc-link-lib=static:+whole-archive,-bundle={name}"
+                )),
+                "static" => plain.push(format!("cargo:rustc-link-lib=static:-bundle={name}")),
+                _ => plain.push(format!("cargo:rustc-link-lib=dylib={name}")),
             }
+        }
+        for line in plain.iter().chain(whole.iter()) {
+            println!("{line}");
         }
     } else {
         println!("cargo:rustc-link-lib=static:+whole-archive,-bundle=duckdb_static");
