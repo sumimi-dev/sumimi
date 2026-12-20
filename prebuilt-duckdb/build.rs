@@ -191,6 +191,19 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,--gc-sections");
     }
 
+    // **Windows: MSVC must not prune.** The library is compiled with `/Gy`
+    // (every function in a section of its own) ⇒ ⇒ ⇒ and MSVC's linker
+    // drops a function nothing references (`/OPT:REF`) ⇒ ⇒ ⇒ so the
+    // catalog is dropped ⇒ ⇒ ⇒ and the transaction manager is left without
+    // it ⇒ ⇒ ⇒ and the database says "DuckTransactionManager should only be
+    // created together with a DuckCatalog" ⇒ ⇒ ⇒ (and, before that, the
+    // static initializer crashes).
+    //
+    // Nothing is dropped that the program does not ask for by name.
+    if os == "windows" {
+        println!("cargo:rustc-link-arg=/OPT:NOREF");
+    }
+
     match (os.as_str(), target_env.as_str()) {
         ("macos", _) => println!("cargo:rustc-link-lib=dylib=c++"),
         ("linux", "gnu") => println!("cargo:rustc-link-lib=dylib=stdc++"),
