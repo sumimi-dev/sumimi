@@ -69,7 +69,11 @@ take() {
   local staged="$dir"
   if [[ -z "$staged" ]]; then
     local stamp
-    stamp="$(shasum -a 256 "$package" | cut -c1-12)"
+    if command -v sha256sum >/dev/null 2>&1; then
+      stamp="$(sha256sum "$package" | cut -c1-12)"
+    else
+      stamp="$(shasum -a 256 "$package" | cut -c1-12)"
+    fi
     staged="$repo/target/duckdb-prebuilt-$stamp"
     # **The old ones go** — they are the same library in a previous build,
     # and they take room.
