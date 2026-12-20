@@ -1,9 +1,12 @@
-//! The documentation site — embedded in the binary, served at `/docs`.
+//! The documentation site — served at `/docs` from a directory beside the
+//! executable.
 //!
-//! The point of these tests: a server installed with `cargo install` has **no
-//! `docs/` directory next to it**, and `/docs` still has to work. The
-//! documentation is embedded in the binary by `build.rs`, and the on-disk copy
-//! — the one the release archive ships — still wins when it is there.
+//! It used to be embedded in the binary, so that a server installed with
+//! `cargo install` had the whole site at `/docs` with nothing else to deploy.
+//! But the documentation is the website's content (the site is built from
+//! `service/docs/`), it is 2.6 MB, and it was in every binary — so the
+//! release archive carried the same bytes twice. Now the instance serves it
+//! from a directory, and the directory is the only copy.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -98,12 +101,14 @@ async fn get(app: &axum::Router, uri: &str) -> (StatusCode, String, String) {
     )
 }
 
-/// The documentation is served even when there is no documentation directory.
+/// The documentation is served from the directory beside the executable.
+///
+/// The point of this test: the whole site is there, file by file — the
+/// index, the pages, the assets.
 #[tokio::test]
-async fn the_documentation_is_served_without_a_directory_on_disk() {
-    // A directory that does not exist — what `cargo install` leaves behind.
-    let missing = temp_dir("missing").join("not-there");
-    let (app, _guard) = app(missing);
+async fn the_documentation_is_served_from_the_directory() {
+    let docs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs");
+    let (app, _guard) = app(docs.clone());
 
     // The index.
     let (status, content_type, body) = get(&app, "/docs").await;
@@ -138,8 +143,26 @@ async fn the_documentation_is_served_without_a_directory_on_disk() {
     assert!(content_type.contains("text/css"), "{content_type}");
     assert!(!body.is_empty());
 
-    // A page that does not exist — and not the embedded one either.
+    // A page that does not exist.
     let (status, _, _) = get(&app, "/docs/nope.html").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// Without a directory there is no documentation — **and that is the point**.
+///
+/// The documentation is not in the binary: it was 2.6 MB in every binary,
+/// and the release archive carried the same bytes twice (once in the
+/// binary, once in the directory).
+#[tokio::test]
+async fn without_a_directory_there_is_no_documentation() {
+    // A directory that does not exist — what `cargo install` leaves behind.
+    let missing = temp_dir("missing").join("not-there");
+    let (app, _guard) = app(missing);
+
+    let (status, _, _) = get(&app, "/docs").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let (status, _, _) = get(&app, "/docs/install/").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
@@ -162,9 +185,9 @@ async fn the_documentation_on_disk_wins() {
     assert!(body.contains("mine"), "the on-disk copy did not win: {body}");
 }
 
-/// The embedded copy is the fallback, file by file.
+/// Every file of the site is served — one by one.
 #[tokio::test]
-async fn every_documentation_file_is_embedded() {
+async fn every_documentation_file_is_served() {
     let docs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs");
     let mut on_disk = Vec::new();
     for entry in walk(&docs) {
@@ -176,11 +199,10 @@ async fn every_documentation_file_is_embedded() {
         on_disk.push(name);
     }
     on_disk.sort();
+    assert!(on_disk.len() >= 10, "the site has {on_disk:?}");
 
-    // The embedded table is private to the module, so the check goes through
-    // the server: every file on disk has to be served.
-    let missing = temp_dir("missing2").join("not-there");
-    let (app, _guard) = app(missing);
+    // The check goes through the server: every file on disk has to be served.
+    let (app, _guard) = app(docs.clone());
 
     for name in &on_disk {
         let (status, _, body) = get(&app, &format!("/docs/{name}")).await;
