@@ -141,6 +141,12 @@ fn main() {
         }
     } else {
         println!("cargo:rustc-link-lib=static:+whole-archive,-bundle=duckdb_static");
+        // **The Restart Manager** — DuckDB's Windows filesystem code uses
+        // it, and the `duckdb` crate only names it when it compiles the
+        // library itself.
+        if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+            println!("cargo:rustc-link-lib=dylib=rstrtmgr");
+        }
     }
 
     let search_file = dir.join("link-search.txt");
