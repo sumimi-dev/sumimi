@@ -39,6 +39,22 @@ export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}
 
 cd "$repo"
 
+# **MSVC must not drop what nothing names** — the prebuilt DuckDB is compiled
+# with `/Gy` (every function in a section of its own) ⇒ ⇒ ⇒ and MSVC's linker
+# drops a function nothing references (`/OPT:REF`) ⇒ ⇒ ⇒ so the catalog is
+# dropped ⇒ ⇒ ⇒ and the transaction manager is left without it ⇒ ⇒ ⇒ and the
+# database says "DuckTransactionManager should only be created together with
+# a DuckCatalog" ⇒ ⇒ ⇒ (and, before that, the static initializer crashes).
+#
+# **The target's own flags** — a build script's `rustc-link-arg` does not
+# reach the binary that links the library (it is the crate's own link), and
+# `RUSTFLAGS` would reach the build scripts too (they are for the host) ⇒ ⇒ ⇒
+# so it goes in the flags of the target being built.
+if [[ "$target" == *windows-msvc ]]; then
+  triple="$(echo "$target" | tr '[:lower:]-' '[:upper:]_')"
+  export "CARGO_TARGET_${triple}_RUSTFLAGS=${CARGO_TARGET_${triple}_RUSTFLAGS:-} -C link-arg=/OPT:NOREF"
+fi
+
 # **The macOS targets are cross-built** — with zig, on a Linux machine. On a
 # Mac they are built the ordinary way: the machine is the target.
 case "$target" in
