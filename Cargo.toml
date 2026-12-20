@@ -3,7 +3,7 @@ resolver = "2"
 members = ["service", "cli", "sumimi", "prebuilt-duckdb"]
 
 [workspace.package]
-version = "0.20.0"
+version = "0.21.0"
 edition = "2021"
 rust-version = "1.80"
 license = "Apache-2.0"

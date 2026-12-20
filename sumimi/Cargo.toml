@@ -48,8 +48,8 @@ tokio.workspace = true
 #
 # The default features are off because the features are forwarded above — one
 # crate can only be built one way, and this is where that is decided.
-sumimi-service = { path = "../service", version = "0.20.0", default-features = false }
-sumimi-cli = { path = "../cli", version = "0.20.0", default-features = false }
+sumimi-service = { path = "../service", version = "0.21.0", default-features = false }
+sumimi-cli = { path = "../cli", version = "0.21.0", default-features = false }
 
 [dev-dependencies]
 # The tests run the real executable: one sends it a real SIGTERM, the other
