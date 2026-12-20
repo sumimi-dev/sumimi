@@ -28,7 +28,9 @@ set -euo pipefail
 
 target="${1:?usage: fetch-prebuilt.sh <target> [dir]}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-dir="${2:-$repo/target/duckdb-prebuilt}"
+# **A directory the caller names** is used as it is; without one the
+# directory carries the package's fingerprint (see `take`).
+dir="${2:-}"
 
 variant="${DUCKDB_PREBUILT_VARIANT:-}"
 
@@ -58,17 +60,35 @@ take() {
     return 1
   fi
 
-  rm -rf "$dir"
-  mkdir -p "$dir"
-  tar xJf "$package" -C "$dir"
+  # **The directory carries the package's fingerprint** — the same version can
+  # be published again with different bytes (that is what happened to the
+  # macOS packages when the archive format was fixed), and the crate that
+  # links the library watches the **directory**, not the file inside it ⇒
+  # ⇒ ⇒ so with a fixed name it would keep the old library inside its rlib
+  # ⇒ ⇒ ⇒ and the product would link the DuckDB of the last build ⇒ ⇒ ⇒.
+  local staged="$dir"
+  if [[ -z "$staged" ]]; then
+    local stamp
+    stamp="$(shasum -a 256 "$package" | cut -c1-12)"
+    staged="$repo/target/duckdb-prebuilt-$stamp"
+    # **The old ones go** — they are the same library in a previous build,
+    # and they take room.
+    rm -rf "$repo"/target/duckdb-prebuilt-[0-9a-f]*
+  fi
+
+  rm -rf "$staged"
+  mkdir -p "$staged"
+  tar xJf "$package" -C "$staged"
 
   local found
-  found="$(cat "$dir/version.txt" 2>/dev/null || echo none)"
+  found="$(cat "$staged/version.txt" 2>/dev/null || echo none)"
   if [[ "$found" != "$version" ]]; then
-    rm -rf "$dir"
+    rm -rf "$staged"
     echo "the prebuilt is DuckDB $found, but this build wants $version" >&2
     return 1
   fi
+
+  dir="$staged"
   return 0
 }
 

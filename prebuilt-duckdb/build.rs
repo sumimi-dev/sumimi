@@ -164,7 +164,13 @@ fn main() {
             } else {
                 dir.join(line)
             };
-            println!("cargo:rustc-link-search=native={}", path.display());
+            // **A directory that is not there** — the package says where to
+            // look, and the linker warns about every path that is not there
+            // ("search path ... not found") ⇒ ⇒ ⇒ so it is only said when it
+            // is there.
+            if path.is_dir() {
+                println!("cargo:rustc-link-search=native={}", path.display());
+            }
         }
     }
 
