@@ -149,6 +149,18 @@ fn main() {
                 "whole" => whole.push(format!(
                     "cargo:rustc-link-lib=static:+whole-archive,-bundle={name}"
                 )),
+                // **Windows: the crate that links the library links it
+                // itself** — `libduckdb-sys` says `static=duckdb_static`
+                // (rustc puts it inside that crate's rlib) ⇒ ⇒ ⇒ so saying
+                // it here as well would put the archive on the link line
+                // **twice** ⇒ ⇒ ⇒ two copies of DuckDB's globals ⇒ ⇒ ⇒ and
+                // the extension registration goes into the copy nothing
+                // calls ⇒ ⇒ ⇒ ⇒ so it is named once, by the crate that
+                // bundles it ⇒ ⇒ ⇒.
+                //
+                // **The other platforms are fine with two** — the linker
+                // takes one copy of a symbol.
+                "static" if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") => {}
                 "static" => plain.push(format!("cargo:rustc-link-lib=static:-bundle={name}")),
                 _ => plain.push(format!("cargo:rustc-link-lib=dylib={name}")),
             }
