@@ -1,0 +1,85 @@
+name: publish-crates
+
+# The crates on crates.io.
+#
+# **The key**: the repository's Settings → Secrets → `CARGO_REGISTRY_TOKEN`
+# (a crates.io token). Without it this step is skipped, and the release (the
+# binaries) goes on — one release does not need both.
+#
+# **A separate workflow** — the crates and the binaries are two different
+# things, and crates that did not make it should not take the binaries with
+# them.
+#
+# Triggered by:
+#   a tag        push `v*` and it publishes (the ordinary way)
+#   by hand      to publish later
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HAS_CRATE_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
+    UA: sumimi-ci (https://github.com/sumimi-dev/sumimi)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # **The version has to match the tag** — the two are one thing.
+      - name: The tag has to match the version
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [ "${GITHUB_REF#refs/tags/}" = "$GITHUB_REF" ]; then
+            echo "this run was not started by a tag, so there is nothing to compare"
+            exit 0
+          fi
+          tag=${GITHUB_REF#refs/tags/v}
+          if [ "$version" != "$tag" ]; then
+            echo "the tag is $tag, but Cargo.toml says $version"
+            exit 1
+          fi
+
+      # **Without a token there is nothing to do** — the publish is skipped
+      # rather than failed.
+      - name: Publish the crates
+        if: env.HAS_CRATE_TOKEN == 'true'
+        run: |
+          set -euo pipefail
+          # **The order** — a crate's dependencies have to be on crates.io
+          # before it is published ⇒ ⇒ ⇒ the marker crate (the one that
+          # links the prebuilt DuckDB), then the service, then the cli and
+          # the binary that use it.
+          for crate in prebuilt-duckdb sumimi-service sumimi-cli sumimi; do
+            version=$(grep -m1 '^version' "$crate/Cargo.toml" | cut -d'"' -f2)
+            code=$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" \
+              "https://crates.io/api/v1/crates/$crate/$version")
+            if [ "$code" = "200" ]; then
+              echo "$crate $version is already on crates.io"
+              continue
+            fi
+            echo "publishing $crate $version"
+            cargo publish -p "$crate" --locked
+            # **crates.io takes a moment** — the next crate's dependency has
+            # to be there before it is published ⇒ ⇒ ⇒ so wait for it.
+            for _ in $(seq 1 30); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" \
+                "https://crates.io/api/v1/crates/$crate/$version")
+              [ "$code" = "200" ] && break
+              sleep 10
+            done
+          done
+
+      - name: Say that there was no token
+        if: env.HAS_CRATE_TOKEN != 'true'
+        run: |
+          echo "::notice::the repository has no CARGO_REGISTRY_TOKEN — the crates were not published"
