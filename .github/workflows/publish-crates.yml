@@ -61,7 +61,7 @@ jobs:
           # the binary that use it.
           for crate in prebuilt-duckdb sumimi-service sumimi-cli sumimi; do
             version=$(grep -m1 '^version' "$crate/Cargo.toml" | cut -d'"' -f2)
-            code=$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" \
+            code=$(curl -s -o /dev/null -w '%{http_code}' -A 'sumimi-ci (https://github.com/sumimi-dev/sumimi)' \
               "https://crates.io/api/v1/crates/$crate/$version")
             if [ "$code" = "200" ]; then
               echo "$crate $version is already on crates.io"
@@ -72,7 +72,7 @@ jobs:
             # **crates.io takes a moment** — the next crate's dependency has
             # to be there before it is published ⇒ ⇒ ⇒ so wait for it.
             for _ in $(seq 1 30); do
-              code=$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" \
+              code=$(curl -s -o /dev/null -w '%{http_code}' -A 'sumimi-ci (https://github.com/sumimi-dev/sumimi)' \
                 "https://crates.io/api/v1/crates/$crate/$version")
               [ "$code" = "200" ] && break
               sleep 10
