@@ -306,7 +306,11 @@ jobs:
           $name = "sumimi-v$version-${{ matrix.suffix }}"
           # **tar.xz** — the same compression as the other platforms. The zip
           # gave 42.5 MB for a package that is 17 MB with xz.
-          python -c "import tarfile,sys; t=tarfile.open(sys.argv[1],'w:xz',compresslevel=6); t.add(sys.argv[2],arcname='.'); t.close()" "dist/$name.tar.xz" bundle
+          # **No `compresslevel`** — the Python on the Windows runner does
+          # not take it ("TarFile.__init__() got an unexpected keyword
+          # argument 'compresslevel'"), and xz's default is the same level
+          # anyway (6).
+          python -c "import tarfile,sys; t=tarfile.open(sys.argv[1],'w:xz'); t.add(sys.argv[2],arcname='.'); t.close()" "dist/$name.tar.xz" bundle
           # **The alias** — the same archive under the name the install page
           # links to, so `releases/latest/download/<name>` keeps working.
           if ("${{ matrix.alias }}") {
