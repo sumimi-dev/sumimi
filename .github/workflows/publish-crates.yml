@@ -27,7 +27,6 @@ jobs:
     timeout-minutes: 60
     env:
       HAS_CRATE_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
-    UA: sumimi-ci (https://github.com/sumimi-dev/sumimi)
     steps:
       - uses: actions/checkout@v4
 
