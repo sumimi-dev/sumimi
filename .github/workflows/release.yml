@@ -169,6 +169,10 @@ jobs:
           # Windows it has to be MSVC.
           CC: ${{ runner.os == 'Linux' && 'clang' || '' }}
           CXX: ${{ runner.os == 'Linux' && 'clang++' || '' }}
+        # **bash** — the script is a shell script, and the default shell on
+        # Windows is PowerShell ⇒ ⇒ ⇒ which does not run it ⇒ ⇒ ⇒ and the
+        # step says nothing while nothing is built.
+        shell: bash
         run: ./scripts/build-target.sh ${{ matrix.target }}
 
       # **The probes** — the Parquet one (the cold tier seals its shards
