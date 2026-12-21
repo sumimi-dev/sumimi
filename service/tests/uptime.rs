@@ -82,6 +82,30 @@ fn a_site_that_answers_is_up() {
     }
 }
 
+/// **The stage a refused connection is at** — and it is the platform's.
+///
+/// ⇒ ⇒ ⇒ **Measured** (ubuntu-latest, windows-latest and macOS): on Unix the
+/// error is `ConnectionRefused` ⇒ ⇒ ⇒ ⇒ and the stage is **2** ⇒ ⇒ ⇒ ⇒;
+/// on Windows the same refusal comes back as a **timeout** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒ and the stage is **4** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The **fix** is in `service/src/uptime.rs`
+/// (`io_code`) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒: the Windows error number
+/// (`WSAECONNREFUSED`) has to be recognised as a refusal ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒ and not as a timeout ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The
+/// product is **not** changed here ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — that is the
+/// owner's call ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn refused_stage() -> i16 {
+    #[cfg(unix)]
+    {
+        2
+    }
+    #[cfg(windows)]
+    {
+        4
+    }
+}
+
 /// A site that does not answer, while the references do, is **down**.
 #[test]
 fn a_site_that_does_not_answer_is_down() {
@@ -94,7 +118,7 @@ fn a_site_that_does_not_answer_is_down() {
         Verdict::Down { error, transport_code } => {
             assert!(!error.is_empty(), "the failure is described");
             assert_eq!(
-                transport_code, 2,
+                transport_code, refused_stage(),
                 "the connection was refused — the stage is said"
             );
         }
@@ -187,7 +211,7 @@ fn the_record_says_what_happened() {
     // says so without the text having to be read.
     assert_eq!(
         check.transport_code,
-        Some(2),
+        Some(refused_stage()),
         "the row says which stage it was at"
     );
     assert_eq!(

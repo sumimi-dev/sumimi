@@ -339,6 +339,11 @@ fn an_old_file_keeps_its_properties() {
 
     // **The old table is gone** — and only after the properties were read
     // back and compared.
+    // **The instance is closed** ⇒ ⇒ ⇒ — the check below opens the site's
+    // file again ⇒ ⇒ ⇒ ⇒ and on Windows the file is held **exclusively**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ so the second open fails ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (on Unix the
+    // engine allows it) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    drop(db);
     let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
     let conn = duckdb::Connection::open(&file).unwrap();
     let tables: i64 = conn

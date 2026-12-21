@@ -185,6 +185,11 @@ fn the_flag_says_the_level() {
         .build();
     db.write_batch(&[with, without]).unwrap();
 
+    // **The instance is closed** ⇒ ⇒ ⇒ — the check below opens the site's
+    // file again ⇒ ⇒ ⇒ ⇒ and on Windows the file is held **exclusively**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ so the second open fails ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (on Unix the
+    // engine allows it) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    drop(db);
     let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, &website, "duckdb");
     let conn = duckdb::Connection::open(&file).unwrap();
     let levels: Vec<i64> = {
