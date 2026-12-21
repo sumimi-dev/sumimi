@@ -103,7 +103,13 @@ fn the_old_column_is_renamed_and_its_values_are_dropped() {
     }
 
     // Opening the instance migrates it.
-    let _db = Db::open(&path, "256MB").unwrap();
+    let db = Db::open(&path, "256MB").unwrap();
+
+    // **The instance is closed** ⇒ ⇒ ⇒ — the check below opens the site's
+    // file again ⇒ ⇒ ⇒ ⇒ and on Windows the file is held **exclusively**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ so the second open fails ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (on Unix the
+    // engine allows it) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    drop(db);
 
     // The column is renamed, and it is text now.
     let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");

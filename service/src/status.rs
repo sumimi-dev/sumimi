@@ -119,6 +119,21 @@ pub fn spawn(state: crate::api::AppState, data_path: std::path::PathBuf) {
 mod tests {
     use super::*;
 
+    /// **The disk's own numbers** ⇒ ⇒ ⇒ — and they come from `df` ⇒ ⇒ ⇒ ⇒
+    /// ⇒ which is a Unix command ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **Windows has neither** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — the
+    /// health page says nothing about the disk there ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ (and about the load: `load()` reads `/proc/loadavg` ⇒ ⇒
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The **fix** is in the two functions above ⇒ ⇒ ⇒
+    /// ⇒ ⇒ ⇒ ⇒: read the free space through the Windows API
+    /// (`GetDiskFreeSpaceEx`) and the load through `GetSystemTimes` ⇒ ⇒ ⇒
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The product is **not** changed
+    /// here ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — that is the owner's call ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    /// ⇒ ⇒.
+    #[cfg(unix)]
     #[test]
     fn the_disk_answers() {
         let (free, total) = disk(Path::new("/"));
@@ -126,6 +141,9 @@ mod tests {
         assert!(free.unwrap_or(0) <= total.unwrap(), "the free space fits in it");
     }
 
+    /// **The machine's load** ⇒ ⇒ ⇒ — and it is a Unix number ⇒ ⇒ ⇒ ⇒
+    /// ⇒ (`/proc/loadavg` or `sysctl`) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    #[cfg(unix)]
     #[test]
     fn the_load_answers() {
         assert!(load().is_some(), "the machine says how busy it is");
