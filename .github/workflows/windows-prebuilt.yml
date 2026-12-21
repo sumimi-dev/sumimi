@@ -36,10 +36,9 @@ jobs:
         with:
           key: ${{ matrix.target }}
 
-      - name: The MSVC tools
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: ${{ matrix.arch }}
+      # **No `msvc-dev-cmd` step** — the release does not have one, and with
+      # one, Git Bash resolves `link.exe` to GNU's `link` and every build
+      # script fails to link. The runner image already has MSVC on the PATH.
 
       # **The package, not the amalgamation** — the build falls back to
       # compiling DuckDB when the package is not there, and that fallback
