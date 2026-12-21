@@ -96,7 +96,12 @@ fn the_columns_are_renamed_and_the_old_subdivision_is_dropped() {
     }
 
     // Opening the instance migrates it.
-    let _db = Db::open(&path, "256MB").unwrap();
+    let db = Db::open(&path, "256MB").unwrap();
+    // **The instance is closed** ⇒ ⇒ ⇒ — the checks below open the file
+    // again ⇒ ⇒ ⇒ ⇒ and on Windows the file is held **exclusively** ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ so the second open fails ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (on Unix
+    // the engine allows it) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    drop(db);
 
     // The columns are renamed.
     let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, site, "duckdb");
@@ -168,7 +173,12 @@ fn the_header_column_is_renamed_and_its_value_stays() {
         .unwrap();
     }
 
-    let _db = Db::open(&path, "256MB").unwrap();
+    let db = Db::open(&path, "256MB").unwrap();
+    // **The instance is closed** ⇒ ⇒ ⇒ — the checks below open the file
+    // again ⇒ ⇒ ⇒ ⇒ and on Windows the file is held **exclusively** ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ so the second open fails ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (on Unix
+    // the engine allows it) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    drop(db);
 
     let conn = duckdb::Connection::open(&path).unwrap();
     let header: Option<String> = conn

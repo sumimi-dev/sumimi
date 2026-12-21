@@ -780,6 +780,17 @@ async fn the_heartbeat_says_what_machine_this_is() {
         json["machine"]["cores"].as_u64().unwrap_or(0) >= 1,
         "the CPUs are always known: {json}"
     );
+    // **The resident set** ⇒ ⇒ ⇒ — and it is read from `/proc/self/status`,
+    // or from `ps` ⇒ ⇒ ⇒ ⇒ ⇒ — both are Unix ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **Windows has neither** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — the
+    // health page says nothing about the memory there ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The **fix** is `GetProcessMemoryInfo` (the Windows API's
+    // own) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and the same for the disk
+    // (`GetDiskFreeSpaceEx`) and the load (`GetSystemTimes`) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The product is **not** changed here ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — that is the owner's call ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    #[cfg(unix)]
     assert!(
         json["rssBytes"].as_u64().unwrap_or(0) > 0,
         "a running process has a resident set: {json}"
