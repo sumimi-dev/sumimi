@@ -19,10 +19,13 @@ on:
     inputs:
       link_mode:
         description: 'EXP_LINK_MODE for the product build (whole | ordinary)'
-        default: 'whole'
+        default: 'ordinary'
       noref:
         description: 'EXP_NOREF for the product build (1 = the build script says /OPT:NOREF)'
-        default: '1'
+        default: '0'
+      product_rustflags:
+        description: 'CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS for the product build'
+        default: '-C link-arg=/OPT:NOREF'
   push:
     branches: [exp/windows-prebuilt]
 
@@ -77,8 +80,9 @@ jobs:
       - name: The product, built and run
         shell: bash
         env:
-          EXP_LINK_MODE: ${{ inputs.link_mode || 'whole' }}
-          EXP_NOREF: ${{ inputs.noref || '1' }}
+          EXP_LINK_MODE: ${{ inputs.link_mode || 'ordinary' }}
+          EXP_NOREF: ${{ inputs.noref || '0' }}
+          PRODUCT_RUSTFLAGS: ${{ inputs.product_rustflags || '-C link-arg=/OPT:NOREF' }}
         run: ./scripts/exp-product.sh
 
       - name: What came out

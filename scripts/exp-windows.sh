@@ -225,6 +225,13 @@ link_c "c5-wholemain-noreg" "/OPT:NOREF" \
 # when the library goes in whole?
 link_c "c6-wholemain-ref" "" \
   "/WHOLEARCHIVE:duckdb_static_extension_autoregister.lib /WHOLEARCHIVE:duckdb_static.lib rstrtmgr.lib"
+# **Folding instead of pruning** — `/OPT:REF` is the default, and with it comes
+# `/OPT:ICF` (identical code folding). If folding is what breaks the engine,
+# `/OPT:NOICF` is the smaller hammer and costs no size.
+link_c "c7-noicf" "/OPT:NOICF" \
+  "/WHOLEARCHIVE:duckdb_static_extension_autoregister.lib duckdb_static.lib rstrtmgr.lib"
+link_c "c8-wholemain-noicf" "/OPT:NOICF" \
+  "/WHOLEARCHIVE:duckdb_static_extension_autoregister.lib /WHOLEARCHIVE:duckdb_static.lib rstrtmgr.lib"
 
 # ---------------------------------------------------------------- what is in it
 log "=== dumpbin: what the registration archive is"
@@ -244,24 +251,34 @@ log "=== the Rust probe"
 msvc_dir="$(dirname "$(command -v cl.exe)")"
 real_link="$msvc_dir/link.exe"
 log "    the linker the wrapper calls: $real_link"
+# **The extra flags come from the wrapper, not from cargo.** A flag handed to
+# `cargo rustc -- -C link-arg=…` came back as `unknown codegen option:
+# ' link-arg'` (the argument is split somewhere between the shell and rustc),
+# and a dependency's `cargo:rustc-link-arg` does not reach the final link at
+# all — measured: the product's link line had `/OPT:REF` 53 times and
+# `/OPT:NOREF` not once. So the wrapper is where the flags are added, and it
+# is also where the link line is recorded.
 wrap="$out/linkwrap.cmd"
 {
   echo '@echo off'
   echo "echo %* >> \"$(win_path "$out/linkargs.txt")\""
-  echo "\"$(win_path "$real_link")\" %*"
+  echo "\"$(win_path "$real_link")\" %* %EXP_LINK_EXTRA% /MAP:%EXP_MAP%"
 } > "$wrap"
 export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$(win_path "$wrap")"
 : > "$out/linkargs.txt"
 
 build_rust() {
-  local name="$1" mode="$2" noref="$3" flags="$4"
+  local name="$1" mode="$2" noref="$3" extra="$4"
   local map="$out/rust-$name.map"
-  log "=== Rust build $name (EXP_LINK_MODE=$mode, EXP_NOREF=$noref, flags: ${flags:-none})"
-  # shellcheck disable=SC2086
-  ( cd "$repo" && EXP_LINK_MODE="$mode" EXP_NOREF="$noref" DUCKDB_LIB_DIR="$pkg" DUCKDB_STATIC=1 \
-      MSYS2_ARG_CONV_EXCL='*' cargo rustc --release --target x86_64-pc-windows-msvc \
-      -p exp-probe --bin exp-probe -- $flags "-C link-arg=/MAP:$(win_path "$map")" ) \
-    > "$out/rust-$name.build.txt" 2>&1
+  log "=== Rust build $name (EXP_LINK_MODE=$mode, EXP_NOREF=$noref, extra link flags: ${extra:-none})"
+  # **The flags the wrapper adds** — `/NOLOGO` is there so that the variable is
+  # never empty (a `cmd` script writes an undefined `%VAR%` out literally).
+  (
+    cd "$repo" && EXP_LINK_MODE="$mode" EXP_NOREF="$noref" DUCKDB_LIB_DIR="$pkg" DUCKDB_STATIC=1 \
+      EXP_LINK_EXTRA="/NOLOGO ${extra}" EXP_MAP="$(win_path "$map")" \
+      MSYS2_ARG_CONV_EXCL='*' cargo build --release --target x86_64-pc-windows-msvc \
+      -p exp-probe --bin exp-probe
+  ) > "$out/rust-$name.build.txt" 2>&1
   local code=$?
   log "    build exit code: $code"
   grep -E "EXP_LINK_MODE|warning: |error" "$out/rust-$name.build.txt" | head -20 | sed 's/^/    /'
@@ -274,26 +291,32 @@ build_rust() {
   # by this file, not by a guess.
   cp "$out/linkargs.txt" "$out/linkargs-$name.txt" 2>/dev/null || true
   : > "$out/linkargs.txt"
-  log "    the link line (the arguments rustc handed to link.exe):"
+  log "    the link line (what rustc handed to link.exe, and what the wrapper added):"
   {
-    echo "--- what the wrapper saw"
-    tr ' ' '\n' < "$out/linkargs-$name.txt" 2>/dev/null \
-      | grep -E "^/(WHOLEARCHIVE|OPT|INCLUDE|MAP|DEBUG)|\.lib$|duckdb" | head -40
+    echo "--- the pruning and folding flags, counted"
+    grep -o "/OPT:[A-Z]*" "$out/linkargs-$name.txt" 2>/dev/null | sort | uniq -c
+    echo "--- the whole archives"
+    grep -o "/WHOLEARCHIVE:[^ ]*" "$out/linkargs-$name.txt" 2>/dev/null | sort | uniq -c
+    echo "--- the DuckDB libraries"
+    grep -o "[^ ]*duckdb[^ ]*\.lib" "$out/linkargs-$name.txt" 2>/dev/null | sort | uniq -c
     # **A response file** — rustc writes one when the line is long, and then
     # the arguments are in that file and not in the line.
     for rsp in $(grep -o '@[^ ]*\.rsp' "$out/linkargs-$name.txt" 2>/dev/null | tr -d '@'); do
       [[ -f "$rsp" ]] || continue
       echo "--- $rsp"
-      tr ' ' '\n' < "$rsp" | grep -E "^/(WHOLEARCHIVE|OPT|INCLUDE|MAP|DEBUG)|\.lib$|duckdb" | head -40
+      grep -o "/OPT:[A-Z]*\|/WHOLEARCHIVE:[^ ]*" "$rsp" | sort | uniq -c
     done
   } | sed 's/^/      /' | tee -a "$out/report.txt"
   run_one "rust-$name" "$repo/target/x86_64-pc-windows-msvc/release/exp-probe.exe" "$map"
 }
 
+# **r1** is what the product does today: the library whole, and the marker
+# crate's own `rustc-link-arg=/OPT:NOREF` — which the product's link line
+# showed it never gets.
 build_rust "r1-whole-product" "whole" "1" ""
-build_rust "r2-ordinary-noref" "ordinary" "0" "-C link-arg=/OPT:NOREF"
-build_rust "r3-ordinary-ref" "ordinary" "0" ""
-build_rust "r4-ordinary-include" "ordinary" "0" "-C link-arg=/INCLUDE:$CATALOG_VTABLE"
+build_rust "r2-ordinary-noref" "ordinary" "0" "/OPT:NOREF"
+build_rust "r3-whole-noref" "whole" "0" "/OPT:NOREF"
+build_rust "r4-ordinary-noicf" "ordinary" "0" "/OPT:NOICF"
 build_rust "r5-whole-ref" "whole" "0" ""
 
 log "=== the end"

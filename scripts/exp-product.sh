@@ -55,9 +55,14 @@ wrap="$out/linkwrap.cmd"
 export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$(win_path "$wrap")"
 : > "$out/linkargs.txt"
 
-mode="${EXP_LINK_MODE:-whole}"
+mode="${EXP_LINK_MODE:-ordinary}"
 noref="${EXP_NOREF:-1}"
-log "the build (EXP_LINK_MODE=$mode, EXP_NOREF=$noref)"
+# **The flag the final link needs** — a dependency's `cargo:rustc-link-arg`
+# does not reach the binary's link (measured: the product's link line had
+# `/OPT:REF` 53 times and `/OPT:NOREF` not once), so the flag is handed to
+# cargo as a target-only rustc flag instead.
+export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="${PRODUCT_RUSTFLAGS:--C link-arg=/OPT:NOREF}"
+log "the build (EXP_LINK_MODE=$mode, EXP_NOREF=$noref, RUSTFLAGS=$CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS)"
 (
   cd "$repo" && EXP_LINK_MODE="$mode" EXP_NOREF="$noref" \
     DUCKDB_LIB_DIR="$pkg" DUCKDB_STATIC=1 MSYS2_ARG_CONV_EXCL='*' \
@@ -72,14 +77,14 @@ if [[ $code -ne 0 ]]; then
   exit 1
 fi
 
-log "    the link line rustc handed to link.exe:"
+log "    what the link line says:"
 {
-  tr ' ' '\n' < "$out/linkargs.txt" | grep -E "^/(WHOLEARCHIVE|OPT|INCLUDE|MAP|DEBUG)|\.lib$|duckdb" | head -40
-  for rsp in $(grep -o '@[^ ]*\.rsp' "$out/linkargs.txt" 2>/dev/null | tr -d '@'); do
-    [[ -f "$rsp" ]] || continue
-    echo "--- $rsp"
-    tr ' ' '\n' < "$rsp" | grep -E "^/(WHOLEARCHIVE|OPT|INCLUDE|MAP|DEBUG)|\.lib$|duckdb" | head -40
-  done
+  echo "--- the pruning and folding flags, counted"
+  grep -o "/OPT:[A-Z]*" "$out/linkargs.txt" 2>/dev/null | sort | uniq -c
+  echo "--- the whole archives"
+  grep -o "/WHOLEARCHIVE:[^ ]*" "$out/linkargs.txt" 2>/dev/null | sort | uniq -c
+  echo "--- the DuckDB libraries"
+  grep -o "[^ ]*duckdb[^ ]*\.lib" "$out/linkargs.txt" 2>/dev/null | sort | uniq -c
 } | sed 's/^/      /' | tee -a "$report"
 
 # ---------------------------------------------------------------- it runs
