@@ -7,8 +7,8 @@
 
 pub mod backup;
 mod extension;
-mod gsc;
 mod geoip;
+mod gsc;
 pub mod mcp;
 mod output;
 pub mod seed;
@@ -26,7 +26,11 @@ use source::{parse_time, Range, Report, Source};
 
 /// The Sumimi command line interface.
 #[derive(Debug, Parser)]
-#[command(name = "sumimi", version, about = "Sumimi CLI — read and analyse Sumimi data")]
+#[command(
+    name = "sumimi",
+    version,
+    about = "Sumimi CLI — read and analyse Sumimi data"
+)]
 struct Cli {
     /// Path of the DuckDB database file (local mode).
     ///
@@ -509,10 +513,7 @@ pub fn run() -> Result<()> {
             ExtensionCommand::Install { name } => {
                 extension::install(name)?;
                 if cli.json {
-                    println!(
-                        "{}",
-                        serde_json::json!({ "installed": name, "ok": true })
-                    );
+                    println!("{}", serde_json::json!({ "installed": name, "ok": true }));
                 } else {
                     println!("the {name} extension is installed");
                 }
@@ -545,10 +546,7 @@ pub fn run() -> Result<()> {
                             ]
                         })
                         .collect();
-                    output::table(
-                        &["extension", "install mode", "installed", "loaded"],
-                        &rows,
-                    );
+                    output::table(&["extension", "install mode", "installed", "loaded"], &rows);
                 }
                 Ok(())
             }
@@ -604,9 +602,9 @@ fn cmd_ping(cli: &Cli) -> Result<()> {
         .unwrap_or_else(|| "http://127.0.0.1:3000".to_string());
     let url = format!("{}/api/heartbeat", base.trim_end_matches('/'));
 
-    let mut response = ureq::get(&url).call().map_err(|err| {
-        anyhow::anyhow!("{url} did not answer: {err}")
-    })?;
+    let mut response = ureq::get(&url)
+        .call()
+        .map_err(|err| anyhow::anyhow!("{url} did not answer: {err}"))?;
 
     let body = response
         .body_mut()
@@ -628,7 +626,8 @@ fn cmd_ping(cli: &Cli) -> Result<()> {
 }
 
 /// Store the credentials for a server.
-fn cmd_login(url: &str, username: &str, password: Option<&str>) -> Result<()> {    let password = match password {
+fn cmd_login(url: &str, username: &str, password: Option<&str>) -> Result<()> {
+    let password = match password {
         Some(password) => password.to_string(),
         None => {
             print!("password for {username} at {url}: ");
@@ -781,7 +780,12 @@ fn instance_orgs(paths: &sumimi_service::config::Paths) -> Result<sumimi_service
         .map_err(|err| anyhow!("opening {}: {err}", paths.instance.display()))?;
     // **The instance's own org** — the first one, or the one the server
     // made. The rule is the server's (see `server::default_org`).
-    if let Some(org) = instance.teams().map_err(|err| anyhow!("{err}"))?.into_iter().next() {
+    if let Some(org) = instance
+        .teams()
+        .map_err(|err| anyhow!("{err}"))?
+        .into_iter()
+        .next()
+    {
         orgs.default = org.id;
     }
     for (site, org) in instance.website_orgs().map_err(|err| anyhow!("{err}"))? {
@@ -844,11 +848,7 @@ fn open_backend(
                 .unwrap_or_else(|_| "sumimi".to_string());
             Ok(Box::new(
                 sumimi_service::clickhouse::ClickHouseBackend::connect(
-                    &url,
-                    &database,
-                    &paths.dir,
-                    None,
-                    None,
+                    &url, &database, &paths.dir, None, None,
                 )?,
             ))
         }
@@ -860,11 +860,8 @@ fn open_backend(
 
 /// Fill the database with synthetic demo data.
 fn cmd_seed(cli: &Cli, options: seed::SeedOptions) -> Result<()> {
-    let paths = sumimi_service::config::Paths::new(
-        Some(cli.dir.clone()),
-        cli.db.clone(),
-        &cli.backend,
-    );
+    let paths =
+        sumimi_service::config::Paths::new(Some(cli.dir.clone()), cli.db.clone(), &cli.backend);
 
     let seed = options.seed;
     let as_of = options.as_of;
@@ -917,17 +914,14 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
         check_all,
     } = asked;
 
-    let checker = sumimi_service::uptime::Checker::with_timeout(
-        std::time::Duration::from_secs(timeout.clamp(1, 60)),
-    );
+    let checker = sumimi_service::uptime::Checker::with_timeout(std::time::Duration::from_secs(
+        timeout.clamp(1, 60),
+    ));
 
     // --- managing the watched endpoints ---
     if let Some(website) = website {
-        let paths = sumimi_service::config::Paths::new(
-            Some(cli.dir.clone()),
-            cli.db.clone(),
-            &cli.backend,
-        );
+        let paths =
+            sumimi_service::config::Paths::new(Some(cli.dir.clone()), cli.db.clone(), &cli.backend);
 
         // Against a running server, the endpoints go through the API.
         let remote = cli.url.as_ref().map(|base| {
@@ -1027,10 +1021,7 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             let mut checks = Vec::new();
             for endpoint in urls {
                 let check = checker.record(website, &endpoint, &org);
-                println!(
-                    "{endpoint}: {}",
-                    if check.ok { "up" } else { "down" }
-                );
+                println!("{endpoint}: {}", if check.ok { "up" } else { "down" });
                 checks.push(check);
             }
             storage.write_uptime_checks(&checks)?;
@@ -1091,11 +1082,8 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
     if let Some(website) = website {
         // **The org the check belongs to** ⇒ ⇒ — the checks live in the org's
         // folder ⇒ ⇒ ⇒.
-        let paths = sumimi_service::config::Paths::new(
-            Some(cli.dir.clone()),
-            cli.db.clone(),
-            &cli.backend,
-        );
+        let paths =
+            sumimi_service::config::Paths::new(Some(cli.dir.clone()), cli.db.clone(), &cli.backend);
         let org = instance_orgs(&paths)?.default;
         let check = checker.record(website, url, &org);
 
@@ -1121,11 +1109,8 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
         }
 
         // Offline: the check goes to the data plane.
-        let paths = sumimi_service::config::Paths::new(
-            Some(cli.dir.clone()),
-            cli.db.clone(),
-            &cli.backend,
-        );
+        let paths =
+            sumimi_service::config::Paths::new(Some(cli.dir.clone()), cli.db.clone(), &cli.backend);
         let storage = open_backend(cli, &paths)?;
         storage.write_uptime_checks(std::slice::from_ref(&check))?;
         println!("recorded for {website}");
@@ -1138,11 +1123,8 @@ fn cmd_prune(cli: &Cli, website: Option<&str>) -> Result<()> {
     let source = open_source(cli, true)?;
     // **The instance's own window** — the one a website that says nothing
     // about its retention follows.
-    let paths = sumimi_service::config::Paths::new(
-        Some(cli.dir.clone()),
-        cli.db.clone(),
-        &cli.backend,
-    );
+    let paths =
+        sumimi_service::config::Paths::new(Some(cli.dir.clone()), cli.db.clone(), &cli.backend);
     let default_days = sumimi_service::config::Config::from_env_and_flags(
         paths, None, None, None, None, None, None,
     )
@@ -1193,11 +1175,8 @@ fn cmd_compact(cli: &Cli, website: Option<&str>, force: bool) -> Result<()> {
             cli.backend
         ));
     }
-    let paths = sumimi_service::config::Paths::new(
-        Some(cli.dir.clone()),
-        cli.db.clone(),
-        &cli.backend,
-    );
+    let paths =
+        sumimi_service::config::Paths::new(Some(cli.dir.clone()), cli.db.clone(), &cli.backend);
     let path = paths.data;
     if !path.exists() {
         return Err(anyhow!("there is no database at {}", path.display()));
@@ -1207,7 +1186,8 @@ fn cmd_compact(cli: &Cli, website: Option<&str>, force: bool) -> Result<()> {
     let files = match website {
         None => sumimi_service::db::instance_files(&path, "duckdb"),
         Some(id) => {
-            let file = sumimi_service::db::site_path(&path,sumimi_service::db::NO_ORG, id, "duckdb");
+            let file =
+                sumimi_service::db::site_path(&path, sumimi_service::db::NO_ORG, id, "duckdb");
             if !file.exists() {
                 return Err(anyhow!("the site {id} has no file of its own"));
             }
@@ -1407,9 +1387,14 @@ fn open_source(cli: &Cli, writable: bool) -> Result<Source> {
     if cli.backend.eq_ignore_ascii_case("postgres") {
         // `--db` is a path everywhere else, so the address is recognised by
         // its shape: a URL is not a path.
-        let given = cli.db.as_ref().map(|path| path.to_string_lossy().to_string());
+        let given = cli
+            .db
+            .as_ref()
+            .map(|path| path.to_string_lossy().to_string());
         let url = match given {
-            Some(value) if value.starts_with("postgres://") || value.starts_with("postgresql://") => {
+            Some(value)
+                if value.starts_with("postgres://") || value.starts_with("postgresql://") =>
+            {
                 value
             }
             _ => std::env::var("SUMIMI_POSTGRES_URL")
@@ -1443,11 +1428,7 @@ fn open_source(cli: &Cli, writable: bool) -> Result<Source> {
         let database =
             std::env::var("SUMIMI_CLICKHOUSE_DATABASE").unwrap_or_else(|_| "sumimi".to_string());
         let storage = sumimi_service::clickhouse::ClickHouseBackend::connect(
-            &url,
-            &database,
-            &cli.dir,
-            None,
-            None,
+            &url, &database, &cli.dir, None, None,
         )?;
         return Ok(Source::Local {
             storage: Arc::new(storage),
@@ -1459,11 +1440,8 @@ fn open_source(cli: &Cli, writable: bool) -> Result<Source> {
     // the seed writes it and the server reads it. (Using the default path here
     // meant `--dir` was ignored on the read path: the CLI seeded one directory
     // and then looked in another.)
-    let paths = sumimi_service::config::Paths::new(
-        Some(cli.dir.clone()),
-        cli.db.clone(),
-        &cli.backend,
-    );
+    let paths =
+        sumimi_service::config::Paths::new(Some(cli.dir.clone()), cli.db.clone(), &cli.backend);
     let path = paths.data;
 
     if writable {
@@ -1476,25 +1454,14 @@ fn open_source(cli: &Cli, writable: bool) -> Result<Source> {
 /// **Bring another system's data into this instance.**
 fn cmd_migrate(cli: &Cli, command: &MigrateCommand) -> Result<()> {
     // **The instance** — the data file and the cold tier beside it.
-    let paths = sumimi_service::config::Paths::new(
-        Some(cli.dir.clone()),
-        cli.db.clone(),
-        "duckdb",
-    );
+    let paths = sumimi_service::config::Paths::new(Some(cli.dir.clone()), cli.db.clone(), "duckdb");
     paths.prepare()?;
     // **The orgs** — the control plane says which org owns which site ⇒ ⇒ and
     // the imported rows land in the instance's own org ⇒ ⇒ (the same place
     // the server would put them ⇒ ⇒ ⇒).
     let orgs = instance_orgs(&paths)?;
-    let db = sumimi_service::pool::Db::open_with(
-        &paths.data,
-        "4GB",
-        "32MB",
-        "2GB",
-        0,
-        &orgs,
-    )
-    .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
+    let db = sumimi_service::pool::Db::open_with(&paths.data, "4GB", "32MB", "2GB", 0, &orgs)
+        .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
 
     let report = match command {
         MigrateCommand::Umami { pg } => sumimi_service::migrate::umami(&db, pg)?,
@@ -1620,11 +1587,13 @@ fn print_report(report: Report, value: &Value) {
                         .iter()
                         .map(|item| {
                             vec![
-                                output::cell(item.get("date").or_else(|| item.get("name")).unwrap_or(&Value::Null)),
+                                output::cell(
+                                    item.get("date")
+                                        .or_else(|| item.get("name"))
+                                        .unwrap_or(&Value::Null),
+                                ),
                                 output::number(
-                                    item.get("value")
-                                        .and_then(|v| v.as_i64())
-                                        .unwrap_or(0),
+                                    item.get("value").and_then(|v| v.as_i64()).unwrap_or(0),
                                 ),
                             ]
                         })
@@ -1654,7 +1623,10 @@ fn print_report(report: Report, value: &Value) {
                         .collect()
                 })
                 .unwrap_or_default();
-            output::table(&["WHEN", "URL", "REFERRER", "BROWSER", "COUNTRY", "VIEWS"], &rows);
+            output::table(
+                &["WHEN", "URL", "REFERRER", "BROWSER", "COUNTRY", "VIEWS"],
+                &rows,
+            );
         }
         _ => {
             let rows: Vec<Vec<String>> = value

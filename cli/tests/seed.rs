@@ -33,7 +33,11 @@ fn temp_dir(name: &str) -> PathBuf {
 }
 
 /// The rows a seeded database has: the moment, the page and the visit.
-fn traffic(dir: &Path, seed_value: u64, as_of: chrono::NaiveDateTime) -> Vec<(String, String, String)> {
+fn traffic(
+    dir: &Path,
+    seed_value: u64,
+    as_of: chrono::NaiveDateTime,
+) -> Vec<(String, String, String)> {
     let db = Db::open(&dir.join("data.duckdb"), "128MB").unwrap();
     let options = SeedOptions {
         website: "Example".to_string(),
@@ -71,8 +75,15 @@ fn the_same_seed_and_the_same_clock_give_the_same_traffic() {
     let two = traffic(&temp_dir("two"), 4242, as_of);
 
     assert!(!one.is_empty());
-    assert_eq!(one.len(), two.len(), "the same seed gave a different number of rows");
-    assert_eq!(one, two, "the same seed and the same clock gave different traffic");
+    assert_eq!(
+        one.len(),
+        two.len(),
+        "the same seed gave a different number of rows"
+    );
+    assert_eq!(
+        one, two,
+        "the same seed and the same clock gave different traffic"
+    );
 }
 
 #[test]

@@ -180,20 +180,13 @@ fn is_alive(status: &Status) -> bool {
 fn write_status(path: &Path, status: &Status) -> Result<()> {
     let temporary = path.with_extension("tmp");
     let text = serde_json::to_string_pretty(status)?;
-    std::fs::write(&temporary, text)
-        .with_context(|| format!("writing {}", temporary.display()))?;
-    std::fs::rename(&temporary, path)
-        .with_context(|| format!("renaming to {}", path.display()))?;
+    std::fs::write(&temporary, text).with_context(|| format!("writing {}", temporary.display()))?;
+    std::fs::rename(&temporary, path).with_context(|| format!("renaming to {}", path.display()))?;
     Ok(())
 }
 
 /// The server's command line, built from the arguments.
-fn server_command(
-    dir: &Path,
-    db: Option<&Path>,
-    backend: &str,
-    args: &StartArgs,
-) -> Vec<String> {
+fn server_command(dir: &Path, db: Option<&Path>, backend: &str, args: &StartArgs) -> Vec<String> {
     let mut command = vec![
         "serve".to_string(),
         "--dir".to_string(),
@@ -234,15 +227,9 @@ fn server_command(
 }
 
 /// Start the service.
-pub fn start(
-    dir: &Path,
-    db: Option<&Path>,
-    backend: &str,
-    args: &StartArgs,
-) -> Result<()> {
+pub fn start(dir: &Path, db: Option<&Path>, backend: &str, args: &StartArgs) -> Result<()> {
     let service = service_dir(dir);
-    std::fs::create_dir_all(&service)
-        .with_context(|| format!("creating {}", service.display()))?;
+    std::fs::create_dir_all(&service).with_context(|| format!("creating {}", service.display()))?;
 
     // A stale state file from a supervisor that died is not a running service.
     if let Some(status) = read_status(&service) {
@@ -279,7 +266,9 @@ pub fn start(
         .arg(log_file(&service));
     // The port the server listens on: with a domain it speaks HTTPS, so it is
     // the TLS port — the plain one is not served at all.
-    command_line.arg("--port").arg(listening_port(args).to_string());
+    command_line
+        .arg("--port")
+        .arg(listening_port(args).to_string());
     if let Some(domain) = &args.domain {
         command_line.arg("--domain").arg(domain);
     }
@@ -296,9 +285,7 @@ pub fn start(
         command_line.process_group(0);
     }
 
-    command_line
-        .spawn()
-        .context("starting the supervisor")?;
+    command_line.spawn().context("starting the supervisor")?;
 
     // Wait for the supervisor to say it is up.
     for _ in 0..100 {
@@ -317,9 +304,7 @@ pub fn start(
                     std::thread::sleep(Duration::from_millis(100));
                 }
                 report(&status, dir);
-                println!(
-                    "  note:       nothing is listening on port {port} yet — see the log",
-                );
+                println!("  note:       nothing is listening on port {port} yet — see the log",);
                 return Ok(());
             }
         }
@@ -349,9 +334,8 @@ fn listening(port: u16) -> bool {
 /// Stop the service.
 pub fn stop(dir: &Path) -> Result<()> {
     let service = service_dir(dir);
-    let status = read_status(&service).ok_or_else(|| {
-        anyhow::anyhow!("not running — there is no service in {}", dir.display())
-    })?;
+    let status = read_status(&service)
+        .ok_or_else(|| anyhow::anyhow!("not running — there is no service in {}", dir.display()))?;
 
     std::fs::write(stop_file(&service), b"stop\n")
         .with_context(|| format!("writing {}", stop_file(&service).display()))?;
@@ -382,12 +366,7 @@ pub fn stop(dir: &Path) -> Result<()> {
 }
 
 /// Restart the service, with the same arguments it was started with.
-pub fn restart(
-    dir: &Path,
-    db: Option<&Path>,
-    backend: &str,
-    args: &StartArgs,
-) -> Result<()> {
+pub fn restart(dir: &Path, db: Option<&Path>, backend: &str, args: &StartArgs) -> Result<()> {
     let previous = read_status(&service_dir(dir));
     if previous.as_ref().is_some_and(is_alive) {
         stop(dir)?;
@@ -421,7 +400,10 @@ pub fn status(dir: &Path) -> Result<()> {
     };
 
     if !is_alive(&status) {
-        println!("not running (the last supervisor, pid {}, is gone).", status.supervisor_pid);
+        println!(
+            "not running (the last supervisor, pid {}, is gone).",
+            status.supervisor_pid
+        );
         return Ok(());
     }
 
@@ -624,7 +606,9 @@ async fn run_supervisor(args: &SuperviseArgs) -> Result<()> {
                     command: args.command.clone(),
                 },
             );
-            bail!("the server failed {failures} times in a row ({description}) — not restarting it");
+            bail!(
+                "the server failed {failures} times in a row ({description}) — not restarting it"
+            );
         }
 
         // The backoff: the longer it keeps failing, the longer it waits.

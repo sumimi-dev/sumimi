@@ -17,9 +17,7 @@ use sumimi_service::instance::GscRow;
 /// Parse a Search Console export.
 pub fn parse(text: &str) -> Result<Vec<GscRow>> {
     let mut lines = text.lines().filter(|line| !line.trim().is_empty());
-    let header = lines
-        .next()
-        .ok_or_else(|| anyhow!("the export is empty"))?;
+    let header = lines.next().ok_or_else(|| anyhow!("the export is empty"))?;
 
     let columns: Vec<String> = split_csv(header)
         .into_iter()

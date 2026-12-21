@@ -25,7 +25,10 @@ fn uuid(text: &str) -> String {
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    let rows: i64 = args.get(1).and_then(|v| v.parse().ok()).unwrap_or(10_000_000);
+    let rows: i64 = args
+        .get(1)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(10_000_000);
     let memory_limit = args.get(2).cloned().unwrap_or_else(|| "128MB".to_string());
     // "realistic" gives every row its own URL, referrer and title — the cardinality a
     // real site has. The default is the low-cardinality case (a handful of pages).
@@ -48,7 +51,9 @@ fn main() -> anyhow::Result<()> {
     // does it: a parallel hash aggregate needs one hash table per thread.
     let threads = sumimi_service::config::threads_for(
         &memory_limit,
-        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
+        std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1),
     );
     conn.execute_batch(&format!("SET threads={threads}"))?;
 
