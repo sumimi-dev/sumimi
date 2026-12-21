@@ -25,5 +25,14 @@ fn main() {
              library, `duckdb-prebuilt` links one that was compiled elsewhere"
         );
     }
+
+    // **The final link on Windows** — the same flag the binary's own build
+    // script says (`sumimi/build.rs`), for this package's examples and tests,
+    // which link DuckDB too.
+    if std::env::var("CARGO_FEATURE_DUCKDB_PREBUILT").is_ok()
+        && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+    {
+        println!("cargo:rustc-link-arg=/OPT:NOICF");
+    }
 }
 
