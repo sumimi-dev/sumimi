@@ -256,7 +256,13 @@ fn main() {
     // static initializer crashes).
     //
     // Nothing is dropped that the program does not ask for by name.
-    if os == "windows" {
+    //
+    // **The experiment's second knob** (scratch branch only) — `EXP_NOREF=0`
+    // leaves the flag out, so that one run can tell what the flag is worth.
+    let exp_noref = std::env::var("EXP_NOREF").unwrap_or_else(|_| "1".to_string());
+    println!("cargo:rerun-if-env-changed=EXP_NOREF");
+    println!("cargo:warning=EXP_NOREF={exp_noref}");
+    if os == "windows" && exp_noref != "0" {
         println!("cargo:rustc-link-arg=/OPT:NOREF");
     }
 

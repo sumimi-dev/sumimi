@@ -155,6 +155,7 @@ run_one() {
   local dir="$out/run-$name"
   mkdir -p "$dir"
   log "--- run $name"
+  ls -la "$exe" 2>&1 | sed 's/^/    /' | head -3
   ( cd "$dir" && "$exe" "probe.parquet" ) > "$dir/stdout.txt" 2>&1
   local code=$?
   log "    exit code: $code"
@@ -163,10 +164,12 @@ run_one() {
   # **A crash** — the codes MSVC's runtime uses for the hardware exceptions.
   if [[ "$code" -ne 0 && -n "$CDB" ]]; then
     log "    under the debugger:"
-    ( cd "$dir" && MSYS2_ARG_CONV_EXCL='*' "$CDB" -pn "$exe" -c "g; .ecxr; k 30; r; q" ) \
-      > "$dir/cdb.txt" 2>&1
+    # **A Windows path** — `cdb` is a native program and does not read the
+    # one Git Bash writes.
+    ( cd "$dir" && MSYS2_ARG_CONV_EXCL='*' "$CDB" "$(win_path "$exe")" \
+        -c "g; .ecxr; k 30; r; q" ) > "$dir/cdb.txt" 2>&1
     sed 's/^/    /' "$dir/cdb.txt" | head -60 >> "$out/report.txt"
-    head -40 "$dir/cdb.txt"
+    head -50 "$dir/cdb.txt"
     # **The names** — a library without debug information only gives the
     # debugger numbers; the map file says what they are.
     if [[ -n "$map" && -f "$map" ]]; then
@@ -218,25 +221,29 @@ link_c "c4-include" "/INCLUDE:$CATALOG_VTABLE" \
 # drags in.
 link_c "c5-wholemain-noreg" "/OPT:NOREF" \
   "/WHOLEARCHIVE:duckdb_static.lib rstrtmgr.lib"
+# **The library whole, and the linker pruning** — is `/OPT:NOREF` needed at all
+# when the library goes in whole?
+link_c "c6-wholemain-ref" "" \
+  "/WHOLEARCHIVE:duckdb_static_extension_autoregister.lib /WHOLEARCHIVE:duckdb_static.lib rstrtmgr.lib"
 
 # ---------------------------------------------------------------- what is in it
-log "=== dumpbin: is there a second registration inside the main library?"
+log "=== dumpbin: what the registration archive is"
 {
   echo "### the registration archive"
   MSYS2_ARG_CONV_EXCL='*' dumpbin.exe /symbols "$(win_path "$pkg/duckdb_static_extension_autoregister.lib")" 2>&1 | head -60
-  echo "### the main library: the symbols that would register the extensions"
-  MSYS2_ARG_CONV_EXCL='*' dumpbin.exe /symbols "$(win_path "$pkg/duckdb_static.lib")" 2>&1 \
-    | grep -i -E "static_extension_loader|static_extension_autoregister|register_static_extensions" | head -40
-  echo "### the main library: the catalog"
-  MSYS2_ARG_CONV_EXCL='*' dumpbin.exe /symbols "$(win_path "$pkg/duckdb_static.lib")" 2>&1 \
-    | grep -E "\?\?_7DuckCatalog@duckdb@@6B@|\?\?0DuckCatalog@duckdb@@QEAA@AEAVAttachedDatabase@1@@Z|IsDuckCatalog@DuckCatalog" | head -20
+  echo "### the main library's header (the machine, the sections)"
+  MSYS2_ARG_CONV_EXCL='*' dumpbin.exe /headers "$(win_path "$pkg/duckdb_static.lib")" 2>&1 | head -40
 } > "$out/dumpbin.txt" 2>&1
-grep -c "" "$out/dumpbin.txt" >/dev/null && log "    dumpbin wrote $(wc -l < "$out/dumpbin.txt") lines to out-exp/dumpbin.txt"
-head -40 "$out/dumpbin.txt" | sed 's/^/    /'
+log "    dumpbin wrote $(wc -l < "$out/dumpbin.txt") lines to out-exp/dumpbin.txt"
+head -30 "$out/dumpbin.txt" | sed 's/^/    /'
 
 # ---------------------------------------------------------------- the Rust probe
 log "=== the Rust probe"
-real_link="$(command -v link.exe)"
+# **Microsoft's link.exe, not Git Bash's `link`** — the shell has a coreutils
+# program of that name and it is first on the PATH.
+msvc_dir="$(dirname "$(command -v cl.exe)")"
+real_link="$msvc_dir/link.exe"
+log "    the linker the wrapper calls: $real_link"
 wrap="$out/linkwrap.cmd"
 {
   echo '@echo off'
@@ -247,11 +254,11 @@ export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$(win_path "$wrap")"
 : > "$out/linkargs.txt"
 
 build_rust() {
-  local name="$1" mode="$2" flags="$3"
+  local name="$1" mode="$2" noref="$3" flags="$4"
   local map="$out/rust-$name.map"
-  log "=== Rust build $name (EXP_LINK_MODE=$mode, flags: ${flags:-none})"
+  log "=== Rust build $name (EXP_LINK_MODE=$mode, EXP_NOREF=$noref, flags: ${flags:-none})"
   # shellcheck disable=SC2086
-  ( cd "$repo" && EXP_LINK_MODE="$mode" DUCKDB_LIB_DIR="$pkg" DUCKDB_STATIC=1 \
+  ( cd "$repo" && EXP_LINK_MODE="$mode" EXP_NOREF="$noref" DUCKDB_LIB_DIR="$pkg" DUCKDB_STATIC=1 \
       MSYS2_ARG_CONV_EXCL='*' cargo rustc --release --target x86_64-pc-windows-msvc \
       -p exp-probe --bin exp-probe -- $flags "-C link-arg=/MAP:$(win_path "$map")" ) \
     > "$out/rust-$name.build.txt" 2>&1
@@ -269,23 +276,24 @@ build_rust() {
   : > "$out/linkargs.txt"
   log "    the link line (the arguments rustc handed to link.exe):"
   {
+    echo "--- what the wrapper saw"
     tr ' ' '\n' < "$out/linkargs-$name.txt" 2>/dev/null \
       | grep -E "^/(WHOLEARCHIVE|OPT|INCLUDE|MAP|DEBUG)|\.lib$|duckdb" | head -40
     # **A response file** — rustc writes one when the line is long, and then
     # the arguments are in that file and not in the line.
-    while IFS= read -r rsp; do
+    for rsp in $(grep -o '@[^ ]*\.rsp' "$out/linkargs-$name.txt" 2>/dev/null | tr -d '@'); do
       [[ -f "$rsp" ]] || continue
       echo "--- $rsp"
       tr ' ' '\n' < "$rsp" | grep -E "^/(WHOLEARCHIVE|OPT|INCLUDE|MAP|DEBUG)|\.lib$|duckdb" | head -40
-    done < <(grep -o '@[^ ]*\.rsp' "$out/linkargs-$name.txt" 2>/dev/null | tr -d '@' | while read -r f; do echo "$f"; done)
-  } | sed 's/^/      /' >> "$out/report.txt"
-  head -60 "$out/linkargs-$name.txt" | sed 's/^/      /'
+    done
+  } | sed 's/^/      /' | tee -a "$out/report.txt"
   run_one "rust-$name" "$repo/target/x86_64-pc-windows-msvc/release/exp-probe.exe" "$map"
 }
 
-build_rust "r1-whole" "whole" ""
-build_rust "r2-ordinary-noref" "ordinary" "-C link-arg=/OPT:NOREF"
-build_rust "r3-ordinary" "ordinary" ""
-build_rust "r4-ordinary-include" "ordinary" "-C link-arg=/INCLUDE:$CATALOG_VTABLE"
+build_rust "r1-whole-product" "whole" "1" ""
+build_rust "r2-ordinary-noref" "ordinary" "0" "-C link-arg=/OPT:NOREF"
+build_rust "r3-ordinary-ref" "ordinary" "0" ""
+build_rust "r4-ordinary-include" "ordinary" "0" "-C link-arg=/INCLUDE:$CATALOG_VTABLE"
+build_rust "r5-whole-ref" "whole" "0" ""
 
 log "=== the end"

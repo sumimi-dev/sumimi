@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# **The product binary, on Windows, with the prebuilt DuckDB** — the
+# acceptance test: does `sumimi.exe` start, does its DuckDB answer, and is the
+# Parquet extension inside the library rather than downloaded?
+#
+#   EXP_LINK_MODE=whole|ordinary  EXP_NOREF=1|0  scripts/exp-product.sh
+#
+# **The download is made impossible** — an empty extension directory and a
+# proxy that answers nothing. Whatever works from here on is compiled in.
+
+set -uo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+out="$repo/out-product"
+rm -rf "$out"
+mkdir -p "$out"
+report="$out/report.txt"
+
+log() { echo "=== $*"; printf '%s\n' "$*" >> "$report"; }
+
+win_path() {
+  if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "$1"; fi
+}
+
+# ---------------------------------------------------------------- the package
+pkg="$out/pkg"
+mkdir -p "$pkg"
+version="$(awk '/^name = "libduckdb-sys"/{getline; print $3}' "$repo/Cargo.lock" | tr -d '"')"
+encoded="$(python3 -c "import sys; e=int(sys.argv[1].split('.')[1]); print(f'{e//10000}.{(e//100)%100}.{e%100}')" "$version")"
+url="https://github.com/sumimi-dev/dudb/releases/download/duckdb-$encoded/duckdb-$encoded-x86_64-pc-windows-msvc.tar.xz"
+log "taking $url"
+curl -fsSL --http1.1 --retry 3 --retry-all-errors -o "$out/pkg.tar.xz" "$url" || {
+  log "the package could not be taken"
+  exit 1
+}
+if ! tar xJf "$out/pkg.tar.xz" -C "$pkg" 2>> "$out/extract.log"; then
+  python3 - "$out/pkg.tar.xz" "$pkg" <<'PY'
+import sys, tarfile
+with tarfile.open(sys.argv[1], "r:xz") as t:
+    t.extractall(sys.argv[2])
+PY
+fi
+log "the package: $(sha256sum "$out/pkg.tar.xz" | cut -c1-64)"
+
+# ---------------------------------------------------------------- the build
+# **The link line is recorded** — Microsoft's `link.exe`, not the shell's
+# `link` of the same name.
+msvc_dir="$(dirname "$(command -v cl.exe)")"
+wrap="$out/linkwrap.cmd"
+{
+  echo '@echo off'
+  echo "echo %* >> \"$(win_path "$out/linkargs.txt")\""
+  echo "\"$(win_path "$msvc_dir/link.exe")\" %*"
+} > "$wrap"
+export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$(win_path "$wrap")"
+: > "$out/linkargs.txt"
+
+mode="${EXP_LINK_MODE:-whole}"
+noref="${EXP_NOREF:-1}"
+log "the build (EXP_LINK_MODE=$mode, EXP_NOREF=$noref)"
+(
+  cd "$repo" && EXP_LINK_MODE="$mode" EXP_NOREF="$noref" \
+    DUCKDB_LIB_DIR="$pkg" DUCKDB_STATIC=1 MSYS2_ARG_CONV_EXCL='*' \
+    cargo build --release --target x86_64-pc-windows-msvc \
+    -p sumimi --bin sumimi --no-default-features --features duckdb-prebuilt,tls
+) > "$out/build.txt" 2>&1
+code=$?
+log "    build exit code: $code"
+grep -E "EXP_LINK_MODE|EXP_NOREF|^error" "$out/build.txt" | head -20 | sed 's/^/    /'
+if [[ $code -ne 0 ]]; then
+  tail -40 "$out/build.txt" | sed 's/^/    /'
+  exit 1
+fi
+
+log "    the link line rustc handed to link.exe:"
+{
+  tr ' ' '\n' < "$out/linkargs.txt" | grep -E "^/(WHOLEARCHIVE|OPT|INCLUDE|MAP|DEBUG)|\.lib$|duckdb" | head -40
+  for rsp in $(grep -o '@[^ ]*\.rsp' "$out/linkargs.txt" 2>/dev/null | tr -d '@'); do
+    [[ -f "$rsp" ]] || continue
+    echo "--- $rsp"
+    tr ' ' '\n' < "$rsp" | grep -E "^/(WHOLEARCHIVE|OPT|INCLUDE|MAP|DEBUG)|\.lib$|duckdb" | head -40
+  done
+} | sed 's/^/      /' | tee -a "$report"
+
+# ---------------------------------------------------------------- it runs
+exe="$repo/target/x86_64-pc-windows-msvc/release/sumimi.exe"
+log "the binary: $(ls -la "$exe" 2>&1)"
+
+# **No download can succeed** — an empty extension directory and a proxy that
+# answers nothing.
+export SUMIMI_EXTENSIONS_DIR="$out/ext"
+mkdir -p "$out/ext"
+export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9
+
+run() {
+  local name="$1"; shift
+  local dir="$out/run-$name"
+  mkdir -p "$dir"
+  log "--- $name: $*"
+  ( cd "$dir" && MSYS2_ARG_CONV_EXCL='*' "$exe" "$@" ) > "$dir/stdout.txt" 2>&1
+  local code=$?
+  log "    exit code: $code"
+  sed 's/^/    /' "$dir/stdout.txt" | head -40 | tee -a "$report"
+  if [[ $code -ne 0 ]]; then
+    log "    it did not finish cleanly"
+  fi
+}
+
+run version --version
+run extensions --dir "$out/instance" extension list
+
+# **The product's own Parquet path** — the service crate's example writes a
+# Parquet file and reads it back, with the download impossible. It is the
+# product's code and the product's link shape, only without the server around
+# it.
+log "=== the service crate's parquet probe"
+(
+  cd "$repo" && EXP_LINK_MODE="$mode" EXP_NOREF="$noref" \
+    DUCKDB_LIB_DIR="$pkg" DUCKDB_STATIC=1 MSYS2_ARG_CONV_EXCL='*' \
+    cargo build --release --target x86_64-pc-windows-msvc \
+    -p sumimi-service --example parquet_probe --no-default-features --features duckdb-prebuilt,tls
+) > "$out/build-example.txt" 2>&1
+code=$?
+log "    build exit code: $code"
+if [[ $code -ne 0 ]]; then
+  tail -30 "$out/build-example.txt" | sed 's/^/    /'
+else
+  example="$repo/target/x86_64-pc-windows-msvc/release/examples/parquet_probe.exe"
+  mkdir -p "$out/run-example"
+  log "--- the example"
+  ( cd "$out/run-example" && MSYS2_ARG_CONV_EXCL='*' "$example" ) > "$out/run-example/stdout.txt" 2>&1
+  code=$?
+  log "    exit code: $code"
+  sed 's/^/    /' "$out/run-example/stdout.txt" | head -30 | tee -a "$report"
+fi
+
+log "=== the end"

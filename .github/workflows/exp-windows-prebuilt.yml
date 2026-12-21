@@ -1,17 +1,28 @@
 # **The Windows prebuilt experiment** — a scratch workflow on the scratch
 # branch `exp/windows-prebuilt`. It is not part of any release: it exists to
 # answer, with measurements, why the product's Windows link of the prebuilt
-# DuckDB dies before `main`.
+# DuckDB dies, and which link shape works.
 #
-# One job answers several questions at once (the Windows queue is long):
-# five ways of linking the package with a C program, four ways of linking it
-# from Rust, the debugger's stack for every run that dies, the map file that
-# turns the stack's numbers into names, and the link line rustc actually
-# handed to the linker.
+# Two jobs, both on a Windows runner (the queue is long, so each one answers
+# several questions):
+#
+#   * **the link experiments** — six ways of linking the package with a C
+#     program, five ways of linking it from Rust, the debugger's stack for
+#     every run that dies, the map file that turns the stack's numbers into
+#     names, and the link line rustc actually handed to the linker.
+#   * **the product binary** — `sumimi.exe` built with `duckdb-prebuilt`, run
+#     with the extension download made impossible.
 name: The Windows prebuilt experiment
 
 on:
   workflow_dispatch:
+    inputs:
+      link_mode:
+        description: 'EXP_LINK_MODE for the product build (whole | ordinary)'
+        default: 'whole'
+      noref:
+        description: 'EXP_NOREF for the product build (1 = the build script says /OPT:NOREF)'
+        default: '1'
   push:
     branches: [exp/windows-prebuilt]
 
@@ -48,5 +59,35 @@ jobs:
             out-exp/dumpbin.txt
             out-exp/linkargs*.txt
             out-exp/**/*.txt
-            out-exp/**/*.map
+          if-no-files-found: warn
+
+  product:
+    name: the product binary
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: The product, built and run
+        shell: bash
+        env:
+          EXP_LINK_MODE: ${{ inputs.link_mode || 'whole' }}
+          EXP_NOREF: ${{ inputs.noref || '1' }}
+        run: ./scripts/exp-product.sh
+
+      - name: What came out
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exp-product-out
+          path: |
+            out-product/report.txt
+            out-product/linkargs.txt
+            out-product/**/*.txt
           if-no-files-found: warn

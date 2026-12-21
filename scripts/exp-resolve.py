@@ -24,16 +24,17 @@ def load_map(path):
             found = re.search(r"Preferred load address is ([0-9a-fA-F]+)", line)
             if found:
                 base = int(found.group(1), 16)
-            stripped = line.strip()
-            if stripped.startswith("Publics by Value"):
+            # **The header of the table** — MSVC writes
+            # `Address  Publics by Value  RVA+Base`, so the name is in the line
+            # and not at its start.
+            if "Publics by Value" in line or "Static symbols" in line:
                 in_publics = True
                 continue
-            if in_publics and stripped.startswith("Static symbols"):
-                in_publics = False
             if not in_publics:
                 continue
             found = re.match(
-                r"\s*([0-9a-fA-F]{4}):([0-9a-fA-F]{8})\s+(\S+)\s+([0-9a-fA-F]{16})", line
+                r"\s*([0-9a-fA-F]{4}):([0-9a-fA-F]{8})\s+(\S+)\s+([0-9a-fA-F]{8,16})",
+                line,
             )
             if found:
                 symbols.append((int(found.group(4), 16), found.group(3)))
@@ -56,6 +57,8 @@ def main():
         return 2
     base, symbols = load_map(sys.argv[1])
     print(f"the map file has {len(symbols)} symbols, load address {base:#x}")
+    for va, name in symbols[:5]:
+        print(f"  the first symbol: {va:#x} {name}")
     seen = []
     with open(sys.argv[2], errors="replace") as handle:
         for line in handle:
@@ -63,10 +66,8 @@ def main():
                 raw = found.group(1).replace("`", "")
                 seen.append(("rip", int(raw, 16) - base))
             # **A stack line** — `module+0x1234` when there is no symbol.
-            for found in re.finditer(r"(\S+)\+0x([0-9a-fA-F]+)", line):
-                module = found.group(1)
-                if module.lower().endswith((".exe", "probe", "exp_probe", "exp-probe")):
-                    seen.append((f"stack {module}", int(found.group(2), 16)))
+            for found in re.finditer(r"([A-Za-z0-9_.\-]+)\+0x([0-9a-fA-F]+)", line):
+                seen.append((f"stack {found.group(1)}", int(found.group(2), 16)))
     if not seen:
         print("no addresses in the debugger's output")
         return 0
