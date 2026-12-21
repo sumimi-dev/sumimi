@@ -73,7 +73,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dir="$(ls -d target/duckdb-prebuilt-* | head -1)"
+          # **An absolute path** — the build script runs in the crate's
+          # directory, so a relative one points somewhere else.
+          dir="$(cd "$(ls -d target/duckdb-prebuilt-* | head -1)" && pwd)"
           DUCKDB_LIB_DIR="$dir" DUCKDB_STATIC=1 MSYS2_ARG_CONV_EXCL='*' \
             cargo build --release --target ${{ matrix.target }} \
               -p sumimi-service --example parquet_probe \
