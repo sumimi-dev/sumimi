@@ -96,20 +96,6 @@ take() {
   return 0
 }
 
-# **Windows does not take the prebuilt** — the mechanism is known
-# (mneme#433): the library's catalog is registered by a constructor that
-# nothing names, and the linker drops it ⇒ ⇒ ⇒ and the whole-archive that
-# brings it back also brings the library's own extension registration ⇒ ⇒ ⇒
-# so the extensions get registered twice ⇒ ⇒ ⇒ and the static initializer
-# crashes ⇒ ⇒ ⇒. The amalgamation is compiled here instead, the way it was
-# before the prebuilt existed.
-case "$target" in
-  *windows-msvc)
-    echo "the prebuilt DuckDB is not used on Windows — the amalgamation is compiled here" >&2
-    exit 1
-    ;;
-esac
-
 urls=""
 for suffix in "-httpfs" ""; do
   # **Only the one that was asked for** — the plain package by default.

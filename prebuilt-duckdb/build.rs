@@ -149,30 +149,16 @@ fn main() {
                 "whole" => whole.push(format!(
                     "cargo:rustc-link-lib=static:+whole-archive,-bundle={name}"
                 )),
-                // **Windows: the whole library** — the linker takes a member
-                // out of an archive only when something asks for one of its
-                // symbols by name ⇒ ⇒ ⇒ and DuckDB's catalog is registered
-                // by a constructor nothing names ⇒ ⇒ ⇒ so that object is
-                // never pulled out ⇒ ⇒ ⇒ and the database says "the
-                // transaction manager should only be created together with
-                // a DuckCatalog" ⇒ ⇒ ⇒.
-                //
-                // **`+whole-archive`** says: take every member ⇒ ⇒ ⇒ the
-                // catalog is there ⇒ ⇒ ⇒.
-                //
-                // **Not bundled** — the archive goes to the linker as it is
-                // (rustc would put it inside this crate's rlib, and then
-                // `/WHOLEARCHIVE` would have nothing to apply to) ⇒ ⇒ ⇒.
-                //
-                // **And it comes first** — the registration's static
-                // initializer has to run after the library's globals, and
-                // the linker does the initializers in the order the
-                // archives are on the command line ⇒ ⇒ ⇒.
-                "static" if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") => {
-                    plain.push(format!(
-                        "cargo:rustc-link-lib=static:+whole-archive,-bundle={name}"
-                    ))
-                }
+                // **Windows is linked the ordinary way as well.** It used to
+                // go in whole, on the story that MSVC drops the catalog's
+                // object because nothing names its constructor. That story
+                // was measured and it is not what happens: the map file of a
+                // build that crashes has the catalog's symbols in it. What
+                // kills the process is `/OPT:ICF` folding two functions into
+                // one address, and the flag that turns that off is said by
+                // the package that owns the binary (`sumimi/build.rs`),
+                // because a `cargo:rustc-link-arg` from this crate never
+                // reaches the binary's link.
                 "static" => plain.push(format!("cargo:rustc-link-lib=static:-bundle={name}")),
                 _ => plain.push(format!("cargo:rustc-link-lib=dylib={name}")),
             }
@@ -232,18 +218,17 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,--gc-sections");
     }
 
-    // **Windows: MSVC must not prune.** The library is compiled with `/Gy`
-    // (every function in a section of its own) ⇒ ⇒ ⇒ and MSVC's linker
-    // drops a function nothing references (`/OPT:REF`) ⇒ ⇒ ⇒ so the
-    // catalog is dropped ⇒ ⇒ ⇒ and the transaction manager is left without
-    // it ⇒ ⇒ ⇒ and the database says "DuckTransactionManager should only be
-    // created together with a DuckCatalog" ⇒ ⇒ ⇒ (and, before that, the
-    // static initializer crashes).
+    // **Windows needs one flag at the final link, and this is not the place
+    // to say it** — `/OPT:NOICF`, in the build script of the package that
+    // owns the binary. A `cargo:rustc-link-arg` from this crate does not get
+    // there: measured on the product's link line, `/OPT:REF` appeared 53
+    // times and `/OPT:NOREF` not once.
     //
-    // Nothing is dropped that the program does not ask for by name.
-    if os == "windows" {
-        println!("cargo:rustc-link-arg=/OPT:NOREF");
-    }
+    // **What it is for** — MSVC folds identical code (`/OPT:ICF`, on by
+    // default in a release link). With the prebuilt DuckDB two functions end
+    // up at one address, and the process dies in `DBConfig`'s constructor
+    // with an access violation. `/OPT:NOREF` does not help; turning the
+    // folding off does.
 
     match (os.as_str(), target_env.as_str()) {
         ("macos", _) => println!("cargo:rustc-link-lib=dylib=c++"),
