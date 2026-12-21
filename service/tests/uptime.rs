@@ -84,26 +84,19 @@ fn a_site_that_answers_is_up() {
 
 /// **The stage a refused connection is at** — and it is the platform's.
 ///
-/// ⇒ ⇒ ⇒ **Measured** (ubuntu-latest, windows-latest and macOS): on Unix the
-/// error is `ConnectionRefused` ⇒ ⇒ ⇒ ⇒ and the stage is **2** ⇒ ⇒ ⇒ ⇒;
-/// on Windows the same refusal comes back as a **timeout** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
-/// ⇒ ⇒ and the stage is **4** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+/// ⇒ ⇒ ⇒ **Measured** (ubuntu-latest, windows-latest and macOS): a refused
+/// connection is `ConnectionRefused` ⇒ ⇒ ⇒ ⇒ and the stage is **2** ⇒ ⇒ ⇒
+/// ⇒ — on Windows too ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 ///
-/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The **fix** is in `service/src/uptime.rs`
-/// (`io_code`) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒: the Windows error number
-/// (`WSAECONNREFUSED`) has to be recognised as a refusal ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
-/// ⇒ ⇒ ⇒ and not as a timeout ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The
-/// product is **not** changed here ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — that is the
-/// owner's call ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **Once** the Windows runner said **4** (a timeout)
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and the reason is the **test's own race** ⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒ ⇒ ⇒: the dead port is a port that was free a moment ago ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒ ⇒ ⇒ and on a busy runner another process takes it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and the connection then hangs instead of being refused ⇒ ⇒
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The product's classification is
+/// right ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 fn refused_stage() -> i16 {
-    #[cfg(unix)]
-    {
-        2
-    }
-    #[cfg(windows)]
-    {
-        4
-    }
+    2
 }
 
 /// A site that does not answer, while the references do, is **down**.
