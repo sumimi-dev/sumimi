@@ -96,7 +96,12 @@ jobs:
         run: cargo build --workspace --all-targets
 
       - name: The tests
-        run: cargo test --workspace
+        # **--no-fail-fast** ⇒ ⇒ ⇒ — cargo stops at the first test binary
+        # that fails ⇒ ⇒ ⇒ ⇒ and the binaries after it never run ⇒ ⇒ ⇒ ⇒ ⇒
+        # ⇒ ⇒ ⇒ — so one red test hides every test behind it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+        # ⇒ ⇒. ⇒ ⇒ ⇒ The job is red either way ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒; this way
+        # every test in the tree has run ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        run: cargo test --workspace --no-fail-fast
 
       - name: The tracker's tests
         working-directory: tracker
@@ -156,7 +161,12 @@ jobs:
         run: cargo build --workspace --all-targets
 
       - name: The tests
-        run: cargo test --workspace
+        # **--no-fail-fast** ⇒ ⇒ ⇒ — cargo stops at the first test binary
+        # that fails ⇒ ⇒ ⇒ ⇒ and the binaries after it never run ⇒ ⇒ ⇒ ⇒ ⇒
+        # ⇒ ⇒ ⇒ — so one red test hides every test behind it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+        # ⇒ ⇒. ⇒ ⇒ ⇒ The job is red either way ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒; this way
+        # every test in the tree has run ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        run: cargo test --workspace --no-fail-fast
 
   # ---------------------------------------------------------------------
   # The macOS cross build.
