@@ -119,6 +119,18 @@ fn main() {
         // registration last.
         let mut plain: Vec<String> = Vec::new();
         let mut whole: Vec<String> = Vec::new();
+        // **The experiment's knob** (scratch branch only) — `EXP_LINK_MODE`:
+        //
+        //   `whole`     what the product does on Windows today: the library
+        //               goes in whole (`/WHOLEARCHIVE`).
+        //   `ordinary`  the library the way `link.txt` says it: an archive the
+        //               linker takes members out of on demand.
+        //
+        // It exists so that one runner can answer several questions without
+        // a rebuild of the marker crate between them.
+        let exp_mode = std::env::var("EXP_LINK_MODE").unwrap_or_else(|_| "whole".to_string());
+        println!("cargo:rerun-if-env-changed=EXP_LINK_MODE");
+        println!("cargo:warning=EXP_LINK_MODE={exp_mode}");
         for line in std::fs::read_to_string(&link_file).unwrap_or_default().lines() {
             let line = line.trim();
             if line.is_empty() {
@@ -168,7 +180,10 @@ fn main() {
                 // initializer has to run after the library's globals, and
                 // the linker does the initializers in the order the
                 // archives are on the command line ⇒ ⇒ ⇒.
-                "static" if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") => {
+                "static"
+                    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+                        && exp_mode == "whole" =>
+                {
                     plain.push(format!(
                         "cargo:rustc-link-lib=static:+whole-archive,-bundle={name}"
                     ))

@@ -1,0 +1,52 @@
+# **The Windows prebuilt experiment** — a scratch workflow on the scratch
+# branch `exp/windows-prebuilt`. It is not part of any release: it exists to
+# answer, with measurements, why the product's Windows link of the prebuilt
+# DuckDB dies before `main`.
+#
+# One job answers several questions at once (the Windows queue is long):
+# five ways of linking the package with a C program, four ways of linking it
+# from Rust, the debugger's stack for every run that dies, the map file that
+# turns the stack's numbers into names, and the link line rustc actually
+# handed to the linker.
+name: The Windows prebuilt experiment
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [exp/windows-prebuilt]
+
+permissions:
+  contents: read
+
+jobs:
+  experiment:
+    name: the link experiments
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # **The MSVC tools** — `cl.exe`, `link.exe`, `lib.exe`, `dumpbin.exe`
+      # are not on the PATH of a plain shell.
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: The experiments
+        shell: bash
+        run: ./scripts/exp-windows.sh
+
+      - name: What came out
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exp-windows-out
+          path: |
+            out-exp/report.txt
+            out-exp/dumpbin.txt
+            out-exp/linkargs*.txt
+            out-exp/**/*.txt
+            out-exp/**/*.map
+          if-no-files-found: warn

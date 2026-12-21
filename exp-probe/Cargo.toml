@@ -1,0 +1,17 @@
+[package]
+name = "exp-probe"
+description = "The experiment's probe: a tiny binary that links the prebuilt DuckDB the way the product does"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "exp-probe"
+path = "src/main.rs"
+
+[dependencies]
+# **The same crate the product uses, in the same mode** — without `bundled`
+# the crate links the library that DUCKDB_LIB_DIR names, and that is exactly
+# the shape whose Windows link is the question.
+duckdb = { version = "1", default-features = false }
+prebuilt-duckdb = { path = "../prebuilt-duckdb", features = ["linked"] }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["service", "cli", "sumimi", "prebuilt-duckdb"]
+members = ["service", "cli", "sumimi", "prebuilt-duckdb", "exp-probe"]
 
 [workspace.package]
 version = "0.21.0"
