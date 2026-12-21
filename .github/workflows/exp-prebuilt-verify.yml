@@ -1,0 +1,261 @@
+# **The prebuilt DuckDB, verified on Linux x64** — a scratch workflow on the
+# scratch branch `exp/prebuilt-verify`.
+#
+# It publishes nothing: what it builds goes to the run's own artifacts. It
+# does not touch `release.yml` or `publish-crates.yml`; it only calls the same
+# scripts they call.
+#
+# What it answers, in one job:
+#
+#   * does the product build against the **published** package (not a DuckDB
+#     compiled here)?
+#   * does the binary run — `--version`, the extension inventory, a Parquet
+#     write with nothing to download and the read back?
+#   * does the server start and take a request?
+#   * how big is what it built?
+name: The prebuilt DuckDB (Linux x64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [exp/prebuilt-verify]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux x64 — build, run, probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # The same environment the release builds Linux with.
+      CARGO_PROFILE_RELEASE_DEBUG: 0
+      CARGO_HTTP_TIMEOUT: 600
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Free the disk
+        run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet
+
+      # **The build** — the script decides: the published package when there
+      # is one for this target, the amalgamation compiled here when there is
+      # not. The log is what says which one it was.
+      - name: The build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          start=$(date +%s)
+          ./scripts/build-target.sh x86_64-unknown-linux-gnu > out/build.txt 2>&1 \
+            || { tail -60 out/build.txt; exit 1; }
+          end=$(date +%s)
+          echo "the build took $((end - start)) seconds" | tee -a out/build.txt
+          staged="$(ls -d target/duckdb-prebuilt-* 2>/dev/null | head -1 || true)"
+          if [ -n "$staged" ]; then
+            echo "DUCKDB_LIB_DIR=$PWD/$staged" >> "$GITHUB_ENV"
+            echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
+          else
+            echo "NO PREBUILT WAS STAGED — the next step says what that means" | tee -a out/build.txt
+          fi
+          tail -4 out/build.txt
+
+      # **The product's own Parquet probe** — the service crate's example,
+      # built the way the release builds it.
+      - name: The example
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --release --target x86_64-unknown-linux-gnu \
+            -p sumimi-service --example parquet_probe \
+            --no-default-features --features sumimi-service/duckdb-prebuilt,tls \
+            > out/build-example.txt 2>&1 || { tail -60 out/build-example.txt; exit 1; }
+          ls -l target/x86_64-unknown-linux-gnu/release/examples/parquet_probe
+
+      # **Which DuckDB was linked** — the build log, the package's own files,
+      # and the binary's dynamic list.
+      - name: Which DuckDB was linked
+        shell: bash
+        run: |
+          set -uo pipefail
+          exe=target/x86_64-unknown-linux-gnu/release/sumimi
+          if grep -q "compiling DuckDB here instead" out/build.txt; then
+            echo "the script fell back to compiling the amalgamation — this is not the prebuilt"
+            exit 1
+          fi
+          {
+            echo "=== the build log says"
+            grep -h "the prebuilt DuckDB" out/build.txt || echo "(the fetch line is not in the log)"
+            grep -h "the build took" out/build.txt || true
+            echo
+            echo "=== the package"
+            ls -l "$DUCKDB_LIB_DIR"
+            echo "version.txt : $(cat "$DUCKDB_LIB_DIR/version.txt")"
+            echo "features.txt: $(tr '\n' ' ' < "$DUCKDB_LIB_DIR/features.txt")"
+            echo "link.txt    :"; cat "$DUCKDB_LIB_DIR/link.txt"
+            echo
+            echo "=== the package file"
+            sha256sum target/duckdb-2.0.1-x86_64-unknown-linux-gnu.tar.xz
+            stat -c '%s bytes  %n' target/duckdb-2.0.1-x86_64-unknown-linux-gnu.tar.xz
+            echo
+            echo "=== the binary"
+            stat -c '%s bytes  %n' "$exe"
+            echo "--- ldd"
+            ldd "$exe"
+            echo "--- a dynamic libduckdb?"
+            if ldd "$exe" | grep -qi duckdb; then
+              echo "THE BINARY LINKS A DYNAMIC libduckdb"
+            else
+              echo "none — DuckDB is linked statically"
+            fi
+            echo
+            echo "=== what libduckdb-sys built here (the amalgamation would be gigabytes)"
+            du -sh target/x86_64-unknown-linux-gnu/release/build/libduckdb-sys-*/out 2>/dev/null || echo "(no out directory)"
+          } > out/linked.txt 2>&1
+          cat out/linked.txt
+
+      # **It runs** — with the download made impossible: an empty home (so
+      # there is no `~/.duckdb`), an empty extension directory, and a proxy
+      # that answers nothing. Whatever works from here on is inside the
+      # binary.
+      - name: It runs (nothing can be downloaded)
+        shell: bash
+        run: |
+          set -uo pipefail
+          exe="$PWD/target/x86_64-unknown-linux-gnu/release/sumimi"
+          probe="$PWD/target/x86_64-unknown-linux-gnu/release/examples/parquet_probe"
+          export HOME="$PWD/out/home"; mkdir -p "$HOME"
+          export SUMIMI_EXTENSIONS_DIR="$PWD/out/ext"; mkdir -p "$SUMIMI_EXTENSIONS_DIR"
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9
+          export NO_PROXY=127.0.0.1,localhost
+          inst="$PWD/out/instance"; rm -rf "$inst"; mkdir -p "$inst"
+          {
+            echo "=== \$ sumimi --version"
+            "$exe" --version; echo "exit=$?"
+            echo
+            echo "=== \$ sumimi --dir <instance> extension list"
+            "$exe" --dir "$inst" extension list; echo "exit=$?"
+            echo
+            echo "=== the product's own parquet probe (sumimi-service --example parquet_probe)"
+            "$probe"; echo "exit=$?"
+            echo
+            echo "=== the extension directory is still empty"
+            ls -la "$SUMIMI_EXTENSIONS_DIR"
+            echo "=== and there is no ~/.duckdb in the home it was given"
+            ls -la "$HOME"
+          } > out/run.txt 2>&1
+          cat out/run.txt
+
+      # **The server takes a request** — on a port of its own, in an instance
+      # directory of its own, and everything is removed afterwards.
+      - name: The server
+        shell: bash
+        run: |
+          set -uo pipefail
+          exe="$PWD/target/x86_64-unknown-linux-gnu/release/sumimi"
+          export HOME="$PWD/out/home"
+          export SUMIMI_EXTENSIONS_DIR="$PWD/out/ext"
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9
+          export NO_PROXY=127.0.0.1,localhost
+          inst="$PWD/out/instance"
+          port=4311
+          base="http://127.0.0.1:$port"
+          curl() { command curl --noproxy '*' -sS "$@"; }
+          {
+            echo "=== \$ sumimi admin --dir <instance> --username admin --password ***"
+            "$exe" admin --dir "$inst" --username admin --password exp-password-4311
+            echo "exit=$?"
+            echo
+            echo "=== \$ sumimi serve --dir <instance> --host 127.0.0.1 --port $port"
+            "$exe" serve --dir "$inst" --host 127.0.0.1 --port "$port" > out/server.log 2>&1 &
+            pid=$!
+            echo "the server's pid: $pid"
+            up=0
+            for i in $(seq 1 60); do
+              code=$(curl -o /dev/null -w '%{http_code}' "$base/api/heartbeat" || true)
+              if [ "$code" = "200" ]; then up=1; break; fi
+              sleep 1
+            done
+            echo "the server answered the heartbeat: $up (after ${i}s)"
+            echo "--- GET /api/heartbeat"
+            curl -w '\nhttp %{http_code}\n' "$base/api/heartbeat"
+            echo
+            echo "--- POST /api/login"
+            token=$(curl -X POST "$base/api/login" -H 'content-type: application/json' \
+              -d '{"username":"admin","password":"exp-password-4311"}' | tee out/login.json | jq -r '.token')
+            echo "the token: ${token:0:24}…"
+            echo
+            echo "--- POST /api/websites"
+            website=$(curl -X POST "$base/api/websites" -H "authorization: Bearer $token" \
+              -H 'content-type: application/json' \
+              -d '{"name":"probe","domain":"probe.example"}' | tee out/website.json | jq -r '.id')
+            echo "the website: $website"
+            cat out/website.json; echo
+            echo
+            echo "--- POST /api/send (a page view)"
+            curl -w '\nhttp %{http_code}\n' -X POST "$base/api/send" \
+              -H 'content-type: application/json' \
+              -d "{\"type\":\"event\",\"payload\":{\"website\":\"$website\",\"url\":\"/probe\",\"hostname\":\"probe.example\",\"language\":\"en\",\"screen\":\"1280x800\"}}"
+            echo
+            sleep 2
+            echo "--- GET /api/websites/{id}/stats"
+            curl -w '\nhttp %{http_code}\n' "$base/api/websites/$website/stats" \
+              -H "authorization: Bearer $token"
+            echo
+            echo "--- the instance's own files"
+            ls -la "$inst"
+            echo
+            echo "=== stopping the server"
+            kill "$pid" 2>/dev/null
+            for i in $(seq 1 30); do
+              kill -0 "$pid" 2>/dev/null || break
+              sleep 1
+            done
+            if kill -0 "$pid" 2>/dev/null; then
+              echo "the server is still alive after 30s — killing it hard"
+              kill -9 "$pid" 2>/dev/null
+            else
+              echo "the server is gone"
+            fi
+            echo "--- the server's log (the tail)"
+            tail -20 out/server.log
+          } > out/server.txt 2>&1
+          cat out/server.txt
+          # whatever happened, nothing of it stays behind
+          rm -rf "$inst"
+
+      - name: The sizes
+        shell: bash
+        run: |
+          set -uo pipefail
+          {
+            echo "=== the sizes"
+            stat -c '%s bytes  %n' target/x86_64-unknown-linux-gnu/release/sumimi
+            stat -c '%s bytes  %n' target/x86_64-unknown-linux-gnu/release/examples/parquet_probe
+            stat -c '%s bytes  %n' target/duckdb-2.0.1-x86_64-unknown-linux-gnu.tar.xz
+            echo "--- the binary, compressed the way the release does it (xz)"
+            mkdir -p out/size
+            cp target/x86_64-unknown-linux-gnu/release/sumimi out/size/
+            tar cJf out/size/sumimi.tar.xz -C out/size sumimi
+            stat -c '%s bytes  %n' out/size/sumimi.tar.xz
+          } | tee out/sizes.txt
+
+      - name: What came out
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exp-prebuilt-linux
+          path: |
+            out/build.txt
+            out/build-example.txt
+            out/linked.txt
+            out/run.txt
+            out/server.txt
+            out/server.log
+            out/sizes.txt
+            out/*.json
+          if-no-files-found: warn
