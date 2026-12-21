@@ -66,17 +66,17 @@ jobs:
           "$exe" --dir "$PWD/instance" extension list
 
       # **The product's own Parquet path** — the service crate's example
-      # writes a file and reads it back, with nothing to download.
+      # writes a file and reads it back. The package is the one the build
+      # already staged, and the proxy is dead while the probe runs: whatever
+      # works is compiled in.
       - name: The product's own Parquet path
         shell: bash
-        env:
-          HTTP_PROXY: http://127.0.0.1:9
-          HTTPS_PROXY: http://127.0.0.1:9
         run: |
           set -euo pipefail
-          dir="$(./scripts/fetch-prebuilt.sh ${{ matrix.target }} | tail -1)"
+          dir="$(ls -d target/duckdb-prebuilt-* | head -1)"
           DUCKDB_LIB_DIR="$dir" DUCKDB_STATIC=1 MSYS2_ARG_CONV_EXCL='*' \
             cargo build --release --target ${{ matrix.target }} \
               -p sumimi-service --example parquet_probe \
               --no-default-features --features duckdb-prebuilt,tls
-          "target/${{ matrix.target }}/release/examples/parquet_probe.exe"
+          HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 \
+            "target/${{ matrix.target }}/release/examples/parquet_probe.exe"
