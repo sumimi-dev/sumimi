@@ -25,7 +25,14 @@ default = ["tls", "duckdb-static"]
 tls = ["dep:rustls-acme", "dep:axum-server", "dep:tokio-stream"]
 # Static DuckDB: the executable is self-contained (one file to deploy).
 # There is one build: this one.
-duckdb-static = ["duckdb/bundled"]
+# **With the parquet extension** — DuckDB 2.0's core has no Parquet: the
+# implementation is the extension (`extension/parquet/`, 65 files in the
+# manifest), and without it the engine **downloads it at runtime** ⇒ ⇒ ⇒ so
+# a machine with no internet cannot write the cold tier's shards ⇒ ⇒ ⇒.
+# The prebuilt package carries it ⇒ ⇒ ⇒ and this path (the amalgamation
+# compiled here) has to carry it too ⇒ ⇒ ⇒ ⇒ the two paths are the same
+# in what they can do ⇒ ⇒ ⇒.
+duckdb-static = ["duckdb/bundled", "duckdb/parquet"]
 # **The prebuilt one** — link a DuckDB that was compiled somewhere else
 # (`dudb` compiles it once per target and publishes it). The library is still
 # linked statically, so the executable is still one file to deploy; nothing is

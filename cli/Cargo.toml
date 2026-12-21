@@ -24,7 +24,7 @@ tls = ["sumimi-service/tls"]
 #
 # The feature is forwarded to the service crate: the service links DuckDB too,
 # and one crate can only be built one way.
-duckdb-static = ["duckdb/bundled", "sumimi-service/duckdb-static"]
+duckdb-static = ["duckdb/bundled", "duckdb/parquet", "sumimi-service/duckdb-static"]
 # **The prebuilt one** — link the DuckDB that `dudb` compiled instead of
 # compiling the amalgamation here. Mutually exclusive with `duckdb-static`.
 duckdb-prebuilt = ["sumimi-service/duckdb-prebuilt"]
