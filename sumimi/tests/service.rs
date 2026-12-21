@@ -38,19 +38,50 @@ fn free_port() -> u16 {
 }
 
 /// Run the binary with the instance directory.
+///
+/// **The output goes to a file, not to a pipe** ⇒ ⇒ ⇒ — and the reason is
+/// Windows ⇒ ⇒ ⇒ ⇒: `service start` leaves a supervisor behind, and on
+/// Windows that supervisor **inherits the handles** of the process it was
+/// started from ⇒ ⇒ ⇒ ⇒ ⇒ (the standard library passes every inheritable
+/// handle on) ⇒ ⇒ ⇒ ⇒ ⇒ — so the pipe the test reads is still open after the
+/// command has finished ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and reading it to its end never
+/// ends ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The file is read after the command is done ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒ and it says the same thing the pipe would have said ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 fn run(instance: &Path, args: &[&str]) -> (bool, String) {
+    let out = instance.join("the-command's-output.txt");
+    let err = instance.join("the-command's-errors.txt");
     let output = Command::new(binary())
         .args(args)
         .arg("--dir")
         .arg(instance)
-        .output()
+        .stdout(std::fs::File::create(&out).expect("the output file"))
+        .stderr(std::fs::File::create(&err).expect("the error file"))
+        .status()
         .expect("running the binary");
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    (output.status.success(), text)
+    let mut text = std::fs::read_to_string(&out).unwrap_or_default();
+    text.push_str(&std::fs::read_to_string(&err).unwrap_or_default());
+    (output.success(), text)
+}
+
+/// Kill a process the hard way — the way the OOM killer does.
+///
+/// **The command is the platform's** ⇒ ⇒ ⇒ — `kill -9` is a Unix command, and
+/// Windows has `taskkill /F` ⇒ ⇒ ⇒ ⇒.
+fn kill(pid: u32) -> bool {
+    #[cfg(unix)]
+    let killed = Command::new("kill")
+        .arg("-9")
+        .arg(pid.to_string())
+        .status();
+    #[cfg(windows)]
+    let killed = Command::new("taskkill")
+        .arg("/F")
+        .arg("/PID")
+        .arg(pid.to_string())
+        .status();
+    killed.map(|status| status.success()).unwrap_or(false)
 }
 
 /// Whether the server answers on the port.
@@ -152,12 +183,7 @@ fn the_supervisor_restarts_a_server_that_dies() {
         .expect("the server pid in the state file");
 
     // Kill it the hard way — the way the OOM killer does.
-    let killed = Command::new("kill")
-        .arg("-9")
-        .arg(pid.to_string())
-        .status()
-        .expect("killing the server");
-    assert!(killed.success(), "could not kill the server");
+    assert!(kill(pid), "could not kill the server");
 
     // The supervisor notices and starts a new one.
     assert!(
