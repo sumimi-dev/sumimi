@@ -6,7 +6,17 @@ name: The Windows prebuilt
 # is compiled into the binary.
 on:
   push:
-    branches: [fix/windows-prebuilt]
+    branches: [main, fix/windows-prebuilt]
+    # **Only when the link rules change** — the prebuilt's link, the flag
+    # that has to reach the final link, or the script that fetches it.
+    paths:
+      - 'prebuilt-duckdb/**'
+      - 'sumimi/build.rs'
+      - 'service/build.rs'
+      - 'cli/build.rs'
+      - 'scripts/fetch-prebuilt.sh'
+      - 'scripts/build-target.sh'
+      - '.github/workflows/windows-prebuilt.yml'
   workflow_dispatch:
 
 permissions:
