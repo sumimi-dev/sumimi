@@ -164,10 +164,12 @@ run_one() {
   # **A crash** — the codes MSVC's runtime uses for the hardware exceptions.
   if [[ "$code" -ne 0 && -n "$CDB" ]]; then
     log "    under the debugger:"
-    # **A Windows path** — `cdb` is a native program and does not read the
-    # one Git Bash writes.
-    ( cd "$dir" && MSYS2_ARG_CONV_EXCL='*' "$CDB" "$(win_path "$exe")" \
-        -c "g; .ecxr; k 30; r; q" ) > "$dir/cdb.txt" 2>&1
+    # **The options come before the image** — `cdb` reads everything after the
+    # image as the program's own arguments, so `-c` has to be in front, and
+    # the image has to be a Windows path (`cdb` is a native program and does
+    # not read the one Git Bash writes).
+    ( cd "$dir" && MSYS2_ARG_CONV_EXCL='*' "$CDB" -c "g; .ecxr; k 30; r; q" \
+        "$(win_path "$exe")" ) > "$dir/cdb.txt" 2>&1
     sed 's/^/    /' "$dir/cdb.txt" | head -60 >> "$out/report.txt"
     head -50 "$dir/cdb.txt"
     # **The names** — a library without debug information only gives the
@@ -232,6 +234,15 @@ link_c "c7-noicf" "/OPT:NOICF" \
   "/WHOLEARCHIVE:duckdb_static_extension_autoregister.lib duckdb_static.lib rstrtmgr.lib"
 link_c "c8-wholemain-noicf" "/OPT:NOICF" \
   "/WHOLEARCHIVE:duckdb_static_extension_autoregister.lib /WHOLEARCHIVE:duckdb_static.lib rstrtmgr.lib"
+# **The library twice, with the registration between** — the shape the product
+# has: the marker crate links the package's library, and `libduckdb-sys` puts a
+# second copy of the same file inside its own rlib.
+link_c "c9-double-library" "/OPT:NOREF" \
+  "duckdb_static.lib /WHOLEARCHIVE:duckdb_static_extension_autoregister.lib duckdb_static.lib rstrtmgr.lib"
+# **The registration after the library, and nothing after it** — the order the
+# marker crate emits when the product's rlib is not there to satisfy it.
+link_c "c10-registration-last" "/OPT:NOREF" \
+  "duckdb_static.lib /WHOLEARCHIVE:duckdb_static_extension_autoregister.lib rstrtmgr.lib"
 
 # ---------------------------------------------------------------- what is in it
 log "=== dumpbin: what the registration archive is"
@@ -251,31 +262,27 @@ log "=== the Rust probe"
 msvc_dir="$(dirname "$(command -v cl.exe)")"
 real_link="$msvc_dir/link.exe"
 log "    the linker the wrapper calls: $real_link"
-# **The extra flags come from the wrapper, not from cargo.** A flag handed to
-# `cargo rustc -- -C link-arg=…` came back as `unknown codegen option:
-# ' link-arg'` (the argument is split somewhere between the shell and rustc),
-# and a dependency's `cargo:rustc-link-arg` does not reach the final link at
-# all — measured: the product's link line had `/OPT:REF` 53 times and
-# `/OPT:NOREF` not once. So the wrapper is where the flags are added, and it
-# is also where the link line is recorded.
+# **The wrapper only records** — it does not add flags. Adding them there broke
+# every link (the same `/MAP:` file was asked for by every build script's link,
+# and `%*` re-expanded a path with a space in it into two arguments). The flags
+# go to cargo as a target-only rustc flag instead, which is also the shape the
+# fix would take.
 wrap="$out/linkwrap.cmd"
 {
   echo '@echo off'
   echo "echo %* >> \"$(win_path "$out/linkargs.txt")\""
-  echo "\"$(win_path "$real_link")\" %* %EXP_LINK_EXTRA% /MAP:%EXP_MAP%"
+  echo "\"$(win_path "$real_link")\" %*"
 } > "$wrap"
 export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$(win_path "$wrap")"
 : > "$out/linkargs.txt"
 
 build_rust() {
-  local name="$1" mode="$2" noref="$3" extra="$4"
+  local name="$1" mode="$2" noref="$3" flags="$4"
   local map="$out/rust-$name.map"
-  log "=== Rust build $name (EXP_LINK_MODE=$mode, EXP_NOREF=$noref, extra link flags: ${extra:-none})"
-  # **The flags the wrapper adds** — `/NOLOGO` is there so that the variable is
-  # never empty (a `cmd` script writes an undefined `%VAR%` out literally).
+  log "=== Rust build $name (EXP_LINK_MODE=$mode, EXP_NOREF=$noref, rustflags: ${flags:-none})"
   (
     cd "$repo" && EXP_LINK_MODE="$mode" EXP_NOREF="$noref" DUCKDB_LIB_DIR="$pkg" DUCKDB_STATIC=1 \
-      EXP_LINK_EXTRA="/NOLOGO ${extra}" EXP_MAP="$(win_path "$map")" \
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="${flags:+$flags }-C link-arg=/MAP:$(win_path "$map")" \
       MSYS2_ARG_CONV_EXCL='*' cargo build --release --target x86_64-pc-windows-msvc \
       -p exp-probe --bin exp-probe
   ) > "$out/rust-$name.build.txt" 2>&1
@@ -291,32 +298,31 @@ build_rust() {
   # by this file, not by a guess.
   cp "$out/linkargs.txt" "$out/linkargs-$name.txt" 2>/dev/null || true
   : > "$out/linkargs.txt"
-  log "    the link line (what rustc handed to link.exe, and what the wrapper added):"
+  log "    the last link line (what rustc handed to link.exe):"
   {
-    echo "--- the pruning and folding flags, counted"
-    grep -o "/OPT:[A-Z]*" "$out/linkargs-$name.txt" 2>/dev/null | sort | uniq -c
-    echo "--- the whole archives"
-    grep -o "/WHOLEARCHIVE:[^ ]*" "$out/linkargs-$name.txt" 2>/dev/null | sort | uniq -c
-    echo "--- the DuckDB libraries"
-    grep -o "[^ ]*duckdb[^ ]*\.lib" "$out/linkargs-$name.txt" 2>/dev/null | sort | uniq -c
-    # **A response file** — rustc writes one when the line is long, and then
-    # the arguments are in that file and not in the line.
-    for rsp in $(grep -o '@[^ ]*\.rsp' "$out/linkargs-$name.txt" 2>/dev/null | tr -d '@'); do
-      [[ -f "$rsp" ]] || continue
-      echo "--- $rsp"
-      grep -o "/OPT:[A-Z]*\|/WHOLEARCHIVE:[^ ]*" "$rsp" | sort | uniq -c
-    done
+    # **Only the last invocation** — the file holds every link of the build,
+    # and the build scripts' links are not the question.
+    python3 - "$out/linkargs-$name.txt" <<'PY'
+import sys
+data = open(sys.argv[1], errors="replace").read()
+parts = data.split("linkwrap.cmd")
+last = parts[-1] if len(parts) > 1 else data
+for token in last.split():
+    if token.startswith(("/OPT", "/WHOLEARCHIVE", "/INCLUDE", "/MAP", "/OUT")) or "duckdb" in token.lower():
+        print("   ", token)
+PY
   } | sed 's/^/      /' | tee -a "$out/report.txt"
   run_one "rust-$name" "$repo/target/x86_64-pc-windows-msvc/release/exp-probe.exe" "$map"
 }
 
-# **r1** is what the product does today: the library whole, and the marker
-# crate's own `rustc-link-arg=/OPT:NOREF` — which the product's link line
-# showed it never gets.
-build_rust "r1-whole-product" "whole" "1" ""
-build_rust "r2-ordinary-noref" "ordinary" "0" "/OPT:NOREF"
-build_rust "r3-whole-noref" "whole" "0" "/OPT:NOREF"
-build_rust "r4-ordinary-noicf" "ordinary" "0" "/OPT:NOICF"
-build_rust "r5-whole-ref" "whole" "0" ""
+# **p1** is the shape the product was built with in the last round: the
+# library ordinary and `/OPT:NOREF` as a target-only rustc flag.
+build_rust "p1-ordinary-noref" "ordinary" "0" "-C link-arg=/OPT:NOREF"
+build_rust "p2-ordinary-noicf" "ordinary" "0" "-C link-arg=/OPT:NOICF"
+build_rust "p3-whole-noref" "whole" "0" "-C link-arg=/OPT:NOREF"
+# **p4** is what the product does today: the library whole and the marker
+# crate's own `rustc-link-arg=/OPT:NOREF`, which the link line showed it never
+# gets.
+build_rust "p4-whole-product" "whole" "1" ""
 
 log "=== the end"

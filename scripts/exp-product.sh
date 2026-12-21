@@ -61,7 +61,7 @@ noref="${EXP_NOREF:-1}"
 # does not reach the binary's link (measured: the product's link line had
 # `/OPT:REF` 53 times and `/OPT:NOREF` not once), so the flag is handed to
 # cargo as a target-only rustc flag instead.
-export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="${PRODUCT_RUSTFLAGS:--C link-arg=/OPT:NOREF}"
+export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="${PRODUCT_RUSTFLAGS:--C link-arg=/OPT:NOREF} -C link-arg=/MAP:$(win_path "$out/product.map")"
 log "the build (EXP_LINK_MODE=$mode, EXP_NOREF=$noref, RUSTFLAGS=$CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS)"
 (
   cd "$repo" && EXP_LINK_MODE="$mode" EXP_NOREF="$noref" \
@@ -97,6 +97,13 @@ export SUMIMI_EXTENSIONS_DIR="$out/ext"
 mkdir -p "$out/ext"
 export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9
 
+CDB=""
+for candidate in \
+  "/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe" \
+  "/c/Program Files/Windows Kits/10/Debuggers/x64/cdb.exe"; do
+  [[ -f "$candidate" ]] && CDB="$candidate"
+done
+
 run() {
   local name="$1"; shift
   local dir="$out/run-$name"
@@ -108,6 +115,18 @@ run() {
   sed 's/^/    /' "$dir/stdout.txt" | head -40 | tee -a "$report"
   if [[ $code -ne 0 ]]; then
     log "    it did not finish cleanly"
+    # **Where it died** — the options come before the image, and the image is a
+    # Windows path (`cdb` is a native program).
+    if [[ -n "$CDB" ]]; then
+      ( cd "$dir" && MSYS2_ARG_CONV_EXCL='*' "$CDB" -c "g; .ecxr; k 30; r; q" \
+          "$(win_path "$exe")" "$@" ) > "$dir/cdb.txt" 2>&1
+      sed 's/^/    /' "$dir/cdb.txt" | tail -60 | tee -a "$report"
+      if [[ -f "$out/product.map" ]]; then
+        python3 "$repo/scripts/exp-resolve.py" "$out/product.map" "$dir/cdb.txt" \
+          > "$dir/resolved.txt" 2>&1
+        sed 's/^/    /' "$dir/resolved.txt" | head -40 | tee -a "$report"
+      fi
+    fi
   fi
 }
 
@@ -122,6 +141,7 @@ log "=== the service crate's parquet probe"
 (
   cd "$repo" && EXP_LINK_MODE="$mode" EXP_NOREF="$noref" \
     DUCKDB_LIB_DIR="$pkg" DUCKDB_STATIC=1 MSYS2_ARG_CONV_EXCL='*' \
+    CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="${PRODUCT_RUSTFLAGS:--C link-arg=/OPT:NOREF} -C link-arg=/MAP:$(win_path "$out/example.map")" \
     cargo build --release --target x86_64-pc-windows-msvc \
     -p sumimi-service --example parquet_probe --no-default-features --features duckdb-prebuilt,tls
 ) > "$out/build-example.txt" 2>&1

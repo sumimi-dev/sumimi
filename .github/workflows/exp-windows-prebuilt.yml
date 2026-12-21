@@ -65,9 +65,17 @@ jobs:
           if-no-files-found: warn
 
   product:
-    name: the product binary
+    name: the product binary (${{ matrix.variant }})
     runs-on: windows-latest
     timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: noref
+            rustflags: '-C link-arg=/OPT:NOREF'
+          - variant: noicf
+            rustflags: '-C link-arg=/OPT:NOICF'
     steps:
       - uses: actions/checkout@v4
 
@@ -82,14 +90,14 @@ jobs:
         env:
           EXP_LINK_MODE: ${{ inputs.link_mode || 'ordinary' }}
           EXP_NOREF: ${{ inputs.noref || '0' }}
-          PRODUCT_RUSTFLAGS: ${{ inputs.product_rustflags || '-C link-arg=/OPT:NOREF' }}
+          PRODUCT_RUSTFLAGS: ${{ matrix.rustflags }}
         run: ./scripts/exp-product.sh
 
       - name: What came out
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: exp-product-out
+          name: exp-product-out-${{ matrix.variant }}
           path: |
             out-product/report.txt
             out-product/linkargs.txt
