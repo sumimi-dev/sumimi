@@ -149,18 +149,30 @@ fn main() {
                 "whole" => whole.push(format!(
                     "cargo:rustc-link-lib=static:+whole-archive,-bundle={name}"
                 )),
-                // **Windows: the crate that links the library links it
-                // itself** — `libduckdb-sys` says `static=duckdb_static`
-                // (rustc puts it inside that crate's rlib) ⇒ ⇒ ⇒ so saying
-                // it here as well would put the archive on the link line
-                // **twice** ⇒ ⇒ ⇒ two copies of DuckDB's globals ⇒ ⇒ ⇒ and
-                // the extension registration goes into the copy nothing
-                // calls ⇒ ⇒ ⇒ ⇒ so it is named once, by the crate that
-                // bundles it ⇒ ⇒ ⇒.
+                // **Windows: the whole library** — the linker takes a member
+                // out of an archive only when something asks for one of its
+                // symbols by name ⇒ ⇒ ⇒ and DuckDB's catalog is registered
+                // by a constructor nothing names ⇒ ⇒ ⇒ so that object is
+                // never pulled out ⇒ ⇒ ⇒ and the database says "the
+                // transaction manager should only be created together with
+                // a DuckCatalog" ⇒ ⇒ ⇒.
                 //
-                // **The other platforms are fine with two** — the linker
-                // takes one copy of a symbol.
-                "static" if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") => {}
+                // **`+whole-archive`** says: take every member ⇒ ⇒ ⇒ the
+                // catalog is there ⇒ ⇒ ⇒.
+                //
+                // **Not bundled** — the archive goes to the linker as it is
+                // (rustc would put it inside this crate's rlib, and then
+                // `/WHOLEARCHIVE` would have nothing to apply to) ⇒ ⇒ ⇒.
+                //
+                // **And it comes first** — the registration's static
+                // initializer has to run after the library's globals, and
+                // the linker does the initializers in the order the
+                // archives are on the command line ⇒ ⇒ ⇒.
+                "static" if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") => {
+                    plain.push(format!(
+                        "cargo:rustc-link-lib=static:+whole-archive,-bundle={name}"
+                    ))
+                }
                 "static" => plain.push(format!("cargo:rustc-link-lib=static:-bundle={name}")),
                 _ => plain.push(format!("cargo:rustc-link-lib=dylib={name}")),
             }

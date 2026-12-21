@@ -96,19 +96,6 @@ take() {
   return 0
 }
 
-# **Windows does not take the prebuilt** — the library is linked the way
-# `duckdb` links the one it compiles itself, and that one works; this one
-# does not (MSVC's linker drops DuckDB's catalog, and the database then
-# says "DuckTransactionManager should only be created together with a
-# DuckCatalog"). The amalgamation is compiled here instead, the way it was
-# before the prebuilt existed.
-case "$target" in
-  *windows-msvc)
-    echo "the prebuilt DuckDB is not used on Windows — the amalgamation is compiled here" >&2
-    exit 1
-    ;;
-esac
-
 urls=""
 for suffix in "-httpfs" ""; do
   # **Only the one that was asked for** — the plain package by default.
