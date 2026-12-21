@@ -14,9 +14,18 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 /// The binary under test.
 const BINARY: &str = env!("CARGO_BIN_EXE_sumimi");
+
+/// A port nothing is listening on.
+fn free_port() -> u16 {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    port
+}
 
 /// A unique temporary directory.
 fn temp_dir(name: &str) -> PathBuf {

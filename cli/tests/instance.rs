@@ -129,6 +129,11 @@ fn the_cli_reads_the_facts_out_of_the_sites_files() {
     assert!(site_file.exists(), "the site's file: {}", site_file.display());
 
     // The CLI reads it — read-only.
+    // **The database is closed first** ⇒ ⇒ ⇒ — the test holds the file open
+    // while the CLI opens it ⇒ ⇒ ⇒ ⇒ and on Windows the file is held
+    // **exclusively** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ so the second open fails ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    // ⇒ (on Unix the engine allows it) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    drop(db);
     let source = sumimi_cli::source::Source::local(&paths.data).unwrap();
     let range = Range {
         start: chrono::DateTime::from_timestamp(0, 0)
@@ -172,8 +177,18 @@ fn the_cli_does_not_write_to_the_instance() {
     .unwrap();
 
     let site_file = sumimi_service::db::site_path(&paths.data, sumimi_service::db::NO_ORG, &website, "duckdb");
-    let before = std::fs::metadata(&site_file).unwrap().len();
 
+    // **The database is closed first** ⇒ ⇒ ⇒ — the test holds the file open
+    // while the CLI opens it ⇒ ⇒ ⇒ ⇒ and on Windows the file is held
+    // **exclusively** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ so the second open fails ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    // ⇒ (on Unix the engine allows it) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ ⇒ ⇒ ⇒ And the size is taken **after** the close ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — the
+    // close is what writes the log into the file ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and the
+    // question this test asks is what the **reader** does to it ⇒ ⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒.
+    drop(db);
+    let before = std::fs::metadata(&site_file).unwrap().len();
     let source = sumimi_cli::source::Source::local(&paths.data).unwrap();
     let range = Range {
         start: chrono::DateTime::from_timestamp(0, 0)
