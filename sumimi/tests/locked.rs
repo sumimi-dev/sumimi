@@ -15,9 +15,10 @@
 //! ⇒ ⇒ — that is what `sumimi_cli::source::Source::local` says it does ⇒ ⇒
 //! ⇒ ⇒ ⇒.
 //!
-//! # **And today it does not**
+//! # **And it did not — until the fix landed**
 //!
-//! ⇒ ⇒ ⇒ ⇒ **Measured** (macOS, DuckDB 2.0.1): the client says
+//! ⇒ ⇒ ⇒ ⇒ **Measured** (macOS, Linux and Windows, DuckDB 2.0.1): the client
+//! said
 //!
 //! ```text
 //! Error: opening …/data.duckdb
@@ -30,23 +31,22 @@
 //! ⇒ ⇒ ⇒ ⇒ ⇒ — the raw error, not the snapshot ⇒ ⇒ ⇒ ⇒ ⇒.
 //!
 //! ⇒ ⇒ ⇒ ⇒ ⇒ **The mechanism** ⇒ ⇒ ⇒ ⇒ ⇒: the lock is **in the cause** ⇒ ⇒
-//! ⇒ ⇒ ⇒ ⇒, and `sumimi_cli::source::is_locked` looks at the **top-level
+//! ⇒ ⇒ ⇒ ⇒, and `sumimi_cli::source::is_locked` looked at the **top-level
 //! message only** (`format!("{err}")`) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and the top-level
 //! message is "opening …" ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 //!
-//! ⇒ ⇒ ⇒ ⇒ ⇒ **The fix** ⇒ ⇒ ⇒ ⇒ ⇒: look at the whole chain ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
-//! — `err.chain()` ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and recognise the **Windows** wording too
-//! ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ("being used by another process") ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒
-//! ⇒ The product is **not** changed here ⇒ ⇒ ⇒ ⇒ ⇒ — that is the owner's
-//! call ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+//! ⇒ ⇒ ⇒ ⇒ ⇒ **The fix** (7111ff7, "The lock is looked for in the whole
+//! chain") ⇒ ⇒ ⇒ ⇒ ⇒: the whole chain is read (`err.chain()`) ⇒ ⇒ ⇒ ⇒ ⇒
+//! ⇒ and the **Windows** wording is recognised too ("being used by another
+//! process") ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 //!
-//! ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **So this test fails today** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ —
-//! on purpose ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒: the gap is found by a test and not by a
-//! reader in production ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-
+//! ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **So this test is green now** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+//! ⇒ — it is the regression test for that fix ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒, and it
+//! is written so that it cannot pass by accident ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒: the
+//! lock is taken by **this process** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (a server that is
+//! "up" races with the moment it opens its file ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒).
 use std::path::PathBuf;
 use std::process::Command;
-use std::time::Duration;
 
 /// The binary under test.
 const BINARY: &str = env!("CARGO_BIN_EXE_sumimi");
@@ -57,14 +57,6 @@ fn temp_dir(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
-}
-
-/// A port nothing is listening on.
-fn free_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
-    let port = listener.local_addr().unwrap().port();
-    drop(listener);
-    port
 }
 
 /// Run the command line and give back what it said.
@@ -119,42 +111,11 @@ fn the_client_reads_an_instance_that_a_running_server_holds() {
         .unwrap_or_else(|| panic!("the seed said nothing about the website: {text}"))
         .to_string();
 
-    // **The server** — it holds the file.
-    let port = free_port();
-    let mut server = Command::new(BINARY)
-        .arg("serve")
-        .arg("--dir")
-        .arg(&directory)
-        .arg("--db")
-        .arg(&db)
-        .env("SUMIMI_PORT", port.to_string())
-        .env("SUMIMI_HOST", "127.0.0.1")
-        .env("SUMIMI_ADMIN_PASSWORD", "sumimi-test")
-        .stdout(std::process::Stdio::null())
-        .stderr(std::fs::File::create(directory.join("the-server's-errors.txt")).expect("the log"))
-        .spawn()
-        .expect("the server starts");
-
-    // **The server is up** — the heartbeat is the one endpoint that answers
-    // without a token.
-    let mut up = false;
-    for _ in 0..100 {
-        if std::net::TcpStream::connect_timeout(
-            &format!("127.0.0.1:{port}").parse().unwrap(),
-            Duration::from_millis(200),
-        )
-        .is_ok()
-        {
-            up = true;
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    assert!(
-        up,
-        "the server never came up on port {port}: {}",
-        std::fs::read_to_string(directory.join("the-server's-errors.txt")).unwrap_or_default()
-    );
+    // **The instance holds the file** — a running server is exactly this: a
+    // process that has the data file open ⇒ ⇒ ⇒ ⇒ and a test that waits for
+    // a server to be "up" races with the moment the server opens its file ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let _held = sumimi::service::pool::Db::open(&db, "256MB").unwrap();
 
     // **The client** — it reads the instance the server holds.
     let (ok, text) = run(&directory, &db, &["summary", &website]);
@@ -169,10 +130,6 @@ fn the_client_reads_an_instance_that_a_running_server_holds() {
          message only ⇒ ⇒ ⇒ (and on Windows the wording is \"being used by \
          another process\", which has to be recognised too) ⇒ ⇒ ⇒: {text}"
     );
-
-    // **The server is stopped** — it is ours.
-    let _ = server.kill();
-    let _ = server.wait();
 
     let _ = std::fs::remove_dir_all(&directory);
 }
