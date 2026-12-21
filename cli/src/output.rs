@@ -24,10 +24,7 @@ pub fn table(headers: &[&str], rows: &[Vec<String>]) {
         line
     };
 
-    println!(
-        "{}",
-        join_row(headers.iter().map(|h| h.to_string()), &widths)
-    );
+    println!("{}", join_row(headers.iter().map(|h| h.to_string()), &widths));
     println!("{separator}");
     for row in rows {
         println!("{}", join_row(row.iter().cloned(), &widths));

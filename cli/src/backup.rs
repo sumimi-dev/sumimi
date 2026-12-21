@@ -108,11 +108,7 @@ pub fn export(
         let count: i64 = match website {
             Some(id) => conn.query_row(
                 &count_sql,
-                duckdb::params![
-                    id,
-                    start_of(first),
-                    start_of(last + chrono::Duration::days(1))
-                ],
+                duckdb::params![id, start_of(first), start_of(last + chrono::Duration::days(1))],
                 |row| row.get(0),
             )?,
             None => conn.query_row(
@@ -303,9 +299,8 @@ fn range_of(
             }
         }
         None => {
-            let mut stmt = conn.prepare(&format!(
-                "SELECT min(created_at), max(created_at) FROM {table}"
-            ))?;
+            let mut stmt =
+                conn.prepare(&format!("SELECT min(created_at), max(created_at) FROM {table}"))?;
             let mut rows = stmt.query([])?;
             match rows.next()? {
                 Some(row) => (row.get(0)?, row.get(1)?),

@@ -109,7 +109,9 @@ FROM generate_series(1, 50000) t(i);
     let mut query = ReportQuery::new("w1", range);
     query.limit = 50;
 
-    let hot = db.summary(&query).unwrap();
+    let hot = db
+        .summary(&query)
+        .unwrap();
 
     // Archive it.
     let t1 = std::time::Instant::now();

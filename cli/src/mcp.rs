@@ -219,7 +219,7 @@ impl Server {
             "ping" => Ok(json!({})),
             "tools/list" => Ok(self.tools()),
             "tools/call" => self.call_tool(&params),
-            other => Err((-32601, format!("unknown method: {other}"))),
+            other => Err(( -32601, format!("unknown method: {other}"))),
         };
 
         Some(match outcome {
@@ -630,7 +630,10 @@ impl Server {
             1 => Ok(websites[0].id.clone()),
             _ => {
                 let names: Vec<&str> = websites.iter().map(|site| site.id.as_str()).collect();
-                Err(anyhow!("which website? name one of: {}", names.join(", ")))
+                Err(anyhow!(
+                    "which website? name one of: {}",
+                    names.join(", ")
+                ))
             }
         }
     }
@@ -692,8 +695,7 @@ impl Server {
                                 retention_days: site
                                     .get("retentionDays")
                                     .and_then(|v| v.as_i64())
-                                    .unwrap_or(0)
-                                    as i32,
+                                    .unwrap_or(0) as i32,
                             })
                             .collect()
                     })
@@ -790,8 +792,8 @@ pub fn open_local(path: &Path) -> Result<(Source, bool)> {
     match Source::local_writable(path) {
         Ok(source) => Ok((source, true)),
         Err(err) => {
-            let source =
-                Source::local(path).with_context(|| format!("opening {}", path.display()))?;
+            let source = Source::local(path)
+                .with_context(|| format!("opening {}", path.display()))?;
             eprintln!(
                 "[sumimi] the database is in use by a running server ({err}); \
                  it is read-only, so recording is off"

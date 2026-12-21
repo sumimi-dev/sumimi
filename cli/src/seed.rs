@@ -196,19 +196,9 @@ const REFERRERS: &[(&str, u64)] = &[
     ("https://x.com/", 45),
 ];
 
-const BROWSERS: &[(&str, u64)] = &[
-    ("Chrome", 540),
-    ("Safari", 220),
-    ("Firefox", 90),
-    ("Edge", 80),
-];
+const BROWSERS: &[(&str, u64)] = &[("Chrome", 540), ("Safari", 220), ("Firefox", 90), ("Edge", 80)];
 
-const SYSTEMS: &[(&str, u64)] = &[
-    ("Windows", 330),
-    ("macOS", 300),
-    ("iOS", 170),
-    ("Android", 130),
-];
+const SYSTEMS: &[(&str, u64)] = &[("Windows", 330), ("macOS", 300), ("iOS", 170), ("Android", 130)];
 
 const DEVICES: &[(&str, u64)] = &[("desktop", 620), ("mobile", 330), ("tablet", 50)];
 
@@ -240,12 +230,7 @@ const SCREENS: &[(&str, u64)] = &[
     ("768x1024", 40),
 ];
 
-const SOURCES: &[(&str, u64)] = &[
-    ("twitter", 40),
-    ("newsletter", 35),
-    ("google", 20),
-    ("hn", 15),
-];
+const SOURCES: &[(&str, u64)] = &[("twitter", 40), ("newsletter", 35), ("google", 20), ("hn", 15)];
 
 /// The curve of a day — **(hour, weight)**.
 ///
@@ -254,38 +239,12 @@ const SOURCES: &[(&str, u64)] = &[
 /// dataset the measurements use has the same curve ⇒ ⇒ so the demo data looks
 /// like the data the numbers were measured on.
 const HOURS: &[(u64, u64)] = &[
-    (0, 6),
-    (1, 4),
-    (2, 3),
-    (3, 3),
-    (4, 4),
-    (5, 6),
-    (6, 12),
-    (7, 22),
-    (8, 38),
-    (9, 52),
-    (10, 60),
-    (11, 55),
-    (12, 45),
-    (13, 40),
-    (14, 45),
-    (15, 52),
-    (16, 58),
-    (17, 65),
-    (18, 72),
-    (19, 80),
-    (20, 85),
-    (21, 78),
-    (22, 55),
-    (23, 25),
+    (0, 6), (1, 4), (2, 3), (3, 3), (4, 4), (5, 6), (6, 12), (7, 22), (8, 38),
+    (9, 52), (10, 60), (11, 55), (12, 45), (13, 40), (14, 45), (15, 52),
+    (16, 58), (17, 65), (18, 72), (19, 80), (20, 85), (21, 78), (22, 55), (23, 25),
 ];
 
-const EVENTS: &[(&str, u64)] = &[
-    ("signup", 4),
-    ("download", 3),
-    ("cta_click", 2),
-    ("newsletter", 1),
-];
+const EVENTS: &[(&str, u64)] = &[("signup", 4), ("download", 3), ("cta_click", 2), ("newsletter", 1)];
 
 /// Generate the demo data.
 ///
@@ -303,17 +262,15 @@ pub fn seed(storage: &dyn Storage, options: &SeedOptions) -> Result<(String, u64
         website.name == options.website || website.domain.as_deref() == Some(&options.domain)
     }) {
         Some(website) => website.id,
-        None => {
-            storage
-                .create_website(
-                    &options.website,
-                    Some(&options.domain),
-                    0,
-                    None,
-                    &storage.default_org(),
-                )?
-                .id
-        }
+        None => storage
+            .create_website(
+                &options.website,
+                Some(&options.domain),
+                0,
+                None,
+                &storage.default_org(),
+            )?
+            .id,
     };
 
     // The site's old rows: gone, if the caller asked for it.
@@ -323,8 +280,10 @@ pub fn seed(storage: &dyn Storage, options: &SeedOptions) -> Result<(String, u64
     // seeded again and land on the same ids.
     let mut erased = 0u64;
     if options.replace {
-        let (rows, revenue) =
-            storage.delete_before(as_of + chrono::Duration::days(36_500), Some(&website_id))?;
+        let (rows, revenue) = storage.delete_before(
+            as_of + chrono::Duration::days(36_500),
+            Some(&website_id),
+        )?;
         erased = rows + revenue;
     }
 
@@ -363,11 +322,7 @@ pub fn seed(storage: &dyn Storage, options: &SeedOptions) -> Result<(String, u64
             .copied()
             .filter(|(hour, _)| day_start + chrono::Duration::hours(*hour as i64) <= latest)
             .collect();
-        let hours: &[(u64, u64)] = if hours.is_empty() {
-            &HOURS[..1]
-        } else {
-            &hours[..]
-        };
+        let hours: &[(u64, u64)] = if hours.is_empty() { &HOURS[..1] } else { &hours[..] };
 
         let weekday = day_start.weekday().num_days_from_monday() as i64;
 
@@ -392,8 +347,7 @@ pub fn seed(storage: &dyn Storage, options: &SeedOptions) -> Result<(String, u64
             // day's shape, not a flat line.
             let hour = rng.weighted_hour(hours);
             let started = std::cmp::min(
-                day_start
-                    + chrono::Duration::hours(hour)
+                day_start + chrono::Duration::hours(hour)
                     + chrono::Duration::seconds(rng.between(0, 3599)),
                 latest,
             );
@@ -470,15 +424,13 @@ pub fn seed(storage: &dyn Storage, options: &SeedOptions) -> Result<(String, u64
                         referrer_host.as_deref(),
                     ),
                     channel: Some(
-                        sumimi_service::channels::channel(
-                            &sumimi_service::channels::ChannelInput::new(
-                                referrer_host.as_deref(),
-                                Some(url_query.as_str()),
-                                Some("cpc"),
-                                Some(source),
-                                Some("example.com"),
-                            ),
-                        )
+                        sumimi_service::channels::channel(&sumimi_service::channels::ChannelInput::new(
+                            referrer_host.as_deref(),
+                            Some(url_query.as_str()),
+                            Some("cpc"),
+                            Some(source),
+                            Some("example.com"),
+                        ))
                         .to_string(),
                     ),
                     hostname: Some("example.com".to_string()),

@@ -8,10 +8,7 @@ use duckdb::Connection;
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    let db = args
-        .get(1)
-        .cloned()
-        .unwrap_or_else(|| ":memory:".to_string());
+    let db = args.get(1).cloned().unwrap_or_else(|| ":memory:".to_string());
     let sql = args
         .get(2)
         .map(std::fs::read_to_string)

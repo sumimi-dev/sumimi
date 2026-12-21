@@ -10,8 +10,8 @@ use serde_json::{json, Value};
 use sumimi_cli::mcp::Server;
 use sumimi_service::models::Hit;
 use sumimi_service::pool::Db;
-use sumimi_service::storage::Storage;
 use sumimi_service::testing::HitBuilder;
+use sumimi_service::storage::Storage;
 
 /// A temporary database with one website and a few events.
 fn instance(name: &str) -> (PathBuf, String) {
@@ -226,10 +226,7 @@ fn a_question_is_answered_from_the_database() {
 
     assert_eq!(answer["result"]["isError"], false);
     let text = tool_text(&answer);
-    assert!(
-        text.contains('3'),
-        "the answer does not have the number: {text}"
-    );
+    assert!(text.contains('3'), "the answer does not have the number: {text}");
 }
 
 /// An event that is recorded is in the database afterwards.
@@ -274,10 +271,7 @@ fn an_event_that_is_recorded_is_in_the_database() {
         }),
     );
     let text = tool_text(&answer);
-    assert!(
-        text.contains("signup"),
-        "the event is not in the report: {text}"
-    );
+    assert!(text.contains("signup"), "the event is not in the report: {text}");
 }
 
 /// A tool that fails is reported to the model, not to the protocol.
