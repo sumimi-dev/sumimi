@@ -93,7 +93,22 @@ jobs:
             cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-
 
       - name: Build
-        run: cargo build --workspace --all-targets
+      # **The engine** — the one duckdbx compiled and published. The tests
+      # link the same engine the release does, so a package that breaks them
+      # breaks the release too.
+      - name: The tool
+        run: cargo install --locked --git https://github.com/sumimi-dev/duckdbx duckdbx-cli
+
+      - name: The prebuilt DuckDB
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DUCKDB_LIB_DIR="$(duckdbx fetch --target x86_64-unknown-linux-gnu)"
+          echo "the prebuilt DuckDB is in $DUCKDB_LIB_DIR"
+          echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
+          echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
+
+        run: cargo build --workspace --all-targets --no-default-features --features duckdb-prebuilt,tls
 
       - name: The tests
         # **--no-fail-fast** ⇒ ⇒ ⇒ — cargo stops at the first test binary
@@ -101,7 +116,7 @@ jobs:
         # ⇒ ⇒ ⇒ — so one red test hides every test behind it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
         # ⇒ ⇒. ⇒ ⇒ ⇒ The job is red either way ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒; this way
         # every test in the tree has run ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-        run: cargo test --workspace --no-fail-fast
+        run: cargo test --workspace --no-fail-fast --no-default-features --features duckdb-prebuilt,tls
 
       - name: The tracker's tests
         working-directory: tracker
@@ -158,7 +173,23 @@ jobs:
             cargo-${{ runner.os }}-
 
       - name: Build
-        run: cargo build --workspace --all-targets
+      # **The engine** — the one duckdbx compiled and published, for this
+      # architecture. **The install is not in bash**: Git Bash has its own
+      # `link` (the coreutils one) and it comes first on the PATH ⇒ ⇒ ⇒ so
+      # `cargo install` (which builds a Rust binary) would call it.
+      - name: The tool
+        run: cargo install --locked --git https://github.com/sumimi-dev/duckdbx duckdbx-cli
+
+      - name: The prebuilt DuckDB
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DUCKDB_LIB_DIR="$(duckdbx fetch --target x86_64-pc-windows-msvc)"
+          echo "the prebuilt DuckDB is in $DUCKDB_LIB_DIR"
+          echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
+          echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
+
+        run: cargo build --workspace --all-targets --no-default-features --features duckdb-prebuilt,tls
 
       - name: The tests
         # **--no-fail-fast** ⇒ ⇒ ⇒ — cargo stops at the first test binary
@@ -166,7 +197,7 @@ jobs:
         # ⇒ ⇒ ⇒ — so one red test hides every test behind it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
         # ⇒ ⇒. ⇒ ⇒ ⇒ The job is red either way ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒; this way
         # every test in the tree has run ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-        run: cargo test --workspace --no-fail-fast
+        run: cargo test --workspace --no-fail-fast --no-default-features --features duckdb-prebuilt,tls
 
   # ---------------------------------------------------------------------
   # The macOS cross build.
