@@ -33,8 +33,8 @@ fn main() -> anyhow::Result<()> {
     #[cfg(feature = "duckdb-prebuilt")]
     println!(
         "linked against the prebuilt of DuckDB {} — inside: {}",
-        prebuilt_duckdb::version(),
-        prebuilt_duckdb::features()
+        duckdbx::version(),
+        duckdbx::features()
     );
 
     conn.execute_batch("CREATE TABLE probe (id BIGINT, name VARCHAR, amount DOUBLE)")?;

@@ -1011,6 +1011,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "duckdbx"
+version = "0.1.0"
+source = "git+https://github.com/sumimi-dev/duckdbx#898c2d31b7c27d4b95409a24c0769a572b06b45b"
+dependencies = [
+ "duckdb",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2273,10 +2281,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "prebuilt-duckdb"
-version = "0.1.0"
-
-[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2963,12 +2967,12 @@ dependencies = [
  "clap",
  "deadpool-postgres",
  "duckdb",
+ "duckdbx",
  "futures-util",
  "http-body-util",
  "jsonwebtoken",
  "maxminddb",
  "object_store",
- "prebuilt-duckdb",
  "rusqlite",
  "rustls-acme",
  "serde",

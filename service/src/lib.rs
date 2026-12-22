@@ -60,7 +60,7 @@ pub mod writer;
 pub fn duckdb_version() -> String {
     #[cfg(feature = "duckdb-prebuilt")]
     {
-        prebuilt_duckdb::version().to_string()
+        duckdbx::version().to_string()
     }
     #[cfg(not(feature = "duckdb-prebuilt"))]
     {

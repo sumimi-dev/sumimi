@@ -109,26 +109,16 @@ jobs:
 
           # **The prebuilt** — the same engine, compiled once per target.
           echo "the prebuilt"
-          prebuilt="$(./scripts/fetch-prebuilt.sh "$target" | tail -1)"
+          prebuilt="$(duckdbx fetch --target "$target" | tail -1)"
           DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1 \
             cargo build --release --target "$target" -p sumimi --bin sumimi \
             --no-default-features --features duckdb-prebuilt,tls
           report "the prebuilt" "target/$target/release/sumimi"
           runtime "the prebuilt" "target/$target/release/sumimi"
 
-          # **The prebuilt with httpfs inside** — the extension is in the
-          # binary, so the package carries no extension file.
-          #
-          # **A directory of its own** — the two packages are unpacked into
-          # the same place otherwise, and the second one would find the
-          # first one's library.
-          echo "the prebuilt with httpfs"
-          prebuilt="$(DUCKDB_PREBUILT_VARIANT=httpfs ./scripts/fetch-prebuilt.sh "$target" target/duckdb-prebuilt-httpfs | tail -1)"
-          DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1 \
-            cargo build --release --target "$target" -p sumimi --bin sumimi \
-            --no-default-features --features duckdb-prebuilt,tls
-          report "the prebuilt with httpfs" "target/$target/release/sumimi"
-          runtime "the prebuilt with httpfs" "target/$target/release/sumimi"
+          # **There is no "prebuilt with httpfs" any more** — the variant
+          # was never published (the plain package is what the release
+          # holds), and the extension is fetched at run time.
 
       # **The probe** — the linker dropping what nothing reaches is the
       # risk of `--gc-sections`: the registration of the statically linked
@@ -138,7 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           target=x86_64-unknown-linux-gnu
-          prebuilt="$(DUCKDB_PREBUILT_VARIANT=httpfs ./scripts/fetch-prebuilt.sh "$target" target/duckdb-prebuilt-httpfs | tail -1)"
+          prebuilt="$(duckdbx fetch --target "$target" | tail -1)"
           DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1 \
             cargo run --release --target "$target" -p sumimi-service --example ext_probe \
             --no-default-features --features sumimi-service/duckdb-prebuilt,tls

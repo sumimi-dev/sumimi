@@ -12,13 +12,13 @@ set -euo pipefail
 target="${1:?usage: build-target.sh <target>}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# **The prebuilt, if there is one.** The fetch script fails when there is no
-# package for this DuckDB version and this target — and then the library is
-# compiled here, which is what always happened before.
+# **The prebuilt, if there is one.** The tool that takes a package fails when
+# there is no package for this DuckDB version and this target — and then the
+# library is compiled here, which is what always happened before.
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 prebuilt=""
-if "$repo/scripts/fetch-prebuilt.sh" "$target" > "$log" 2>&1; then
+if duckdbx fetch --target "$target" > "$log" 2>&1; then
   prebuilt="$(tail -1 "$log")"
   cat "$log" >&2
 else

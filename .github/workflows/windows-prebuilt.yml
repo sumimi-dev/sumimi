@@ -10,12 +10,13 @@ on:
     # **Only when the link rules change** — the prebuilt's link, the flag
     # that has to reach the final link, or the script that fetches it.
     paths:
-      - 'prebuilt-duckdb/**'
+      - 'Cargo.toml'
+      - 'service/Cargo.toml'
       - 'sumimi/build.rs'
       - 'service/build.rs'
       - 'cli/build.rs'
-      - 'scripts/fetch-prebuilt.sh'
       - 'scripts/build-target.sh'
+      - 'scripts/check-size.sh'
       - '.github/workflows/windows-prebuilt.yml'
   workflow_dispatch:
 
@@ -49,6 +50,13 @@ jobs:
       # **No `msvc-dev-cmd` step** — the release does not have one, and with
       # one, Git Bash resolves `link.exe` to GNU's `link` and every build
       # script fails to link. The runner image already has MSVC on the PATH.
+
+      # **The tool that takes a package** — `duckdbx fetch`. **Not in bash
+      # on Windows**: Git Bash has its own `link` (the coreutils one) and it
+      # comes first on the PATH ⇒ ⇒ ⇒ so the install (which builds a Rust
+      # binary) runs in the shell the runner sets up ⇒ ⇒ ⇒.
+      - name: The tool
+        run: cargo install --locked --git https://github.com/sumimi-dev/duckdbx duckdbx-cli
 
       # **The package, not the amalgamation** — the build falls back to
       # compiling DuckDB when the package is not there, and that fallback

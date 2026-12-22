@@ -40,8 +40,8 @@ fn main() -> anyhow::Result<()> {
     #[cfg(feature = "duckdb-prebuilt")]
     println!(
         "linked against the prebuilt of DuckDB {} — inside: {}",
-        prebuilt_duckdb::version(),
-        prebuilt_duckdb::features()
+        duckdbx::version(),
+        duckdbx::features()
     );
 
     let install = conn.execute_batch(&format!(

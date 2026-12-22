@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["service", "cli", "sumimi", "prebuilt-duckdb"]
+members = ["service", "cli", "sumimi"]
 
 [workspace.package]
 version = "0.22.0"
@@ -33,7 +33,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # Build with `--no-default-features` for a smaller executable that links the
 # prebuilt libduckdb dynamically (then libduckdb.so has to ship next to it).
 # See AGENTS.md §4.1.
-duckdb = { version = "1", default-features = false, features = ["chrono", "uuid"] }
+# **The version is pinned** — the package that is linked has to be the
+# DuckDB the bindings are for, and duckdbx pins the same one.
+duckdb = { version = "=1.20001.0", default-features = false, features = ["chrono", "uuid"] }
 
 [profile.release]
 # **Fat LTO, one codegen unit** — the Rust half is a few MB of the binary and

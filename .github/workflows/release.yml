@@ -143,9 +143,19 @@ jobs:
         if: matrix.cross == true
         run: rustup target add ${{ matrix.target }}
 
-      # **The build** ⇒ ⇒ — the script decides: the prebuilt DuckDB that `dudb`
-      # compiled when there is one for this target, and the amalgamation
-      # compiled here when there is not ⇒ ⇒ ⇒.
+      # **The tool that takes a package** — `duckdbx fetch` reads the DuckDB
+      # version from this repository's lock file, takes the bytes, and checks
+      # them against the hash the release says they have.
+      #
+      # **Not in bash on Windows**: Git Bash has its own `link` (the
+      # coreutils one) and it comes first on the PATH ⇒ ⇒ ⇒ so the install
+      # (which builds a Rust binary) runs in the shell the runner sets up.
+      - name: The tool
+        run: cargo install --locked --git https://github.com/sumimi-dev/duckdbx duckdbx-cli
+
+      # **The build** ⇒ ⇒ — the script decides: the prebuilt DuckDB that
+      # duckdbx compiled when there is one for this target, and the
+      # amalgamation compiled here when there is not ⇒ ⇒ ⇒.
       #
       # The debug symbols are most of the size of a DuckDB build, and nobody
       # needs them in a release.
@@ -180,6 +190,15 @@ jobs:
         shell: bash
         run: ./scripts/build-target.sh ${{ matrix.target }}
 
+      # **How big may the artefact be?** — the same ruler duckdbx uses (one
+      # table, in duckdbx), and the same rule: over the line is a failure,
+      # not a note.
+      - name: The size
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./scripts/check-size.sh "target/${{ matrix.target }}/release/sumimi" "${{ matrix.target }}"
+
       # **The probes** — the Parquet one (the cold tier seals its shards
       # with it) and the extension one (the dlopen path). They run against
       # the engine the artefact has: the prebuilt when there is one for
@@ -193,7 +212,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          prebuilt="$(./scripts/fetch-prebuilt.sh ${{ matrix.target }} 2>/dev/null | tail -1 || true)"
+          prebuilt="$(duckdbx fetch --target ${{ matrix.target }} 2>/dev/null | tail -1 || true)"
           if [ -n "$prebuilt" ]; then
             echo "the engine: the prebuilt in $prebuilt"
             export DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1
