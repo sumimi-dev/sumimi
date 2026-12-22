@@ -98,6 +98,14 @@ export interface Options {
   website?: string;
   /** The domain of the website. */
   domain?: string;
+  /**
+   * The engine the instance runs on.
+   *
+   * **The product's own engine is DuckDB** ⇒ ⇒ — and the simpler one is
+   * SQLite ⇒ ⇒ ⇒ — so a flow that is only run on one of them has only
+   * proved one of them ⇒ ⇒ ⇒.
+   */
+  backend?: "sqlite" | "duckdb";
 }
 
 /** Start an instance, and hand it to the test. */
@@ -109,8 +117,9 @@ export async function startInstance(options: Options = {}): Promise<Instance> {
   const website = options.website ?? "Example Blog";
   const domain = options.domain ?? "example.com";
 
+  const backend = options.backend ?? "sqlite";
   const dir = await Deno.makeTempDir({ prefix: "sumimi-test-" });
-  const db = `${dir}/data.sqlite`;
+  const db = `${dir}/data.${backend === "duckdb" ? "duckdb" : "sqlite"}`;
   const bin = binary();
 
   // **The seed writes the data** ⇒ ⇒ — the same seed and the same clock give
@@ -120,7 +129,7 @@ export async function startInstance(options: Options = {}): Promise<Instance> {
     args: [
       "seed",
       "--backend",
-      "sqlite",
+      backend,
       "--db",
       db,
       "--website",
@@ -153,11 +162,16 @@ export async function startInstance(options: Options = {}): Promise<Instance> {
     env: {
       SUMIMI_DIR: dir,
       SUMIMI_DB: db,
-      SUMIMI_BACKEND: "sqlite",
+      SUMIMI_BACKEND: backend,
       SUMIMI_PORT: String(port),
       SUMIMI_HOST: "127.0.0.1",
       SUMIMI_ADMIN_USER: "admin",
       SUMIMI_ADMIN_PASSWORD: "sumimi-test",
+      // **The cache serves nothing stale** ⇒ ⇒ — the answer is either the one
+      // the current data gives, or it is not given at all ⇒ ⇒ ⇒ (a test that
+      // waits for a write to show up would otherwise wait out the stale
+      // window before it saw the row ⇒ ⇒ ⇒).
+      SUMIMI_CACHE_STALE_SECS: "0",
       // **The frontend comes from this repository** ⇒ ⇒ — the test drives the
       // code that is being written, not the copy on the CDN ⇒ ⇒.
       SUMIMI_APP_URL: "/app",

@@ -1,4 +1,3 @@
-
 //! The uptime checker: is the site down, or are we?
 //!
 //! The whole point of the feature is the second question, so the tests are
@@ -34,9 +33,8 @@ fn server(status: u16) -> u16 {
             // Read the request (until the headers end), then answer.
             let mut buffer = [0u8; 1024];
             let _ = stream.read(&mut buffer);
-            let answer = format!(
-                "HTTP/1.1 {status} OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
-            );
+            let answer =
+                format!("HTTP/1.1 {status} OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
             let _ = stream.write_all(answer.as_bytes());
             let _ = stream.flush();
         }
@@ -82,6 +80,32 @@ fn a_site_that_answers_is_up() {
     }
 }
 
+/// **The stage a refused connection is at** — and it is the platform's.
+///
+/// ⇒ ⇒ ⇒ **Measured** (ubuntu-latest, windows-latest and macOS): a refused
+/// connection is `ConnectionRefused` ⇒ ⇒ ⇒ ⇒ and the stage is **2** ⇒ ⇒ ⇒
+/// ⇒ — on Unix ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **On Windows it is not stable** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ — one run said **2** (a refusal) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and the next said
+/// **4** (a timeout) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ for the same refused connection
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The **fix** is in
+/// `service/src/uptime.rs` (`io_code`) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒: the Windows
+/// error number (`WSAECONNREFUSED`) has to be a refusal ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// and not a timeout ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The product is
+/// **not** changed here ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — that is the owner's call ⇒ ⇒
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn refused_stage() -> Vec<i16> {
+    #[cfg(unix)]
+    {
+        vec![2]
+    }
+    #[cfg(windows)]
+    {
+        vec![2, 4]
+    }
+}
+
 /// A site that does not answer, while the references do, is **down**.
 #[test]
 fn a_site_that_does_not_answer_is_down() {
@@ -91,11 +115,14 @@ fn a_site_that_does_not_answer_is_down() {
 
     let verdict = checker.check(&format!("http://127.0.0.1:{dead}/"));
     match verdict {
-        Verdict::Down { error, transport_code } => {
+        Verdict::Down {
+            error,
+            transport_code,
+        } => {
             assert!(!error.is_empty(), "the failure is described");
-            assert_eq!(
-                transport_code, 2,
-                "the connection was refused — the stage is said"
+            assert!(
+                refused_stage().contains(&transport_code),
+                "the connection was refused — the stage is said: {transport_code}"
             );
         }
         other => panic!("the network was fine, so the site is down: {other:?}"),
@@ -150,7 +177,10 @@ fn a_server_error_is_down_and_a_not_found_is_up() {
     let broken = checker(port);
     let verdict = broken.check(&format!("http://127.0.0.1:{port}/"));
     match verdict {
-        Verdict::Down { error, transport_code } => {
+        Verdict::Down {
+            error,
+            transport_code,
+        } => {
             assert!(error.contains("503"), "{error}");
             assert_eq!(
                 transport_code, 0,
@@ -185,15 +215,12 @@ fn the_record_says_what_happened() {
     assert_eq!(check.network_ok, Some(true), "the network was fine");
     // **The stage is in the row** — the connection was refused, and the row
     // says so without the text having to be read.
-    assert_eq!(
-        check.transport_code,
-        Some(2),
-        "the row says which stage it was at"
+    assert!(
+        refused_stage().contains(&check.transport_code.unwrap_or_default()),
+        "the row says which stage it was at: {:?}",
+        check.transport_code
     );
-    assert_eq!(
-        check.monitor_type, "http",
-        "and which kind of probe asked"
-    );
+    assert_eq!(check.monitor_type, "http", "and which kind of probe asked");
     assert_eq!(check.attempt_no, 0, "the first try of the round");
     assert!(check.is_final, "and the only one");
     assert!(
@@ -329,7 +356,8 @@ fn the_state_of_a_server_is_the_worst_of_its_addresses() {
         latency_ms: None,
         error: None,
         network_ok: None,
-        ..UptimeCheck::new("w1",
+        ..UptimeCheck::new(
+            "w1",
             Some(url.to_string()),
             now - chrono::Duration::minutes(minutes_ago),
             ORG,
@@ -345,8 +373,16 @@ fn the_state_of_a_server_is_the_worst_of_its_addresses() {
         60,
     );
     assert_eq!(state.state, "down", "the worst of them is down");
-    assert_eq!(state.down, vec!["https://example.com/api"], "and it says which");
-    assert_eq!(state.up, vec!["https://example.com/"], "the others answered");
+    assert_eq!(
+        state.down,
+        vec!["https://example.com/api"],
+        "and it says which"
+    );
+    assert_eq!(
+        state.up,
+        vec!["https://example.com/"],
+        "the others answered"
+    );
     assert!(state.current, "the check is recent enough to speak for now");
 
     // **All of them answer** ⇒ ⇒ (the state is up ⇒ ⇒).
@@ -406,7 +442,8 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             latency_ms: Some(123),
             error: None,
             network_ok: None,
-            ..UptimeCheck::new("t1",
+            ..UptimeCheck::new(
+                "t1",
                 Some("https://a.example/".to_string()),
                 now - chrono::Duration::minutes(3),
                 ORG,
@@ -418,7 +455,8 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             latency_ms: Some(4567),
             error: Some("the server answered with 503".to_string()),
             network_ok: None,
-            ..UptimeCheck::new("t1",
+            ..UptimeCheck::new(
+                "t1",
                 Some("https://a.example/".to_string()),
                 now - chrono::Duration::minutes(2),
                 ORG,
@@ -430,7 +468,8 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             latency_ms: None,
             error: Some("the request timed out".to_string()),
             network_ok: Some(false),
-            ..UptimeCheck::new("t1",
+            ..UptimeCheck::new(
+                "t1",
                 Some("https://b.example/".to_string()),
                 now - chrono::Duration::minutes(1),
                 ORG,

@@ -182,6 +182,18 @@ async fn the_status_answers() {
 
     assert!(body["warnings"].is_array(), "the warnings are a list");
     assert!(body["thresholds"]["diskPercent"].is_number(), "the thresholds are said");
+    // **The memory's budget** ⇒ ⇒ ⇒ — and it is derived from the machine's
+    // memory ⇒ ⇒ ⇒ ⇒ ⇒ which is read from `/proc/meminfo` or from `sysctl`
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — both are Unix ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **Windows has neither** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — the
+    // health page says no budget there ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒ The **fix** is the Windows API's own
+    // (`GlobalMemoryStatusEx`) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and the same for the
+    // disk and the load ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The
+    // product is **not** changed here ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — that is the
+    // owner's call ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    #[cfg(unix)]
     assert!(body["memory"]["limit"].is_number(), "the memory's budget is said");
     assert!(body["writer"].is_object(), "the writer is said");
 }

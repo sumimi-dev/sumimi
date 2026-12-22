@@ -5,6 +5,12 @@
 //! when the process is gone. This is the only test that can prove it: it runs
 //! the real executable, collects real traffic, sends the real signal and then
 //! looks at the file.
+//!
+//! **The signal is a Unix one** ⇒ ⇒ ⇒ — and so is this test ⇒ ⇒ ⇒: Windows
+//! stops a service with its own call, and `libc::kill` does not exist there
+//! ⇒ ⇒ ⇒ ⇒ (the Windows runner found that: the file did not even compile ⇒
+//! ⇒ ⇒ ⇒). ⇒ ⇒ ⇒ The Windows job runs everything else ⇒ ⇒ ⇒.
+#![cfg(unix)]
 
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};

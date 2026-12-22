@@ -308,8 +308,14 @@ fn stored_credentials() -> Result<Option<(String, String)>> {
     }
     let content = std::fs::read_to_string(&path)?;
     let value: Value = serde_json::from_str(&content)?;
-    let username = value.get("username").and_then(|v| v.as_str()).map(str::to_string);
-    let password = value.get("password").and_then(|v| v.as_str()).map(str::to_string);
+    let username = value
+        .get("username")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let password = value
+        .get("password")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
     Ok(username.zip(password))
 }
 
@@ -321,10 +327,24 @@ fn stored_credentials() -> Result<Option<(String, String)>> {
 /// wrong place.
 ///
 /// DuckDB says so in the message: `Could not set lock on file …`.
+///
+/// **The whole chain, not the message on top.** The top of the error is the
+/// one this crate wrote — "opening <path>" — and the lock is in the cause
+/// under it ⇒ ⇒ ⇒ so a lookup that reads only the top never sees the lock ⇒ ⇒ ⇒
+/// and the instance that a running server holds is then reported as a file
+/// that cannot be opened ⇒ ⇒ ⇒ instead of the snapshot copy the operator
+/// expects ⇒ ⇒ ⇒.
+///
+/// **The wording is the platform's.** On Windows the other holder is "being
+/// used by another process" ⇒ ⇒ ⇒ and that has to be recognised too ⇒ ⇒ ⇒.
 fn is_locked(err: &anyhow::Error) -> bool {
-    let message = format!("{err}");
-    let message = message.to_lowercase();
-    message.contains("lock") && (message.contains("could not set lock") || message.contains("conflicting lock"))
+    err.chain().any(|cause| {
+        let message = cause.to_string().to_lowercase();
+        message.contains("lock")
+            && (message.contains("could not set lock")
+                || message.contains("conflicting lock")
+                || message.contains("being used by another process"))
+    })
 }
 
 /// Is the instance the shape we expect?
@@ -422,9 +442,8 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
             std::fs::create_dir_all(&target)?;
             copy_dir(&source, &target)?;
         } else {
-            std::fs::copy(&source, &target).with_context(|| {
-                format!("copying {} to {}", source.display(), target.display())
-            })?;
+            std::fs::copy(&source, &target)
+                .with_context(|| format!("copying {} to {}", source.display(), target.display()))?;
         }
     }
     Ok(())
@@ -551,10 +570,13 @@ fn local_report(
             .ok_or_else(|| anyhow!("this report needs a website id"))?
     };
 
-    let mut query = ReportQuery::new(&website_id, sumimi_service::storage::TimeRange {
-        start: range.start,
-        end: range.end,
-    });
+    let mut query = ReportQuery::new(
+        &website_id,
+        sumimi_service::storage::TimeRange {
+            start: range.start,
+            end: range.end,
+        },
+    );
     query.limit = limit.clamp(1, 1000);
 
     let value = match report {
@@ -575,13 +597,13 @@ fn local_report(
         Report::Os => serde_json::to_value(storage.breakdown(&query, Dimension::Os)?)?,
         Report::Devices => serde_json::to_value(storage.breakdown(&query, Dimension::Device)?)?,
         Report::Regions => serde_json::to_value(storage.breakdown(&query, Dimension::Region)?)?,
-        Report::Languages => {
-            serde_json::to_value(storage.breakdown(&query, Dimension::Language)?)?
-        }
+        Report::Languages => serde_json::to_value(storage.breakdown(&query, Dimension::Language)?)?,
         Report::Screens => serde_json::to_value(storage.breakdown(&query, Dimension::Screen)?)?,
         Report::Events => serde_json::to_value(storage.events(&query)?)?,
         Report::Channels => serde_json::to_value(storage.breakdown(&query, Dimension::Channel)?)?,
-        Report::Subdivisions => serde_json::to_value(storage.breakdown(&query, Dimension::Subdivision)?)?,
+        Report::Subdivisions => {
+            serde_json::to_value(storage.breakdown(&query, Dimension::Subdivision)?)?
+        }
         Report::Cities => serde_json::to_value(storage.breakdown(&query, Dimension::City)?)?,
         Report::Hosts => serde_json::to_value(storage.breakdown(&query, Dimension::Host)?)?,
         Report::Tags => serde_json::to_value(storage.breakdown(&query, Dimension::Tag)?)?,

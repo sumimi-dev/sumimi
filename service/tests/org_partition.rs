@@ -196,8 +196,13 @@ fn the_path_holds_nothing_but_ids() {
     let org = "11111111-1111-1111-1111-111111111111";
     let site = "22222222-2222-2222-2222-222222222222";
     let file = db::site_path(Path::new("/instance/data.duckdb"), org, site, "duckdb");
-    assert_eq!(
-        file.to_string_lossy(),
-        format!("/instance/orgs/{org}/data/sites/{site}.duckdb")
-    );
+    // **The path is built with the platform's own separator** ⇒ ⇒ ⇒ — a
+    // Windows path is joined with a backslash ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let expected = Path::new("/instance")
+        .join("orgs")
+        .join(org)
+        .join("data")
+        .join("sites")
+        .join(format!("{site}.duckdb"));
+    assert_eq!(file, expected, "the path holds nothing but the ids");
 }

@@ -161,6 +161,11 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_DEBUG: 0
           CARGO_HTTP_TIMEOUT: 600
+          # **The prebuilt is not optional here** — a release that quietly
+          # compiles its own DuckDB is not the release that was meant, and
+          # the difference is twenty minutes per target. Windows is the
+          # exception (it compiles its own by design — mneme#433).
+          SUMIMI_REQUIRE_PREBUILT: 1
           # **clang on Linux** — the same code is 2.5 MB smaller after
           # compression (measured on the runner: 19,616,260 bytes against
           # 22,136,904). The ABI does not move: both use libstdc++, and the
@@ -196,6 +201,13 @@ jobs:
           else
             echo "the engine: the amalgamation compiled here (there is no prebuilt for this target)"
             features=""
+            # **A release does not fall back** — the probe has to run against
+            # the engine the artefact has, and the artefact was built against
+            # the prebuilt.
+            if [ "${SUMIMI_REQUIRE_PREBUILT:-0}" = "1" ]; then
+              echo "the prebuilt DuckDB is required for ${{ matrix.target }}, and it is not there" >&2
+              exit 1
+            fi
           fi
           cargo run --release --target ${{ matrix.target }} -p sumimi-service \
             --example parquet_probe $features
@@ -221,6 +233,24 @@ jobs:
             exit 1
           fi
           echo "the binary carries no path of the build machine"
+
+      # **The engine is the prebuilt** — the artefact has to say so, not the
+      # build log. The prebuilt's library has the **JSON** extension inside
+      # it and the amalgamation this product compiles on its own does not
+      # ⇒ ⇒ ⇒ so the symbol is in the binary when the prebuilt was linked
+      # ⇒ ⇒ ⇒ and its absence says the fallback happened ⇒ ⇒ ⇒.
+      #
+      - name: The engine is the prebuilt
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="target/${{ matrix.target }}/release/sumimi"
+          if strings "$binary" | grep -q 'json_duckdb_cpp_init'; then
+            echo "the binary links the prebuilt library — the JSON extension is in it"
+          else
+            echo "the binary does not link the prebuilt library" >&2
+            exit 1
+          fi
 
       # The bundle: the binary (under its two alias names as well), the
       # dashboard frontend and the documentation.
