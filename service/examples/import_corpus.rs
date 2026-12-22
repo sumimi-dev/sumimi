@@ -137,8 +137,10 @@ fn main() -> anyhow::Result<()> {
 
     // **The orgs** — every site of the corpus belongs to the instance's own
     // org ⇒ ⇒ the files and the shards go into that org's folder.
-    let mut orgs = Orgs::default();
-    orgs.default = org.id.clone();
+    let mut orgs = Orgs {
+        default: org.id.clone(),
+        ..Default::default()
+    };
     for directory_path in &directories {
         let site = directory_path
             .file_name()
