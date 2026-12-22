@@ -55,4 +55,4 @@ uuid = { version = "1", features = ["v4"] }
 #
 # The version is needed for publishing: the path is used locally, and the
 # version is what the published crate depends on.
-sumimi-service = { path = "../service", version = "0.21.0", default-features = false }
+sumimi-service = { path = "../service", version = "0.22.0", default-features = false }
