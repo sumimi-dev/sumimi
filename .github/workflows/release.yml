@@ -204,7 +204,7 @@ jobs:
             # **A release does not fall back** — the probe has to run against
             # the engine the artefact has, and the artefact was built against
             # the prebuilt.
-            if [ "${SUMIMI_REQUIRE_PREBUILT:-0}" = "1" ] && [ "${{ matrix.target }}" != "x86_64-pc-windows-msvc" ] && [ "${{ matrix.target }}" != "aarch64-pc-windows-msvc" ]; then
+            if [ "${SUMIMI_REQUIRE_PREBUILT:-0}" = "1" ]; then
               echo "the prebuilt DuckDB is required for ${{ matrix.target }}, and it is not there" >&2
               exit 1
             fi
@@ -240,10 +240,7 @@ jobs:
       # ⇒ ⇒ ⇒ so the symbol is in the binary when the prebuilt was linked
       # ⇒ ⇒ ⇒ and its absence says the fallback happened ⇒ ⇒ ⇒.
       #
-      # **Windows is not here** — it compiles its own amalgamation by design
-      # (mneme#433).
       - name: The engine is the prebuilt
-        if: matrix.target != 'x86_64-pc-windows-msvc' && matrix.target != 'aarch64-pc-windows-msvc'
         shell: bash
         run: |
           set -euo pipefail

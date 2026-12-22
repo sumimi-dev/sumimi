@@ -1,0 +1,94 @@
+name: The Windows prebuilt
+
+# **The product, linked against the published Windows package** — what used
+# to crash. It builds the way the release builds, and it runs with the
+# download made impossible: a proxy that answers nothing, so whatever works
+# is compiled into the binary.
+on:
+  push:
+    branches: [main, fix/windows-prebuilt]
+    # **Only when the link rules change** — the prebuilt's link, the flag
+    # that has to reach the final link, or the script that fetches it.
+    paths:
+      - 'prebuilt-duckdb/**'
+      - 'sumimi/build.rs'
+      - 'service/build.rs'
+      - 'cli/build.rs'
+      - 'scripts/fetch-prebuilt.sh'
+      - 'scripts/build-target.sh'
+      - '.github/workflows/windows-prebuilt.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  product:
+    name: the product (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            arch: x64
+          - target: aarch64-pc-windows-msvc
+            os: windows-11-arm
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      # **No `msvc-dev-cmd` step** — the release does not have one, and with
+      # one, Git Bash resolves `link.exe` to GNU's `link` and every build
+      # script fails to link. The runner image already has MSVC on the PATH.
+
+      # **The package, not the amalgamation** — the build falls back to
+      # compiling DuckDB when the package is not there, and that fallback
+      # would make this job pass without saying anything about the package.
+      - name: The build, the way the release builds it
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./scripts/build-target.sh ${{ matrix.target }} 2>&1 | tee build.log
+          if grep -q "compiling DuckDB here instead" build.log; then
+            echo "the prebuilt was not used — this run says nothing about it" >&2
+            exit 1
+          fi
+
+      - name: The binary answers
+        shell: bash
+        env:
+          HTTP_PROXY: http://127.0.0.1:9
+          HTTPS_PROXY: http://127.0.0.1:9
+        run: |
+          set -euo pipefail
+          exe="target/${{ matrix.target }}/release/sumimi.exe"
+          ls -la "$exe"
+          "$exe" --version
+          "$exe" --dir "$PWD/instance" extension list
+
+      # **The product's own Parquet path** — the service crate's example
+      # writes a file and reads it back. The package is the one the build
+      # already staged, and the proxy is dead while the probe runs: whatever
+      # works is compiled in.
+      - name: The product's own Parquet path
+        shell: bash
+        run: |
+          set -euo pipefail
+          # **An absolute path** — the build script runs in the crate's
+          # directory, so a relative one points somewhere else.
+          dir="$(cd "$(ls -d target/duckdb-prebuilt-* | head -1)" && pwd)"
+          DUCKDB_LIB_DIR="$dir" DUCKDB_STATIC=1 MSYS2_ARG_CONV_EXCL='*' \
+            cargo build --release --target ${{ matrix.target }} \
+              -p sumimi-service --example parquet_probe \
+              --no-default-features --features duckdb-prebuilt,tls
+          HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 \
+            "target/${{ matrix.target }}/release/examples/parquet_probe.exe"
