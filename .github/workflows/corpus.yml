@@ -1,0 +1,76 @@
+# The corpus, fetched and opened.
+#
+# **The measurements want a real history** ⇒ a synthetic one does not have the
+# shape of the data a real site produces, and the numbers it gives are not the
+# numbers a real one gives. The corpus is a real one: a umami (v2.20.2)
+# PostgreSQL snapshot, converted to the sumimi shape, published encrypted on
+# the release of `sumimi-gotest`.
+#
+# **This job is the check that the corpus is reachable and whole** ⇒ ⇒ ⇒ the
+# ciphertext is public, the key is not, and the key is what makes the data
+# come out ⇒ ⇒ ⇒ so the thing to prove is that the key reaches the runner and
+# that the tool opens the container and finds every file exactly as the
+# manifest says it is ⇒ ⇒ ⇒ (the bytes and the hash ✓).
+#
+# **It runs by hand** ⇒ ⇒ ⇒ it is not part of every push ⇒ ⇒ ⇒ and it does
+# not cost the project anything when it is not needed ⇒ ⇒ ⇒ — the same rule
+# the other measurements follow.
+#
+# **Only by hand** ⇒ ⇒ ⇒ a pull request from a fork gets no secret, and a
+# job that reads the key must never be one that a stranger can trigger ⇒ ⇒ ⇒.
+name: The corpus
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  corpus:
+    name: The corpus, fetched and opened
+    runs-on: ubuntu-latest
+    # The download is 160 megabytes, and the network of a runner is not
+    # always a fast one.
+    timeout-minutes: 45
+    env:
+      # **The key comes from the secret, and the secret is the org's** ⇒ ⇒ ⇒
+      # the job hands it over through the environment and never writes it
+      # down ⇒ ⇒ ⇒.
+      SUMIMI_CORPUS_KEY: ${{ secrets.SUMIMI_CORPUS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+
+      # **The load generator, built from its source** ⇒ ⇒ ⇒ the tool that
+      # fetches the corpus is newer than the last release of it ⇒ ⇒ ⇒ — this
+      # becomes a pinned release as soon as there is one that carries the
+      # corpus command ⇒ ⇒ ⇒.
+      - name: The load generator
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/sumimi-dev/sumimi-gotest
+          cd sumimi-gotest
+          go build -o /usr/local/bin/sumimi-gotest ./cmd/sumimi-gotest
+          sumimi-gotest version
+
+      # **The corpus** — download, open, unpack, and check every file against
+      # the manifest ⇒ ⇒ ⇒ the tool prints what it found and the rows it
+      # says the corpus has ⇒ ⇒ ⇒.
+      - name: The corpus
+        run: |
+          set -euo pipefail
+          sumimi-gotest corpus --version v1 --out /tmp/corpus
+
+      # **The data that came out** — the files and their sizes, so the record
+      # of the run says what was there and not only what the tool claimed.
+      - name: The files
+        run: |
+          set -euo pipefail
+          find /tmp/corpus -type f | sort | head -20
+          du -sh /tmp/corpus
+          ls -l /tmp/corpus/v1
