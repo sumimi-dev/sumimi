@@ -92,7 +92,6 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-
 
-      - name: Build
       # **The engine** — the one duckdbx compiled and published. The tests
       # link the same engine the release does, so a package that breaks them
       # breaks the release too.
@@ -108,6 +107,7 @@ jobs:
           echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
           echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
 
+      - name: Build
         run: cargo build --workspace --all-targets --no-default-features --features duckdb-prebuilt,tls
 
       - name: The tests
@@ -172,7 +172,6 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-
 
-      - name: Build
       # **The engine** — the one duckdbx compiled and published, for this
       # architecture. **The install is not in bash**: Git Bash has its own
       # `link` (the coreutils one) and it comes first on the PATH ⇒ ⇒ ⇒ so
@@ -189,6 +188,7 @@ jobs:
           echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
           echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
 
+      - name: Build
         run: cargo build --workspace --all-targets --no-default-features --features duckdb-prebuilt,tls
 
       - name: The tests
