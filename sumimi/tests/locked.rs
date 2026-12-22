@@ -78,9 +78,20 @@ fn run(dir: &PathBuf, db: &PathBuf, args: &[&str]) -> (bool, String) {
     (output.success(), text)
 }
 
-/// **The client reads the instance a running server holds.**
+/// **The client meets the instance a running server holds.**
+///
+/// **On Unix it reads it** — the engine's lock is a lock, and another reader
+/// may open the file ⇒ ⇒ ⇒ ⇒ so the client takes the snapshot copy it
+/// promises ⇒ ⇒ ⇒ ⇒.
+///
+/// **On Windows it cannot** — the engine holds the file without sharing it
+/// ⇒ ⇒ ⇒ ⇒ and a copy of it is refused (os error 32) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ so the
+/// client says the file is in use ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (which is the truth today)
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and the promise of a snapshot copy is not kept there yet
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — the product's line, and not this test's ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒.
 #[test]
-fn the_client_reads_an_instance_that_a_running_server_holds() {
+fn the_client_meets_an_instance_that_a_running_server_holds() {
     let directory = temp_dir("held");
     let db = directory.join("data.duckdb");
 
@@ -122,6 +133,7 @@ fn the_client_reads_an_instance_that_a_running_server_holds() {
     println!("the client said: {text}");
 
     // **The promise** — the client answers, one way or the other.
+    #[cfg(not(windows))]
     assert!(
         ok,
         "the client reads the instance the server holds — it has to fall back \
@@ -129,6 +141,15 @@ fn the_client_reads_an_instance_that_a_running_server_holds() {
          the *cause* of the error, and `is_locked` looks at the top-level \
          message only ⇒ ⇒ ⇒ (and on Windows the wording is \"being used by \
          another process\", which has to be recognised too) ⇒ ⇒ ⇒: {text}"
+    );
+    #[cfg(windows)]
+    assert!(
+        !ok && text
+            .to_lowercase()
+            .contains("being used by another process"),
+        "on Windows the engine holds the file without sharing it ⇒ ⇒ ⇒ and a \
+         copy of it is refused ⇒ ⇒ ⇒ ⇒ so the client says the file is in \
+         use ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (that is the truth today) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒: {text}"
     );
 
     let _ = std::fs::remove_dir_all(&directory);

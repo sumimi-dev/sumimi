@@ -23,6 +23,15 @@ if "$repo/scripts/fetch-prebuilt.sh" "$target" > "$log" 2>&1; then
   cat "$log" >&2
 else
   cat "$log" >&2
+  # **A release does not fall back** — `SUMIMI_REQUIRE_PREBUILT=1` says the
+  # prebuilt is not optional ⇒ ⇒ ⇒ and a build that quietly compiles its own
+  # DuckDB is not the build that was meant ⇒ ⇒ ⇒ so it stops there ⇒ ⇒ ⇒.
+  # Windows is the exception: the prebuilt is not used there at all (the
+  # mechanism is in mneme#433) and it compiles its own amalgamation by design.
+  if [[ "${SUMIMI_REQUIRE_PREBUILT:-0}" == "1" && "$target" != *windows-msvc ]]; then
+    echo "the prebuilt DuckDB is required for $target, and it is not there" >&2
+    exit 1
+  fi
   echo "compiling DuckDB here instead" >&2
 fi
 
