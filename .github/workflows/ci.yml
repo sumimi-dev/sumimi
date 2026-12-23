@@ -106,7 +106,12 @@ jobs:
           # A downstream that links the last release says nothing about the
           # upstream's health ⇒ ⇒ ⇒ so this one links what the upstream is
           # now ⇒ ⇒ ⇒.
-          export DUCKDB_LIB_DIR="$(duckdbx fetch --prerelease --target x86_64-unknown-linux-gnu)"
+          DUCKDB_LIB_DIR="$(duckdbx fetch --prerelease --target x86_64-unknown-linux-gnu)"
+          if [ -z "$DUCKDB_LIB_DIR" ]; then
+            echo "the upstream has no package for this target — nothing was linked" >&2
+            exit 1
+          fi
+          export DUCKDB_LIB_DIR
           echo "the prebuilt DuckDB is in $DUCKDB_LIB_DIR"
           echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
           echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
@@ -182,7 +187,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export DUCKDB_LIB_DIR="$(duckdbx fetch --prerelease --target aarch64-unknown-linux-gnu)"
+          DUCKDB_LIB_DIR="$(duckdbx fetch --prerelease --target aarch64-unknown-linux-gnu)"
+          if [ -z "$DUCKDB_LIB_DIR" ]; then
+            echo "the upstream has no package for this target — nothing was linked" >&2
+            exit 1
+          fi
+          export DUCKDB_LIB_DIR
           echo "the prebuilt DuckDB is in $DUCKDB_LIB_DIR"
           echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
           echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
@@ -224,7 +234,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export DUCKDB_LIB_DIR="$(duckdbx fetch --prerelease --target x86_64-pc-windows-msvc)"
+          DUCKDB_LIB_DIR="$(duckdbx fetch --prerelease --target x86_64-pc-windows-msvc)"
+          if [ -z "$DUCKDB_LIB_DIR" ]; then
+            echo "the upstream has no package for this target — nothing was linked" >&2
+            exit 1
+          fi
+          export DUCKDB_LIB_DIR
           echo "the prebuilt DuckDB is in $DUCKDB_LIB_DIR"
           echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
           echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"

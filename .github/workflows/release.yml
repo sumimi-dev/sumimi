@@ -212,7 +212,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          prebuilt="$(duckdbx fetch --target ${{ matrix.target }} 2>/dev/null | tail -1 || true)"
+          prebuilt="$(duckdbx fetch --prerelease --target ${{ matrix.target }} 2>/dev/null | tail -1 || true)"
           if [ -n "$prebuilt" ]; then
             echo "the engine: the prebuilt in $prebuilt"
             export DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1
