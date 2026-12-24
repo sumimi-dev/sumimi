@@ -279,12 +279,19 @@ jobs:
         id: upstream_commit
         run: |
           set -euo pipefail
-          commit="$(grep -A3 'name = "duckdbx"' Cargo.lock | grep 'source = "git' | sed -E 's/.*#([a-f0-9]+)".*/\1/')"
+          # **The grep can find nothing** — and with `set -e` a pipeline that
+          # finds nothing is a failed step ⇒ ⇒ ⇒ so the "or" is written out
+          # ⇒ ⇒ ⇒.
+          commit="$(grep -A3 'name = "duckdbx"' Cargo.lock | grep 'source = "git' | sed -E 's/.*#([a-f0-9]+)".*/\1/' || true)"
           if [ -n "$commit" ]; then
             echo "the upstream's commit: $commit"
           else
-            commit="crate-v$(grep -A3 'name = "duckdbx"' Cargo.lock | grep 'version = ' | head -1 | sed -E 's/.*"([^"]+)".*/\1/')"
+            commit="crate-v$(grep -A3 'name = "duckdbx"' Cargo.lock | grep 'version = ' | head -1 | sed -E 's/.*"([^"]+)".*/\1/' || true)"
             echo "the upstream's tag: $commit"
+          fi
+          if [ -z "$commit" ]; then
+            echo "the lock file does not say which duckdbx this is" >&2
+            exit 1
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
