@@ -35,7 +35,13 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # See AGENTS.md §4.1.
 # **The version is pinned** — the package that is linked has to be the
 # DuckDB the bindings are for, and duckdbx pins the same one.
-duckdb = { version = "=1.20001.0", default-features = false, features = ["chrono", "uuid"] }
+# **The bindings, through the crate that carries the link instructions.**
+#
+# The dependency is called `duckdb` because that is what the code says; the
+# package behind it is `duckdbx` ⇒ ⇒ ⇒ one crate, one act: a program that
+# uses DuckDB links the crate that says how the engine is linked ⇒ ⇒ ⇒ and
+# then there is no crate to forget to depend on.
+duckdb = { version = "0.1", package = "duckdbx", git = "https://github.com/sumimi-dev/duckdbx", default-features = false, features = ["chrono", "uuid"] }
 
 [profile.release]
 # **Fat LTO, one codegen unit** — the Rust half is a few MB of the binary and
