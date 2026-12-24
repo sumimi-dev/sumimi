@@ -173,8 +173,9 @@ jobs:
           CARGO_HTTP_TIMEOUT: 600
           # **The prebuilt is not optional here** — a release that quietly
           # compiles its own DuckDB is not the release that was meant, and
-          # the difference is twenty minutes per target. Windows is the
-          # exception (it compiles its own by design — mneme#433).
+          # the difference is twenty minutes per target. **All six targets
+          # have one** — the Windows package works too, since the folding
+          # that killed it was turned off (mneme#433).
           SUMIMI_REQUIRE_PREBUILT: 1
           # **clang on Linux** — the same code is 2.5 MB smaller after
           # compression (measured on the runner: 19,616,260 bytes against

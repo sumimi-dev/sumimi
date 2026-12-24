@@ -1395,36 +1395,65 @@ statement and the remaining work.
 
 **Compiling DuckDB is 91% to 95% of a build** ⇒ ⇒ ⇒ measured: 11.5 to 20.8
 minutes per target in the release CI, 2m24s on a 16-core Mac ⇒ ⇒ ⇒. **The
-library comes from `dudb`** ⇒ ⇒ ⇒ which compiles it once per target and
-publishes it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+library comes from [duckdbx](https://github.com/sumimi-dev/duckdbx)** ⇒ ⇒ ⇒
+which compiles it once per target, checks it, and publishes it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 
 | | |
 | --- | --- |
-| **the crate** | `prebuilt-duckdb/` — a marker crate whose build script emits the link instructions |
-| **the script** | `scripts/prebuilt-duckdb.sh stage` — compiles DuckDB and stages it |
-| **the feature** | `duckdb-prebuilt` links the library in `DUCKDB_LIB_DIR`; `duckdb-static` compiles it here; **the two are exclusive** |
+| **the dependency** | `duckdb = { version = "0.1", package = "duckdbx", git = "…/duckdbx" }` — **the name the code already uses, and the package that carries the link instructions** ⇒ ⇒ ⇒ one crate, one act |
+| **the feature** | `duckdb-prebuilt` links the library in `DUCKDB_LIB_DIR`; `duckdb-static` compiles it here; **the two are exclusive** (`service/build.rs` stops the build) |
 | **the build** | `DUCKDB_LIB_DIR=… DUCKDB_STATIC=1 cargo build --release -p sumimi --no-default-features --features duckdb-prebuilt,tls` |
+| **the package** | `libduckdb_static.a` · `duckdb.h` · `version.txt` (the DuckDB it was compiled from) · `features.txt` (the extensions inside) · `link.txt` (what to link) · `link-search.txt` |
 
 **Two things the `bundled` route gets for free** ⇒ ⇒ ⇒ the C++ runtime (`cc`
 adds it when it compiles the C++ sources) and the archive that registers the
 statically linked extensions (`core_functions` lives in it, and nothing
 references it — the linker drops what nothing asks for) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
-⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 
-**The staged directory holds** `libduckdb_static.a` (the library, with the
-registration merged into it, so the order of the link flags stops mattering),
-`duckdb.h`, and `version.txt` (the DuckDB version the library was compiled
-from — an extension is built for one DuckDB version) ⇒ ⇒ ⇒.
+**Two environment variables, and one of them is easy to forget** ⇒ ⇒ ⇒
 
-**The package from `dudb`** ⇒ ⇒ ⇒ `libduckdb_static.a` · `duckdb.h` ·
-`version.txt` · `features.txt` (the extensions that are compiled in) ⇒ ⇒ ⇒
-and, for the build that has **`httpfs` inside**, `deps/` (the TLS libraries
-it reads https through — they are not part of the DuckDB archive, they are
-linked after it) and `link.txt` (what to link) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+| missing | what the build says |
+| --- | --- |
+| `DUCKDB_LIB_DIR` | the build script stops: **`DUCKDB_LIB_DIR is not set …`** |
+| `DUCKDB_STATIC` | the linker says it in its own words: `ld: library 'duckdb' not found` (Apple) · `unable to find library -lduckdb` (lld) · `cannot open input file 'duckdb.lib'` (MSVC) |
 
-**The two probes cover it** ⇒ ⇒ ⇒ `cargo run --release --example parquet_probe
--p sumimi-service --no-default-features --features tls,duckdb-prebuilt` ⇒ ⇒ ⇒
-the same numbers as the bundled build (306,894 B) ⇒ ⇒ ⇒.
+⇒ ⇒ ⇒ **the second one is the reason 87 of the 88 examples failed to link**
+before the dependency was renamed ⇒ ⇒ ⇒ the bindings crate asks for a
+**dynamic** DuckDB unless it is told to ask for the static one ⇒ ⇒ ⇒ and the
+package holds the static one ⇒ ⇒ ⇒.
+
+**When the link fails** ⇒ ⇒ ⇒ the table is in duckdbx's
+[README](https://github.com/sumimi-dev/duckdbx#when-the-link-fails) ⇒ ⇒ ⇒
+and every row of it has been paid for ⇒ ⇒ ⇒ (mneme#450) ⇒ ⇒ ⇒.
+
+**An example is its own crate** ⇒ ⇒ ⇒ it does not use the package's library
+unless it says so ⇒ ⇒ ⇒ so it is the shape that does not get the link
+instructions ⇒ ⇒ ⇒ **28 of the 88 examples used the bindings crate directly
+and did not link** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
+**The drill** ⇒ ⇒ ⇒ `duckdbx/scripts/test-upgrade-drill.sh` walks the whole
+circle on one machine — the three repositories agree, the engine is compiled
+here and served from here, both consumers take it, link it, run it, and are
+measured ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
+#### The upgrade
+
+**The order** ⇒ ⇒ ⇒ **the layer 0 first** ⇒ ⇒ ⇒ it is the one that compiles
+and publishes ⇒ ⇒ ⇒ **then this repository** ⇒ ⇒ ⇒ and the lock file has to
+move ⇒ ⇒ ⇒.
+
+| # | what | why |
+| --- | --- | --- |
+| 1 | **the DuckDB version in the layer 0** (`duckdbx/crates/duckdbx/Cargo.toml` pins `=1.20001.0`) | the package and the bindings have to be the same DuckDB |
+| 2 | **the layer 0 compiles it once and publishes it** (the six targets, all of them or none) | half a release is a release nobody can use |
+| 3 | **`cargo update -p duckdbx` here** | **the dependency is a git one ⇒ ⇒ ⇒ it is pinned to a commit ⇒ ⇒ ⇒ and a change in the layer above does not arrive until this says so** |
+| 4 | **`duckdbx fetch` again** | the package is one DuckDB version and the bindings are another ⇒ ⇒ ⇒ the build stops and says so |
+| 5 | **the six products are measured** | only measuring macOS is not enough |
+
+⇒ ⇒ ⇒ **the drill does all five** ⇒ ⇒ ⇒ and the guard is the sixth: a
+package that is not the DuckDB the lock file says **stops the build** ⇒ ⇒ ⇒.
 
 ### The storage ledger
 
