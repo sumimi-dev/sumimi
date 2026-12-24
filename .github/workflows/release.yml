@@ -198,14 +198,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # **The name on Windows** — the executable is `sumimi.exe` there,
-          # and the extension is part of the file's name ⇒ ⇒ ⇒ (measuring a
-          # file that is not there says "no such file", and the step fails
-          # ⇒ ⇒ ⇒ which is what happened on the v0.22.0 run ⇒ ⇒ ⇒).
-          binary="target/${{ matrix.target }}/release/sumimi"
-          if [ "${{ matrix.target }}" = "x86_64-pc-windows-msvc" ] || [ "${{ matrix.target }}" = "aarch64-pc-windows-msvc" ]; then
-            binary="$binary.exe"
-          fi
+          # **The path the build wrote down** ⇒ ⇒ ⇒ the extension is part of
+          # the file's name on Windows (`sumimi.exe`) ⇒ ⇒ ⇒ and three steps
+          # of this workflow spelled the path out ⇒ ⇒ ⇒ and all three forgot
+          # the extension ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the build says where the artefact
+          # is, and the steps read it** ⇒⇒⇒.
+          binary="$(cat target/artefact-path.txt)"
           ./scripts/check-size.sh "$binary" "${{ matrix.target }}"
 
       # **The probes** — the Parquet one (the cold tier seals its shards
@@ -251,10 +249,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          binary="target/${{ matrix.target }}/release/sumimi"
-          if [ "${{ matrix.target }}" = "x86_64-pc-windows-msvc" ]; then
-            binary="$binary.exe"
-          fi
+          binary="$(cat target/artefact-path.txt)"
           if strings "$binary" | grep -qE '^/home/runner/|^/Users/'; then
             echo "the binary carries the build machine's paths"
             strings "$binary" | grep -E '^/home/runner/|^/Users/' | head -5
@@ -272,7 +267,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          binary="target/${{ matrix.target }}/release/sumimi"
+          binary="$(cat target/artefact-path.txt)"
           if strings "$binary" | grep -q 'json_duckdb_cpp_init'; then
             echo "the binary links the prebuilt library — the JSON extension is in it"
           else
@@ -308,7 +303,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p bundle dist
-          cp target/${{ matrix.target }}/release/sumimi bundle/
+          cp "$(cat target/artefact-path.txt)" bundle/
           # The program decides its mode by the name it was invoked under, so
           # these two names are the same file.
           ln -sf sumimi bundle/sumimi-server
@@ -330,7 +325,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force bundle | Out-Null
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/sumimi.exe" bundle/
+          Copy-Item "$(Get-Content target/artefact-path.txt)" bundle/
           # No symlinks on Windows: the two alias names are Unix-only.
           Copy-Item -Recurse js bundle/js
           # **No docs directory** — the documentation is inside the binary.

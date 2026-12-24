@@ -12,6 +12,20 @@ set -euo pipefail
 target="${1:?usage: build-target.sh <target>}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# **The artefact's path, written down** — three steps of the release ask for
+# it: the size, the paths of the build machine, and the engine that is
+# inside ⇒ ⇒ ⇒ and **the extension is part of the file's name on Windows**
+# (`sumimi.exe`) ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ three steps spelled it out and all three
+# forgot the extension** ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the build writes it down, and the
+# steps read it** ⇒⇒⇒ ⇒⇒⇒ **⇒ that is the same lesson as the staged
+# package's directory: do not guess a name, ask the build** ⇒⇒⇒.
+mkdir -p "$repo/target"
+artefact="target/$target/release/sumimi"
+if [[ "$target" == *windows* ]]; then
+  artefact="$artefact.exe"
+fi
+printf '%s\n' "$artefact" > "$repo/target/artefact-path.txt"
+
 # **The prebuilt, if there is one.** The tool that takes a package fails when
 # there is no package for this DuckDB version and this target — and then the
 # library is compiled here, which is what always happened before.
