@@ -36,6 +36,12 @@ fi
 features=""
 if [[ -n "$prebuilt" ]]; then
   features="--no-default-features --features duckdb-prebuilt,tls"
+  # **Where the package is, written down** — the tool that takes a package
+  # stages it wherever it likes, and a job that has to find it again by
+  # guessing a directory name is a job that breaks when that name changes.
+  # (It did: the name was `duckdb-prebuilt-*` and the tool says `duckdbx/`.)
+  mkdir -p "$repo/target"
+  printf '%s\n' "$prebuilt" > "$repo/target/prebuilt-dir.txt"
 fi
 
 # **The build machine's paths are not in the binary** — the panic locations

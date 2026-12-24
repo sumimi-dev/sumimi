@@ -91,9 +91,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # **An absolute path** — the build script runs in the crate's
-          # directory, so a relative one points somewhere else.
-          dir="$(cd "$(ls -d target/duckdb-prebuilt-* | head -1)" && pwd)"
+          # **Where the build staged the package** — the build script wrote
+          # it down, because the name of the directory is the tool's business
+          # and it changes.
+          raw="$(tr -d '\r' < target/prebuilt-dir.txt)"
+          prefix='\\?\'
+          raw="${raw#"$prefix"}"
+          dir="$(cygpath -u "$raw")"
           DUCKDB_LIB_DIR="$dir" DUCKDB_STATIC=1 MSYS2_ARG_CONV_EXCL='*' \
             cargo build --release --target ${{ matrix.target }} \
               -p sumimi-service --example parquet_probe \
