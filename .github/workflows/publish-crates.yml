@@ -12,11 +12,15 @@ name: publish-crates
 # them.
 #
 # Triggered by:
-#   a tag        push `v*` and it publishes (the ordinary way)
 #   by hand      to publish later
+#
+# **Not by a tag** ⇒ ⇒ ⇒ the crates on crates.io are the `0.3.x` line and
+# they stay there until somebody says otherwise ⇒ ⇒ ⇒ (that is what
+# `RELEASE.md` says: crates.io is **not** part of a release) ⇒ ⇒ ⇒ and the
+# per-tag trigger had been failing on every release since the marker crate
+# (`prebuilt-duckdb`) was folded into `duckdbx` ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ a workflow
+# that fails on every tag is a workflow nobody reads** ⇒⇒⇒.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -74,10 +78,14 @@ jobs:
         run: |
           set -euo pipefail
           # **The order** — a crate's dependencies have to be on crates.io
-          # before it is published ⇒ ⇒ ⇒ the marker crate (the one that
-          # links the prebuilt DuckDB), then the service, then the cli and
-          # the binary that use it.
-          for crate in prebuilt-duckdb sumimi-service sumimi-cli sumimi; do
+          # before it is published ⇒ ⇒ ⇒ the service, then the cli and the
+          # binary that use it.
+          #
+          # **The marker crate is gone** — `prebuilt-duckdb` was the crate
+          # that linked the prebuilt DuckDB; the link instructions live in
+          # `duckdbx` now, and it is on crates.io ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the list
+          # is what is in this tree, not what it was** ⇒⇒⇒.
+          for crate in sumimi-service sumimi-cli sumimi; do
             version=$(grep -m1 '^version' "$crate/Cargo.toml" | cut -d'"' -f2)
             code=$(curl -s -o /dev/null -w '%{http_code}' -A 'sumimi-ci (https://github.com/sumimi-dev/sumimi)' \
               "https://crates.io/api/v1/crates/$crate/$version")
