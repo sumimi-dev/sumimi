@@ -198,7 +198,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./scripts/check-size.sh "target/${{ matrix.target }}/release/sumimi" "${{ matrix.target }}"
+          # **The name on Windows** — the executable is `sumimi.exe` there,
+          # and the extension is part of the file's name ⇒ ⇒ ⇒ (measuring a
+          # file that is not there says "no such file", and the step fails
+          # ⇒ ⇒ ⇒ which is what happened on the v0.22.0 run ⇒ ⇒ ⇒).
+          binary="target/${{ matrix.target }}/release/sumimi"
+          if [ "${{ matrix.target }}" = "x86_64-pc-windows-msvc" ] || [ "${{ matrix.target }}" = "aarch64-pc-windows-msvc" ]; then
+            binary="$binary.exe"
+          fi
+          ./scripts/check-size.sh "$binary" "${{ matrix.target }}"
 
       # **The probes** — the Parquet one (the cold tier seals its shards
       # with it) and the extension one (the dlopen path). They run against
