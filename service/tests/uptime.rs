@@ -13,6 +13,7 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
@@ -22,10 +23,42 @@ use sumimi_service::uptime::{Availability, Checker, TargetState, UptimeCheck, Ve
 /// **The org the checks belong to** — the tests' own.
 const ORG: &str = "test-org";
 
+/// **The ports that are kept closed** — the tests' own.
+///
+/// A port that was just released is free, and the operating system hands out
+/// free ports ⇒ ⇒ ⇒ so a server that starts afterwards can take the port
+/// another test is relying on to be closed ⇒ ⇒ ⇒ **and that test then sees
+/// an answer where it expects a refusal** ⇒ ⇒ ⇒ (measured: on
+/// `windows-latest` the check for a dead network came back `Up { http_code:
+/// 200 }`).
+///
+/// So a port that is meant to be closed is **recorded here**, and a server
+/// that is given one takes another one.
+static CLOSED: Mutex<Vec<u16>> = Mutex::new(Vec::new());
+
 /// A tiny HTTP server that answers everything with a status.
 fn server(status: u16) -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
-    let port = listener.local_addr().unwrap().port();
+    let (listener, port) = {
+        let mut tries = 0;
+        loop {
+            let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+            let port = listener.local_addr().unwrap().port();
+            if !CLOSED
+                .lock()
+                .expect("the list of closed ports")
+                .contains(&port)
+            {
+                break (listener, port);
+            }
+            // **Ten tries is enough** — the operating system does not hand out
+            // the same free port over and over, and a loop that never ends is
+            // worse than a port that is closed.
+            tries += 1;
+            if tries > 10 {
+                break (listener, port);
+            }
+        }
+    };
 
     thread::spawn(move || {
         for stream in listener.incoming() {
@@ -47,6 +80,10 @@ fn server(status: u16) -> u16 {
 fn closed_port() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
     let port = listener.local_addr().unwrap().port();
+    // **Recorded before it is released** — the listener holds the port while
+    // it is recorded, so nobody else can have it, and after the release the
+    // server above knows to leave it alone.
+    CLOSED.lock().expect("the list of closed ports").push(port);
     drop(listener);
     port
 }
