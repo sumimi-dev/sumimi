@@ -24,7 +24,7 @@ tower-http = { version = "0.6", features = ["fs", "cors", "trace", "compression-
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
-# DuckDB 2.0.0 (crate version 1.20000.x encodes "20000" -> 2.0.0).
+# DuckDB 2.0.1 (crate version 1.20001.0 encodes "20001" -> 2.0.1).
 #
 # The default build **statically links** DuckDB (`bundled`), so the release is a
 # single self-contained executable: copy one file, run it, done. No shared
