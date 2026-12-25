@@ -7,6 +7,15 @@
 *.duckdb.wal
 *.jwt-secret
 .sumami/
+# **The instance a server run leaves in the working directory** ⇒ ⇒ — the
+# default instance directory is `sumimi/` ⇒ ⇒ ⇒ — and this repository has a
+# crate of that name ⇒ ⇒ ⇒ so the files land inside it ⇒ ⇒ ⇒.
+sumimi/instance.sqlite
+sumimi/instance.sqlite-shm
+sumimi/instance.sqlite-wal
+sumimi/jwt-secret
+sumimi/session-key
+sumimi/favicons/
 
 # Local configuration
 .env

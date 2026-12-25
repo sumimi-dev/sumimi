@@ -3209,6 +3209,52 @@ p {
   justify-content: center;
   color: var(--text-faint);
   font-size: var(--fs-label);
+  /* **The tip is inside the map's box** ⇒ ⇒ (so it never leaves the card) ⇒ ⇒. */
+  position: relative;
+}
+
+/* **The hover: the country's own summary** ⇒ ⇒ ⇒ — the map colours by one
+   number ⇒ ⇒ ⇒ and the tip carries the rest of it ⇒ ⇒ ⇒. */
+.map-tip {
+  position: absolute;
+  z-index: 6;
+  min-width: 160px;
+  padding: 8px 11px;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.map-tip.is-on {
+  opacity: 1;
+}
+
+.map-tip p {
+  margin: 0;
+}
+
+.map-tip-name {
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.map-tip-value {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.map-tip-share {
+  margin-top: 2px;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 11.5px;
 }
 
 .map {

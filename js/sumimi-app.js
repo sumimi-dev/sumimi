@@ -279,6 +279,7 @@
     'site.thisPeriod': { en: 'This period', zh: '本周期', ja: 'この期間', es: 'Este periodo' },
     'site.previousPeriod': { en: 'Previous period', zh: '上一周期', ja: '前の期間', es: 'Periodo anterior' },
     'site.clickToFilter': { en: 'click to filter', zh: '点一下就筛', ja: 'クリックで絞り込み', es: 'haz clic para filtrar' },
+    'map.share': { en: 'of the visitors', zh: '占访客', ja: '訪問者のうち', es: 'de los visitantes' },
     'site.noData': { en: 'No data for this period.', zh: '这个周期没有数据。', ja: 'この期間のデータはありません。', es: 'No hay datos en este periodo.' },
     'site.search': { en: 'Search', zh: '搜索', ja: '検索', es: 'Buscar' },
     'site.noMatch': { en: 'Nothing matches.', zh: '没有匹配的。', ja: '一致するものがありません。', es: 'Nada coincide.' },
@@ -6460,6 +6461,10 @@
     requests.push(request('/api/websites/' + id + '/stats/timeseries' + query + '&metric=views'));
     requests.push(request('/api/websites/' + id + '/stats/timeseries' + query + '&metric=visitors'));
 
+    // **The countries' own aggregate** ⇒ ⇒ — the map's hover wants the
+    // country's numbers, not the breakdown's one number ⇒ ⇒.
+    requests.push(request('/api/websites/' + id + '/stats/regions/metrics' + query));
+
     // The previous period, for the dashed line — when there is one.
     var previous = hasComparison() ? previousWindow() : null;
     if (previous) {
@@ -6494,12 +6499,14 @@
           os: results[5],
           devices: results[6],
           regions: results[7],
+          // **The countries' aggregate** ⇒ ⇒ — the map's hover ⇒ ⇒.
+          countryMetrics: results[13],
           languages: results[8],
           screens: results[9],
           events: results[10],
           sessions: [],
           eventLog: [],
-          previous: previous ? fillBuckets(results[13], previous) : null
+          previous: previous ? fillBuckets(results[14], previous) : null
         };
 
         state.site = { website: website, data: data };
@@ -6843,7 +6850,7 @@
 
     // **The map** ⇒ ⇒ ⇒ (where the visitors are is a question the numbers
     // alone cannot answer ⇒ ⇒ ⇒).
-    inner.appendChild(mapCard(data.regions || []));
+    inner.appendChild(mapCard(data.regions || [], data.countryMetrics || []));
 
     if (hasComparison() && data.previous) {
       chartCard.appendChild(el('div', { class: 'chart-legend' }, [
@@ -6987,7 +6994,7 @@
    * @param {Array} rows  the region breakdown
    * @returns {HTMLElement}
    */
-  function mapCard(rows) {
+  function mapCard(rows, metrics) {
     var card = el('section', { class: 'card card-wide' }, [
       el('h2', { class: 'card-title' }, [
         icon('map', 'card-icon'),
@@ -7001,7 +7008,7 @@
       var holder = card.querySelector('.map-holder');
       if (!holder || !map) return;
       clear(holder);
-      holder.appendChild(drawMap(map, rows));
+      holder.appendChild(drawMap(map, rows, metrics, holder));
     }).catch(function () {
       var holder = card.querySelector('.map-holder');
       if (holder) holder.textContent = t('site.mapMissing');
@@ -7016,11 +7023,22 @@
    * @param {Array} rows
    * @returns {SVGElement}
    */
-  function drawMap(map, rows) {
+  function drawMap(map, rows, metrics, holder) {
     var values = {};
     (rows || []).forEach(function (row) {
       var code = String(row.name || '').toUpperCase();
       if (code.length === 2) values[code] = row.value;
+    });
+
+    // **The countries' own numbers** ⇒ ⇒ — the breakdown gives one number per
+    // country (its visitors) ⇒ ⇒ and the hover wants the summary ⇒ ⇒.
+    var totals = {};
+    var allVisitors = 0;
+    (metrics || []).forEach(function (row) {
+      var code = String(row.name || '').toUpperCase();
+      if (code.length !== 2) return;
+      totals[code] = row;
+      allVisitors += Number(row.visitors || 0);
     });
 
     var max = 0;
@@ -7061,7 +7079,87 @@
       toggleFilter('region', code);
     });
 
+    // **The hover: the country's own summary** ⇒ ⇒ ⇒ — the number the map
+    // colours by is one number ⇒ ⇒ ⇒ and the reader wants the rest of it
+    // ⇒ ⇒ ⇒ ⇒ (the page views, the visits, and the share of the site's
+    // visitors) ⇒ ⇒ ⇒.
+    var tip = el('div', { class: 'map-tip' });
+    if (holder) holder.appendChild(tip);
+
+    var hide = function () {
+      tip.classList.remove('is-on');
+    };
+
+    var show = function (event) {
+      var target = event.target;
+      if (!target || !target.getAttribute) return;
+      var code = target.getAttribute('data-code');
+      var row = code ? totals[code] : null;
+      if (!row) {
+        hide();
+        return;
+      }
+
+      clear(tip);
+      tip.appendChild(el('p', { class: 'map-tip-name', text: countryName(code) }));
+      tip.appendChild(el('p', {
+        class: 'map-tip-value',
+        text: t('metric.pageviews') + ' ' + wholeNumber(row.pageviews) +
+          ' · ' + t('metric.visitors') + ' ' + wholeNumber(row.visitors) +
+          ' · ' + t('metric.views') + ' ' + wholeNumber(row.visits)
+      }));
+      if (allVisitors > 0) {
+        tip.appendChild(el('p', {
+          class: 'map-tip-share',
+          text: shareText(row.visitors, allVisitors)
+        }));
+      }
+      tip.classList.add('is-on');
+
+      // **The tip sits beside the pointer** ⇒ ⇒ — inside the map's own box
+      // ⇒ ⇒ (so it never leaves the card) ⇒ ⇒.
+      if (!holder) return;
+      var box = holder.getBoundingClientRect();
+      var left = event.clientX - box.left + 14;
+      if (left + tip.offsetWidth > box.width) {
+        left = event.clientX - box.left - tip.offsetWidth - 14;
+      }
+      tip.style.left = Math.max(4, left) + 'px';
+      tip.style.top = Math.max(4, event.clientY - box.top - 12) + 'px';
+    };
+
+    svg.addEventListener('mousemove', show);
+    svg.addEventListener('mouseleave', hide);
+
     return svg;
+  }
+
+  /** **The name of a country, in the reader's language.** */
+  function countryName(code) {
+    try {
+      var names = new Intl.DisplayNames([language], { type: 'region' });
+      return names.of(code) || code;
+    } catch (error) {
+      return code;
+    }
+  }
+
+  /** A whole number, with the separators the reader reads. */
+  function wholeNumber(value) {
+    var number = Number(value || 0);
+    try {
+      return number.toLocaleString(language);
+    } catch (error) {
+      return String(number);
+    }
+  }
+
+  /** **The share of the site's visitors** — the country's own, in per cent. */
+  function shareText(part, whole) {
+    if (!whole) return '';
+    var percent = (Number(part || 0) / whole) * 100;
+    var text = percent >= 10 ? percent.toFixed(0) : percent.toFixed(1);
+    return t('map.share') + ' ' + text + '%';
   }
 
   /**
