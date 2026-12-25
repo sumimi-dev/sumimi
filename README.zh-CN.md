@@ -67,6 +67,10 @@ curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-
 DuckDB 编进了可执行文件：要拷的只有一个文件，旁边不用装别的。**实例目录是 `--dir`** ——
 事件、账号与其余的东西都在里面。
 
+里面那个引擎是 **DuckDB 2.0.1**，**Parquet** 与 **JSON** 已经编进去了 —— 所以冷层与
+报表不需要联网。DuckDB 另外发的那些扩展（`httpfs`，用来读对象存储）是**第一次用到时
+才去下载**的，而那次下载是实例唯一向互联网要的东西。
+
 ### 把 tracker 放到你的站上
 
 在面板里建一个网站，把它的 id 抄下来：

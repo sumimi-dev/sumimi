@@ -74,6 +74,11 @@ curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-
 DuckDB is compiled into the executable: one file to copy, nothing to install beside it. The
 **instance directory is `--dir`** — the events, the accounts and the rest live inside it.
 
+The engine inside is **DuckDB 2.0.1**, with **Parquet** and **JSON** compiled in — so
+the cold tier and the reports need nothing from the network. The extensions DuckDB ships
+apart from those (`httpfs`, for reading an object store) are **fetched the first time they
+are used**, and that download is the only thing the instance asks the internet for.
+
 ### Put the tracker on your site
 
 Create a website in the dashboard and copy its id:

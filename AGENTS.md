@@ -1428,6 +1428,13 @@ package holds the static one ⇒ ⇒ ⇒.
 [README](https://github.com/sumimi-dev/duckdbx#when-the-link-fails) ⇒ ⇒ ⇒
 and every row of it has been paid for ⇒ ⇒ ⇒ (mneme#450) ⇒ ⇒ ⇒.
 
+**The engine can load an extension** — the ability to open a shared library
+and call into it. It is in the engine, and the **registration** is what turns
+it on: a program that links the registration the ordinary way loses it, and
+DuckDB says the build does not link the loadable_extensions library. The
+package's own check loads the official `httpfs` extension, with the network
+taken away.
+
 **An example is its own crate** ⇒ ⇒ ⇒ it does not use the package's library
 unless it says so ⇒ ⇒ ⇒ so it is the shape that does not get the link
 instructions ⇒ ⇒ ⇒ **28 of the 88 examples used the bindings crate directly
@@ -1448,7 +1455,7 @@ move ⇒ ⇒ ⇒.
 | --- | --- | --- |
 | 1 | **the DuckDB version in the layer 0** (`duckdbx/crates/duckdbx/Cargo.toml` pins `=1.20001.0`) | the package and the bindings have to be the same DuckDB |
 | 2 | **the layer 0 compiles it once and publishes it** (the six targets, all of them or none) | half a release is a release nobody can use |
-| 3 | **`cargo update -p duckdbx` here** | **the dependency is a git one ⇒ ⇒ ⇒ it is pinned to a commit ⇒ ⇒ ⇒ and a change in the layer above does not arrive until this says so** |
+| 3 | **`cargo update -p duckdbx` here** | **the dependency is a version one (`duckdbx` on crates.io) ⇒ ⇒ ⇒ so the lock file says how far behind it is ⇒ ⇒ ⇒ and a new version does not arrive until this says so** |
 | 4 | **`duckdbx fetch` again** | the package is one DuckDB version and the bindings are another ⇒ ⇒ ⇒ the build stops and says so |
 | 5 | **the six products are measured** | only measuring macOS is not enough |
 
