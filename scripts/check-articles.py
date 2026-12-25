@@ -50,7 +50,16 @@ BANNED = [
 # **The first screen: a bolded first sentence, then the three items.** ——
 # 标题与第一屏就是读者的全部决策依据（技术文章写作 skill 第一节）。结论在加粗
 # 的首句里，受影响与当前状态在下面那三条里。
-FIRST_SCREEN = ["受影响", "不受影响", "状态"]
+FIRST_SCREEN = {
+    "zh": ["受影响", "不受影响", "状态"],
+    "en": ["Who is affected", "Who is not affected", "Where it stands"],
+}
+
+# **The words an action at the end is written with** —— 结尾那句是「现在就用」。
+ACTION_WORDS = {
+    "zh": ("现在", "今天", "下一步", "开始", "命令", "试"),
+    "en": ("now", "today", "next", "start", "command", "run "),
+}
 
 
 def text_of(html: str) -> str:
@@ -66,11 +75,16 @@ def check(path: Path) -> list[str]:
     """What is wrong with this article (empty list means it passes)."""
     html = path.read_text(encoding="utf-8")
     problems: list[str] = []
+    lang = "zh" if "/zh/" in str(path) else "en"
 
     # --- the metadata agrees with itself ---
     def one(pattern: str) -> str | None:
         found = re.search(pattern, html, re.S)
         return found.group(1).strip() if found else None
+
+    def plain(value: str) -> str:
+        """**The entities decoded** —— `&#x27;` 与 `'` 说的是同一句话。"""
+        return value.replace("&#x27;", "'").replace("&amp;", "&").strip()
 
     title = one(r"<title>(.*?)</title>")
     og = one(r'<meta property="og:title" content="(.*?)">')
@@ -79,16 +93,16 @@ def check(path: Path) -> list[str]:
     for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S):
         if '"headline"' in block:
             headline = json.loads(block)["headline"]
-    if title and og and title != og:
+    if title and og and plain(title) != plain(og):
         problems.append("og:title 与 <title> 不是同一句")
-    if title and twitter and title != twitter:
+    if title and twitter and plain(title) != plain(twitter):
         problems.append("twitter:title 与 <title> 不是同一句")
-    if title and headline and title != headline:
+    if title and headline and plain(title) != plain(headline):
         problems.append("JSON-LD 的 headline 与 <title> 不是同一句")
 
     desc = one(r'<meta name="description" content="(.*?)">')
     og_desc = one(r'<meta property="og:description" content="(.*?)">')
-    if desc and og_desc and desc != og_desc:
+    if desc and og_desc and plain(desc) != plain(og_desc):
         problems.append("og:description 与 description 不是同一句")
 
     # --- the code blocks say their language ---
@@ -109,7 +123,7 @@ def check(path: Path) -> list[str]:
     # **The list right after the lede** —— 正文里的第一张清单就是那三条。
     first_list = one(r'<article class="post-body">(?:(?!<ul>).)*?<ul>(.*?)</ul>')
     opening = text_of((lead or "") + " " + (first_list or ""))
-    missing = [word for word in FIRST_SCREEN if word not in opening]
+    missing = [word for word in FIRST_SCREEN[lang] if word not in opening]
     if missing:
         problems.append("首屏没交代：" + "、".join(missing))
     if lead and "<strong>" not in lead:
@@ -130,7 +144,7 @@ def check(path: Path) -> list[str]:
     # **The last section** —— 结尾那节里得有动作，不是「感谢阅读」。
     last = sections[-1][1] if sections else ""
     tail = text_of(last)
-    if tail and not any(word in tail for word in ("现在", "今天", "下一步", "开始", "命令", "试")):
+    if tail and not any(word in tail for word in ACTION_WORDS[lang]):
         problems.append("结尾不是「现在就用」的动作")
 
     # --- the banned phrases ---
