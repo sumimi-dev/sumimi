@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号</title>
-<meta name="description" content="在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及一条能自己查的命令。">
+<meta name="description" content="在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-macos-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="macOS 15 上程序起不来？原因不在你的代码：引擎包少链了一行 C++ 运行时">
-<meta property="og:description" content="在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及一条能自己查的命令。">
+<meta property="og:title" content="macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号">
+<meta property="og:description" content="在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-macos-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,10 +20,10 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="macOS 15 上程序起不来？原因不在你的代码：引擎包少链了一行 C++ 运行时">
-<meta name="twitter:description" content="在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及一条能自己查的命令。">
+<meta name="twitter:title" content="macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号">
+<meta name="twitter:description" content="在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "macOS 15 上程序起不来？原因不在你的代码：引擎包少链了一行 C++ 运行时", "description": "在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及一条能自己查的命令。", "url": "https://sumimi.dev/zh/blog/the-macos-floor/", "mainEntityOfEntity": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号", "description": "在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及两条能自己查的命令。", "url": "https://sumimi.dev/zh/blog/the-macos-floor/", "mainEntityOfEntity": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "macOS 15 上程序起不来？原因不在你的代码：引擎包少链了一行 C++ 运行时", "item": "https://sumimi.dev/zh/blog/the-macos-floor/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-macos-floor/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-macos-floor/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-macos-floor/">
@@ -60,20 +60,20 @@
 
         <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">macOS 15 上程序起不来？原因不在你的代码：引擎包少链了一行 C++ 运行时</h1>
+      <h1 class="page-title">macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号</h1>
       <p class="page-lede">
         在 macOS 15 上，程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。原因我们
-        查到了，修法的代价也量出来了，顺带给你一条能自己查的命令。
+        查到了，修法的代价也量出来了，顺带给你两条能自己查的命令。
       </p>
     </div>
 
     <article class="post-body">
       <!--
         写作者脚手架（不进正文）：
-        画像 —— 初级：在 macOS 上用我们发布的 DuckDB 引擎包构建应用的下游开发者，
-          会写一点 Rust 或 C，不知道 C++ 运行时这件事，30 秒内要知道「是不是我的问题」；
-          高级：维护预编译包或在自己产品里链引擎的工程师，要根因、字节数与验收清单。
-        价值 —— 让下游知道 macOS 15 上起不来的确切原因、修复代价，以及怎么查自己的二进制。
+        画像 —— 初级：在 macOS 上用我们发布的 DuckDB 引擎包构建应用的下游开发者，会写一点 Rust
+          或 C，不知道 C++ 运行时这件事，30 秒内要知道「是不是我的问题」；高级：维护预编译包
+          或在自己产品里链引擎的工程师，要根因、字节数与验收清单。
+        价值 —— 让下游知道 macOS 15 上起不来的确切原因、修法的代价，以及怎么查自己的二进制。
         目标 —— 传播「底线的机器要真的存在」这个做法，并公开该包的现状与修复进展。
         现阶段人群 —— 在 macOS 上用过这个包的人。
       -->
@@ -92,6 +92,75 @@
           <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>。
         </li>
       </ul>
+
+      <h2>一条命令就能复现：程序起不来时长什么样</h2>
+      <p>
+        我们发布编好的 DuckDB 引擎，为的是省下编译时间：DuckDB 的 C++ 编译占整个构建的
+        <strong>91% 到 95%</strong>，16 核 Mac 上要 2 分 24 秒，CI 里每个 target 要 11.5 到
+        20.8 分钟。包里带着引擎归档与链接说明，下游照着说明链接即可。
+      </p>
+      <p>拿发布版 <code>duckdb-2.0.1</code> 的 arm64 包复现（部署目标显式写成 15.0）：</p>
+      <pre><code class="language-bash">pkg=duckdb-2.0.1-aarch64-apple-darwin
+curl -sLO https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-2.0.1/$pkg.tar.xz
+tar xJf $pkg.tar.xz
+clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
+  -Wl,-force_load,$pkg/libduckdb_static_extension_autoregister.a \
+  -lc++ -o cprog
+./cprog</code></pre>
+      <p>程序没起来，dyld 说：</p>
+      <pre><code class="language-text">dyld[8554]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
+  Referenced from: <D4C055A7-2E98-346A-B9B7-017E0D561018> /private/tmp/vmchk/cprog_min15
+  Expected in:     <EB94C9FE-91DA-3E9F-9C45-7B476FEAAEAE> /usr/lib/libc++.1.dylib</code></pre>
+      <p>
+        两个架构表现一致：arm64 原生运行失败，x86_64 在 Rosetta 下同样失败。Rust 程序链接同一个包
+        时失败点更靠后 —— 该符号在这条路径上是延迟绑定，程序得以加载，随后在首次调用时崩溃。
+        结局相同：跑不了。
+      </p>
+      <p>
+        <strong>看到 <code>std::__1::</code> 开头的 <code>Symbol not found</code>，先去看 C++
+        运行时的版本，而不是回头翻自己的代码。</strong>
+      </p>
+
+      <h2>三层原因：符号缺失、运行时借错了地方、底线失控</h2>
+      <h3>一、引擎依赖一个 macOS 15 未提供的符号</h3>
+      <p>
+        DuckDB 以 C++ 实现。引擎归档里有 <strong>66 处未定义引用</strong>，全部指向
+        <code>std::__1::__hash_memory</code> —— C++ 标准库的内部符号：
+      </p>
+      <pre><code class="language-bash">nm -u libduckdb_static.a | grep __hash_memory | wc -l
+# 输出：66</code></pre>
+      <p>
+        arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SDK 接口文件中导出，
+        macOS 15 的运行时没有。因为它是 libc++ 的内部符号，编译期不会报错，缺失发生在运行期。
+      </p>
+
+      <h3>二、链接配置借的是宿主那一份运行时</h3>
+      <p>
+        包内 <code>link.txt</code> 只列两个归档，C++ 运行时由 crate 的 build script 补上（macOS
+        平台为 <code>cargo:rustc-link-lib=dylib=c++</code>），也就是<strong>动态链接宿主机的
+        系统运行时</strong>。
+      </p>
+      <p>
+        这不是「少了一行」—— 上面那条复现命令里 <code>-lc++</code> 本来就在，照样崩。真正的问题
+        是那份运行时来自哪里：macOS 15 的 libc++ 里没有 <code>std::__1::__hash_memory</code>，
+        macOS 26 与 27 的有。下游自己选没选，最终用的都是宿主那一份。
+      </p>
+
+      <h3>三、于是这个包能跑多旧，不再由包自己决定</h3>
+      <p>
+        引擎没坏，变量在运行时。这个包的最低可用版本，实际由下游机器上的 C++ 运行时版本决定，
+        而不是包自己声明的 <code>minos 15.0</code>。故障表面像版本问题，实质是链接配置问题。
+      </p>
+
+      <h3>四、我们的 CI 为什么没拦住</h3>
+      <p>
+        我们的 macOS 产物在 Linux 机器上用 zig 交叉编译，zig 会静态链接自身的 libc++。内部构建
+        路径与下游构建路径并不相同：前者能在 macOS 15 上跑，后者不能。CI 验的是前者。
+      </p>
+      <p>
+        <strong>包自己写的 <code>minos 15.0</code> 不等于它真能跑的版本 —— 构建机比用户机器新，
+        会把一整类缺陷藏起来。</strong>
+      </p>
 
       <h2>macOS 15 看着很老，其实它才是我们在支持的那一版</h2>
       <div class="table-wrap">
@@ -137,75 +206,6 @@
         我们支持 macOS 15 及更新版本，macOS 14 及更早不在支持范围内。
       </p>
 
-      <h2>一条命令就能复现：程序起不来时长什么样</h2>
-      <p>
-        我们发布编好的 DuckDB 引擎，为的是省下编译时间：DuckDB 的 C++ 编译占整个构建的
-        <strong>91% 到 95%</strong>，16 核 Mac 上要 2 分 24 秒，CI 里每个 target 要 11.5 到
-        20.8 分钟。包里带着引擎归档与链接说明，下游照着说明链接即可。
-      </p>
-      <p>拿发布版 <code>duckdb-2.0.1</code> 的 arm64 包复现：</p>
-      <pre><code class="language-bash">pkg=duckdb-2.0.1-aarch64-apple-darwin
-curl -sLO https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-2.0.1/$pkg.tar.xz
-tar xJf $pkg.tar.xz
-clang -O2 -I $pkg cprog.c $pkg/libduckdb_static.a \
-  -Wl,-force_load,$pkg/libduckdb_static_extension_autoregister.a \
-  -lc++ -o cprog
-./cprog</code></pre>
-      <p>程序没起来，dyld 说：</p>
-      <pre><code class="language-text">dyld: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
-  Referenced from: cprog (built for macOS 27.3 which is newer than running OS)
-  Expected in:     /usr/lib/libc++.1.dylib</code></pre>
-      <p>
-        两个架构表现一致：arm64 原生运行失败，x86_64 在 Rosetta 下同样失败。Rust 程序链接同一个包
-        时失败点更靠后 —— 该符号在这条路径上是延迟绑定，程序得以加载，随后在首次调用时崩溃。
-        结局相同：跑不了。
-      </p>
-      <p>
-        <strong>看到 <code>std::__1::</code> 开头的 <code>Symbol not found</code>，先去看 C++
-        运行时的版本，而不是回头翻自己的代码。</strong>
-      </p>
-
-      <h2>三层原因：符号缺失、链接配置遗漏、底线失控</h2>
-      <h3>一、引擎依赖一个 macOS 15 未提供的符号</h3>
-      <p>
-        DuckDB 以 C++ 实现。引擎归档里有 <strong>66 处未定义引用</strong>，全部指向
-        <code>std::__1::__hash_memory</code> —— C++ 标准库的内部符号：
-      </p>
-      <pre><code class="language-bash">nm -u libduckdb_static.a | grep __hash_memory | wc -l
-# 输出：66</code></pre>
-      <p>
-        arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SDK 接口文件中导出，
-        macOS 15 的运行时没有。因为它是 libc++ 的内部符号，编译期不会报错，缺失发生在运行期。
-      </p>
-
-      <h3>二、链接配置借的是宿主那一份运行时</h3>
-      <p>
-        包内 <code>link.txt</code> 只列两个归档，C++ 运行时由 crate 的 build script 补上（macOS
-        平台为 <code>cargo:rustc-link-lib=dylib=c++</code>），也就是<strong>动态链接宿主机的
-        系统运行时</strong>。
-      </p>
-      <p>
-        这不是「少了一行」—— 上面那条复现命令里 <code>-lc++</code> 本来就在，照样崩。真正的问题
-        是那份运行时来自哪里：macOS 15 的 libc++ 里没有 <code>std::__1::__hash_memory</code>，
-        macOS 26 与 27 的有。下游自己选没选，最终用的都是宿主那一份。
-      </p>
-
-      <h3>三、于是这个包能跑多旧，不再由包自己决定</h3>
-      <p>
-        引擎没坏，变量在运行时。这个包的最低可用版本，实际由下游机器上的 C++ 运行时版本决定，
-        而不是包自己声明的 <code>minos 15.0</code>。故障表面像版本问题，实质是链接配置问题。
-      </p>
-
-      <h3>四、我们的 CI 为什么没拦住</h3>
-      <p>
-        我们的 macOS 产物在 Linux 机器上用 zig 交叉编译，zig 会静态链接自身的 libc++。内部构建
-        路径与下游构建路径并不相同：前者能在 macOS 15 上跑，后者不能。CI 验的是前者。
-      </p>
-      <p>
-        <strong>包自己写的 <code>minos 15.0</code> 不等于它真能跑的版本 —— 构建机比用户机器新，
-        会把一整类缺陷藏起来。</strong>
-      </p>
-
       <h2>修起来要花多少：408 KB，其他一切不变</h2>
       <p>方案是让包自带 C++ 运行时，链接说明同步改掉，不再要求下游去链宿主机的系统运行时。</p>
       <div class="table-wrap">
@@ -216,18 +216,22 @@ clang -O2 -I $pkg cprog.c $pkg/libduckdb_static.a \
           <tbody>
             <tr><td><code>libc++.a</code></td><td>2,568,600</td><td>329,664</td></tr>
             <tr><td><code>libc++abi.a</code></td><td>612,574</td><td>78,376</td></tr>
-            <tr><td><strong>合计</strong></td><td><strong>3,181,174</strong></td><td><strong>408,040</strong></tr>
+            <tr><td><strong>合计</strong></td><td><strong>3,181,174</strong></td><td><strong>408,040</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        包增加 408 KB，相对 13.6 MB 的包体积约 3%。链接后的产物体积基本不变：我们自己发的产物
-        内部本就带一份 C++ 运行时。同一段代码改成静态链接 C++ 运行时，产物体积反而减少 2 MB
-        （59,173,336 字节对 61,170,184 字节，同一个源程序、两种链法）—— 运行时随包走不吃体积。
+        包增加 408 KB（两个归档各自压过后的和，单条 xz 流会更小），相对 13.6 MB 的包体积约 3%。
+        链接后的产物体积基本不变：我们自己发的产物内部本就带一份 C++ 运行时。运行时进二进制本身
+        也不是体积灾难 —— 同一个源程序两种链法，Apple 链接器链出来 61,170,184 字节、zig 链出来
+        59,174,432 字节（两者不只差运行时，链接器与链接方式也不同，这个差值不能全算在运行时
+        头上）。
       </p>
       <p>
-        不涉及许可：随包分发的运行时是 LLVM 的 libc++，由构建工具链从源码编译，苹果的 SDK 一件
-        也没有再分发。macOS 26 与 27 上的行为保持不变。
+        方案可验证：随包分发的运行时是构建工具链从 LLVM 的 libc++ 源码编出来的，那份
+        <code>libc++.a</code> 里确实有这个符号 —— <code>nm -g libc++.a | grep -c
+        __hash_memory</code> 得 63。不涉及许可：苹果的 SDK 一件也没有再分发。macOS 26 与 27 上的
+        行为保持不变。
       </p>
       <p>
         配套的流水线改进同步推进。每个包的发布要过七步检查清单，其中两步要真跑引擎：
@@ -241,45 +245,55 @@ clang -O2 -I $pkg cprog.c $pkg/libduckdb_static.a \
         重新可用。</strong>
       </p>
 
-      <h2>你的二进制能跑多旧的 macOS，一条命令就能看</h2>
-      <pre><code class="language-bash">otool -l your-binary | grep -A4 LC_BUILD_VERSION</code></pre>
-      <ul>
-        <li>
-          <code>minos</code> 是编译器部署目标，也就是你声称支持的最老 macOS。
-        </li>
-        <li>
-          <code>sdk</code> 是编译时用的 SDK 版本。
-        </li>
-      </ul>
-      <p>再查两件事：你这个二进制借的是谁的运行时、欠不欠那个符号。</p>
+      <h2>你的二进制中招没中招，两条命令就有答案</h2>
       <pre><code class="language-bash">otool -L your-binary | grep libc++      # 有输出：借了系统的 C++ 运行时
 nm -u your-binary | grep __hash_memory  # 有输出：欠了那个符号，macOS 15 上起不来</code></pre>
       <p>
-        两条都没有输出，才说明它自带了运行时 —— 我们用同一个源程序两种链法验过：动态链宿主
-        运行时的那份欠一个符号、61,170,184 字节；自带运行时的那份不欠、59,173,336 字节。
+        两条都没有输出，才说明运行时在二进制里。再看部署目标是哪个系统：
       </p>
+      <pre><code class="language-bash">otool -l your-binary | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"</code></pre>
+      <ul>
+        <li>
+          <code>LC_BUILD_VERSION</code> 里，<code>minos</code> 是编译器部署目标，也就是你声称支持的
+          最老 macOS；<code>sdk</code> 是编译时用的 SDK 版本。
+        </li>
+        <li>
+          老的 Xcode 写的是 <code>LC_VERSION_MIN_MACOSX</code>，字段名不同（<code>version</code>
+          与 <code>sdk</code>），别把空输出当成「没问题」。
+        </li>
+      </ul>
       <p>
-        dyld 那句「built for macOS 27.3 which is newer than running OS」指的是
-        <strong>minos</strong>，不是 sdk；而且它不是程序起不来的原因，真正的原因是缺失的运行时
-        符号。没显式指定部署目标的一次构建会继承 SDK 版本 —— 上文那个程序就是这样自报 27.3 的。
+        dyld 那句「built for macOS 27.3 which is newer than running OS」说的是
+        <strong>minos</strong>，不是 sdk；它只是提示，不是拒绝 —— 真正让程序起不来的，是缺失的
+        运行时符号。显式写了 <code>-mmacosx-version-min=15.0</code> 的二进制连这句提示都没有。
       </p>
       <p>
         <strong>先看 <code>minos</code>，再看 <code>sdk</code>；然后在旧系统上真跑一次 ——
         一台虚拟机就够，那是我们找到这个问题用的机器。</strong>
       </p>
 
-      <h2>现在就用：先查自己的二进制，再决定要不要等这个包</h2>
+      <h2>现在就用：今天有两条路，不用等</h2>
       <p>
-        如果你的用户里有 macOS 15，两件事现在就做：查一遍你发出去的二进制在哪个系统上就开始起不来，
-        以及在你的发布流程里加一台旧系统机器。下面这条命令能给出第一个答案：
+        如果你的用户里有 macOS 15，两件事现在就做：查一遍你发出去的二进制在哪个系统上就开始起不来
+        （上面那两条命令就够），以及在你的发布流程里加一台旧系统机器。
       </p>
-      <pre><code class="language-bash">otool -l your-binary | grep -A4 LC_BUILD_VERSION</code></pre>
+      <p>如果你要用我们发布的 DuckDB 引擎包，今天先别在 macOS 15 上发布；但不用等：</p>
+      <ul>
+        <li>
+          <strong>自己编引擎</strong> —— 用 <code>bundled</code> 特性，符号自然对上你机器上的 SDK：
+          <pre><code class="language-bash"># Cargo.toml
+duckdb = { package = "duckdbx", version = "0.1", features = ["bundled"] }</code></pre>
+        </li>
+        <li>
+          <strong>用 zig 链接</strong> —— zig 静态链它自己那份 libc++，运行时进二进制：
+          <pre><code class="language-bash">cargo zigbuild --release --target aarch64-apple-darwin</code></pre>
+          我们发出去的 macOS 产物就是这么编的，sumimi 0.22.0 在 macOS 15.7.7 上实测跑通。
+        </li>
+      </ul>
       <p>
-        如果你要用我们发布的 DuckDB 引擎包，今天先别在 macOS 15 上发布；但不用等：改用
-        <code>bundled</code> 特性自己编引擎，符号自然对上你机器上的 SDK；或者把工具链那份静态
-        libc++ 链进你的二进制（上面那两条命令就是验它的）。修复进度与验收清单在
-        <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>，
-        下一版包会自带 C++ 运行时，并把七步检查做满。
+        修复进度与验收清单在
+        <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>：下一版包会自带
+        C++ 运行时，并把七步检查做满。
       </p>
     </article>
 
