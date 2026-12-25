@@ -15,7 +15,7 @@ use anyhow::Result;
 use chrono::NaiveDateTime;
 
 use crate::models::{
-    BreakdownRow, EventRow, MetricsSummary, SessionRow, Website,
+    BreakdownRow, CountryMetrics, EventRow, MetricsSummary, SessionRow, Website,
 };
 
 /// A time window (start inclusive, end exclusive).
@@ -712,6 +712,9 @@ pub trait Storage: Send + Sync {
 
     /// Break a website down over one dimension.
     fn breakdown(&self, query: &ReportQuery, dimension: Dimension) -> Result<Vec<BreakdownRow>>;
+
+    /// **The aggregate of every country over a window** — the map's hover.
+    fn country_metrics(&self, query: &ReportQuery) -> Result<Vec<CountryMetrics>>;
 
     /// Page views over time.
     fn timeseries(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>>;

@@ -734,6 +734,24 @@ pub struct MetricsSummary {
     pub visit_duration: MetricValue,
 }
 
+/// **One country's aggregate over a window** — the map's hover.
+///
+/// The breakdown gives one number per country (its visitors); the hover
+/// wants the country's own summary — the three counts the site's tiles
+/// show, grouped by where the traffic came from.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CountryMetrics {
+    /// The country code — the `region` column; `unknown` when there is none.
+    pub name: String,
+    /// The page views from that country.
+    pub pageviews: i64,
+    /// The visitors from that country.
+    pub visitors: i64,
+    /// The visits from that country.
+    pub visits: i64,
+}
+
 /// One row of a breakdown.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -977,6 +995,8 @@ pub enum ReportKind {
     Devices,
     /// The region breakdown.
     Regions,
+    /// **The aggregate of every country** — the map's hover.
+    CountryMetrics,
     /// The language breakdown.
     Languages,
     /// The screen size breakdown.
@@ -1003,7 +1023,7 @@ pub enum ReportKind {
 
 impl ReportKind {
     /// Every report, in the order the API lists them.
-    pub fn all() -> [ReportKind; 18] {
+    pub fn all() -> [ReportKind; 19] {
         [
             ReportKind::Summary,
             ReportKind::Timeseries,
@@ -1013,6 +1033,7 @@ impl ReportKind {
             ReportKind::Os,
             ReportKind::Devices,
             ReportKind::Regions,
+            ReportKind::CountryMetrics,
             ReportKind::Subdivisions,
             ReportKind::Cities,
             ReportKind::Languages,

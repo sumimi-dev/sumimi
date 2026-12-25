@@ -443,6 +443,32 @@ pub fn breakdown(
     Statement::of(sql, filters.values().to_vec())
 }
 
+/// **The aggregate of every country over a window.**
+///
+/// **The same three counts the summary gives, grouped by the country** ⇒ ⇒ ⇒
+/// — the map's hover wants the country's own numbers, not one of them ⇒ ⇒ ⇒.
+///
+/// **The rule is the summary's rule** ⇒ ⇒ (the visitors and the visits are
+/// counted over the groups that have at least one page view) ⇒ ⇒ ⇒ — so the
+/// countries add up to the site.
+pub fn country_metrics(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
+    let filters = Filters::new(query, dialect);
+    let sql = format!(
+        "SELECT COALESCE({column}, 'unknown') AS name,
+                COUNT(*) FILTER (WHERE {pageviews}) AS pageviews,
+                COUNT(DISTINCT CASE WHEN {pageviews} THEN session_id END) AS visitors,
+                COUNT(DISTINCT CASE WHEN {pageviews} THEN visit_id END) AS visits
+         FROM {table} WHERE {filters}
+         GROUP BY name
+         ORDER BY visitors DESC, name ASC",
+        column = Dimension::Region.column(),
+        pageviews = PAGEVIEWS,
+        table = dialect.event_table(&query.website_id),
+        filters = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
 /// The page views over time.
 pub fn timeseries(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
     let filters = Filters::new(query, dialect);

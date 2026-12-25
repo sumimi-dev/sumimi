@@ -12,7 +12,9 @@ use chrono::NaiveDateTime;
 use duckdb::types::Value;
 use duckdb::Connection;
 
-use crate::models::{BreakdownRow, EventRow, Hit, MetricsSummary, MetricValue, SessionRow, Website};
+use crate::models::{
+    BreakdownRow, CountryMetrics, EventRow, Hit, MetricsSummary, MetricValue, SessionRow, Website,
+};
 use crate::pool::Db;
 use crate::query::{Dialect, Granularity, Param};
 use crate::storage::{
@@ -385,6 +387,12 @@ impl Storage for Db {
         self.ensure_site(&query.website_id)?;
         let dialect = self.dialect();
         self.with_read(|conn| breakdown(conn, query, dimension, &dialect))
+    }
+
+    fn country_metrics(&self, query: &ReportQuery) -> Result<Vec<CountryMetrics>> {
+        self.ensure_site(&query.website_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| country_metrics(conn, query, &dialect))
     }
 
     fn timeseries(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
@@ -959,6 +967,28 @@ fn breakdown(
             name,
             value: row.get(1)?,
             date: None,
+        });
+    }
+    Ok(out)
+}
+
+/// **The aggregate of every country** — the map's hover.
+fn country_metrics(
+    conn: &Connection,
+    query: &ReportQuery,
+    dialect: &Duck,
+) -> Result<Vec<CountryMetrics>> {
+    let statement = crate::query::country_metrics(query, dialect);
+
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(CountryMetrics {
+            name: row.get(0)?,
+            pageviews: row.get(1)?,
+            visitors: row.get(2)?,
+            visits: row.get(3)?,
         });
     }
     Ok(out)

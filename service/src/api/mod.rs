@@ -503,6 +503,10 @@ pub fn router(state: AppState) -> Router {
             get(stats::countries),
         )
         .route(
+            "/api/websites/{id}/stats/regions/metrics",
+            get(stats::region_metrics),
+        )
+        .route(
             "/api/websites/{id}/stats/languages",
             get(stats::languages),
         )

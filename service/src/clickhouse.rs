@@ -37,7 +37,8 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::models::{
-    BreakdownRow, EventRow, Hit, MetricsSummary, MetricValue, Revenue, SessionRow, Website,
+    BreakdownRow, CountryMetrics, EventRow, Hit, MetricsSummary, MetricValue, Revenue, SessionRow,
+    Website,
 };
 use crate::query::{Dialect, Granularity, Param, Statement};
 use crate::storage::{
@@ -1251,6 +1252,19 @@ impl Storage for ClickHouseBackend {
                 value: int_of(row, "value"),
                 url: None,
                 date: None,
+            })
+            .collect())
+    }
+
+    fn country_metrics(&self, query: &ReportQuery) -> Result<Vec<CountryMetrics>> {
+        let rows = self.query(&crate::query::country_metrics(query, &ChDialect))?;
+        Ok(rows
+            .iter()
+            .map(|row| CountryMetrics {
+                name: text_of(row, "name").unwrap_or_default(),
+                pageviews: int_of(row, "pageviews"),
+                visitors: int_of(row, "visitors"),
+                visits: int_of(row, "visits"),
             })
             .collect())
     }

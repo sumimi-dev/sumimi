@@ -24,7 +24,7 @@ use futures_util::Sink;
 use tokio_postgres::{NoTls, Row, Transaction};
 
 use crate::models::{Revenue,
-    BreakdownRow, EventRow, Hit, MetricsSummary, MetricValue,
+    BreakdownRow, CountryMetrics, EventRow, Hit, MetricsSummary, MetricValue,
     SessionRow, Website,
 };
 use crate::storage::{
@@ -1507,6 +1507,26 @@ impl Storage for PostgresBackend {
                     name,
                     value: bigint(row, 1)?,
                     date: None,
+                });
+            }
+            Ok(out)
+        })
+    }
+
+    fn country_metrics(&self, query: &ReportQuery) -> Result<Vec<CountryMetrics>> {
+        self.with(|client| async move {
+            let statement = crate::query::country_metrics(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            let rows = client.query(statement.sql.as_str(), &params).await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                out.push(CountryMetrics {
+                    name: row.try_get(0)?,
+                    pageviews: bigint(row, 1)?,
+                    visitors: bigint(row, 2)?,
+                    visits: bigint(row, 3)?,
                 });
             }
             Ok(out)

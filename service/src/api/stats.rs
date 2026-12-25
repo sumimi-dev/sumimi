@@ -118,6 +118,7 @@ pub fn run_report(
         ReportKind::Regions => {
             serde_json::to_value(storage.breakdown(&query, Dimension::Region)?)?
         }
+        ReportKind::CountryMetrics => serde_json::to_value(storage.country_metrics(&query)?)?,
         ReportKind::Languages => {
             serde_json::to_value(storage.breakdown(&query, Dimension::Language)?)?
         }
@@ -372,6 +373,27 @@ pub async fn regions(
     Query(query): Query<crate::models::StatsQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     breakdown(state, id, query, ReportKind::Regions).await
+}
+
+/// `GET /api/websites/{id}/stats/regions/metrics` — **every country's aggregate**.
+///
+/// **The map's hover wants the country's own summary** ⇒ ⇒ ⇒ — the breakdown gives
+/// one number per country (its visitors) ⇒ ⇒ ⇒ and the hover wants the same
+/// three counts the tiles show, grouped by where the traffic came from ⇒ ⇒ ⇒.
+///
+/// **It is a separate report** ⇒ ⇒ ⇒ — the breakdown's own answer is the one the
+/// Umami API promises, and that shape does not change ⇒ ⇒ ⇒.
+pub async fn region_metrics(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<crate::models::StatsQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let spec = ReportSpec {
+        website: id,
+        report: ReportKind::CountryMetrics,
+        query,
+    };
+    Ok(Json(cached_report(&state, &spec)?))
 }
 
 /// `GET /api/websites/{id}/stats/countries` — **the Umami name for the same report**.

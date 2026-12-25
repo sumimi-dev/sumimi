@@ -16,7 +16,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use sumimi_service::models::{BreakdownRow, EventRow, Hit, MetricsSummary, Revenue, SessionRow, Website};
+use sumimi_service::models::{
+    BreakdownRow, CountryMetrics, EventRow, Hit, MetricsSummary, Revenue, SessionRow, Website,
+};
 use sumimi_service::pool::Db;
 use sumimi_service::storage::{
     Dimension, ReportQuery, SessionEvent, Storage, StorageStats, SummaryMetrics, WebsitePatch,
@@ -192,6 +194,9 @@ impl Storage for FlakyStorage {
     }
     fn breakdown(&self, query: &ReportQuery, dimension: Dimension) -> Result<Vec<BreakdownRow>> {
         self.inner.breakdown(query, dimension)
+    }
+    fn country_metrics(&self, query: &ReportQuery) -> Result<Vec<CountryMetrics>> {
+        self.inner.country_metrics(query)
     }
     fn timeseries(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
         self.inner.timeseries(query)

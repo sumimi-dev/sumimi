@@ -30,7 +30,7 @@ use anyhow::Result;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::models::{
-    BreakdownRow, EventRow, Hit, MetricsSummary, MetricValue, Revenue, SessionRow, Website,
+    BreakdownRow, CountryMetrics, EventRow, Hit, MetricsSummary, MetricValue, Revenue, SessionRow, Website,
 };
 use crate::pool::{Pool, Pooled};
 use crate::query::{Dialect, Granularity, Param};
@@ -2408,6 +2408,12 @@ fn write_otel(
         })
     }
 
+    fn country_metrics(&self, query: &ReportQuery) -> Result<Vec<CountryMetrics>> {
+        self.with_reader_for(&query.website_id, |conn| {
+            country_metrics(conn, query, &self.dialect())
+        })
+    }
+
     fn timeseries(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
         self.with_reader_for(&query.website_id, |conn| timeseries(conn, query, &self.dialect()))
     }
@@ -2969,6 +2975,30 @@ fn breakdown(
             name,
             value: row.get(1)?,
             date: None,
+        });
+    }
+    Ok(out)
+}
+
+/// **The aggregate of every country** — the map's hover.
+fn country_metrics(
+    conn: &Connection,
+    query: &ReportQuery,
+    dialect: &SqliteDialect,
+) -> Result<Vec<CountryMetrics>> {
+    let statement = crate::query::country_metrics(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(params.as_slice())?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(CountryMetrics {
+            name: row.get(0)?,
+            pageviews: row.get(1)?,
+            visitors: row.get(2)?,
+            visits: row.get(3)?,
         });
     }
     Ok(out)
