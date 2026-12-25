@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>我们关于分析数据存储的六条主张（附实测数）</title>
-<meta name="description" content="网站分析产品存的是只增不改的数据。下面六条是我们用实测定下来的设计原则：每一条是什么、支撑它的那个数、以及想看完整实验的入口。">
+<title>你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样</title>
+<meta name="description" content="你的分析数据在盘上占多少，取决于六条存储规则。我们是每次页面浏览 21 字节。这里有六条主张、每条背后的实测数，以及三个你能在自己实例上跑的检查。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-retrospective/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="我们关于分析数据存储的六条主张（附实测数）">
-<meta property="og:description" content="网站分析产品存的是只增不改的数据。下面六条是我们用实测定下来的设计原则：每一条是什么、支撑它的那个数、以及想看完整实验的入口。">
+<meta property="og:title" content="你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样">
+<meta property="og:description" content="你的分析数据在盘上占多少，取决于六条存储规则。我们是每次页面浏览 21 字节。这里有六条主张、每条背后的实测数，以及三个你能在自己实例上跑的检查。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-retrospective/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="我们关于分析数据存储的六条主张（附实测数）">
-<meta name="twitter:description" content="网站分析产品存的是只增不改的数据。下面六条是我们用实测定下来的设计原则：每一条是什么、支撑它的那个数、以及想看完整实验的入口。">
+<meta name="twitter:title" content="你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样">
+<meta name="twitter:description" content="你的分析数据在盘上占多少，取决于六条存储规则。我们是每次页面浏览 21 字节。这里有六条主张、每条背后的实测数，以及三个你能在自己实例上跑的检查。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "我们关于分析数据存储的六条主张（附实测数）", "description": "网站分析产品存的是只增不改的数据。下面六条是我们用实测定下来的设计原则：每一条是什么、支撑它的那个数、以及想看完整实验的入口。", "url": "https://sumimi.dev/zh/blog/the-retrospective/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-retrospective/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "我们关于分析数据存储的六条主张（附实测数）", "item": "https://sumimi.dev/zh/blog/the-retrospective/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样", "description": "你的分析数据在盘上占多少，取决于六条存储规则。我们是每次页面浏览 21 字节。这里有六条主张、每条背后的实测数，以及三个你能在自己实例上跑的检查。", "url": "https://sumimi.dev/zh/blog/the-retrospective/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-retrospective/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样", "item": "https://sumimi.dev/zh/blog/the-retrospective/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-retrospective/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-retrospective/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-retrospective/">
 <meta name="color-scheme" content="light dark">
@@ -60,33 +60,36 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
-      <h1 class="page-title">我们关于分析数据存储的六条主张（附实测数）</h1>
+      <h1 class="page-title">你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样</h1>
       <p class="page-lede">
-        <p>一个网站分析产品要存的东西，是<strong>只增不改</strong>的。这件事决定了后面几乎所有的选择：怎么排、怎么压、怎么查、什么时候敢删。下面六条是我们用实测定下来的，每一条后面都有数。</p><p>想看某一条的完整实验，往下翻；有六条之外的疑问，末尾有链接。</p>
+        <p><strong>你的分析数据在盘上应该是每次页面浏览 21 字节左右，而下面六条主张，每一条都是把它压到这个数的实测。</strong>一个网站分析产品要存的东西是<strong>只增不改</strong>的 —— 这件事决定了后面几乎所有的选择：怎么排、怎么压、怎么查、什么时候敢删。下面六条是我们用实测定下来的，每一条后面都有数。</p><p>想看某一条的完整实验，往下翻；有六条之外的疑问，末尾有链接。</p>
       </p>
     </div>
 
     <article class="post-body">
+<!--
+  画像：初级 = 在小 VPS 上自托管分析、想知道自己的盘会不会满；高级 = 做存储/引擎选型的人。
+  价值：让读者知道自己该为每次页面浏览付多少盘，并能在自己的实例上核出这个数。
+  目标：传播「六条存储主张都有实测支撑」这件事，并推动读者装上实例后跑那三个检查。
+  人群：先写给初级（小 VPS 的自托管站长），高级读者顺着表格与链接往下核。
+-->
 <p>
-  你在装一个网站分析产品的时候，真正要决定的是一件很具体的事：<strong>这些事件数据在你的盘上到底长什么样</strong>。
+  你在小 VPS 上跑 Sumimi 时，决定你半夜能不能睡着的那个数，是每次页面浏览要在盘上花多少字节。
+  <strong>开着冷层，我们的是每次页面浏览 21 字节</strong> —— 而下面六条主张就是走到这个数的路。
+  这个数背后要决定的是一件很具体的事：<strong>这些事件数据在你的盘上到底长什么样</strong>；
   这个决定往下会推出很多别的决定 —— 要不要加索引、能不能换引擎、备份要备什么、什么时候可以放心删热层。
+  每一条主张都是一句能被检验的话、一个支撑它的数，以及一个写着完整实验的入口。你不需要读完那六篇才能用我们的产品；
+  但如果你想判断我们某个设计是不是拍脑袋的，这六条就是答案。
 </p>
-<p>
-  我们把这些决定背后的六条主张写在了下面。每一条都是一句能被检验的话、一个支撑它的数，
-  以及一个写着完整实验的入口。你不需要读完那六篇才能用我们的产品，但如果你想判断我们某个设计是不是拍脑袋的，
-  这六条就是答案。
-</p>
+<ul>
+  <li><strong>受影响的是谁：</strong>在小机器上跑这个产品的人 —— 512 MB 内存、20 GB 磁盘。如果你担心的是盘被写满，看<strong>存储</strong>那一行；如果你担心的是进程因为占内存太多被杀掉，看<strong>内存</strong>那一行 —— 而它恰恰是最容易被人忘掉的一行。</li>
+  <li><strong>不受影响的是谁：</strong>已经拿到自己要的东西的人。这六条主张不改变你使用产品的方式，只改变数据怎么存；而如果你根本不换存储引擎，主张③对你只是一句安心话，不是活儿。</li>
+  <li><strong>现在的状态：</strong>六条都是量出来的，不是规划出来的 —— 四轮量测，每一轮各有一篇文章挂在下面的表里；而且冷层默认是开的（<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>），所以新装的实例已经在跑这一篇里的数。</li>
+</ul>
 
-<h2>三个目标与四个优先级</h2>
+<h2>我们优先优化什么：存储第一，内存第二，查询速度最后</h2>
 <p>
   先说这三样东西，因为六条主张都是为它们服务的。我们给自己定了三个目标：
-</p>
-<p>
-  <strong>如果你只跑一台小 VPS，第一行是你要读的那一行。</strong>下面这四行是
-  <strong>四件要盯住的事</strong> —— 存储、内存、写入速度、查询速度 —— 不是四种机器配置，
-  也不是四种部署方式。这四件事都可以问同一个二进制：它跑在一台 512 MB 的机器上会怎么样。
-  你担心的是盘被写满，那就看<strong>存储</strong>那一行；你担心的是进程因为占内存太多被杀掉，
-  那就看<strong>内存</strong>那一行。行的顺序就是我们在这些数上愿意付代价的顺序，理由写在同一行里。
 </p>
 <ol>
   <li><strong>存储做到极致</strong> —— 让小 VPS 的磁盘静静地放上几年，不因磁盘不足中断</li>
@@ -98,8 +101,13 @@
   先把存储做到极致，再让内存不爆，再把写快，最后才是查得快。
 </p>
 <p>
+  下面这四行是<strong>四件要盯住的事</strong> —— 存储、内存、写入速度、查询速度 —— 不是四种机器配置，
+  也不是四种部署方式。这四件事都可以问同一个二进制：它跑在一台 512 MB 的机器上会怎么样。
+  行的顺序就是我们在这些数上愿意付代价的顺序，理由写在同一行里。
+</p>
+<p>
   下面这张表把这三个目标、四个优先级和它们对应的数放在一起。<strong>第四列是数</strong>，
-  第五列是那件事在数据里长什么样 —— 想知道机制，点最后一列那一篇。
+  第五列是那件事在数据里长什么样，最后一列是量它的那一轮 —— 想看机制，点最后一列那一篇。
 </p>
 <p>
   <strong>最后那一列要当成条件来读，不是当成来源。</strong>这四个数来自<strong>四轮不同的量测</strong>，
@@ -166,8 +174,11 @@
   一行。第三行和第四行（写入速度、查询速度）只在站点忙的时候才感觉得到，而在一台小机器上，
   无论走哪条路，服务器占的内存都是平的。
 </p>
+<p>
+  <strong>小 VPS 上磁盘是第一堵墙，内存是杀掉进程的那一个 —— 所以先读第一行和第二行；另两行要等站点忙起来才管用。</strong>
+</p>
 
-<h2>六条主张</h2>
+<h2>六条主张，每条背后都有一个数</h2>
 <p>
   这六条是同一件事的六个面：<strong>一个网站分析产品该怎么存事件数据</strong>。
   每一行给的是一句能被检验的话、支撑它的那一个数，以及哪一篇写了完整实验 —— 先看第一列，再看第三列。
@@ -228,8 +239,7 @@
   </table>
 </div>
 <p>
-  读成人话：<strong>决定你盘上有多少字节的，是顺序、单位和形状；决定你查得快不快的，是索引；决定你能不能换引擎的，是那一份只写一次的形状。</strong>
-  三件事分开，管起来就清楚多了。
+  <strong>决定你盘上有多少字节的，是顺序、单位和形状；决定你查得快不快的，是索引；决定你能不能换引擎的，是那一份只写一次的形状 —— 三件分开的事，每一件都能单独管住。</strong>
 </p>
 
 <h2>这些数是怎么量的，怎么读</h2>
@@ -245,8 +255,11 @@
   还有一件事要说明白：<strong>每个数背后都有一次亏掉的交易</strong>。属性内联省了 97.3% 的盘，换来的是过滤慢十倍；
   列存省了 21.9 倍的盘，换来的是小批写入慢十倍多。只报赚的那一半的不是量测，所以我们把亏的也写着。
 </p>
+<p>
+  <strong>少了条件的数不是数，是印象 —— 这里每一个数都带着量它的那一轮。</strong>
+</p>
 
-<h2>你的流量，你的盘</h2>
+<h2>你的流量，你的盘：每次页面浏览 21 字节</h2>
 <p>
   上面那些数都是拿<strong>一百万次访问</strong>量的，那比一个个人博客一年看到的都多。这里把同一场
   量测缩到你的尺度。那一轮的一百万次访问里有 <strong>2,439,233 次页面浏览</strong>，
@@ -279,8 +292,11 @@
   （<code>SUMIMI_COLD_INTERVAL_SECS=0</code>；默认是 <code>3600</code>，所以新装的实例是小的那个数）。另外它只算行 —— 索引和
   操作系统自己占的文件不在里面。
 </p>
+<p>
+  <strong>每次页面浏览大约 21 字节的话，一个普通站的历史装在一块你再也不用想的盘上 —— 把盘写满的是爬虫和机器人循环，不是博客。</strong>
+</p>
 
-<h2>你可以带走的东西</h2>
+<h2>记住这六句</h2>
 <p>
   如果你只记住六句，是这六句：
 </p>
@@ -295,8 +311,11 @@
 <p>
   想看某一条的完整实验 —— 怎么搭的、量了几轮、哪里翻车了、亏在哪儿 —— 从上面那张表的最后一列进去。
 </p>
+<p>
+  <strong>事件数据只增不改；决定字节的是顺序、单位和形状，决定查询速度的是索引，决定能不能换引擎的是那一份只写一次的形状。</strong>
+</p>
 
-<h2>你可以自己查什么</h2>
+<h2>你现在就能自己查什么</h2>
 <p>
   三件你现在就能在自己的机器上查的事，用的全是已经装好的东西。
 </p>
@@ -306,7 +325,7 @@
     才有意义</em> —— 在那之前没什么可量的。数据是一个目录、一个站一个文件。
     那些站文件<strong>平铺</strong>在同一个目录里，名字是
     <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> —— 底下没有子目录：
-    <pre class="shell"><code>du -sh /var/lib/sumimi/
+    <pre><code class="language-bash">du -sh /var/lib/sumimi/
 du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
     <p>
       把第二个数除以 <code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的<strong>页面浏览数</strong>，你就有
@@ -317,7 +336,7 @@ du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
   <li>
     <strong>你的历史是在 Parquet 里，还是还在 DuckDB 自己的文件里</strong> —— 这决定了主张①对你
     值 8.5% 还是 1.6%。<em>同样，这需要一个已经跑起来的实例</em>：
-    <pre class="shell"><code>find /var/lib/sumimi -name '*.parquet' | head
+    <pre><code class="language-bash">find /var/lib/sumimi -name '*.parquet' | head
 ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
     <p>
       数据目录里有 Parquet 文件，说明冷层开着，你该按 8.5% 预期。如果全是一个
@@ -328,7 +347,7 @@ ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
   <li>
     <strong>属性是内联在行里的，还是在另一张表里</strong> —— 主张②那 37 倍的差别。向服务器要一条
     原始事件。<em>这一条需要一个跑着的实例和一个 API token</em>：
-    <pre class="shell"><code>curl -s https://你的域名/api/websites/&lt;site-id&gt;/events \
+    <pre><code class="language-bash">curl -s https://你的域名/api/websites/&lt;site-id&gt;/events \
   -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
     <p>
       如果每条事件回来就带着自己的属性（在 <code>data</code> 字段里），那是内联在行里的
@@ -343,15 +362,16 @@ ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
   就会按它执行。按上面那些数，一个普通站点不需要；被爬虫爬的站点需要，而盘就是被那些撑满的。
 </p>
 <p>
-  <strong>要是你还没装：</strong>先装上，让它收一点流量，再用上面那三条命令量一量<strong>你自己的</strong>
-  每次页面浏览多少字节。<strong>大约 21 字节</strong>就说明部署是对的；如果出来是好几倍，说明你的设置里
-  存了比行更多的东西 —— 而上面那六条主张讲的就是这一件事。
-</p>
-<p>
   还想往下读：<a href="/zh/storage/">六条原则的完整版本</a>（每一条一页，展开讲机制）·
   <a href="/zh/blog/">全部文章</a> ·
   <a href="/zh/blog/version-by-version/">存储是怎么一版一版变的</a>（每一版动了什么、动了多少）·
   <a href="/zh/blog/after-the-migration/">把 umami 的库搬过来</a>（别人的库搬进来之后有多重）。
+</p>
+<p>
+  <strong>要是你还没装：</strong>先装上，让它收一点流量，然后跑上面第一个检查 ——
+  <code>du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code> —— 再除以
+  <code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的页面浏览数。<strong>大约 21 字节</strong>
+  就说明部署是对的；如果出来是好几倍，说明你的设置里存了比行更多的东西 —— 而上面那六条主张讲的就是这一件事。
 </p>
     </article>
 

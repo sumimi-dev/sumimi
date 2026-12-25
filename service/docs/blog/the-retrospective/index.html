@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Six claims about how we store analytics data — with the numbers</title>
-<meta name="description" content="A web analytics product stores data that is only ever appended to. Six design principles, each with the measurement behind it and a link to the full experiment.">
+<title>Your analytics data should cost 21 bytes per page view: three checks tell you if yours does</title>
+<meta name="description" content="What your analytics data costs on disk is decided by six storage rules. Ours is 21 bytes per page view. Here are the six claims, the measurement behind each one, and three checks you can run on your own instance.">
 <link rel="canonical" href="https://sumimi.dev/blog/the-retrospective/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Six claims about how we store analytics data — with the numbers">
-<meta property="og:description" content="A web analytics product stores data that is only ever appended to. Six design principles, each with the measurement behind it and a link to the full experiment.">
+<meta property="og:title" content="Your analytics data should cost 21 bytes per page view: three checks tell you if yours does">
+<meta property="og:description" content="What your analytics data costs on disk is decided by six storage rules. Ours is 21 bytes per page view. Here are the six claims, the measurement behind each one, and three checks you can run on your own instance.">
 <meta property="og:url" content="https://sumimi.dev/blog/the-retrospective/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Six claims about how we store analytics data — with the numbers">
-<meta name="twitter:description" content="A web analytics product stores data that is only ever appended to. Six design principles, each with the measurement behind it and a link to the full experiment.">
+<meta name="twitter:title" content="Your analytics data should cost 21 bytes per page view: three checks tell you if yours does">
+<meta name="twitter:description" content="What your analytics data costs on disk is decided by six storage rules. Ours is 21 bytes per page view. Here are the six claims, the measurement behind each one, and three checks you can run on your own instance.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Six claims about how we store analytics data — with the numbers", "description": "A web analytics product stores data that is only ever appended to. Six design principles, each with the measurement behind it and a link to the full experiment.", "url": "https://sumimi.dev/blog/the-retrospective/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-retrospective/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Six claims about how we store analytics data — with the numbers", "item": "https://sumimi.dev/blog/the-retrospective/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your analytics data should cost 21 bytes per page view: three checks tell you if yours does", "description": "What your analytics data costs on disk is decided by six storage rules. Ours is 21 bytes per page view. Here are the six claims, the measurement behind each one, and three checks you can run on your own instance.", "url": "https://sumimi.dev/blog/the-retrospective/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-retrospective/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your analytics data should cost 21 bytes per page view: three checks tell you if yours does", "item": "https://sumimi.dev/blog/the-retrospective/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-retrospective/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-retrospective/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-retrospective/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,38 +59,38 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>6 min read</span></p>
-      <h1 class="page-title">Six claims about how we store analytics data — with the numbers</h1>
+      <h1 class="page-title">Your analytics data should cost 21 bytes per page view: three checks tell you if yours does</h1>
       <p class="page-lede">
-        <p>The things a web analytics product stores are <strong>only ever appended to</strong>. That single fact decides nearly everything after it: how the rows are ordered, how they are compressed, how they are queried, and when it is safe to delete. Below are six claims we settled by measurement, each with the number behind it.</p><p>Follow the link in any row to see the full experiment. For questions the six do not answer, the links are at the end.</p>
+        <p><strong>Your analytics data should cost about 21 bytes per page view on disk, and every one of the six claims below is a measurement that got it there.</strong> What a web analytics product stores is <strong>only ever appended to</strong> — that single fact decides nearly everything after it: how the rows are ordered, how they are compressed, how they are queried, and when it is safe to delete. Below are six claims we settled by measurement, each with the number behind it.</p><p>Follow the link in any row to see the full experiment. For questions the six do not answer, the links are at the end.</p>
       </p>
     </div>
 
     <article class="post-body">
+<!--
+  画像：初级 = 在小 VPS 上自托管分析、想知道自己的盘会不会满；高级 = 做存储/引擎选型的人。
+  价值：让读者知道自己该为每次页面浏览付多少盘，并能在自己的实例上核出这个数。
+  目标：传播「六条存储主张都有实测支撑」这件事，并推动读者装上实例后跑那三个检查。
+  人群：先写给初级（小 VPS 的自托管站长），高级读者顺着表格与链接往下核。
+-->
 <p>
-  When you are putting a web analytics product on a machine, there is one decision that matters more than the
-  rest: <strong>what your event data actually looks like on the disk</strong>. Everything else follows from it —
-  whether you need indexes, whether you can change engines, what a backup has to contain, and when it becomes
-  safe to delete the hot tier.
+  If you run Sumimi on a small VPS, the number that decides whether you sleep at night is how many bytes of disk
+  each page view costs. <strong>Ours is 21 bytes per page view with the cold tier on</strong> — and the six claims
+  below are how we got there. The decision behind that number is <strong>what your event data actually looks like
+  on the disk</strong>, and everything else follows from it — whether you need indexes, whether you can change
+  engines, what a backup has to contain, and when it becomes safe to delete the hot tier. Each claim is a sentence
+  you can check, the number that holds it up, and a link to the experiment in full. You do not have to read the six
+  experiments to run the product; if you want to know whether a particular design decision was measured or guessed,
+  this is the answer.
 </p>
-<p>
-  The six claims below are what we settled that question with. Each one is a sentence you can check, the number
-  that holds it up, and a link to the experiment in full. You do not have to read the six experiments to run the
-  product. But if you want to know whether a particular design decision was measured or guessed, this is the
-  answer.
-</p>
+<ul>
+  <li><strong>Who is affected:</strong> anyone running the product on a small box — 512 MB of RAM, a 20 GB disk. If your worry is the disk filling up, the <strong>Storage</strong> row is yours; if it is the process being killed for using too much RAM, the <strong>Memory</strong> row is yours, and it is the one people forget.</li>
+  <li><strong>Who is not affected:</strong> readers who already have what they came for. The six claims do not change how you use the product, only how the data is stored; and if you never change the storage engine, claim ③ is reassurance rather than a task.</li>
+  <li><strong>Where it stands:</strong> all six claims are measured, not planned — four measurement rounds, each with its own article linked from the tables below, and the cold tier on by default (<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>), so a fresh install already runs on the numbers in this article.</li>
+</ul>
 
-<h2>Three goals, four priorities</h2>
+<h2>What we optimise for: storage first, memory second, query speed last</h2>
 <p>
   These come first, because all six claims serve them. We set ourselves three goals:
-</p>
-<p>
-  <strong>If you only run one small VPS, read the first row.</strong> The four rows below are
-  <strong>four things to watch</strong> — storage, memory, write speed, query speed — not four
-  kinds of machine and not four kinds of deployment. Every one of them is a question you can
-  have about the same one binary running on a 512 MB box. If your worry is the disk filling up,
-  the <strong>Storage</strong> row is yours; if your worry is the process being killed for
-  using too much RAM, the <strong>Memory</strong> row is yours. The order of the rows is the
-  order we were willing to pay for them in, and the reason is on the same row.
 </p>
 <ol>
   <li><strong>Take storage as far as it goes</strong> — so that a small VPS's disk can sit there for years without the service stopping for lack of disk</li>
@@ -102,9 +102,15 @@
   and measure</strong>: storage first, then memory must not explode, then write speed, and query speed last.
 </p>
 <p>
-  The table below puts the three goals, the four priorities and the numbers behind them side by side.
-  <strong>The fourth column is the number</strong>; the fifth is what that thing looks like in the data. Follow the
-  last column for the mechanism.
+  The four rows below are <strong>four things to watch</strong> — storage, memory, write speed, query speed — not
+  four kinds of machine and not four kinds of deployment. Every one of them is a question you can have about the
+  same one binary running on a 512 MB box. The order of the rows is the order we were willing to pay for them in,
+  and the reason is on the same row.
+</p>
+<p>
+  The table puts the three goals, the four priorities and the numbers behind them side by side.
+  <strong>The fourth column is the number</strong>; the fifth is what that thing looks like in the data, and the
+  last column is the round that measured it — follow it for the mechanism.
 </p>
 <p>
   <strong>Read the last column of the table as a condition, not as a source.</strong> These four numbers come
@@ -171,14 +177,17 @@
   disk gives out.
 </p>
 <p>
-  For a reader on a small VPS, the practical version of that is: <strong>read row one and row two.</strong>
-  Row one (storage) is how much disk your history takes; row two (memory) is the one that gets your
-  process killed — and it is the one people forget. Rows three and four (write speed, query speed)
-  are the ones you feel only when the site is busy, and on a small box the server keeps its memory
-  flat either way.
+  For a reader on a small VPS, the practical version of that is: <strong>read row one and row two.</strong> Row
+  one (storage) is how much disk your history takes; row two (memory) is the one that gets your process killed —
+  and it is the one people forget. Rows three and four (write speed, query speed) are the ones you feel only
+  when the site is busy, and on a small box the server keeps its memory flat either way.
+</p>
+<p>
+  <strong>On a small VPS the disk is the first wall and memory is the one that kills the process — so read rows
+  one and two; the other two only matter once the site is busy.</strong>
 </p>
 
-<h2>The six claims</h2>
+<h2>The six claims, with the number behind each</h2>
 <p>
   These six are six faces of one thing: <strong>how a web analytics product should store event data</strong>.
   Each row gives a sentence you can check, the single number that holds it up, and the article with the full
@@ -241,12 +250,12 @@
   </table>
 </div>
 <p>
-  In plain words: <strong>what decides the bytes on your disk is the order, the unit and the shape; what decides how
-  fast a query is an index; what decides whether you can change engines is that one shape that is written once.</strong>
-  Three separate things, and each one is manageable on its own.
+  <strong>What decides the bytes on your disk is the order, the unit and the shape; what decides how fast a query
+  is an index; what decides whether you can change engines is that one shape that is written once — three separate
+  things, and each one is manageable on its own.</strong>
 </p>
 
-<h2>How the numbers were measured, and how to read them</h2>
+<h2>How every number was measured, and how to read it</h2>
 <p>
   Every number above was measured, not estimated. Three rules about how, and if you follow them you will not
   misread a figure.
@@ -257,13 +266,17 @@
   <li><strong>The raw output is in the public repository's <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> directory</strong>, and the method is written in each article — you can run it yourself, or point it at your own data.</li>
 </ul>
 <p>
-  One more thing is worth saying plainly: <strong>every number above sits on top of a trade that was lost somewhere</strong>.
-  Inlining the properties saved 97.3% of the disk and cost a filter ten times slower; the column store saved 21.9&times;
-  the disk and cost small-batch writes more than ten times slower. A measurement that only reports the winning half
-  is not a measurement, so the losing half is written down too.
+  One more thing is worth saying plainly: <strong>every number above sits on top of a trade that was lost
+  somewhere</strong>. Inlining the properties saved 97.3% of the disk and cost a filter ten times slower; the
+  column store saved 21.9&times; the disk and cost small-batch writes more than ten times slower. A measurement
+  that only reports the winning half is not a measurement, so the losing half is written down too.
+</p>
+<p>
+  <strong>A number without its conditions is not a number, it is an impression — and every figure here comes with
+  the round that produced it.</strong>
 </p>
 
-<h2>Your traffic, and your disk</h2>
+<h2>Your traffic and your disk: 21 bytes per page view</h2>
 <p>
   The numbers above are measured in <strong>a million visits</strong>, which is a lot more than a
   personal blog sees in a year. Here is the same measurement scaled down to you. That round's
@@ -301,8 +314,12 @@
   default is <code>3600</code>, so a fresh install is on the smaller number. And it counts the rows only — the indexes and
   the operating system's own files are not in it.
 </p>
+<p>
+  <strong>At about 21 bytes per page view, an ordinary site's history fits on a disk you will never think about
+  again — what fills a disk is a crawler or a bot loop, not a blog.</strong>
+</p>
 
-<h2>What you can take away</h2>
+<h2>Six sentences to remember</h2>
 <p>
   If you remember six sentences, these are the six:
 </p>
@@ -318,8 +335,12 @@
   For the full experiment behind any of them — how it was set up, how many rounds it took, where it went wrong,
   what it cost — start from the last column of the table above.
 </p>
+<p>
+  <strong>Event data is append-only; the order, the unit and the shape decide the bytes, an index decides query
+  speed, and one shape written once decides whether you can change engines.</strong>
+</p>
 
-<h2>What you can check yourself</h2>
+<h2>What you can check yourself right now</h2>
 <p>
   Three things you can look at on your own box, right now, with what you already have installed.
 </p>
@@ -330,7 +351,7 @@
     to measure. The data is one directory and
     one file per site. The site files sit <strong>flat</strong> in one directory, named
     <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> — there are no subdirectories under it:
-    <pre class="shell"><code>du -sh /var/lib/sumimi/
+    <pre><code class="language-bash">du -sh /var/lib/sumimi/
 du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
     <p>
       Divide the second number by the number of <strong>page views</strong> in
@@ -344,7 +365,7 @@ du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
     <strong>Whether your history is in Parquet or still in DuckDB's own file</strong> — because
     that decides whether claim ① is worth 8.5% or 1.6% to you. <em>Again, this needs an
     instance that has been running</em>:
-    <pre class="shell"><code>find /var/lib/sumimi -name '*.parquet' | head
+    <pre><code class="language-bash">find /var/lib/sumimi -name '*.parquet' | head
 ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
     <p>
       Parquet files under the data directory mean the cold tier is on and 8.5% is the number to
@@ -357,7 +378,7 @@ ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
     <strong>Whether the properties are inlined or in a table of their own</strong> — claim ②'s
     37&times; difference. Ask the server for one raw event. <em>This one needs a running instance
     and an API token</em>:
-    <pre class="shell"><code>curl -s https://your-analytics.example.com/api/websites/&lt;site-id&gt;/events \
+    <pre><code class="language-bash">curl -s https://your-analytics.example.com/api/websites/&lt;site-id&gt;/events \
   -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
     <p>
       If each event comes back with its properties already attached in a <code>data</code>
@@ -375,17 +396,18 @@ ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
   goes.
 </p>
 <p>
-  <strong>And if you have not installed it yet:</strong> install it first, let it collect a little
-  traffic, then use the three commands above to measure <strong>your own</strong> bytes per page
-  view. Around <strong>21 bytes</strong> means the deployment is right. If it comes out at
-  several times that, something in your setup is storing more than the rows — which is the one
-  thing all six claims above are about.
-</p>
-<p>
   Further reading: <a href="/storage/">the six principles in full</a> (one page each, the mechanism expanded) ·
   <a href="/blog/">all the articles</a> ·
   <a href="/blog/version-by-version/">version by version</a> (what each release moved, and what it cost) ·
   <a href="/blog/after-the-migration/">after the migration</a> (what someone else's database weighs once it is in ours).
+</p>
+<p>
+  <strong>And if you have not installed it yet:</strong> install it first, let it collect a little
+  traffic, then run the first check above — <code>du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code> —
+  and divide it by the page views from <code>sumimi summary &lt;site-id&gt; --from 30d</code>. Around
+  <strong>21 bytes</strong> means the deployment is right. If it comes out at several times that,
+  something in your setup is storing more than the rows — which is the one thing all six claims
+  above are about.
 </p>
     </article>
 
