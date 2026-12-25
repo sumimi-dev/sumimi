@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6% —— 怎么判断你是哪一种</title>
-<meta name="description" content="换一个排序键不花钱，在 Parquet 分片上能省 8.5%。同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块。">
+<title>一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%</title>
+<meta name="description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块，以及判断你是哪一种情况的命令。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-sort-key/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6% —— 怎么判断你是哪一种">
-<meta property="og:description" content="换一个排序键不花钱，在 Parquet 分片上能省 8.5%。同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块。">
+<meta property="og:title" content="一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%">
+<meta property="og:description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块，以及判断你是哪一种情况的命令。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-sort-key/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6% —— 怎么判断你是哪一种">
-<meta name="twitter:description" content="换一个排序键不花钱，在 Parquet 分片上能省 8.5%。同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块。">
+<meta name="twitter:title" content="一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%">
+<meta name="twitter:description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块，以及判断你是哪一种情况的命令。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6% —— 怎么判断你是哪一种", "description": "换一个排序键不花钱，在 Parquet 分片上能省 8.5%。同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块。", "url": "https://sumimi.dev/zh/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6% —— 怎么判断你是哪一种", "item": "https://sumimi.dev/zh/blog/the-sort-key/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%", "description": "CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块，以及判断你是哪一种情况的命令。", "url": "https://sumimi.dev/zh/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%", "item": "https://sumimi.dev/zh/blog/the-sort-key/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-sort-key/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-sort-key/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-sort-key/">
 <meta name="color-scheme" content="light dark">
@@ -60,20 +60,27 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-04">2026年12月4日</time><span>约 12 分钟</span></p>
-      <h1 class="page-title">排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6% —— 怎么判断你是哪一种</h1>
+      <h1 class="page-title">一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%</h1>
       <p class="page-lede">
         <strong>排序键是数据库里最便宜的一样东西</strong> —— 它是 <code>CREATE TABLE</code> 里的一个从句，不是
         一次迁移。同一批行，它在 <strong>Parquet 分片上值 8.5%</strong>，在 <strong>DuckDB 自己的文件上值
-        1.6%</strong>。这两个数差了五倍，而它们决定你的历史数据该放在哪一边。
+        1.6%</strong>。这两个数差了五倍，而它们决定你的历史数据该放在哪一边。三条命令告诉你自己属于哪一种。
       </p>
     </div>
 
     <article class="post-body">
+      <ul>
+        <li><strong>受影响的是你</strong> —— 你的历史数据在 Parquet 里的时候：对象存储上、Iceberg 表里，
+        或者 Sumimi 的冷层里。那儿一把排序键值大约 8%。</li>
+        <li><strong>不受影响的是你</strong> —— 你的历史全在 DuckDB 自己的文件里的时候。在那儿重排只买到
+        大约 1.6%，没什么可追的。</li>
+        <li><strong>当前状态</strong> —— 下面每一个数都量在同一份生产数据集的 2,767,665 行上，最后一节给你
+        三条命令，告诉你自己属于哪一种。</li>
+      </ul>
+
       <p>
-        <strong>只读一段的话，读这一段：</strong>先弄清楚你的历史数据放在哪种格式里。如果它是
-        Parquet，一把排序键值大约 8%；如果它是 DuckDB 自己的文件，只值大约 1.6% —— 那一侧没什么
-        可追的。<a href="#what-you-can-check-yourself">最后一节</a>用三个命令和一次目录列举告诉你
-        自己属于哪一种。
+        所以先看格式，再看键。<a href="#what-you-can-check-yourself">最后一节</a>是三条命令加一次目录列举 ——
+        告诉你自己属于哪一种的就是那一节。
       </p>
 
       <h2>排序键到底是什么</h2>
@@ -101,6 +108,9 @@
         <strong>999,890 次访问与 2,439,233 次页面浏览</strong> —— 一次访问平均是
         <strong>2.44 次页面浏览</strong>。下面每一个每次浏览的成本都是<strong>每次页面浏览</strong>，
         不是每次访问。拿自己的流量去乘之前先换算：如果你数的是访问次数，先乘 2.44。
+      </p>
+      <p>
+        <strong>这一篇里每一个成本都是每次页面浏览，不是每次访问 —— 你数访问次数的话先乘 2.44。</strong>
       </p>
 
       <h2>先看那个数：Parquet 分片上的 8.5%</h2>
@@ -154,8 +164,12 @@
         把你会按它过滤的那个实体放第一，然后是你会按它聚合的那个，最后一个平局裁决。对网站分析来说，
         那个实体通常是会话或者访问。
       </p>
+      <p>
+        <strong>分片小了 8.5%，一次访问的行从 76% 的时候散着变成 99.9% 的时候挨着 —— 同样的行、同样的
+        schema、同样的格式。</strong>
+      </p>
 
-      <h2>这把键在两边各值多少</h2>
+      <h2>这把键在两边各值多少 —— 以及每个数来自哪一轮</h2>
       <p>
         键的顺序值它所在那个文件的<strong>大约十分之一</strong> —— 而且两边的十分之一差不多：
       </p>
@@ -189,6 +203,9 @@
         另一个产品的 ClickHouse 是 92.3 MB。<em>（那是用现在的 schema 跑的一轮，是第三轮，也是唯一把两个数
         并排放的一轮。）</em>
       </p>
+      <p>
+        <strong>一把键，两边：Parquet 分片上 8.5%，同样那批行对 ClickHouse 自己的文件是 1.58 倍。</strong>
+      </p>
 
       <h2>对照那一组：只有键在变</h2>
       <p>
@@ -215,6 +232,9 @@
       <p>
         最后一行是反例：同样那批行，ClickHouse 自己的文件是 <strong>28.9 字节/行</strong> —— 它自己的存储、
         键本来就是好形状，却比我们的写器用它自己的键写出来的同一批行<strong>大了 65%</strong>。
+      </p>
+      <p>
+        <strong>两个不同的键落在同一个 17.5 字节/行上 —— 收益是键给的，不是格式给的，也不是引擎给的。</strong>
       </p>
 
       <h2>那个例外：同一个键在 DuckDB 自己的文件里值 1.6%</h2>
@@ -258,6 +278,10 @@
         过这三种编码各占多少字节，所以说不清那 8.5% 里有多少来自游程、有多少来自别的编码读列段的
         方式不同。<strong>机制是一个解释，不是一次测量</strong>；测量是那个 8.5%。
       </p>
+      <p>
+        <strong>排序是 Parquet 那个尺度的杠杆：同一个顺序在 Parquet 里买到 8.5%，在 DuckDB 自己的文件里
+        只买到 1.6%。</strong>
+      </p>
 
       <h2 id="where-the-difference-sits-column-by-column">差在哪一列</h2>
       <p>
@@ -292,8 +316,12 @@
       <p>
         <strong>那是两种不同的口径，加不到同一个数上。</strong>28.31 B/行是<strong>各列压好之后
         的字节加起来</strong>；28.9 B/行是<strong>整个文件</strong>，它还带着文件头、行组索引与块
-        粒度。所以 28.31 &times; 2,767,665 行大约是 78.3 MB 的列数据，而装着它的那个文件量出来是
-        <strong>80.0 MB</strong> —— 多出来的 1.7 MB 是文件自己的开销，不是更多的数据。
+        粒度。所以 28.31 &times; 2,767,665 行大约是 78.4 MB 的列数据，而装着它的那个文件量出来是
+        <strong>80.0 MB</strong> —— 多出来的 1.6 MB 是文件自己的开销，不是更多的数据。
+      </p>
+      <p>
+        <strong>差距集中在会话 id、两个长文本列与那五项 web vitals —— 而这里最贵的两列是时间列与事件
+        id。</strong>
       </p>
 
       <h2>让文件比它里面的行更大的另一件事</h2>
@@ -302,7 +330,7 @@
         没有还给文件系统。一个被追加过的 DuckDB 文件会攒下很多死块：块被引擎放出来了，却从不还给
         文件系统。<code>pragma_database_size()</code> 把它摆出来：
       </p>
-      <pre><code>total_blocks  used_blocks  free_blocks  block_size
+      <pre><code class="language-text">total_blocks  used_blocks  free_blocks  block_size
 453           339          114          262144</code></pre>
       <p>
         <strong>total_blocks 是这个文件被分成的块数；free_blocks 是已经用不上、但还没有还给文件系统的那一部分。</strong>
@@ -343,6 +371,10 @@
       <p>
         批放大二十倍，死块一点没动。只有重写能清掉它。
       </p>
+      <p>
+        <strong>重写要回了 26% —— 118.4 MB 变成 88.0 MB —— 而更大的批与 <code>VACUUM</code> 一样都拿不回
+        任何东西。</strong>
+      </p>
 
       <h2>这对两层的存储意味着什么</h2>
       <p>
@@ -374,7 +406,7 @@
         50.8 MB（−58%）</strong>，而 top pages 从 10 毫秒变成 25 毫秒。
       </p>
       <p>
-        <strong>右边那一列要读成「换过去之后的样子」。</strong>每一行都是一种配置；Ducking 加
+        <strong>右边那一列要读成「换过去之后的样子」。</strong>每一行都是一种配置；DuckDB 加
         Parquet 冷层那一行是你把老的那几天封成 Parquet <em>之后</em>的样子，不是你一开始的样子。
       </p>
       <p>
@@ -382,6 +414,10 @@
         summary 查询从 87 毫秒变成 114 毫秒，那是<strong>慢 1.3 倍</strong>。top pages 从 10 毫秒变成 25 毫秒，
         那是<strong>慢 2.5 倍</strong> —— 2.5 倍说的是它，而它才是面板上要紧的那一条。存储这一侧已经定了。
         查询这一侧是活儿落在那儿 —— 而对 ClickHouse 这样的列式存储来说，把那部分买回来的办法是索引。
+      </p>
+      <p>
+        <strong>存储少一半多（121.4 MB → 50.8 MB，−58%），面板上的 top pages 慢 2.5 倍（10 毫秒 →
+        25 毫秒）—— 这笔账就这么摆着。</strong>
       </p>
 
       <h2>你可以怎么做</h2>
@@ -395,6 +431,10 @@
         按新形状搬过来。<code>sumimi migrate</code> 在你自己的实例里做这件事，不用下载；<a
         href="../after-the-migration/">迁移之后那篇</a>讲它产出什么。</li>
       </ol>
+      <p>
+        <strong>动手之前先弄清楚你的历史放在哪 —— 同一把排序键，在一个格式里值 8%，在另一个里值
+        1.6%。</strong>
+      </p>
 
       <h2 id="what-you-can-check-yourself">你可以自己查什么</h2>
       <p>
@@ -411,7 +451,7 @@
         你的实例是一个目录。在主 <code>.duckdb</code> 文件旁边有两个目录，它们不靠这一篇的理论就能告诉你
         答案：
       </p>
-      <pre><code>ls -la /var/lib/sumimi/sumimi/
+      <pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
 # data.duckdb          ← 热层：最近几天
 # data.duckdb.sites/   ← 每个站一个文件，还是热层
 # data.duckdb.cold/    ← 冷层：Parquet 分片</code></pre>
@@ -429,17 +469,17 @@
         里面的路径比「一天一个目录」还深一层：是
         <strong>一站一天一个目录</strong>，上面还有一层 schema 版本：
       </p>
-      <pre><code>data.duckdb.cold/v18/&lt;站&gt;/part=&lt;日期&gt;/&lt;表&gt;.sumimi.&lt;起&gt;.&lt;止&gt;.parquet</code></pre>
+      <pre><code class="language-text">data.duckdb.cold/v18/&lt;站&gt;/part=&lt;日期&gt;/&lt;表&gt;.sumimi.&lt;起&gt;.&lt;止&gt;.parquet</code></pre>
       <p>
         <code>v18</code> 是 schema 版本，它作为路径的一层是有意的：同一版本的那些分片共用一套 schema。
         所以找它们的命令是：
       </p>
-      <pre><code>find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
+      <pre><code class="language-bash">find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
       <p>
         <strong>如果那个目录不在、或者是空的，你的全部历史都在 DuckDB 自己的文件里</strong>，重排只买到
         大约 1.6% —— 那一侧没什么可追的。冷层开没开可以用 <code>sumimi config</code> 看：它把整份配置
         按 Rust 的调试格式打出来 —— 几十行 —— 要读的是 <code>cold_interval_secs</code> 那一行，它是封分片的
-        时钟。它是 <code>0</code> 就是关着的，而默认就是关。
+        时钟。它是 <code>0</code> 就是关着的，而默认是 <code>3600</code>，所以冷层是开着的。
       </p>
 
       <h3>2 · 你的盘上有多少是死空间</h3>
@@ -447,7 +487,7 @@
         回答这件事就一条命令 —— <code>sumimi compact</code> —— 它量文件，跟里面的数据比，然后告诉你值不值得
         收。只有值得的时候它才重写：
       </p>
-      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+      <pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
 # data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain
 # data.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</code></pre>
       <p>
@@ -463,7 +503,7 @@
         不重写也能看到同样的数，用 DuckDB 自己就能看 —— 记住死块长在<strong>每个站自己的文件</strong>上，
         所以要跑在那一类文件上：
       </p>
-      <pre><code>duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duckdb
+      <pre><code class="language-bash">duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duckdb
 # D SELECT total_blocks, used_blocks, free_blocks, block_size
 #   FROM pragma_database_size();</code></pre>
       <p>
@@ -501,6 +541,10 @@
         Sumimi 上是<strong>几十年</strong> —— 盘不再是让你换机器的那个东西。这就是这一篇的全部论点，
         一张表说完。
       </p>
+      <p>
+        <strong>两条命令告诉你历史放在哪种格式里，一条告诉你盘上有多少是死空间，而上面那张表把两样都换成
+        你要买的盘。</strong>
+      </p>
 
       <h2>这些数的边界</h2>
       <ul>
@@ -510,6 +554,29 @@
         <li><strong>是哪一步把块放出来的，我们没有查清</strong> —— Appender 的行组处理，还是 WAL 的 checkpoint。知道的是：<strong>重写能要回来，更大的批要不回来</strong>。</li>
         <li>方法写在<a href="/zh/blog/version-by-version/">按版本走那一篇</a>里；原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05"><code>benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05</code></a> 目录里。</li>
       </ul>
+      <p>
+        <strong>一份数据，一台机器，两轮各自标了名 —— 原始输出在公开仓里，这一篇的每个数都能核。</strong>
+      </p>
+
+      <h2>现在就用：三条命令</h2>
+      <p>
+        动手之前先跑这几条。前两条告诉你属于哪一种，第三条告诉你盘上有多少是死空间。
+      </p>
+      <pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
+find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
+      <p>
+        第二条命令打印出 Parquet 文件，说明你的历史在 Parquet 里，一把排序键在那儿值大约 8%。它什么也
+        没打印，说明你的历史在 DuckDB 自己的文件里，重排只买到大约 1.6% —— 那一侧没什么可追的。
+      </p>
+      <pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code></pre>
+      <p>
+        那一条把文件跟里面的数据比一比，只在有东西可收的时候才重写。键、冷层与批的大小都在
+        <a href="#what-you-can-check-yourself">上面那一节</a>。
+      </p>
+      <p>
+        <strong>先跑目录列举与压缩，再动任何东西：格式决定这把键值 8% 还是 1.6%，一个文件决定你的盘上有
+        多少是死空间。</strong>
+      </p>
     </article>
 
     <p class="footnote">

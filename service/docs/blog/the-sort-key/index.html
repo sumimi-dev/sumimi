@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The sort key is worth 8.5% in Parquet and 1.6% in DuckDB — here is how to tell which one you have</title>
-<meta name="description" content="A sort key costs nothing to change and can shrink a Parquet shard by 8.5%. The same key is worth only 1.6% in DuckDB&#x27;s own files, because its dictionaries and bit-packing do not reward adjacency. Measurements on 2,767,665 rows, plus the dead blocks DuckDB never gives back.">
+<title>One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%</title>
+<meta name="description" content="One clause in CREATE TABLE shrinks a Parquet shard by 8.5%; the same key is worth only 1.6% in DuckDB's own file, because its dictionaries and bit-packing do not reward adjacency. Measured on 2,767,665 rows, plus the dead blocks DuckDB never gives back and the commands that tell you which case you are in.">
 <link rel="canonical" href="https://sumimi.dev/blog/the-sort-key/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="The sort key is worth 8.5% in Parquet and 1.6% in DuckDB — here is how to tell which one you have">
-<meta property="og:description" content="A sort key costs nothing to change and can shrink a Parquet shard by 8.5%. The same key is worth only 1.6% in DuckDB&#x27;s own files, because its dictionaries and bit-packing do not reward adjacency. Measurements on 2,767,665 rows, plus the dead blocks DuckDB never gives back.">
+<meta property="og:title" content="One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%">
+<meta property="og:description" content="One clause in CREATE TABLE shrinks a Parquet shard by 8.5%; the same key is worth only 1.6% in DuckDB's own file, because its dictionaries and bit-packing do not reward adjacency. Measured on 2,767,665 rows, plus the dead blocks DuckDB never gives back and the commands that tell you which case you are in.">
 <meta property="og:url" content="https://sumimi.dev/blog/the-sort-key/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="The sort key is worth 8.5% in Parquet and 1.6% in DuckDB — here is how to tell which one you have">
-<meta name="twitter:description" content="A sort key costs nothing to change and can shrink a Parquet shard by 8.5%. The same key is worth only 1.6% in DuckDB&#x27;s own files, because its dictionaries and bit-packing do not reward adjacency. Measurements on 2,767,665 rows, plus the dead blocks DuckDB never gives back.">
+<meta name="twitter:title" content="One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%">
+<meta name="twitter:description" content="One clause in CREATE TABLE shrinks a Parquet shard by 8.5%; the same key is worth only 1.6% in DuckDB's own file, because its dictionaries and bit-packing do not reward adjacency. Measured on 2,767,665 rows, plus the dead blocks DuckDB never gives back and the commands that tell you which case you are in.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The sort key is worth 8.5% in Parquet and 1.6% in DuckDB — here is how to tell which one you have", "description": "A sort key costs nothing to change and can shrink a Parquet shard by 8.5%. The same key is worth only 1.6% in DuckDB's own files, because its dictionaries and bit-packing do not reward adjacency. Measurements on 2,767,665 rows, plus the dead blocks DuckDB never gives back.", "url": "https://sumimi.dev/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The sort key is worth 8.5% in Parquet and 1.6% in DuckDB — here is how to tell which one you have", "item": "https://sumimi.dev/blog/the-sort-key/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%", "description": "One clause in CREATE TABLE shrinks a Parquet shard by 8.5%; the same key is worth only 1.6% in DuckDB's own file, because its dictionaries and bit-packing do not reward adjacency. Measured on 2,767,665 rows, plus the dead blocks DuckDB never gives back and the commands that tell you which case you are in.", "url": "https://sumimi.dev/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%", "item": "https://sumimi.dev/blog/the-sort-key/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-sort-key/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-sort-key/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-sort-key/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,43 +59,49 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span></p>
-      <h1 class="page-title">The sort key is worth 8.5% in Parquet and 1.6% in DuckDB — here is how to tell which one you have</h1>
+      <h1 class="page-title">One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%</h1>
       <p class="page-lede">
-        <strong>A sort key is the cheapest thing in a database to change</strong> — it is a clause in a
+        <strong>A sort key is the cheapest thing in a database to change</strong> — it is one clause in
         <code>CREATE TABLE</code>, not a migration. On the same rows it is worth <strong>8.5% of a Parquet
-        shard</strong> and <strong>1.6% of a DuckDB file</strong>. Those two numbers are the whole
-        difference between a Parquet archive and a DuckDB database, and they decide where your history
-        should live.
+        shard</strong> and <strong>1.6% of a DuckDB file</strong>, and that difference decides where your
+        history should live. Three commands tell you which of the two you have.
       </p>
     </div>
 
     <article class="post-body">
+      <ul>
+        <li><strong>Who is affected</strong> — you, if your history is held in Parquet: on object storage, in
+        an Iceberg table, or in Sumimi's cold tier. A sort key is worth about 8% there.</li>
+        <li><strong>Who is not affected</strong> — you, if all of it sits in DuckDB's own file. Reordering
+        buys about 1.6% there, and there is nothing to chase.</li>
+        <li><strong>Where it stands</strong> — every number below was measured on one production dataset of
+        2,767,665 rows, and the last section hands you three commands that name your case.</li>
+      </ul>
+
       <p>
-        <strong>If you read one thing, read this:</strong> before anything else, find out which format is
-        holding your history. If it is Parquet, a sort key is worth about 8%; if it is DuckDB's own
-        file, it is worth about 1.6% and there is nothing to chase. The
-        <a href="#what-you-can-check-yourself">last section</a> is three commands and a directory
-        listing — it is the part that tells you which of the two you have.
+        So start with the format, not with the key. The
+        <a href="#what-you-can-check-yourself">last section</a> is three commands and a directory listing —
+        it is the part that tells you which of the two you have.
       </p>
 
       <h2>What a sort key actually is</h2>
       <p>
-        A sort key is the column order you write your rows in. It decides which rows sit next to each
-        other in the file, and that decides how well the file compresses: a column that repeats the same
-        few hundred values, in runs, is cheap; the same values scattered at random are not.
+        A sort key is the column order you write your rows in. It decides which rows sit next to each other
+        in the file, and that decides how well the file compresses: a column that repeats the same few
+        hundred values, in runs, is cheap; the same values scattered at random are not.
       </p>
       <p>
         The usual advice — <em>sort your table before you write it</em> — is a Parquet lesson. It is worth
-        measuring before you take it, because how much it is worth depends on which format is holding
-        your history, and the two popular answers differ by five times.
+        measuring before you take it, because how much it is worth depends on which format is holding your
+        history, and the two popular answers differ by five times.
       </p>
       <p>
         Two words you will meet more than once. The <strong>cold tier</strong> is history kept as Parquet
         shards — one directory per site per day — beside the DuckDB file that holds the recent days; the
-        <strong>hot tier</strong> is that DuckDB file. And a <strong>visit in one piece</strong> means
-        this: all the rows of one visit sit next to each other in the file, with no other visit's rows
-        between them. That is a property you can see for yourself — sort the file by row position and
-        check whether the visit ids arrive in one unbroken run.
+        <strong>hot tier</strong> is that DuckDB file. And a <strong>visit in one piece</strong> means this:
+        all the rows of one visit sit next to each other in the file, with no other visit's rows between
+        them. That is a property you can see for yourself — sort the file by row position and check whether
+        the visit ids arrive in one unbroken run.
       </p>
       <p>
         Everything below was measured on one dataset: <strong>three sites, 45 days, 1,000,000 visits,
@@ -106,8 +112,12 @@
         <strong>One unit, said out loud, because every per-view number in this post is one.</strong>
         That dataset is <strong>999,890 visits and 2,439,233 page views</strong> — one visit is
         <strong>2.44 page views</strong> on average. Every cost below is
-        <strong>per page view</strong>, not per visit. Multiply your own traffic accordingly: if you
-        are counting visits, multiply by 2.44 first.
+        <strong>per page view</strong>, not per visit. Multiply your own traffic accordingly: if you are
+        counting visits, multiply by 2.44 first.
+      </p>
+      <p>
+        <strong>Every cost in this post is per page view, not per visit — multiply by 2.44 if you count
+        visits.</strong>
       </p>
 
       <h2>The number to start with: 8.5% of a Parquet shard</h2>
@@ -133,9 +143,9 @@
         </table>
       </div>
       <p>
-        In words: the shard got <strong>8.5% smaller</strong>, and a visit's rows went from being
-        scattered 76% of the time to being together <strong>99.9%</strong> of the time. Nothing about the
-        data changed. Only its order.
+        In words: the shard got <strong>8.5% smaller</strong>, and a visit's rows went from being scattered
+        76% of the time to being together <strong>99.9%</strong> of the time. Nothing about the data
+        changed. Only its order.
       </p>
       <p>
         <strong>Read the two rows separately — they come from two different rounds.</strong> The
@@ -168,8 +178,12 @@
         Put the entity you will filter by first, then the entity you will aggregate by, then a tiebreaker.
         For web analytics that entity is usually the session or the visit.
       </p>
+      <p>
+        <strong>The shard got 8.5% smaller and a visit's rows went from scattered 76% of the time to
+        together 99.9% of the time — same rows, same schema, same format.</strong>
+      </p>
 
-      <h2>How much the key is worth on each side</h2>
+      <h2>How much the key is worth on each side — and which round each number comes from</h2>
       <p>
         The key order is worth <strong>about a tenth</strong> of the file it applies to — and the tenth is
         roughly the same on both sides of the comparison:
@@ -211,6 +225,10 @@
         1.58&times; smaller — with the other product's ClickHouse at 92.3 MB. <em>(That is the
         current-schema round; it is a third round, and it is the one that has both numbers side by side.)</em>
       </p>
+      <p>
+        <strong>One key, two sides: 8.5% on a Parquet shard, and 1.58&times; against ClickHouse's own
+        file on the same rows.</strong>
+      </p>
 
       <h2>The control: only the key changes</h2>
       <p>
@@ -240,6 +258,10 @@
         Read the last row as the counter-example: ClickHouse's own file is <strong>28.9 bytes/row</strong>
         on the same rows — its own storage, with its own key already in place, is <strong>65% bigger</strong>
         than the same rows written by our writer under ClickHouse's own key.
+      </p>
+      <p>
+        <strong>Two different keys land on the same 17.5 bytes per row — the gain is the key, not the
+        format and not the engine.</strong>
       </p>
 
       <h2>The exception: the same key is worth 1.6% in DuckDB's own files</h2>
@@ -293,6 +315,10 @@
         segment differently. <strong>The mechanism is an explanation, not a measurement</strong>;
         the measurement is the 8.5%.
       </p>
+      <p>
+        <strong>Sorting is a Parquet-sized lever: the same order that buys 8.5% in Parquet buys 1.6% in
+        DuckDB's own file.</strong>
+      </p>
 
       <h2 id="where-the-difference-sits-column-by-column">Where the difference sits, column by column</h2>
       <p>
@@ -336,6 +362,10 @@
         data, and the file that holds it measures <strong>80.0 MB</strong> — the extra
         1.6 MB is the file's own overhead, not more data.
       </p>
+      <p>
+        <strong>The gap concentrates in the session id, the two long text columns and the five web vitals —
+        and the two most expensive columns are the timestamp and the event id.</strong>
+      </p>
 
       <h2>The other thing that makes a file bigger than its rows</h2>
       <p>
@@ -344,7 +374,7 @@
         file that has been appended to accumulates them: the blocks are released by the engine but never
         handed back. <code>pragma_database_size()</code> shows it:
       </p>
-      <pre><code>total_blocks  used_blocks  free_blocks  block_size
+      <pre><code class="language-text">total_blocks  used_blocks  free_blocks  block_size
 453           339          114          262144</code></pre>
       <p>
         <strong>total_blocks is the number of blocks the file is divided into; free_blocks is the part
@@ -391,6 +421,10 @@
       </div>
       <p>
         Twenty times the batch size, and the dead space does not move. Only the rewrite clears it.
+      </p>
+      <p>
+        <strong>A rewrite gave 26% back — 118.4 MB down to 88.0 MB — and neither a bigger append batch
+        nor <code>VACUUM</code> gave back anything.</strong>
       </p>
 
       <h2>What this means for a two-tier design</h2>
@@ -439,6 +473,10 @@
         one that matters for a panel. The storage side is settled. The query side is where the work went,
         and for a column store the way to buy it back is an index.
       </p>
+      <p>
+        <strong>Storage down by more than half (121.4 MB → 50.8 MB, −58%) and the panel's top-pages query
+        2.5&times; slower (10 ms → 25 ms) — that is the trade, stated plainly.</strong>
+      </p>
 
       <h2>What to do with this</h2>
       <ol>
@@ -453,6 +491,10 @@
         download; the <a href="../after-the-migration/">after the migration</a> article walks
         through what it produces.</li>
       </ol>
+      <p>
+        <strong>Find out what is holding your history before you change anything — the same sort key is
+        worth 8% in one format and 1.6% in the other.</strong>
+      </p>
 
       <h2 id="what-you-can-check-yourself">What you can check yourself</h2>
       <p>
@@ -469,7 +511,7 @@
         Your instance is one directory. Beside the main <code>.duckdb</code> file there are two
         directories, and they tell you the answer without any of this post's theory:
       </p>
-      <pre><code>ls -la /var/lib/sumimi/sumimi/
+      <pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
 # data.duckdb          ← the hot tier: the recent days
 # data.duckdb.sites/   ← one file per site, still the hot tier
 # data.duckdb.cold/    ← the cold tier: Parquet shards</code></pre>
@@ -490,12 +532,12 @@
         one directory per day: it is <strong>one directory per site per day</strong>, under a schema
         version level:
       </p>
-      <pre><code>data.duckdb.cold/v18/&lt;site&gt;/part=&lt;date&gt;/&lt;table&gt;.sumimi.&lt;start&gt;.&lt;end&gt;.parquet</code></pre>
+      <pre><code class="language-text">data.duckdb.cold/v18/&lt;site&gt;/part=&lt;date&gt;/&lt;table&gt;.sumimi.&lt;start&gt;.&lt;end&gt;.parquet</code></pre>
       <p>
         <code>v18</code> is the schema version, and it is a level of the path on purpose: the shards of one
         version share one schema. So the command that finds them is:
       </p>
-      <pre><code>find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
+      <pre><code class="language-bash">find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
       <p>
         <strong>If that directory is missing or empty, all of your history is in DuckDB's own file</strong>,
         and reordering buys about 1.6% — there is nothing to chase there. You can check whether the cold
@@ -510,7 +552,7 @@
         with the data inside it, and tells you whether there is anything to gain. It rewrites the file
         only when there is:
       </p>
-      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+      <pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
 # data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain
 # data.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</code></pre>
       <p>
@@ -529,7 +571,7 @@
         The same numbers are visible without rewriting anything, through DuckDB itself — and remember
         that the dead blocks are on the <strong>per-site files</strong>, so run it on one of those:
       </p>
-      <pre><code>duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duckdb
+      <pre><code class="language-bash">duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duckdb
 # D SELECT total_blocks, used_blocks, free_blocks, block_size
 #   FROM pragma_database_size();</code></pre>
       <p>
@@ -571,6 +613,10 @@
         PostgreSQL. On Sumimi it is <strong>decades</strong> — the disk stops being the thing that ends
         your subscription. That is the whole argument of this post in one table.
       </p>
+      <p>
+        <strong>Two commands tell you which format holds your history, one tells you how much of your disk
+        is dead space, and the table above turns both into the disk you need to buy.</strong>
+      </p>
 
       <h2>What these numbers do and do not cover</h2>
       <ul>
@@ -580,6 +626,33 @@
         <li><strong>Which internal step frees the blocks, we did not establish</strong> — the appender's row-group handling, or the WAL checkpoint. What we do know: <strong>a rewrite gives them back and a bigger batch does not</strong>.</li>
         <li>The method is written up in <a href="/blog/version-by-version/">version by version</a>; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05"><code>benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05</code></a> folder of the public repository.</li>
       </ul>
+      <p>
+        <strong>One dataset, one machine, two named rounds — and the raw output is in the public
+        repository, so every number in this post can be checked.</strong>
+      </p>
+
+      <h2>Start now: three commands</h2>
+      <p>
+        Run these before you change anything. The first two name your case, the third tells you how much
+        of your disk is dead space.
+      </p>
+      <pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
+find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
+      <p>
+        If the second command prints a Parquet file, your history is in Parquet and a sort key is worth
+        about 8% there. If it prints nothing, your history is in DuckDB's own file and reordering buys
+        about 1.6% — there is nothing to chase there.
+      </p>
+      <pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code></pre>
+      <p>
+        That one measures the file against the data inside it, and rewrites it only when there is
+        something to take. The key, the cold tier and the batch size are all in
+        <a href="#what-you-can-check-yourself">the section above</a>.
+      </p>
+      <p>
+        <strong>Run the listing and the compaction before you change anything: the format decides whether
+        the key is worth 8% or 1.6%, and one file decides how much of your disk is dead space.</strong>
+      </p>
     </article>
 
     <p class="footnote">
