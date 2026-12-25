@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>我们试过「SQLite 热写 + Parquet 历史」—— 它更快，但我们没有上线</title>
+<title>SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头</title>
 <meta name="description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。我们测了，没有上线 —— 而它变成了冷层。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/sumimi-lite/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="我们试过「SQLite 热写 + Parquet 历史」—— 它更快，但我们没有上线">
+<meta property="og:title" content="SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头">
 <meta property="og:description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。我们测了，没有上线 —— 而它变成了冷层。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/sumimi-lite/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="我们试过「SQLite 热写 + Parquet 历史」—— 它更快，但我们没有上线">
+<meta name="twitter:title" content="SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头">
 <meta name="twitter:description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。我们测了，没有上线 —— 而它变成了冷层。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "我们试过「SQLite 热写 + Parquet 历史」—— 它更快，但我们没有上线", "description": "SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。我们测了，没有上线 —— 而它变成了冷层。", "url": "https://sumimi.dev/zh/blog/sumimi-lite/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/sumimi-lite/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "我们试过「SQLite 热写 + Parquet 历史」—— 它更快，但我们没有上线", "item": "https://sumimi.dev/zh/blog/sumimi-lite/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头", "description": "SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。我们测了，没有上线 —— 而它变成了冷层。", "url": "https://sumimi.dev/zh/blog/sumimi-lite/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/sumimi-lite/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头", "item": "https://sumimi.dev/zh/blog/sumimi-lite/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/sumimi-lite/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/sumimi-lite/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/sumimi-lite/">
 <meta name="color-scheme" content="light dark">
@@ -60,278 +60,347 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
-      <h1 class="page-title">我们试过「SQLite 热写 + Parquet 历史」—— 它更快，但我们没有上线</h1>
+      <h1 class="page-title">SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头</h1>
       <p class="page-lede">
-        <strong>你今天用的就是它的落地版 —— 冷层。</strong>
-        这一篇讲我们试过但没上线的那一半，以及那个没上线的东西教给了我们什么。
-        <strong>我们把这个写法做出来，也真的测了。数是好的，我们没有上线。</strong> 而它最值钱的地方不是那个写法本身，是它给我们的那句话：<strong>存储这一层可以用 Parquet 化解决</strong>。
+        <strong>在一个一直在写、很少被读的实例上，时间都花在写路径上 —— 但写得快 3.2~4.2 倍的那个引擎，读起来慢 15 倍，而慢的那一头恰好是人们盯着看的地方。</strong>
+        我们把这个写法（SQLite 热写 + Parquet 历史）做出来，也真的测了，然后没有上线。
+        <strong>你今天跑的就是这个实验的落地版：冷层。</strong>
+        下面给你的是那些数、我们没上线的两个理由，以及你自己的实例上能跑的三项检查。
       </p>
     </div>
 
     <article class="post-body">
-<h2>为什么会有「SQLite 热写 + Parquet 历史」这个想法</h2>
-<p>
-  如果你的站写入多、读得少，或者你的机器内存小但盘紧，<strong>写的那一笔永远是先付的</strong>。
-  我们量到 SQLite 写得比 DuckDB 快 3.2~4.2 倍、负载下内存少六倍 —— 而它的读又慢 15 倍。
-  这两个数摆在一起，会引出一个很自然的想法。
-</p>
-<p>
-  <strong>而它最值钱的地方不是那个模式本身，是它给我们的那句话：存储这一层可以用 Parquet 化解决</strong> ——
-  那句话后来变成了你今天用的冷层。
-</p>
-<p>
-  这一篇讲三件事：那个写法长什么样、我们量到了什么、以及为什么我们没有上线。
-</p>
+      <!--
+        作者脚手架（不给读者看）：
+        画像 —— 初级：在便宜 VPS 上自托管的人，想知道自己的实例是写吃紧还是读吃紧，该改什么；
+          只读标题与第一屏。
+          高级：运维，想看那个被量出来的机制、每一轮的边界，以及查自己那台机器的命令。
+        价值 —— 决定该优化哪一头的读写比，以及把这个比值写成数的三项检查。
+        目标 —— 让读者数出自己的写与面板打开次数，在改任何东西之前先量自己的写路径。
+        现在要触及的人 —— 已经在跑 Sumimi，并且怀疑写路径的人。
+      -->
 
-<h2>那个写法长什么样</h2>
-<p>
-  <strong>下面这三行就是整个方案：写归谁、导出归谁、查询归谁。</strong>
-</p>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th></th><th>谁</th><th>什么形态</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><strong>写</strong></td><td><strong>SQLite</strong></td><td>热的那几天住在 SQLite 里（行式存储：写快 · 事务便宜）</td></tr>
-      <tr><td><strong>导出</strong></td><td>一次批作业</td><td>老的那几天离开，成为 <strong>Parquet 分片</strong>（列式存储：压得狠 · 读得快 · 标准）</td></tr>
-      <tr><td><strong>查询</strong></td><td><strong>DuckDB</strong></td><td>一次查询读两边：SQLite 的热库（<code>sqlite_scan</code>）+ Parquet 的历史（<code>read_parquet</code>）</td></tr>
-    </tbody>
-  </table>
-</div>
-<p>
-  <strong>方向是反的。</strong> 那不是「让行式引擎去读列式文件」（那条路我们量过并放弃了 —— SQLite 读 Parquet 的虚表），<strong>而是「让列式引擎去读行式引擎的库」</strong>。
-</p>
-<p>
-  而它能走通，靠的是：<strong>DuckDB 的 SQLite 扩展已经在我们的二进制里</strong>。<code>sqlite_scanner</code> 是 DuckDB 2.0 的核心扩展之一，所以<strong>不用装什么，不用发什么，而联查是一次 DuckDB 查询</strong>。
-</p>
+      <ul>
+        <li>
+          <strong>谁受影响：</strong>如果你的实例写得很多、读得很少 —— 一天看一次的面板、cron
+          跑的报表。那种形状里，时间都花在写这一侧，而写这一侧恰恰是两个引擎里快的那一半。
+        </li>
+        <li>
+          <strong>谁不受影响：</strong>面板整天被读的站 —— 一块大屏，或者一个团队干活时一直盯着
+          —— 以及流量是一道稳定细流、而不是一阵一阵的小站。前一种，读才是人们感觉到的；
+          后一种，5.3 与 19.6 µs/行 之间的差与你要读的那个盘相比，是个舍入误差。
+        </li>
+        <li>
+          <strong>当前状态：</strong>我们把那个写法做出来、量了，没有上线。想法留下来了 ——
+          那就是你今天用的冷层，而<strong>剩下的那个旋钮在写路径上</strong>。
+        </li>
+      </ul>
 
-<h2>量到的三件事</h2>
-<h3>① SQLite 是四个引擎里最快的写者</h3>
-<p>
-  同一份数据 · 同一台机器。这是 <strong>aligned 档</strong> —— <strong>「档」说的是量测的那一套
-  设置</strong>：一份数据加一套旋钮，每个引擎拿到的是同一份，所以它们的数可以并排着看。
-  （这里的「档」是「哪一套量测配置」，不是「服务等级」—— 这个博客里一共有三档：full · default ·
-  aligned。）这一档是 aligned，各引擎拿到的是同一形状的活：
-</p>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th>engine</th><th>批量写</th><th>100 次小批写</th><th>合计</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><strong>SQLite</strong></td><td><strong>4,634 ms</strong></td><td><strong>24,747 ms</strong></td><td><strong>29,381 ms</strong></td></tr>
-      <tr><td>PostgreSQL</td><td>10,966 ms</td><td>57,480 ms</td><td>68,446 ms</td></tr>
-      <tr><td>DuckDB</td><td>19,352 ms</td><td>78,837 ms</td><td>98,189 ms</td></tr>
-      <tr><td>ClickHouse</td><td>30,858 ms</td><td>914,723 ms</td><td>945,581 ms</td></tr>
-    </tbody>
-  </table>
-</div>
-<p>
-  <strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍），而它负载下<strong>内存少六倍</strong> —— 20,000/s 时的写入峰值是 <strong>33 MB 对 DuckDB 的 214 MB</strong>。<strong>历史是同一笔账的另两行：三年历史在盘上是 372 MB 对 DuckDB 的 3,086 MB。</strong><strong>「把写压到极低」这件事，SQLite 那一半已经有了。</strong>
-</p>
-<h3>② 历史那一半是最省的一组</h3>
-<p>
-  同一批 2,767,665 行，Parquet，DuckDB 读：
-</p>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th></th><th>盘上</th><th>读</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><strong>DuckDB · <code>read_parquet</code></strong></td><td><strong>52.9 MB</strong></td><td><strong>0.03 s</strong></td></tr>
-    </tbody>
-  </table>
-</div>
-<p>
-  <strong>历史用列式存储 · 读用向量化</strong> —— 那一半从来不是问题。
-</p>
-<h3>③ 关键的机制：<strong>导出就是 checkpoint</strong></h3>
-<p>
-  这一段值得读两遍 —— 它是这个方案真正的技术内容。
-</p>
-<p>
-  <strong>先说两个词，整节都压在它们上面。</strong> <strong>checkpoint</strong> 是引擎把内存里
-  缓冲的东西写出去、落成一块压好的数据的那个时刻 —— 也就是把散着的行变成存下来的数据的那
-  一次落盘。<strong>行组</strong>就是那块数据：列式存储是一块一块存的（DuckDB 一块大约
-  122 880 行），每一块各自压。所以「把行组压一遍」的意思是「把缓冲的行写出去，压好」。
-</p>
-<p>
-  <strong>今天</strong>：DuckDB 既是热库也是查询引擎，所以<strong>每批写都要付 checkpoint 的一部分</strong>（WAL 到 16 MB 就 checkpoint，把行组压一遍）—— <strong>14~30 µs/行</strong>。
-</p>
-<p>
-  <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong> —— 所以是 <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列式存储的、只追加的分片）。<strong>它是批作业，不在写路径上</strong>，所以<strong>写路径一次都不付 checkpoint 的钱</strong>。
-</p>
-<p>
-  <strong>两笔账正好对上</strong>：写路径从 <strong>30 µs/行</strong>降到 <strong>5.7 µs/行</strong>，checkpoint 挪进批作业，<strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）。<strong>两条路加起来是 9.5 µs/行 —— 不到今天 30 µs/行的三分之一。</strong>
-</p>
-<p>
-  <strong>关于这些数，有一点要说明，因为它们来自两轮不同的量测，而这里是读者最容易绊一下的地方。</strong>
-  这一节里的 <code>14~30 µs</code> 与 <code>5.7 µs</code> 来自量那个模式本身的那一轮，
-  上面那道账就是<strong>那一轮的 30 → 9.5</strong>。下面那张旋钮表来自<strong>另一轮</strong> ——
-  它单独量写路径（每个变体 5 轮取中位），而它的账是 <strong>19.6 → 9.1</strong>。
-  同一个量在两轮里落得挺近 —— DuckDB 的写在那一轮是 <strong>19.6 µs/行</strong>，SQLite 是
-  <strong>5.3</strong> —— 但它们不是同一次量测，所以<strong>不要拿一个去减另一个，也不要把两轮的数混进同一道加法</strong>。
-</p>
-<p>
-  还有第二层意思，比上面那层更深：<strong>分片是 Parquet</strong> —— 那是真正的存储（2.77 M 行 52.9 MB） —— 所以<strong>热的那一份是临时的</strong>，而这就是「以 Parquet 为核心存储」那句话的意思：热数据占的空间是临时的，所以写的时候可以少压一点。
-</p>
-<p>
-  而读<strong>只有一条路</strong>：DuckDB 一次查询读两边，所以<strong>报表从头到尾只跑在一个引擎上</strong>。
-</p>
-<h3>顺带：DuckDB 那一侧的旋钮</h3>
-<p>
-  这个方案里 DuckDB 那边的每一个旋钮，以及它每一行买到什么。<strong>这是与上一节不同的一轮
-  量测</strong> —— 它单独量写路径，同一份 2,767,665 行、产品自己的写路径，每个变体 5 轮取
-  中位，每个变体一个进程。单位是<strong>每写一行多少微秒</strong>：越小越快。
-</p>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th>量的是什么</th><th>µs/行</th><th>别的</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><strong>DuckDB 今天这样</strong>（WAL 16 MB · 压）</td><td>19.6</td><td>每批写都要付 checkpoint 的一部分</td></tr>
-      <tr><td><strong>同一个，调了 WAL 那个旋钮</strong>（WAL 可以涨到 256 MB 才 checkpoint）</td><td><strong>14.4</strong></td><td><strong>快 27%，盘上还小 8%</strong></td></tr>
-      <tr><td><strong>同一个，关掉压缩</strong></td><td>19.4</td><td><strong>写的时间一点没变 —— 而盘上大了 7.6 倍</strong></td></tr>
-      <tr><td><strong>换成 SQLite</strong>（是另一种存法，不是一个旋钮）</td><td>5.3</td><td>写只是 WAL 追加</td></tr>
-    </tbody>
-  </table>
-</div>
-<p>
-  <strong>压缩不是那笔账</strong>，<strong>而旋钮最多买 27%</strong> —— 所以 <strong>SQLite 还是比今天的 DuckDB 快 3.7 倍</strong>（5.3 对 19.6 µs/行），比调完 WAL 那个旋钮的那一行快 <strong>2.7 倍</strong>（5.3 对 14.4）。<strong>要再快，就得把 checkpoint 挪出写路径</strong> —— 而导出正是它。
-</p>
-<p>
-  <strong>用这一轮的数，同样那道算术：</strong>SQLite 的写 <strong>5.3 µs/行</strong>加上导出的
-  <strong>3.8 µs/行</strong>，是 <strong>9.1 µs/行</strong> —— 而今天 DuckDB 是
-  <strong>19.6 µs/行</strong>。整笔交易就是这一行：<strong>两条路加起来，还不到今天一条路的
-  一半。</strong><strong>这是第二轮的那笔账（19.6 → 9.1）；③ 节里那一笔是第一轮的（30 → 9.5）。</strong>
-</p>
+      <h2>写的那一笔是你先付的账单：SQLite 写得快 3.2~4.2 倍，负载下内存少六倍</h2>
+      <p>
+        如果你的站写入多、读得少，或者你的机器内存小但盘紧，<strong>写的那一笔永远是先付的</strong>。
+        我们量到 SQLite 写得比 DuckDB 快 3.2~4.2 倍、负载下内存少六倍 —— 而它的读又慢 15 倍。
+        这两个数摆在一起，会引出一个很自然的想法。
+      </p>
+      <p>
+        <strong>而它最值钱的地方不是那个模式本身，是它给我们的那句话：存储这一层可以用 Parquet 化解决</strong> ——
+        那句话后来变成了你今天用的冷层。
+      </p>
+      <p>
+        这一篇讲三件事：那个写法长什么样、我们量到了什么、以及为什么我们没有上线。
+      </p>
+      <p>
+        <strong>写多的实例，时间都花在写这一侧，而 SQLite 是我们最快的写者 —— 比 DuckDB
+        快 3.2~4.2 倍、内存少六倍，代价是读慢 15 倍。</strong>
+      </p>
 
-<h2>为什么我们没有上线</h2>
-<p>
-  <strong>有两个理由，它们跟性能无关，跟设计的形状有关。</strong>
-</p>
-<ol>
-  <li><strong>checkpoint 的选择很要紧。</strong> DuckDB 那一侧的旋钮最多买 27%，而导出的频率 · 热库的大小 · 封口的代价都得对上。<strong>那是一个有好几个旋钮的设计，而每一个旋钮都是一个决定</strong> —— <strong>所以在这个方案里，写性能的余量被那个 checkpoint 的设计吃掉了。</strong></li>
-  <li><strong>热数据查询与自定义查询，SQLite 的短板太明显。</strong> 它的读<strong>慢 15 倍</strong>（summary 1,714 ms 对 DuckDB 的 114 ms），而<strong>那不是一个旋钮能修的</strong>：<strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong> —— <strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）。<strong>那是「我们无法知道数据分析的需求」这句话的价钱。</strong></li>
-</ol>
-<p>
-  还有两件工程上的事：<strong>那个写法要不停地把历史导出成 Parquet</strong>，这不是免费的；
-  而 SQLite 是<strong>单写者</strong> —— 一个采集口够，很多个就不够，托管多个站点的部署未必是这个形状。
-  而且<strong>那些时间是建立在「短时间大量数据进来」上的</strong> —— 真实的数据流可能不是这样。
-</p>
-<p>
-  <strong>所以今天的 DuckDB 是一个平衡不错（不一定最好）的方案，而那个混合写法不是我们上线的东西。</strong>
-</p>
-<h2>那个平衡是按什么需求配的</h2>
-<p>
-  这是个该问的问题，它也该有个答案。现在补上。
-</p>
-<p>
-  <strong>那个平衡是照「面板被读得很多、数据一直在写」配的。</strong> 每个访客是一次写；而面板
-  一天被几十个人打开几十次。所以在一个要紧的意义上它是<em>写多读少</em>的负载 ——
-  但读的那一头有一个<em>硬上限</em>：读可以慢，因为读是一个人等着一个页面。
-</p>
-<p>
-  <strong>所以那笔取舍是：写路径可以慢，读路径不行。</strong> 一个访客的事件写 30 µs，没有
-  人会注意；一个面板的 summary 花到 1 860 ms（PostgreSQL 那一档），人人都会注意。<strong>这就是答案是 DuckDB 而不是
-  SQLite 的原因</strong> —— SQLite 写快 3.7 倍（对今天的 DuckDB 那一行）、内存少六倍，而它的读慢 15 倍；在一个人们
-  整天开着面板的站上，读慢 15 倍才是那个会被感觉到的。
-</p>
-<p>
-  <strong>而这里就是你的站可能不一样的地方 —— 两个方向都可能。</strong>
-</p>
-<ul>
-  <li><strong>如果你的面板读得少、写得稳</strong> —— 一天看一次的面板、cron 跑的报表 ——
-  那么<strong>那 15 倍几乎感觉不到</strong>，写这一侧的 4 倍与六倍的内存才是整件事。这个模式
-  就是照那种场景造的，这也正是那些数好看的原因。</li>
-  <li><strong>如果你的面板一直被读</strong> —— 一块大屏，或者一个团队干活时一直盯着 ——
-  读的那头说了算，DuckDB 的优势会拉得更开。</li>
-  <li><strong>如果你的流量是一道稳定的细流、而不是一阵一阵</strong>，这一篇里的写时间对你并不
-  直接成立：它们是量在「短时间大量数据进来」上的。<strong>一个小而稳的站，未必是这两个
-  引擎里哪个不对的情形</strong> —— 在那个量级上，5.3 与 19.6 µs/行之间的差，与你要读的那个盘
-  相比，是个舍入误差。</li>
-</ul>
-<p>
-  <strong>还有一件这个模式会带来的事：</strong> 它要有一个按点跑的导出作业，而那个点是你得
-  定下来并一直守住的决定。每个写多读少的站都有一个自然的位置放它 —— 每晚导出一次 —— 但
-  一个有尖锐日周期的站没有；那是形状的问题，不是调优的问题。
-</p>
+      <h2>整个方案就三行：SQLite 写 · 批作业导出 Parquet · DuckDB 联查两边</h2>
+      <p>
+        <strong>下面这三行就是整个方案：写归谁、导出归谁、查询归谁。</strong>
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>谁</th><th>什么形态</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>写</strong></td><td><strong>SQLite</strong></td><td>热的那几天住在 SQLite 里（行式存储：写快 · 事务便宜）</td></tr>
+            <tr><td><strong>导出</strong></td><td>一次批作业</td><td>老的那几天离开，成为 <strong>Parquet 分片</strong>（列式存储：压得狠 · 读得快 · 标准）</td></tr>
+            <tr><td><strong>查询</strong></td><td><strong>DuckDB</strong></td><td>一次查询读两边：SQLite 的热库（<code>sqlite_scan</code>）+ Parquet 的历史（<code>read_parquet</code>）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>方向是反的。</strong> 那不是「让行式引擎去读列式文件」（那条路我们量过并放弃了 —— SQLite 读 Parquet 的虚表），<strong>而是「让列式引擎去读行式引擎的库」</strong>。
+      </p>
+      <p>
+        而它能走通，靠的是：<strong>DuckDB 的 SQLite 扩展已经在我们的二进制里</strong>。<code>sqlite_scanner</code> 是 DuckDB 2.0 的核心扩展之一，所以<strong>不用装什么，不用发什么，而联查是一次 DuckDB 查询</strong>。
+      </p>
+      <p>
+        <strong>整个方案就三行 —— SQLite 写、批作业导出 Parquet、DuckDB 联查两边 ——
+        而它什么都不用装，因为 DuckDB 的 SQLite 扩展已经在二进制里。</strong>
+      </p>
 
-<h2>那它留下了什么</h2>
-<p>
-  <strong>那个写法没有上线。想法留下来了。</strong>
-</p>
-<p>
-  那个实验是这句话的来处：<strong>存储的问题可以用 Parquet 化解决。</strong> 热的那一份是临时的 · 历史是 Parquet · 查询跑在列式引擎里 —— <strong>那就是冷层</strong>，而<strong>混合模式是通往它的那条路</strong>。
-</p>
-<p>
-  <strong>换句话说，你今天用的 DuckDB + Parquet 冷层，就是这个想法的落地版</strong> —— 只是热的那一半仍然是 DuckDB 而不是 SQLite。
-  那个实验没有替你省掉任何东西，它<strong>把「哪些代价可以推后」这件事变成了一条规矩</strong>。
-</p>
-<p>
-  而 SQLite 留在产品里做它真正擅长的事：<strong>我们的管理元数据</strong>，外加一个事实：<strong>它是我们最快的写者</strong> —— <strong>那是一个值得知道的事实，不管我们拿它做什么</strong>。
-</p>
+      <h2>我们量到的三件事：最快的写者、最省的历史，以及为什么「导出就是 checkpoint」</h2>
+      <h3>① SQLite 是四个引擎里最快的写者</h3>
+      <p>
+        同一份数据 · 同一台机器。这是 <strong>aligned 档</strong> —— <strong>「档」说的是量测的那一套
+        设置</strong>：一份数据加一套旋钮，每个引擎拿到的是同一份，所以它们的数可以并排着看。
+        （这里的「档」是「哪一套量测配置」，不是「服务等级」—— 这个博客里一共有三档：full · default ·
+        aligned。）这一档是 aligned，各引擎拿到的是同一形状的活：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>engine</th><th>批量写</th><th>100 次小批写</th><th>合计</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>SQLite</strong></td><td><strong>4,634 ms</strong></td><td><strong>24,747 ms</strong></td><td><strong>29,381 ms</strong></td></tr>
+            <tr><td>PostgreSQL</td><td>10,966 ms</td><td>57,480 ms</td><td>68,446 ms</td></tr>
+            <tr><td>DuckDB</td><td>19,352 ms</td><td>78,837 ms</td><td>98,189 ms</td></tr>
+            <tr><td>ClickHouse</td><td>30,858 ms</td><td>914,723 ms</td><td>945,581 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍），而它负载下<strong>内存少六倍</strong> —— 20,000/s 时的写入峰值是 <strong>33 MB 对 DuckDB 的 214 MB</strong>。<strong>历史是同一笔账的另两行：三年历史在盘上是 372 MB 对 DuckDB 的 3,086 MB。</strong><strong>「把写压到极低」这件事，SQLite 那一半已经有了。</strong>
+      </p>
+      <h3>② 历史那一半是最省的一组</h3>
+      <p>
+        同一批 2,767,665 行，Parquet，DuckDB 读：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>盘上</th><th>读</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>DuckDB · <code>read_parquet</code></strong></td><td><strong>52.9 MB</strong></td><td><strong>0.03 s</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>历史用列式存储 · 读用向量化</strong> —— 那一半从来不是问题。
+      </p>
+      <h3>③ 关键的机制：<strong>导出就是 checkpoint</strong></h3>
+      <p>
+        这一段值得读两遍 —— 它是这个方案真正的技术内容。
+      </p>
+      <p>
+        <strong>先说两个词，整节都压在它们上面。</strong> <strong>checkpoint</strong> 是引擎把内存里
+        缓冲的东西写出去、落成一块压好的数据的那个时刻 —— 也就是把散着的行变成存下来的数据的那
+        一次落盘。<strong>行组</strong>就是那块数据：列式存储是一块一块存的（DuckDB 一块大约
+        122 880 行），每一块各自压。所以「把行组压一遍」的意思是「把缓冲的行写出去，压好」。
+      </p>
+      <p>
+        <strong>今天</strong>：DuckDB 既是热库也是查询引擎，所以<strong>每批写都要付 checkpoint 的一部分</strong>（WAL 到 16 MB 就 checkpoint，把行组压一遍）—— <strong>14~30 µs/行</strong>。
+      </p>
+      <p>
+        <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong> —— 所以是 <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列式存储的、只追加的分片）。<strong>它是批作业，不在写路径上</strong>，所以<strong>写路径一次都不付 checkpoint 的钱</strong>。
+      </p>
+      <p>
+        <strong>两笔账正好对上</strong>：写路径从 <strong>30 µs/行</strong>降到 <strong>5.7 µs/行</strong>，checkpoint 挪进批作业，<strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）。<strong>两条路加起来是 9.5 µs/行 —— 不到今天 30 µs/行的三分之一。</strong>
+      </p>
+      <p>
+        <strong>关于这些数，有一点要说明，因为它们来自两轮不同的量测，而这里是读者最容易绊一下的地方。</strong>
+        这一节里的 <code>14~30 µs</code> 与 <code>5.7 µs</code> 来自量那个模式本身的那一轮，
+        上面那道账就是<strong>那一轮的 30 → 9.5</strong>。下面那张旋钮表来自<strong>另一轮</strong> ——
+        它单独量写路径（每个变体 5 轮取中位），而它的账是 <strong>19.6 → 9.1</strong>。
+        同一个量在两轮里落得挺近 —— DuckDB 的写在那一轮是 <strong>19.6 µs/行</strong>，SQLite 是
+        <strong>5.3</strong> —— 但它们不是同一次量测，所以<strong>不要拿一个去减另一个，也不要把两轮的数混进同一道加法</strong>。
+      </p>
+      <p>
+        还有第二层意思，比上面那层更深：<strong>分片是 Parquet</strong> —— 那是真正的存储（2.77 M 行 52.9 MB） —— 所以<strong>热的那一份是临时的</strong>，而这就是「以 Parquet 为核心存储」那句话的意思：热数据占的空间是临时的，所以写的时候可以少压一点。
+      </p>
+      <p>
+        而读<strong>只有一条路</strong>：DuckDB 一次查询读两边，所以<strong>报表从头到尾只跑在一个引擎上</strong>。
+      </p>
+      <h3>顺带：DuckDB 那一侧的旋钮</h3>
+      <p>
+        这个方案里 DuckDB 那边的每一个旋钮，以及它每一行买到什么。<strong>这是与上一节不同的一轮
+        量测</strong> —— 它单独量写路径，同一份 2,767,665 行、产品自己的写路径，每个变体 5 轮取
+        中位，每个变体一个进程。单位是<strong>每写一行多少微秒</strong>：越小越快。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>量的是什么</th><th>µs/行</th><th>别的</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>DuckDB 今天这样</strong>（WAL 16 MB · 压）</td><td>19.6</td><td>每批写都要付 checkpoint 的一部分</td></tr>
+            <tr><td><strong>同一个，调了 WAL 那个旋钮</strong>（WAL 可以涨到 256 MB 才 checkpoint）</td><td><strong>14.4</strong></td><td><strong>快 27%，盘上还小 8%</strong></td></tr>
+            <tr><td><strong>同一个，关掉压缩</strong></td><td>19.4</td><td><strong>写的时间一点没变 —— 而盘上大了 7.6 倍</strong></td></tr>
+            <tr><td><strong>换成 SQLite</strong>（是另一种存法，不是一个旋钮）</td><td>5.3</td><td>写只是 WAL 追加</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>压缩不是那笔账</strong>，<strong>而旋钮最多买 27%</strong> —— 所以 <strong>SQLite 还是比今天的 DuckDB 快 3.7 倍</strong>（5.3 对 19.6 µs/行），比调完 WAL 那个旋钮的那一行快 <strong>2.7 倍</strong>（5.3 对 14.4）。<strong>要再快，就得把 checkpoint 挪出写路径</strong> —— 而导出正是它。
+      </p>
+      <p>
+        <strong>用这一轮的数，同样那道算术：</strong>SQLite 的写 <strong>5.3 µs/行</strong>加上导出的
+        <strong>3.8 µs/行</strong>，是 <strong>9.1 µs/行</strong> —— 而今天 DuckDB 是
+        <strong>19.6 µs/行</strong>。整笔交易就是这一行：<strong>两条路加起来，还不到今天一条路的
+        一半。</strong><strong>这是第二轮的那笔账（19.6 → 9.1）；③ 节里那一笔是第一轮的（30 → 9.5）。</strong>
+      </p>
+      <p>
+        <strong>SQLite 是四个引擎里最快的写者，历史那一半是最省的，而两件事背后是同一句话 ——
+        导出就是 checkpoint —— 它把写路径从 30 µs/行 拉到 9.5 µs/行（第一轮），从 19.6 µs/行 拉到
+        9.1 µs/行（第二轮）。</strong>
+      </p>
 
-<h2>这些数的边界</h2>
-<p>
-  写的那些数是<strong>一轮 · 一台机器</strong>（aligned 档 —— 各引擎拿到的是同一形状的活），内存那几个数是另一轮（20,000/s 时的写入峰值 33 MB 对 214 MB；三年历史在盘上是 372 MB 对 3,086 MB），导出的代价是第三轮（封口 2,767,665 行 10.4 s），旋钮那张表是第四轮（5 轮取中位）。<strong>每个比法都在它自己那一轮里。</strong>
-  这就是为什么写路径在一节里是 <code>14~30 µs</code>、在另一节里是 <code>19.6 µs</code>：
-  同一个量，两次不同的量测，靠近但不相同。
-</p>
-<p>
-  方法写在这一篇里，原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录。
-</p>
-<h2>你可以自己查什么</h2>
-<p>
-  这一篇的机制讲的是一件你能在自己机器上看的事：<strong>你的写路径是不是每一批都要付一次固定
-  开销？</strong>
-</p>
-<h3>1 · 你的热库是什么形状，是行式存储还是列式存储？</h3>
-<p>
-  <strong>怎么查：</strong> <code>sumimi config</code> 把整份生效的配置打成一份多行的 dump ——
-  后端、保留窗口与 <code>cold_interval_secs</code> 都在里面。默认的 DuckDB 装法，实例目录是
-  <code>sumimi/</code>，里面一个文件 <code>sumimi/data.duckdb</code>；开了冷层的话，它旁边还有
-  一个 Parquet 分片的目录（<code>sumimi/data.duckdb.cold/</code>）。无论哪种，热的那一份都是临时的、历史都是 Parquet ——
-  <strong>这正是这一篇的想法，已经落地了。</strong>
-</p>
-<h3>2 · 你的写是不是每次都自己落一次盘？</h3>
-<p>
-  <strong>怎么查：</strong> 看你的收集器多久刷一次。环境文件里的
-  <code>SUMIMI_FLUSH_INTERVAL_SECS</code> 与 <code>SUMIMI_MAX_BATCH</code> 定这件事。
-  <strong>那个环境文件在哪，取决于你怎么跑 Sumimi</strong>：systemd 底下是 unit 里的
-  <code>EnvironmentFile=</code> 那一行（随包发的那份部署指向 <code>/etc/sumimi/sumimi.env</code>），
-  Docker Compose 底下是那个服务的 <code>environment:</code> 那一块。
-  <strong>这一篇的机制说的是：一次写的代价里有一部分是每批都要付的固定开销</strong> ——
-  引擎把自己缓冲的东西落盘。你的批越小，那个固定开销付得越勤。<strong>这才是这一篇真正在讲的那
-  个旋钮</strong>，而它在改别的任何东西之前，值得先在你自己的流量上量一量。
-</p>
-<h3>3 · 你的读写比是多少，写成数？</h3>
-<p>
-  <strong>怎么查：</strong> 要你面板上的两个数：
-</p>
-<ul>
-  <li><strong>写</strong> —— 每天的事件数，或者收集口每秒处理多少请求。对着数据库的副本跑
-  <code>sumimi summary &lt;website-id&gt; --from 7d</code> 给你访问数；<strong>事件不在主文件里</strong> ——
-  它们在站自己的文件里：<code>sumimi/data.duckdb.sites/</code>
-  （<code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>），所以挑那个文件数它的行。</li>
-  <li><strong>读</strong> —— 有多少人打开面板、多久一次。这个数产品里没有，因为产品看不见它 ——
-  自己数：面板自己的访问日志，或者反向代理的。</li>
-</ul>
-<p>
-  <strong>然后做决定：</strong> 如果你的读相对你的写很少 —— 一天看一次的面板、cron 跑的报表
-  —— 那么<strong>时间花在写这一侧，而那 4 倍与六倍的内存是值得要的</strong>。如果你的面板
-  整天开着，那么读才是人们感觉到的，而那正是今天这套设置所配的负载。
-  <strong>这两个答案都不需要那个混合写法</strong> —— 需要的是对的旋钮，而那个旋钮在写路径上。
-</p>
-<p>
-  <strong>在相信这些数之前，有一件事要先查：</strong> 这一篇里的时间都是量在「短时间大量数据
-  进来」上的。<strong>用你自己的流量量一遍</strong>，再下「写路径是你的问题」这个结论。命令在
-  <a href="../../../cli/">CLI 那一份参考</a>里；如果你要换的是引擎而不是形状，
-  <a href="../why-four-backends/">四个后端</a>有逐后端的数。
-</p>
+      <h2>我们为什么没有上线：checkpoint 的那几个旋钮，与 SQLite 慢的自定义查询</h2>
+      <p>
+        <strong>有两个理由，它们跟性能无关，跟设计的形状有关。</strong>
+      </p>
+      <ol>
+        <li><strong>checkpoint 的选择很要紧。</strong> DuckDB 那一侧的旋钮最多买 27%，而导出的频率 · 热库的大小 · 封口的代价都得对上。<strong>那是一个有好几个旋钮的设计，而每一个旋钮都是一个决定</strong> —— <strong>所以在这个方案里，写性能的余量被那个 checkpoint 的设计吃掉了。</strong></li>
+        <li><strong>热数据查询与自定义查询，SQLite 的短板太明显。</strong> 它的读<strong>慢 15 倍</strong>（summary 1,714 ms 对 DuckDB 的 114 ms），而<strong>那不是一个旋钮能修的</strong>：<strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong> —— <strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）。<strong>那是「我们无法知道数据分析的需求」这句话的价钱。</strong></li>
+      </ol>
+      <p>
+        还有两件工程上的事：<strong>那个写法要不停地把历史导出成 Parquet</strong>，这不是免费的；
+        而 SQLite 是<strong>单写者</strong> —— 一个采集口够，很多个就不够，托管多个站点的部署未必是这个形状。
+        而且<strong>那些时间是建立在「短时间大量数据进来」上的</strong> —— 真实的数据流可能不是这样。
+      </p>
+      <p>
+        <strong>所以今天的 DuckDB 是一个平衡不错（不一定最好）的方案，而那个混合写法不是我们上线的东西。</strong>
+      </p>
+      <p>
+        <strong>我们没上线它，卡的是设计的形状而不是速度 —— checkpoint 有好几个旋钮，每一个
+        都是一个决定；而报表就是自定义查询，SQLite 的索引加速不了它。</strong>
+      </p>
+
+      <h2>那个平衡是照「面板被读得很多、数据一直在写」配的 —— 你的站可能不是</h2>
+      <p>
+        这是个该问的问题，它也该有个答案。现在补上。
+      </p>
+      <p>
+        <strong>那个平衡是照「面板被读得很多、数据一直在写」配的。</strong> 每个访客是一次写；而面板
+        一天被几十个人打开几十次。所以在一个要紧的意义上它是<em>写多读少</em>的负载 ——
+        但读的那一头有一个<em>硬上限</em>：读可以慢，因为读是一个人等着一个页面。
+      </p>
+      <p>
+        <strong>所以那笔取舍是：写路径可以慢，读路径不行。</strong> 一个访客的事件写 30 µs，没有
+        人会注意；一个面板的 summary 花到 1 860 ms（PostgreSQL 那一档），人人都会注意。<strong>这就是答案是 DuckDB 而不是
+        SQLite 的原因</strong> —— SQLite 写快 3.7 倍（对今天的 DuckDB 那一行）、内存少六倍，而它的读慢 15 倍；在一个人们
+        整天开着面板的站上，读慢 15 倍才是那个会被感觉到的。
+      </p>
+      <p>
+        <strong>而这里就是你的站可能不一样的地方 —— 两个方向都可能。</strong>
+      </p>
+      <ul>
+        <li><strong>如果你的面板读得少、写得稳</strong> —— 一天看一次的面板、cron 跑的报表 ——
+        那么<strong>那 15 倍几乎感觉不到</strong>，写这一侧的 4 倍与六倍的内存才是整件事。这个模式
+        就是照那种场景造的，这也正是那些数好看的原因。</li>
+        <li><strong>如果你的面板一直被读</strong> —— 一块大屏，或者一个团队干活时一直盯着 ——
+        读的那头说了算，DuckDB 的优势会拉得更开。</li>
+        <li><strong>如果你的流量是一道稳定的细流、而不是一阵一阵</strong>，这一篇里的写时间对你并不
+        直接成立：它们是量在「短时间大量数据进来」上的。<strong>一个小而稳的站，未必是这两个
+        引擎里哪个不对的情形</strong> —— 在那个量级上，5.3 与 19.6 µs/行之间的差，与你要读的那个盘
+        相比，是个舍入误差。</li>
+      </ul>
+      <p>
+        <strong>还有一件这个模式会带来的事：</strong> 它要有一个按点跑的导出作业，而那个点是你得
+        定下来并一直守住的决定。每个写多读少的站都有一个自然的位置放它 —— 每晚导出一次 —— 但
+        一个有尖锐日周期的站没有；那是形状的问题，不是调优的问题。
+      </p>
+      <p>
+        <strong>今天的 DuckDB 是照「面板被读得很多、数据一直在写」配的；如果你读得少，
+        写这一侧的 4 倍与六倍的内存就是整件事；如果你的流量是一道稳定细流，两个引擎未必哪个不对。</strong>
+      </p>
+
+      <h2>它留下了什么：你今天用的冷层</h2>
+      <p>
+        <strong>那个写法没有上线。想法留下来了。</strong>
+      </p>
+      <p>
+        那个实验是这句话的来处：<strong>存储的问题可以用 Parquet 化解决。</strong> 热的那一份是临时的 · 历史是 Parquet · 查询跑在列式引擎里 —— <strong>那就是冷层</strong>，而<strong>混合模式是通往它的那条路</strong>。
+      </p>
+      <p>
+        <strong>换句话说，你今天用的 DuckDB + Parquet 冷层，就是这个想法的落地版</strong> —— 只是热的那一半仍然是 DuckDB 而不是 SQLite。
+        那个实验没有替你省掉任何东西，它<strong>把「哪些代价可以推后」这件事变成了一条规矩</strong>。
+      </p>
+      <p>
+        而 SQLite 留在产品里做它真正擅长的事：<strong>我们的管理元数据</strong>，外加一个事实：<strong>它是我们最快的写者</strong> —— <strong>那是一个值得知道的事实，不管我们拿它做什么</strong>。
+      </p>
+      <p>
+        <strong>那个写法没有上线，想法上线了 —— 你今天用的 DuckDB + Parquet 冷层就是它的
+        落地版，只是热的那一半仍然是 DuckDB。</strong>
+      </p>
+
+      <h2>这些数的边界：四轮量测，每个比法只在自己那一轮里成立</h2>
+      <p>
+        写的那些数是<strong>一轮 · 一台机器</strong>（aligned 档 —— 各引擎拿到的是同一形状的活），内存那几个数是另一轮（20,000/s 时的写入峰值 33 MB 对 214 MB；三年历史在盘上是 372 MB 对 3,086 MB），导出的代价是第三轮（封口 2,767,665 行 10.4 s），旋钮那张表是第四轮（5 轮取中位）。<strong>每个比法都在它自己那一轮里。</strong>
+        这就是为什么写路径在一节里是 <code>14~30 µs</code>、在另一节里是 <code>19.6 µs</code>：
+        同一个量，两次不同的量测，靠近但不相同。
+      </p>
+      <p>
+        方法写在这一篇里，原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录。
+      </p>
+      <p>
+        <strong>这一篇是四轮分别量出来的，每个比法只在自己那一轮里成立 —— 这就是为什么写路径
+        在一节里是 14~30 µs/行、在另一节里是 19.6 µs/行。</strong>
+      </p>
+
+      <h2>你可以自己查什么：在自己的实例上做三项检查</h2>
+      <p>
+        这一篇的机制讲的是一件你能在自己机器上看的事：<strong>你的写路径是不是每一批都要付一次固定
+        开销？</strong>
+      </p>
+      <h3>1 · 你的热库是什么形状，是行式存储还是列式存储？</h3>
+      <p>
+        <strong>怎么查：</strong> <code>sumimi config</code> 把整份生效的配置打成一份多行的 dump ——
+        后端、保留窗口与 <code>cold_interval_secs</code> 都在里面。默认的 DuckDB 装法，实例目录是
+        <code>sumimi/</code>，里面一个文件 <code>sumimi/data.duckdb</code>；开了冷层的话，它旁边还有
+        一个 Parquet 分片的目录（<code>sumimi/data.duckdb.cold/</code>）。无论哪种，热的那一份都是临时的、历史都是 Parquet ——
+        <strong>这正是这一篇的想法，已经落地了。</strong>
+      </p>
+      <pre><code class="language-bash">sumimi config
+# 后端、保留窗口与 cold_interval_secs，
+# 打成一份多行的 dump</code></pre>
+      <h3>2 · 你的写是不是每次都自己落一次盘？</h3>
+      <p>
+        <strong>怎么查：</strong> 看你的收集器多久刷一次。环境文件里的
+        <code>SUMIMI_FLUSH_INTERVAL_SECS</code> 与 <code>SUMIMI_MAX_BATCH</code> 定这件事。
+        <strong>那个环境文件在哪，取决于你怎么跑 Sumimi</strong>：systemd 底下是 unit 里的
+        <code>EnvironmentFile=</code> 那一行（随包发的那份部署指向 <code>/etc/sumimi/sumimi.env</code>），
+        Docker Compose 底下是那个服务的 <code>environment:</code> 那一块。
+        <strong>这一篇的机制说的是：一次写的代价里有一部分是每批都要付的固定开销</strong> ——
+        引擎把自己缓冲的东西落盘。你的批越小，那个固定开销付得越勤。<strong>这才是这一篇真正在讲的那
+        个旋钮</strong>，而它在改别的任何东西之前，值得先在你自己的流量上量一量。
+      </p>
+      <h3>3 · 你的读写比是多少，写成数？</h3>
+      <p>
+        <strong>怎么查：</strong> 要你面板上的两个数：
+      </p>
+      <ul>
+        <li><strong>写</strong> —— 每天的事件数，或者收集口每秒处理多少请求。对着数据库的副本跑
+        <code>sumimi summary &lt;website-id&gt; --from 7d</code> 给你访问数；<strong>事件不在主文件里</strong> ——
+        它们在站自己的文件里：<code>sumimi/data.duckdb.sites/</code>
+        （<code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>），所以挑那个文件数它的行。</li>
+        <li><strong>读</strong> —— 有多少人打开面板、多久一次。这个数产品里没有，因为产品看不见它 ——
+        自己数：面板自己的访问日志，或者反向代理的。</li>
+      </ul>
+      <pre><code class="language-bash">sumimi summary &lt;website-id&gt; --from 7d
+# 对着数据库的副本跑；
+# 事件在 sumimi/data.duckdb.sites/s_&lt;id&gt;_&lt;hash&gt;.duckdb 里数</code></pre>
+      <p>
+        <strong>然后做决定：</strong> 如果你的读相对你的写很少 —— 一天看一次的面板、cron 跑的报表
+        —— 那么<strong>时间花在写这一侧，而那 4 倍与六倍的内存是值得要的</strong>。如果你的面板
+        整天开着，那么读才是人们感觉到的，而那正是今天这套设置所配的负载。
+        <strong>这两个答案都不需要那个混合写法</strong> —— 需要的是对的旋钮，而那个旋钮在写路径上。
+      </p>
+      <p>
+        <strong>在相信这些数之前，有一件事要先查：</strong> 这一篇里的时间都是量在「短时间大量数据
+        进来」上的。<strong>用你自己的流量量一遍</strong>，再下「写路径是你的问题」这个结论。命令在
+        <a href="../../../cli/">CLI 那一份参考</a>里；如果你要换的是引擎而不是形状，
+        <a href="../why-four-backends/">四个后端</a>有逐后端的数。
+      </p>
+      <p>
+        <strong>现在就去你自己的实例上跑一遍：</strong> 上面三项检查，从 <code>sumimi config</code>
+        开始，再对着数据库的副本数你的事件，最后数面板被打开的次数（面板自己的访问日志，或者反向代理的）。
+        <strong>那个比值告诉你该修哪一头，而旋钮在写路径上。</strong>
+      </p>
     </article>
 
     <p class="footnote">
