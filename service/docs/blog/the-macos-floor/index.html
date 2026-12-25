@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The floor we support is macOS 15, not 26 — the version numbers jumped and hid the break</title>
+<meta name="description" content="Apple skipped macOS 16 through 25, so macOS 15 (Sequoia, 2024) is the current golden floor, not a relic. We found our published DuckDB engine package would not start on macOS 15 at all, measured it on a macOS 15.7 machine, and are changing the package so the floor we claim is the floor we get.">
+<link rel="canonical" href="https://sumimi.dev/blog/the-macos-floor/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="The floor we support is macOS 15, not 26 — the version numbers jumped and hid the break">
+<meta property="og:description" content="Apple skipped macOS 16 through 25, so macOS 15 (Sequoia, 2024) is the current golden floor, not a relic. We found our published DuckDB engine package would not start on macOS 15 at all, measured it on a macOS 15.7 machine, and are changing the package so the floor we claim is the floor we get.">
+<meta property="og:url" content="https://sumimi.dev/blog/the-macos-floor/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="article:published_time" content="2026-12-25">
+<meta property="article:author" content="Sumimi 数咪咪">
+<meta property="article:publisher" content="Sumimi 数咪咪">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The floor we support is macOS 15, not 26 — the version numbers jumped and hid the break">
+<meta name="twitter:description" content="Apple skipped macOS 16 through 25, so macOS 15 (Sequoia, 2024) is the current golden floor, not a relic. We found our published DuckDB engine package would not start on macOS 15 at all, measured it on a macOS 15.7 machine, and are changing the package so the floor we claim is the floor we get.">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The floor we support is macOS 15, not 26 — the version numbers jumped and hid the break", "description": "Apple skipped macOS 16 through 25, so macOS 15 (Sequoia, 2024) is the current golden floor, not a relic. We found our published DuckDB engine package would not start on macOS 15 at all, measured it on a macOS 15.7 machine, and are changing the package so the floor we claim is the floor we get.", "url": "https://sumimi.dev/blog/the-macos-floor/", "mainEntityOfEntity": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The floor we support is macOS 15, not 26 — the version numbers jumped and hid the break", "item": "https://sumimi.dev/blog/the-macos-floor/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-macos-floor/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-macos-floor/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-macos-floor/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../../">Home</a></li>
+        <li><a href="../../docs/">Docs</a></li>
+        <li><a href="../../blog/" aria-current="page">Blog</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../zh/blog/the-macos-floor/" hreflang="zh-Hans" aria-label="Switch to 中文">中文</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+
+    <div class="post-head">
+      <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>11 min read</span></p>
+      <h1 class="page-title">The floor we support is macOS 15, not 26 — the version numbers jumped and hid the break</h1>
+      <p class="page-lede">
+        <strong>Two conclusions, and one number that hid them.</strong> The floor for our macOS
+        builds is <strong>macOS 15</strong>, and it is not an old system: Apple skipped macOS 16
+        through 25, so <strong>macOS 15 (Sequoia, 2024) is the current golden floor</strong> — the
+        oldest system we support, and the one a large share of Macs are still on. macOS 26
+        (Tahoe, 2025) and 27 (Golden Gate, 2026) are the newest. The gap we found was exactly
+        <strong>one macOS generation wide</strong>, but a jump from 15 to 26 makes one generation
+        look like eleven, so for a day we read our own floor as a relic and nearly raised it.
+      </p>
+    </div>
+
+    <article class="post-body">
+      <p>
+        <strong>If you only run the product, read this paragraph and the last one.</strong> Our
+        released macOS build runs on macOS 15: we took version 0.22.0, ran it on a macOS 15.7.7
+        machine, and it wrote a database and read it back. If you self-host on Linux, or your
+        visitors use browsers, <strong>none of this touches you</strong> — there is no macOS
+        requirement on the server or in the browser.
+      </p>
+      <p>
+        The one thing that is broken is narrower than it sounds: <strong>the DuckDB engine
+        package we publish for other people to build on</strong> — not Sumimi itself. A program
+        built against that package, on macOS, could not start on macOS 15 at all. We have found
+        the cause, measured it, and decided the fix; <strong>the fix is not in a release yet</strong>.
+        It is tracked in
+        <a href="https://github.com/sumimi-dev/duckdbx/issues/3">the engine repository</a>, and
+        until it lands, the honest advice for anyone building against that package is:
+        <strong>if your users are on macOS 15, do not build against it yet</strong>.
+      </p>
+
+      <h2>The three macOS versions that exist</h2>
+      <p>
+        This is the part that was worth writing down, because it is the part that is easy to get
+        wrong from memory:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Version</th><th>Name</th><th>Year</th><th>What it is</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>15</strong></td>
+              <td>Sequoia</td>
+              <td>2024</td>
+              <td><strong>The golden floor</strong> — the oldest system we support. Roughly a
+              fifth of active Macs are still on it; that is an industry estimate, not a
+              measurement of ours. It is two years old, and that is where a large share of people
+              still are.</td>
+            </tr>
+            <tr>
+              <td><strong>26</strong></td>
+              <td>Tahoe</td>
+              <td>2025</td>
+              <td>The first release named after its year, and the first with the Liquid Glass
+              look.</td>
+            </tr>
+            <tr>
+              <td><strong>27</strong></td>
+              <td>Golden Gate</td>
+              <td>2026</td>
+              <td>The newest one.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        There is no macOS 16, 17, 18, 19, 20, 21, 22, 23, 24 or 25. Apple changed the numbering to
+        the year of release, so the number you remember from a Mac you bought in 2019 is not a
+        version number any more. The practical consequence: <strong>macOS 15 and macOS 26 are adjacent
+        releases</strong>, one generation apart, and the numbers make them look eleven apart.
+      </p>
+      <p>
+        One more thing that trips people up: the kernel has its own numbering. macOS 15 is
+        Darwin 24, macOS 26 is Darwin 25 — so a tool that prints its kernel version may say
+        &quot;25.5&quot; on a machine that is running macOS 26, not a macOS 25 that never existed.
+      </p>
+      <p>
+        And to be explicit about the floor: <strong>we support macOS 15 and newer.</strong>
+        macOS 14 and older are not supported, and are not what this article is about.
+      </p>
+
+      <h2>What we found: a package that would not start</h2>
+      <p>
+        We publish the DuckDB engine we compile once, so that products do not each spend their
+        build time on it — that compilation is <strong>91–95% of the whole build</strong>
+        (2 minutes 24 seconds on a 16-core Mac; 11.5 to 20.8 minutes per target in CI). The
+        package holds the engine, and the package says what a consumer has to link. We took that
+        package, linked it the way a consumer would, and ran it on a macOS 15.7 machine. It did
+        not start:
+      </p>
+      <pre><code>dyld: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
+  Referenced from: cprog (built for macOS 27.3 which is newer than running OS)
+  Expected in:     /usr/lib/libc++.1.dylib</code></pre>
+      <p>
+        Both architectures failed the same way: arm64 natively, x86_64 under Rosetta. A Rust
+        program that links the same package fails too, one step later — the symbol is bound
+        lazily there, so the program loads and then dies on the first call. Either way it does
+        not run.
+      </p>
+
+      <h2>The mechanism: where the C++ runtime comes from</h2>
+      <p>
+        DuckDB is written in C++, and the C++ runtime is <strong>not</strong> part of the engine
+        archive — it comes from the machine. Three facts, each measured:
+      </p>
+      <ul>
+        <li>
+          <strong>The engine archive asks for a symbol that only newer C++ runtimes have.</strong>
+          Both archives (arm64 and x86_64) carry <strong>66 undefined references</strong> to
+          <code>std::__1::__hash_memory</code>, an internal symbol of the C++ standard library. The
+          interface files of the macOS 26 and 27 SDKs export it; the macOS 15 runtime does not.
+        </li>
+        <li>
+          <strong>Our crate borrows the system's runtime.</strong> The package's own
+          <code>link.txt</code> says nothing about the C++ runtime — it names the two archives
+          and how to link them. The line that borrows the system's runtime is in our build
+          script (<code>cargo:rustc-link-lib=dylib=c++</code> on macOS), and the C recipe in our
+          documentation leaves it out entirely. So a consumer ends up with the system's C++
+          runtime whether they chose it or not.
+        </li>
+        <li>
+          <strong>The same engine, with the runtime inside the binary instead of borrowed from
+          the system, starts fine on macOS 15.7</strong> — and the program came out
+          <strong>2 MB smaller</strong> (59,173,400 bytes against 61,170,184 for the same program
+          linked the other way). A runtime that travels with the binary is not a size cost.
+        </li>
+      </ul>
+      <p>
+        Put together: the engine works, the runtime is the variable, and the floor of the package
+        was set by <strong>the runtime it asked for</strong> rather than by the deployment target
+        the package advertised. That is why the failure looked like a version problem and was not
+        one.
+      </p>
+
+      <h2>Why our own builds never saw it</h2>
+      <p>
+        Our macOS products are cross-compiled on a Linux machine with a toolchain that puts the
+        C++ runtime inside the binary. So the released products were fine —
+        <strong>Sumimi 0.22.0 seeded a database and read it back on macOS 15.7.7, and the
+        DuckDB command-line tool we publish answered a query there</strong> — while the
+        <strong>instructions</strong> we publish for third parties were not. A build machine
+        newer than your users&#x27; machines hides exactly this class of bug: the binary we ship
+        and the contract we hand out were compiled two different ways.
+      </p>
+
+      <h2>The licence rule that tangled the story</h2>
+      <p>
+        Apple&#x27;s SDK licence does not let us redistribute the SDK, so the Linux builder cannot
+        compile the engine against macOS 15&#x27;s headers. The engine is therefore compiled with
+        a different toolchain — and the C++ runtime that toolchain expects is not the one macOS
+        15 ships. Untangling that is what put the version numbers in front of us, and
+        <strong>15 looked like a 2014-era system</strong>, so the instinct was to raise the floor
+        to 26 and be done with it.
+      </p>
+      <p>
+        That instinct was wrong twice over. <strong>macOS 15 is where the users are</strong>, not a
+        relic we were being kind to; and <strong>the fix is cheap</strong> — it does not need an
+        Apple SDK at all. The C++ runtime we are going to ship is built from source by the
+        toolchain we already use (LLVM&#x27;s libc++), so nothing of Apple&#x27;s is being
+        redistributed and the licence is not involved.
+      </p>
+
+      <h2>What we are changing</h2>
+      <p>
+        The package will carry the C++ runtime, and the link instructions will stop borrowing the
+        system&#x27;s. The numbers:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>What</th><th>Bytes</th><th>xz-compressed</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>libc++.a</code></td><td>2,568,600</td><td>329,664</td></tr>
+            <tr><td><code>libc++abi.a</code></td><td>612,574</td><td>78,376</td></tr>
+            <tr><td><strong>Together</strong></td><td><strong>3,181,174</strong></td><td><strong>408,040</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        That is <strong>408 KB on a 13.6 MB package</strong> — about three percent. The size of the
+        product that links it does not change materially, because our own products already carry
+        a C++ runtime inside them.
+      </p>
+      <p>
+        The second change is the check. Every package goes through a seven-step checklist, and
+        two of the steps <strong>run</strong> the engine: a C program that writes a Parquet file
+        and reads it back, and a Rust program that runs with nothing to download, so that what
+        works is inside the package and not on the network. On a Linux builder those two cannot
+        run at all, so the two macOS packages are published with <strong>five of the seven</strong>
+        done — and the capability check and the real-corpus check are skipped for them as well.
+      </p>
+      <p>
+        We now have a <strong>macOS 15.7 virtual machine</strong> (Apple&#x27;s virtualization
+        framework, no extra hardware) that can run all of it. The macOS packages in the current
+        release are still the five-of-seven ones; the next release of them is the first that will
+        carry all seven — checked on the floor machine itself.
+      </p>
+
+      <h2>What you can check yourself</h2>
+      <p>
+        If you ship a macOS binary, there are two version numbers in it, and they are not the
+        same number:
+      </p>
+      <pre><code>otool -l your-binary | grep -A4 LC_BUILD_VERSION</code></pre>
+      <p>
+        <code>minos</code> is the deployment target — the oldest macOS you claim to support.
+        <code>sdk</code> is what it was compiled against. Note that a build with no explicit
+        target inherits the SDK&#x27;s version, which is how the program in our error message above
+        ended up claiming macOS 27.3 — and that claim was <strong>not</strong> what stopped it
+        running. The thing that stopped it was the missing symbol.
+      </p>
+      <p>
+        The tell for this whole class of bug: a binary that starts on your machine and dies on an
+        older one with <code>Symbol not found</code> for a <code>std::__1::</code> symbol. The
+        thing that moved is the C++ runtime&#x27;s version, not the macOS version you targeted.
+        And the check costs nothing: run the binary on an older macOS. A virtual machine is
+        enough — that is the whole machine we used to find this.
+      </p>
+
+      <h2>What it means for you</h2>
+      <ul>
+        <li>
+          <strong>If you run Sumimi on a Mac:</strong> macOS 15 is supported, and the released
+          build was exercised on macOS 15.7.7 — it wrote a database and read it back.
+        </li>
+        <li>
+          <strong>If you self-host on Linux, or you only look at the dashboard:</strong> nothing
+          here applies. There is no macOS requirement on the server, and browsers do not have
+          one either.
+        </li>
+        <li>
+          <strong>If you build against the engine we publish:</strong> until the fix lands
+          (tracked in
+          <a href="https://github.com/sumimi-dev/duckdbx/issues/3">the engine repository</a>),
+          a macOS build of yours will not start on macOS 15. After it lands, the C++ runtime
+          will travel with the package, you will not need a matching SDK, and the package&#x27;s
+          floor will be the floor it advertises rather than the floor of whatever C++ runtime
+          happens to be on the machine.
+        </li>
+      </ul>
+      <p>
+        The thing worth keeping from this, if you are building software for Macs yourself:
+        <strong>a build machine newer than your users&#x27; machines will hide a whole class of
+        bugs</strong>, and the version numbers are not a safe guide to which systems your users
+        are on. Fifteen looked old because the numbers jumped. It was the floor.
+      </p>
+    </article>
+
+    <p class="footnote">
+      <strong>About this article.</strong> Every number above was measured on the floor machine —
+      the engine package from the release <code>duckdb-2.0.1</code>, and a macOS 15.7.7 virtual
+      machine (arm64, with Rosetta) — except the two CI timings, which come from the release
+      pipeline. The line that borrows the system&#x27;s
+      C++ runtime is in the engine crate&#x27;s build script
+      (<code>crates/duckdbx/build.rs</code> in
+      <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a>); the seven checklist
+      steps are in that repository&#x27;s <code>scripts/harvest-duckdb.sh</code>; the fix and its
+      checklist are in
+      <a href="https://github.com/sumimi-dev/duckdbx/issues/3">issue 3</a> of the same
+      repository. Third-party names are referenced nominatively.
+    </p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 licensed. Self-hosted, cookieless, no telemetry.</p>
+    <ul>
+      <li><a href="../../">Home</a></li>
+      <li><a href="../../docs/">Docs</a></li>
+      <li><a href="../../blog/">Blog</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>
