@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>为什么我离开 Umami 和 Postgres</title>
-<meta name="description" content="我在一台小 VPS 上跑 Umami，出了两个症状：盘一直写满而且不把空间还回来，面板每次打开都先卡一下。它们本来是一个问题 —— 这是我做出来解决它的东西。">
+<title>Postgres 的盘只写满不回收 —— 同一块盘现在装得下七十二年的历史</title>
+<meta name="description" content="Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下七十二年的历史。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/leaving-umami/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="为什么我离开 Umami 和 Postgres">
-<meta property="og:description" content="我在一台小 VPS 上跑 Umami，出了两个症状：盘一直写满而且不把空间还回来，面板每次打开都先卡一下。它们本来是一个问题 —— 这是我做出来解决它的东西。">
+<meta property="og:title" content="Postgres 的盘只写满不回收 —— 同一块盘现在装得下七十二年的历史">
+<meta property="og:description" content="Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下七十二年的历史。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/leaving-umami/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="为什么我离开 Umami 和 Postgres">
-<meta name="twitter:description" content="我在一台小 VPS 上跑 Umami，出了两个症状：盘一直写满而且不把空间还回来，面板每次打开都先卡一下。它们本来是一个问题 —— 这是我做出来解决它的东西。">
+<meta name="twitter:title" content="Postgres 的盘只写满不回收 —— 同一块盘现在装得下七十二年的历史">
+<meta name="twitter:description" content="Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下七十二年的历史。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为什么我离开 Umami 和 Postgres", "description": "我在一台小 VPS 上跑 Umami，出了两个症状：盘一直写满而且不把空间还回来，面板每次打开都先卡一下。它们本来是一个问题 —— 这是我做出来解决它的东西。", "url": "https://sumimi.dev/zh/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-12-12", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "为什么我离开 Umami 和 Postgres", "item": "https://sumimi.dev/zh/blog/leaving-umami/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Postgres 的盘只写满不回收 —— 同一块盘现在装得下七十二年的历史", "description": "Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下七十二年的历史。", "url": "https://sumimi.dev/zh/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-12-12", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "Postgres 的盘只写满不回收 —— 同一块盘现在装得下七十二年的历史", "item": "https://sumimi.dev/zh/blog/leaving-umami/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/leaving-umami/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/leaving-umami/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/leaving-umami/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -59,31 +59,57 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-05">2026年11月5日</time><span>约 7 分钟</span></p>
-      <h1 class="page-title">为什么我离开 Umami 和 Postgres</h1>
+      <h1 class="page-title">Postgres 的盘只写满不回收 —— 同一块盘现在装得下七十二年的历史</h1>
       <p class="page-lede">
-        我在一台 1 GB 内存、20 GB 盘的 VPS 上跑 Umami，给几个小站点统计流量。出了两件事：盘
-        一直写满，而且不把空间还回来；每个面板打开都先卡一下。它们看着不相关，其实是同一个
-        问题的两面 —— 一个不适合「只增不减」的数据的存储模型。
+        <strong>Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 它们是同一个问题，
+        换一个存储引擎两样一起解决。</strong> 我是在一台 1 GB 内存、20 GB 盘的 VPS 上跑
+        Umami 给几个小站点统计流量时遇到这两件事的，后来换成了编译进二进制的 DuckDB：
+        同一块盘现在装得下七十二年的历史，原来只装得下 1.25 年。下面是实测、三条判断
+        你自己站在哪一头的查询，以及维持这个状态的 cron。
       </p>
     </div>
 
     <article class="post-body">
+      <!--
+        作者脚手架（不给读者看）：
+        画像 —— 初级：一台小 VPS，上面跑着分析，盘写满、面板卡顿；知道 Umami，不按列存
+          思考；有 30 秒要判断这是不是自己的问题。高级：想要实测数字、想弄清每个数的口径，
+          以及在自己机器上跑的准确命令。
+        价值 —— 说清写满的盘和卡顿的面板是同一个存储问题，把数字交出去，把判断用的查询
+          交出去。
+        目标 —— 让读者先跑那两条查询，再搬一份过去看看。
+        当下要触及的人 —— 在一台小机器上跑 Umami 或任何 Postgres 分析的人。
+      -->
+
+      <ul>
+        <li>
+          <strong>受影响：</strong>在一台小机器上跑 Umami（或者任何 Postgres 支撑的分析）
+          的人 —— 盘只增不减，每点一次面板就要把几个月的行聚合一遍。
+        </li>
+        <li>
+          <strong>不受影响：</strong>盘还好、面板打开也不卡的人；而且谁都不用动自己的前端
+          或者埋点脚本 —— Umami v2 的 HTTP API 是实现了的，官方面板和官方埋点脚本对着它
+          不用改就能用。
+        </li>
+        <li>
+          <strong>当前状态：</strong>Sumimi 是开源的，迁移命令就在那儿
+          （<code>sumimi migrate umami --pg &lt;url&gt;</code>）；下面每一个数都是在同一台
+          1 GB 内存 / 一个核 / 20 GB 盘的机器上量出来的，那个库长到了 12.96 GB，
+          <strong>其中 83% 是索引</strong>。
+        </li>
+      </ul>
+
       <p>
-        <strong>本文说的是 Sumimi</strong> —— 我做出来的那个工具 —— 以及我为什么从 Umami
-        和 PostgreSQL 换过去。
-      </p>
-      <p>
-        它讲我怎么办的、代价是什么，以及为什么那两个症状本来就是一个问题而不是两个。
-      </p>
-      <p>
-        <strong>先说那条替我拍板的事实：Sumimi 实现了 Umami v2 的 HTTP API。</strong>
-        官方的 Umami 面板和官方的 Umami 埋点脚本，对着它<strong>不用改就能用</strong> ——
-        前端和埋点我原样留着，换掉的只是背后的东西。已有的数据也有迁移命令
-        （<code>sumimi migrate umami --pg &lt;url&gt;</code> —— 旧库的 URL 是必填的），不用重写。
-        下面讲的是存储引擎换掉之后，同样的活会变成什么样。
+        这一篇说的是 <strong>Sumimi</strong> —— 我做出来的那个工具 —— 以及我为什么从 Umami
+        和 PostgreSQL 换过去：怎么办的、代价是什么，以及为什么那两个症状本来就是一个问题
+        而不是两个。替我拍板的那条事实是：<strong>Sumimi 实现了 Umami v2 的 HTTP
+        API</strong>。官方的 Umami 面板和官方的 Umami 埋点脚本，对着它<strong>不用改就能用</strong>
+        —— 前端和埋点我原样留着，换掉的只是背后的东西。不用重写，已有的数据也有迁移命令
+        （<code>sumimi migrate umami --pg &lt;url&gt;</code> —— 旧库的 URL 是必填的）。下面讲的是
+        存储引擎换掉之后，同样的活会变成什么样。
       </p>
 
-      <h2>事情发生的那台机器</h2>
+      <h2>事情发生的那台机器，以及在它上面跑 Umami 要什么</h2>
       <p>
         当时的处境是一台小 VPS：<strong>1 GB 内存，一个核，20 GB 盘</strong>，跑着
         <a href="https://umami.is">Umami</a>，给自己几个小站点统计流量 —— 一个个人博客、
@@ -100,8 +126,12 @@
         我要的是<strong>一个二进制加一个目录</strong>：没有数据库服务器，没有缓存，没有队列，
         没有对象存储，没有容器编排。把一个文件拷到机器上，跑一个 systemd unit，就完事了。
       </p>
+      <p>
+        <strong>所以这不是「好软件对坏软件」的比法：一个二进制加一个目录，对上一个数据库
+        服务器、一个缓存和一条队列。</strong>
+      </p>
 
-      <h2>症状一：盘一直写满，而且不把空间还回来</h2>
+      <h2>症状一：盘一直写满，而其中 83% 是索引</h2>
       <p>
         盘一直写满。不是慢慢地写满，也不是慢到能提前规划的那种：每隔几个月我发现这台机器
         不太对了，看一眼是什么涨起来的，然后手工剪掉。Umami 把每一次浏览都存进 PostgreSQL ——
@@ -114,6 +144,10 @@
         那得靠 <code>VACUUM FULL</code> —— 而 Umami 没有自动的保留窗口。所以那个文件只会一直
         变大，唯一的问题是我什么时候才会发现。
       </p>
+      <p>
+        <strong>盘写满不是因为数据太多，而是因为其中 83% 是索引，而且没有任何机制把空间
+        还回来。</strong>
+      </p>
 
       <h2>症状二：每开一个面板都先卡一下</h2>
       <p>
@@ -124,6 +158,9 @@
       <p>
         这两个症状看着不相关，其实是同一个问题的两面。存储模型只适合只追加的数据，
         数据却只会长大。
+      </p>
+      <p>
+        <strong>两个症状是一个问题：存储模型不适合只增不减的数据。</strong>
       </p>
 
       <h2>为什么行式存储是这种数据不该有的形状</h2>
@@ -173,8 +210,61 @@
           每一个都要对着它量的那个东西读。
         </p>
       </div>
+      <p>上面那段话要分成三个各自独立的测量来读，而不是当成一个数：</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>那个数</th><th>它量的是什么</th><th>从哪儿来</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1.25 年 → 七十二年</strong></td>
+              <td>空间倍数落在那块具体的盘上 —— 那块盘能装多少历史</td>
+              <td>1.25 年 × 整个库省下来的 57.5 倍</td>
+            </tr>
+            <tr>
+              <td><strong>28 倍</strong></td>
+              <td>整个库对 Umami</td>
+              <td>首页那个 28 倍</td>
+            </tr>
+            <tr>
+              <td><strong>50 倍 – 85 倍</strong></td>
+              <td>边际成本 —— 一行的成本</td>
+              <td>85 倍是去掉固定开销之后多写一行；50 倍还带着一部分</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        另一个决定这个数的东西是数据的重复度，换句话说就是每次浏览占多少字节：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>你的数据</th><th>每次浏览多少字节</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>合成数据，5 000 个 URL</td>
+              <td><strong>36.8 B</strong></td>
+            </tr>
+            <tr>
+              <td>现实数据，50 000 个长 URL</td>
+              <td><strong>81.4 B</strong></td>
+            </tr>
+            <tr>
+              <td>最坏情况 —— 每个值都不一样</td>
+              <td><strong>204.6 B</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>浪费不是平均摊开的：索引占了三分之二，会话属性是一张由重复短字符串组成的表，
+        而 URL 和标题每一行都要再写一遍。</strong>
+      </p>
 
-      <h2>怎么自己判断能省多少</h2>
+      <h2>怎么自己判断能省多少 —— 三条查询</h2>
       <p>
         一个粗糙但能用的方法，三步，用的都是你手头已经有的东西。它不会把 50 倍算到小数点后两位，
         但它能告诉你自己在保守的一头还是激进的一头，也能告诉你真正在意的那个数：换完之后你的盘
@@ -184,7 +274,7 @@
         <li>
           <strong>查你的 PostgreSQL 有多少是索引。</strong>这部分整个消失，而每台机器上都是同样的
           三分之二：
-          <pre class="shell"><code>psql -c "SELECT relname,
+          <pre class="shell"><code class="language-bash">psql -c "SELECT relname,
        pg_size_pretty(pg_total_relation_size(relid)) AS total,
        pg_size_pretty(pg_indexes_size(relid)) AS indexes
 FROM pg_stat_user_tables
@@ -195,7 +285,7 @@ ORDER BY pg_total_relation_size(relid) DESC;"</code></pre>
         </li>
         <li>
           <strong>数一数你的浏览量和页面数。</strong>能省多少，取决于你的 URL 和标题重复到什么程度：
-          <pre class="shell"><code>psql -c "SELECT count(*) AS events FROM website_event;"
+          <pre class="shell"><code class="language-bash">psql -c "SELECT count(*) AS events FROM website_event;"
 psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</code></pre>
           <p>
             <strong>如果不同的 URL 只占浏览量的一小部分，你在保守的那一头</strong> —— 同一批 URL 被
@@ -222,6 +312,10 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
         要是你根本不想算这个账：<strong>搬一份过去看看。</strong>
         <code>sumimi migrate umami --pg &lt;url&gt;</code> 读你现有的库，不会改它，而
         <a href="../after-the-migration/">别人的库搬进来之后有多重</a>那一篇有实测。
+      </p>
+      <p>
+        <strong>三条查询就够你知道自己站在保守的一头还是激进的一头 —— 拿到的是一个能拿去做决定
+        的数，不是一个说法。</strong>
       </p>
 
       <h2>换了引擎之后变了什么：把 DuckDB 编译进二进制</h2>
@@ -254,8 +348,12 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
           一个每晚的 cron 加上一份机器外的副本，容灾这件事就做完了。
         </li>
       </ul>
+      <p>
+        <strong>换引擎这件事，把「要装一个数据库」变成「拷一个文件」—— 面板也快到值得把每一行
+        都留下。</strong>
+      </p>
 
-      <h2>开头那两个症状，现在怎么样了</h2>
+      <h2>开头那两个症状，现在怎么样了：它从杂活变成了状态监控</h2>
       <p>
         一个不再是杂活、而是<strong>状态监控</strong>的工具。最后一步是最容易漏掉的一步：一旦历史
         便宜到可以留好几年，分析就不再是「觉得不对劲时才去看一眼」的报表，而变成一个能拿来对比的信号。
@@ -276,7 +374,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
         </li>
       </ul>
       <p>
-        一件可以记住的事：<strong>数据只会变大的时候，该选的是存储模型，不是工具</strong> ——
+        <strong>一件可以记住的事：数据只会变大的时候，该选的是存储模型，不是工具</strong> ——
           这里那两个症状本来就是一个问题。
       </p>
 
@@ -300,7 +398,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
         </li>
         <li>
           <strong>把 cron 改掉。</strong>两件事，这就是备份的全部：
-          <pre class="shell"><code><span class="cmt"># prune：执行保留窗口</span>
+          <pre class="shell"><code class="language-bash"><span class="cmt"># prune：执行保留窗口</span>
 <span class="cmt"># 先停服务 —— CLI 不能打开服务器正开着的那个文件</span>
 15 3 * * *  sumimi service stop --dir /var/lib/sumimi &amp;&amp; \
              sumimi prune --db /var/lib/sumimi/data.duckdb &amp;&amp; \
@@ -321,8 +419,12 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
         而有一件事你<em>不用</em>做：<strong>改你的前端或者埋点脚本</strong>。Umami v2 的 HTTP API
         是实现了的，所以官方面板和官方埋点脚本对着它不用改就能用。
       </p>
+      <p>
+        <strong>三件事，按这个顺序：搬历史、设保留窗口、加上那两个 cron —— 少了最后一件，
+        你只是换了一个慢慢变满的盘。</strong>
+      </p>
 
-      <h2>你可以自己查什么</h2>
+      <h2>决定之前你可以自己查什么</h2>
       <p>
         决定之前，三件事。
       </p>
@@ -337,7 +439,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
         </li>
         <li>
           <strong>你的盘现在到底装着什么</strong>：
-          <pre class="shell"><code>du -sh /var/lib/postgresql/
+          <pre class="shell"><code class="language-bash">du -sh /var/lib/postgresql/
 df -h /</code></pre>
           <p>
             这个数就是要拿去除以 50（或 85，如果你的 URL 大多是唯一的）的那个数。而如果答案是
@@ -345,11 +447,29 @@ df -h /</code></pre>
           </p>
         </li>
       </ol>
-
       <p class="post-foot">
         那个数背后的实测在<a href="../why-duckdb/">为什么该用列式引擎</a>；那台机器到底能吃下
         多少流量在<a href="../how-much-traffic/">一台 512 MB / 1 vCPU 的服务器能接多少流量</a>。或者直接看
         <a href="../../docs/">文档</a>，如果你只想装上它。
+      </p>
+
+      <p>
+        <strong>这三项检查不花钱，而且在装任何东西之前就能告诉你这次换值不值。</strong>
+      </p>
+
+      <h2>现在就做：搬一份过去看看它有多重</h2>
+      <p>
+        如果你更想要自己数据上的那个数，而不是估算，最快的办法是搬一份过去称一称：
+      </p>
+      <pre class="shell"><code class="language-bash">sumimi migrate umami --pg &lt;url&gt;</code></pre>
+      <p>
+        它读旧库，不会改它，而
+        <a href="../after-the-migration/">别人的库搬进来之后有多重</a>那一篇有实测。在你把旧的
+        东西停掉之前做这一步，旧库一直留着，直到新的跑上了几天。
+      </p>
+      <p>
+        <strong>现在就做：拿一条命令对着旧库跑一遍，比一比两个库的大小 —— 它不会改你旧库里的
+        任何东西。</strong>
       </p>
     </article>
 
