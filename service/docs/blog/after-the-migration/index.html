@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moving a umami database across — yes, and here is what it weighs</title>
-<meta name="description" content="Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +163 MB, −133 MB and −202 MB — and 43% smaller than umami&#x27;s own tables.">
+<title>One command moves your umami database across — it lands 41.8× smaller on disk</title>
+<meta name="description" content="What a migrated umami database weighs, measured on a real three-and-a-half-year umami instance: three levers give +163 MB, −133 MB and −202 MB, and the migrated table is 43% smaller than umami's own tables and 41.8× smaller than the live database it came from.">
 <link rel="canonical" href="https://sumimi.dev/blog/after-the-migration/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Moving a umami database across — yes, and here is what it weighs">
-<meta property="og:description" content="Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +163 MB, −133 MB and −202 MB — and 43% smaller than umami&#x27;s own tables.">
+<meta property="og:title" content="One command moves your umami database across — it lands 41.8× smaller on disk">
+<meta property="og:description" content="What a migrated umami database weighs, measured on a real three-and-a-half-year umami instance: three levers give +163 MB, −133 MB and −202 MB, and the migrated table is 43% smaller than umami's own tables and 41.8× smaller than the live database it came from.">
 <meta property="og:url" content="https://sumimi.dev/blog/after-the-migration/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Moving a umami database across — yes, and here is what it weighs">
-<meta name="twitter:description" content="Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +163 MB, −133 MB and −202 MB — and 43% smaller than umami&#x27;s own tables.">
+<meta name="twitter:title" content="One command moves your umami database across — it lands 41.8× smaller on disk">
+<meta name="twitter:description" content="What a migrated umami database weighs, measured on a real three-and-a-half-year umami instance: three levers give +163 MB, −133 MB and −202 MB, and the migrated table is 43% smaller than umami's own tables and 41.8× smaller than the live database it came from.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Moving a umami database across — yes, and here is what it weighs", "description": "Three levers decide what a migrated database weighs: the shape, the ids and the row order. On a real umami database that is +163 MB, −133 MB and −202 MB — and 43% smaller than umami's own tables.", "url": "https://sumimi.dev/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Moving a umami database across — yes, and here is what it weighs", "item": "https://sumimi.dev/blog/after-the-migration/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "One command moves your umami database across — it lands 41.8× smaller on disk", "description": "What a migrated umami database weighs, measured on a real three-and-a-half-year umami instance: three levers give +163 MB, −133 MB and −202 MB, and the migrated table is 43% smaller than umami's own tables and 41.8× smaller than the live database it came from.", "url": "https://sumimi.dev/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "One command moves your umami database across — it lands 41.8× smaller on disk", "item": "https://sumimi.dev/blog/after-the-migration/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/after-the-migration/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/after-the-migration/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/after-the-migration/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,22 +59,57 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">Moving a umami database across — yes, and here is what it weighs</h1>
+      <h1 class="page-title">One command moves your umami database across — it lands 41.8× smaller on disk</h1>
       <p class="page-lede">
-        You are running umami and you want out of it. The obvious first question is whether the
-        history can come with you — and the second is what it will weigh once it has. Both have
-        measured answers: <strong>yes, and 43% smaller than umami's own tables</strong>, with 51
-        columns against umami's 26.
+        <strong>Your umami history comes with you, and it lands 41.8× smaller on disk — one
+        command, 55 seconds, and umami keeps serving while it runs.</strong> Measured on
+        a real three-and-a-half-year umami instance: eight sites, 7,344,377 events, a live
+        PostgreSQL 15.20 database of 12,963,655,015 B that became 310,253,706 B of Parquet
+        shards in our cold tier.
       </p>
     </div>
 
     <article class="post-body">
+      <!--
+        Author scaffolding (not for the reader):
+        Persona — novice: a self-hoster running umami on PostgreSQL who wants out and
+          wants to know what the disk looks like afterwards; knows umami, does not think
+          in column stores; has 30 seconds to decide whether this is their problem.
+          Advanced: an engineer who wants the measurement, the calibers behind every
+          number, and the exact command to run on their own database.
+        Value — show that the history comes across, what it weighs before and after, and
+          hand over the one command that does it.
+        Goal — get the reader to take a snapshot and run the migration against a copy.
+        Audience now — people running umami on PostgreSQL who are weighing a move.
+      -->
+
+      <ul>
+        <li>
+          <strong>Who is affected:</strong> self-hosters running umami on PostgreSQL who
+          want their history in Sumimi and want the disk back — a 12.96 GB live database
+          with its thirty indexes, its materialized summaries and its dead space lands as
+          310 MB of Parquet shards.
+        </li>
+        <li>
+          <strong>Who is not affected:</strong> you, if you are not moving anything — the
+          migration only reads your umami database, and umami can keep serving through
+          the whole run, so nobody has to stop it first.
+        </li>
+        <li>
+          <strong>Where it stands:</strong> the command exists today
+          (<code>sumimi migrate umami --pg &lt;url&gt;</code>); every number below comes
+          from one real instance — umami v2.20.2 on PostgreSQL 15.20, snapshot of
+          2026-11-27, eight sites — and the property mapping was not on that data, so
+          that one part still needs another sample.
+        </li>
+      </ul>
+
       <p>
         This is the measurement behind that answer, on a real umami database rather than a
         generated sample — eight sites, three and a half years, 7,344,377 events.
       </p>
 
-      <h2>What was measured</h2>
+      <h2>Eight sites, three and a half years, one real umami database</h2>
       <p>
         A local <strong>umami v2.20.2 on PostgreSQL 15.20</strong>, snapshot of 2026-11-27,
         <strong>eight sites</strong>. The table below is the inventory of that snapshot: how much
@@ -104,7 +139,12 @@
           </tbody>
         </table>
       </div>
-      <h2>Three levers, in the order they apply</h2>
+      <p>
+        <strong>That snapshot has two gaps in it and both are named: zero property rows,
+        and 60,957 visitors (2.6%) with no session row at all.</strong>
+      </p>
+
+      <h2>What decides the weight: three levers, in the order they apply</h2>
       <p>
         Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD. The four rows
         are four states of the same data, in three steps: <strong>step one, the shape</strong>
@@ -132,6 +172,12 @@
         the article. <strong>All three are computed from the four states in that table</strong>
         (397.6 → 560.7 → 427.7 → 225.6 MB), not measured one at a time.
       </p>
+      <p>
+        <strong>Those three numbers are the whole answer: the shape adds 163 MB, the row
+        order takes 133 MB of it back, and the id rewrite takes back 202 MB — more than the
+        reshape ever cost.</strong>
+      </p>
+
       <h3>Step one, the shape: it makes the database bigger</h3>
       <p>
         <strong>Step one is +22.2 bytes a row (+163 MB, +41.0%).</strong> That is not a mistake — it
@@ -148,6 +194,7 @@
         <strong>Our shape is bigger on purpose</strong>: a report never has to reach for a second
         table. The price has to be paid back twice over, and it is.
       </p>
+
       <h3>Step two, the row order: it takes the money back</h3>
       <p>
         Same data, same columns, same ids — <strong>sorted by time</strong>:
@@ -168,6 +215,7 @@
         values that repeat sit next to each other. <strong>And the same trick works on our cold
         tier's shards.</strong>
       </p>
+
       <h3>Step three, the ids: the saving</h3>
       <p>
         The same three id columns, before and after: how many bytes each one takes on a row, and
@@ -218,6 +266,7 @@
         two. <strong>Use the 202 MB when you ask "how much smaller is the file", and the
         29.59 bytes a row when you ask "how much smaller are the ids".</strong>
       </p>
+
       <h3>The net: 43% smaller than umami, with 51 columns to its 26</h3>
       <p>
         <strong>225.6 MB against umami's 397.6 MB — 43% smaller</strong>, and ours has
@@ -225,7 +274,12 @@
         exported as Parquet, which is the only comparison in this article where the two sides
         hold the same thing.
       </p>
-      <h2>The id rewrite is cheap; the shape is what costs</h2>
+      <p>
+        <strong>Same rows, same format, and we carry more of them: 43% smaller with 51
+        columns against umami's 26.</strong>
+      </p>
+
+      <h2>The id rewrite costs 8.4 seconds — the shape is what costs</h2>
       <p>
         <strong>The rewrite that produces the 202 MB saving takes 8.4 seconds</strong> for
         7,344,377 rows — the implementation is two <code>row_number()</code>s and the first 8
@@ -233,14 +287,19 @@
         <strong>All you need to know if you are the one doing the migration: it does not get in the
         way, and it is not your downtime.</strong>
       </p>
-      <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
+      <pre class="shell"><code class="language-text">7,344,377 rows in 8.4 seconds</code></pre>
       <p>
         <strong>The supposedly expensive transformation is the cheap one.</strong> What was
         expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports
         never have to reach for a second table. So the useful question is never "can we afford to
         rewrite the ids" — it is "should the shape have been different".
       </p>
-      <h2>Where the imported rows land, and what that weighs</h2>
+      <p>
+        <strong>The expensive part of a migration is the shape, not the rewrite — 8.4 seconds
+        for 7.3M rows means the rewrite is never the thing that stops you.</strong>
+      </p>
+
+      <h2>Where the imported rows land — the cold tier, not the hot file</h2>
       <p>
         Two words first: <strong>the hot tier</strong> is the recent days (living in one DuckDB
         file), and <strong>the cold tier</strong> is the older history (stored as Parquet shards, a
@@ -259,6 +318,21 @@
         version</strong>, so a future schema change starts a cold tier of its own rather than
         mixing two schemas in one directory.
       </p>
+      <p>
+        And <strong>the product's path has no "convert the Parquet into a DuckDB file" step</strong>:
+        the imported rows go where old rows go — the cold tier — and the hot tier's file does not
+        hold them. <strong>What that means for you: your reports read across two places</strong> (the
+        hot tier and the cold tier), so a read is slower than it would be with everything in the hot
+        tier — <strong>the reads of the cold tier measure slower</strong> (a summary goes from 87 ms
+        to 114 ms).
+      </p>
+      <p>
+        <strong>The imported rows sit in the cold tier as a standard Iceberg table — so your
+        reports read across two places, and the cold-tier reads measure slower (a summary goes
+        from 87 ms to 114 ms).</strong>
+      </p>
+
+      <h2>What the same data weighs against umami's live database — 41.8× smaller</h2>
       <p>
         The three rows below are <strong>three byte counts of the same 7,344,377 rows, and they
         measure different things</strong>: the cold tier on the disk, umami's live PostgreSQL
@@ -299,21 +373,27 @@
         DuckDB · pyiceberg · anything that speaks Iceberg.
       </p>
       <p>
-        And <strong>the product's path has no "convert the Parquet into a DuckDB file" step</strong>:
-        the imported rows go where old rows go — the cold tier — and the hot tier's file does not
-        hold them. <strong>What that means for you: your reports read across two places</strong> (the
-        hot tier and the cold tier), so a read is slower than it would be with everything in the hot
-        tier — <strong>the reads of the cold tier measure slower</strong> (a summary goes from 87 ms
-          to 114 ms).
+        <strong>Against umami's live database the same rows weigh 41.8× less in our cold tier
+        and 57.5× less as a Parquet file — and the panel numbers come out identical item by
+        item.</strong>
       </p>
-      <h2>How big you should expect it to be</h2>
+
+      <h2>Expect about 310 MB — there is no surcharge</h2>
       <p>
         <strong>About the number above — no surcharge.</strong> The cold tier row's 310 MB is
         computed with ZSTD, and <strong>the import path writes ZSTD too</strong> (level 9): the
         Iceberg tables the import produces are compressed the same way the shards we write
         ourselves are. <strong>So expect roughly 310 MB for that database, not more.</strong>
       </p>
+      <p>
+        <strong>Expect roughly 310 MB for that database, not more — the import path writes ZSTD
+        (level 9), exactly like the shards we write ourselves.</strong>
+      </p>
+
       <h2>What the rewrite costs, said plainly</h2>
+      <p>
+        Four things to know before you rely on the rewritten ids.
+      </p>
       <ul>
         <li><strong>The rewritten ids no longer correspond one-to-one with umami's.</strong> Two of the three can be lined up again, and one cannot:
           <ul>
@@ -339,7 +419,13 @@
           umami's own value</strong> — to reconcile against umami's books, you recompute the md5
           yourself.</li>
       </ul>
-      <h2>How to do the move</h2>
+      <p>
+        <strong>The rewritten ids belong to this instance: the session side can be recomputed
+        from umami's own value, the event and visit sides cannot — so if you need to reconcile
+        against umami's books, you rebuild that mapping yourself.</strong>
+      </p>
+
+      <h2>How to do the move in one command</h2>
       <p>
         <strong>Before the command, one thing has to be in place</strong>: <strong>an account on
         your umami database that can read both the <code>website_event</code> table and the
@@ -353,7 +439,7 @@
         PostgreSQL extension, ClickHouse over its HTTP interface), reads it, computes the shape and
         writes it into the instance's cold tier:
       </p>
-      <pre><code>sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
+      <pre class="shell"><code class="language-bash">sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
       <p>
         <strong>One thing is downloaded, and only the first time:</strong> DuckDB's
         <code>postgres</code> extension, which is fetched on the first run that needs it. After
@@ -373,18 +459,17 @@
         step</strong> — the way back is <strong>umami's own snapshot</strong> (take a backup before
         you start).
       </p>
-      <h2>What to take away</h2>
-      <ol>
-        <li><strong>A migrated database's size is decided by three levers</strong>: the shape, the ids, and the row order. Ours: <strong>+163 MB, −133 MB, −202 MB</strong>.</li>
-        <li><strong>The shape is the expensive one, and it is bought on purpose</strong> — a report never reaches for a second table.</li>
-        <li><strong>The rewrite is cheap</strong> (8.4 seconds for 7.3M rows), so the question is never "can we afford to rewrite the ids" but "should the shape have been different".</li>
-        <li><strong>The row order takes the money back</strong>: on the migrated database it saves 23.7% of what step one left behind (the same reasoning is worth 8.5% on our own Parquet shards — a different measurement, on a different object).</li>
-      </ol>
-      <h2>What you can check yourself</h2>
+      <p>
+        <strong>The whole move is one command that reads your umami database directly — but take
+        umami's own snapshot first, because the ids are rewritten and there is no way back.</strong>
+      </p>
+
+      <h2>What you can check yourself — and what to decide</h2>
       <p>
         This post is for people about to do it, so here are three things: <strong>how to tell which
         case you are in, what to verify afterwards, and what decision to make.</strong>
       </p>
+
       <h3>One · where my database will land</h3>
       <ul>
         <li><strong>The imported rows land in the cold tier</strong>, as a standard Iceberg table;
@@ -397,6 +482,7 @@
         <li><strong>How many rows you have</strong> — the row counts of your umami
           <code>session</code> and <code>website_event</code> tables are what it will weigh.</li>
       </ul>
+
       <h3>Two · what to verify afterwards</h3>
       <ul>
         <li><strong>The numbers must match item by item</strong>: the page views, visitors, visits,
@@ -415,6 +501,7 @@
           <strong>If your database has properties, verify them after the move</strong> — it is the
           one thing most worth checking yourself.</li>
       </ul>
+
       <h3>Three · what to decide</h3>
       <ul>
         <li><strong>Back up umami first</strong> — the move is one-way, and the way back is that
@@ -435,6 +522,11 @@
           one version</strong>; for another one, run it against a copy first and check it with the
           three items under "what to verify afterwards".</li>
       </ul>
+      <p>
+        <strong>Three checks, all of them cheap: where the rows land, whether the numbers match
+        item by item, and what to decide about backing up — then run the one command.</strong>
+      </p>
+
       <h2>What these numbers do and do not cover</h2>
       <ul>
         <li><strong>Three different comparisons, and they are not the same one.</strong> 397.6 MB against 225.6 MB is <strong>table against table</strong> (both as Parquet) → 43% smaller — the lab measurement, with the indexes taken out of the question. The 12.96 GB against 310 MB is <strong>database against database</strong> (umami's live PostgreSQL, with its indexes, its materialized summaries and its dead space, against our cold tier) → 41.8× smaller. The 12.96 GB against 225.6 MB is <strong>their live database against our history</strong> → 57.5× smaller. <strong>The last two are live against live</strong> — both sides are running systems, and a person with the same data measures both on their own machine.</li>
@@ -448,6 +540,36 @@
           — the Iceberg table's data files, under the site's own directory in the cold tier.</li>
         <li>The method is written up in <a href="/blog/version-by-version/">version by version</a>; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.</li>
       </ul>
+      <p>
+        <strong>Three different comparisons, not one: 43% is table against table, 41.8× and 57.5×
+        are live database against live database — read each number against the thing it
+        measures.</strong>
+      </p>
+
+      <h2>Start now — move a copy and weigh the result</h2>
+      <p>
+        If you would rather have the number for your own database than for mine, the fastest way
+        to get it is to move a copy and weigh the result. Take umami's own snapshot first, then
+        run:
+      </p>
+      <pre class="shell"><code class="language-bash">sumimi migrate umami --pg postgresql://user:password@host/dbname
+
+# weigh it
+du -sh &lt;instance dir&gt;/data.duckdb.cold
+
+# check the numbers against umami's panel
+sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code></pre>
+      <p>
+        It reads your source database, computes the shape, writes the rows into the instance's
+        cold tier as Iceberg tables and prints a summary — on the database measured here that
+        was <strong>eight sites, 7.3M rows, 55 seconds</strong>, and umami kept serving
+        throughout. The disk number you get afterwards is the number you will keep.
+      </p>
+      <p>
+        <strong>Start now: take umami's snapshot, run the migration against a copy, and weigh
+        the two — 55 seconds on the database measured here, and umami keeps serving while it
+        runs.</strong>
+      </p>
     </article>
 
     <p class="footnote">

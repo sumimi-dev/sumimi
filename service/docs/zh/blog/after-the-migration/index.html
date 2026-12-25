@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>把 umami 的库搬过来 —— 搬得动，搬完有多重</title>
-<meta name="description" content="决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +163 MB、−133 MB 与 −202 MB —— 比 umami 自己的表小 43%。">
+<title>一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍</title>
+<meta name="description" content="一个真的三年半 umami 实例上量出来的迁移结果：三个杠杆给出 +163 MB、−133 MB 与 −202 MB，搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/after-the-migration/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="把 umami 的库搬过来 —— 搬得动，搬完有多重">
-<meta property="og:description" content="决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +163 MB、−133 MB 与 −202 MB —— 比 umami 自己的表小 43%。">
+<meta property="og:title" content="一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍">
+<meta property="og:description" content="一个真的三年半 umami 实例上量出来的迁移结果：三个杠杆给出 +163 MB、−133 MB 与 −202 MB，搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/after-the-migration/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="把 umami 的库搬过来 —— 搬得动，搬完有多重">
-<meta name="twitter:description" content="决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +163 MB、−133 MB 与 −202 MB —— 比 umami 自己的表小 43%。">
+<meta name="twitter:title" content="一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍">
+<meta name="twitter:description" content="一个真的三年半 umami 实例上量出来的迁移结果：三个杠杆给出 +163 MB、−133 MB 与 −202 MB，搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "把 umami 的库搬过来 —— 搬得动，搬完有多重", "description": "决定搬过来的库有多重的是三个杠杆：形状、id 与行的顺序。在一个真的 umami 库上，那是 +163 MB、−133 MB 与 −202 MB —— 比 umami 自己的表小 43%。", "url": "https://sumimi.dev/zh/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "把 umami 的库搬过来 —— 搬得动，搬完有多重", "item": "https://sumimi.dev/zh/blog/after-the-migration/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍", "description": "一个真的三年半 umami 实例上量出来的迁移结果：三个杠杆给出 +163 MB、−133 MB 与 −202 MB，搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。", "url": "https://sumimi.dev/zh/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍", "item": "https://sumimi.dev/zh/blog/after-the-migration/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/after-the-migration/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/after-the-migration/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/after-the-migration/">
 <meta name="color-scheme" content="light dark">
@@ -60,20 +60,47 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">把 umami 的库搬过来 —— 搬得动，搬完有多重</h1>
+      <h1 class="page-title">一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍</h1>
       <p class="page-lede">
-        你在跑 umami，想出来。最先问的一定是：历史能不能一起搬走？第二个问题是：搬过来之后占多少盘？
-        两个问题都有实测的答案：<strong>能，而且比 umami 自己的表小 43%</strong> —— 列数是 51 对 umami 的 26。
+        <strong>umami 的历史能一起搬过来，而且落到盘上小 41.8 倍 —— 一条命令，55 秒，迁移期间 umami 照常服务。</strong>
+        实测取自一个真的三年半 umami 实例：八个站，7,344,377 个事件，一个 12,963,655,015 B 的
+        PostgreSQL 15.20 活库，落进我们的冷层之后是 310,253,706 B 的 Parquet 分片。
       </p>
     </div>
 
     <article class="post-body">
+      <!--
+        作者脚手架（不给读者看）：
+        画像 —— 初级：跑在 PostgreSQL 上的 umami 自托管用户，想出来，也想知道搬完占多少盘；
+          认得 umami，不按列存思考；只有 30 秒判断这是不是自己的问题。
+          高级：想要那次量测、每个数背后的口径，以及在自己机器上跑的那条确切命令。
+        我们给的价值 —— 历史搬得走、搬完有多重，并交出那条做这件事的命令。
+        目标 —— 让读者先拿一份快照，再对着副本跑一次迁移。
+        现阶段触及的人群 —— 正在 PostgreSQL 上跑 umami、正在掂量要不要搬的人。
+      -->
+
+      <ul>
+        <li>
+          <strong>受影响的是：</strong>在 PostgreSQL 上跑 umami、想把历史搬进 Sumimi 并把盘拿回来的人 ——
+          一个 12.96 GB 的活库（带着三十个索引、物化汇总与死空间）落成 310 MB 的 Parquet 分片。
+        </li>
+        <li>
+          <strong>不受影响的是：</strong>不打算搬的人 —— 迁移只读你的 umami 库，整个过程 umami 照常服务，
+          不必先把它停掉。
+        </li>
+        <li>
+          <strong>现在的状态：</strong>命令已经有了（<code>sumimi migrate umami --pg &lt;url&gt;</code>）；
+          下面每个数都出自一个真的实例 —— umami v2.20.2 跑在 PostgreSQL 15.20 上，快照 2026-11-27，
+          八个站 —— 而属性那一段映射不在这份数据里，还要另找样本。
+        </li>
+      </ul>
+
       <p>
         这一篇是那个答案背后的实测，取自一个<strong>真的 umami 库</strong>，不是造出来的样本 ——
         八个站，三年半，7,344,377 个事件。
       </p>
 
-      <h2>量的是什么</h2>
+      <h2>八个站，三年半，一个真的 umami 库</h2>
       <p>
         本地 <strong>umami v2.20.2 · PostgreSQL 15.20</strong> · 快照 2026-11-27 ·
         <strong>八个站</strong>。下面这张表是那份快照的清单：有多少什么，以及它里面的两个缺口。
@@ -100,7 +127,12 @@
           </tbody>
         </table>
       </div>
-      <h2>三个杠杆，按它们起作用的顺序</h2>
+      <p>
+        <strong>那份快照有两个缺口，而且都点了名：属性 0 行，还有 60,957 个访客（2.6%）根本没有
+        session 行。</strong>
+      </p>
+
+      <h2>决定重量的是三个杠杆，按它们起作用的顺序</h2>
       <p>
         下面全是<strong>同一批 7,344,377 行</strong>，导成 Parquet（ZSTD）。四行是同一份数据的四种状态，
         依次是<strong>三步改造</strong>：<strong>第一步：形状</strong>（换成我们的表结构）、
@@ -125,6 +157,11 @@
         202 MB。这三个数就是这一篇。<strong>这三个数都是按那张表的四个状态算出来的</strong>
         （397.6 → 560.7 → 427.7 → 225.6 MB），不是一个个单独量出来的。
       </p>
+      <p>
+        <strong>这三个数就是全部答案：形状多花 163 MB，行序拿回其中 133 MB，id rewrite 拿回 202 MB ——
+        比形状花掉的还多。</strong>
+      </p>
+
       <h3>第一步 · 形状：它让库变大</h3>
       <p>
         <strong>第一步是 +22.2 B/行（+163 MB，+41.0%）</strong>。那不是错，那是我们形状的价钱：
@@ -138,6 +175,7 @@
       <p>
         <strong>我们的形状更大是故意的</strong> —— 报表<strong>永远不用去够第二张表</strong>。<strong>那笔价钱要赚两倍回来，而它赚回来了</strong>。
       </p>
+
       <h3>第二步 · 行序：它把钱拿回来</h3>
       <p>
         同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−18.1 B/行（−133 MB，−23.7%）</strong>。
@@ -152,6 +190,7 @@
         <strong>一列就解释了大半</strong>：<code>page_title</code> 那一列自己就差 8.5 B/行。<strong>同样的标题挨在一起，才是 ZSTD 压得动的东西</strong> ——
         一个高基数的文本列，只有那些会重复的值挨在一起时才压得动。<strong>而那个套用在我们的冷层分片上一样成立</strong>。
       </p>
+
       <h3>第三步 · id：省下的那一笔</h3>
       <p>
         同样那三列 id，改之前与改之后：每一列一行占多少字节，差在哪里。
@@ -193,23 +232,32 @@
         第三步量的是整个文件，所以文件那一头省下来的更少。
         <strong>要问「文件小了多少」用 202 MB，要问「id 小了多少」用每行 29.59 字节。</strong>
       </p>
+
       <h3>净结果：比 umami 小 43%，而列数是 51 对 26</h3>
       <p>
         <strong>225.6 MB 对 umami 的 397.6 MB —— 小 43%</strong>，而我们那一份是 <strong>51 列</strong>，umami 26 列。
         这是<strong>表对表</strong>，两边都导成 Parquet —— 也是这一篇里唯一一个两边装着同样东西的比法。
       </p>
-      <h2>id rewrite 便宜，贵的是形状</h2>
+      <p>
+        <strong>同样的行、同样的格式，而我们带的列更多：小 43%，列数 51 对 umami 的 26。</strong>
+      </p>
+
+      <h2>id rewrite 只要 8.4 秒，贵的是形状</h2>
       <p>
         <strong>省下那 202 MB 的 rewrite 只要 8.4 秒</strong>（7,344,377 行）—— 实现上是两个
         <code>row_number()</code> 加一个 md5 的前 8 字节。
         <strong>对要迁移的你来说，只需要知道这一句：它不构成阻碍，不构成停机时间。</strong>
       </p>
-      <pre><code>7,344,377 rows in 8.4 seconds</code></pre>
+      <pre class="shell"><code class="language-text">7,344,377 rows in 8.4 seconds</code></pre>
       <p>
         <strong>那个「贵」的变换其实是便宜的那个</strong>。<strong>贵的是形状</strong> —— 而那个我们买得心甘情愿，因为报表永远不用去够第二张表。
         所以真正该问的从来不是「rewrite 划不划算」，而是「形状本来该不该是那样」。
       </p>
-      <h2>导进来的行落在哪，落在那儿有多重</h2>
+      <p>
+        <strong>迁移里贵的是形状，不是 rewrite —— 730 万行 8.4 秒，所以挡住你的从来不会是 rewrite。</strong>
+      </p>
+
+      <h2>导进来的行落在哪 —— 冷层，不是那个热层文件</h2>
       <p>
         先认两个词：<strong>热层</strong>是最近几天的数据（住在一个 DuckDB 文件里），
         <strong>冷层</strong>是历史数据（单独存成 Parquet 分片，就是 Parquet 格式的一个文件）。
@@ -226,6 +274,17 @@
         <strong>最上面那层版本（<code>v18</code>）是 schema 版本</strong>，
         所以将来 schema 一变，冷层另起一层，而不是把两套 schema 混在一个目录里。
       </p>
+      <p>
+        而<strong>产品路径里没有「把 Parquet 转成 DuckDB 文件」这一步</strong> —— <strong>导入的行落在老行本来去的地方（冷层），热层那个文件里没有它们</strong>。
+        <strong>对读者的意思是：你的报表要跨两个地方读</strong>（热层 + 冷层），所以读会比全在热层时慢一些 ——
+        冷层那一层的读，别的文章量到的是<strong>变慢一截</strong>（summary 从 87 ms 变成 114 ms）。
+      </p>
+      <p>
+        <strong>导进来的行落在冷层里，是一张标准的 Iceberg 表 —— 所以你的报表要跨两个地方读，
+        而冷层那一层的读量到是变慢一截（summary 从 87 ms 变成 114 ms）。</strong>
+      </p>
+
+      <h2>同一批数据对着 umami 那个活的库量 —— 小 41.8 倍</h2>
       <p>
         下面三行是<strong>同一批 7,344,377 行的三种字节数，而它们量的是不同的东西</strong>：
         盘上的冷层、umami 那个活的 PostgreSQL 库、以及同一份数据的 ZSTD Parquet 文件。
@@ -247,7 +306,7 @@
         <strong>同样这批数据，跟 umami 那个活的库比：</strong>冷层里的那份<strong>小 41.8 倍</strong>
         （12.96 GB 对 310 MB），纯数据的 Parquet 那份<strong>小 57.5 倍</strong>（12.96 GB 对 225.6 MB）。
         <strong>两边都是活的系统</strong> —— umami 那个 PostgreSQL 带着三十个索引与物化汇总在服务这份流量，
-        我们这边是 DuckDB 就地读 Parquet 在服务同一份流量 ⇒ ⇒ 这些数就是有同样数据的人在自己机器上量出来的那两个。
+        我们这边是 DuckDB 就地读 Parquet 在服务同一份流量，所以这些数就是有同样数据的人在自己机器上量出来的那两个。
         <strong>43% 是实验台上的数</strong>（表对表，两边都是同一批行的 Parquet 文件）：它把索引从这个问题里拿掉，
         只剩形状与格式本身值多少。
       </p>
@@ -260,18 +319,25 @@
         DuckDB · pyiceberg · 任何说 Iceberg 的东西。
       </p>
       <p>
-        而<strong>产品路径里没有「把 Parquet 转成 DuckDB 文件」这一步</strong> —— <strong>导入的行落在老行本来去的地方（冷层），热层那个文件里没有它们</strong>。
-        <strong>对读者的意思是：你的报表要跨两个地方读</strong>（热层 + 冷层），所以读会比全在热层时慢一些 ——
-        冷层那一层的读，别的文章量到的是<strong>变慢一截</strong>（summary 从 87 ms 变成 114 ms）。
+        <strong>对着 umami 那个活的库，同一批行在我们冷层里小 41.8 倍、作为 Parquet 文件小 57.5 倍 ——
+        而面板上的数字逐项相同。</strong>
       </p>
-      <h2>我现在该预期多大</h2>
+
+      <h2>你该预期多大 —— 大约 310 MB，没有额外的加成</h2>
       <p>
         <strong>就按上面那个数 —— 没有额外的加成。</strong>
         上面冷层那一行的 310 MB 是按 ZSTD 算的，<strong>而导入这条路写的也是 ZSTD</strong>（level 9）：
         导入产出的那些 Iceberg 表，与我们自己写的那些冷层分片压得一样。
         <strong>所以你拿到的就是大约 310 MB，不会更多。</strong>
       </p>
+      <p>
+        <strong>你拿到的就是大约 310 MB，不会更多 —— 导入这条路写的也是 ZSTD（level 9），与我们自己写的冷层分片压得一样。</strong>
+      </p>
+
       <h2>rewrite 的代价，说清楚</h2>
+      <p>
+        有四件事，在你要靠那批重写后的 id 之前得知道。
+      </p>
       <ul>
         <li><strong>重写后的 id 与 umami 的不再一一对应</strong>。三个里有两个能自己对回去，一个不能：
           <ul>
@@ -291,7 +357,12 @@
           不是新编的），<strong>但它跟 umami 那个值本身不是一一对应的</strong> ——
           要跟 umami 的账对上，得自己重算那个 md5。</li>
       </ul>
-      <h2>怎么搬</h2>
+      <p>
+        <strong>重写后的 id 属于这个实例：session 那一半能拿 umami 的原值重算出来，event 与 visit 那两半不能 ——
+        所以要跟 umami 的账对上，那张映射表得自己造。</strong>
+      </p>
+
+      <h2>怎么搬 —— 一条命令</h2>
       <p>
         <strong>命令之前，有一件事得先备好</strong>：<strong>在 umami 那个库上建一个能读
         <code>website_event</code> 表与 <code>session</code> 表的账号</strong>。导入要 session 行与要事件行
@@ -302,7 +373,7 @@
         产品自己的引擎直接去问你的源库（PostgreSQL 走 DuckDB 的 PostgreSQL 扩展，ClickHouse 走它的 HTTP 接口），
         读出来、算好形状、写进实例的冷层：
       </p>
-      <pre><code>sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
+      <pre class="shell"><code class="language-bash">sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
       <p>
         <strong>只有一样东西要下载，而且只在第一次：</strong>DuckDB 的 <code>postgres</code> 扩展 ——
         第一次跑、第一次用到它时会被取下来。之后它就在机器上了，这条命令要用的别的东西也都已经在。
@@ -317,17 +388,16 @@
         <strong>迁移是单向的</strong>：id 被重写了，所以<strong>没有「退回去」这一步</strong> ——
         退路是<strong>umami 自己那份快照</strong>（迁移前先备份）。
       </p>
-      <h2>能带走什么</h2>
-      <ol>
-        <li><strong>搬过来的库有多大，由三个杠杆决定</strong>：形状 · id · 行序。我们的数：<strong>+163 MB、−133 MB、−202 MB</strong>。</li>
-        <li><strong>形状是贵的那个，而它是故意买贵的</strong> —— 报表永远不用去够第二张表。</li>
-        <li><strong>rewrite 便宜</strong>（7.3M 行 8.4 秒），所以要问的从来不是「rewrite 划不划算」，而是「形状本来该怎么长」。</li>
-        <li><strong>行序把钱拿回来</strong>：在搬过来的库上，它省下第一步花掉的那一份的 23.7%（同样的道理在我们的 Parquet 分片上值 8.5% —— 那是另一个对象上的另一次量测）。</li>
-      </ol>
-      <h2>你可以自己查什么</h2>
+      <p>
+        <strong>整件事就是一条命令，它直接去读你的 umami 库 —— 但先拿一份 umami 自己的快照，因为 id 被重写了，
+        没有退路。</strong>
+      </p>
+
+      <h2>你可以自己查什么 —— 以及该做什么决定</h2>
       <p>
         这一篇是给你动手用的，所以最后给三样：<strong>怎么知道你属于哪一种、搬完拿什么验、然后该做什么决定。</strong>
       </p>
+
       <h3>一 · 我怎么知道我的库会落在哪</h3>
       <ul>
         <li><strong>导入的行落在冷层</strong>，是一张标准的 Iceberg 表；<strong>热层那个文件里没有它们</strong>。
@@ -337,6 +407,7 @@
         <li><strong>你有多少行</strong> —— 你的 umami 库里 <code>session</code> 表与 <code>website_event</code> 表的行数，
           乘一下就是它会变成多大。</li>
       </ul>
+
       <h3>二 · 搬完拿什么验</h3>
       <ul>
         <li><strong>数要逐项相同</strong>：<code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code>
@@ -349,6 +420,7 @@
         <li><strong>属性要自己验</strong>：<strong>这一块我们没有测过</strong>（那份 umami 库的 <code>event_data</code> 是 0 行）。
           <strong>你的库如果有属性，搬完自己核一遍</strong> —— 这是你最该自己检查的一项。</li>
       </ul>
+
       <h3>三 · 该做什么决定</h3>
       <ul>
         <li><strong>先备份 umami</strong> —— 迁移是单向的，退路是那份快照。</li>
@@ -364,6 +436,10 @@
           <strong>大版本之间 umami 自己的表结构变过</strong>，而<strong>我们测过的只有上面这一个版本</strong>；
           别的版本请先在测试库上跑一遍，用上面「搬完拿什么验」那三条对一遍。</li>
       </ul>
+      <p>
+        <strong>三样检查都不花钱：行落在哪、数是不是逐项相同、备份该怎么定 —— 然后跑那条命令。</strong>
+      </p>
+
       <h2>这些数的边界</h2>
       <ul>
         <li><strong>三个比法，不是一个</strong>。397.6 MB 对 225.6 MB 是<strong>表对表</strong>（两边都是 Parquet）→ <strong>小 43%</strong> ——
@@ -380,6 +456,32 @@
           —— 冷层里那个站自己的目录下面，Iceberg 表的 <code>data/</code> 文件夹里，元数据在旁边。</li>
         <li>方法写在<a href="/zh/blog/version-by-version/">按版本走那一篇</a>里；原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里。</li>
       </ul>
+      <p>
+        <strong>三个比法，不是一个：43% 是表对表，41.8 倍与 57.5 倍是活的库对活的库 ——
+        每个数都要对着它量的那个东西读。</strong>
+      </p>
+
+      <h2>现在就开始 —— 搬一份副本，称一称</h2>
+      <p>
+        与其要我的那个数，不如要你自己库上的那个数；最快的办法是搬一份副本，然后称一称。
+        先拿一份 umami 自己的快照，然后跑：
+      </p>
+      <pre class="shell"><code class="language-bash">sumimi migrate umami --pg postgresql://user:password@host/dbname
+
+# 称一称
+du -sh &lt;实例目录&gt;/data.duckdb.cold
+
+# 拿数字与 umami 面板对一遍
+sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code></pre>
+      <p>
+        它读你的源库、算好形状、把行写成实例冷层里的 Iceberg 表，再打印一份摘要 —— 我们量过的那份库是
+        <strong>八个站、730 万行、55 秒</strong>，而 umami 在整个过程中照常服务。搬完你在盘上看到的那个数，
+        就是你以后要一直带着的那个数。
+      </p>
+      <p>
+        <strong>现在就开始：先拿一份 umami 的快照，对着副本跑一次迁移，把两个数称一称 ——
+        我们量过的那份库花了 55 秒，而迁移期间 umami 照常服务。</strong>
+      </p>
     </article>
 
     <p class="footnote">
