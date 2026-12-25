@@ -630,3 +630,29 @@ jobs:
             cat budget-${{ matrix.tier }}.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------
+  # The articles.
+  # ---------------------------------------------------------------------
+  # **The writing standard is checked, not remembered** ⇒ ⇒ — the rules live
+  # in a private skill (the promotion half in `开门见山`, the engineering half
+  # in `tech-writing`), and `scripts/check-articles.py` checks the mechanical
+  # part of them in the files: the metadata copies agree with each other, the
+  # code blocks say their language, the tables are wrapped, the first screen
+  # says what the reader needs, every section ends with a take-away, the
+  # article ends with an action, and the banned phrases are gone.
+  #
+  # **It is a fast job on purpose** ⇒ ⇒ — no build, no browser ⇒ ⇒ — so a
+  # broken article is caught in seconds, not in an hour.
+  articles:
+    name: the articles
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The house rules, checked
+        run: python3 scripts/check-articles.py
+
+      - name: The site's own rules
+        run: cargo test -p sumimi-service --test docs
