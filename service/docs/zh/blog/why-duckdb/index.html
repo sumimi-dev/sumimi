@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍</title>
-<meta name="description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。">
+<title>一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</title>
+<meta name="description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来，以及为什么事实表上一个索引都不留。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍">
-<meta property="og:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。">
+<meta property="og:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
+<meta property="og:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来，以及为什么事实表上一个索引都不留。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍">
-<meta name="twitter:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。">
+<meta name="twitter:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
+<meta name="twitter:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来，以及为什么事实表上一个索引都不留。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节。差别从哪来，以及为什么事实表上一个索引都不留。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来，以及为什么事实表上一个索引都不留。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -59,18 +59,46 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">网站分析的数据库，为什么该是列式的：合成数据 85 倍，真实站点约 50 倍</h1>
+      <h1 class="page-title">一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</h1>
       <p class="page-lede">
-        <strong>换成列式引擎不用改你的前端与埋点脚本</strong> —— 我们实现了 Umami 的接口，
-        同一段脚本照样能用。变的是空间：多一次浏览，在行式存储上要花 <strong>4 750 字节</strong>，
-        在列式引擎上只要 <strong>55.6 字节</strong> —— 同样的行、同样的 26 个字段。
-        <strong>合成数据上这是 85 倍，真实站点上大约 50 倍。</strong>这个差别决定了
-        一块小盘上是装一年的历史还是装一个月，所以值得知道它从哪来：它既不是压缩带来的，
-        也不单是列式布局带来的。
+        <strong>你的分析盘能留多少历史，是存储引擎决定的：多一次页面浏览，在 PostgreSQL 上要
+        4 750 字节，在列式引擎上只要 55.6 字节 —— 合成数据上 85 倍，真实站点上大约
+        50 倍。</strong>
+        换成列式引擎不用改你的前端与埋点脚本 —— 我们实现了 Umami 的接口，同一段脚本照样能用。
+        变的是空间，而这个差别决定了小块盘上是装一年的历史还是装一个月。它既不是压缩带来的，
+        也不单是列式布局带来的。行是同样的行，26 个字段也是同样的字段，换的只是存储。
       </p>
     </div>
 
     <article class="post-body">
+      <!--
+        作者脚手架（不给读者看）：
+        画像 —— 初级：只有一台小机器、网站分析盘能留多少历史是他的全部问题；知道 Umami，
+          不想「列式存储」这种术语，只有 30 秒决定这件事是不是自己的问题。高级：想要
+          数字背后的口径，以及在自己数据上复现的办法。
+        价值 —— 说明决定盘的是多一行的边际成本，把数字交出去，把量法也交出去。
+        目标 —— 让读者在自己的机器上量出那个斜率。
+        当下要触及的人群 —— 在一台小机器上跑 Umami，或任何 PostgreSQL 支撑的分析的人。
+      -->
+
+      <ul>
+        <li>
+          <strong>谁受影响：</strong>在一台小机器上跑 Umami —— 或任何 PostgreSQL 支撑的网站分析
+          —— 的人。盘只涨不缩，要紧的问题就是它装得下一年的历史，还是装一个月。
+        </li>
+        <li>
+          <strong>谁不受影响：</strong>没有人需要动自己的前端或埋点脚本 —— Umami v2 的 HTTP API
+          已经实现，同一段脚本照样能用。而如果你要的是单键点查更快的数据库，行式存储赢在那里：
+          会话与事件日志上，SQLite 比 DuckDB 快 2.9 倍到 25 倍。
+        </li>
+        <li>
+          <strong>现在的状态：</strong>Sumimi 是 Apache-2.0 授权的开源项目，这一篇里每一个数都是
+          在同样的行、两个引擎上量出来的 —— 这一篇的边际成本那一轮，以及 2026-12-01（v0.7.0）
+          那一轮整库口径的量。要查的文件已经在你自己的机器上：
+          <code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code>。
+        </li>
+      </ul>
+
       <p>
         <strong>你该记住哪一个数？</strong><strong>合成数据上的 85 倍</strong>，<strong>真实站点上大约
         50 倍</strong> —— 每多一次浏览的边际成本。这一篇里
@@ -90,7 +118,7 @@
         事实表该带什么、不该带什么，以及走到这一步的代价。
       </p>
 
-      <h2>该量的那个数：多一行的价钱</h2>
+      <h2>该量的是多一行的价钱，不是文件大小</h2>
       <p>
         比较两个存储，公平的办法是看<strong>边际成本</strong>：多一行要多占多少空间？每个文件
         都有一份固定开销，所以拿一个 10 000 行的库和一个 1 000 000 行的库去量、算斜率，就把
@@ -140,7 +168,20 @@
         比对 —— 全都一致，五个 Core Web Vitals 加起来的总和也一模一样。同样的行，同样的字段，
         不同的存储。
       </p>
-      <h2>行式存储那边的空间去哪了</h2>
+      <p>
+        <strong>关于字段个数，有两个数会在这篇里出现，先说清楚。</strong><strong>26 个字段</strong>是对照
+        那一轮的事件表形状：Umami 的 <code>website_event</code> 与我们共有的那些列。
+        <strong>42 列</strong>是更晚一轮里产品自己的 schema —— 同一张表，只是后来加上了 web vitals、
+        属性与地理那几列。<strong>它们是同一张表生命里的两个时刻，不是两张不同的表</strong>，42 列那一轮
+        更晚。schema 在那之后又长过（今天更宽），但这一篇里没有哪个数依赖现在的列数。来自更晚那一轮的
+        数，正文里会说明。
+      </p>
+      <p>
+        <strong>记住这个数：决定你盘的是多一行的价钱 —— 4 750 字节对 55.6 字节，合成数据上
+        85 倍，真实站点上大约 50 倍。</strong>
+      </p>
+
+      <h2>PostgreSQL 三分之二的空间是索引 —— 而压缩不是原因</h2>
       <p>
         这是一份真实的 100 000 次浏览数据集，按表拆开看。这张表一行一张 PostgreSQL 的表，
         四列分别是：那张表叫什么、有多少行、总共占多少、其中有多少是索引。看最后一列 ——
@@ -179,15 +220,11 @@
         把索引算进来。85 倍才是这一篇要说的那个数。
       </p>
       <p>
-        <strong>关于字段个数，有两个数会在这篇里出现，先说清楚。</strong><strong>26 个字段</strong>是对照
-        那一轮的事件表形状：Umami 的 <code>website_event</code> 与我们共有的那些列。
-        <strong>42 列</strong>是更晚一轮里产品自己的 schema —— 同一张表，只是后来加上了 web vitals、
-        属性与地理那几列。<strong>它们是同一张表生命里的两个时刻，不是两张不同的表</strong>，42 列那一轮
-        更晚。schema 在那之后又长过（今天更宽），但这一篇里没有哪个数依赖现在的列数。来自更晚那一轮的
-        数，正文里会说明。
+        <strong>记住这个数：在这份固定数据集上，索引占 PostgreSQL 空间的 68%（边际成本那一轮
+        没有单独量索引占比）—— 索引里的值重复不重复都一样，行式存储都要付这份钱。</strong>
       </p>
 
-      <h2>压缩本身值多少</h2>
+      <h2>压缩本身值 2.2–5.6 倍 —— 85 倍并不来自它</h2>
       <p>
         压缩是真的，值得量而不是靠猜。这三行是<strong>同一个 DuckDB 文件</strong> —— 同样的 schema、
         同样 100 000 次浏览 —— 只改了数据的重复度。第一列说数据有多真，第二列说那样一次浏览要占
@@ -209,8 +246,11 @@
         「重复度高的数据压得好」这件事本身值 <strong>2.2–5.6 倍</strong>。
         所以它是个真效果 —— 只是不是 85 倍的那一笔。
       </p>
+      <p>
+        <strong>记住这个数：重复度本身值 2.2–5.6 倍 —— 是个真效果，但 85 倍不来自它。</strong>
+      </p>
 
-      <h2>存储变小之后，面板读起来是什么样</h2>
+      <h2>文件变小之后，面板用毫秒回答</h2>
       <p>
         同一批查询，同一份数据，跑在两个引擎上：DuckDB 和 SQLite —— 后者是另一个后端，
         给那些想要一个普通数据库文件的团队。最后一行根本不是查询，是盘上的文件。看最后一列的
@@ -228,8 +268,8 @@
             <tr><td>referrers</td><td>2.1 ms</td><td>68.7 ms</td><td>33 倍</td></tr>
             <tr><td>browsers</td><td>3.8 ms</td><td>120.3 ms</td><td>32 倍</td></tr>
             <tr><td>countries</td><td>3.7 ms</td><td>115.3 ms</td><td>31 倍</td></tr>
-            <tr><td>sessions（50）</td><td>6.2 ms</td><td><strong>2.2 ms</strong></td><td>SQLite 快 2.9 倍</td></tr>
-            <tr><td>event log（50）</td><td>2.5 ms</td><td><strong>0.1 ms</strong></td><td>SQLite 快 25 倍</td></tr>
+            <tr><td>会话（50）</td><td>6.2 ms</td><td><strong>2.2 ms</strong></td><td>SQLite 快 2.9 倍</td></tr>
+            <tr><td>事件日志（50）</td><td>2.5 ms</td><td><strong>0.1 ms</strong></td><td>SQLite 快 25 倍</td></tr>
             <tr><td>盘上的文件</td><td>6.8 MB</td><td>77.8 MB</td><td>11 倍</td></tr>
           </tbody>
         </table>
@@ -247,8 +287,12 @@
         数据库，只是不是列式引擎该干的活。它也一起发，给那些想要一个普通数据库文件的团队。但
         对于上面那种事实表 —— 那一轮是 42 列、只追加、每次只读一列 —— DuckDB 才是对的形状。
       </p>
+      <p>
+        <strong>记住这个数：面板在 DuckDB 上是毫秒级，底下的文件还小 11 倍 —— 而点查那两处
+        （会话与事件日志）SQLite 仍然更快。</strong>
+      </p>
 
-      <h2>事实表为什么一个索引都不留</h2>
+      <h2>事实表一个索引都不留，因为索引换来的是一道悬崖</h2>
       <p>
         DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min 和一份 max —— 而且它跟着数据白送。
         zonemap 是让引擎整段跳过数据的东西：如果你要的行都在 10:00 之后，那么每个 max 早于 10:00 的
@@ -296,8 +340,12 @@
           数据上 9.5% 的盘</strong> —— 都是每次页面浏览多 10.5 字节，在更小的文件上是更大的份额。索引拿掉了。
         </p>
       </div>
+      <p>
+        <strong>记住这个数：索引吃掉 1 MB 盘和 9% 的写入吞吐，查询一侧没换来任何能量出来的速度，
+        还在一台 512 MB 的机器上留下一道大约 1 GB 的内存悬崖 —— 所以事实表一个索引都不留。</strong>
+      </p>
 
-      <h2>这一篇你能带走什么</h2>
+      <h2>三个决定，每一个都是量出来的</h2>
       <p>
         三个决定，每一个都是量出来的而不是猜出来的。这是那份清单：
       </p>
@@ -345,8 +393,11 @@
         面板跟着存储走 —— 一次汇总在 PostgreSQL 上要 996 ms，在 DuckDB 上 55 ms。
         <a href="../../">首页</a>引的是那一轮；这一篇引的是边际成本，因为它回答的是这个问题。
       </p>
+      <p>
+        <strong>记住这一句：要量的是边际成本，不是文件大小 —— 只有斜率，两个存储的数才可比。</strong>
+      </p>
 
-      <h2 id="what-you-can-check-yourself">你可以自己查什么</h2>
+      <h2 id="what-you-can-check-yourself">现在就在自己的机器上把数对一遍</h2>
       <p>
         <strong>你的流量到底在盘上花多少钱。</strong>每天的页面浏览次数乘上每次页面浏览的字节数就是答案。
         下面这些是这一篇里量过的每次页面浏览成本 —— Umami + PostgreSQL 1 396 字节，Sumimi + DuckDB
@@ -385,7 +436,7 @@
         行数画一下，读那个斜率。固定开销就是这样被消掉的，也是这样两个存储的数才可比。在 Sumimi
         上文件就在那儿：
       </p>
-      <pre><code>ls -la /var/lib/sumimi/sumimi/
+      <pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
 # data.duckdb          ← 记站点信息和设置的文件
 # data.duckdb.sites/   ← 每个站的事件数据在这里，
 #                        你要找的多半是这个</code></pre>
@@ -398,7 +449,7 @@
         两个文件、两个大小、两个行数 —— 这就是斜率。而 <code>sumimi compact</code> 是那条告诉你
         「文件是不是比它里面的内容大」的命令，也就是「边际成本」之外的那一半：
       </p>
-      <pre><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+      <pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
 # data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain</code></pre>
       <p>
         <strong>「nothing to gain」</strong>是说文件是紧的：<code>sumimi compact</code> 在死空间不到 1 MB
@@ -408,6 +459,11 @@
       <p>
         死空间那一半写在<a href="../the-sort-key/">排序键</a>那一篇里，逐列那一半写在
         <a href="../duckdb-compression/">压缩</a>那一篇里。
+      </p>
+      <p>
+        <strong>现在：在你自己的机器上跑
+        <code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code>，把两个文件的大小对着
+        两个行数读出那个斜率 —— 那就是你的边际成本，也是下一个月流量要付的那笔钱。</strong>
       </p>
     </article>
 
