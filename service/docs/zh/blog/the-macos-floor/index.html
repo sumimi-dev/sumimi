@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>我们的 macOS 底线是 15：一个预编译引擎包为什么在它上面起不来</title>
-<meta name="description" content="macOS 15（Sequoia，2024）是我们支持的最低版本 —— 版本号让它看起来很老，其实它是用户最多的一代。我们发布的 DuckDB 引擎包在它上面起不来：引擎要一个 macOS 15 的 C++ 运行时没有的符号。根因、代价、修法，以及怎么自己查底线。">
+<title>我们的最低支持版本是 macOS 15：一个预编译引擎包为什么在它上面起不来</title>
+<meta name="description" content="我们支持的最低版本是 macOS 15（Sequoia，2024）—— 它发布于 2024 年，至今仍有大量活跃用户。我们发布的 DuckDB 引擎包在它上面起不来：引擎需要一个 macOS 15 未提供的 C++ 运行时符号。根因、代价、修法，以及怎么自己查底线。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-macos-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="我们的 macOS 底线是 15：一个预编译引擎包为什么在它上面起不来">
-<meta property="og:description" content="苹果跳过了 macOS 16 到 25，所以 macOS 15（Sequoia，2024）才是当下的黄金底线，不是什么老古董。我们发现发出去的 DuckDB 引擎包在 macOS 15 上根本起不来，在一台 macOS 15.7 的机器上量了出来，并且正在改这个包 —— 让我们声称的底线就是我们真正拿到的底线。">
+<meta property="og:title" content="我们的最低支持版本是 macOS 15：一个预编译引擎包为什么在它上面起不来">
+<meta property="og:description" content="我们支持的最低版本是 macOS 15（Sequoia，2024）—— 它发布于 2024 年，至今仍有大量活跃用户。我们发布的 DuckDB 引擎包在它上面起不来：引擎需要一个 macOS 15 未提供的 C++ 运行时符号。根因、代价、修法，以及怎么自己查底线。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-macos-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="我们的 macOS 底线是 15：一个预编译引擎包为什么在它上面起不来">
-<meta name="twitter:description" content="苹果跳过了 macOS 16 到 25，所以 macOS 15（Sequoia，2024）才是当下的黄金底线，不是什么老古董。我们发现发出去的 DuckDB 引擎包在 macOS 15 上根本起不来，在一台 macOS 15.7 的机器上量了出来，并且正在改这个包 —— 让我们声称的底线就是我们真正拿到的底线。">
+<meta name="twitter:title" content="我们的最低支持版本是 macOS 15：一个预编译引擎包为什么在它上面起不来">
+<meta name="twitter:description" content="我们支持的最低版本是 macOS 15（Sequoia，2024）—— 它发布于 2024 年，至今仍有大量活跃用户。我们发布的 DuckDB 引擎包在它上面起不来：引擎需要一个 macOS 15 未提供的 C++ 运行时符号。根因、代价、修法，以及怎么自己查底线。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "我们的 macOS 底线是 15：一个预编译引擎包为什么在它上面起不来", "description": "苹果跳过了 macOS 16 到 25，所以 macOS 15（Sequoia，2024）才是当下的黄金底线，不是什么老古董。我们发现发出去的 DuckDB 引擎包在 macOS 15 上根本起不来，在一台 macOS 15.7 的机器上量了出来，并且正在改这个包 —— 让我们声称的底线就是我们真正拿到的底线。", "url": "https://sumimi.dev/zh/blog/the-macos-floor/", "mainEntityOfEntity": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "我们的 macOS 底线是 15：一个预编译引擎包为什么在它上面起不来", "item": "https://sumimi.dev/zh/blog/the-macos-floor/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "我们的最低支持版本是 macOS 15：一个预编译引擎包为什么在它上面起不来", "description": "我们支持的最低版本是 macOS 15（Sequoia，2024）—— 它发布于 2024 年，至今仍有大量活跃用户。我们发布的 DuckDB 引擎包在它上面起不来：引擎需要一个 macOS 15 未提供的 C++ 运行时符号。根因、代价、修法，以及怎么自己查底线。", "url": "https://sumimi.dev/zh/blog/the-macos-floor/", "mainEntityOfEntity": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "我们的最低支持版本是 macOS 15：一个预编译引擎包为什么在它上面起不来", "item": "https://sumimi.dev/zh/blog/the-macos-floor/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-macos-floor/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-macos-floor/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-macos-floor/">
 <meta name="color-scheme" content="light dark">
@@ -59,49 +59,44 @@
   <div class="wrap">
 
         <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">我们的 macOS 底线是 15：一个预编译引擎包为什么在它上面起不来</h1>
+      <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>约 10 分钟</span></p>
+      <h1 class="page-title">我们的最低支持版本是 macOS 15：一个预编译引擎包为什么在它上面起不来</h1>
       <p class="page-lede">
-        <strong>macOS 15（Sequoia，2024）是我们的最低支持版本，不是 26。</strong>
-        这件事被版本号坑过一次：苹果从 2025 年起改用年份命名，macOS 16 到 25 根本不存在，
-        于是 15 看起来像老系统，而它其实是现在用户最多的一代。
+        <strong>我们的最低支持版本是 macOS 15（Sequoia，2024），不是 26。</strong>
+        本文说明我们发布的 DuckDB 引擎包为何在 macOS 15 上无法启动，以及修复方案的量化代价。
       </p>
     </div>
 
     <article class="post-body">
-      <p>
-        <strong>谁受影响：</strong>只有一类人 —— 拿我们发布的 DuckDB 引擎包在 macOS 上做二次
-        开发的人。用 Sumimi 本身的人不受影响；自托管在 Linux 上、或者只用浏览器看面板的人，
-        这篇文章与你无关。
-      </p>
-      <p>
-        <strong>坏在哪：</strong>按我们给的链接说明链出来的程序，在 macOS 15 上根本起不来，
-        dyld 直接拒绝加载。
-      </p>
-      <p>
-        <strong>现在的状态：</strong>根因已定位，代价已量清，修法已定，但
-        <strong>还没进任何发行版</strong>。跟踪与验收清单在
-        <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>。
-        在那之前：如果你要把这个包编给自己的用户，而用户里有 macOS 15，先别编。
-      </p>
-      <p>
-        产品本身没有问题。sumimi 0.22.0 的 macOS arm64 产物在一台 macOS 15.7.7 的机器上写了一个
-        数据库，又把它读了回来；dudb 0.1.6 在同一台机器上答了查询。
-      </p>
+      <ul>
+        <li>
+          <strong>结论：</strong>引擎包在 macOS 15 上无法启动（缺一个 C++ 运行时符号）。
+        </li>
+        <li>
+          <strong>受影响：</strong>在 macOS 上用它构建应用的下游开发者。
+        </li>
+        <li>
+          <strong>不受影响：</strong>Sumimi 自身、Linux 自托管、浏览器端。
+        </li>
+        <li>
+          <strong>状态：</strong>根因已确认、代价已量化、方案已定，
+          <strong>尚未进入任何发行版</strong>；跟踪与验收清单见
+          <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>。
+        </li>
+      </ul>
 
-      <h2>现在还在的 macOS 只有三个</h2>
+      <h2>背景消歧：目前主流的三个 macOS 版本</h2>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>版本</th><th>代号</th><th>年份</th><th>是什么</th></tr>
+            <tr><th>版本</th><th>代号</th><th>年份</th><th>定位</th></tr>
           </thead>
           <tbody>
             <tr>
               <td><strong>15</strong></td>
               <td>Sequoia</td>
               <td>2024</td>
-              <td><strong>最低支持版本。</strong>大约五分之一的在用 Mac 还在它上面（行业估算，
-              不是我们测的数）。</td>
+              <td>最低支持版本。仍有大量活跃用户停留在此（行业估算约五分之一，非我方实测数据）。</td>
             </tr>
             <tr>
               <td><strong>26</strong></td>
@@ -113,81 +108,88 @@
               <td><strong>27</strong></td>
               <td>Golden Gate</td>
               <td>2026</td>
-              <td>最新的一代。</td>
+              <td>当前最新版本。</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>两个容易踩的坑：</p>
+      <p>
+        三个版本并行，<strong>15 并不老</strong>。我们支持 macOS 15 及更新版本，macOS 14 及更早
+        不在支持范围内。
+      </p>
+      <p>导致误判的有两个外部因素：</p>
       <ul>
         <li>
-          <strong>版本号跳号。</strong>没有 macOS 16 到 25。15 与 26 是相邻的两代，中间只隔一代，
-          可数字让它们看起来隔了十一代 —— 我们自己就差点把底线抬到 26。
+          <strong>版本号跳号。</strong>macOS 16 到 25 从未存在。15 与 26 实为相邻两代，数字却让
+          它们看起来相隔十一代 —— 我们自己就因此差点把底线抬到 26。
         </li>
         <li>
-          <strong>内核有另一套编号。</strong>macOS 15 是 Darwin 24，macOS 26 是 Darwin 25。
-          工具打印「25.5」时，那是 macOS 26 的内核，不是一个叫 macOS 25 的系统。
+          <strong>内核另有编号。</strong>macOS 15 对应 Darwin 24，macOS 26 对应 Darwin 25。工具
+          打印出「25.5」时，那是 macOS 26 的内核版本，并不存在所谓的 macOS 25。
         </li>
       </ul>
-      <p>
-        我们支持 macOS 15 及更新的版本。macOS 14 及更早不在支持范围内，这篇文章也不讲它们。
-      </p>
 
       <h2>故障现场</h2>
       <p>
-        我们发布编好的 DuckDB 引擎，让产品不用各自花时间编它 —— 那次编译占整个构建的
-        <strong>91% 到 95%</strong>（16 核 Mac 上 2 分 24 秒；CI 里每个 target 11.5 到 20.8 分钟）。
-        包里有引擎，也写着用这个包的人要链什么。我们按这份说明链了一遍，放到 macOS 15.7 的机器上跑：
+        预编译引擎的意义在于省下编译时间：DuckDB 的 C++ 编译占整个构建的
+        <strong>91% 到 95%</strong>，16 核 Mac 上需 2 分 24 秒，CI 中每个 target 需 11.5 到
+        20.8 分钟。包内含引擎归档与链接说明，我们按说明完成链接，在 macOS 15.7 上运行：
       </p>
-      <pre><code>dyld: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
+      <pre><code class="language-bash">pkg=duckdb-2.0.1-aarch64-apple-darwin
+curl -sLO https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-2.0.1/$pkg.tar.xz
+tar xJf $pkg.tar.xz
+clang -O2 -I $pkg cprog.c $pkg/libduckdb_static.a \
+  -Wl,-force_load,$pkg/libduckdb_static_extension_autoregister.a \
+  -lc++ -o cprog
+./cprog</code></pre>
+      <p>程序未能启动，dyld 输出如下：</p>
+      <pre><code class="language-text">dyld: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
   Referenced from: cprog (built for macOS 27.3 which is newer than running OS)
   Expected in:     /usr/lib/libc++.1.dylib</code></pre>
       <p>
-        两个架构都失败：arm64 原生运行，x86_64 在 Rosetta 底下运行。链同一个包的 Rust 程序也会
-        失败，只是晚一步 —— 那个符号在那里是延迟绑定的，程序先起来，在第一次调用时死掉。
-        两种情形的结局一样：跑不了。
+        两个架构表现一致：arm64 原生运行失败，x86_64 在 Rosetta 下同样失败。Rust 程序链接同一个包
+        时失败点更靠后 —— 该符号在此路径下为延迟绑定，程序得以加载，随后在首次调用时崩溃。两种
+        情况的结局相同：程序无法运行。
       </p>
 
-      <h2>根因：三层</h2>
-      <h3>一、引擎要一个 macOS 15 没有的符号</h3>
+      <h2>根因拆解</h2>
+      <h3>一、直接现象：引擎依赖一个 macOS 15 未提供的符号</h3>
       <p>
-        DuckDB 是 C++ 写的。引擎归档里有 <strong>66 处未定义引用</strong>，指向
-        <code>std::__1::__hash_memory</code> —— C++ 标准库的一个内部符号，在 macOS 26 和 27 的
-        SDK 接口文件里有，macOS 15 的运行时里没有。
+        DuckDB 以 C++ 实现。引擎归档中存在 <strong>66 处未定义引用</strong>，全部指向
+        <code>std::__1::__hash_memory</code> —— C++ 标准库的内部符号：
       </p>
-      <pre><code>nm -u libduckdb_static.a | grep __hash_memory | wc -l
-66</code></pre>
+      <pre><code class="language-bash">nm -u libduckdb_static.a | grep __hash_memory | wc -l
+# 输出：66</code></pre>
       <p>
-        arm64 与 x86_64 两个归档都是 66 处。这个符号是 libc++ 的内部符号，所以编译期不报错 ——
-        缺的是运行期那一份。顺带一个数：同一个程序改成把 C++ 运行时放进二进制里，链出来的
-        二进制反而小了 2 MB（59,173,400 对 61,170,184 字节）—— 运行时跟着走不吃体积。
+        arm64 与 x86_64 两个归档均为 66 处。该符号在 macOS 26 与 27 的 SDK 接口文件中导出，
+        而 macOS 15 的运行时未提供。由于它是 libc++ 的内部符号，编译期不会报错，缺失发生在运行期。
       </p>
 
-      <h3>二、链接说明里少了一行，而它在别的地方</h3>
+      <h3>二、机制原因：链接配置中遗漏了一行</h3>
       <p>
-        包自己的 <code>link.txt</code> 只列两个归档，没有 C++ 运行时。真正加上
-        <code>-lc++</code> 的是我们那个 crate 的 build script（macOS 上是
-        <code>cargo:rustc-link-lib=dylib=c++</code>），而文档里那份 C 配方把这一行漏了。
-        结果是：用这个包的人不管自己选没选，最后都用的是系统那份 C++ 运行时。
+        包内 <code>link.txt</code> 仅列出两个归档，未涉及 C++ 运行时。补充
+        <code>-lc++</code> 的是 crate 的 build script（macOS 平台为
+        <code>cargo:rustc-link-lib=dylib=c++</code>），而文档中的 C 语言链接配方遗漏了这一行。
+        结果是：下游开发者最终动态链接宿主机的系统运行时 —— 无论他们是否主动选择。
       </p>
 
-      <h3>三、于是底线的决定权不在包里</h3>
+      <h3>三、架构后果：最低可用版本脱离了包的声明</h3>
       <p>
-        引擎没坏，变量是运行时。这个包的最低可用版本，由用这个包的人机器上那份 C++ 运行时决定，
-        而不是由包自己声明的 <code>minos 15.0</code> 决定。这就是为什么故障看上去像版本问题，
-        而它不是。
+        引擎本身并无缺陷，变量在运行时。这个包的最低可用版本，实际由下游机器上的 C++ 运行时版本
+        决定，而非包自身声明的 <code>minos 15.0</code>。这就是为什么该故障表面上像版本问题，
+        实质上却是链接配置问题。
       </p>
 
-      <h3>为什么 CI 没有发现</h3>
+      <h3>四、盲区解释：为何 CI 未能拦截</h3>
       <p>
-        我们的 macOS 产物是在 Linux 机器上用 zig 交叉编的，zig 会把自己的 libc++ 静态链进去。
-        所以我们发出去的二进制能在 macOS 15 上跑，而对外给的链接说明不行 —— 这两条是两种编法，
-        CI 只验了其中一条。
+        我们的 macOS 产物在 Linux 机器上用 zig 交叉编译，zig 会静态链接自身的 libc++。因此内部
+        构建路径与外部用户的构建路径并不相同：前者可在 macOS 15 上运行，后者不能。CI 验证的是
+        前者。这正是「构建机比用户机器新」会掩盖一整类缺陷的实例。
       </p>
 
-      <h2>修法与代价</h2>
+      <h2>修法与量化代价</h2>
       <p>
-        修法是让包带上 C++ 运行时，链接说明也不再写「链系统那份」。
+        方案是让包自带 C++ 运行时，链接说明同步调整，不再要求下游链接宿主机的系统运行时：
       </p>
       <div class="table-wrap">
         <table>
@@ -201,73 +203,70 @@
           </tbody>
         </table>
       </div>
+      <p>
+        体积代价明确：包增加 408 KB，相对 13.6 MB 的包体积约为 3%。而链接后产物的体积基本不变 ——
+        我们自有的产物内部本就携带一份 C++ 运行时。同一段代码改为静态链接 C++ 运行时后，
+        产物体积反而减少 2 MB（59,173,400 字节对 61,170,184 字节），运行时随包分发不构成体积负担。
+      </p>
+      <p>
+        方案不引入许可风险：随包分发的 C++ 运行时是 LLVM 的 libc++，由构建工具链从源码编译，
+        不涉及苹果 SDK 的再分发。同时对 macOS 26 与 27 保持原有行为。
+      </p>
+      <p>
+        配套的流水线改进同步推进。每个包的发布需通过七步检查清单，其中两步需要真实运行引擎：
+        <code>c-run</code>（C 程序写出 Parquet 文件并读回）与 <code>rust-run</code>（Rust 程序在
+        断网条件下运行，以证明可用能力随包分发而非依赖网络）。Linux 构建机无法运行 mac 二进制，
+        因此两个 macOS 包此前只完成七步中的五步。现已具备 macOS 15.7 虚拟机执行这两步，下一版
+        macOS 包将是首个完成全部七步的版本。
+      </p>
+
+      <h2>通用自查与工程经验</h2>
+      <p>
+        macOS 二进制内含两个版本号，一条命令即可查看：
+      </p>
+      <pre><code class="language-bash">otool -l your-binary | grep -A4 LC_BUILD_VERSION</code></pre>
       <ul>
         <li>
-          <strong>包的体积 +408 KB</strong>：13.6 MB 的包上加 3%。
+          <code>minos</code> 为编译器部署目标，即声称支持的最老 macOS 版本。
         </li>
         <li>
-          <strong>产物的体积基本不变</strong>：我们自己发的产物里本来就带一份 C++ 运行时。
-        </li>
-        <li>
-          <strong>不涉及苹果的 SDK。</strong>要发的那份运行时是工具链从源码编出来的 LLVM
-          libc++，苹果的东西一件也没有再分发。
+          <code>sdk</code> 为编译时使用的 SDK 版本。
         </li>
       </ul>
       <p>
-        顺带把检查补上。每个包要走一张七步清单，其中两步要真跑引擎：<code>c-run</code>（C 程序
-        写出 Parquet 再读回来）与 <code>rust-run</code>（Rust 程序在断网下运行，证明能用的东西在
-        包里而不是在网络上）。Linux 构建机跑不了 mac 二进制，所以两个 macOS 的包只有七步里的
-        五步。现在有一台 macOS 15.7 的虚拟机可以跑这两步，下一版 macOS 包是第一个做满七步的版本。
+        dyld 提示中的「built for macOS 27.3 which is newer than running OS」指向的是
+        <strong>minos</strong>，并非 SDK 版本；这并非程序崩溃的真正原因，真正的杀手是缺失的
+        运行时符号。未显式指定部署目标的构建会继承 SDK 版本，这正是上文程序自报 27.3 的原因。
       </p>
-
-      <h2>你可以自己查</h2>
       <p>
-        一个 macOS 二进制里有两个版本号，用一条命令就能看：
+        该类缺陷的症状易于识别：二进制在开发机上运行正常，在较旧的系统上因
+        <code>std::__1::</code> 的 <code>Symbol not found</code> 崩溃。变动的是 C++ 运行时的版本。
+        验证方式也直接：完全按照外部用户的构建方式，在旧系统上实测一遍，虚拟机即可满足。
       </p>
-      <pre><code>otool -l your-binary | grep -A4 LC_BUILD_VERSION</code></pre>
+      <p>复盘总结出三条工程原则：</p>
       <ul>
         <li>
-          <code>minos</code> 是部署目标，也就是你声称支持的最老 macOS。
+          <strong>构建机比用户机器新，会掩盖一整类缺陷。</strong>对外发布的链接配置必须按照外部
+          用户的构建方式，在旧系统上实测验证 —— 自有产物运行正常，不代表链接配置正确。
         </li>
         <li>
-          <code>sdk</code> 是编译时对着的那套 SDK。
-        </li>
-      </ul>
-      <p>
-        dyld 那句「built for macOS 27.3 which is newer than running OS」说的是
-        <strong>minos</strong>，不是 sdk，而且它不是程序跑不起来的原因 —— 原因是那个缺失的符号。
-        没有显式指定目标的一次构建会继承 SDK 的版本，我们那个程序就是这样才自称 27.3 的。
-      </p>
-      <p>
-        症状很好认：二进制在你自己的机器上跑得好好的，在旧一点的机器上就栽在一个
-        <code>std::__1::</code> 开头的 <code>Symbol not found</code> 上。变的是 C++ 运行时的版本。
-        验证办法也简单：在老系统上真跑一次，一台虚拟机就够。
-      </p>
-
-      <h2>三条经验</h2>
-      <ul>
-        <li>
-          <strong>构建机比用户机器新，会藏住一整类问题。</strong>对外给的链接说明，需要一个
-          「照着说明走」的那个消费者在老机器上验一遍 —— 自己发的东西跑得动，不等于说明是对的。
+          <strong>版本号不是地图。</strong>最低支持版本属于对用户的承诺数值，应查询确认并记录在案。
+          我们曾因编号跳号而险些放弃用户规模最大的一代。
         </li>
         <li>
-          <strong>版本号不是地图。</strong>底线这种要承诺给用户的数，查一次，写下来。
-          我们差点因为跳号而放弃用户最多的那一代。
-        </li>
-        <li>
-          <strong>链接说明里凡是「系统提供」的东西，都要问一句：它的版本是用户决定的吗？</strong>
-          不是的话，就让它跟着包走 —— 代价是 408 KB。
+          <strong>链接配置中凡由「系统提供」的内容，都应确认其版本由谁决定。</strong>若不由用户
+          决定，就应随包分发 —— 本次代价为 408 KB。
         </li>
       </ul>
     </article>
 
     <p class="footnote">
-      <strong>关于这篇。</strong>除两个 CI 的时间外，每个数都是在底线那台机器上量的：引擎包取自
-      <code>duckdb-2.0.1</code> 那个 release，底线机器是一台 macOS 15.7.7 的虚拟机（arm64，
-      带 Rosetta）。加 <code>-lc++</code> 那一行在
+      <strong>关于本文。</strong>除两项 CI 耗时外，全部数据均在底线机器上实测：引擎包取自
+      <code>duckdb-2.0.1</code> 发布版，底线机器为 macOS 15.7.7 虚拟机（arm64，含 Rosetta）。
+      添加 <code>-lc++</code> 的位置在
       <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a> 的
-      <code>crates/duckdbx/build.rs</code>，七步清单在同一个仓的
-      <code>scripts/harvest-duckdb.sh</code>，修法与验收清单在
+      <code>crates/duckdbx/build.rs</code>；七步检查清单位于同仓库
+      <code>scripts/harvest-duckdb.sh</code>；修复方案与验收清单见
       <a href="https://github.com/sumimi-dev/duckdbx/issues/3">issue 3</a>。第三方名称仅作指称使用。
     </p>
 

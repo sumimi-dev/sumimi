@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Our macOS floor is 15 — why a prebuilt engine package would not start on it</title>
-<meta name="description" content="macOS 15 (Sequoia, 2024) is the oldest macOS we support — the version numbers made it look old, but it is the one most people are on. The DuckDB engine package we publish would not start on it: the engine asks for a symbol macOS 15's C++ runtime does not have. The cause, the cost, the fix, and how to check a floor yourself.">
+<title>Our oldest supported macOS is 15 — why a prebuilt engine package would not start on it</title>
+<meta name="description" content="Our oldest supported macOS is 15 (Sequoia, 2024) — released in 2024 and still with a large share of active users. The DuckDB engine package we publish does not start on it: the engine needs a C++ runtime symbol macOS 15 does not have. The cause, the cost, the fix, and how to check a floor yourself.">
 <link rel="canonical" href="https://sumimi.dev/blog/the-macos-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Our macOS floor is 15 — why a prebuilt engine package would not start on it">
-<meta property="og:description" content="macOS 15 (Sequoia, 2024) is the oldest macOS we support — the version numbers made it look old, but it is the one most people are on. The DuckDB engine package we publish would not start on it: the engine asks for a symbol macOS 15's C++ runtime does not have. The cause, the cost, the fix, and how to check a floor yourself.">
+<meta property="og:title" content="Our oldest supported macOS is 15 — why a prebuilt engine package would not start on it">
+<meta property="og:description" content="Our oldest supported macOS is 15 (Sequoia, 2024) — released in 2024 and still with a large share of active users. The DuckDB engine package we publish does not start on it: the engine needs a C++ runtime symbol macOS 15 does not have. The cause, the cost, the fix, and how to check a floor yourself.">
 <meta property="og:url" content="https://sumimi.dev/blog/the-macos-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Our macOS floor is 15 — why a prebuilt engine package would not start on it">
-<meta name="twitter:description" content="macOS 15 (Sequoia, 2024) is the oldest macOS we support — the version numbers made it look old, but it is the one most people are on. The DuckDB engine package we publish would not start on it: the engine asks for a symbol macOS 15's C++ runtime does not have. The cause, the cost, the fix, and how to check a floor yourself.">
+<meta name="twitter:title" content="Our oldest supported macOS is 15 — why a prebuilt engine package would not start on it">
+<meta name="twitter:description" content="Our oldest supported macOS is 15 (Sequoia, 2024) — released in 2024 and still with a large share of active users. The DuckDB engine package we publish does not start on it: the engine needs a C++ runtime symbol macOS 15 does not have. The cause, the cost, the fix, and how to check a floor yourself.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Our macOS floor is 15 — why a prebuilt engine package would not start on it", "description": "macOS 15 (Sequoia, 2024) is the oldest macOS we support — the version numbers made it look old, but it is the one most people are on. The DuckDB engine package we publish would not start on it: the engine asks for a symbol macOS 15's C++ runtime does not have. The cause, the cost, the fix, and how to check a floor yourself.", "url": "https://sumimi.dev/blog/the-macos-floor/", "mainEntityOfEntity": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Our macOS floor is 15 — why a prebuilt engine package would not start on it", "item": "https://sumimi.dev/blog/the-macos-floor/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Our oldest supported macOS is 15 — why a prebuilt engine package would not start on it", "description": "Our oldest supported macOS is 15 (Sequoia, 2024) — released in 2024 and still with a large share of active users. The DuckDB engine package we publish does not start on it: the engine needs a C++ runtime symbol macOS 15 does not have. The cause, the cost, the fix, and how to check a floor yourself.", "url": "https://sumimi.dev/blog/the-macos-floor/", "mainEntityOfEntity": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Our oldest supported macOS is 15 — why a prebuilt engine package would not start on it", "item": "https://sumimi.dev/blog/the-macos-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-macos-floor/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-macos-floor/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-macos-floor/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -58,39 +58,37 @@
   <div class="wrap">
 
         <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">Our macOS floor is 15 — why a prebuilt engine package would not start on it</h1>
+      <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>10 min read</span></p>
+      <h1 class="page-title">Our oldest supported macOS is 15 — why a prebuilt engine package would not start on it</h1>
       <p class="page-lede">
-        <strong>macOS 15 (Sequoia, 2024) is the oldest system we support, not 26.</strong>
-        The version numbers cost us once: Apple named releases after the year from 2025 on, so
-        macOS 16 through 25 never existed — which made 15 look old, when it is in fact the
-        version most people are on.
+        <strong>Our oldest supported macOS is 15 (Sequoia, 2024), not 26.</strong>
+        Why the DuckDB engine package we publish does not start on it, and what the fix costs.
       </p>
     </div>
 
     <article class="post-body">
-      <p>
-        <strong>Who is affected:</strong> one group only — people who build on the DuckDB engine
-        package we publish, on a Mac. Running Sumimi itself is unaffected; if you self-host on
-        Linux, or only look at the dashboard in a browser, this article does not concern you.
-      </p>
-      <p>
-        <strong>What is broken:</strong> a program linked the way our instructions say will not
-        start on macOS 15 at all. dyld refuses to load it.
-      </p>
-      <p>
-        <strong>Where it stands:</strong> the cause is known, the cost is measured, the fix is
-        decided — but <strong>it is not in any release yet</strong>. The tracking issue and the
-        acceptance list are in
-        <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>. Until then: if
-        you build this package for your own users and some of them are on macOS 15, hold off.
-      </p>
-      <p>
-        The product itself is fine. The macOS arm64 build of sumimi 0.22.0 wrote a database on a
-        macOS 15.7.7 machine and read it back; dudb 0.1.6 answered a query on the same machine.
-      </p>
+      <ul>
+        <li>
+          <strong>The finding:</strong> the engine package does not start on macOS 15 — it is
+          missing a C++ runtime symbol.
+        </li>
+        <li>
+          <strong>Who is affected:</strong> downstream developers who build macOS applications on
+          that package.
+        </li>
+        <li>
+          <strong>Who is not affected:</strong> Sumimi itself, Linux self-hosting, and the
+          browser.
+        </li>
+        <li>
+          <strong>Where it stands:</strong> the cause is confirmed, the cost is measured, the fix
+          is decided, and <strong>none of it is in a release yet</strong>; the tracking issue and
+          the acceptance list are in
+          <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>.
+        </li>
+      </ul>
 
-      <h2>The three macOS versions still in use</h2>
+      <h2>Background: the three macOS versions in circulation</h2>
       <div class="table-wrap">
         <table>
           <thead>
@@ -101,8 +99,8 @@
               <td><strong>15</strong></td>
               <td>Sequoia</td>
               <td>2024</td>
-              <td><strong>The floor we support.</strong> Roughly a fifth of active Macs are still
-              on it — an industry estimate, not a measurement of ours.</td>
+              <td>The oldest version we support. A large share of active users are still on it
+              (roughly a fifth by industry estimates — not a measurement of ours).</td>
             </tr>
             <tr>
               <td><strong>26</strong></td>
@@ -114,91 +112,98 @@
               <td><strong>27</strong></td>
               <td>Golden Gate</td>
               <td>2026</td>
-              <td>The newest one.</td>
+              <td>The current newest version.</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>Two traps worth knowing about:</p>
+      <p>
+        Three versions are in circulation, and <strong>15 is not old</strong>. We support macOS 15
+        and newer; macOS 14 and older are not supported.
+      </p>
+      <p>Two external factors caused the misreading:</p>
       <ul>
         <li>
-          <strong>The numbering skips.</strong> There is no macOS 16 through 25. macOS 15 and
-          macOS 26 are adjacent releases, one generation apart, and the numbers make them look
-          eleven apart — we nearly raised our floor to 26 for that reason.
+          <strong>The numbering skips.</strong> macOS 16 through 25 never existed. 15 and 26 are
+          adjacent releases, and the numbers make them look eleven apart — we nearly raised our
+          floor to 26 for that reason.
         </li>
         <li>
           <strong>The kernel has its own numbering.</strong> macOS 15 is Darwin 24, macOS 26 is
-          Darwin 25. When a tool prints &quot;25.5&quot;, that is the kernel of macOS 26, not a
-          system called macOS 25.
+          Darwin 25. When a tool prints &quot;25.5&quot;, that is the kernel of macOS 26; there is no
+          macOS 25.
         </li>
       </ul>
-      <p>
-        We support macOS 15 and newer. macOS 14 and older are not supported, and this article is
-        not about them.
-      </p>
 
       <h2>The failure</h2>
       <p>
-        We publish a DuckDB build so that products do not each spend their build time on it —
-        that compilation is <strong>91–95% of the whole build</strong> (2 minutes 24 seconds on a
-        16-core Mac; 11.5 to 20.8 minutes per target in CI). The package holds the engine and
-        says what a consumer has to link. We linked it the way the instructions say and ran it on
-        a macOS 15.7 machine:
+        A prebuilt engine exists to save compilation time: DuckDB&#x27;s C++ build is
+        <strong>91–95% of the whole build</strong> — 2 minutes 24 seconds on a 16-core Mac, and 11.5
+        to 20.8 minutes per target in CI. The package holds the engine archive and the link
+        instructions; we followed them and ran the result on macOS 15.7:
       </p>
-      <pre><code>dyld: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
+      <pre><code class="language-bash">pkg=duckdb-2.0.1-aarch64-apple-darwin
+curl -sLO https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-2.0.1/$pkg.tar.xz
+tar xJf $pkg.tar.xz
+clang -O2 -I $pkg cprog.c $pkg/libduckdb_static.a \
+  -Wl,-force_load,$pkg/libduckdb_static_extension_autoregister.a \
+  -lc++ -o cprog
+./cprog</code></pre>
+      <p>The program did not start. dyld said:</p>
+      <pre><code class="language-text">dyld: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
   Referenced from: cprog (built for macOS 27.3 which is newer than running OS)
   Expected in:     /usr/lib/libc++.1.dylib</code></pre>
       <p>
-        Both architectures failed: arm64 natively, x86_64 under Rosetta. A Rust program linking
-        the same package fails too, one step later — the symbol is bound lazily there, so the
-        program loads and dies on the first call. Either way it does not run.
+        Both architectures behaved the same way: arm64 failed natively, x86_64 failed under
+        Rosetta. A Rust program linking the same package fails later — the symbol is bound lazily
+        on that path, so the program loads and then dies on the first call. Either way the program
+        does not run.
       </p>
 
-      <h2>The cause: three layers</h2>
-      <h3>One: the engine asks for a symbol macOS 15 does not have</h3>
+      <h2>The cause, layer by layer</h2>
+      <h3>One: the direct symptom — a symbol macOS 15 does not provide</h3>
       <p>
-        DuckDB is written in C++. The engine archive carries <strong>66 undefined references</strong>
-        to <code>std::__1::__hash_memory</code>, an internal symbol of the C++ standard library. The
-        macOS 26 and 27 SDKs export it; the macOS 15 runtime does not.
+        DuckDB is written in C++. The engine archive carries <strong>66 undefined references</strong>,
+        all of them to <code>std::__1::__hash_memory</code>, an internal symbol of the C++ standard
+        library:
       </p>
-      <pre><code>nm -u libduckdb_static.a | grep __hash_memory | wc -l
-66</code></pre>
+      <pre><code class="language-bash">nm -u libduckdb_static.a | grep __hash_memory | wc -l
+# 66</code></pre>
       <p>
-        Both the arm64 and the x86_64 archive have 66. The symbol is internal to libc++, so the
-        compiler never complains — what is missing is the copy in the runtime. One more number
-        while we are here: the same program, linked with the runtime inside the binary, came out
-        <strong>2 MB smaller</strong> (59,173,400 bytes against 61,170,184) — a runtime that
-        travels with the binary costs nothing.
+        Both the arm64 and the x86_64 archive have 66. The macOS 26 and 27 SDKs export the symbol;
+        the macOS 15 runtime does not. Being an internal symbol of libc++, it draws no complaint at
+        compile time — the copy is missing at run time.
       </p>
 
-      <h3>Two: the link line is missing from the instructions, and it lives somewhere else</h3>
+      <h3>Two: the mechanism — a line missing from the link configuration</h3>
       <p>
-        The package's own <code>link.txt</code> lists the two archives and says nothing about the
-        C++ runtime. The line that adds <code>-lc++</code> is in our crate's build script
-        (<code>cargo:rustc-link-lib=dylib=c++</code> on macOS), and the C recipe in our
-        documentation leaves it out. The result: a consumer ends up with the system's C++
-        runtime whether they chose it or not.
+        The package&#x27;s own <code>link.txt</code> lists the two archives and says nothing about
+        the C++ runtime. The line that adds <code>-lc++</code> comes from the crate&#x27;s build
+        script (<code>cargo:rustc-link-lib=dylib=c++</code> on macOS), and the C recipe in our
+        documentation leaves it out. The result: the program ends up dynamically linked against the
+        host system&#x27;s runtime, whether or not the downstream developer chose that.
       </p>
 
-      <h3>Three: so the floor is not the package's to decide</h3>
+      <h3>Three: the architectural consequence — the floor is no longer the package&#x27;s to set</h3>
       <p>
-        The engine is not broken; the runtime is the variable. The oldest macOS this package works
-        on is decided by the C++ runtime on the consumer's machine, not by the
+        The engine is not at fault; the runtime is the variable. The oldest macOS this package works
+        on is in fact decided by the C++ runtime on the downstream machine, not by the
         <code>minos 15.0</code> the package advertises. That is why the failure looked like a
-        version problem, and was not one.
+        version problem and was a link configuration problem.
       </p>
 
-      <h3>Why CI did not see it</h3>
+      <h3>Four: the blind spot — why CI did not catch it</h3>
       <p>
-        Our macOS products are cross-compiled on Linux with zig, and zig links its own libc++
-        statically. So the binaries we ship run on macOS 15 while the instructions we publish do
-        not — those are two different ways of building, and CI only checked one of them.
+        Our macOS products are cross-compiled on Linux with zig, which links its own libc++
+        statically. So the internal build path and the downstream build path are not the same path:
+        the first runs on macOS 15, the second does not. CI verified the first. It is an instance of
+        a build machine newer than your users&#x27; machines hiding a whole class of defects.
       </p>
 
-      <h2>The fix and its cost</h2>
+      <h2>The fix and its measured cost</h2>
       <p>
-        The package will carry the C++ runtime, and the link instructions will stop saying
-        &quot;link the system&#x27;s&quot;.
+        The package carries the C++ runtime, and the link instructions stop asking the downstream
+        to link the host system&#x27;s runtime:
       </p>
       <div class="table-wrap">
         <table>
@@ -212,79 +217,78 @@
           </tbody>
         </table>
       </div>
-      <ul>
-        <li>
-          <strong>408 KB more on the package</strong> — three percent of a 13.6 MB package.
-        </li>
-        <li>
-          <strong>The product&#x27;s size does not change</strong> — the binaries we ship already
-          carry a C++ runtime inside them.
-        </li>
-        <li>
-          <strong>No Apple SDK is involved.</strong> The runtime we would ship is LLVM&#x27;s
-          libc++, built from source by the toolchain we already use; nothing of Apple&#x27;s is
-          redistributed.
-        </li>
-      </ul>
       <p>
-        The checks come along with it. Every package goes through a seven-step checklist, and two
-        of the steps run the engine for real: <code>c-run</code> (a C program writes a Parquet
-        file and reads it back) and <code>rust-run</code> (a Rust program runs with the network
-        taken away, so what works is inside the package). A Linux builder cannot run macOS
-        binaries, so the two macOS packages shipped with five of the seven steps done. There is
-        now a macOS 15.7 virtual machine that can run both, and the next release of the macOS
-        packages is the first with all seven.
+        The cost is explicit: the package grows by 408 KB, about three percent of a 13.6 MB package.
+        The size of the product that links it barely moves — the binaries we ship already carry a
+        C++ runtime inside them. The same program, linked with the runtime statically, came out
+        <strong>2 MB smaller</strong> (59,173,400 bytes against 61,170,184), so shipping the runtime
+        with the package costs nothing in size.
+      </p>
+      <p>
+        No licence risk comes with it: the runtime we would ship is LLVM&#x27;s libc++, built from
+        source by the toolchain we already use, and no Apple SDK is redistributed. macOS 26 and 27
+        keep behaving exactly as they do now.
+      </p>
+      <p>
+        The pipeline improvement goes with it. Every package passes a seven-step release checklist,
+        and two of the steps run the engine for real: <code>c-run</code> (a C program writes a
+        Parquet file and reads it back) and <code>rust-run</code> (a Rust program runs with the
+        network taken away, showing that what works travels with the package rather than over the
+        network). A Linux builder cannot run macOS binaries, so the two macOS packages shipped with
+        five of the seven steps done. A macOS 15.7 virtual machine now runs both, and the next
+        release of the macOS packages is the first to complete all seven.
       </p>
 
-      <h2>How to check it yourself</h2>
+      <h2>Checking it yourself, and three engineering lessons</h2>
       <p>
         A macOS binary carries two version numbers, and one command shows both:
       </p>
-      <pre><code>otool -l your-binary | grep -A4 LC_BUILD_VERSION</code></pre>
+      <pre><code class="language-bash">otool -l your-binary | grep -A4 LC_BUILD_VERSION</code></pre>
       <ul>
         <li>
-          <code>minos</code> is the deployment target — the oldest macOS you claim to support.
+          <code>minos</code> is the compiler deployment target — the oldest macOS you claim to
+          support.
         </li>
         <li>
-          <code>sdk</code> is the SDK it was compiled against.
+          <code>sdk</code> is the SDK the binary was compiled against.
         </li>
       </ul>
       <p>
         dyld&#x27;s &quot;built for macOS 27.3 which is newer than running OS&quot; names the
-        <strong>minos</strong>, not the sdk, and it is not what stopped the program running — the
-        missing symbol was. A build with no explicit target inherits the SDK&#x27;s version, which
-        is how the program in our error message claimed 27.3.
+        <strong>minos</strong>, not the SDK version; and it is not what made the program fail — the
+        missing runtime symbol is. A build with no explicit deployment target inherits the SDK&#x27;s
+        version, which is why the program above claimed 27.3.
       </p>
       <p>
-        The symptom is easy to recognise: the binary starts on your machine and dies on an older
-        one with a <code>Symbol not found</code> for a <code>std::__1::</code> symbol. What moved
-        is the C++ runtime&#x27;s version. To verify it, run the binary on an older macOS — a
-        virtual machine is enough.
+        The symptom is easy to recognise: the binary runs on your machine and dies on an older one
+        with a <code>Symbol not found</code> for a <code>std::__1::</code> symbol. What moved is the
+        C++ runtime&#x27;s version. The way to verify it is direct: build exactly the way an external
+        user builds, and run it once on the old system — a virtual machine is enough.
       </p>
-
-      <h2>Three lessons</h2>
+      <p>Three principles come out of this:</p>
       <ul>
         <li>
           <strong>A build machine newer than your users&#x27; machines hides a whole class of
-          problems.</strong> Link instructions you publish need a consumer that follows them, on
-          an older machine. What you ship running does not mean the instructions are right.
+          defects.</strong> A link configuration you publish has to be exercised the way an external
+          user builds it, on an old system. Your own binary running is not evidence that the
+          instructions are right.
         </li>
         <li>
-          <strong>Version numbers are not a map.</strong> A floor is a number you promise to your
-          users: look it up, and write it down. We nearly gave up on the generation most of our
-          users are on because of the gap in the numbering.
+          <strong>Version numbers are not a map.</strong> An oldest-supported version is a number you
+          promise to your users: look it up, and write it down. We nearly gave up on the generation
+          with the largest user base because of the gap in the numbering.
         </li>
         <li>
-          <strong>For everything an instruction says &quot;the system provides&quot;, ask whose
+          <strong>For everything a link configuration says the system provides, decide whose
           version it is.</strong> If it is not the user&#x27;s choice, it should travel with the
-          package — at a cost of 408 KB.
+          package — at a cost of 408 KB here.
         </li>
       </ul>
     </article>
 
     <p class="footnote">
-      <strong>About this article.</strong>Except for the two CI timings, every number was measured
-      on the floor machine: the engine package from the release <code>duckdb-2.0.1</code>, and a
+      <strong>About this article.</strong>Except for the two CI timings, all of the data was measured
+      on the floor machine: the engine package from the <code>duckdb-2.0.1</code> release, and a
       macOS 15.7.7 virtual machine (arm64, with Rosetta). The line that adds <code>-lc++</code> is
       in <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a>&#x27;s
       <code>crates/duckdbx/build.rs</code>; the seven checklist steps are in that repository&#x27;s
