@@ -217,6 +217,11 @@ jobs:
       - name: The probes
         if: matrix.cross != true
         shell: bash
+        # **The token** — the tool that takes a package asks GitHub for it,
+        # and an anonymous client has a small rate limit ⇒ ⇒ ⇒ so a busy
+        # hour fails the job with a 404 that says nothing ⇒ ⇒ ⇒.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           prebuilt="$(duckdbx fetch --prerelease --target ${{ matrix.target }} 2>/dev/null | tail -1 || true)"
