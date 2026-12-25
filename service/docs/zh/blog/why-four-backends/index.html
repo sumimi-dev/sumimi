@@ -219,8 +219,8 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 </p>
 <p>
   分片落在数据文件旁边，路径是
-  <code>sumimi/data.duckdb.cold/v18/&lt;站&gt;/part=YYYY-MM-DD/</code> —— <strong>一站一天一个目录</strong>，
-  最上面那层是 schema 版本（今天是 <code>v18</code>）。站与日期都在路径里，所以只查几天的查询不必走过别的那些目录。
+  <code>sumimi/data.duckdb.cold/v20/&lt;站&gt;/part=YYYY-MM-DD/</code> —— <strong>一站一天一个目录</strong>，
+  最上面那层是 schema 版本（今天是 <code>v20</code>）。站与日期都在路径里，所以只查几天的查询不必走过别的那些目录。
 </p>
 <p>
   一句实话：<strong>开着冷层的读会变慢</strong> —— summary 从 87 ms 变成 114 ms，top pages 从 10 ms 变成 25 ms

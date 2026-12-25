@@ -469,9 +469,9 @@
         里面的路径比「一天一个目录」还深一层：是
         <strong>一站一天一个目录</strong>，上面还有一层 schema 版本：
       </p>
-      <pre><code class="language-text">data.duckdb.cold/v18/&lt;站&gt;/part=&lt;日期&gt;/&lt;表&gt;.sumimi.&lt;起&gt;.&lt;止&gt;.parquet</code></pre>
+      <pre><code class="language-text">data.duckdb.cold/v20/&lt;站&gt;/part=&lt;日期&gt;/&lt;表&gt;.sumimi.&lt;起&gt;.&lt;止&gt;.parquet</code></pre>
       <p>
-        <code>v18</code> 是 schema 版本，它作为路径的一层是有意的：同一版本的那些分片共用一套 schema。
+        <code>v20</code> 是 schema 版本，它作为路径的一层是有意的：同一版本的那些分片共用一套 schema。
         所以找它们的命令是：
       </p>
       <pre><code class="language-bash">find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>

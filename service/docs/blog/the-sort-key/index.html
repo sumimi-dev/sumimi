@@ -532,9 +532,9 @@
         one directory per day: it is <strong>one directory per site per day</strong>, under a schema
         version level:
       </p>
-      <pre><code class="language-text">data.duckdb.cold/v18/&lt;site&gt;/part=&lt;date&gt;/&lt;table&gt;.sumimi.&lt;start&gt;.&lt;end&gt;.parquet</code></pre>
+      <pre><code class="language-text">data.duckdb.cold/v20/&lt;site&gt;/part=&lt;date&gt;/&lt;table&gt;.sumimi.&lt;start&gt;.&lt;end&gt;.parquet</code></pre>
       <p>
-        <code>v18</code> is the schema version, and it is a level of the path on purpose: the shards of one
+        <code>v20</code> is the schema version, and it is a level of the path on purpose: the shards of one
         version share one schema. So the command that finds them is:
       </p>
       <pre><code class="language-bash">find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>

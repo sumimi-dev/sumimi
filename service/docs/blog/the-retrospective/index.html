@@ -141,7 +141,7 @@
         <td><strong>1st</strong> — storage first</td>
         <td>a million visits: DuckDB with the cold tier is <strong>50.8 MB</strong>, PostgreSQL is <strong>1,110.6 MB</strong> — 21.9&times;. Against ClickHouse's <strong>65.7 MB</strong> the same round needs only <strong>1.3&times;</strong> less</td>
         <td>the rows are sorted before they are written; history lives in Parquet shards</td>
-        <td>the four engines, one machine, one million visits — <a href="../duckdb-vs-postgresql/">conditions here</a></td>
+        <td>the four engines, one machine, one million visits — the scoreboard round of 4 December 2026, before the sort key; the key round of 5 December put our DuckDB cell at 50.6 MB (<a href="../duckdb-vs-postgresql/">conditions here</a>)</td>
       </tr>
       <tr>
         <td><strong>Memory</strong></td>
