@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么</title>
-<meta name="description" content="数据形状的六次改动，每一件都在动手之前量过：引擎、一个站一个文件、id 的布局（事件行 −63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次省了多少、代价是什么，那几个数怎么读。">
+<title>事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价</title>
+<meta name="description" content="从 v0.5 到 v0.8 我们发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 的布局（事件行 44.44 → 16.26 字节，−63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次在盘上省了什么、付了什么，以及今天怎么量自己的盘。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/version-by-version/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么">
-<meta property="og:description" content="数据形状的六次改动，每一件都在动手之前量过：引擎、一个站一个文件、id 的布局（事件行 −63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次省了多少、代价是什么，那几个数怎么读。">
+<meta property="og:title" content="事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价">
+<meta property="og:description" content="从 v0.5 到 v0.8 我们发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 的布局（事件行 44.44 → 16.26 字节，−63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次在盘上省了什么、付了什么，以及今天怎么量自己的盘。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/version-by-version/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么">
-<meta name="twitter:description" content="数据形状的六次改动，每一件都在动手之前量过：引擎、一个站一个文件、id 的布局（事件行 −63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次省了多少、代价是什么，那几个数怎么读。">
+<meta name="twitter:title" content="事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价">
+<meta name="twitter:description" content="从 v0.5 到 v0.8 我们发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 的布局（事件行 44.44 → 16.26 字节，−63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次在盘上省了什么、付了什么，以及今天怎么量自己的盘。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么", "description": "数据形状的六次改动，每一件都在动手之前量过：引擎、一个站一个文件、id 的布局（事件行 −63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次省了多少、代价是什么，那几个数怎么读。", "url": "https://sumimi.dev/zh/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么", "item": "https://sumimi.dev/zh/blog/version-by-version/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价", "description": "从 v0.5 到 v0.8 我们发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 的布局（事件行 44.44 → 16.26 字节，−63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次在盘上省了什么、付了什么，以及今天怎么量自己的盘。", "url": "https://sumimi.dev/zh/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价", "item": "https://sumimi.dev/zh/blog/version-by-version/"}]}</script>
 
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/version-by-version/">
 <meta name="color-scheme" content="light dark">
@@ -60,18 +60,47 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 11 分钟</span></p>
-      <h1 class="page-title">存储是怎么一版一版变的 —— 每次改动省了多少、代价是什么</h1>
+      <h1 class="page-title">事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价</h1>
       <p class="page-lede">
-        <strong>这是一份给自托管用户看的账：从第 0.5 版到 0.8 版，每一版在盘上省了多少、付了什么代价。</strong>
-        <strong>我们的每一版改的是数据形状里的一件事（v0.8 一次改了不止一件）</strong>，而<strong>每一件都在动手之前量过</strong> ——
-        包括那一次让事情变差的改动。这里是累计起来的那笔账：<strong>v0.5 → v0.8</strong>，五个版本，
-        每次从盘上拿掉多少字节，又付了什么价钱。<strong>你现在装的版本可以自己查 ——
-        每一行都带着 <code>ver</code> 那一列（这一篇反复回到它）。</strong>
+        <strong>从 v0.5 到 v0.8，每一版都只改了数据形状里的一件事（v0.8 一次改了不止一件），
+        而每一件都在动手之前量过：同样的流量、同一块盘上，事件行从 44.44 字节缩到
+        16.26 字节，−63%。</strong>
+        这一篇是那笔累计的账：<strong>v0.5 → v0.8</strong>，五个版本，每次从盘上拿掉多少字节、
+        又付了什么价钱 —— 包括那一次让事情变差的改动。<strong>你现在装的版本可以自己查</strong>：
+        每一行都带着 <code>ver</code> 那一列（这一篇反复回到它）。
       </p>
     </div>
 
     <article class="post-body">
-      <h2>这一页上的数怎么读</h2>
+      <!--
+        作者自己的脚手架（不给读者看）：
+        画像 —— 初级：自托管在小 VPS 上的站长，盘是最紧的那一样资源，只看标题与首屏；
+          高级：运维，要字节数、边界，以及查自己实例的命令。
+        我们给的价值 —— 读者知道每一版在盘上拿掉了什么、付了什么，今天怎么量自己的实例。
+        目标 —— 让读者去跑末尾那三条命令，拿自己的「每次页面浏览多少字节」与这一页的数对照。
+        现在要触及的人 —— 已经在跑 Sumimi，正在琢磨该换引擎还是该改数据形状的人。
+      -->
+
+      <ul>
+        <li>
+          <strong>受影响：</strong>所有自托管并且盘不够用的人，尤其是「一个实例管很多站」
+          （v0.5.4）与「报表要按属性筛」（v0.7）的那两类。从 v0.5 到 v0.8，
+          数据的形状一共改了六次，每一次改动都在动手之前量过。
+        </li>
+        <li>
+          <strong>不受影响：</strong>只有一个站、又从不按属性筛的实例。v0.5.4 对它几乎没有影响
+          —— 缓存只有在一个实例管很多站的时候才掉下来 —— 而 v0.7 那一处亏的（按属性筛的报表从
+          0.6 ms 变成 6.5 ms）根本不会发生。盘与读都还够用的话，这一页上没有什么急事。
+        </li>
+        <li>
+          <strong>当前状态：</strong>v0.5 到 v0.8 都已发布、都量过；<strong>v0.9 还没有发布</strong>
+          （最新的一版是 v0.8.0），读这一侧有方向也有计划，但<strong>没有时间表，也没有可测的加速倍数</strong>。
+          每一版自己的「改前对改后」可比，跨版本的绝对体积不可比。
+          <strong>今天值得做的一件事是量一量自己的盘</strong> —— 末尾那三条命令。
+        </li>
+      </ul>
+
+      <h2>这里的每个数只在同一轮里可比 —— 怎么读</h2>
       <p>
         下面每一个数都来自<strong>一轮里的改前对改后</strong>：一份数据、一台机器。所以
         <strong>每一版自己的那一对可比</strong>，<strong>跨版本的绝对体积不可比</strong>。把 372 MB 与
@@ -92,8 +121,11 @@
         所以这一页回答的问题很窄，值得直说：<strong>在存储这一侧，每一次改动到底省下了什么，又付了什么？</strong>
         一版发布里的别的内容，各自在它自己的发布说明里。
       </p>
+      <p>
+        <strong>每一版自己的「改前对改后」单独读，跨版本的绝对体积不要排成一条序列。</strong>
+      </p>
 
-      <h2>v0.5 —— 引擎，以及它要换的四条轴</h2>
+      <h2>v0.5 —— 引擎赢了盘，输了内存</h2>
       <p>
         第一版决定的是事实数据由哪个引擎来存：DuckDB 对 SQLite，同一份三年历史
         （<strong>6,227,088 次浏览与 1,026,291 个事件</strong>），同一台机器各装一遍，同样的负载。
@@ -104,10 +136,10 @@
         这一页不再重复。
       </p>
       <p>
-        要记下的只有一件：<strong>因为内存要一起管住，接下来几版动的都是数据的形状。</strong>
+        <strong>因为内存要一起管住，接下来几版动的都是数据的形状。</strong>
       </p>
 
-      <h2>v0.5.4 —— 一个站一个文件</h2>
+      <h2>v0.5.4 —— 一个站一个文件，缓存从 211 MB 掉到 39 MB</h2>
       <p>
         在那之前，一个数据库文件装着所有站的事，查一个站要读<strong>所有</strong>站的行组。改动是同一个实例里
         每个站各给一个文件。
@@ -137,8 +169,11 @@
         <strong>而那个速度来自「表是按站的」，不是「实例是按站的」</strong>：<strong>一个实例把所有站都挂着，
         与一个站一个实例一样快</strong> —— 所以「每个站一个文件」不是一个站一个进程，仍然是<strong>一个进程</strong>。
       </p>
+      <p>
+        <strong>一个站一个文件仍然是一个进程：赚的是更小的缓存，而它只在一个实例管很多站时才显出来。</strong>
+      </p>
 
-      <h2>v0.6 —— id 的布局，以及小到三分之一的那一行</h2>
+      <h2>v0.6 —— 事件行从 44.44 字节缩到 16.26 字节</h2>
       <p>
         两列是原因，而<strong>两列都是 id</strong>。最后一列是机制：小的那个数为什么小。
         <strong>那一列只需要认两个词</strong>：
@@ -164,8 +199,11 @@
         同一版还带来了<strong>归档</strong>（Parquet 冷层 · 报表就地读它 · 分片带着 Iceberg 要的字段 id，
         <strong>它是一张标准表，不是一个私有格式</strong>）与 <strong><code>ver</code> 那一列</strong>。
       </p>
+      <p>
+        <strong>整件事就是 id：同样的流量、同一块盘，每一行便宜了 63%。</strong>
+      </p>
 
-      <h2>v0.7 —— 属性搬回事件行</h2>
+      <h2>v0.7 —— 属性搬进事件行，盘上省 97.3%</h2>
       <p>
         属性原来有自己的一张表：一行一个属性，键与值各占列。v0.7 把它们放进事件行，做成<strong>三个 map 列</strong>
         （<code>props_string</code> · <code>props_number</code> · <code>props_date</code>），那张表删掉了。
@@ -198,8 +236,12 @@
       <p>
         而<strong>写也从一个请求变成一个</strong>。
       </p>
+      <p>
+        <strong>属性在盘上便宜了 97.3%，写也少了一个请求；代价是每一张按属性筛的报表从 0.6 ms 变成
+        6.5 ms。</strong>
+      </p>
 
-      <h2>v0.8 —— 词汇，然后是键</h2>
+      <h2>v0.8 —— 词汇，然后是值分片十分之一的排序键</h2>
       <p>
         三件事，都在数据的形状里，<strong>都在动手之前量过</strong>：
       </p>
@@ -235,8 +277,12 @@
         （<strong>为什么同一个键在 DuckDB 自己的存储里只值 1.6%</strong>）在
         <a href="/zh/blog/the-sort-key/">排序键那一篇</a>里。
       </p>
+      <p>
+        <strong>那个键值一个 Parquet 分片的十分之一左右，也把 99.9% 的访问变成一串；它量的却是另一个对象，
+        两个百分数不能混着用。</strong>
+      </p>
 
-      <h2>v0.9 —— 读：还没发布，方向已经定了</h2>
+      <h2>v0.9 —— 读那一侧，还没发布</h2>
       <p>
         冷层是我们故意做的一笔取舍：<strong>存储少一半，换查询变慢</strong> ——
         summary 慢 1.3 倍（87 ms → 114 ms），top pages 慢 2.5 倍（10 ms → 25 ms）。
@@ -257,6 +303,10 @@
         <strong>今天能拿到的数仍然是这一页表里的那些</strong> —— 别拿某一版单独的那一对去推 v0.9 会是什么样。
         <strong>如果你现在就嫌读慢</strong>，能立刻做的是换 ClickHouse（summary 快 4.3 倍，代价是写入慢 12 倍），
         见<a href="/zh/blog/why-four-backends/">四个存储后端</a>那一篇。
+      </p>
+      <p>
+        <strong>别等 v0.9：它没有发布，也没有可测的加速倍数，今天能做的取舍是冷层或者 ClickHouse，
+        两件都是明码标价。</strong>
       </p>
 
       <h2>累计的那笔账，一版一行</h2>
@@ -283,7 +333,7 @@
         因为<strong>只报赚的那一半的不是量测</strong>。
       </p>
 
-      <h2>这些数的边界</h2>
+      <h2>盘上那些赢来自数据的形状，不是引擎</h2>
       <p>
         每一版的数都在<strong>它自己那一轮 · 它自己那份数据</strong>上量的 ——
         <strong>跨版本的体积不可比，只有每一版自己的改前对改后可比</strong>。方法写在
@@ -292,12 +342,12 @@
         每一版的发布说明里也带着它自己的数。
       </p>
       <p>
-        而整张表有一句话值得带走：<strong>盘上那些赢，来自数据的形状，不是来自引擎。</strong>
+        而整张表有一句要记住：<strong>盘上那些赢，来自数据的形状，不是来自引擎。</strong>
         id 是 63%，属性是 97.3%，键是 8.5% —— <strong>换成另一个数据库引擎不会让你省下这些；
         是数据长什么样省下来的。</strong>
       </p>
 
-      <h2>你可以自己查什么</h2>
+      <h2>今天量一量自己的盘 —— 三条命令</h2>
       <p>
         这一篇讲的是过去，但你现在可以拿它做三件事：<strong>量一遍自己的库、确认自己处在哪一档、
         决定要不要等。</strong>
@@ -305,13 +355,22 @@
       <h3>一 · 我的盘到底有多重</h3>
       <ul>
         <li><strong>看文件</strong>：数据文件在实例目录里，默认 <code>sumimi/data.duckdb</code>，
-          事件本身在旁边的 <code>sumimi/data.duckdb.sites/</code>（一个站一个文件）。
-          <code>du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code> 就是你的行存储有多重。</li>
+          事件本身在旁边的 <code>sumimi/data.duckdb.sites/</code>（一个站一个文件）。</li>
+      </ul>
+      <pre><code class="language-bash">du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code></pre>
+      <p>
+        <strong>那就是你的行存储有多重。</strong>
+      </p>
+      <ul>
         <li><strong>把它换算成「每次页面浏览多少字节」</strong>：<code>sumimi summary &lt;site&gt; --from 365d</code>
           给你一年的页面浏览数 —— 取 <strong>Pageviews</strong> 那一行，不是 <strong>Views</strong> 那一行
           （<code>sumimi websites</code> 先列站 id）。<strong>盘 ÷ 页面浏览数 = 你自己的「每浏览」。</strong>
           默认的 DuckDB + 冷层应该在 <strong>21 字节</strong>附近；<strong>不开冷层</strong>的话是
           <strong>50 字节</strong>附近 —— <strong>差的那一半就是冷层还没开</strong>。</li>
+      </ul>
+      <pre><code class="language-bash">sumimi websites
+sumimi summary &lt;site&gt; --from 365d</code></pre>
+      <ul>
         <li><strong>对照这一页的数</strong>：v0.8 的形状下，<strong>244 万次页面浏览约 50.8 MB</strong>
           （四后端对照里「我们的 DuckDB + Parquet 冷层」那一行）。
           <strong>你的数如果比它大很多，多半是冷层没开或者历史里还有旧形状的行。</strong></li>
@@ -320,8 +379,10 @@
       <ul>
         <li><strong>事件行里有一列 <code>ver</code></strong> —— 从 v0.6 起，它带着写下这一行的那个版本的版本号。
           <strong>你要知道自己的数据是哪个形状长成的，看这一列就知道。</strong>
-          它在站自己的文件里（<code>sumimi/data.duckdb.sites/</code>），
-          对那个文件跑一次 <code>SELECT ver, count(*) … GROUP BY ver</code> 就能答一个站。</li>
+          它在站自己的文件里（<code>sumimi/data.duckdb.sites/</code>），对那个文件跑一次查询就能答一个站。</li>
+      </ul>
+      <pre><code class="language-sql">SELECT ver, count(*) … GROUP BY ver</code></pre>
+      <ul>
         <li><strong>档（tier）是你量测时的选择，不是产品里的一个开关</strong> —— 你在产品里看不到「我在 full 档」。
           <strong>你能看到的是 <code>ver</code>，也就是你的行是什么时候写的。</strong></li>
       </ul>
@@ -337,6 +398,13 @@
         <li><strong>想知道每一版还欠什么</strong>：每一版的发布说明里都带着它自己的数，
           在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a> 里。</li>
       </ul>
+      <p>
+        所以：今天就跑那三条命令，盘除以页面浏览数，拿结果与这一页的数比一比。
+      </p>
+      <p>
+        <strong>今天就跑那三条命令；如果开了冷层之后每次页面浏览仍然远高于 21 字节，先把冷层打开 ——
+        省 58% 的行存储，比换引擎划算得多。</strong>
+      </p>
     </article>
 
     <p class="footnote">

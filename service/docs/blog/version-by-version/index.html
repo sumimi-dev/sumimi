@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How the storage changed version by version — what each change saved on disk, and what it cost</title>
-<meta name="description" content="Six changes to the shape of the data, each measured before it was made: the engine, one file per site, the id layout (−63% on the event row), the properties (−97.3%), the vocabulary, and the sort key (−8.5% on a Parquet shard). What each one saved, what it cost, and how to read the numbers.">
+<title>The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost</title>
+<meta name="description" content="Every storage change we shipped from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout (the event row 44.44 → 16.26 bytes, −63%), the properties (−97.3%), the vocabulary, and the sort key (a Parquet shard −8.5%). What each one saved on disk, what it cost, and how to measure your own disk today.">
 <link rel="canonical" href="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="How the storage changed version by version — what each change saved on disk, and what it cost">
-<meta property="og:description" content="Six changes to the shape of the data, each measured before it was made: the engine, one file per site, the id layout (−63% on the event row), the properties (−97.3%), the vocabulary, and the sort key (−8.5% on a Parquet shard). What each one saved, what it cost, and how to read the numbers.">
+<meta property="og:title" content="The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost">
+<meta property="og:description" content="Every storage change we shipped from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout (the event row 44.44 → 16.26 bytes, −63%), the properties (−97.3%), the vocabulary, and the sort key (a Parquet shard −8.5%). What each one saved on disk, what it cost, and how to measure your own disk today.">
 <meta property="og:url" content="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="How the storage changed version by version — what each change saved on disk, and what it cost">
-<meta name="twitter:description" content="Six changes to the shape of the data, each measured before it was made: the engine, one file per site, the id layout (−63% on the event row), the properties (−97.3%), the vocabulary, and the sort key (−8.5% on a Parquet shard). What each one saved, what it cost, and how to read the numbers.">
+<meta name="twitter:title" content="The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost">
+<meta name="twitter:description" content="Every storage change we shipped from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout (the event row 44.44 → 16.26 bytes, −63%), the properties (−97.3%), the vocabulary, and the sort key (a Parquet shard −8.5%). What each one saved on disk, what it cost, and how to measure your own disk today.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How the storage changed version by version — what each change saved on disk, and what it cost", "description": "Six changes to the shape of the data, each measured before it was made: the engine, one file per site, the id layout (−63% on the event row), the properties (−97.3%), the vocabulary, and the sort key (−8.5% on a Parquet shard). What each one saved, what it cost, and how to read the numbers.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "How the storage changed version by version — what each change saved on disk, and what it cost", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost", "description": "Every storage change we shipped from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout (the event row 44.44 → 16.26 bytes, −63%), the properties (−97.3%), the vocabulary, and the sort key (a Parquet shard −8.5%). What each one saved on disk, what it cost, and how to measure your own disk today.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/version-by-version/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -59,25 +59,62 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
-      <h1 class="page-title">How the storage changed version by version — what each change saved on disk, and what it cost</h1>
+      <h1 class="page-title">The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost</h1>
       <p class="page-lede">
-        <strong>This is a ledger for people who self-host: from v0.5 to v0.8, how much each release
-        took off the disk, and what it charged for that.</strong>
-        <strong>Each release of ours changed one thing about the shape of the data (v0.8 changed more than
-        one)</strong>, and each one was
-        measured before it was made — including the change that made things worse. Here is the running
-        total: <strong>v0.5 → v0.8</strong>, five versions, the bytes each one took off the disk, and the
-        price each one charged. <strong>And the version you are running today you can look up yourself —
-        the rows carry it in the <code>ver</code> column (the same column this page keeps coming back
-        to).</strong>
+        <strong>Between v0.5 and v0.8 every release changed one thing about the shape of the
+        data (v0.8 changed more than one), and each change was measured before it was made:
+        on the same traffic and the same disk the event row went from 44.44 bytes to 16.26
+        bytes, −63%.</strong>
+        This is the running ledger of that: <strong>v0.5 → v0.8</strong>, five versions, the bytes
+        each one took off the disk and the price each one charged — including the change that
+        made things worse. <strong>The version you are running today you can look up
+        yourself</strong>: every row carries it in the <code>ver</code> column (the same column
+        this page keeps coming back to).
       </p>
     </div>
 
     <article class="post-body">
-      <h2>How to read the numbers on this page</h2>
+      <!--
+        Author scaffolding (not for the reader):
+        Persona — novice: a self-hoster on a small VPS whose disk is the scarce resource;
+          reads the title and the first screen. Advanced: an operator who wants the byte
+          counts, the boundaries, and the commands that check their own instance.
+        Value — the reader learns what each release took off their disk, what it charged for
+          it, and how to measure their own instance today.
+        Goal — have the reader run the three commands at the end and compare their own bytes
+          per page view against the numbers on this page.
+        Audience now — people already running Sumimi and wondering whether the disk or the
+          engine is the thing they should change.
+      -->
+
+      <ul>
+        <li>
+          <strong>Who is affected:</strong> everyone who self-hosts and runs out of disk, and
+          most of all an instance carrying many sites (v0.5.4) or a report that filters by
+          properties (v0.7). The shape of the data changed six times between v0.5 and v0.8,
+          and every one of those changes was measured before it was made.
+        </li>
+        <li>
+          <strong>Who is not affected:</strong> an instance with a single site that never
+          filters by properties. v0.5.4 barely touches it — the cache only drops when one
+          instance carries many sites — and the one loss in v0.7 (a property-filtered report
+          goes from 0.6 ms to 6.5 ms) never happens. If your disk and your reads are both
+          fine, nothing on this page is urgent.
+        </li>
+        <li>
+          <strong>Where it stands:</strong> v0.5 through v0.8 are released and measured;
+          <strong>v0.9 is not released</strong> (the latest release is v0.8.0), so the reads
+          have a direction and a plan but no timetable and no measured speed-up. Each
+          version's own before-and-after pair is comparable, and the absolute sizes across
+          versions are not. <strong>The one thing worth doing today is to measure your own
+          disk</strong> — three commands at the end of this page.
+        </li>
+      </ul>
+
+      <h2>Every number here compares inside one round — how to read it</h2>
       <p>
-        Every number below comes from a before-and-after measured in one round, on one fixture, on one
-        machine. That means <strong>each version's own pair is comparable</strong>, and
+        Every number below comes from a before-and-after measured in one round, on one fixture,
+        on one machine. That means <strong>each version's own pair is comparable</strong>, and
         <strong>the absolute sizes across versions are not</strong>. Reading 372 MB next to 16.26
         bytes/row as one series would be a mistake, and we made it once ourselves: one round measured
         the <code>full</code> tier and another the <code>default</code> one, and the gap between them
@@ -101,8 +138,12 @@
         storage side, what did each change actually save, and what did it cost?</strong> Everything else
         about a release is in its own release notes.
       </p>
+      <p>
+        <strong>Read each version's before-and-after pair on its own, and never line the absolute
+        sizes up across versions.</strong>
+      </p>
 
-      <h2>v0.5 — the engine, and the four axes it trades</h2>
+      <h2>v0.5 — the engine wins the disk and loses the memory</h2>
       <p>
         The first release decided which engine holds the facts: DuckDB against SQLite, on the same three
         years of history (<strong>6,227,088 page views and 1,026,291 events</strong>), seeded into both
@@ -114,11 +155,11 @@
         SQLite, PostgreSQL and ClickHouse), so they are not repeated here.
       </p>
       <p>
-        One thing to carry away: <strong>because the memory has to be held down too, everything after
-        this changes the shape of the data.</strong>
+        <strong>Because the memory has to be held down too, everything after this changes the shape of
+        the data.</strong>
       </p>
 
-      <h2>v0.5.4 — one file per site</h2>
+      <h2>v0.5.4 — one file per site, and the cache drops from 211 to 39 MB</h2>
       <p>
         Until then one database file held every site's facts, so a query for one site read the row groups
         of <em>every</em> site. The change was to give each site its own file inside the same instance.
@@ -150,8 +191,12 @@
         site</strong>: one instance carrying every site is as fast as a dedicated instance — so "one file
         per site" is not "one process per site", it is still <strong>one process</strong>.
       </p>
+      <p>
+        <strong>One file per site is still one process: the win is a smaller cache, and it only shows
+        when one instance carries many sites.</strong>
+      </p>
 
-      <h2>v0.6 — the id layout, and the row that shrank to a third</h2>
+      <h2>v0.6 — the event row shrinks from 44.44 to 16.26 bytes</h2>
       <p>
         Two columns were the reason, and both were ids. The last column is the mechanism: why the smaller
         number is the smaller number. <strong>That column needs two words</strong>: <strong>a
@@ -179,8 +224,12 @@
         read in place, and whose shards carry the field ids Iceberg asks for, so it is a standard table
         and not a private format — and the <strong><code>ver</code> column</strong>.
       </p>
+      <p>
+        <strong>The ids were the whole story: the same traffic on the same disk costs 63% less per
+        row.</strong>
+      </p>
 
-      <h2>v0.7 — the properties came back into the row</h2>
+      <h2>v0.7 — the properties move into the row and shrink 97.3%</h2>
       <p>
         The properties had been a table of their own: one row per property, with the key and the value in
         columns. v0.7 put them in the event row as <strong>three map columns</strong>
@@ -218,8 +267,12 @@
       <p>
         The write is also one request instead of two.
       </p>
+      <p>
+        <strong>The properties cost 97.3% less on disk and one request less to write, and they cost you
+        0.6 ms → 6.5 ms on every report that filters by a property.</strong>
+      </p>
 
-      <h2>v0.8 — the vocabulary, and then the key</h2>
+      <h2>v0.8 — the vocabulary, then a sort key worth a tenth of the shard</h2>
       <p>
         Three changes, all in the data's shape, all measured before they were made:
       </p>
@@ -261,8 +314,13 @@
         including why the same key is worth 1.6% in DuckDB's own storage — is in
         <a href="/blog/the-sort-key/">the sort key article</a>.
       </p>
+      <p>
+        <strong>The sort key is worth about a tenth of a Parquet shard and puts 99.9% of the visits in
+        one piece — but that is a different object from the whole instance, so the two percentages must
+        not be mixed.</strong>
+      </p>
 
-      <h2>v0.9 — the reads: not released yet, but the direction is set</h2>
+      <h2>v0.9 — the reads, not released yet</h2>
       <p>
         The cold tier is a trade made on purpose: <strong>about half the storage for slower queries</strong>
         — a summary 1.3× slower (87 ms → 114 ms), a top-pages report 2.5× slower (10 ms → 25 ms).
@@ -288,8 +346,12 @@
         the thing you can do today is switch to ClickHouse (a summary 4.3× faster, writes 12× slower) — see
         <a href="/blog/why-four-backends/">the four storage backends</a>.
       </p>
+      <p>
+        <strong>Do not wait for v0.9: it is not released and has no measured speed-up, so today's trade
+        is the cold tier or ClickHouse, each with its price on it.</strong>
+      </p>
 
-      <h2>The running total, one line per version</h2>
+      <h2>The whole ledger, one line per version</h2>
       <p>
         One row per version, with the number it moved. The middle column is what changed; the last column
         is the measurement that version was judged by.
@@ -315,7 +377,7 @@
         measurement.
       </p>
 
-      <h2>What these numbers do and do not cover</h2>
+      <h2>The wins came from the shape of the data, not from the engine</h2>
       <p>
         Each version's numbers were measured in its own round, on its own fixture — <strong>the sizes are
         not comparable across versions, only each version's before-and-after is.</strong> The method is
@@ -330,7 +392,7 @@
         looks like that saves it.</strong>
       </p>
 
-      <h2>What you can check yourself</h2>
+      <h2>Measure your own disk today — three commands</h2>
       <p>
         This page is about the past, but you can use it for three things today: <strong>measure your own
         database, work out which shape your data is in, and decide whether to wait.</strong>
@@ -339,8 +401,13 @@
       <ul>
         <li><strong>Look at the files</strong>: the data file is in the instance directory,
           <code>sumimi/data.duckdb</code> by default, and the events themselves sit beside it in
-          <code>sumimi/data.duckdb.sites/</code> (one file per site).
-          <code>du -sh &lt;instance directory&gt;/sumimi/data.duckdb.sites/</code> is your row storage.</li>
+          <code>sumimi/data.duckdb.sites/</code> (one file per site).</li>
+      </ul>
+      <pre><code class="language-bash">du -sh &lt;instance directory&gt;/sumimi/data.duckdb.sites/</code></pre>
+      <p>
+        <strong>That is your row storage.</strong>
+      </p>
+      <ul>
         <li><strong>Turn it into "bytes per page view"</strong>: <code>sumimi summary &lt;site&gt; --from 365d</code>
           gives you a year of page views — the <strong>Pageviews</strong> line, not the
           <strong>Views</strong> one (<code>sumimi websites</code> lists the site ids first).
@@ -348,6 +415,10 @@
           tier on should land near <strong>21 bytes</strong>; <strong>with the cold tier off</strong> it
           is near <strong>50 bytes</strong> — <strong>and the difference is the cold tier not being
           on</strong>.</li>
+      </ul>
+      <pre><code class="language-bash">sumimi websites
+sumimi summary &lt;site&gt; --from 365d</code></pre>
+      <ul>
         <li><strong>Compare it with the numbers on this page</strong>: in the v0.8 shape,
           <strong>2.44 million page views is about 50.8 MB</strong> (the DuckDB + cold tier row of the
           four-backend comparison).
@@ -359,8 +430,10 @@
         <li><strong>The event row carries a <code>ver</code> column</strong> — since v0.6 it holds the
           version string of the deployment that wrote the row. <strong>To know which shape your data grew
           into, read that column.</strong> It lives in the site's own file under
-          <code>sumimi/data.duckdb.sites/</code>, so one <code>SELECT ver, count(*) … GROUP BY ver</code>
-          over that file answers it for one site.</li>
+          <code>sumimi/data.duckdb.sites/</code>, so one query over that file answers it for one site.</li>
+      </ul>
+      <pre><code class="language-sql">SELECT ver, count(*) … GROUP BY ver</code></pre>
+      <ul>
         <li><strong>A tier is a choice you make when you measure, not a switch in the product</strong> —
           there is no "I am in the full tier" inside your instance. <strong>What you can see is
           <code>ver</code>, which is when your rows were written.</strong></li>
@@ -382,6 +455,15 @@
           <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a> of the public
           repository.</li>
       </ul>
+      <p>
+        So: run the three commands today, divide the disk by the page views, and compare the result
+        with the numbers on this page.
+      </p>
+      <p>
+        <strong>Run those commands today; if you are far above 21 bytes per page view with the cold tier
+        on, turn the cold tier on first — 58% off the row storage, and a far better trade than changing
+        the engine.</strong>
+      </p>
     </article>
 
     <p class="footnote">
