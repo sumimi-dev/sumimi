@@ -109,6 +109,7 @@
           <tr><td>Import Search Console rows</td><td><code>sumimi gsc import gsc.csv --website &lt;id&gt;</code>, <code>sumimi gsc list --website &lt;id&gt;</code></td></tr>
           <tr><td>Store the credentials for a server</td><td><code>sumimi login &lt;url&gt;</code></td></tr>
           <tr><td>Bring another system's data in</td><td><code>sumimi migrate umami --pg postgresql://…</code>, <code>sumimi migrate plausible --clickhouse http://… --pg postgresql://…</code></td></tr>
+          <tr><td>Install a corpus of Parquet files</td><td><code>sumimi import --dir &lt;directory&gt;</code></td></tr>
         </tbody>
       </table>
     </div>
@@ -509,6 +510,30 @@ sumimi migrate plausible --clickhouse http://host:8123 \
     <p>
       This one is local-only: it writes into the instance's own DuckDB file, so
       <code>--url</code> does not apply to it.
+    </p>
+
+    <h3><code>import</code></h3>
+    <p>
+      Install a corpus — a directory of Parquet files, one per site — into this instance. The
+      rows land in the <strong>cold tier</strong>, as standard Iceberg tables, the same place
+      <code>migrate</code> puts them, so the reports read them and any Iceberg reader reads
+      them too. Nothing is compiled and nothing is downloaded: the corpus is the data, and this
+      command is the installer.
+    </p>
+    <pre class="shell"><code>sumimi import --dir ~/corpus/v1 --instance ./sumimi</code></pre>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Flag</th><th>Default</th><th>Meaning</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>--dir &lt;directory&gt;</code></td><td><strong>required</strong></td><td>The corpus: one directory per site, each holding a <code>website_event.parquet</code>, with a <code>manifest.json</code> beside them. The directory's name is the site's id.</td></tr>
+          <tr><td><code>--instance &lt;directory&gt;</code></td><td><code>sumimi</code></td><td>The instance the rows go into — the one the server reads.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      A file whose rows carry another site's id is refused at the import, not in a report.
     </p>
 
     <h3><code>channels</code>, <code>subdivisions</code>, <code>cities</code>, <code>hosts</code>, <code>tags</code></h3>

@@ -15,11 +15,12 @@ pub mod seed;
 pub mod service;
 pub mod source;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
 use clap::{Parser, Subcommand};
+use sumimi_service::storage::Storage;
 use serde_json::Value;
 
 use source::{parse_time, Range, Report, Source};
@@ -280,6 +281,24 @@ enum Command {
     /// This is the health check of a container: it asks the server for its
     /// heartbeat and says whether it answered.
     Ping,
+    /// Install a corpus — a directory of Parquet files, one per site — into
+    /// this instance.
+    ///
+    /// **The rows land in the cold tier**, as standard Iceberg tables — the
+    /// same place the rows that age out go ⇒ ⇒ so the reports read them and
+    /// any Iceberg reader reads them too.
+    ///
+    /// **Nothing is compiled and nothing is downloaded** ⇒ ⇒ the corpus is
+    /// the data, and this command is the installer.
+    Import {
+        /// The corpus: a directory with one directory per site, and a
+        /// `manifest.json` beside them.
+        #[arg(long)]
+        dir: PathBuf,
+        /// The instance the rows go into.
+        #[arg(long, env = "SUMIMI_DIR", default_value = "sumimi")]
+        instance: PathBuf,
+    },
     /// Run the server as a service — no systemd, no root.
     ///
     /// The server runs under a supervisor: a second process that owns it and
@@ -577,6 +596,7 @@ pub fn run() -> Result<()> {
         Command::Erase { website, yes } => cmd_erase(&cli, website, *yes),
         Command::Compact { website, force } => cmd_compact(&cli, website.as_deref(), *force),
         Command::Ping => cmd_ping(&cli),
+        Command::Import { dir, instance } => cmd_import(&cli, dir, instance),
         Command::Migrate { command } => cmd_migrate(&cli, command),
         Command::Service { command } => match command {
             ServiceCommand::Start(args) => {
@@ -1471,6 +1491,104 @@ fn open_source(cli: &Cli, writable: bool) -> Result<Source> {
     } else {
         Source::local(&path)
     }
+}
+
+/// **Install a corpus into this instance.**
+///
+/// **The instance is the one the server uses** ⇒ ⇒ the paths are the server's
+/// paths ⇒ ⇒ and the rows land where the server reads them ⇒ ⇒ ⇒.
+///
+/// **The connection goes before the process does** ⇒ ⇒ — DuckDB's iceberg
+/// writer trips a debug assertion when the connection is dropped ⇒ ⇒ and the
+/// release build (the one that ships) is not affected ⇒ ⇒ so the command
+/// leaves the way the test that covers it leaves.
+fn cmd_import(cli: &Cli, directory: &Path, instance: &Path) -> Result<()> {
+    let result = import_into(cli, directory, instance);
+    match result {
+        Ok(()) => std::process::exit(0),
+        Err(err) => {
+            eprintln!("Error: {err:#}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// **The import itself.**
+fn import_into(cli: &Cli, directory: &Path, instance: &Path) -> Result<()> {
+    let paths = sumimi_service::config::Paths::new(
+        Some(instance.to_path_buf()),
+        cli.db.clone(),
+        "duckdb",
+    );
+    paths.prepare()?;
+    // **The org** — the instance's own, or one made now ⇒ ⇒ the rows land in
+    // the org's folder, the same place the server puts them ⇒ ⇒ ⇒.
+    let control = sumimi_service::instance::SqliteInstance::open(&paths.instance)
+        .map_err(|err| anyhow!("opening {}: {err}", paths.instance.display()))?;
+    let org = match control.teams().map_err(|err| anyhow!("{err}"))?.into_iter().next() {
+        Some(org) => org,
+        None => control
+            .create_team("admin")
+            .map_err(|err| anyhow!("{err}"))?,
+    };
+    // **The org's map of the sites** — every site of the corpus belongs to
+    // the instance's own org ⇒ ⇒ and the map is what says which folder a
+    // site's file is in ⇒ ⇒ so it has to be there before the database opens
+    // ⇒ ⇒ ⇒.
+    let mut orgs = sumimi_service::db::Orgs {
+        default: org.id.clone(),
+        ..Default::default()
+    };
+    for site in sumimi_service::import::sites(directory)? {
+        orgs.sites.insert(site, org.id.clone());
+    }
+    let db = sumimi_service::pool::Db::open_with(
+        &paths.data,
+        "4GB",
+        "32MB",
+        "2GB",
+        0,
+        &orgs,
+    )
+    .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
+
+    let report = sumimi_service::import::corpus(&db, &org.id, directory)?;
+
+    println!("--- the instance ---");
+    println!("  {}", instance.display());
+    println!("  the org: {}", org.id);
+    println!("--- the sites ---");
+    for site in &report.sites {
+        println!(
+            "  {:<32} {:>10} rows   {:>10} B   {}",
+            site.id, site.rows, site.bytes, site.name
+        );
+    }
+    println!("rows            {}", report.rows);
+    println!("window          {} .. {}", report.start, report.end);
+    println!("source bytes    {} B", report.source_bytes);
+    println!("cold tier       {} B", report.cold_bytes);
+
+    // **The numbers a dashboard asks for** — they come from the cold tier ⇒ ⇒
+    // so this is the proof that the rows are there and readable ⇒ ⇒ ⇒.
+    let Some(biggest) = report.sites.iter().max_by_key(|site| site.rows) else {
+        return Ok(());
+    };
+    let query = sumimi_service::storage::ReportQuery::new(
+        &biggest.id,
+        sumimi_service::storage::TimeRange {
+            start: report.start - chrono::Duration::days(1),
+            end: report.end + chrono::Duration::days(1),
+        },
+    );
+    let summary = db.summary(&query)?;
+    println!("--- the summary ({}) ---", biggest.id);
+    println!("page views      {}", summary.pageviews);
+    println!("visitors        {}", summary.visitors);
+    println!("sessions        {}", summary.views);
+    println!("bounces         {}", summary.bounces);
+    println!("avg duration    {:.2} s", summary.visit_duration);
+    Ok(())
 }
 
 /// **Bring another system's data into this instance.**

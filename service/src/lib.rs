@@ -19,6 +19,7 @@ pub mod error;
 pub mod event_id;
 pub mod favicon;
 pub mod geo;
+pub mod import;
 pub mod instance;
 pub mod limits;
 pub mod machine;

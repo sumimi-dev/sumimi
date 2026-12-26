@@ -106,6 +106,7 @@
           <tr><td>导入 Search Console 的行</td><td><code>sumimi gsc import gsc.csv --website &lt;id&gt;</code>、<code>sumimi gsc list --website &lt;id&gt;</code></td></tr>
           <tr><td>存下某个服务器的凭据</td><td><code>sumimi login &lt;url&gt;</code></td></tr>
           <tr><td>把别的系统的数据搬进来</td><td><code>sumimi migrate umami --pg postgresql://…</code>、<code>sumimi migrate plausible --clickhouse http://… --pg postgresql://…</code></td></tr>
+          <tr><td>把一份 Parquet 文件的语料装进来</td><td><code>sumimi import --dir &lt;目录&gt;</code></td></tr>
         </tbody>
       </table>
     </div>
@@ -139,11 +140,12 @@
       </table>
     </div>
     <p>
-      有五个子命令只能本地跑，因为它们动的是数据库文件本身，不是文件里的数据：
+      有六个子命令只能本地跑，因为它们动的是数据库文件本身，不是文件里的数据：
       <code>seed</code>（写入演示流量）、<code>prune</code>
       （执行保留窗口）、<code>erase</code>（删掉一个站点）、
-      <code>compact</code>（把文件复制一份再换上去）和
-      <code>migrate</code>（读另一个系统的数据库，把那些行写进本实例的冷层）。
+      <code>compact</code>（把文件复制一份再换上去）、
+      <code>migrate</code>（读另一个系统的数据库，把那些行写进本实例的冷层）和
+      <code>import</code>（把一份 Parquet 文件的语料装进本实例的冷层）。
     </p>
     <pre class="shell"><code><span class="cmt"># 读一个数据库文件</span>
 sumimi summary --db /var/lib/sumimi/sumimi.duckdb 3f2a...
@@ -444,6 +446,29 @@ sumimi compact --db /var/lib/sumimi/sumimi.duckdb --force</code></pre>
 sumimi gsc list --website 3f2a...</code></pre>
     <p>
       <code>gsc list</code> 默认显示 20 行；<code>--limit</code> 能改
+    </p>
+
+    <h3><code>import</code></h3>
+    <p>
+      把一份语料装进本实例 —— 一个目录，每个站点一个子目录，里面是 Parquet 文件。那些行落在
+      <strong>冷层</strong>里，还是标准的 Iceberg 表（跟 <code>migrate</code> 放的地方一样），
+      所以报表读得到，别的 Iceberg 读取器也读得到。不用编译，也不用下载：语料就是数据，
+      这个命令就是安装器。
+    </p>
+    <pre class="shell"><code>sumimi import --dir ~/corpus/v1 --instance ./sumimi</code></pre>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>参数</th><th>默认</th><th>意思</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>--dir &lt;目录&gt;</code></td><td><strong>必填</strong></td><td>语料：每个站点一个子目录，里面是 <code>website_event.parquet</code>，旁边放着 <code>manifest.json</code>。子目录的名字就是站点的 id。</td></tr>
+          <tr><td><code>--instance &lt;目录&gt;</code></td><td><code>sumimi</code></td><td>行装进哪个实例 —— 服务器读的那个。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      要是文件里的行带着别的站点的 id，导入这一步就拒绝了 —— 不会等到报表里才发现。
     </p>
 
     <h3><code>channels</code>、<code>subdivisions</code>、<code>cities</code>、<code>hosts</code>、<code>tags</code></h3>
