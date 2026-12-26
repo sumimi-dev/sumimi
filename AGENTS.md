@@ -1404,6 +1404,7 @@ which compiles it once per target, checks it, and publishes it ⇒ ⇒ ⇒ ⇒ �
 | **the dependency** | `duckdb = { version = "0.1", package = "duckdbx", git = "…/duckdbx" }` — **the name the code already uses, and the package that carries the link instructions** ⇒ ⇒ ⇒ one crate, one act |
 | **the feature** | `duckdb-prebuilt` links the library in `DUCKDB_LIB_DIR`; `duckdb-static` compiles it here; **the two are exclusive** (`service/build.rs` stops the build) |
 | **the build** | `DUCKDB_LIB_DIR=… DUCKDB_STATIC=1 cargo build --release -p sumimi --no-default-features --features duckdb-prebuilt,tls` |
+| **where the directory comes from** | `duckdbx fetch --target "$(rustc -vV \| sed -n 's/^host: //p')"` — it takes the package, checks its bytes against the hash the release says, and prints the directory ⇒ ⇒ ⇒ **`--export` prints both variables** (the directory and `DUCKDB_STATIC=1`) ⇒ ⇒ ⇒ and the shell takes them: `eval "$(duckdbx fetch … --export)"` ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ the two have to be set **before** `cargo` starts ⇒ ⇒ ⇒ (the bindings crate reads them in its own build script, and a build script cannot set an environment variable for another crate's build script) ⇒ ⇒ ⇒ |
 | **the package** | `libduckdb_static.a` · `duckdb.h` · `version.txt` (the DuckDB it was compiled from) · `features.txt` (the extensions inside) · `link.txt` (what to link) · `link-search.txt` |
 
 **Two things the `bundled` route gets for free** ⇒ ⇒ ⇒ the C++ runtime (`cc`
