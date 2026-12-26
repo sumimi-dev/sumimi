@@ -76,14 +76,36 @@ jobs:
           version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           if [ "${GITHUB_REF#refs/tags/}" = "$GITHUB_REF" ]; then
             echo "this run was not started by a tag, so there is nothing to compare"
-            exit 0
-          fi
-          tag=${GITHUB_REF#refs/tags/v}
-          if [ "$version" != "$tag" ]; then
-            echo "the tag is $tag, but Cargo.toml says $version"
-            exit 1
+          else
+            tag=${GITHUB_REF#refs/tags/v}
+            if [ "$version" != "$tag" ]; then
+              echo "the tag is $tag, but Cargo.toml says $version"
+              exit 1
+            fi
           fi
           echo "version=$version" >> $GITHUB_OUTPUT
+
+      # **What is missing on crates.io** — a version that is already there is
+      # not published again ⇒ ⇒ ⇒ so the list is asked for first ⇒ ⇒ ⇒ and
+      # the credential is only taken when the list is not empty ⇒ ⇒ ⇒ ⇒⇒⇒
+      # **⇒ a run with nothing to do needs no credential** ⇒⇒⇒ ⇒⇒⇒ **⇒ and
+      # that is the case on a tag whose crates are already out** ⇒⇒⇒.
+      - name: What is missing on crates.io?
+        id: missing
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          list=""
+          for crate in sumimi-service sumimi-cli sumimi; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -A 'sumimi-ci (https://github.com/sumimi-dev/sumimi)' \
+              "https://crates.io/api/v1/crates/$crate/$version")
+            if [ "$code" = "200" ]; then
+              echo "$crate $version is already on crates.io"
+            else
+              echo "$crate $version is not there yet"
+              list="$list $crate"
+            fi
+          done
+          echo "list=${list# }" >> $GITHUB_OUTPUT
 
       # **The credential** — cargo does not speak OIDC itself ⇒ ⇒ ⇒ the
       # action exchanges the runner's identity for a short-lived crates.io
@@ -91,12 +113,15 @@ jobs:
       # ⇒ ⇒ ⇒.
       - uses: rust-lang/crates-io-auth-action@v1
         id: auth
+        if: steps.missing.outputs.list != ''
 
       - name: Publish the crates
+        if: steps.missing.outputs.list != ''
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
           set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
           # **The order** — a crate's dependencies have to be on crates.io
           # before it is published ⇒ ⇒ ⇒ the service, then the cli and the
           # binary that use it.
@@ -105,19 +130,7 @@ jobs:
           # that linked the prebuilt DuckDB; the link instructions live in
           # `duckdbx` now, and it is on crates.io ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the list
           # is what is in this tree, not what it was** ⇒⇒⇒.
-          for crate in sumimi-service sumimi-cli sumimi; do
-            version="${{ steps.version.outputs.version }}"
-            if [ -z "$version" ]; then
-              # **A run by hand** — no tag to compare, so the workspace's own
-              # version is the one to publish.
-              version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-            fi
-            code=$(curl -s -o /dev/null -w '%{http_code}' -A 'sumimi-ci (https://github.com/sumimi-dev/sumimi)' \
-              "https://crates.io/api/v1/crates/$crate/$version")
-            if [ "$code" = "200" ]; then
-              echo "$crate $version is already on crates.io"
-              continue
-            fi
+          for crate in ${{ steps.missing.outputs.list }}; do
             echo "publishing $crate $version"
             cargo publish -p "$crate" --locked
             # **crates.io takes a moment** — the next crate's dependency has
