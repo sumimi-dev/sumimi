@@ -16,8 +16,12 @@
 # ⇒ ⇒ ⇒ 传给 cargo 的参数原样往后传 ⇒ ⇒ ⇒.
 set -eo pipefail
 
-# **这个仓在哪** —— 脚本自己的位置说了算 ⇒ ⇒ ⇒ 在仓里跑、在仓外跑，都对 ⇒ ⇒ ⇒
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# **这个仓在哪** ⇒ ⇒ ⇒ `x ws` 跑的时候它知道（`___X_CMD_WSROOT`）⇒ ⇒ ⇒
+# 直接跑的时候从脚本自己的位置算 ⇒ ⇒ ⇒ 两边都对 ⇒ ⇒ ⇒
+root="${___X_CMD_WSROOT:-}"
+if [ -z "$root" ]; then
+  root="$(cd "$(dirname "$0")/.." && pwd)"
+fi
 env_file="$root/.x-cmd/prepare.env"
 
 # **要不要取包** —— 三件事：写过没有 · 写的那个包还在不在 · 锁文件动过没有。
@@ -30,7 +34,8 @@ if [ -f "$env_file" ]; then
 fi
 if [ "$needs_prepare" = yes ]; then
   echo "==> the engine is not ready — taking it first"
-  x ws prepare
+  # **这就是 `x ws prepare` 那个脚本** ⇒ ⇒ ⇒ 用它的路径 ⇒ ⇒ ⇒ 在仓外跑也找得到 ⇒ ⇒ ⇒
+  "$root/.x-cmd/prepare"
 fi
 
 # **那两个变量** —— 从文件里读出来，导进环境（cargo 要在启动之前就看得见它们 ⇒ ⇒ ⇒

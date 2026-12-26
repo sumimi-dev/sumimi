@@ -13,6 +13,10 @@
 # `RELEASE.md` 里 ⇒ ⇒ ⇒.
 set -eo pipefail
 
-# **这个仓在哪** —— 脚本自己的位置说了算 ⇒ ⇒ ⇒ 在仓里跑、在仓外跑，都对 ⇒ ⇒ ⇒
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# **这个仓在哪** ⇒ ⇒ ⇒ `x ws` 跑的时候它知道（`___X_CMD_WSROOT`）⇒ ⇒ ⇒
+# 直接跑的时候从脚本自己的位置算 ⇒ ⇒ ⇒ 两边都对 ⇒ ⇒ ⇒
+root="${___X_CMD_WSROOT:-}"
+if [ -z "$root" ]; then
+  root="$(cd "$(dirname "$0")/.." && pwd)"
+fi
 exec "$root/scripts/release.sh" "$@"
