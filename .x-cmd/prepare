@@ -12,6 +12,14 @@
 #     cargo install duckdbx-cli
 #
 # **做完之后**：`.x-cmd/prepare.env` 里是那两行 ⇒ ⇒ ⇒ 目录在哪 · 静态还是动态 ⇒ ⇒ ⇒.
+#
+# **用法** ⇒ ⇒ ⇒
+#
+#     .x-cmd/prepare               # 取锁文件说的那个版本（本地日常）
+#     .x-cmd/prepare --prerelease  # 取上游主分支最近编的那个（CI 用这个）
+#
+# **CI 里那两个变量要到下一步** ⇒ ⇒ ⇒ `GITHUB_ENV` 就是那个通道 ⇒ ⇒ ⇒
+# 所以这一步在 CI 上会自己写它 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 set -eo pipefail
 
 # **这个仓在哪** ⇒ ⇒ ⇒ `x ws` 跑的时候它知道（`___X_CMD_WSROOT`）⇒ ⇒ ⇒
@@ -22,6 +30,13 @@ if [ -z "$root" ]; then
 fi
 target="$(rustc -vV | sed -n 's/^host: //p')"
 
+# **哪个通道** ⇒ ⇒ ⇒ 锁文件说的那个版本（本地日常）⇒ ⇒ ⇒ 或者上游最近编的那个
+# （CI 用这个 ⇒ ⇒ ⇒ 它证明的是「上游主分支现在是什么」）⇒ ⇒ ⇒.
+channel=""
+if [ "${1:-}" = "--prerelease" ]; then
+  channel="--prerelease"
+fi
+
 if ! command -v duckdbx >/dev/null 2>&1; then
   echo "duckdbx is not here — the tool that takes the package. Install it:" >&2
   echo "  cargo install duckdbx-cli" >&2
@@ -29,7 +44,7 @@ if ! command -v duckdbx >/dev/null 2>&1; then
 fi
 
 echo "==> taking the engine for $target"
-dir="$(duckdbx fetch --target "$target" --repo "$root")"
+dir="$(duckdbx fetch $channel --target "$target" --repo "$root")"
 
 cat > "$root/.x-cmd/prepare.env" <<EOF
 # Written by .x-cmd/prepare — the two variables the build needs.
@@ -37,5 +52,10 @@ cat > "$root/.x-cmd/prepare.env" <<EOF
 DUCKDB_LIB_DIR=$dir
 DUCKDB_STATIC=1
 EOF
+
+# **CI** ⇒ ⇒ ⇒ 那两个变量要到下一步 ⇒ ⇒ ⇒ `GITHUB_ENV` 是那个通道 ⇒ ⇒ ⇒.
+if [ -n "${GITHUB_ENV:-}" ]; then
+  printf 'DUCKDB_LIB_DIR=%s\nDUCKDB_STATIC=1\n' "$dir" >> "$GITHUB_ENV"
+fi
 
 echo "==> the engine is at $dir"

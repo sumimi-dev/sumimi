@@ -107,21 +107,13 @@ jobs:
         # was there).
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # **The prerelease** — the build the upstream's main branch made.
-          # A downstream that links the last release says nothing about the
-          # upstream's health ⇒ ⇒ ⇒ so this one links what the upstream is
-          # now ⇒ ⇒ ⇒.
-          DUCKDB_LIB_DIR="$(duckdbx fetch --prerelease --target x86_64-unknown-linux-gnu)"
-          if [ -z "$DUCKDB_LIB_DIR" ]; then
-            echo "the upstream has no package for this target — nothing was linked" >&2
-            exit 1
-          fi
-          export DUCKDB_LIB_DIR
-          echo "the prebuilt DuckDB is in $DUCKDB_LIB_DIR"
-          echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
-          echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
+        # **The prerelease** — the build the upstream's main branch made. A
+        # downstream that links the last release says nothing about the
+        # upstream's health ⇒ ⇒ ⇒ so this one links what the upstream is now
+        # ⇒ ⇒ ⇒. **The script is the one a developer runs** ⇒ ⇒ ⇒
+        # (`.x-cmd/prepare`) ⇒ ⇒ ⇒ and it writes the two variables for the
+        # next step ⇒ ⇒ ⇒.
+        run: .x-cmd/prepare --prerelease
 
       - name: Build
         run: cargo build --workspace --all-targets --no-default-features --features duckdb-prebuilt,tls
@@ -190,19 +182,28 @@ jobs:
       - name: The tool
         run: cargo install --locked --git https://github.com/sumimi-dev/duckdbx duckdbx-cli
 
+      # **The probe** — the workspace command on this runner ⇒ ⇒ ⇒ the
+      # scripts do not need it (they find the repository themselves) ⇒ ⇒ ⇒
+      # but a developer — and an agent — runs `x ws build` ⇒ ⇒ ⇒ so the
+      # library has to be installable where the work happens ⇒ ⇒ ⇒.
+      #
+      # **It cannot redden the job** ⇒ ⇒ ⇒ — the library is not ours, and a
+      # mirror that is down is not our failure ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      - name: The workspace command
+        shell: bash
+        continue-on-error: true
+        run: |
+          curl -fsSL https://get.x-cmd.com > /tmp/x-cmd-install.sh
+          sh /tmp/x-cmd-install.sh
+          . ~/.x-cmd.root/X
+          x ws --root
+          x ws --cat prepare
+
       - name: The prebuilt DuckDB
         shell: bash
-        run: |
-          set -euo pipefail
-          DUCKDB_LIB_DIR="$(duckdbx fetch --prerelease --target aarch64-unknown-linux-gnu)"
-          if [ -z "$DUCKDB_LIB_DIR" ]; then
-            echo "the upstream has no package for this target — nothing was linked" >&2
-            exit 1
-          fi
-          export DUCKDB_LIB_DIR
-          echo "the prebuilt DuckDB is in $DUCKDB_LIB_DIR"
-          echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
-          echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
+        # **The same script a developer runs** ⇒ ⇒ ⇒ (`.x-cmd/prepare`) ⇒ ⇒ ⇒
+        # and it writes the two variables for the next step ⇒ ⇒ ⇒.
+        run: .x-cmd/prepare --prerelease
 
       - name: The test
         run: cargo test --locked --no-default-features --features duckdb-prebuilt,tls --all
@@ -237,19 +238,28 @@ jobs:
       - name: The tool
         run: cargo install --locked --git https://github.com/sumimi-dev/duckdbx duckdbx-cli
 
+      # **The probe** — does `x ws` work on a Windows runner? ⇒ ⇒ ⇒ the
+      # scripts do not need it (they find the repository themselves) ⇒ ⇒ ⇒
+      # but the question deserves an answer ⇒ ⇒ ⇒ and this job is where the
+      # answer comes from ⇒ ⇒ ⇒.
+      #
+      # **It cannot redden the job** ⇒ ⇒ ⇒ — the library is not ours, and a
+      # mirror that is down is not our failure ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      - name: The workspace command
+        shell: bash
+        continue-on-error: true
+        run: |
+          curl -fsSL https://get.x-cmd.com > /tmp/x-cmd-install.sh
+          sh /tmp/x-cmd-install.sh
+          . ~/.x-cmd.root/X
+          x ws --root
+          x ws --cat prepare
+
       - name: The prebuilt DuckDB
         shell: bash
-        run: |
-          set -euo pipefail
-          DUCKDB_LIB_DIR="$(duckdbx fetch --prerelease --target x86_64-pc-windows-msvc)"
-          if [ -z "$DUCKDB_LIB_DIR" ]; then
-            echo "the upstream has no package for this target — nothing was linked" >&2
-            exit 1
-          fi
-          export DUCKDB_LIB_DIR
-          echo "the prebuilt DuckDB is in $DUCKDB_LIB_DIR"
-          echo "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR" >> "$GITHUB_ENV"
-          echo "DUCKDB_STATIC=1" >> "$GITHUB_ENV"
+        # **The same script a developer runs** ⇒ ⇒ ⇒ (`.x-cmd/prepare`) ⇒ ⇒ ⇒
+        # and it writes the two variables for the next step ⇒ ⇒ ⇒.
+        run: .x-cmd/prepare --prerelease
 
       - name: Build
         run: cargo build --workspace --all-targets --no-default-features --features duckdb-prebuilt,tls
