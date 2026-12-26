@@ -16,7 +16,8 @@
 # ⇒ ⇒ ⇒ 传给 cargo 的参数原样往后传 ⇒ ⇒ ⇒.
 set -eo pipefail
 
-root="$(x ws --root)"
+# **这个仓在哪** —— 脚本自己的位置说了算 ⇒ ⇒ ⇒ 在仓里跑、在仓外跑，都对 ⇒ ⇒ ⇒
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 env_file="$root/.x-cmd/prepare.env"
 
 # **要不要取包** —— 三件事：写过没有 · 写的那个包还在不在 · 锁文件动过没有。

@@ -14,7 +14,8 @@
 # **做完之后**：`.x-cmd/prepare.env` 里是那两行 ⇒ ⇒ ⇒ 目录在哪 · 静态还是动态 ⇒ ⇒ ⇒.
 set -eo pipefail
 
-root="$(x ws --root)"
+# **这个仓在哪** —— 脚本自己的位置说了算 ⇒ ⇒ ⇒ 在仓里跑、在仓外跑，都对 ⇒ ⇒ ⇒
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 target="$(rustc -vV | sed -n 's/^host: //p')"
 
 if ! command -v duckdbx >/dev/null 2>&1; then
