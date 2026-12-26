@@ -15,7 +15,7 @@ what it does and where it can go wrong.
 | **the public repo** (`sumimi-dev/sumimi`) | the tag `v0.9.0`, the release page, the six artefacts, the container image |
 | **the private repo** (`sumimi-dev/sumimi-pro`) | the branch `release/v0.9.0`, the tag `v0.9.0`, **the same version number** |
 | **the tracker** | `@sumimi/tracker` on npm and `@ljh/sumimi` on JSR — published by their workflows when their own version changes (it is `0.3.0` and it changes only when the tracker does) |
-| **crates.io** | **not part of a release** — the published crates are the `0.3.x` line and stay there until someone says otherwise |
+| **crates.io** | **part of a release** — the three crates (`sumimi-service`, `sumimi-cli`, `sumimi`) are published at the **same version** as the product, by `publish.yml` when the tag is pushed |
 
 ---
 
@@ -57,12 +57,17 @@ up from that file.
 git tag v0.9.0 && git push origin v0.9.0
 ```
 
-The tag push triggers two workflows:
+The tag push triggers three workflows:
 
 | workflow | what it makes | how long |
 |---|---|---|
 | **Release** (`.github/workflows/release.yml`) | the six artefacts (macOS, Linux, Windows × arm64/x64) and the release page | ~30 min (each runner compiles DuckDB) |
 | **The container image** (`publish-container.yml`) | `ghcr.io/sumimi-dev/sumimi:<version>` and `:latest` | ~5 min |
+| **The crates** (`publish.yml`) | the three crates on crates.io, at the same version | ~30 min (the verify build compiles DuckDB) |
+
+**The crates go out with the tag** ⇒ ⇒ ⇒ one version, one place ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒
+the debt that was there — the crates on crates.io at `0.3.x` while the product
+was at `0.22.0` — is gone, and it does not come back** ⇒⇒⇒.
 
 ### 4 · The private repo — the same version, a branch of its own
 

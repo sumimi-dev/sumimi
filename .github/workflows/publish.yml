@@ -1,4 +1,4 @@
-name: publish-crates
+name: publish
 
 # The crates on crates.io.
 #
@@ -12,15 +12,25 @@ name: publish-crates
 # them.
 #
 # Triggered by:
+#   a tag        push `v*` and it publishes — **the crates follow the
+#                release** ⇒ ⇒ ⇒ one version, one place ⇒ ⇒ ⇒
 #   by hand      to publish later
 #
-# **Not by a tag** ⇒ ⇒ ⇒ the crates on crates.io are the `0.3.x` line and
-# they stay there until somebody says otherwise ⇒ ⇒ ⇒ (that is what
-# `RELEASE.md` says: crates.io is **not** part of a release) ⇒ ⇒ ⇒ and the
-# per-tag trigger had been failing on every release since the marker crate
-# (`prebuilt-duckdb`) was folded into `duckdbx` ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ a workflow
-# that fails on every tag is a workflow nobody reads** ⇒⇒⇒.
+# **The name of this file is `publish.yml`** ⇒ ⇒ ⇒ because that is what
+# crates.io's trusted publishing asks for: the trusted publisher of each
+# crate names the workflow file by name ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the file's name and
+# the config's name are one thing** ⇒⇒⇒ ⇒⇒⇒ **⇒ so this file is not to be
+# renamed without changing the config on crates.io** ⇒⇒⇒.
+#
+# **The debt that is gone** — the crates on crates.io were the `0.3.x` line
+# while the product was at `0.22.0` ⇒ ⇒ ⇒ and they stayed there because the
+# crates were deliberately not part of a release ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the owner
+# said follow the releases** ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ so the tag publishes them**
+# ⇒⇒⇒ ⇒⇒⇒ **⇒ and the version check below stops it when the two are not
+# the same** ⇒⇒⇒.
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -34,7 +44,11 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # **90 minutes** — the verify build of each crate compiles the DuckDB
+    # amalgamation ⇒ ⇒ ⇒ (the crate's default features are the bundled
+    # ones) ⇒ ⇒ ⇒ and the runner is not this machine ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the
+    # first one is the long one, the other two reuse it** ⇒⇒⇒.
+    timeout-minutes: 90
     # **At the job level** — a job's `permissions` replaces the workflow's
     # block, it does not merge with it ⇒ ⇒ ⇒ so the one that matters is
     # here ⇒ ⇒ ⇒.
@@ -52,7 +66,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       # **The version has to match the tag** — the two are one thing.
+      #
+      # **The workspace's version is the one** — the three crates say
+      # `version.workspace = true` ⇒ ⇒ ⇒ so the version of each of them is
+      # the workspace's ⇒ ⇒ ⇒ and the tag says which one it is ⇒⇒⇒.
       - name: The tag has to match the version
+        id: version
         run: |
           version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           if [ "${GITHUB_REF#refs/tags/}" = "$GITHUB_REF" ]; then
@@ -64,6 +83,7 @@ jobs:
             echo "the tag is $tag, but Cargo.toml says $version"
             exit 1
           fi
+          echo "version=$version" >> $GITHUB_OUTPUT
 
       # **The credential** — cargo does not speak OIDC itself ⇒ ⇒ ⇒ the
       # action exchanges the runner's identity for a short-lived crates.io
@@ -86,7 +106,12 @@ jobs:
           # `duckdbx` now, and it is on crates.io ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the list
           # is what is in this tree, not what it was** ⇒⇒⇒.
           for crate in sumimi-service sumimi-cli sumimi; do
-            version=$(grep -m1 '^version' "$crate/Cargo.toml" | cut -d'"' -f2)
+            version="${{ steps.version.outputs.version }}"
+            if [ -z "$version" ]; then
+              # **A run by hand** — no tag to compare, so the workspace's own
+              # version is the one to publish.
+              version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+            fi
             code=$(curl -s -o /dev/null -w '%{http_code}' -A 'sumimi-ci (https://github.com/sumimi-dev/sumimi)' \
               "https://crates.io/api/v1/crates/$crate/$version")
             if [ "$code" = "200" ]; then
