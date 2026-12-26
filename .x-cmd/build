@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+#
+# **编** —— 走预编译那条路（1 分 45 秒，不是 20 分钟）。
+#
+# **它先看一眼要不要取包** ⇒ ⇒ ⇒ 取过、那个包还在、锁文件也没动过 ⇒ ⇒ ⇒ 直接编 ⇒ ⇒ ⇒
+# 别的 ⇒ ⇒ ⇒ 先取（`x ws prepare`）再编 ⇒ ⇒ ⇒.
+#
+# **为什么是这条路** ⇒ ⇒ ⇒ DuckDB 的 amalgamation 是整个构建的 91%～95%（实测）⇒ ⇒ ⇒
+# 自己编它要 11.5～20.8 分钟 ⇒ ⇒ ⇒ 而层 0 已经把它编好发出来了 ⇒ ⇒ ⇒ 链它 ⇒ ⇒ ⇒.
+#
+# **用法** ⇒ ⇒ ⇒
+#
+#     .x-cmd/build                          # 编产品
+#     .x-cmd/build --target aarch64-apple-darwin   # 编到别的目标
+#
+# ⇒ ⇒ ⇒ 传给 cargo 的参数原样往后传 ⇒ ⇒ ⇒.
+set -eo pipefail
+
+root="$(x ws --root)"
+env_file="$root/.x-cmd/prepare.env"
+
+# **要不要取包** —— 三件事：写过没有 · 写的那个包还在不在 · 锁文件动过没有。
+needs_prepare=yes
+if [ -f "$env_file" ]; then
+  needs_prepare=no
+  dir="$(sed -n 's/^DUCKDB_LIB_DIR=//p' "$env_file")"
+  [ -n "$dir" ] && [ -d "$dir" ] || needs_prepare=yes
+  [ "$root/Cargo.lock" -ot "$env_file" ] || needs_prepare=yes
+fi
+if [ "$needs_prepare" = yes ]; then
+  echo "==> the engine is not ready — taking it first"
+  x ws prepare
+fi
+
+# **那两个变量** —— 从文件里读出来，导进环境（cargo 要在启动之前就看得见它们 ⇒ ⇒ ⇒
+# build script 不能替另一个 crate 的 build script 设它们 ⇒ ⇒ ⇒）.
+set -a
+# shellcheck disable=SC1090
+. "$env_file"
+set +a
+
+cd "$root"
+exec cargo build --release -p sumimi \
+  --no-default-features --features duckdb-prebuilt,tls "$@"

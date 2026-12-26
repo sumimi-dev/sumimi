@@ -1403,7 +1403,8 @@ which compiles it once per target, checks it, and publishes it ⇒ ⇒ ⇒ ⇒ �
 | --- | --- |
 | **the dependency** | `duckdb = { version = "0.1", package = "duckdbx", git = "…/duckdbx" }` — **the name the code already uses, and the package that carries the link instructions** ⇒ ⇒ ⇒ one crate, one act |
 | **the feature** | `duckdb-prebuilt` links the library in `DUCKDB_LIB_DIR`; `duckdb-static` compiles it here; **the two are exclusive** (`service/build.rs` stops the build) |
-| **the build** | `DUCKDB_LIB_DIR=… DUCKDB_STATIC=1 cargo build --release -p sumimi --no-default-features --features duckdb-prebuilt,tls` |
+| **the command** | **`.x-cmd/build`** ⇒ ⇒ ⇒ 它先看一眼要不要取包（`.x-cmd/prepare`）⇒ ⇒ ⇒ 再编 ⇒ ⇒ ⇒ 1 分 45 秒 ⇒ ⇒ ⇒ 不是 20 分钟 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **这是本地编译的唯一入口** ⇒ ⇒ ⇒ |
+| **the build** | `DUCKDB_LIB_DIR=… DUCKDB_STATIC=1 cargo build --release -p sumimi --no-default-features --features duckdb-prebuilt,tls` — 那是 `.x-cmd/build` 里面那一行 ⇒ ⇒ ⇒ |
 | **where the directory comes from** | `duckdbx fetch --target "$(rustc -vV \| sed -n 's/^host: //p')"` — it takes the package, checks its bytes against the hash the release says, and prints the directory ⇒ ⇒ ⇒ **`--export` prints both variables** (the directory and `DUCKDB_STATIC=1`) ⇒ ⇒ ⇒ and the shell takes them: `eval "$(duckdbx fetch … --export)"` ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ the two have to be set **before** `cargo` starts ⇒ ⇒ ⇒ (the bindings crate reads them in its own build script, and a build script cannot set an environment variable for another crate's build script) ⇒ ⇒ ⇒ |
 | **the package** | `libduckdb_static.a` · `duckdb.h` · `version.txt` (the DuckDB it was compiled from) · `features.txt` (the extensions inside) · `link.txt` (what to link) · `link-search.txt` |
 
@@ -1428,6 +1429,18 @@ package holds the static one ⇒ ⇒ ⇒.
 **When the link fails** ⇒ ⇒ ⇒ the table is in duckdbx's
 [README](https://github.com/sumimi-dev/duckdbx#when-the-link-fails) ⇒ ⇒ ⇒
 and every row of it has been paid for ⇒ ⇒ ⇒ (mneme#450) ⇒ ⇒ ⇒.
+
+**The entry points** ⇒ ⇒ ⇒ `.x-cmd/` holds them ⇒ ⇒ ⇒ and `x ws <name>` runs
+the one with that name ⇒ ⇒ ⇒
+
+| script | what it does |
+|---|---|
+| `.x-cmd/prepare` | takes the engine (the package `duckdbx` published) and writes the two variables into `.x-cmd/prepare.env` ⇒ ⇒ ⇒ |
+| `.x-cmd/build` | checks — is the engine there, did the lock file move — ⇒ ⇒ ⇒ takes it if not ⇒ ⇒ ⇒ then builds ⇒ ⇒ ⇒ |
+| `.x-cmd/release` | the release: `RELEASE.md`'s procedure, run by `scripts/release.sh` ⇒ ⇒ ⇒ |
+
+⇒ ⇒ ⇒ **`.x-cmd/build` is the way this repository is built** ⇒ ⇒ ⇒ the flags
+and the two variables are its business, not the reader's ⇒ ⇒ ⇒.
 
 **The engine can load an extension** — the ability to open a shared library
 and call into it. It is in the engine, and the **registration** is what turns

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#
+# **发版** —— 仓根 `RELEASE.md` 里那套。
+#
+# **用法** ⇒ ⇒ ⇒
+#
+#     x ws release check        # 四个检查（打标签之前）
+#     x ws release prep 0.23.0  # 版本，写进每个带版本号的文件
+#     x ws release tag 0.23.0   # 标签（这个仓与私仓）
+#     x ws release verify 0.23.0# 发行页、附件与镜像
+#
+# ⇒ ⇒ ⇒ 这里跑的是仓根那个脚本（`scripts/release.sh`）⇒ ⇒ ⇒ 整套流程在
+# `RELEASE.md` 里 ⇒ ⇒ ⇒.
+set -eo pipefail
+
+root="$(x ws --root)"
+exec "$root/scripts/release.sh" "$@"

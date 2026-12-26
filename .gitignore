@@ -45,3 +45,7 @@ sumimi/favicons/
 # The id the instance minted — a test run leaves one in the working directory.
 sumimi/event-id-instance
 __pycache__/
+
+# **The engine the build took** — `.x-cmd/prepare` writes it there, and it is
+# a path on this machine, not a thing to commit.
+.x-cmd/prepare.env

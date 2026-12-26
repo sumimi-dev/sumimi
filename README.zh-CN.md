@@ -71,6 +71,19 @@ DuckDB 编进了可执行文件：要拷的只有一个文件，旁边不用装�
 报表不需要联网。DuckDB 另外发的那些扩展（`httpfs`，用来读对象存储）是**第一次用到时
 才去下载**的，而那次下载是实例唯一向互联网要的东西。
 
+### 或者从源码
+
+```bash
+git clone https://github.com/sumimi-dev/sumimi && cd sumimi
+cargo install duckdbx-cli   # 取引擎的那个工具
+.x-cmd/build                 # 1 分 45 秒，不是 20 分钟
+```
+
+引擎是每个目标编一次、由 [duckdbx](https://github.com/sumimi-dev/duckdbx) 发出来的；
+`.x-cmd/build` 把它取下来、按发行版说的哈希验一遍、再链上去。在本地编 DuckDB 的 C++
+是**整个构建的 91%～95%** —— 11.5 到 20.8 分钟 —— 所以构建走的是取来的引擎。
+整套流程在 [AGENTS.md](AGENTS.md) 里。
+
 ### 把 tracker 放到你的站上
 
 在面板里建一个网站，把它的 id 抄下来：

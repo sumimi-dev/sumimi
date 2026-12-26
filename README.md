@@ -79,6 +79,20 @@ the cold tier and the reports need nothing from the network. The extensions Duck
 apart from those (`httpfs`, for reading an object store) are **fetched the first time they
 are used**, and that download is the only thing the instance asks the internet for.
 
+### Or from source
+
+```bash
+git clone https://github.com/sumimi-dev/sumimi && cd sumimi
+cargo install duckdbx-cli   # the tool that takes the engine
+.x-cmd/build                 # 1m45s, not 20 minutes
+```
+
+The engine is compiled once per target and published by
+[duckdbx](https://github.com/sumimi-dev/duckdbx); `.x-cmd/build` takes it, checks its
+bytes against the hash the release says, and links it. Compiling DuckDB's C++ here is
+**91% to 95% of a build** — 11.5 to 20.8 minutes — which is why the build takes the
+engine instead. The whole procedure is in [AGENTS.md](AGENTS.md).
+
 ### Put the tracker on your site
 
 Create a website in the dashboard and copy its id:

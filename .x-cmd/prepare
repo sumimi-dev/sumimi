@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#
+# **取包** —— 层 0（duckdbx）发布的那份引擎。
+#
+# **为什么单独一步**：链接它要的两个环境变量必须在 cargo 开始之前就在环境里
+# ⇒ ⇒ ⇒ 绑定 crate 在它自己的 build script 里读它们 ⇒ ⇒ ⇒ 而 build script 不能替
+# 另一个 crate 的 build script 设环境变量 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ 所以取包这一步在
+# cargo 之前做完，结果写进 `prepare.env`，`.x-cmd/build` 读它 ⇒ ⇒ ⇒.
+#
+# **要什么**：duckdbx 命令（取包的那个工具）
+#
+#     cargo install duckdbx-cli
+#
+# **做完之后**：`.x-cmd/prepare.env` 里是那两行 ⇒ ⇒ ⇒ 目录在哪 · 静态还是动态 ⇒ ⇒ ⇒.
+set -eo pipefail
+
+root="$(x ws --root)"
+target="$(rustc -vV | sed -n 's/^host: //p')"
+
+if ! command -v duckdbx >/dev/null 2>&1; then
+  echo "duckdbx is not here — the tool that takes the package. Install it:" >&2
+  echo "  cargo install duckdbx-cli" >&2
+  exit 1
+fi
+
+echo "==> taking the engine for $target"
+dir="$(duckdbx fetch --target "$target" --repo "$root")"
+
+cat > "$root/.x-cmd/prepare.env" <<EOF
+# Written by .x-cmd/prepare — the two variables the build needs.
+# The engine: $dir
+DUCKDB_LIB_DIR=$dir
+DUCKDB_STATIC=1
+EOF
+
+echo "==> the engine is at $dir"
