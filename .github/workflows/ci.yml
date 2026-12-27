@@ -79,8 +79,9 @@ jobs:
             /usr/local/lib/android /opt/ghc /usr/local/share/boost
           df -h /
 
-      # DuckDB is compiled from source, so the build is the slow part. The
-      # cache is what keeps a pull request's tests down to minutes.
+      # The engine is the prebuilt one (the step below), so nothing is
+      # compiled from source here. The cache is what keeps a pull request's
+      # tests down to minutes.
       - name: The cache
         uses: actions/cache@v4
         with:
@@ -88,9 +89,15 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-${{ hashFiles('**/Cargo.toml') }}
+          # **The lock file is not in the key** ⇒ ⇒ ⇒ the lock moves on every
+          # release ⇒ ⇒ ⇒ so a key that carries it is a new key every time
+          # ⇒ ⇒ ⇒ and a new key means the whole `target/` is uploaded again
+          # ⇒ ⇒ ⇒ (**17 minutes on Windows**) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ cargo's own
+          # fingerprints decide what has to be rebuilt ⇒ ⇒ ⇒ so the cache can
+          # be kept across a lock change** ⇒⇒⇒
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.toml') }}
           restore-keys: |
-            cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-
+            cargo-${{ runner.os }}-
 
       # **The engine** — the one duckdbx compiled and published. The tests
       # link the same engine the release does, so a package that breaks them
@@ -172,7 +179,13 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: cargo-${{ runner.os }}-arm64-${{ hashFiles('**/Cargo.lock') }}
+          # **The lock file is not in the key** ⇒ ⇒ ⇒ the lock moves on every
+          # release ⇒ ⇒ ⇒ so a key that carries it is a new key every time
+          # ⇒ ⇒ ⇒ and a new key means the whole `target/` is uploaded again
+          # ⇒ ⇒ ⇒ (**17 minutes on Windows**) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ cargo's own
+          # fingerprints decide what has to be rebuilt ⇒ ⇒ ⇒ so the cache can
+          # be kept across a lock change** ⇒⇒⇒
+          key: cargo-${{ runner.os }}-arm64-${{ hashFiles('**/Cargo.toml') }}
           restore-keys: |
             cargo-${{ runner.os }}-arm64-
 
@@ -236,7 +249,13 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-${{ hashFiles('**/Cargo.toml') }}
+          # **The lock file is not in the key** ⇒ ⇒ ⇒ the lock moves on every
+          # release ⇒ ⇒ ⇒ so a key that carries it is a new key every time
+          # ⇒ ⇒ ⇒ and a new key means the whole `target/` is uploaded again
+          # ⇒ ⇒ ⇒ (**17 minutes on Windows**) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ cargo's own
+          # fingerprints decide what has to be rebuilt ⇒ ⇒ ⇒ so the cache can
+          # be kept across a lock change** ⇒⇒⇒
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.toml') }}
           restore-keys: |
             cargo-${{ runner.os }}-
 
@@ -407,7 +426,13 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ runner.os }}-aarch64-apple-darwin-${{ hashFiles('**/Cargo.lock') }}
+          # **The lock file is not in the key** ⇒ ⇒ ⇒ the lock moves on every
+          # release ⇒ ⇒ ⇒ so a key that carries it is a new key every time
+          # ⇒ ⇒ ⇒ and a new key means the whole `target/` is uploaded again
+          # ⇒ ⇒ ⇒ (**17 minutes on Windows**) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ cargo's own
+          # fingerprints decide what has to be rebuilt ⇒ ⇒ ⇒ so the cache can
+          # be kept across a lock change** ⇒⇒⇒
+          key: cargo-${{ runner.os }}-aarch64-apple-darwin-${{ hashFiles('**/Cargo.toml') }}
           restore-keys: |
             cargo-${{ runner.os }}-aarch64-apple-darwin-
 
@@ -499,9 +524,15 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-${{ hashFiles('**/Cargo.toml') }}
+          # **The lock file is not in the key** ⇒ ⇒ ⇒ the lock moves on every
+          # release ⇒ ⇒ ⇒ so a key that carries it is a new key every time
+          # ⇒ ⇒ ⇒ and a new key means the whole `target/` is uploaded again
+          # ⇒ ⇒ ⇒ (**17 minutes on Windows**) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ cargo's own
+          # fingerprints decide what has to be rebuilt ⇒ ⇒ ⇒ so the cache can
+          # be kept across a lock change** ⇒⇒⇒
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.toml') }}
           restore-keys: |
-            cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}-
+            cargo-${{ runner.os }}-
 
       # The public tool: a second implementation, so the measurement does not
       # inherit the server's bugs.

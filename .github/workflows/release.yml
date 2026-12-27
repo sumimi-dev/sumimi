@@ -100,7 +100,13 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ runner.os }}-${{ matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
+          # **The lock file is not in the key** ⇒ ⇒ ⇒ the lock moves on every
+          # release ⇒ ⇒ ⇒ so a key that carries it is a new key every time
+          # ⇒ ⇒ ⇒ and a new key means the whole `target/` is uploaded again
+          # ⇒ ⇒ ⇒ (**17 minutes on Windows**) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ cargo's own
+          # fingerprints decide what has to be rebuilt ⇒ ⇒ ⇒ so the cache can
+          # be kept across a lock change** ⇒⇒⇒
+          key: cargo-${{ runner.os }}-${{ matrix.target }}-${{ hashFiles('**/Cargo.toml') }}
           restore-keys: |
             cargo-${{ runner.os }}-${{ matrix.target }}-
 
