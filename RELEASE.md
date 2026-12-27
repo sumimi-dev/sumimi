@@ -146,16 +146,16 @@ built with zig:
 
 **`cargo zigbuild` needs two wrappers for an Apple target** — rustc hands the linker
 `-Wl,-force_load <archive>` and `-Wl,-dead_strip`, and zig's driver splits a `-Wl,` list
-on commas, so the link dies with *"unrecognized file extension"*; `scripts/zig-macos-linker.py`
+on commas, so the link dies with *"unrecognized file extension"*; `zig-macos-linker.py`
 rewrites the two flags into `-Xlinker` form. And the `cc` crate passes the target the way
 Apple's clang wants it (`--target=arm64-apple-macosx`), which **zig does not parse** —
-`scripts/zig-macos-cc.py` and `scripts/zig-macos-cxx.py` drop it. With those, **both**
+`zig-macos-cc.py` and `zig-macos-cxx.py` drop it. With those, **both**
 macOS targets build and **the product runs, Parquet and all**.
 
-**The macOS artefacts are built on a Linux runner now** — `scripts/macos-cross-build.sh`
-does it, and nothing from Apple is needed on that machine (zig carries the macOS headers
-and `libSystem.tbd`; `scripts/macos-frameworks` carries the three framework stubs the
-product links). The workflow's matrix has the two macOS entries (`cross: true`) ⇒ ⇒ ⇒
+**The macOS artefacts are built on a Linux runner now** — **layer 0's**
+`macos-cross-build.sh` does it, and nothing from Apple is needed on that machine (zig
+carries the macOS headers and `libSystem.tbd`; layer 0's `macos-frameworks` carries the
+three framework stubs the product links). The workflow's matrix has the two macOS entries (`cross: true`) ⇒ ⇒ ⇒
 **one tag, six jobs, one release page** ⇒ ⇒ ⇒ — no macOS runner, no hand-built upload ⇒ ⇒ ⇒.
 
 **Before a cross-built artefact is shipped, run the Parquet probe against it** — it is

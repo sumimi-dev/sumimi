@@ -89,7 +89,7 @@ not** — a static binary cannot load an extension.
 ### macOS, arm64
 
 ```bash
-CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=scripts/zig-macos-linker.py \
+CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=duckdbx/scripts/zig-macos-linker.py \
   cargo zigbuild --release --target aarch64-apple-darwin -p sumimi --bin sumimi
 ```
 
@@ -101,7 +101,7 @@ the price (see problem 3).
 **Zig builds it**, with the same wrapper (the link wall is architecture-independent):
 
 ```bash
-CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER=scripts/zig-macos-linker.py \
+CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER=duckdbx/scripts/zig-macos-linker.py \
   cargo zigbuild --release --target x86_64-apple-darwin -p sumimi --bin sumimi
 ```
 
@@ -127,9 +127,13 @@ AR_x86_64_apple_darwin="ar" \
 
 **This works.** A Linux machine builds both macOS artefacts, and they run on a Mac.
 
+**The script lives in layer 0** — the repository that owns the engine ⇒ ⇒ ⇒ so it is
+checked out beside this one (`duckdbx/`) ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ and it is told which
+product to build** ⇒⇒⇒:
+
 ```bash
-./scripts/macos-cross-build.sh aarch64-apple-darwin
-./scripts/macos-cross-build.sh x86_64-apple-darwin
+./duckdbx/scripts/macos-cross-build.sh aarch64-apple-darwin . -p sumimi --bin sumimi
+./duckdbx/scripts/macos-cross-build.sh x86_64-apple-darwin . -p sumimi --bin sumimi
 ```
 
 | | from scratch | the artefact |

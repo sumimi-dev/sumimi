@@ -413,6 +413,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # **The tooling** — the macOS cross build lives in layer 0 ⇒ ⇒ ⇒ the
+      # repository that owns the engine ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ so it is checked
+      # out here and its script is called** ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ and this
+      # repository keeps no copy of it** ⇒⇒⇒.
+      - uses: actions/checkout@v4
+        with:
+          repository: sumimi-dev/duckdbx
+          path: duckdbx
+
       - uses: dtolnay/rust-toolchain@stable
 
       # **The same cache key as the release's macOS job** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒

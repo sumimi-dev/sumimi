@@ -68,14 +68,21 @@ cd "$repo"
 
 # **The macOS targets are cross-built** — with zig, on a Linux machine. On a
 # Mac they are built the ordinary way: the machine is the target.
+# **The cross-build script** — it lives in layer 0 ⇒ ⇒ ⇒ the repository that
+# owns the engine ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ and where it is depends on where the
+# checkout is** ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ so it is said** ⇒⇒⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ the
+# default is the CI's layout (the repository is checked out beside this
+# one)** ⇒⇒⇒.
+DUCKDBX_SCRIPTS="${DUCKDBX_SCRIPTS:-$repo/duckdbx/scripts}"
+
 case "$target" in
   aarch64-apple-darwin | x86_64-apple-darwin)
     if [[ "$(uname -s)" != "Darwin" ]]; then
       if [[ -n "$prebuilt" ]]; then
         exec env DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1 \
-          "$repo/scripts/macos-cross-build.sh" "$target" $features
+          "$DUCKDBX_SCRIPTS/macos-cross-build.sh" "$target" "$repo" -p sumimi --bin sumimi $features
       fi
-      exec "$repo/scripts/macos-cross-build.sh" "$target"
+      exec "$DUCKDBX_SCRIPTS/macos-cross-build.sh" "$target" "$repo" -p sumimi --bin sumimi
     fi
     ;;
 esac

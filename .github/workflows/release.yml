@@ -11,8 +11,8 @@
 # are busy for hours (measured: the job waited fifteen minutes and never got
 # one ⇒ ⇒ and the release job it blocks never ran ⇒ ⇒ ⇒), and zig carries the
 # macOS headers and its own libc++ ⇒ ⇒ so a Linux box builds them. The three
-# framework stubs the product links are in `scripts/macos-frameworks` (written
-# by us — not one byte of Apple's SDK). `scripts/macos-cross-build.sh` is the
+# framework stubs the product links are in layer 0's `macos-frameworks` (written
+# by us — not one byte of Apple's SDK). Layer 0's `macos-cross-build.sh` is the
 # command; `ZIGBUILD.md` is the record.
 #
 # The tag is the version: push `v0.4.0` and the release appears. The notes come
@@ -90,6 +90,15 @@ jobs:
         with:
           # The archive has to be the code of the tag, not of the branch.
           ref: ${{ github.event.inputs.tag || github.ref }}
+
+      # **The tooling** — the macOS cross build lives in layer 0 ⇒ ⇒ ⇒ the
+      # repository that owns the engine ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ so it is checked
+      # out here and its script is called** ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ and this
+      # repository keeps no copy of it** ⇒⇒⇒.
+      - uses: actions/checkout@v4
+        with:
+          repository: sumimi-dev/duckdbx
+          path: duckdbx
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -172,7 +181,8 @@ jobs:
       #
       # **The macOS targets are cross-built** — with zig, on this Linux
       # runner: the wrappers, the framework stubs and the link arguments all
-      # come with `scripts/macos-cross-build.sh`.
+      # come with **layer 0's** `macos-cross-build.sh` ⇒ ⇒ ⇒ (checked out
+      # above) ⇒⇒⇒.
       - name: Build
         env:
           CARGO_PROFILE_RELEASE_DEBUG: 0
