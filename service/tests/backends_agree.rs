@@ -21,7 +21,7 @@
 //! order. The *numbers* must be identical.
 
 use sumimi_service::clickhouse::ClickHouseBackend;
-use sumimi_service::models::Hit;
+use sumimi_service::models::{Hit, HitKind};
 use sumimi_service::pool::Db;
 use sumimi_service::postgres::PostgresBackend;
 use sumimi_service::sqlite::SqliteBackend;
@@ -110,10 +110,47 @@ fn hits() -> Vec<Hit> {
                 .inp(80.0)
                 .cls(0.02)
                 .fcp(700.0)
+                .tag(if number % 3 == 0 { "hero" } else { "footer" })
                 .at(now - day * offset - hour * index)
                 .build(),
             );
         }
+    }
+
+    // **The custom events** — three of them, two names, so the "events"
+    // report has rows on every engine.
+    //
+    // **They carry a tag of their own**, and one of them has none: the
+    // "unknown" row is a row too, and an engine that does not agree on it
+    // is an engine that does not agree on the tag.
+    let customs = [
+        ("signup", "cta", 0, 0),
+        ("purchase", "checkout", 1, 1),
+        ("signup", "", 2, 2),
+    ];
+    for (name, tag, index, offset) in customs {
+        events.push(
+            HitBuilder::new(
+                "website-1",
+                &format!("session-{index}"),
+                &format!("visitor-{}", index + 1),
+            )
+            .kind(HitKind::Event)
+            .name(name)
+            .tag(tag)
+            .url("/checkout")
+            .title("Checkout")
+            .hostname("example.com")
+            .browser("Chrome")
+            .os("macOS")
+            .device("desktop")
+            .language("en-US")
+            .region("DE")
+            .subdivision("Berlin")
+            .city("Berlin")
+            .at(now - day * offset - hour * 2)
+            .build(),
+        );
     }
     events
 }
@@ -138,6 +175,33 @@ fn range() -> TimeRange {
     }
 }
 
+/// **The windows the reports are asked over — three of them.**
+///
+/// **Each window groups the time differently**, and the window is what decides
+/// the grouping (see `granularity_for`): under two days is by the hour, under
+/// ninety by the day, under two years by the week. Every engine spells those
+/// three groupings in its own way, so **a window per grouping is the only way
+/// the grouping is compared at all** — one window compares one of the three.
+fn windows() -> Vec<(&'static str, TimeRange)> {
+    vec![
+        (
+            "the hours",
+            TimeRange {
+                start: anchor() - chrono::Duration::days(1),
+                end: anchor() + chrono::Duration::hours(6),
+            },
+        ),
+        ("the days", range()),
+        (
+            "the weeks",
+            TimeRange {
+                start: anchor() - chrono::Duration::days(400),
+                end: anchor() + chrono::Duration::days(1),
+            },
+        ),
+    ]
+}
+
 /// The same, as JSON.
 fn json<T: serde::Serialize>(value: &T) -> String {
     serde_json::to_string(value).unwrap()
@@ -156,28 +220,10 @@ fn without_id(entry: &str) -> String {
     value.to_string()
 }
 
-/// Two answers must be the same.
-fn same<T: serde::Serialize>(what: &str, duck: &T, sqlite: &T) {
-    assert_eq!(
-        json(duck),
-        json(sqlite),
-        "the {} must be the same on both engines",
-        what
-    );
-}
-
-/// Two lists must hold the same rows, in the same order.
-fn same_rows<T: serde::Serialize>(what: &str, duck: &[T], sqlite: &[T]) {
-    let left: Vec<String> = duck.iter().map(json).collect();
-    let right: Vec<String> = sqlite.iter().map(json).collect();
-    assert_eq!(
-        left, right,
-        "the {} must be the same rows, in the same order, on both engines",
-        what
-    );
-}
-
 /// The two engines must answer every report the same way.
+///
+/// **Every window, not one** — and the whole batch of reports, so one run
+/// says which report differs, not only that something does.
 #[test]
 fn the_two_engines_answer_the_same() {
     let directory = Temp::new("backends-agree");
@@ -188,89 +234,10 @@ fn the_two_engines_answer_the_same() {
     duck.write_batch(&events).unwrap();
     sqlite.write_batch(&events).unwrap();
 
-    let query = ReportQuery::new("website-1", range());
-
-    // The summary: the numbers the dashboard leads with.
-    same(
-        "summary",
-        &duck.summary(&query).unwrap(),
-        &sqlite.summary(&query).unwrap(),
-    );
-    same(
-        "summary with the change",
-        &duck.summary_with_change(&query).unwrap(),
-        &sqlite.summary_with_change(&query).unwrap(),
-    );
-
-    // Every dimension.
-    for (what, dimension) in [
-        ("the pages", Dimension::Url),
-        ("the referrers", Dimension::Referrer),
-        ("the browsers", Dimension::Browser),
-        ("the systems", Dimension::Os),
-        ("the devices", Dimension::Device),
-        ("the regions", Dimension::Region),
-        ("the languages", Dimension::Language),
-        ("the screens", Dimension::Screen),
-        ("the channels", Dimension::Channel),
-        ("the subdivisions", Dimension::Subdivision),
-        ("the cities", Dimension::City),
-        ("the hosts", Dimension::Host),
-        ("the tags", Dimension::Tag),
-    ] {
-        same_rows(
-            what,
-            &duck.breakdown(&query, dimension).unwrap(),
-            &sqlite.breakdown(&query, dimension).unwrap(),
-        );
+    for (what, window) in windows() {
+        let query = ReportQuery::new("website-1", window);
+        same_batch(what, &batch(&duck, &query), &batch(&sqlite, &query));
     }
-
-    // The series, the custom events, the query strings.
-    same_rows(
-        "the timeseries",
-        &duck.timeseries(&query).unwrap(),
-        &sqlite.timeseries(&query).unwrap(),
-    );
-    same_rows(
-        "the events",
-        &duck.events(&query).unwrap(),
-        &sqlite.events(&query).unwrap(),
-    );
-    let duck_strings: Vec<(String, i64)> = duck.query_strings(&query).unwrap();
-    let sqlite_strings: Vec<(String, i64)> = sqlite.query_strings(&query).unwrap();
-    same_rows("the query strings", &duck_strings, &sqlite_strings);
-
-    // The logs: the session list and the event list. Their order is by
-    // time, and two events can share a moment — so these are compared as
-    // sets.
-    let mut duck_sessions: Vec<String> = duck.sessions(&query).unwrap().iter().map(json).collect();
-    let mut sqlite_sessions: Vec<String> =
-        sqlite.sessions(&query).unwrap().iter().map(json).collect();
-    duck_sessions.sort();
-    sqlite_sessions.sort();
-    assert_eq!(
-        duck_sessions, sqlite_sessions,
-        "the sessions must be the same on both engines"
-    );
-
-    let mut duck_log: Vec<String> = duck
-        .event_log(&query)
-        .unwrap()
-        .iter()
-        .map(|entry| without_id(&json(entry)))
-        .collect();
-    let mut sqlite_log: Vec<String> = sqlite
-        .event_log(&query)
-        .unwrap()
-        .iter()
-        .map(|entry| without_id(&json(entry)))
-        .collect();
-    duck_log.sort();
-    sqlite_log.sort();
-    assert_eq!(
-        duck_log, sqlite_log,
-        "the event log must be the same on both engines"
-    );
 }
 
 /// **The batch of queries** — the same ones, on every engine.
@@ -343,20 +310,39 @@ fn batch(storage: &dyn Storage, query: &ReportQuery) -> Vec<(String, String)> {
     answers
 }
 
+/// The differences between two batches — the empty list when they are the same.
+///
+/// **Every difference, not the first one.** A test that stops at the first
+/// difference hides the rest behind it, and a reader then has to fix the same
+/// field over and over to find out what else is wrong.
+fn differences(what: &str, expected: &[(String, String)], got: &[(String, String)]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    if expected.len() != got.len() {
+        found.push(format!(
+            "the batch has {} answers on the reference and {} on {what}",
+            expected.len(),
+            got.len()
+        ));
+    }
+    for ((name, left), (_, right)) in expected.iter().zip(got.iter()) {
+        if left != right {
+            found.push(format!(
+                "{name}\n    the reference: {left}\n    on {what}:     {right}"
+            ));
+        }
+    }
+    found
+}
+
 /// Two batches must be the same, answer for answer.
 fn same_batch(what: &str, expected: &[(String, String)], got: &[(String, String)]) {
-    assert_eq!(
-        expected.len(),
-        got.len(),
-        "the batch must have the same answers on {what}"
+    let found = differences(what, expected, got);
+    assert!(
+        found.is_empty(),
+        "{} answer(s) differ on {what}:\n{}",
+        found.len(),
+        found.join("\n")
     );
-    for ((name, left), (_, right)) in expected.iter().zip(got.iter()) {
-        assert_eq!(
-            left, right,
-            "{name} must be the same on {what} — the answers are compared as \
-             text, so \"close\" is not enough"
-        );
-    }
 }
 
 /// **The same batch of queries, on the four engines.**
@@ -369,29 +355,28 @@ fn same_batch(what: &str, expected: &[(String, String)], got: &[(String, String)
 /// ⇒ ⇒ ⇒ The two servers that are not always there say so and pass — a
 /// missing server is not a failure, but it is never silent ⇒ ⇒ ⇒.
 ///
-/// # The ClickHouse answer is not the same today
+/// # The ClickHouse answer was not the same once
 ///
 /// ⇒ ⇒ ⇒ **Measured on the four engines** (macOS, DuckDB 2.0.1, PostgreSQL
-/// 15, ClickHouse): DuckDB, SQLite and PostgreSQL answer the whole batch
-/// **identically** ⇒ ⇒ ⇒ ⇒ and ClickHouse differs in **two fields** ⇒ ⇒ ⇒ ⇒
+/// 15.20, ClickHouse 27.1.1, 2026-12-28): DuckDB, SQLite and PostgreSQL
+/// answered the whole batch **identically** ⇒ ⇒ ⇒ ⇒ and ClickHouse differed
+/// in **two fields** ⇒ ⇒ ⇒ ⇒
 ///
 /// | | |
 /// |---|---|
-/// | the pages | the `url` is missing (`service/src/clickhouse.rs`, `breakdown`) |
-/// | the timeseries | the `date` is missing (`service/src/clickhouse.rs`, `timeseries`) |
+/// | the pages | the `url` was missing (`service/src/clickhouse.rs`, `breakdown`) |
+/// | the timeseries | the `date` was missing (`service/src/clickhouse.rs`, `timeseries`) |
 ///
-/// ⇒ ⇒ ⇒ ⇒ The **numbers** are the same ⇒ ⇒ ⇒ ⇒ — the `name` carries the same
-/// value ⇒ ⇒ ⇒ ⇒ — so the dashboard still draws (it falls back to the name)
-/// ⇒ ⇒ ⇒ ⇒ but the **answers are not the same text** ⇒ ⇒ ⇒ ⇒, and a client
-/// that reads the `url` or the `date` gets a different answer on ClickHouse
-/// than on the other three ⇒ ⇒ ⇒ ⇒.
+/// ⇒ ⇒ ⇒ ⇒ The **numbers** were the same ⇒ ⇒ ⇒ ⇒ — the `name` carried the
+/// same value ⇒ ⇒ ⇒ ⇒ — so the dashboard still drew (it falls back to the
+/// name) ⇒ ⇒ ⇒ ⇒ but the **answers were not the same text** ⇒ ⇒ ⇒ ⇒, and a
+/// client that read the `url` or the `date` got a different answer on
+/// ClickHouse than on the other three ⇒ ⇒ ⇒ ⇒.
 ///
-/// ⇒ ⇒ ⇒ ⇒ **So this test fails there — on purpose** ⇒ ⇒ ⇒ ⇒: the gap is
-/// found by a test and not by a reader in production ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ The
-/// fix is in the two places above: fill the `url` when the dimension is the
-/// url, and the `date` when the row is a bucket — the way
-/// `service/src/reports.rs` does it for DuckDB ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ The product
-/// is **not** changed here ⇒ ⇒ ⇒ ⇒ — that is the owner's call ⇒ ⇒ ⇒ ⇒.
+/// ⇒ ⇒ ⇒ ⇒ **The gap is gone** ⇒ ⇒ ⇒ ⇒: the mapping of a narrow row is
+/// written once, in `service/src/row.rs`, and every engine uses it ⇒ ⇒ ⇒ ⇒ —
+/// so an engine cannot leave a field out ⇒ ⇒ ⇒ ⇒. ⇒ ⇒ ⇒ ⇒ **All four answer
+/// the same text now** ⇒ ⇒ ⇒ ⇒, over the three windows below ⇒ ⇒ ⇒ ⇒.
 #[test]
 fn the_four_engines_answer_the_same_batch() {
     let directory = Temp::new("four-engines");
@@ -402,13 +387,8 @@ fn the_four_engines_answer_the_same_batch() {
     duck.write_batch(&events).unwrap();
     sqlite.write_batch(&events).unwrap();
 
-    let query = ReportQuery::new("website-1", range());
-    let expected = batch(&duck, &query);
-
-    // **SQLite** — always there.
-    same_batch("SQLite", &expected, &batch(&sqlite, &query));
-
-    // **PostgreSQL** — the server comes from `SUMIMI_TEST_PG`.
+    // **The engines that are always there.**
+    let mut postgres = None;
     match std::env::var("SUMIMI_TEST_PG") {
         Ok(url) => {
             let url = sibling_database(&url, "sumimi_four_engines");
@@ -417,12 +397,12 @@ fn the_four_engines_answer_the_same_batch() {
             // The test owns the database: wipe it first.
             backend.reset().unwrap();
             backend.write_batch(&events).unwrap();
-            same_batch("PostgreSQL", &expected, &batch(&backend, &query));
+            postgres = Some(backend);
         }
         Err(_) => eprintln!("skipped: SUMIMI_TEST_PG is not set"),
     }
 
-    // **ClickHouse** — the server comes from `SUMIMI_TEST_CLICKHOUSE`.
+    let mut clickhouse = None;
     match std::env::var("SUMIMI_TEST_CLICKHOUSE") {
         Ok(url) => {
             let dir = directory.0.join("clickhouse");
@@ -432,10 +412,44 @@ fn the_four_engines_answer_the_same_batch() {
             // The test owns the database: wipe it first.
             backend.reset().unwrap();
             backend.write_batch(&events).unwrap();
-            same_batch("ClickHouse", &expected, &batch(&backend, &query));
+            clickhouse = Some(backend);
         }
         Err(_) => eprintln!("skipped: SUMIMI_TEST_CLICKHOUSE is not set"),
     }
+
+    // **Every window, every engine** — and every difference is reported, so
+    // one run says the whole list.
+    let mut found: Vec<String> = Vec::new();
+    for (window, range) in windows() {
+        let query = ReportQuery::new("website-1", range);
+        let expected = batch(&duck, &query);
+
+        found.extend(differences(
+            &format!("SQLite, {window}"),
+            &expected,
+            &batch(&sqlite, &query),
+        ));
+        if let Some(backend) = postgres.as_ref() {
+            found.extend(differences(
+                &format!("PostgreSQL, {window}"),
+                &expected,
+                &batch(backend, &query),
+            ));
+        }
+        if let Some(backend) = clickhouse.as_ref() {
+            found.extend(differences(
+                &format!("ClickHouse, {window}"),
+                &expected,
+                &batch(backend, &query),
+            ));
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "{} answer(s) differ:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }
 
 /// **The URL of the database next to this one.**

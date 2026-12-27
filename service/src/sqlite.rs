@@ -2965,17 +2965,7 @@ fn breakdown(
     let mut rows = stmt.query(params.as_slice())?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
-        let name: String = row.get(0)?;
-        out.push(BreakdownRow {
-            url: if dimension == Dimension::Url {
-                Some(name.clone())
-            } else {
-                None
-            },
-            name,
-            value: row.get(1)?,
-            date: None,
-        });
+        out.push(crate::row::breakdown_row(&SqliteRow(row), dimension)?);
     }
     Ok(out)
 }
@@ -2994,12 +2984,7 @@ fn country_metrics(
     let mut rows = stmt.query(params.as_slice())?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
-        out.push(CountryMetrics {
-            name: row.get(0)?,
-            pageviews: row.get(1)?,
-            visitors: row.get(2)?,
-            visits: row.get(3)?,
-        });
+        out.push(crate::row::country_metrics_row(&SqliteRow(row))?);
     }
     Ok(out)
 }
@@ -3018,7 +3003,7 @@ fn query_strings(
     let mut rows = stmt.query(params.as_slice())?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
-        out.push((row.get(0)?, row.get(1)?));
+        out.push(crate::row::query_strings_row(&SqliteRow(row))?);
     }
     Ok(out)
 }
@@ -3037,13 +3022,7 @@ fn timeseries(
     let mut rows = stmt.query(params.as_slice())?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
-        let name: String = row.get(0)?;
-        out.push(BreakdownRow {
-            name: name.clone(),
-            value: row.get(1)?,
-            url: None,
-            date: Some(name),
-        });
+        out.push(crate::row::timeseries_row(&SqliteRow(row))?);
     }
     Ok(out)
 }
@@ -3062,12 +3041,7 @@ fn events(
     let mut rows = stmt.query(params.as_slice())?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
-        out.push(BreakdownRow {
-            name: row.get(0)?,
-            value: row.get(1)?,
-            url: None,
-            date: None,
-        });
+        out.push(crate::row::events_row(&SqliteRow(row))?);
     }
     Ok(out)
 }

@@ -19,9 +19,11 @@ use anyhow::Result;
 use chrono::NaiveDateTime;
 use uuid::Uuid;
 
-use crate::models::{EventRow, Hit, HitKind, Property, PropertyValue};
+use crate::models::{
+    BreakdownRow, CountryMetrics, EventRow, Hit, HitKind, Property, PropertyValue,
+};
 use crate::session::{format_visit_id, VisitId};
-use crate::storage::SessionEvent;
+use crate::storage::{Dimension, SessionEvent};
 
 /// A row of a report, read by the name of its column.
 pub trait Row {
@@ -79,6 +81,67 @@ pub fn properties(row: &dyn Row) -> Result<Vec<Property>> {
         date: row.map_time(crate::props::DATE)?.unwrap_or_default(),
     };
     Ok(props.properties())
+}
+
+/// The row of a **breakdown** — one group of one dimension.
+///
+/// **The `url` is the name itself**, when the dimension is the url: the row
+/// of the url breakdown is the row of a page, and the page's path is the
+/// name. The field is filled here, so every engine fills it.
+pub fn breakdown_row(row: &dyn Row, dimension: Dimension) -> Result<BreakdownRow> {
+    let name = row.text("name")?.unwrap_or_default();
+    Ok(BreakdownRow {
+        url: if dimension == Dimension::Url {
+            Some(name.clone())
+        } else {
+            None
+        },
+        name,
+        value: row.int("value")?.unwrap_or_default(),
+        date: None,
+    })
+}
+
+/// The row of the **country metrics** — one country.
+pub fn country_metrics_row(row: &dyn Row) -> Result<CountryMetrics> {
+    Ok(CountryMetrics {
+        name: row.text("name")?.unwrap_or_default(),
+        pageviews: row.int("pageviews")?.unwrap_or_default(),
+        visitors: row.int("visitors")?.unwrap_or_default(),
+        visits: row.int("visits")?.unwrap_or_default(),
+    })
+}
+
+/// The row of the **timeseries** — one bucket.
+///
+/// **The `date` is the bucket**, and the name is the same text: the panel
+/// draws the bucket, and the bucket is the moment the row belongs to.
+pub fn timeseries_row(row: &dyn Row) -> Result<BreakdownRow> {
+    let bucket = row.text("bucket")?.unwrap_or_default();
+    Ok(BreakdownRow {
+        name: bucket.clone(),
+        value: row.int("value")?.unwrap_or_default(),
+        url: None,
+        date: Some(bucket),
+    })
+}
+
+/// The row of the **events** — one event name.
+pub fn events_row(row: &dyn Row) -> Result<BreakdownRow> {
+    Ok(BreakdownRow {
+        name: row.text("name")?.unwrap_or_default(),
+        value: row.int("value")?.unwrap_or_default(),
+        url: None,
+        date: None,
+    })
+}
+
+/// The row of the **query strings** — one query, and how often it was seen.
+pub fn query_strings_row(row: &dyn Row) -> Result<(String, i64)> {
+    Ok((
+        row.text("url_query")?.unwrap_or_default(),
+        row.int("value")?.unwrap_or_default(),
+    ))
 }
 
 /// The row of the **event log**.

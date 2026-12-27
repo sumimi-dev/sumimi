@@ -1245,67 +1245,37 @@ impl Storage for ClickHouseBackend {
 
     fn breakdown(&self, query: &ReportQuery, dimension: Dimension) -> Result<Vec<BreakdownRow>> {
         let rows = self.query(&crate::query::breakdown(query, dimension, &ChDialect))?;
-        Ok(rows
-            .iter()
-            .map(|row| BreakdownRow {
-                name: text_of(row, "name").unwrap_or_default(),
-                value: int_of(row, "value"),
-                url: None,
-                date: None,
-            })
-            .collect())
+        rows.iter()
+            .map(|row| crate::row::breakdown_row(&ChRow(row), dimension))
+            .collect()
     }
 
     fn country_metrics(&self, query: &ReportQuery) -> Result<Vec<CountryMetrics>> {
         let rows = self.query(&crate::query::country_metrics(query, &ChDialect))?;
-        Ok(rows
-            .iter()
-            .map(|row| CountryMetrics {
-                name: text_of(row, "name").unwrap_or_default(),
-                pageviews: int_of(row, "pageviews"),
-                visitors: int_of(row, "visitors"),
-                visits: int_of(row, "visits"),
-            })
-            .collect())
+        rows.iter()
+            .map(|row| crate::row::country_metrics_row(&ChRow(row)))
+            .collect()
     }
 
     fn timeseries(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
         let rows = self.query(&crate::query::timeseries(query, &ChDialect))?;
-        Ok(rows
-            .iter()
-            .map(|row| BreakdownRow {
-                name: text_of(row, "bucket").unwrap_or_default(),
-                value: int_of(row, "value"),
-                url: None,
-                date: None,
-            })
-            .collect())
+        rows.iter()
+            .map(|row| crate::row::timeseries_row(&ChRow(row)))
+            .collect()
     }
 
     fn events(&self, query: &ReportQuery) -> Result<Vec<BreakdownRow>> {
         let rows = self.query(&crate::query::events(query, &ChDialect))?;
-        Ok(rows
-            .iter()
-            .map(|row| BreakdownRow {
-                name: text_of(row, "name").unwrap_or_default(),
-                value: int_of(row, "value"),
-                url: None,
-                date: None,
-            })
-            .collect())
+        rows.iter()
+            .map(|row| crate::row::events_row(&ChRow(row)))
+            .collect()
     }
 
     fn query_strings(&self, query: &ReportQuery) -> Result<Vec<(String, i64)>> {
         let rows = self.query(&crate::query::query_strings(query, &ChDialect))?;
-        Ok(rows
-            .iter()
-            .map(|row| {
-                (
-                    text_of(row, "url_query").unwrap_or_default(),
-                    int_of(row, "value"),
-                )
-            })
-            .collect())
+        rows.iter()
+            .map(|row| crate::row::query_strings_row(&ChRow(row)))
+            .collect()
     }
 
     fn event_log(&self, query: &ReportQuery) -> Result<Vec<EventRow>> {

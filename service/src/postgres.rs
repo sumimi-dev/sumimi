@@ -1497,17 +1497,7 @@ impl Storage for PostgresBackend {
             let rows = client.query(statement.sql.as_str(), &params).await?;
             let mut out = Vec::with_capacity(rows.len());
             for row in &rows {
-                let name: String = row.try_get(0)?;
-                out.push(BreakdownRow {
-                    url: if dimension == Dimension::Url {
-                        Some(name.clone())
-                    } else {
-                        None
-                    },
-                    name,
-                    value: bigint(row, 1)?,
-                    date: None,
-                });
+                out.push(crate::row::breakdown_row(&PgRow(row), dimension)?);
             }
             Ok(out)
         })
@@ -1522,12 +1512,7 @@ impl Storage for PostgresBackend {
             let rows = client.query(statement.sql.as_str(), &params).await?;
             let mut out = Vec::with_capacity(rows.len());
             for row in &rows {
-                out.push(CountryMetrics {
-                    name: row.try_get(0)?,
-                    pageviews: bigint(row, 1)?,
-                    visitors: bigint(row, 2)?,
-                    visits: bigint(row, 3)?,
-                });
+                out.push(crate::row::country_metrics_row(&PgRow(row))?);
             }
             Ok(out)
         })
@@ -1542,13 +1527,7 @@ impl Storage for PostgresBackend {
             let rows = client.query(statement.sql.as_str(), &params).await?;
             let mut out = Vec::with_capacity(rows.len());
             for row in &rows {
-                let name: String = row.try_get(0)?;
-                out.push(BreakdownRow {
-                    name: name.clone(),
-                    value: bigint(row, 1)?,
-                    url: None,
-                    date: Some(name),
-                });
+                out.push(crate::row::timeseries_row(&PgRow(row))?);
             }
             Ok(out)
         })
@@ -1563,7 +1542,7 @@ impl Storage for PostgresBackend {
             let rows = client.query(statement.sql.as_str(), &params).await?;
             let mut out = Vec::with_capacity(rows.len());
             for row in &rows {
-                out.push((row.try_get(0)?, row.try_get(1)?));
+                out.push(crate::row::query_strings_row(&PgRow(row))?);
             }
             Ok(out)
         })
@@ -1578,12 +1557,7 @@ impl Storage for PostgresBackend {
             let rows = client.query(statement.sql.as_str(), &params).await?;
             let mut out = Vec::with_capacity(rows.len());
             for row in &rows {
-                out.push(BreakdownRow {
-                    name: row.try_get(0)?,
-                    value: bigint(row, 1)?,
-                    url: None,
-                    date: None,
-                });
+                out.push(crate::row::events_row(&PgRow(row))?);
             }
             Ok(out)
         })
