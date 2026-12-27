@@ -197,11 +197,6 @@ pub async fn run() -> Result<()> {
     }
 }
 
-/// Run the server on the current Tokio runtime.
-pub async fn serve_on_runtime(args: ServeArgs) -> Result<()> {
-    serve(args).await
-}
-
 /// The instance's own website — **the dashboard, watched by the dashboard.**
 ///
 /// **It is made once** ⇒ ⇒ (the id is kept in the instance's settings ⇒ ⇒)

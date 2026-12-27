@@ -1756,39 +1756,6 @@ pub fn seal_due_uptime(
     Ok(total)
 }
 
-/// Delete the hot rows of the days that were sealed.
-///
-/// **Only after the backup is verified** — a shard that was not uploaded (or
-/// whose copy could not be read back) is not a backup, and the rows stay where
-/// they are.
-pub fn delete_sealed(
-    conn: &Connection,
-    catalog: &str,
-    site: &str,
-    day: NaiveDate,
-) -> Result<()> {
-    let end = day.and_hms_opt(0, 0, 0).unwrap() + Duration::days(1);
-    delete_hot(conn, catalog, site, end)
-}
-
-/// Delete the rows of a site that are older than the given moment.
-///
-/// The rows of the property table go with their events.
-fn delete_hot(
-    conn: &Connection,
-    catalog: &str,
-    site: &str,
-    before: NaiveDateTime,
-) -> Result<()> {
-    for table in ["revenue", "website_event"] {
-        conn.execute(
-            &format!("DELETE FROM {catalog}.{table} WHERE website_id = ? AND created_at < ?"),
-            duckdb::params![site, before],
-        )?;
-    }
-    Ok(())
-}
-
 /// Merge the parts that are complete into one shard each.
 ///
 /// A part is **complete** when every one of its days has been sealed — that

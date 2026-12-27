@@ -986,15 +986,6 @@ pub fn threads_for(memory_limit: &str, cores: usize) -> usize {
     by_budget.min(cores.max(1))
 }
 
-/// The thread count the two budgets imply.
-///
-/// 128 MB → 2 threads, 256 MB → 4 threads. The numbers are the design: a
-/// parallel `COUNT(DISTINCT …)` builds one hash table per thread, so the
-/// memory a query needs scales with the thread count.
-pub fn threads_for_budget(memory_limit: &str) -> usize {
-    threads_for(memory_limit, std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
