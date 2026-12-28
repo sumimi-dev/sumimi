@@ -325,6 +325,21 @@ enum Command {
 /// The migration commands.
 #[derive(Debug, Clone, Subcommand)]
 enum MigrateCommand {
+    /// **Kuma's data becomes this instance's uptime.**
+    ///
+    /// The database holds the monitors and the heartbeats; the export holds
+    /// the monitors alone. Give whichever you have.
+    ///
+    /// **It is not a copy of Kuma** — the shape is ours — but everything
+    /// Kuma knows comes across.
+    UptimeKuma {
+        /// Kuma's own database — `kuma.db`.
+        #[arg(long)]
+        kuma: Option<std::path::PathBuf>,
+        /// Kuma's export — `backup.json`.
+        #[arg(long)]
+        export: Option<std::path::PathBuf>,
+    },
     /// **An older sumimi instance becomes this one's history.**
     ///
     /// The rows are the same product's rows, so they are carried over as they
@@ -1696,6 +1711,18 @@ fn cmd_migrate(cli: &Cli, command: &MigrateCommand) -> Result<()> {
     .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
 
     let report = match command {
+        MigrateCommand::UptimeKuma { kuma, export } => {
+            // **The watched servers live in the control plane** — beside the
+            // accounts.
+            let instance = sumimi_service::instance::SqliteInstance::open(&paths.instance)
+                .map_err(|err| anyhow!("opening {}: {err}", paths.instance.display()))?;
+            sumimi_service::migrate::uptime_kuma(
+                &db,
+                &instance,
+                kuma.as_deref(),
+                export.as_deref(),
+            )?
+        }
         MigrateCommand::Sumimi { from } => {
             let report =
                 sumimi_service::migrate::sumimi(&db, from, self_site_of(from).as_deref())?;

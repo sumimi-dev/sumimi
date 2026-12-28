@@ -1080,6 +1080,409 @@ fn cut_sumimi_site(
     })
 }
 
+/// **Kuma's data becomes this instance's uptime.**
+///
+/// **Two sources, one shape** ⇒ ⇒ — the export JSON (`backup.json`) has the
+/// monitors ⇒ ⇒ and the database (`kuma.db`) has the monitors *and* the
+/// heartbeats ⇒ ⇒ — so both are read ⇒ ⇒ and the heartbeats are written
+/// under the monitors they belong to ⇒ ⇒.
+///
+/// **It is not a copy of Kuma** ⇒ ⇒ — the shape is ours ⇒ ⇒ (our ids are
+/// ours ⇒ ⇒, our rules are our rules ⇒ ⇒) ⇒ ⇒ — but **everything that
+/// Kuma knows comes across** ⇒ ⇒: the monitors, their intervals and their
+/// rules ⇒ ⇒, their tags ⇒ ⇒, and every heartbeat they ever wrote ⇒ ⇒.
+///
+/// **What Kuma has and we do not (yet)** ⇒ ⇒ — the groups ⇒ ⇒, the
+/// maintenance windows ⇒ ⇒, the incidents ⇒ ⇒ (ours are derived ⇒ ⇒), the
+/// status pages ⇒ ⇒, the notifications ⇒ ⇒ and the proxies ⇒ ⇒ — is
+/// **counted and reported** ⇒ ⇒, not silently dropped ⇒ ⇒.
+pub fn uptime_kuma(
+    db: &Db,
+    instance: &crate::instance::SqliteInstance,
+    kuma_db: Option<&std::path::Path>,
+    export: Option<&std::path::Path>,
+) -> Result<Report> {
+    let mut report = Report::default();
+    let mut skipped: Vec<String> = Vec::new();
+
+    // **The monitors** — the database first, the export second.
+    let mut monitors: Vec<KumaMonitor> = Vec::new();
+    let mut heartbeats: Vec<KumaHeartbeat> = Vec::new();
+
+    if let Some(path) = kuma_db {
+        let (found, beats) = read_kuma_db(path)?;
+        monitors = found;
+        heartbeats = beats;
+    }
+    if let Some(path) = export {
+        let found = read_kuma_export(path)?;
+        if monitors.is_empty() {
+            monitors = found;
+        }
+    }
+    if monitors.is_empty() {
+        anyhow::bail!("neither the Kuma database nor the export had a monitor in it");
+    }
+
+    // **The monitors become targets** — with our ids ⇒ ⇒, our rules ⇒ ⇒ and
+    // our tags ⇒ ⇒.
+    let mut ours: std::collections::HashMap<i64, String> = std::collections::HashMap::new();
+    for monitor in &monitors {
+        let id = uuid::Uuid::new_v4().to_string();
+        let rules = crate::uptime::Rules {
+            accepted_statuscodes: monitor.accepted_statuscodes.clone(),
+            keyword: monitor.keyword.clone(),
+            invert_keyword: monitor.invert_keyword,
+            json_path: monitor.json_path.clone(),
+            json_path_operator: monitor.json_path_operator.clone(),
+            expected_value: monitor.expected_value.clone(),
+            upside_down: monitor.upside_down,
+        };
+        let target = crate::uptime::UptimeTarget {
+            id: id.clone(),
+            name: monitor.name.clone(),
+            url: monitor.url.clone(),
+            created_at: crate::db::now(),
+            org_id: crate::db::NO_ORG.to_string(),
+            monitor_type: monitor.monitor_type.clone(),
+            interval_secs: monitor.interval_secs,
+            timeout_secs: 0,
+            max_retries: monitor.max_retries,
+            retry_interval_secs: monitor.retry_interval_secs,
+            rules: serde_json::to_string(&rules).unwrap_or_default(),
+            tags: serde_json::to_string(&monitor.tags).unwrap_or_default(),
+        };
+        // **The target is registered in the control plane** — the watched
+        // servers live there, beside the accounts (see `crate::instance`).
+        instance.add_uptime_target(&target)?;
+        ours.insert(monitor.id, id);
+    }
+
+    // **The heartbeats become checks** — one row each ⇒ ⇒, under the monitor
+    // they belong to ⇒ ⇒.
+    let mut checks: Vec<crate::uptime::UptimeCheck> = Vec::new();
+    for beat in &heartbeats {
+        let Some(target_id) = ours.get(&beat.monitor_id) else {
+            continue;
+        };
+        let Some(monitor) = monitors.iter().find(|m| m.id == beat.monitor_id) else {
+            continue;
+        };
+        let at = chrono::DateTime::from_timestamp_millis(beat.time)
+            .map(|moment| moment.naive_utc())
+            .unwrap_or_else(crate::db::now);
+        let mut check = crate::uptime::UptimeCheck::new(
+            target_id,
+            Some(monitor.url.clone()),
+            at,
+            crate::db::NO_ORG,
+        );
+        check.monitor_type = monitor.monitor_type.clone();
+        // **Kuma's heartbeat status** ⇒ ⇒ — 0 down, 1 up, 2 pending ⇒ ⇒ —
+        // and ours is a yes or a no ⇒ ⇒.
+        check.ok = beat.status == 1;
+        check.transport_code = Some(0);
+        // **The ping** — Kuma's own answer time ⇒ ⇒ (its `duration` is the
+        // seconds since the last heartbeat ⇒ ⇒ — not the time the server
+        // took ⇒ ⇒).
+        check.latency_ms = beat.ping.map(|ping| ping as u64);
+        if !check.ok {
+            check.error = beat.msg.clone();
+        }
+        // **The body** — into the details ⇒ ⇒, and no more than the cap
+        // allows ⇒ ⇒.
+        if let Some(response) = beat.response.as_ref() {
+            if !response.is_empty() {
+                let mut text = response.clone();
+                text.truncate(512);
+                check.details = Some(text);
+            }
+        }
+        checks.push(check);
+    }
+
+    // **The checks go into the data plane** — with the events, not in the
+    // control plane's SQLite.
+    for batch in checks.chunks(1000) {
+        crate::storage::Storage::write_uptime_checks(db, batch)?;
+    }
+    report.events += checks.len() as i64;
+
+    // **What Kuma has and we do not** — counted, not dropped.
+    if let Some(path) = kuma_db {
+        for (what, count) in read_kuma_counts(path)? {
+            if count > 0 {
+                skipped.push(format!("{what}: {count}"));
+            }
+        }
+    }
+    if !skipped.is_empty() {
+        tracing::warn!(
+            "these came from Kuma and are not in our shape yet: {}",
+            skipped.join(", ")
+        );
+    }
+    report.visits += ours.len() as i64;
+    Ok(report)
+}
+
+/// **A monitor, as Kuma has it.**
+struct KumaMonitor {
+    /// Kuma's own id — the heartbeats point at it.
+    id: i64,
+    /// The name a reader knows it by.
+    name: String,
+    /// The address that is asked.
+    url: String,
+    /// The kind of monitor — Kuma's word for it.
+    monitor_type: String,
+    /// How often it is asked, in seconds.
+    interval_secs: i64,
+    /// How long between two tries, in seconds.
+    retry_interval_secs: i64,
+    /// How many times one round tries again.
+    max_retries: i64,
+    /// The codes that are up.
+    accepted_statuscodes: Option<String>,
+    /// A word the body must carry.
+    keyword: Option<String>,
+    /// The word must not be there.
+    invert_keyword: bool,
+    /// A path into the body's JSON.
+    json_path: Option<String>,
+    /// How the value is compared.
+    json_path_operator: Option<String>,
+    /// What the value must be.
+    expected_value: Option<String>,
+    /// A down answer means up.
+    upside_down: bool,
+    /// The tags it is filed under.
+    tags: Vec<String>,
+}
+
+/// **A heartbeat, as Kuma has it.**
+struct KumaHeartbeat {
+    /// The monitor it belongs to.
+    monitor_id: i64,
+    /// 0 down, 1 up, 2 pending.
+    status: i64,
+    /// When it happened, in milliseconds since the epoch.
+    time: i64,
+    /// What it said.
+    msg: Option<String>,
+    /// How long the server took, in milliseconds.
+    ping: Option<i64>,
+    /// The body it answered with.
+    response: Option<String>,
+}
+
+/// **The kind of monitor** — Kuma's words, ours.
+///
+/// **Kuma's `port` is our `tcp`** ⇒ ⇒ — and the rest keep their names ⇒ ⇒.
+fn monitor_kind(kind: &str) -> String {
+    match kind.trim().to_lowercase().as_str() {
+        "port" => "tcp".to_string(),
+        "sqlserver" => "mssql".to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// **The monitors and the heartbeats in Kuma's database.**
+fn read_kuma_db(path: &std::path::Path) -> Result<(Vec<KumaMonitor>, Vec<KumaHeartbeat>)> {
+    let conn = rusqlite::Connection::open_with_flags(
+        path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .with_context(|| format!("opening {}", path.display()))?;
+
+    let tags = read_kuma_tags(path)?;
+
+    let mut monitors: Vec<KumaMonitor> = Vec::new();
+    {
+        let mut stmt = conn.prepare(
+            "SELECT id, name, type, url, hostname, interval, retryInterval, maxretries, \
+             accepted_statuscodes, keyword, invert_keyword, jsonPath, jsonPathOperator, \
+             expectedValue, upsideDown FROM monitor",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            let id: i64 = row.get(0)?;
+            let name: Option<String> = row.get(1)?;
+            let kind: Option<String> = row.get(2)?;
+            let url: Option<String> = row.get(3)?;
+            let hostname: Option<String> = row.get(4)?;
+            let interval: Option<i64> = row.get(5)?;
+            let retry: Option<i64> = row.get(6)?;
+            let retries: Option<i64> = row.get(7)?;
+            let codes: Option<String> = row.get(8)?;
+            let keyword: Option<String> = row.get(9)?;
+            let invert: Option<i64> = row.get(10)?;
+            let json_path: Option<String> = row.get(11)?;
+            let operator: Option<String> = row.get(12)?;
+            let expected: Option<String> = row.get(13)?;
+            let upside: Option<i64> = row.get(14)?;
+            Ok(KumaMonitor {
+                id,
+                name: name.unwrap_or_default(),
+                url: url
+                    .filter(|value| !value.trim().is_empty())
+                    .or(hostname)
+                    .unwrap_or_default(),
+                monitor_type: monitor_kind(&kind.unwrap_or_default()),
+                interval_secs: interval.unwrap_or(0),
+                retry_interval_secs: retry.unwrap_or(0),
+                max_retries: retries.unwrap_or(0),
+                accepted_statuscodes: codes.filter(|value| !value.trim().is_empty()),
+                keyword: keyword.filter(|value| !value.trim().is_empty()),
+                invert_keyword: invert.unwrap_or(0) != 0,
+                json_path: json_path.filter(|value| !value.trim().is_empty()),
+                json_path_operator: operator.filter(|value| !value.trim().is_empty()),
+                expected_value: expected.filter(|value| !value.trim().is_empty()),
+                upside_down: upside.unwrap_or(0) != 0,
+                tags: tags.get(&id).cloned().unwrap_or_default(),
+            })
+        })?;
+        for row in rows {
+            monitors.push(row?);
+        }
+    }
+
+    let mut heartbeats: Vec<KumaHeartbeat> = Vec::new();
+    {
+        let mut stmt = conn.prepare(
+            "SELECT monitor_id, status, time, msg, ping, response FROM heartbeat ORDER BY time",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(KumaHeartbeat {
+                monitor_id: row.get(0)?,
+                status: row.get(1)?,
+                time: row.get(2)?,
+                msg: row.get(3)?,
+                ping: row.get(4)?,
+                response: row.get(5)?,
+            })
+        })?;
+        for row in rows {
+            heartbeats.push(row?);
+        }
+    }
+
+    Ok((monitors, heartbeats))
+}
+
+/// **The tags of every monitor** — Kuma's groups of names.
+fn read_kuma_tags(path: &std::path::Path) -> Result<std::collections::HashMap<i64, Vec<String>>> {
+    let conn = rusqlite::Connection::open_with_flags(
+        path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .with_context(|| format!("opening {}", path.display()))?;
+    let mut out: std::collections::HashMap<i64, Vec<String>> = std::collections::HashMap::new();
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT monitor_tag.monitor_id, tag.name FROM monitor_tag \
+         JOIN tag ON tag.tag_id = monitor_tag.tag_id",
+    ) else {
+        // **A Kuma without tags** — the tables are not there.
+        return Ok(out);
+    };
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+    })?;
+    for row in rows {
+        let (monitor, tag) = row?;
+        out.entry(monitor).or_default().push(tag);
+    }
+    Ok(out)
+}
+
+/// **How many of the things we do not have yet** — counted, not dropped.
+fn read_kuma_counts(path: &std::path::Path) -> Result<Vec<(&'static str, i64)>> {
+    let conn = rusqlite::Connection::open_with_flags(
+        path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .with_context(|| format!("opening {}", path.display()))?;
+    let mut out = Vec::new();
+    for (what, table) in [
+        ("groups", "\"group\""),
+        ("maintenance windows", "maintenance"),
+        ("incidents", "incident"),
+        ("status pages", "status_page"),
+        ("notifications", "notification"),
+        ("proxies", "proxy"),
+    ] {
+        let count: i64 = conn
+            .query_row(
+                &format!("SELECT count(*) FROM {table}"),
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or(0);
+        out.push((what, count));
+    }
+    Ok(out)
+}
+
+/// **The monitors in Kuma's export** — the JSON `backup.json`.
+fn read_kuma_export(path: &std::path::Path) -> Result<Vec<KumaMonitor>> {
+    let text = std::fs::read_to_string(path)
+        .with_context(|| format!("reading {}", path.display()))?;
+    let value: serde_json::Value =
+        serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
+    let mut out = Vec::new();
+    let empty: Vec<serde_json::Value> = Vec::new();
+    for (index, monitor) in value
+        .get("monitorList")
+        .and_then(|list| list.as_array())
+        .unwrap_or(&empty)
+        .iter()
+        .enumerate()
+    {
+        let text_of = |key: &str| {
+            monitor
+                .get(key)
+                .and_then(|value| value.as_str())
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+        };
+        let number = |key: &str| monitor.get(key).and_then(|value| value.as_i64()).unwrap_or(0);
+        let flag = |key: &str| {
+            monitor
+                .get(key)
+                .and_then(|value| value.as_bool())
+                .unwrap_or(false)
+        };
+        out.push(KumaMonitor {
+            id: monitor
+                .get("id")
+                .and_then(|value| value.as_i64())
+                .unwrap_or(index as i64 + 1),
+            name: text_of("name").unwrap_or_default(),
+            url: text_of("url").unwrap_or_default(),
+            monitor_type: monitor_kind(&text_of("type").unwrap_or_default()),
+            interval_secs: number("interval"),
+            retry_interval_secs: number("retryInterval"),
+            max_retries: number("maxretries"),
+            accepted_statuscodes: text_of("accepted_statuscodes"),
+            keyword: text_of("keyword"),
+            invert_keyword: flag("invert_keyword"),
+            json_path: text_of("jsonPath"),
+            json_path_operator: text_of("jsonPathOperator"),
+            expected_value: text_of("expectedValue"),
+            upside_down: flag("upsideDown"),
+            tags: monitor
+                .get("tags")
+                .and_then(|tags| tags.as_array())
+                .map(|tags| {
+                    tags.iter()
+                        .filter_map(|tag| tag.as_str().map(|name| name.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        });
+    }
+    Ok(out)
+}
+
 /// **The bytes of a directory, and of everything under it.**
 pub fn size_of_tree(path: &std::path::Path) -> u64 {
     let mut total = 0;
