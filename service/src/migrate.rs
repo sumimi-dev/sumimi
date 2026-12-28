@@ -1180,13 +1180,17 @@ pub fn uptime_kuma(
         check.monitor_type = monitor.monitor_type.clone();
         // **Kuma's heartbeat status** ⇒ ⇒ — 0 down, 1 up, 2 pending ⇒ ⇒ —
         // and ours is a yes or a no ⇒ ⇒.
-        check.ok = beat.status == 1;
+        check.status = if beat.status == 1 {
+            crate::uptime::STATUS_UP
+        } else {
+            crate::uptime::STATUS_DOWN
+        };
         check.transport_code = Some(0);
         // **The ping** — Kuma's own answer time ⇒ ⇒ (its `duration` is the
         // seconds since the last heartbeat ⇒ ⇒ — not the time the server
         // took ⇒ ⇒).
         check.latency_ms = beat.ping.map(|ping| ping as u64);
-        if !check.ok {
+        if !check.is_up() {
             check.error = beat.msg.clone();
         }
         // **The body** — into the details ⇒ ⇒, and no more than the cap

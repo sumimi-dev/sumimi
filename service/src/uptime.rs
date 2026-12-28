@@ -62,8 +62,9 @@ pub struct UptimeCheck {
     pub monitor_type: String,
     /// When the check happened.
     pub at: NaiveDateTime,
-    /// Did the website answer?
-    pub ok: bool,
+    /// **The status of the check** — one of the five values (see
+    /// [`STATUS_UP`] and its neighbours).
+    pub status: i16,
     /// The HTTP status code, if the server answered at all.
     ///
     /// **It is the HTTP code, and it says so** — the uptime is HTTP for the
@@ -92,12 +93,6 @@ pub struct UptimeCheck {
     /// order of the pipeline (the name, then the connection, then the
     /// handshake, then the answer) ⇒ ⇒ ⇒.
     pub transport_code: Option<i16>,
-    /// **The business check's code** — null when there is no business check.
-    ///
-    /// This is where a keyword or a json query lands: the server answered
-    /// (so `http_code` is set) but the thing we asked for was not in the
-    /// answer (so this is not zero).
-    pub biz_code: Option<i16>,
     /// How long it took, in milliseconds.
     pub latency_ms: Option<u64>,
     /// **Which attempt of the round** — `0` is the first try.
@@ -126,6 +121,11 @@ pub struct UptimeCheck {
 }
 
 impl UptimeCheck {
+    /// **Did it answer?** — the status says so.
+    pub fn is_up(&self) -> bool {
+        self.status == STATUS_UP
+    }
+
     /// **A check with nothing known yet** — the target, the address and the
     /// moment. Everything else the checker fills in.
     ///
@@ -138,10 +138,9 @@ impl UptimeCheck {
             url,
             monitor_type: "http".to_string(),
             at,
-            ok: false,
+            status: STATUS_DOWN,
             http_code: None,
             transport_code: None,
-            biz_code: None,
             latency_ms: None,
             attempt_no: 0,
             is_final: true,
@@ -170,10 +169,20 @@ pub fn check_from_row(row: &dyn crate::row::Row) -> anyhow::Result<UptimeCheck> 
         at: row
             .time("checked_at")?
             .ok_or_else(|| anyhow::anyhow!("the check has no moment"))?,
-        ok: row.bool("ok")?.unwrap_or(false),
+        // **The status** ⇒ ⇒ — the column of the new shape ⇒ ⇒; a shard
+        // from before the change carries the yes or no instead ⇒ ⇒, and that
+        // one is read as up or down ⇒ ⇒ ⇒.
+        status: match row.int("status") {
+            Ok(Some(value)) => value as i16,
+            _ => match row.bool("ok") {
+                Ok(Some(true)) => STATUS_UP,
+                Ok(Some(false)) => STATUS_DOWN,
+                _ => STATUS_UNKNOWN,
+            },
+        },
         http_code: row.int("http_code")?.map(|code| code as u16),
         transport_code: row.int("transport_code")?.map(|code| code as i16),
-        biz_code: row.int("biz_code")?.map(|code| code as i16),
+
         latency_ms: row.int("latency_ms")?.map(|latency| latency as u64),
         attempt_no: row.int("attempt_no")?.unwrap_or(0) as i16,
         is_final: row.bool("is_final")?.unwrap_or(true),
@@ -358,6 +367,25 @@ impl Rules {
 
 /// **How much of a body is kept** — 512 bytes, the cap the design says.
 const BODY_LIMIT: usize = 512;
+
+/// **The status of a check** — the five values, the way Kuma has four.
+///
+/// | the value | the name | when |
+/// |---:|---|---|
+/// | 0 | down | it did not answer, and we can say it is not our fault |
+/// | 1 | up | it answered |
+/// | 2 | pending | an earlier try of the round — not the verdict |
+/// | 3 | maintenance | a maintenance window covers it |
+/// | 4 | unknown | **we cannot tell** — our network is down, or our probe is |
+///
+/// **The numbers are Kuma's** ⇒ ⇒ (down 0, up 1, pending 2, maintenance 3
+/// ⇒ ⇒) ⇒ ⇒ — and the fifth is ours ⇒ ⇒ (Kuma has no such state ⇒ ⇒ — we
+/// are finer ⇒ ⇒, and Kuma's shape comes out of ours ⇒ ⇒) ⇒ ⇒ ⇒.
+pub const STATUS_DOWN: i16 = 0;
+pub const STATUS_UP: i16 = 1;
+pub const STATUS_PENDING: i16 = 2;
+pub const STATUS_MAINTENANCE: i16 = 3;
+pub const STATUS_UNKNOWN: i16 = 4;
 
 /// What a check found.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -595,15 +623,61 @@ impl Checker {
         org_id: &str,
         rules: &Rules,
     ) -> UptimeCheck {
+        self.record_attempt(target_id, url, org_id, rules, 0, true)
+    }
+
+    /// **One round** — the tries of it, one row each.
+    ///
+    /// **The rows before the last one are pending** ⇒ ⇒ — the round has not
+    /// answered yet ⇒ ⇒ — and the last one is the verdict ⇒ ⇒ (Kuma's rule:
+    /// every retry is its own row ⇒ ⇒ and the ones before the last are
+    /// PENDING ⇒ ⇒) ⇒ ⇒ ⇒.
+    pub fn record_round(
+        &self,
+        target_id: &str,
+        url: &str,
+        org_id: &str,
+        rules: &Rules,
+        max_retries: i64,
+        retry_interval_secs: i64,
+    ) -> Vec<UptimeCheck> {
+        let mut rows = Vec::new();
+        let mut attempt: i64 = 0;
+        loop {
+            let last = attempt >= max_retries;
+            let check = self.record_attempt(target_id, url, org_id, rules, attempt as i16, last);
+            let down = check.status == STATUS_DOWN;
+            rows.push(check);
+            if last || !down || attempt >= max_retries {
+                break;
+            }
+            attempt += 1;
+            if retry_interval_secs > 0 {
+                std::thread::sleep(std::time::Duration::from_secs(retry_interval_secs as u64));
+            }
+        }
+        rows
+    }
+
+    /// **One try of the round** — the rows before the last one are pending.
+    pub fn record_attempt(
+        &self,
+        target_id: &str,
+        url: &str,
+        org_id: &str,
+        rules: &Rules,
+        attempt_no: i16,
+        is_final: bool,
+    ) -> UptimeCheck {
         let at = crate::db::now();
         let started = Instant::now();
-        let (ok, http_code, transport_code, latency_ms, error, details, network_ok) =
+        let (status, http_code, transport_code, latency_ms, error, details, network_ok) =
             match self.request(url, rules) {
                 Ok((http_code, body)) => {
                     let latency = started.elapsed().as_millis() as u64;
                     if rules.accepts(http_code, body.as_deref()) {
                         (
-                            true,
+                            STATUS_UP,
                             Some(http_code),
                             Some(0),
                             Some(latency),
@@ -613,7 +687,7 @@ impl Checker {
                         )
                     } else {
                         (
-                            false,
+                            STATUS_DOWN,
                             Some(http_code),
                             Some(0),
                             Some(latency),
@@ -637,7 +711,14 @@ impl Checker {
                         )
                     };
                     (
-                        false,
+                        // **The references answered** ⇒ ⇒ — so it is the
+                        // site's fault ⇒ ⇒ and it is down ⇒ ⇒; **they did
+                        // not** ⇒ ⇒ — then we cannot tell ⇒ ⇒.
+                        if references.is_empty() {
+                            STATUS_DOWN
+                        } else {
+                            STATUS_UNKNOWN
+                        },
                         None,
                         Some(transport_code),
                         None,
@@ -654,16 +735,16 @@ impl Checker {
             url: Some(url.to_string()),
             monitor_type: "http".to_string(),
             at,
-            ok,
+            // **A try that is not the last one is pending** ⇒ ⇒ — the round
+            // has not answered yet ⇒ ⇒.
+            status: if is_final { status } else { STATUS_PENDING },
             http_code,
             transport_code,
-            // **No business check yet** — the column is open, the rule is not.
-            biz_code: None,
             latency_ms,
-            // **One try for now** — the retry ladder comes later, and these
-            // two columns are what it will fill.
-            attempt_no: 0,
-            is_final: true,
+            // **Which try of the round** ⇒ ⇒ — and whether it is the last one
+            // ⇒ ⇒ (the one that is the verdict ⇒ ⇒).
+            attempt_no,
+            is_final,
             error,
             details,
             network_ok,
@@ -815,7 +896,7 @@ impl TargetState {
         let mut up = Vec::new();
         for check in &latest {
             let address = check.url.clone().unwrap_or_default();
-            if check.ok {
+            if check.is_up() {
                 up.push(address);
             } else if check.network_ok == Some(false) {
                 unknown.push(address);
@@ -865,7 +946,7 @@ impl Availability {
     pub fn of(checks: &[UptimeCheck]) -> Availability {
         let total = checks.len();
         let unknown = checks.iter().filter(|check| check.network_ok == Some(false)).count();
-        let answered: Vec<&UptimeCheck> = checks.iter().filter(|check| check.ok).collect();
+        let answered: Vec<&UptimeCheck> = checks.iter().filter(|check| check.is_up()).collect();
         let up = answered.len();
         let counted = total - unknown;
         let percent = if counted == 0 {

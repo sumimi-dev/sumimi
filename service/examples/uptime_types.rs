@@ -868,7 +868,11 @@ fn read_checks(csv: &Path) -> Vec<sumimi_service::uptime::UptimeCheck> {
             .map(|moment| moment.naive_utc())
             .unwrap_or_default();
         out.push(sumimi_service::uptime::UptimeCheck {
-            ok: f[3] == "1",
+            status: if f[3] == "1" {
+                sumimi_service::uptime::STATUS_UP
+            } else {
+                sumimi_service::uptime::STATUS_DOWN
+            },
             http_code: empty(f[4]).and_then(|v| v.parse().ok()),
             latency_ms: empty(f[5]).and_then(|v| v.parse().ok()),
             error: empty(f[6]).map(|v| v.to_string()),

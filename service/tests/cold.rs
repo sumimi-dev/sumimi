@@ -503,7 +503,11 @@ fn the_uptime_has_a_cold_tier_of_its_own() {
     let now = chrono::Utc::now().naive_utc();
     let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..24)
         .map(|index| sumimi_service::uptime::UptimeCheck {
-            ok: index % 5 != 0,
+            status: if index % 5 != 0 {
+                sumimi_service::uptime::STATUS_UP
+            } else {
+                sumimi_service::uptime::STATUS_DOWN
+            },
             http_code: Some(200),
             latency_ms: Some(100 + index as u64),
             error: None,
@@ -600,7 +604,7 @@ fn the_uptime_rows_have_a_retention_window() {
     let now = chrono::Utc::now().naive_utc();
     let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..12)
         .map(|index| sumimi_service::uptime::UptimeCheck {
-            ok: true,
+            status: sumimi_service::uptime::STATUS_UP,
             http_code: Some(200),
             latency_ms: Some(120),
             error: None,
@@ -665,7 +669,7 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
     let now = chrono::Utc::now().naive_utc();
     let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..40)
         .map(|index| sumimi_service::uptime::UptimeCheck {
-            ok: true,
+            status: sumimi_service::uptime::STATUS_UP,
             http_code: Some(200),
             latency_ms: Some(120),
             error: None,

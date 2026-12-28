@@ -236,7 +236,7 @@ fn the_record_says_what_happened() {
 
     let check = checker.record("w1", &format!("http://127.0.0.1:{port}/"), ORG, &sumimi_service::uptime::Rules::default());
     assert_eq!(check.target_id, "w1");
-    assert!(check.ok, "the site answered");
+    assert!(check.is_up(), "the site answered");
     assert_eq!(check.http_code, Some(200));
     assert!(check.latency_ms.is_some());
     assert!(check.error.is_none());
@@ -248,7 +248,7 @@ fn the_record_says_what_happened() {
     // A site that does not answer, with a fine network.
     let dead = closed_port();
     let check = checker.record("w1", &format!("http://127.0.0.1:{dead}/"), ORG, &sumimi_service::uptime::Rules::default());
-    assert!(!check.ok);
+    assert!(!check.is_up());
     assert_eq!(check.network_ok, Some(true), "the network was fine");
     // **The stage is in the row** — the connection was refused, and the row
     // says so without the text having to be read.
@@ -271,8 +271,12 @@ fn the_record_says_what_happened() {
 #[test]
 fn the_availability_leaves_out_what_it_cannot_know() {
     let now = chrono::Utc::now().naive_utc();
-    let check = |ok: bool, network_ok: Option<bool>| UptimeCheck {
-        ok,
+    let check = |up: bool, network_ok: Option<bool>| UptimeCheck {
+        status: if up {
+            sumimi_service::uptime::STATUS_UP
+        } else {
+            sumimi_service::uptime::STATUS_DOWN
+        },
         http_code: None,
         latency_ms: Some(100),
         error: None,
@@ -317,7 +321,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
     let now = chrono::Utc::now().naive_utc();
     let checks = vec![
         UptimeCheck {
-            ok: true,
+            status: sumimi_service::uptime::STATUS_UP,
             http_code: Some(200),
             latency_ms: Some(50),
             error: None,
@@ -325,7 +329,7 @@ fn a_check_we_could_not_make_does_not_count_against_the_site() {
             ..UptimeCheck::new("w1", None, now, ORG)
         },
         UptimeCheck {
-            ok: false,
+            status: sumimi_service::uptime::STATUS_DOWN,
             http_code: None,
             latency_ms: None,
             error: Some("we were offline".to_string()),
@@ -387,8 +391,12 @@ fn the_reference_check_notices_a_dead_network() {
 #[test]
 fn the_state_of_a_server_is_the_worst_of_its_addresses() {
     let now = chrono::Utc::now().naive_utc();
-    let check = |url: &str, ok: bool, minutes_ago: i64| UptimeCheck {
-        ok,
+    let check = |url: &str, up: bool, minutes_ago: i64| UptimeCheck {
+        status: if up {
+            sumimi_service::uptime::STATUS_UP
+        } else {
+            sumimi_service::uptime::STATUS_DOWN
+        },
         http_code: None,
         latency_ms: None,
         error: None,
@@ -474,7 +482,7 @@ impl Drop for Temp {
 fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
     vec![
         UptimeCheck {
-            ok: true,
+            status: sumimi_service::uptime::STATUS_UP,
             http_code: Some(200),
             latency_ms: Some(123),
             error: None,
@@ -487,7 +495,7 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             )
         },
         UptimeCheck {
-            ok: false,
+            status: sumimi_service::uptime::STATUS_DOWN,
             http_code: Some(503),
             latency_ms: Some(4567),
             error: Some("the server answered with 503".to_string()),
@@ -500,7 +508,7 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             )
         },
         UptimeCheck {
-            ok: false,
+            status: sumimi_service::uptime::STATUS_DOWN,
             http_code: None,
             latency_ms: None,
             error: Some("the request timed out".to_string()),
@@ -513,7 +521,7 @@ fn checks(now: chrono::NaiveDateTime) -> Vec<UptimeCheck> {
             )
         },
         UptimeCheck {
-            ok: true,
+            status: sumimi_service::uptime::STATUS_UP,
             http_code: Some(200),
             latency_ms: Some(42),
             error: None,
@@ -554,12 +562,12 @@ fn check_the_rows(rows: &[UptimeCheck]) {
     assert_eq!(rows[0].network_ok, Some(false));
     assert_eq!(rows[0].latency_ms, None);
     assert_eq!(rows[0].http_code, None);
-    assert!(!rows[0].ok);
+    assert!(!rows[0].is_up());
 
     // **A check that succeeded says nothing about our network** — the column
     // is null, not false.
     assert_eq!(rows[2].network_ok, None);
-    assert!(rows[2].ok);
+    assert!(rows[2].is_up());
     assert_eq!(rows[2].http_code, Some(200));
     assert_eq!(rows[2].latency_ms, Some(123));
 
@@ -596,7 +604,7 @@ fn shape(rows: &[UptimeCheck]) -> Vec<Row> {
             (
                 check.target_id.clone(),
                 check.at.and_utc().timestamp_millis(),
-                check.ok,
+                check.is_up(),
                 check.http_code,
                 check.latency_ms,
                 check.error.clone(),

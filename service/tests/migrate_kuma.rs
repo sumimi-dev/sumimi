@@ -104,11 +104,11 @@ fn the_kuma_data_comes_across() {
         .unwrap();
     assert_eq!(checks.len(), 2, "both heartbeats are checks");
     // **The one that answered** — Kuma's status 1 is our yes.
-    let up = checks.iter().find(|check| check.ok).expect("one answered");
+    let up = checks.iter().find(|check| check.is_up()).expect("one answered");
     assert_eq!(up.latency_ms, Some(123), "and it took 123 ms");
     // **The one that did not** — Kuma's status 0 is our no, and its message
     // is the reason.
-    let down = checks.iter().find(|check| !check.ok).expect("one did not");
+    let down = checks.iter().find(|check| !check.is_up()).expect("one did not");
     assert!(
         down.error.as_deref().unwrap_or_default().contains("refused"),
         "and it says why"

@@ -284,7 +284,10 @@ pub const KEY_UPTIME: &str = "target_id, checked_at";
 /// **The uptime's own version segment** — the shape of the checks is changed
 /// on its own schedule ⇒ ⇒ and the web's cold layer is not washed with it
 /// ⇒ ⇒.
-pub const UPTIME_VERSION: &str = "v1";
+pub const UPTIME_VERSION: &str = "v2";
+
+/// **The version before the shape changed** — its shards are still read.
+pub const UPTIME_VERSION_OLD: &str = "v1";
 
 /// **The uptime's tree in the cold tier** — the directory it lives under.
 ///
@@ -646,16 +649,41 @@ impl Cold {
     /// web's cold layer being washed with it ⇒ ⇒ (and the other way round
     /// ⇒ ⇒).
     pub fn uptime_dir(&self, key: &str) -> PathBuf {
-        // **The key carries the version** ⇒ ⇒ (`<org>/uptime/v1` ⇒ ⇒) — so
+        // **The key carries the version** ⇒ ⇒ (`<org>/uptime/v2` ⇒ ⇒) — so
         // the tree is where the key says ⇒ ⇒.
         self.site_dir(key)
+    }
+
+    /// **The uptime's tree** — the folder the versions live in.
+    ///
+    /// **The key names one version** ⇒ ⇒ (`<org>/uptime/v2` ⇒ ⇒) — and the
+    /// tree is its parent ⇒ ⇒, because the read wants every version ⇒ ⇒.
+    pub fn uptime_tree(&self, key: &str) -> PathBuf {
+        match key.rsplit_once('/') {
+            Some((tree, _)) => self.site_dir(tree),
+            None => self.site_dir(key),
+        }
     }
 
     /// **The uptime's shards, in an org's tree** — the uptime is the org's
     /// own data ⇒ ⇒ and its tree is in the org's folder ⇒ ⇒ ⇒.
     pub fn uptime_read_expr(&self, org: &str, table: &str) -> Option<String> {
         let key = self.uptime_key(org);
-        self.read_expr_at(&self.uptime_dir(&key), table)
+        let tree = self.uptime_tree(&key);
+        // **Both versions are read** ⇒ ⇒ — the one before the shape changed
+        // and the one after it ⇒ ⇒ — and the union is by name ⇒ ⇒, so a row
+        // from the old one has no status ⇒ ⇒ and a row from the new one has
+        // no yes-or-no ⇒ ⇒ ⇒.
+        let mut parts: Vec<String> = Vec::new();
+        for version in [UPTIME_VERSION, UPTIME_VERSION_OLD] {
+            if let Some(expr) = self.read_expr_at(&tree.join(version), table) {
+                parts.push(expr);
+            }
+        }
+        if parts.is_empty() {
+            return None;
+        }
+        Some(parts.join(" UNION ALL BY NAME "))
     }
 
     /// **The key a site's shards are filed under** — the org and the site.

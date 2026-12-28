@@ -424,7 +424,7 @@ async fn an_uptime_check_is_recorded() {
     let (status, checked) = call(&app, "POST", &format!("/api/uptime/targets/{id}/check"), None).await;
     assert_eq!(status, StatusCode::OK, "the check should be recorded");
     assert_eq!(checked["check"]["targetId"], id);
-    assert!(checked["check"]["ok"].as_bool().is_some());
+    assert!(checked["check"]["status"].as_i64().is_some());
     // **The HTTP code says what it is** — the column is `http_code`, and the
     // JSON says the same. The check here is against an address that does not
     // answer, so the code is null — but the name is there.
@@ -433,11 +433,9 @@ async fn an_uptime_check_is_recorded() {
         "the check says the code in `httpCode`: {}",
         checked["check"]
     );
-    assert!(
-        checked["check"].get("status").is_none(),
-        "and not in `status`: {}",
-        checked["check"]
-    );
+    // **The status is the check's own** — down, because the address did not
+    // answer and our network was fine.
+    assert_eq!(checked["check"]["status"], 0, "the check is down");
     // **The stage the transport failed at is there too** — the address does
     // not answer, so the stage is not zero.
     assert!(

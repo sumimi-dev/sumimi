@@ -1037,11 +1037,10 @@ fn uptime_rows(checks: &[crate::uptime::UptimeCheck]) -> Vec<String> {
             "url": check.url,
             "monitor_type": check.monitor_type,
             "checked_at": moment(Some(check.at)),
-            "ok": check.ok,
+            "status": check.status as i64,
             "http_code": check.http_code.map(|code| code as u64),
             "transport_code": check.transport_code.map(|code| code as i64),
-            "biz_code": check.biz_code.map(|code| code as i64),
-            "latency_ms": check.latency_ms,
+                        "latency_ms": check.latency_ms,
             "attempt_no": check.attempt_no as i64,
             "is_final": check.is_final,
             "error": check.error,
@@ -1510,8 +1509,8 @@ fn write_otel(
     ) -> Result<Vec<crate::uptime::UptimeCheck>> {
         let limit = limit.clamp(1, 10_000);
         let statement = crate::query::Statement {
-            sql: "SELECT target_id, url, monitor_type, checked_at, ok, http_code, transport_code, \
-                        biz_code, latency_ms, attempt_no, is_final, error, details, network_ok
+            sql: "SELECT target_id, url, monitor_type, checked_at, status, http_code, transport_code, \
+                        latency_ms, attempt_no, is_final, error, details, network_ok
                   FROM uptime_check
                   WHERE target_id = {p1} AND checked_at >= toDateTime64({p2}, 3)
                   ORDER BY checked_at DESC LIMIT {p3}"

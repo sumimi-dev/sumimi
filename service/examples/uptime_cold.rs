@@ -407,7 +407,11 @@ fn main() -> Result<()> {
         let rows: Vec<sumimi_service::uptime::UptimeCheck> = checks
             .iter()
             .map(|check| sumimi_service::uptime::UptimeCheck {
-                ok: check.ok,
+                status: if check.ok {
+                    sumimi_service::uptime::STATUS_UP
+                } else {
+                    sumimi_service::uptime::STATUS_DOWN
+                },
                 http_code: check.http_code.map(|code| code as u16),
                 latency_ms: check.latency_ms.map(|latency| latency as u64),
                 error: check.error.clone(),

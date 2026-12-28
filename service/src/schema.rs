@@ -752,10 +752,14 @@ pub const UPTIME_CHECK: &[Column] = &[
     // **When.**
     Column::required("checked_at", Kind::Time),
     // **What came back.**
-    Column::required("ok", Kind::Bool),
+    // **The status of the check** — the five values (see `crate::uptime`).
+    //
+    // **It may be null** ⇒ ⇒ — a shard from before the shape changed carries
+    // the yes-or-no instead ⇒ ⇒, and the reader reads that as the status it
+    // was ⇒ ⇒ ⇒.
+    Column::new("status", Kind::Small),
     Column::new("http_code", Kind::Small),
     Column::new("transport_code", Kind::Small),
-    Column::new("biz_code", Kind::Small),
     Column::new("latency_ms", Kind::Int),
     // **Which attempt of the round.**
     Column::new("attempt_no", Kind::Small),

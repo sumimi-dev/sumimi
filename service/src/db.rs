@@ -979,7 +979,9 @@ pub fn merge_special_site(
 /// folder in ⇒ ⇒, so the shards stay readable and the version is the only
 /// thing that changes when the shape does.
 fn version_uptime_tree(tree: &Path) -> Result<()> {
-    let versioned = tree.join(crate::cold::UPTIME_VERSION);
+    // **Into the version before the change** ⇒ ⇒ — those shards are the old
+    // shape's ⇒ ⇒ and the reader knows how to read them ⇒ ⇒.
+    let versioned = tree.join(crate::cold::UPTIME_VERSION_OLD);
     if !tree.is_dir() || versioned.is_dir() {
         return Ok(());
     }
@@ -992,7 +994,9 @@ fn version_uptime_tree(tree: &Path) -> Result<()> {
         let Some(name) = path.file_name() else {
             continue;
         };
-        if name == crate::cold::UPTIME_VERSION {
+        if name == crate::cold::UPTIME_VERSION
+            || name == crate::cold::UPTIME_VERSION_OLD
+        {
             continue;
         }
         let _ = move_into(&path, &versioned.join(name));

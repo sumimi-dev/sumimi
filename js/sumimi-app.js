@@ -6821,7 +6821,7 @@
       }
       bucket.count += 1;
       if (check.networkOk === false) bucket.unknown += 1;
-      else if (check.ok) bucket.up += 1;
+      else if (check.status === 1) bucket.up += 1;
       else bucket.down += 1;
     });
     order.sort(function (a, b) { return a.start - b.start; });

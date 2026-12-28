@@ -1133,7 +1133,7 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
                 let check = checker.record(website, &endpoint, &org, &rules);
                 println!(
                     "{endpoint}: {}",
-                    if check.ok { "up" } else { "down" }
+                    if check.is_up() { "up" } else { "down" }
                 );
                 checks.push(check);
             }

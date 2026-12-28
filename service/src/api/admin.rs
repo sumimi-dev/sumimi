@@ -873,15 +873,21 @@ pub async fn check_uptime(
     // **The rules are the target's own** — what counts as up is the
     // monitor's business, not the instance's.
     let rules = crate::uptime::Rules::of(&target);
-    let check = tokio::task::spawn_blocking(move || {
-        checker.record(&target_id, &url, &org_id, &rules)
+    let max_retries = target.max_retries;
+    let retry_interval = target.retry_interval_secs;
+    let rows = tokio::task::spawn_blocking(move || {
+        checker.record_round(&target_id, &url, &org_id, &rules, max_retries, retry_interval)
     })
     .await
         .map_err(|err| ApiError::BadRequest(format!("the check failed: {err}")))?;
 
-    // **The check goes to the data plane** — with the events, not in the
-    // control plane's SQLite.
-    state.storage.write_uptime_checks(std::slice::from_ref(&check))?;
+    // **The checks go to the data plane** — with the events, not in the
+    // control plane's SQLite. The round's rows go together: the tries before
+    // the last one are pending.
+    state.storage.write_uptime_checks(&rows)?;
+    let Some(check) = rows.last().cloned() else {
+        return Err(ApiError::BadRequest("the round wrote no row".into()));
+    };
 
     Ok(Json(serde_json::json!({
         "check": check,

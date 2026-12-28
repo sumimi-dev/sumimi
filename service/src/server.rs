@@ -943,14 +943,16 @@ async fn check_the_websites(
             let id = id.clone();
             let org_id = target.org_id.clone();
             let rules = rules.clone();
+            let max_retries = target.max_retries;
+            let retry_interval = target.retry_interval_secs;
             let checked = tokio::task::spawn_blocking(move || {
-                checker.record(&id, &url, &org_id, &rules)
+                checker.record_round(&id, &url, &org_id, &rules, max_retries, retry_interval)
             })
             .await;
-            let Ok(check) = checked else {
+            let Ok(rows) = checked else {
                 continue;
             };
-            checks.push(check);
+            checks.extend(rows);
         }
     }
 

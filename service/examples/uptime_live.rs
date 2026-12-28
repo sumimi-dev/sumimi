@@ -74,7 +74,11 @@ fn main() -> anyhow::Result<()> {
                 let slow = (round + index as u64) % 97 == 0;
                 let down = (round + index as u64) % 211 == 0;
                 UptimeCheck {
-                    ok: !down,
+                    status: if down {
+                        sumimi_service::uptime::STATUS_DOWN
+                    } else {
+                        sumimi_service::uptime::STATUS_UP
+                    },
                     http_code: if down { Some(503) } else { Some(200) },
                     latency_ms: Some(if slow { 8_000 + index as u64 * 37 } else { 90 + index as u64 }),
                     error: if down { Some("the server answered with 503".to_string()) } else { None },
