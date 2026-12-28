@@ -683,6 +683,9 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/", get(crate::static_files::docs_index))
         .route("/docs", get(crate::static_files::docs_index))
         .route("/", get(crate::static_files::index))
+        // **The uptime has its own address** — a page of its own, not a view
+        // inside the panel's.
+        .route("/uptime", get(crate::static_files::index))
         .fallback(get(crate::static_files::not_found))
         // **The website's own routes** ⇒ ⇒ — the gate in front of them lives
         // in the sub-router ⇒ ⇒ (so the collection path, which is hot, does

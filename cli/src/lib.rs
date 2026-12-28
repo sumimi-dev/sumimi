@@ -1107,7 +1107,15 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             let org = instance_orgs(&paths)?.default;
             let mut checks = Vec::new();
             for endpoint in urls {
-                let check = checker.record(website, &endpoint, &org);
+                // **The rules are the target's own** — what counts as up is
+                // the monitor's business, not the instance's.
+                let rules = instance
+                    .uptime_targets()?
+                    .into_iter()
+                    .find(|target| target.id == website)
+                    .map(|target| sumimi_service::uptime::Rules::of(&target))
+                    .unwrap_or_default();
+                let check = checker.record(website, &endpoint, &org, &rules);
                 println!(
                     "{endpoint}: {}",
                     if check.ok { "up" } else { "down" }
@@ -1125,7 +1133,8 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
     if url.is_empty() {
         anyhow::bail!("give a URL, or a --website with --check-all");
     }
-    let verdict = checker.check(url);
+    // **A URL on its own** — the instance's rule ⇒ ⇒ ("under 500 is up" ⇒ ⇒).
+    let verdict = checker.check(url, &sumimi_service::uptime::Rules::default());
 
     if cli.json {
         let value = match &verdict {
@@ -1178,7 +1187,18 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             &cli.backend,
         );
         let org = instance_orgs(&paths)?.default;
-        let check = checker.record(website, url, &org);
+        // **The rules are the target's own** — what counts as up is the
+        // monitor's business, not the instance's.
+        let rules = match sumimi_service::instance::SqliteInstance::open(&paths.instance) {
+            Ok(instance) => instance
+                .uptime_targets()?
+                .into_iter()
+                .find(|target| target.id == website)
+                .map(|target| sumimi_service::uptime::Rules::of(&target))
+                .unwrap_or_default(),
+            Err(_) => sumimi_service::uptime::Rules::default(),
+        };
+        let check = checker.record(website, url, &org, &rules);
 
         if let Some(base) = &cli.url {
             // Against a running server, the check goes through the API.

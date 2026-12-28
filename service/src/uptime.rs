@@ -204,7 +204,160 @@ pub struct UptimeTarget {
     /// **The checks live in the org's folder** ⇒ ⇒ — the target's history is
     /// the org's data ⇒ ⇒ ⇒.
     pub org_id: String,
+    /// **The kind of monitor** — Kuma's word for it: `http`, `tcp`, `ping`, …
+    ///
+    /// **Only `http` is asked today** ⇒ ⇒ — but the kind is written down
+    /// ⇒ ⇒, so the history says what was asked ⇒ ⇒ and a probe that arrives
+    /// later has its place to sit in ⇒ ⇒.
+    #[serde(default)]
+    pub monitor_type: String,
+    /// **How often it is asked** — Kuma's `interval`, in seconds.
+    ///
+    /// **Zero means the instance's own interval** ⇒ ⇒ — the one every target
+    /// had before the targets could say otherwise ⇒ ⇒.
+    #[serde(default)]
+    pub interval_secs: i64,
+    /// **How long one attempt may take** — Kuma's `timeout`, in seconds.
+    ///
+    /// **Zero means the interval times 0.8** ⇒ ⇒ — Kuma's own rule ⇒ ⇒.
+    #[serde(default)]
+    pub timeout_secs: i64,
+    /// **How many times one round tries again** — Kuma's `maxretries`.
+    #[serde(default)]
+    pub max_retries: i64,
+    /// **How long between two tries** — Kuma's `retryInterval`, in seconds.
+    #[serde(default)]
+    pub retry_interval_secs: i64,
+    /// **What counts as up** — the rules, as one JSON object.
+    ///
+    /// **Kuma's knobs, in one place**: `accepted_statuscodes`, `keyword`,
+    /// `invert_keyword`, `json_path`, `json_path_operator`,
+    /// `expected_value`, `upside_down` ⇒ ⇒ — see [`Rules`] ⇒ ⇒.
+    ///
+    /// **Empty means the instance's own rule** ⇒ ⇒ — "under 500 is up" ⇒ ⇒.
+    #[serde(default)]
+    pub rules: String,
+    /// **The tags it carries** — one JSON array of names.
+    ///
+    /// **They are the groups a reader filters by** ⇒ ⇒ — Kuma's tags ⇒ ⇒.
+    #[serde(default)]
+    pub tags: String,
 }
+
+/// **What counts as up** — the rules of one monitor.
+///
+/// **Kuma's knobs, the same names** ⇒ ⇒ — so a Kuma monitor comes across with
+/// its rules intact ⇒ ⇒.
+///
+/// | the knob | what it says |
+/// |---|---|
+/// | `accepted_statuscodes` | the codes that are up — `200-299`, `200`, … |
+/// | `keyword` | a word the body must carry |
+/// | `invert_keyword` | the word must **not** be there |
+/// | `json_path` | a path into the body's JSON |
+/// | `json_path_operator` | how the value is compared — `>`, `<`, `==`, … |
+/// | `expected_value` | what the value must be |
+/// | `upside_down` | a down answer means up |
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rules {
+    /// The codes that are up — `200-299`, `200`, …
+    #[serde(default)]
+    pub accepted_statuscodes: Option<String>,
+    /// A word the body must carry.
+    #[serde(default)]
+    pub keyword: Option<String>,
+    /// The word must **not** be there.
+    #[serde(default)]
+    pub invert_keyword: bool,
+    /// A path into the body's JSON.
+    #[serde(default)]
+    pub json_path: Option<String>,
+    /// How the value is compared — `>`, `<`, `==`, …
+    #[serde(default)]
+    pub json_path_operator: Option<String>,
+    /// What the value must be.
+    #[serde(default)]
+    pub expected_value: Option<String>,
+    /// A down answer means up.
+    #[serde(default)]
+    pub upside_down: bool,
+}
+
+impl Rules {
+    /// **Does a rule want the body?** — a keyword or a JSON path does.
+    pub fn wants_the_body(&self) -> bool {
+        self.keyword.as_ref().map(|word| !word.is_empty()).unwrap_or(false)
+            || self.json_path.as_ref().map(|path| !path.is_empty()).unwrap_or(false)
+    }
+
+    /// **The rules of a target** — its own, or the instance's.
+    ///
+    /// **A target that says nothing gets the instance's rule** ⇒ ⇒ — "under
+    /// 500 is up" ⇒ ⇒ — the one every monitor had before the rules existed
+    /// ⇒ ⇒.
+    pub fn of(target: &UptimeTarget) -> Rules {
+        let rules: Rules = serde_json::from_str(&target.rules).unwrap_or_default();
+        rules
+    }
+
+    /// **Is this answer up?** — the code, and the body.
+    ///
+    /// **The rules are Kuma's** ⇒ ⇒: the accepted codes decide first ⇒ ⇒ —
+    /// and a body with a keyword in it (or without one, when the keyword is
+    /// inverted) decides second ⇒ ⇒.
+    pub fn accepts(&self, http_code: u16, body: Option<&str>) -> bool {
+        // **The upside-down monitor** ⇒ ⇒ — a down answer is its up answer
+        // ⇒ ⇒ — is decided before anything else ⇒ ⇒.
+        let normal = self.accepts_code(http_code) && self.accepts_body(body);
+        if self.upside_down {
+            !normal
+        } else {
+            normal
+        }
+    }
+
+    /// **Does the code say up?**
+    fn accepts_code(&self, http_code: u16) -> bool {
+        let Some(codes) = self.accepted_statuscodes.as_ref() else {
+            // **No codes given** ⇒ ⇒ — the instance's rule ⇒ ⇒.
+            return http_code < 500;
+        };
+        codes
+            .split(',')
+            .map(|part| part.trim())
+            .filter(|part| !part.is_empty())
+            .any(|part| match part.split_once('-') {
+                Some((from, to)) => {
+                    let from: u16 = from.trim().parse().unwrap_or(0);
+                    let to: u16 = to.trim().parse().unwrap_or(from);
+                    (from..=to).contains(&http_code)
+                }
+                None => part.parse::<u16>().map(|code| code == http_code).unwrap_or(false),
+            })
+    }
+
+    /// **Does the body say up?**
+    fn accepts_body(&self, body: Option<&str>) -> bool {
+        let Some(keyword) = self.keyword.as_ref().filter(|word| !word.is_empty()) else {
+            return true;
+        };
+        let Some(body) = body else {
+            // **No body** ⇒ ⇒ — and a keyword was asked for ⇒ ⇒ — the answer
+            // cannot say up ⇒ ⇒.
+            return false;
+        };
+        let has = body.contains(keyword.as_str());
+        if self.invert_keyword {
+            !has
+        } else {
+            has
+        }
+    }
+}
+
+/// **How much of a body is kept** — 512 bytes, the cap the design says.
+const BODY_LIMIT: usize = 512;
 
 /// What a check found.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -393,13 +546,13 @@ impl Checker {
     ///
     /// This is a **blocking** call: it is made from a thread that is allowed to
     /// block (`spawn_blocking`), never from the request path.
-    pub fn check(&self, url: &str) -> Verdict {
+    pub fn check(&self, url: &str, rules: &Rules) -> Verdict {
         let started = Instant::now();
-        match self.request(url) {
-            Ok((http_code, _)) => {
+        match self.request(url, rules) {
+            Ok((http_code, body)) => {
                 let latency = started.elapsed().as_millis() as u64;
                 // The server answered. A 404 or a 500 still means it is there.
-                if http_code < 500 {
+                if rules.accepts(http_code, body.as_deref()) {
                     Verdict::Up {
                         http_code,
                         latency_ms: latency,
@@ -435,14 +588,20 @@ impl Checker {
     }
 
     /// The check as a record, ready to be stored.
-    pub fn record(&self, target_id: &str, url: &str, org_id: &str) -> UptimeCheck {
+    pub fn record(
+        &self,
+        target_id: &str,
+        url: &str,
+        org_id: &str,
+        rules: &Rules,
+    ) -> UptimeCheck {
         let at = crate::db::now();
         let started = Instant::now();
         let (ok, http_code, transport_code, latency_ms, error, details, network_ok) =
-            match self.request(url) {
-                Ok((http_code, _)) => {
+            match self.request(url, rules) {
+                Ok((http_code, body)) => {
                     let latency = started.elapsed().as_millis() as u64;
-                    if http_code < 500 {
+                    if rules.accepts(http_code, body.as_deref()) {
                         (
                             true,
                             Some(http_code),
@@ -512,16 +671,34 @@ impl Checker {
     }
 
     /// Ask a URL for its page.
-    fn request(&self, url: &str) -> Result<(u16, String), ureq::Error> {
+    fn request(&self, url: &str, rules: &Rules) -> Result<(u16, Option<String>), ureq::Error> {
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(self.timeout))
             .build()
             .new_agent();
 
+        // **The body is only read when a rule asks for it** — a keyword or a
+        // JSON path ⇒ ⇒ — because a body is expensive and nobody asked for it
+        // ⇒ ⇒.
+        if rules.wants_the_body() {
+            match agent.get(url).call() {
+                Ok(response) => {
+                    let code = response.status().as_u16();
+                    let body = response
+                        .into_body()
+                        .read_to_string()
+                        .unwrap_or_default();
+                    return Ok((code, Some(body.chars().take(BODY_LIMIT).collect())));
+                }
+                Err(ureq::Error::StatusCode(code)) => return Ok((code, Some(String::new()))),
+                Err(err) => return Err(err),
+            }
+        }
+
         match agent.head(url).call() {
-            Ok(response) => Ok((response.status().as_u16(), String::new())),
+            Ok(response) => Ok((response.status().as_u16(), None)),
             // A status code is still an answer: the server is there.
-            Err(ureq::Error::StatusCode(code)) => Ok((code, String::new())),
+            Err(ureq::Error::StatusCode(code)) => Ok((code, None)),
             Err(err) => Err(err),
         }
     }

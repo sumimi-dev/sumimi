@@ -3591,6 +3591,170 @@ p {
    green when the site answered ⇒ ⇒ ⇒, red when it did not ⇒ ⇒ ⇒, grey when
    the check could not say anything ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
 
+/* **The head** — the counts, the way Kuma's dashboard says them. */
+.uptime-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.uptime-head-title {
+  margin: 0 0 4px;
+  font-size: var(--fs-title);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.uptime-head-tiles {
+  display: flex;
+  gap: 10px;
+}
+
+.uptime-tile {
+  min-width: 74px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.uptime-tile-value {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: clamp(18px, 1.6vw, 24px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.uptime-tile-label {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.uptime-tile.is-up .uptime-tile-value {
+  color: var(--pos);
+}
+
+.uptime-tile.is-down .uptime-tile-value {
+  color: var(--neg);
+}
+
+/* **The filter** — the state, and the tag. */
+.uptime-filters {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.uptime-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.uptime-filter-label {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.uptime-filter {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+
+.uptime-filter:hover {
+  color: var(--text);
+  border-color: var(--text-faint);
+}
+
+.uptime-filter.is-on {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.uptime-filter-tag {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-micro);
+}
+
+/* **The badges** — the kind, the rhythm, the tags. */
+.uptime-row-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.uptime-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
+
+.uptime-badge.is-kind {
+  color: var(--text);
+}
+
+.uptime-badge.is-tag {
+  border-style: dashed;
+}
+
+/* **The rules** — folded away until they are wanted. */
+.uptime-advanced {
+  flex-basis: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+}
+
+.uptime-advanced summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.uptime-advanced-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.uptime-field {
+  display: block;
+}
+
+.uptime-field.is-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.uptime-check {
+  accent-color: var(--accent);
+}
+
 .uptime-body {
   display: flex;
   flex-direction: column;

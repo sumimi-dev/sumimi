@@ -104,7 +104,7 @@ fn checker(reference_port: u16) -> Checker {
 fn a_site_that_answers_is_up() {
     let port = server(200);
     let checker = checker(port);
-    let verdict = checker.check(&format!("http://127.0.0.1:{port}/"));
+    let verdict = checker.check(&format!("http://127.0.0.1:{port}/"), &sumimi_service::uptime::Rules::default());
     match verdict {
         Verdict::Up {
             http_code,
@@ -150,7 +150,7 @@ fn a_site_that_does_not_answer_is_down() {
     let dead = closed_port();
     let checker = checker(reference);
 
-    let verdict = checker.check(&format!("http://127.0.0.1:{dead}/"));
+    let verdict = checker.check(&format!("http://127.0.0.1:{dead}/"), &sumimi_service::uptime::Rules::default());
     match verdict {
         Verdict::Down {
             error,
@@ -173,7 +173,7 @@ fn a_network_that_does_not_answer_is_not_the_sites_fault() {
     // The references point at a closed port too.
     let checker = checker(dead);
 
-    let verdict = checker.check(&format!("http://127.0.0.1:{dead}/"));
+    let verdict = checker.check(&format!("http://127.0.0.1:{dead}/"), &sumimi_service::uptime::Rules::default());
     match verdict {
         Verdict::NetworkDown {
             error,
@@ -204,7 +204,7 @@ fn a_network_that_does_not_answer_is_not_the_sites_fault() {
 fn a_server_error_is_down_and_a_not_found_is_up() {
     let port = server(404);
     let answering = checker(port);
-    let verdict = answering.check(&format!("http://127.0.0.1:{port}/"));
+    let verdict = answering.check(&format!("http://127.0.0.1:{port}/"), &sumimi_service::uptime::Rules::default());
     match verdict {
         Verdict::Up { http_code, .. } => assert_eq!(http_code, 404, "a 404 is still an answer"),
         other => panic!("the server answered, so it is up: {other:?}"),
@@ -212,7 +212,7 @@ fn a_server_error_is_down_and_a_not_found_is_up() {
 
     let port = server(503);
     let broken = checker(port);
-    let verdict = broken.check(&format!("http://127.0.0.1:{port}/"));
+    let verdict = broken.check(&format!("http://127.0.0.1:{port}/"), &sumimi_service::uptime::Rules::default());
     match verdict {
         Verdict::Down {
             error,
@@ -234,7 +234,7 @@ fn the_record_says_what_happened() {
     let port = server(200);
     let checker = checker(port);
 
-    let check = checker.record("w1", &format!("http://127.0.0.1:{port}/"), ORG);
+    let check = checker.record("w1", &format!("http://127.0.0.1:{port}/"), ORG, &sumimi_service::uptime::Rules::default());
     assert_eq!(check.target_id, "w1");
     assert!(check.ok, "the site answered");
     assert_eq!(check.http_code, Some(200));
@@ -247,7 +247,7 @@ fn the_record_says_what_happened() {
 
     // A site that does not answer, with a fine network.
     let dead = closed_port();
-    let check = checker.record("w1", &format!("http://127.0.0.1:{dead}/"), ORG);
+    let check = checker.record("w1", &format!("http://127.0.0.1:{dead}/"), ORG, &sumimi_service::uptime::Rules::default());
     assert!(!check.ok);
     assert_eq!(check.network_ok, Some(true), "the network was fine");
     // **The stage is in the row** — the connection was refused, and the row
@@ -357,7 +357,7 @@ fn the_checker_does_not_hang_on_a_silent_server() {
 
     let checker = Checker::with_timeout(Duration::from_millis(500));
     let started = std::time::Instant::now();
-    let _ = checker.check(&format!("http://127.0.0.1:{port}/"));
+    let _ = checker.check(&format!("http://127.0.0.1:{port}/"), &sumimi_service::uptime::Rules::default());
     assert!(
         started.elapsed() < Duration::from_secs(10),
         "the check gave up in time"

@@ -683,6 +683,28 @@ pub struct TargetRequest {
     /// named.
     #[serde(default)]
     pub org_id: Option<String>,
+    /// **The kind of monitor** — Kuma's word for it.
+    #[serde(default)]
+    pub monitor_type: Option<String>,
+    /// **How often it is asked**, in seconds. Zero means the instance's.
+    #[serde(default)]
+    pub interval_secs: Option<i64>,
+    /// **How long one attempt may take**, in seconds. Zero means the
+    /// interval times 0.8.
+    #[serde(default)]
+    pub timeout_secs: Option<i64>,
+    /// **How many times one round tries again** — Kuma's `maxretries`.
+    #[serde(default)]
+    pub max_retries: Option<i64>,
+    /// **How long between two tries**, in seconds.
+    #[serde(default)]
+    pub retry_interval_secs: Option<i64>,
+    /// **What counts as up** — the rules, as one JSON object.
+    #[serde(default)]
+    pub rules: Option<serde_json::Value>,
+    /// **The tags** — the groups a reader filters by.
+    #[serde(default)]
+    pub tags: Option<Vec<String>>,
 }
 
 /// The window of an uptime question.
@@ -773,6 +795,24 @@ pub async fn add_uptime_target(
     };
     let target = crate::uptime::UptimeTarget {
         id: uuid::Uuid::new_v4().to_string(),
+        monitor_type: request
+            .monitor_type
+            .as_deref()
+            .map(|kind| kind.trim().to_lowercase())
+            .filter(|kind| !kind.is_empty())
+            .unwrap_or_else(|| "http".to_string()),
+        interval_secs: request.interval_secs.unwrap_or(0).max(0),
+        timeout_secs: request.timeout_secs.unwrap_or(0).max(0),
+        max_retries: request.max_retries.unwrap_or(0).max(0),
+        retry_interval_secs: request.retry_interval_secs.unwrap_or(0).max(0),
+        // **The rules and the tags are one JSON text each** — the knobs are
+        // Kuma's, and they travel as they are.
+        rules: request
+            .rules
+            .as_ref()
+            .map(|rules| rules.to_string())
+            .unwrap_or_default(),
+        tags: serde_json::to_string(&request.tags.unwrap_or_default()).unwrap_or_default(),
         name,
         url,
         created_at: chrono::Utc::now().naive_utc(),
@@ -830,9 +870,13 @@ pub async fn check_uptime(
     let url = target.url.clone();
     let target_id = target.id.clone();
     let org_id = target.org_id.clone();
-    let check =
-        tokio::task::spawn_blocking(move || checker.record(&target_id, &url, &org_id))
-        .await
+    // **The rules are the target's own** — what counts as up is the
+    // monitor's business, not the instance's.
+    let rules = crate::uptime::Rules::of(&target);
+    let check = tokio::task::spawn_blocking(move || {
+        checker.record(&target_id, &url, &org_id, &rules)
+    })
+    .await
         .map_err(|err| ApiError::BadRequest(format!("the check failed: {err}")))?;
 
     // **The check goes to the data plane** — with the events, not in the

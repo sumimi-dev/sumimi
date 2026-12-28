@@ -417,7 +417,16 @@ CREATE TABLE IF NOT EXISTS uptime_target (
     created_at  INTEGER NOT NULL,
     -- **The org the target belongs to** — the tenant. The checks live in the
     -- org's folder, so the target has to say which one.
-    org_id      TEXT NOT NULL DEFAULT ''
+    org_id      TEXT NOT NULL DEFAULT '',
+    -- **The monitor's own knobs** — Kuma's words (see `crate::uptime`).
+    monitor_type        TEXT NOT NULL DEFAULT 'http',
+    interval_secs       INTEGER NOT NULL DEFAULT 0,
+    timeout_secs        INTEGER NOT NULL DEFAULT 0,
+    max_retries         INTEGER NOT NULL DEFAULT 0,
+    retry_interval_secs INTEGER NOT NULL DEFAULT 0,
+    -- **The rules** — what counts as up — and **the tags**, as JSON.
+    rules               TEXT NOT NULL DEFAULT '',
+    tags                TEXT NOT NULL DEFAULT ''
 );
 
 -- The extra addresses of a server: the health check, the login page, the API.
@@ -464,6 +473,24 @@ CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
                 "ALTER TABLE uptime_target ADD COLUMN org_id TEXT NOT NULL DEFAULT ''",
                 [],
             )?;
+        }
+        // **The monitor's knobs** ⇒ ⇒ — they come after the fact too ⇒ ⇒ (an
+        // older table has none of them ⇒ ⇒).
+        for (name, kind) in [
+            ("monitor_type", "TEXT NOT NULL DEFAULT 'http'"),
+            ("interval_secs", "INTEGER NOT NULL DEFAULT 0"),
+            ("timeout_secs", "INTEGER NOT NULL DEFAULT 0"),
+            ("max_retries", "INTEGER NOT NULL DEFAULT 0"),
+            ("retry_interval_secs", "INTEGER NOT NULL DEFAULT 0"),
+            ("rules", "TEXT NOT NULL DEFAULT ''"),
+            ("tags", "TEXT NOT NULL DEFAULT ''"),
+        ] {
+            if !columns.iter().any(|existing| existing == name) {
+                conn.execute(
+                    &format!("ALTER TABLE uptime_target ADD COLUMN {name} {kind}"),
+                    [],
+                )?;
+            }
         }
         // **The index comes after the column** — an existing table has neither
         // until the line above.
@@ -1251,7 +1278,9 @@ impl SqliteInstance {
     pub fn uptime_targets(&self) -> Result<Vec<crate::uptime::UptimeTarget>> {
         self.with_connection(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT id, name, url, created_at, org_id FROM uptime_target ORDER BY created_at, id",
+                "SELECT id, name, url, created_at, org_id, monitor_type, interval_secs, \
+                 timeout_secs, max_retries, retry_interval_secs, rules, tags \
+                 FROM uptime_target ORDER BY created_at, id",
             )?;
             let mut rows = stmt.query([])?;
             let mut out = Vec::new();
@@ -1262,6 +1291,13 @@ impl SqliteInstance {
                     url: row.get(2)?,
                     created_at: from_ts(row.get(3)?),
                     org_id: row.get(4)?,
+                    monitor_type: row.get(5)?,
+                    interval_secs: row.get(6)?,
+                    timeout_secs: row.get(7)?,
+                    max_retries: row.get(8)?,
+                    retry_interval_secs: row.get(9)?,
+                    rules: row.get(10)?,
+                    tags: row.get(11)?,
                 });
             }
             Ok(out)
@@ -1286,15 +1322,25 @@ impl SqliteInstance {
     pub fn add_uptime_target(&self, target: &crate::uptime::UptimeTarget) -> Result<()> {
         self.with_connection(|conn| {
             conn.execute(
-                "INSERT INTO uptime_target (id, name, url, created_at, org_id)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (id) DO UPDATE SET name = ?2, url = ?3, org_id = ?5",
+                "INSERT INTO uptime_target (id, name, url, created_at, org_id, monitor_type, \
+                 interval_secs, timeout_secs, max_retries, retry_interval_secs, rules, tags) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) \
+                 ON CONFLICT (id) DO UPDATE SET name = ?2, url = ?3, org_id = ?5, \
+                 monitor_type = ?6, interval_secs = ?7, timeout_secs = ?8, max_retries = ?9, \
+                 retry_interval_secs = ?10, rules = ?11, tags = ?12",
                 params![
                     target.id,
                     target.name,
                     target.url,
                     ts(target.created_at),
-                    target.org_id
+                    target.org_id,
+                    target.monitor_type,
+                    target.interval_secs,
+                    target.timeout_secs,
+                    target.max_retries,
+                    target.retry_interval_secs,
+                    target.rules,
+                    target.tags,
                 ],
             )?;
             Ok(())

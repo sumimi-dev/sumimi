@@ -696,7 +696,11 @@ pub async fn serve_with_geo(
         let grace_days = config.cold_grace_days;
         let config_retention_days = config.retention_days;
         tokio::spawn(async move {
-            let mut ticker = tokio::time::interval(interval);
+            // **The tick is short** ⇒ ⇒ — a target with its own rhythm is
+            // asked on it ⇒ ⇒ — and the tick itself asks nothing ⇒ ⇒ (the
+            // target's own clock decides ⇒ ⇒).
+            let tick = interval.min(std::time::Duration::from_secs(10));
+            let mut ticker = tokio::time::interval(tick);
             loop {
                 ticker.tick().await;
                 let storage = state.storage.clone();
@@ -777,7 +781,11 @@ pub async fn serve_with_geo(
         let interval = std::time::Duration::from_secs(config.cold_merge_interval_secs);
         let grace_days = config.cold_grace_days;
         tokio::spawn(async move {
-            let mut ticker = tokio::time::interval(interval);
+            // **The tick is short** ⇒ ⇒ — a target with its own rhythm is
+            // asked on it ⇒ ⇒ — and the tick itself asks nothing ⇒ ⇒ (the
+            // target's own clock decides ⇒ ⇒).
+            let tick = interval.min(std::time::Duration::from_secs(10));
+            let mut ticker = tokio::time::interval(tick);
             loop {
                 ticker.tick().await;
                 let storage = state.storage.clone();
@@ -807,10 +815,18 @@ pub async fn serve_with_geo(
         let interval = std::time::Duration::from_secs(config.uptime_interval_secs);
         let timeout = std::time::Duration::from_secs(config.uptime_timeout_secs.clamp(1, 60));
         tokio::spawn(async move {
-            let mut ticker = tokio::time::interval(interval);
+            // **When each target was last asked** — in memory ⇒ ⇒ — so a
+            // target with its own rhythm is asked on it ⇒ ⇒.
+            let last: std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>> =
+                std::sync::Mutex::new(std::collections::HashMap::new());
+            // **The tick is short** ⇒ ⇒ — a target with its own rhythm is
+            // asked on it ⇒ ⇒ — and the tick itself asks nothing ⇒ ⇒ (the
+            // target's own clock decides ⇒ ⇒).
+            let tick = interval.min(std::time::Duration::from_secs(10));
+            let mut ticker = tokio::time::interval(tick);
             loop {
                 ticker.tick().await;
-                check_the_websites(&state, timeout).await;
+                check_the_websites(&state, timeout, &last).await;
             }
         });
     }
@@ -867,13 +883,44 @@ pub async fn serve_with_geo(
 /// The check is a blocking HTTP call, so it happens on a thread that is allowed
 /// to block. A server that cannot be reached is recorded too — with the note
 /// that **our** network was the problem, when that is what it was.
-async fn check_the_websites(state: &AppState, timeout: std::time::Duration) {
+async fn check_the_websites(
+    state: &AppState,
+    timeout: std::time::Duration,
+    last: &std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
+) {
     let targets = state.instance.uptime_targets().unwrap_or_default();
+    let now = std::time::Instant::now();
     // **The checks of one round go in together** — the table is append only,
     // and a batch is one transaction (see `crate::storage::Storage`).
     let mut checks: Vec<crate::uptime::UptimeCheck> = Vec::new();
     for target in targets {
         let id = target.id.clone();
+
+        // **The target's own rhythm** — Kuma's `interval` ⇒ ⇒ — and the
+        // instance's interval when the target says nothing ⇒ ⇒.
+        //
+        // **The clock is in memory** ⇒ ⇒ — the loop knows when it last asked
+        // ⇒ ⇒ — so a target with a short rhythm is asked on its own rhythm
+        // ⇒ ⇒ and the others wait for theirs ⇒ ⇒.
+        let interval = std::time::Duration::from_secs(
+            target
+                .interval_secs
+                .max(0) as u64,
+        );
+        let interval = if interval.is_zero() {
+            std::time::Duration::from_secs(state.config.uptime_interval_secs.max(1))
+        } else {
+            interval
+        };
+        {
+            let mut last = last.lock().unwrap_or_else(|error| error.into_inner());
+            if let Some(previous) = last.get(&id) {
+                if now.duration_since(*previous) < interval {
+                    continue;
+                }
+            }
+            last.insert(id.clone(), now);
+        }
 
         // The server itself, plus every address that was configured for it —
         // the health check, the login page, the API.
@@ -888,12 +935,18 @@ async fn check_the_websites(state: &AppState, timeout: std::time::Duration) {
         }
         urls.extend(state.instance.uptime_endpoints(&id).unwrap_or_default());
 
+        // **The rules are the target's own** — what counts as up is the
+        // monitor's business, not the instance's.
+        let rules = crate::uptime::Rules::of(&target);
         for url in urls {
             let checker = crate::uptime::Checker::with_timeout(timeout);
             let id = id.clone();
             let org_id = target.org_id.clone();
-            let checked =
-                tokio::task::spawn_blocking(move || checker.record(&id, &url, &org_id)).await;
+            let rules = rules.clone();
+            let checked = tokio::task::spawn_blocking(move || {
+                checker.record(&id, &url, &org_id, &rules)
+            })
+            .await;
             let Ok(check) = checked else {
                 continue;
             };
