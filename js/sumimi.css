@@ -998,46 +998,652 @@ p {
   margin: 22px 0 10px;
 }
 
-.otel-list {
+.otel-empty {
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+  margin: 0;
+}
+
+/* --- the telemetry page: a page of its own --------------------------------
+   **It is a monitoring wall** ⇒ ⇒ ⇒ (the same feeling the big screen has ⇒ ⇒
+   — a grid, corner brackets and a monospace clock ⇒ ⇒) ⇒ ⇒. */
+
+.wall.is-otel {
+  overflow-y: auto;
+}
+
+.otel-head-block {
   display: flex;
-  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.otel-title {
+  margin: 0 0 4px;
+  font-size: var(--fs-title);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+/* **The four numbers that lead** ⇒ ⇒ — they are the page's headline ⇒ ⇒. */
+.otel-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 980px) {
+  .otel-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.otel-tile {
+  min-width: 0;
+  padding: 10px 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.otel-tile-value {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: clamp(19px, 1.7vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.otel-tile-label {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+/* **The errors are the negative colour** ⇒ ⇒ — the status is a colour ⇒ ⇒. */
+.otel-tile.is-neg .otel-tile-value {
+  color: var(--neg);
+}
+
+/* --- the shape of the window ----------------------------------------------
+   **One bar per bucket, one bar in total** ⇒ ⇒ (the buckets are not stacked
+   ⇒ ⇒ — the bar says how much, not of what ⇒ ⇒) ⇒ ⇒. */
+.otel-shape {
+  margin-top: 16px;
+}
+
+.otel-shape-bars {
+  display: flex;
+  height: 88px;
+  align-items: flex-end;
+  gap: 1px;
+  padding: 8px 0 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.otel-shape-bar {
+  flex: 1 1 0;
+  min-width: 1px;
+  max-width: 24px;
+  background: var(--blue);
+  border-radius: 2px 2px 0 0;
+  transition: background 120ms ease;
+}
+
+/* **A bucket with errors in it is red** ⇒ ⇒ — the status is a colour ⇒ ⇒. */
+.otel-shape-bar.is-error {
+  background: var(--neg);
+}
+
+/* **And a bucket with a few is orange** ⇒ ⇒ — the rate says how bad it is
+   ⇒ ⇒ ⇒ (one error in two hundred is not a bucket that went wrong ⇒ ⇒ ⇒). */
+.otel-shape-bar.is-warn {
+  background: var(--accent);
+}
+
+/* **A bucket with nothing in it is still a bucket** ⇒ ⇒ — not a hole ⇒ ⇒. */
+.otel-shape-bar.is-empty {
+  background: var(--surface-3);
+}
+
+/* **The decomposition is words** ⇒ ⇒ — not another chart ⇒ ⇒ ⇒. */
+.otel-decomp {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
+
+.otel-decomp-part {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.otel-decomp-part + .otel-decomp-part::before {
+  margin-right: 8px;
+  content: '·';
+  color: var(--text-faint);
+}
+
+.otel-decomp-count {
+  color: var(--text);
+}
+
+.otel-decomp-part.is-fatal .otel-decomp-name {
+  color: var(--purple);
+}
+
+.otel-decomp-part.is-error .otel-decomp-name {
+  color: var(--neg);
+}
+
+.otel-decomp-part.is-warn .otel-decomp-name {
+  color: var(--accent);
+}
+
+.otel-decomp-part.is-info .otel-decomp-name {
+  color: var(--blue);
+}
+
+/* --- the filters ------------------------------------------------------------
+   **The severities are chips with their counts** ⇒ ⇒ — the facets of the
+   list ⇒ ⇒ — and the counts are the window's ⇒ ⇒ (they ignore the severity
+   filter itself ⇒ ⇒ — the same rule Datadog uses ⇒ ⇒) ⇒ ⇒. */
+.otel-filters {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.otel-filter-group {
+  display: flex;
+  align-items: center;
   gap: 8px;
 }
 
-.otel-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  align-items: baseline;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
+.otel-filter-label {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
 }
 
-.otel-cell {
+.otel-sev-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.otel-sev-chip {
   display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+
+.otel-sev-chip.is-static {
+  cursor: default;
+}
+
+.otel-sev-chip-name {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.otel-sev-chip-count {
+  color: var(--text-faint);
+}
+
+.otel-sev-chip:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+/* **The band owns the colour** ⇒ ⇒ — critical purple, error red, warning
+   orange, info blue, the rest faint ⇒ ⇒ — the way the industry has it ⇒ ⇒. */
+.otel-sev-chip.is-fatal .otel-sev-chip-name {
+  color: var(--purple);
+}
+
+.otel-sev-chip.is-error .otel-sev-chip-name {
+  color: var(--neg);
+}
+
+.otel-sev-chip.is-warn .otel-sev-chip-name {
+  color: var(--accent);
+}
+
+.otel-sev-chip.is-info .otel-sev-chip-name {
+  color: var(--blue);
+}
+
+.otel-sev-chip.is-on {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.otel-sev-chip.is-fatal.is-on {
+  background: var(--purple-soft);
+  border-color: var(--purple-line);
+}
+
+.otel-sev-chip.is-error.is-on {
+  background: var(--neg-soft);
+  border-color: var(--neg);
+}
+
+.otel-sev-chip.is-warn.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.otel-sev-chip.is-info.is-on {
+  background: var(--blue-soft);
+  border-color: var(--blue-line);
+}
+
+.otel-service-select,
+.otel-search {
+  min-width: 200px;
+  max-width: 280px;
+}
+
+/* --- the services -----------------------------------------------------------
+   **One card each** ⇒ ⇒ — and the card is a panel of the wall ⇒ ⇒ ⇒ (the
+   corner brackets are the wall's own ⇒ ⇒ ⇒). */
+.otel-services {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.otel-service {
+  position: relative;
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  outline: none;
+}
+
+.otel-service:hover {
+  border-color: var(--border-strong);
+}
+
+.otel-service:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* **The chosen one says so** ⇒ ⇒ — the accent says it before the reader
+   reads a word ⇒ ⇒ ⇒. */
+.otel-service.is-on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.otel-service::before,
+.otel-service::after {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--border-strong);
+  border-style: solid;
+  content: '';
+  pointer-events: none;
+}
+
+.otel-service::before {
+  top: 8px;
+  left: 8px;
+  border-width: 1px 0 0 1px;
+}
+
+.otel-service::after {
+  right: 8px;
+  bottom: 8px;
+  border-width: 0 1px 1px 0;
+}
+
+.otel-service-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.otel-service-name {
+  min-width: 0;
+}
+
+.otel-service-title {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.otel-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.otel-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
+
+.otel-badge.is-kind {
+  color: var(--text);
+}
+
+.otel-service-numbers {
+  flex: none;
+  text-align: right;
+}
+
+/* **The number that leads** ⇒ ⇒ — big, and in the monospace face ⇒ ⇒. */
+.otel-service-logs {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: clamp(21px, 2vw, 28px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.otel-service-errors {
+  margin: 2px 0 0;
+  color: var(--neg);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
+
+/* **The strip** ⇒ ⇒ ⇒ — the height is the volume ⇒ ⇒ ⇒ and the colour is
+   the worst of what happened in the bucket ⇒ ⇒ ⇒ — the same geometry the
+   uptime's bar has ⇒ ⇒ ⇒ (ten by thirty ⇒ ⇒ ⇒ — five by sixteen when there
+   are many of them ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. */
+.otel-strip {
+  display: flex;
+  height: 30px;
+  align-items: flex-end;
+  gap: 1px;
+  margin-top: 12px;
+  overflow: hidden;
+  outline: none;
+}
+
+.otel-strip.is-small {
+  height: 16px;
+}
+
+/* **The cell is the bucket** ⇒ ⇒ — it takes the room there is ⇒ ⇒ (there
+   are up to four hundred of them ⇒ ⇒) and never grows past its own width ⇒ ⇒.
+ */
+.otel-strip-cell {
+  flex: 1 1 0;
+  min-width: 1px;
+  max-width: 10px;
+  min-height: 3px;
+  background: var(--blue);
+  border-radius: 2px;
+  transition: transform 120ms ease;
+}
+
+.otel-strip.is-small .otel-strip-cell {
+  max-width: 5px;
+}
+
+/* **The hovered cell grows by half again** ⇒ ⇒ — the cursor the keyboard
+   moves does the same ⇒ ⇒ ⇒. */
+.otel-strip-cell:hover,
+.otel-strip-cell.is-cursor {
+  transform: scale(1.5);
+}
+
+.otel-strip:focus-visible .otel-strip-cell.is-cursor {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.otel-strip-cell.is-error {
+  background: var(--neg);
+}
+
+/* **The rate says how bad it is** ⇒ ⇒ — a few errors is orange ⇒ ⇒ ⇒ and
+   one in a hundred is the ordinary colour ⇒ ⇒ ⇒ ⇒. */
+.otel-strip-cell.is-warn {
+  background: var(--accent);
+}
+
+.otel-strip-cell.is-empty {
+  background: var(--border-strong);
+}
+
+.otel-facts {
+  margin: 10px 0 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- the logs ---------------------------------------------------------------
+   **The list** ⇒ ⇒ — the moment, the severity, the body and the bones ⇒ ⇒.
+   **A row opens in place** ⇒ ⇒ — the attributes, the trace and the span ⇒ ⇒. */
+.otel-hint {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
+
+.otel-log-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.otel-log {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  outline: none;
+}
+
+.otel-log:last-child {
+  border-bottom: 0;
+}
+
+.otel-log:hover {
+  background: var(--surface-2);
+}
+
+.otel-log:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.otel-log.is-open {
+  background: var(--surface-2);
+}
+
+.otel-log-time {
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+
+.otel-log-body {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* **The bones** ⇒ ⇒ — the state, and the two it came from and went to ⇒ ⇒. */
+.otel-bones {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.otel-bone {
+  padding: 1px 7px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+
+.otel-comment {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.otel-log-detail {
+  grid-column: 1 / -1;
+  padding: 10px 12px 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.otel-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 16px;
+}
+
+.otel-detail-row {
+  display: flex;
   gap: 8px;
   align-items: baseline;
   min-width: 0;
 }
 
-.otel-cell-name {
+.otel-detail-name {
   color: var(--text-muted);
-  font-size: var(--fs-label);
-  font-weight: 500;
+  font-size: var(--fs-micro);
+  white-space: nowrap;
 }
 
-.otel-cell-value {
-  color: var(--text);
-  font-size: var(--fs-label);
+.otel-detail-value {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.otel-detail-attributes {
+  margin: 8px 0 0;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
   overflow-wrap: anywhere;
 }
 
-.otel-empty {
+/* **The label of the attributes** ⇒ ⇒ — the line says what it is ⇒ ⇒. */
+.otel-detail-label {
+  margin-right: 8px;
   color: var(--text-muted);
-  font-size: var(--fs-label);
-  margin: 0;
+  font-family: var(--font);
+  font-weight: 600;
+}
+
+.otel-more {
+  margin-top: 10px;
+}
+
+/* --- the metrics ------------------------------------------------------------
+   **The names are chips** ⇒ ⇒ — with the number of points each of them has
+   ⇒ ⇒ — and the chosen one is drawn ⇒ ⇒ ⇒. */
+.otel-metric-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.otel-metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+
+.otel-metric-chip:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.otel-metric-chip.is-on {
+  background: var(--blue-soft);
+  border-color: var(--blue-line);
+  color: var(--text);
+}
+
+.otel-metric-chip-name {
+  font-family: var(--mono);
+}
+
+.otel-metric-chip-count {
+  color: var(--text-faint);
+}
+
+.otel-metric-caption {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
+
+.otel-chart {
+  width: 100%;
+  height: 240px;
+  margin-top: 6px;
 }
 
 .wall-sub {
