@@ -325,6 +325,19 @@ enum Command {
 /// The migration commands.
 #[derive(Debug, Clone, Subcommand)]
 enum MigrateCommand {
+    /// **An older sumimi instance becomes this one's history.**
+    ///
+    /// The rows are the same product's rows, so they are carried over as they
+    /// are — every column, every id. The source is attached read only, so
+    /// nothing of it is touched.
+    ///
+    /// **The source's server has to be stopped** — DuckDB holds the file.
+    Sumimi {
+        /// The old instance's directory — the one with the data file and the
+        /// control plane in it.
+        #[arg(long)]
+        from: std::path::PathBuf,
+    },
     /// Umami's PostgreSQL becomes this instance's data.
     Umami {
         /// The database's URL (`postgresql://user:password@host/dbname`).
@@ -808,6 +821,54 @@ fn instance_orgs(paths: &sumimi_service::config::Paths) -> Result<sumimi_service
         orgs.sites.insert(site, org);
     }
     Ok(orgs)
+}
+
+/// **The old instance's own site** — the id the old instance's control plane
+/// holds.
+fn self_site_of(from: &std::path::Path) -> Option<String> {
+    let source = from.join("instance.sqlite");
+    if !source.is_file() {
+        return None;
+    }
+    let old = sumimi_service::instance::SqliteInstance::open(&source).ok()?;
+    let id = old.setting("self_site").ok().flatten()?;
+    if id.is_empty() {
+        None
+    } else {
+        Some(id)
+    }
+}
+
+/// **The old instance's own site** — the setting that says which site the
+/// instance watches itself with.
+///
+/// **It is read from the old instance's control plane** ⇒ ⇒ — the data plane
+/// may have lost the row, but the control plane still knows the id ⇒ ⇒.
+///
+/// **It is carried over** ⇒ ⇒ — the instance's own site is the instance's own
+/// site ⇒ ⇒ — and the rows of it came with the migration ⇒ ⇒.
+fn carry_self_site(from: &std::path::Path, paths: &sumimi_service::config::Paths) -> Result<()> {
+    let source = from.join("instance.sqlite");
+    if !source.is_file() {
+        return Ok(());
+    }
+    let old = sumimi_service::instance::SqliteInstance::open(&source)
+        .map_err(|err| anyhow!("opening {}: {err}", source.display()))?;
+    let Some(id) = old.setting("self_site").map_err(|err| anyhow!("{err}"))? else {
+        return Ok(());
+    };
+    if id.is_empty() {
+        return Ok(());
+    }
+    // **The new instance's control plane** — made if it is not there yet
+    // ⇒ ⇒ — the setting belongs in it ⇒ ⇒.
+    let instance = sumimi_service::instance::SqliteInstance::open(&paths.instance)
+        .map_err(|err| anyhow!("opening {}: {err}", paths.instance.display()))?;
+    instance
+        .set_setting("self_site", &id)
+        .map_err(|err| anyhow!("{err}"))?;
+    println!("the instance's own site is now {id}");
+    Ok(())
 }
 
 /// **Open the data plane** — the backend the configuration asks for.
@@ -1615,6 +1676,15 @@ fn cmd_migrate(cli: &Cli, command: &MigrateCommand) -> Result<()> {
     .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
 
     let report = match command {
+        MigrateCommand::Sumimi { from } => {
+            let report =
+                sumimi_service::migrate::sumimi(&db, &from, self_site_of(&from).as_deref())?;
+            // **The instance's own site** — the old instance's own site is
+            // this one's own site too ⇒ ⇒ so the panel watches itself the
+            // same way ⇒ ⇒.
+            carry_self_site(&from, &paths)?;
+            report
+        }
         MigrateCommand::Umami { pg } => sumimi_service::migrate::umami(&db, pg)?,
         MigrateCommand::Plausible {
             clickhouse,

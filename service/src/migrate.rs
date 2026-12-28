@@ -810,6 +810,276 @@ fn raise(db: &Db, half: &Half, report: &Report) -> Result<()> {
     Ok(())
 }
 
+/// **An older sumimi instance becomes this one's history.**
+///
+/// **The rows are the same product's rows**, so they are carried over **as
+/// they are** — every column, every id. Nothing is shaped, nothing is
+/// rewritten: the source's ids keep the instance half they carry, and this
+/// instance's own rows carry its own half, so the two id spaces cannot
+/// collide.
+///
+/// **The source is attached read only** ⇒ ⇒ — it is somebody else's instance
+/// ⇒ ⇒ and nothing of it is touched, not even its log ⇒ ⇒. ⇒ ⇒ The source's
+/// server has to be stopped: DuckDB holds the file ⇒ ⇒.
+///
+/// **The rows go into the cold tier** — the same place the rows that age out
+/// go, and the same place the other migrations put their rows ⇒ ⇒.
+pub fn sumimi(
+    db: &Db,
+    source: &std::path::Path,
+    self_site: Option<&str>,
+) -> Result<Report> {
+    let data = source.join("data.duckdb");
+
+    // **The source's own registry** — attached read only.
+    //
+    // **It is read on its own** ⇒ ⇒ — the write lock is taken and given back
+    // ⇒ ⇒ — so the registration below does not wait for a lock it already
+    // holds ⇒ ⇒.
+    let sites = db.with_write(|conn| {
+        attach_read_only(conn, &data, OLD_MAIN)?;
+        let mut sites = source_sites(conn)?;
+        // **The instance's own site** — the source's registry may have lost
+        // it (the layout change moved the files of the sites the registry
+        // knew, and the registry's own row went with it) ⇒ ⇒ — but its
+        // control plane still says which site it is ⇒ ⇒ and its file is
+        // still there ⇒ ⇒. ⇒ ⇒ So it comes across too ⇒ ⇒.
+        if let Some(id) = self_site {
+            if !sites.iter().any(|site| site.id == id) {
+                let file = source_site_file(&data, None, id);
+                if file.is_some() {
+                    sites.push(SourceSite {
+                        id: id.to_string(),
+                        name: crate::db::SELF_SITE_NAME.to_string(),
+                        domain: None,
+                        org: None,
+                    });
+                }
+            }
+        }
+        Ok(sites)
+    })?;
+
+    // **The sites are registered here** — with the same ids ⇒ ⇒ so the
+    // collector's website id keeps working ⇒ ⇒ and the rows land in the
+    // site's own tree ⇒ ⇒.
+    for site in &sites {
+        register_site(db, &site.id, &site.name, site.domain.as_deref())?;
+    }
+
+    // **The rows, site by site.**
+    let mut report = Report::default();
+    db.with_write(|conn| {
+        for source in &sites {
+            let site = cut_sumimi_site(
+                conn,
+                db,
+                &data,
+                source.org.as_deref(),
+                &source.id,
+                &source.name,
+                source.domain.as_deref(),
+            )?;
+            report.events += site.events;
+            report.visits += site.visits;
+            report.revenue += site.revenue;
+            report.sites.push(site);
+        }
+        Ok(())
+    })?;
+
+    report.bytes = db.cold().roots().iter().map(|root| size_of_tree(root)).sum();
+    for site in &mut report.sites {
+        site.bytes = size_of_tree(&db.cold().iceberg_table_dir(&site.id, "website_event"));
+    }
+    Ok(report)
+}
+
+/// **The name the source's main file is attached under.**
+const OLD_MAIN: &str = "old_instance";
+
+/// **Attach a file read only** — the source's, which belongs to somebody
+/// else.
+fn attach_read_only(conn: &Connection, file: &std::path::Path, alias: &str) -> Result<()> {
+    let escaped = file.to_string_lossy().replace('\'', "''");
+    conn.execute_batch(&format!("ATTACH IF NOT EXISTS '{escaped}' AS {alias} (READ_ONLY)"))?;
+    Ok(())
+}
+
+/// **A site of the source** — its id, its name, its domain and its org.
+struct SourceSite {
+    id: String,
+    name: String,
+    domain: Option<String>,
+    org: Option<String>,
+}
+
+/// **The source's own registry** — the sites it has, and the org each is in.
+fn source_sites(conn: &Connection) -> Result<Vec<SourceSite>> {
+    // **The org column came with the orgs** (schema v19) ⇒ ⇒ so an older
+    // file does not have it ⇒ ⇒ — the query asks for it only when it is
+    // there.
+    let has_org: i64 = conn.query_row(
+        "SELECT count(*) FROM information_schema.columns \
+         WHERE table_name = 'website' AND column_name = 'org_id'",
+        [],
+        |row| row.get(0),
+    )?;
+    let sql = if has_org > 0 {
+        format!(
+            "SELECT id, name, domain, org_id FROM {OLD_MAIN}.website ORDER BY created_at"
+        )
+    } else {
+        format!(
+            "SELECT id, name, domain, NULL FROM {OLD_MAIN}.website ORDER BY created_at"
+        )
+    };
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], |row| {
+        Ok(SourceSite {
+            id: row.get::<_, String>(0)?,
+            name: row.get::<_, String>(1)?,
+            domain: row.get::<_, Option<String>>(2)?,
+            org: row.get::<_, Option<String>>(3)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// **The source's rows for a site** — the hot file and the cold shards, as
+/// one table.
+///
+/// **The hot file** is attached read only ⇒ ⇒ — it is somebody else's file ⇒ ⇒
+/// — and **the cold shards** are read as they are ⇒ ⇒.
+fn source_rows(
+    conn: &Connection,
+    db: &Db,
+    data: &std::path::Path,
+    org: Option<&str>,
+    id: &str,
+    table: &str,
+) -> Result<String> {
+    let mut parts: Vec<String> = Vec::new();
+
+    if let Some(file) = source_site_file(data, org, id) {
+        let alias = format!("old_site_{}", id.replace('-', "_"));
+        attach_read_only(conn, &file, &alias)?;
+        parts.push(format!("SELECT * FROM {alias}.{table}"));
+    }
+
+    if let Some(expr) = source_cold_expr(db, data, org, id, table) {
+        parts.push(expr);
+    }
+
+    if parts.is_empty() {
+        return Ok(format!("SELECT * FROM {table} WHERE false"));
+    }
+    Ok(parts.join(" UNION ALL BY NAME "))
+}
+
+/// **The source's file for a site** — the org's folder, or the flat tree.
+fn source_site_file(
+    data: &std::path::Path,
+    org: Option<&str>,
+    id: &str,
+) -> Option<std::path::PathBuf> {
+    if let Some(org) = org {
+        let file = crate::db::site_path(data, org, id, "duckdb");
+        if file.exists() {
+            return Some(file);
+        }
+    }
+    let flat = crate::db::sites_dir(data).join(format!("{}.duckdb", crate::db::site_alias(id)));
+    if flat.exists() {
+        return Some(flat);
+    }
+    None
+}
+
+/// **The source's cold rows for a site** — the org's tree, or the flat one.
+fn source_cold_expr(
+    db: &Db,
+    data: &std::path::Path,
+    org: Option<&str>,
+    id: &str,
+    table: &str,
+) -> Option<String> {
+    if let Some(org) = org {
+        let dir = crate::db::org_cold_root(data, org).join(id);
+        if let Some(expr) = db.cold().read_expr_at(&dir, table) {
+            return Some(expr);
+        }
+    }
+    // **The flat tree** — `<db>.cold/v<version>/<site>` ⇒ ⇒ the version is
+    // whatever the source was written by ⇒ ⇒ so every one of them is asked.
+    let name = data
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "sumimi.duckdb".to_string());
+    let root = data.with_file_name(format!("{name}.cold"));
+    let Ok(versions) = std::fs::read_dir(&root) else {
+        return None;
+    };
+    let mut found: Vec<std::path::PathBuf> = versions
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    found.sort();
+    for version in found {
+        if let Some(expr) = db.cold().read_expr_at(&version.join(id), table) {
+            return Some(expr);
+        }
+    }
+    None
+}
+
+/// **One site's rows, cut into this instance's cold tier.**
+fn cut_sumimi_site(
+    conn: &Connection,
+    db: &Db,
+    data: &std::path::Path,
+    org: Option<&str>,
+    id: &str,
+    name: &str,
+    domain: Option<&str>,
+) -> Result<Site> {
+    let events_query = source_rows(conn, db, data, org, id, "website_event")?;
+    let events = crate::cold::write_iceberg(conn, db.cold(), id, "website_event", &events_query)?;
+
+    // **The visits** — how many the site's rows hold.
+    let glob = db
+        .cold()
+        .iceberg_data_glob(id, "website_event")
+        .to_string_lossy()
+        .replace('\'', "''");
+    let visits: i64 = conn
+        .query_row(
+            &format!("SELECT count(DISTINCT visit_id) FROM read_parquet('{glob}')"),
+            [],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+
+    // **The revenue** — the rows that earn something.
+    let revenue_query = source_rows(conn, db, data, org, id, "revenue")?;
+    let revenue = crate::cold::write_iceberg(conn, db.cold(), id, "revenue", &revenue_query)?;
+
+    Ok(Site {
+        id: id.to_string(),
+        name: name.to_string(),
+        domain: domain.map(|value| value.to_string()),
+        events,
+        visits,
+        revenue,
+        bytes: 0,
+    })
+}
+
 /// **The bytes of a directory, and of everything under it.**
 pub fn size_of_tree(path: &std::path::Path) -> u64 {
     let mut total = 0;
