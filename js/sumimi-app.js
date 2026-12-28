@@ -5401,7 +5401,7 @@
       paintOtel(logs, (answer.logs || []).map(function (log) {
         return [
           { name: 'timestamp', value: otelMoment(log.timestamp) },
-          { name: 'severity', value: log.severityText || log.severity_number || '' },
+          { name: 'severity', value: log.severity_text || log.severity_number || '' },
           { name: 'state', value: log.state || '' },
           { name: 'body', value: log.body || '' }
         ];
