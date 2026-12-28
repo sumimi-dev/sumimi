@@ -214,56 +214,43 @@ fn the_own_site_comes_across_even_when_the_registry_lost_it() {
 
     // **An old instance with a site whose row the registry has lost.**
     let path = source.join("data.duckdb");
-    let db = Db::open(&path, "256MB").unwrap();
-    let site = db
-        .create_website(db::SELF_SITE_NAME, None, 0, None, ORG)
+    let site_id;
+    {
+        let db = Db::open(&path, "256MB").unwrap();
+        let site = db
+            .create_website(db::SELF_SITE_NAME, None, 0, None, ORG)
+            .unwrap();
+        site_id = site.id.clone();
+        let hits: Vec<Hit> = (0..5)
+            .map(|index| HitBuilder::new(&site.id, "s1", "v1").url(format!("/{index}")).build())
+            .collect();
+        db.write_batch(&hits).unwrap();
+        // **The registry loses the site** — the row is deleted without
+        // touching the site's file (deleting a site erases its rows, and the
+        // file is what keeps them).
+        db.with_write(|conn| {
+            conn.execute_batch(&format!("DELETE FROM website WHERE id = '{site_id}'"))?;
+            Ok(())
+        })
         .unwrap();
-    let hits: Vec<Hit> = (0..5)
-        .map(|index| HitBuilder::new(&site.id, "s1", "v1").url(format!("/{index}")).build())
-        .collect();
-    db.write_batch(&hits).unwrap();
-    // **The file is copied aside** — deleting the site erases the rows of the
-    // file that is open, so the copy is what keeps the data.
-    let aside = path
-        .parent()
-        .unwrap()
-        .join(format!("{}.aside", db::site_alias(&site.id)));
-    copy_file(&db::site_path(&path, ORG, &site.id, "duckdb"), &aside);
-    // **And the copy goes to the flat tree** — where the layout change left
-    // it.
-    let flat = db::sites_dir(&path).join(format!("{}.duckdb", db::site_alias(&site.id)));
+    }
+    // **The file is in the flat tree** — where the layout change left it.
+    // The instance is closed, so the file is not held: a file that is open
+    // cannot be moved on Windows.
+    let flat = db::sites_dir(&path).join(format!("{}.duckdb", db::site_alias(&site_id)));
     std::fs::create_dir_all(db::sites_dir(&path)).unwrap();
-    copy_file(&aside, &flat);
-    let _ = std::fs::remove_file(&aside);
-    // **And the registry has lost the site.**
-    db.delete_website(&site.id).unwrap();
-    drop(db);
+    db::move_with_side_files(&db::site_path(&path, ORG, &site_id, "duckdb"), &flat).unwrap();
 
     // **The new instance** — the control plane says which site it is.
     let target = Db::open(&target_path, "256MB").unwrap();
-    let report = migrate::sumimi(&target, &source, Some(&site.id)).unwrap();
+    let report = migrate::sumimi(&target, &source, Some(&site_id)).unwrap();
 
     assert_eq!(report.sites.len(), 1, "the own site came across");
-    assert_eq!(report.sites[0].id, site.id, "with the same id");
+    assert_eq!(report.sites[0].id, site_id, "with the same id");
     assert_eq!(report.sites[0].name, db::SELF_SITE_NAME, "and the product's name");
     assert_eq!(report.events, 5, "and its rows");
-    assert_eq!(views(&target, &site.id), 5, "and they are in the new instance");
+    assert_eq!(views(&target, &site_id), 5, "and they are in the new instance");
 
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// **Copy a file — and its log.**
-///
-/// A DuckDB file's rows can be in the log beside it, so a file without its
-/// log is not the file.
-fn copy_file(from: &Path, to: &Path) {
-    std::fs::copy(from, to).unwrap();
-    let mut name = from.file_name().unwrap().to_os_string();
-    name.push(".wal");
-    let side = from.with_file_name(name);
-    if side.exists() {
-        let mut name = to.file_name().unwrap().to_os_string();
-        name.push(".wal");
-        std::fs::copy(&side, to.with_file_name(name)).unwrap();
-    }
-}
