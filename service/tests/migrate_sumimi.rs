@@ -17,7 +17,7 @@ use sumimi_service::db;
 use sumimi_service::migrate;
 use sumimi_service::models::Hit;
 use sumimi_service::pool::Db;
-use sumimi_service::storage::{ReportQuery, Storage, TimeRange};
+use sumimi_service::storage::{ReportQuery, Storage, SummaryMetrics, TimeRange};
 use sumimi_service::testing::HitBuilder;
 
 /// A unique temporary directory.
@@ -51,7 +51,11 @@ fn views(db: &Db, website: &str) -> i64 {
 const ORG: &str = "11111111-1111-1111-1111-111111111111";
 
 /// **The old instance** — a directory with a data file in it.
-fn old_instance(dir: &Path) -> PathBuf {
+///
+/// **Its numbers are read before the file is let go** ⇒ ⇒ — the file cannot be
+/// opened a second time while it is open ⇒ ⇒ (on Windows it cannot be opened
+/// at all ⇒ ⇒).
+fn old_instance(dir: &Path) -> (PathBuf, String, SummaryMetrics) {
     let path = dir.join("data.duckdb");
     let db = Db::open(&path, "256MB").unwrap();
     let site = db
@@ -62,15 +66,18 @@ fn old_instance(dir: &Path) -> PathBuf {
         .collect();
     db.write_batch(&hits).unwrap();
     assert_eq!(views(&db, &site.id), 9, "the old instance has its rows");
+    let summary = db
+        .summary(&ReportQuery::new(&site.id, all_time()))
+        .unwrap();
     drop(db);
-    dir.to_path_buf()
+    (dir.to_path_buf(), site.id.clone(), summary)
 }
 
 /// **The rows come across — and the numbers are the same.**
 #[test]
 fn the_old_instances_rows_come_across() {
     let root = temp_dir("rows");
-    let source = old_instance(&root.join("old"));
+    let (source, _, before) = old_instance(&root.join("old"));
     let target_path = root.join("new").join("data.duckdb");
     std::fs::create_dir_all(root.join("new")).unwrap();
 
@@ -96,8 +103,6 @@ fn the_old_instances_rows_come_across() {
     assert_eq!(views(&target, id), 9, "and its rows are there");
 
     // **The numbers are the same numbers.**
-    let old = Db::open(&source.join("data.duckdb"), "256MB").unwrap();
-    let before = old.summary(&ReportQuery::new(id, all_time())).unwrap();
     let after = target.summary(&ReportQuery::new(id, all_time())).unwrap();
     assert_eq!(
         format!("{before:?}"),
@@ -112,7 +117,7 @@ fn the_old_instances_rows_come_across() {
 #[test]
 fn the_old_instance_is_not_touched() {
     let root = temp_dir("untouched");
-    let source = old_instance(&root.join("old"));
+    let (source, _, _) = old_instance(&root.join("old"));
     let target_path = root.join("new").join("data.duckdb");
     std::fs::create_dir_all(root.join("new")).unwrap();
 
@@ -161,7 +166,7 @@ fn files_of(dir: &Path) -> Vec<(PathBuf, u64, u64)> {
 #[test]
 fn a_second_run_does_not_double_the_rows() {
     let root = temp_dir("twice");
-    let source = old_instance(&root.join("old"));
+    let (source, _, _) = old_instance(&root.join("old"));
     let target_path = root.join("new").join("data.duckdb");
     std::fs::create_dir_all(root.join("new")).unwrap();
 
