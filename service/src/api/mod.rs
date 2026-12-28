@@ -456,10 +456,10 @@ async fn require_auth(
 
 /// Build the router.
 pub fn router(state: AppState) -> Router {
-    // The collection path is the only one whose size the traffic decides, so it
-    // is the only one with a gate: the body limit and the admission control
-    // both sit **in front of** the handler, so a request that is not admitted
-    // never costs any memory.
+    // The paths whose size the traffic decides have a gate: the body limit
+    // and the admission control both sit **in front of** the handler, so a
+    // request that is not admitted never costs any memory. The collection
+    // path and the telemetry receivers are those two.
     let body_limit = state.config.max_body_bytes;
 
     // **The routes that take a website** ⇒ ⇒ — they all ask the same question
@@ -560,8 +560,29 @@ pub fn router(state: AppState) -> Router {
         .route("/api/heartbeat", get(health::heartbeat))
         // **The telemetry** — the receivers are OTLP's own addresses ⇒ ⇒, and
         // the reads are ours ⇒ ⇒.
-        .route("/v1/logs", post(otel::logs))
-        .route("/v1/metrics", post(otel::metrics))
+        //
+        // **A collector's batch is as big as the collector says** ⇒ ⇒ — so
+        // these two take the body limit and the gate too ⇒ ⇒ (without them
+        // axum's own 2 MB would refuse every real batch, and a flood of them
+        // would cost memory before anything is admitted ⇒ ⇒) ⇒ ⇒ ⇒.
+        .route(
+            "/v1/logs",
+            post(otel::logs)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
+        .route(
+            "/v1/metrics",
+            post(otel::metrics)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
         .route("/api/otel/logs", get(otel::read_logs))
         .route("/api/otel/metrics", get(otel::read_metrics))
         .route("/api/otel/resources", get(otel::read_resources))
