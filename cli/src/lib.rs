@@ -1678,11 +1678,11 @@ fn cmd_migrate(cli: &Cli, command: &MigrateCommand) -> Result<()> {
     let report = match command {
         MigrateCommand::Sumimi { from } => {
             let report =
-                sumimi_service::migrate::sumimi(&db, &from, self_site_of(&from).as_deref())?;
+                sumimi_service::migrate::sumimi(&db, from, self_site_of(from).as_deref())?;
             // **The instance's own site** — the old instance's own site is
             // this one's own site too ⇒ ⇒ so the panel watches itself the
             // same way ⇒ ⇒.
-            carry_self_site(&from, &paths)?;
+            carry_self_site(from, &paths)?;
             report
         }
         MigrateCommand::Umami { pg } => sumimi_service::migrate::umami(&db, pg)?,
