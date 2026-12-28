@@ -36,6 +36,17 @@ fn org_of(state: &AppState, user: &AuthUser) -> Result<String, ApiError> {
 const DEFAULT_LIMIT: i64 = 100;
 const MAX_LIMIT: i64 = 1000;
 
+/// **The window of a read that has none** — the last hour.
+const DEFAULT_WINDOW_MS: i64 = 3_600_000;
+/// **The bucket of a read that has none** — a minute.
+const DEFAULT_BUCKET_MS: i64 = 60_000;
+/// **The smallest bucket** — a second.
+const MIN_BUCKET_MS: i64 = 1_000;
+/// **The largest bucket** — a day.
+const MAX_BUCKET_MS: i64 = 86_400_000;
+/// **How many buckets a window may have** — the ceiling on the chart's rows.
+const MAX_BUCKETS: i64 = 2_000;
+
 /// The query of a read — `limit` and, for the metrics, the metric's name.
 #[derive(Debug, serde::Deserialize, Default)]
 pub struct OtelQuery {
@@ -51,6 +62,161 @@ fn limit_of(query: &OtelQuery) -> i64 {
         .limit
         .unwrap_or(DEFAULT_LIMIT)
         .clamp(1, MAX_LIMIT)
+}
+
+/// **The query of a telemetry read** — the window, the filters and the shape
+/// of the answer.
+///
+/// **The window is in milliseconds** ⇒ ⇒ — the web's own unit, and the unit
+/// the dashboard speaks ⇒ ⇒ ⇒ — and the nanoseconds are made here ⇒ ⇒ ⇒.
+#[derive(Debug, serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct OtelReadQuery {
+    /// The start of the window — milliseconds since the epoch.
+    pub start_at: Option<i64>,
+    /// The end of the window — milliseconds since the epoch.
+    pub end_at: Option<i64>,
+    /// The width of one bucket — milliseconds.
+    pub bucket: Option<i64>,
+    /// Only this resource.
+    pub resource: Option<String>,
+    /// **Only the records of these severities** — a comma-separated list of
+    /// OTel's own numbers (`9,13,17`).
+    ///
+    /// ⇒ ⇒ **A list, not a range** ⇒ ⇒ — the dashboard picks whole bands
+    /// ⇒ ⇒ ⇒ — and a range would bring the bands in between along with it
+    /// ⇒ ⇒ ⇒ ⇒.
+    pub severities: Option<String>,
+    /// Only the records whose body has this text in it.
+    pub q: Option<String>,
+    /// How many rows to give back.
+    pub limit: Option<i64>,
+    /// **The cursor** — nanoseconds; only the records older than this.
+    pub before: Option<i64>,
+    /// The metric's name — `http.server.duration` and the like.
+    pub name: Option<String>,
+    /// **The attribute the series are grouped by** — `http.route` and the
+    /// like.
+    pub group_by: Option<String>,
+}
+
+/// **The severities the caller asked for** — OTel's own numbers.
+///
+/// ⇒ ⇒ **The list is numbers** ⇒ ⇒ — the dashboard sends the bands it wants
+/// ⇒ ⇒ ⇒ — and a number that is not one of OTel's own severities is dropped
+/// ⇒ ⇒ ⇒ ⇒.
+fn severities_of(list: Option<&str>) -> Vec<i32> {
+    let Some(list) = list else { return Vec::new() };
+    let mut out: Vec<i32> = list
+        .split(',')
+        .filter_map(|part| part.trim().parse::<i32>().ok())
+        .filter(|number| (1..=24).contains(number))
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// **The window of a read** — in nanoseconds, and the bucket's width.
+struct Window {
+    start_nanos: i64,
+    end_nanos: i64,
+    bucket_nanos: i64,
+    /// The bucket's width — milliseconds, which is what the answer says.
+    bucket_ms: i64,
+}
+
+impl Window {
+    /// **The window the caller asked for** — the last hour when they asked
+    /// for nothing.
+    fn of(query: &OtelReadQuery) -> Result<Window, ApiError> {
+        let end_ms = query.end_at.unwrap_or_else(now_ms);
+        let start_ms = query.start_at.unwrap_or(end_ms - DEFAULT_WINDOW_MS);
+        if end_ms <= start_ms {
+            return Err(ApiError::BadRequest(
+                "the window ends before it starts".into(),
+            ));
+        }
+        let bucket_ms = bucket_ms_of(query, end_ms - start_ms);
+        Ok(Window {
+            start_nanos: start_ms * 1_000_000,
+            end_nanos: end_ms * 1_000_000,
+            bucket_nanos: bucket_ms * 1_000_000,
+            bucket_ms,
+        })
+    }
+
+    /// **The window of the log page** — the newest records, and no window at
+    /// all unless the caller asks for one.
+    ///
+    /// ⇒ ⇒ A log list is a list of the newest records ⇒ ⇒ — the flat read
+    /// this one replaces was the same ⇒ ⇒ ⇒ — so the window only narrows it
+    /// when the caller names one ⇒ ⇒ ⇒.
+    fn logs(query: &OtelReadQuery) -> Result<Window, ApiError> {
+        if query.start_at.is_none() && query.end_at.is_none() {
+            return Ok(Window {
+                start_nanos: 0,
+                // **An hour of slack** ⇒ ⇒ — a collector whose clock is a
+                // little ahead is not a record from the future ⇒ ⇒ ⇒.
+                end_nanos: (now_ms() + 3_600_000) * 1_000_000,
+                bucket_nanos: DEFAULT_BUCKET_MS * 1_000_000,
+                bucket_ms: DEFAULT_BUCKET_MS,
+            });
+        }
+        Window::of(query)
+    }
+}
+
+/// **The bucket's width** — what the caller asked for, within the ceiling.
+///
+/// ⇒ ⇒ **The window may not have more buckets than the chart can hold**
+/// ⇒ ⇒ (two thousand) ⇒ ⇒ ⇒ — so the bucket grows when the window is long
+/// ⇒ ⇒ ⇒.
+fn bucket_ms_of(query: &OtelReadQuery, span_ms: i64) -> i64 {
+    let asked = query.bucket.unwrap_or(DEFAULT_BUCKET_MS);
+    let bucket = asked.clamp(MIN_BUCKET_MS, MAX_BUCKET_MS);
+    if span_ms / bucket <= MAX_BUCKETS {
+        return bucket;
+    }
+    let needed = (span_ms + MAX_BUCKETS - 1) / MAX_BUCKETS;
+    needed.clamp(MIN_BUCKET_MS, MAX_BUCKET_MS)
+}
+
+/// **Now** — in milliseconds since the epoch.
+fn now_ms() -> i64 {
+    crate::db::now().and_utc().timestamp_millis()
+}
+
+/// **The question the storage is asked** — the window, and the filters.
+fn query_of(org: &str, window: &Window, query: &OtelReadQuery) -> crate::otel::OtelQuery {
+    let mut request = crate::otel::OtelQuery::new(
+        org,
+        window.start_nanos,
+        window.end_nanos,
+        window.bucket_nanos,
+    );
+    if let Some(resource) = query.resource.as_ref().filter(|r| !r.is_empty()) {
+        request.resource_id = Some(resource.clone());
+    }
+    request.severities = severities_of(query.severities.as_deref());
+    if let Some(text) = query.q.as_ref().filter(|t| !t.is_empty()) {
+        request.text = Some(text.clone());
+    }
+    request
+}
+
+/// **The attribute the series are grouped by** — the name, if it is one.
+///
+/// ⇒ ⇒ The name goes into the statement as a literal ⇒ ⇒ — so it has to be
+/// a name and nothing else ⇒ ⇒ ⇒.
+fn group_by_of(query: &OtelReadQuery) -> Result<Option<String>, ApiError> {
+    match query.group_by.as_deref().filter(|g| !g.is_empty()) {
+        Some(group) if crate::otel::is_attribute_key(group) => Ok(Some(group.to_string())),
+        Some(_) => Err(ApiError::BadRequest(
+            "the attribute's name is not a name".into(),
+        )),
+        None => Ok(None),
+    }
 }
 
 /// `POST /v1/logs` — **the OTLP logs receiver**.
@@ -93,18 +259,155 @@ pub async fn metrics(
     Ok(Json(serde_json::json!({ "partialSuccess": {} })))
 }
 
-/// `GET /api/otel/logs` — **the log records**, the newest first.
+/// `GET /api/otel/logs` — **the page of log records**, the newest first.
+///
+/// **The window narrows the list** ⇒ ⇒ (the records outside it are not
+/// shown) ⇒ ⇒ ⇒ — and the cursor pages through what is left ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The answer is the old answer and one more key** ⇒ ⇒ — the records
+/// are the same list, and `next` says where the next page starts ⇒ ⇒ ⇒.
 pub async fn read_logs(
     State(state): State<AppState>,
     user: AuthUser,
-    Query(query): Query<OtelQuery>,
+    Query(query): Query<OtelReadQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let org = org_of(&state, &user)?;
+    let window = Window::logs(&query)?;
+    let mut request = query_of(&org, &window, &query);
+    request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    request.before_nanos = query.before;
     let logs = state
         .storage
-        .otel_logs(&org, limit_of(&query))
+        .otel_log_page(&request)
         .map_err(|error| ApiError::Internal(error.to_string()))?;
-    Ok(Json(serde_json::json!({ "logs": logs })))
+    // **The cursor is the last row's moment** ⇒ ⇒ — and there is none when
+    // the page was short ⇒ ⇒ (there is nothing after it) ⇒ ⇒ ⇒.
+    let next = if logs.len() as i64 >= request.limit {
+        logs.last().map(|log| log.timestamp)
+    } else {
+        None
+    };
+    // **The cursor is text too** ⇒ ⇒ — it is a moment in nanoseconds ⇒ ⇒
+    // ⇒ ⇒ — and the client sends it back the way it came ⇒ ⇒ ⇒ ⇒.
+    let next = next.map(|moment| moment.to_string());
+    Ok(Json(serde_json::json!({ "logs": logs, "next": next })))
+}
+
+/// `GET /api/otel/overview` — **the first screen**: the counts per resource,
+/// per bucket and per severity.
+///
+/// **The totals are the per-resource counts, added up** ⇒ ⇒ — so the two can
+/// never disagree ⇒ ⇒ ⇒.
+pub async fn overview(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<OtelReadQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let window = Window::of(&query)?;
+    let request = query_of(&org, &window, &query);
+    let overview = state
+        .storage
+        .otel_overview(&request)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    let (logs, errors, resources) = overview.totals();
+
+    let by_resource: Vec<serde_json::Value> = overview
+        .resources
+        .iter()
+        .map(|row| {
+            let buckets: Vec<serde_json::Value> = overview
+                .buckets_of(&row.resource_id)
+                .iter()
+                .map(|bucket| {
+                    serde_json::json!({
+                        // **The moment goes over the wire as text** ⇒ ⇒ — the
+                        // nanoseconds do not fit in a JSON number ⇒ ⇒ ⇒.
+                        "at": bucket.at_nanos.to_string(),
+                        "logs": bucket.logs,
+                        "errors": bucket.errors,
+                    })
+                })
+                .collect();
+            serde_json::json!({
+                "resource_id": row.resource_id,
+                "logs": row.logs,
+                "errors": row.errors,
+                "buckets": buckets,
+            })
+        })
+        .collect();
+    let by_severity: Vec<serde_json::Value> = overview
+        .severities
+        .iter()
+        .map(|row| {
+            serde_json::json!({
+                "severity_number": row.severity_number,
+                "severity_text": row.severity_text,
+                "logs": row.logs,
+            })
+        })
+        .collect();
+
+    Ok(Json(serde_json::json!({
+        "window": {
+            "start": window.start_nanos / 1_000_000,
+            "end": window.end_nanos / 1_000_000,
+        },
+        "bucket": window.bucket_ms,
+        "totals": { "logs": logs, "errors": errors, "resources": resources },
+        "byResource": by_resource,
+        "bySeverity": by_severity,
+    })))
+}
+
+/// `GET /api/otel/series` — **the series of one metric**: the points of every
+/// bucket, per resource and per attribute value.
+pub async fn series(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<OtelReadQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let Some(name) = query.name.as_ref().filter(|n| !n.is_empty()).cloned() else {
+        return Err(ApiError::BadRequest("which metric?".into()));
+    };
+    let group_by = group_by_of(&query)?;
+    let window = Window::of(&query)?;
+    let mut request = query_of(&org, &window, &query);
+    request.metric_name = Some(name.clone());
+    request.group_by = group_by.clone();
+    let rows = state
+        .storage
+        .otel_series(&request)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    // **The kind and the unit are the metric's own** ⇒ ⇒ — and they are the
+    // same in every row ⇒ ⇒ ⇒.
+    let kind = rows.first().and_then(|row| row.kind.clone());
+    let unit = rows.first().and_then(|row| row.unit.clone());
+    let series = crate::otel::fold_series(group_by.as_deref(), rows);
+    Ok(Json(serde_json::json!({
+        "name": name,
+        "unit": unit,
+        "kind": kind,
+        "series": series,
+    })))
+}
+
+/// `GET /api/otel/metric-names` — **the names of the metrics** of a window.
+pub async fn metric_names(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<OtelReadQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let window = Window::of(&query)?;
+    let request = query_of(&org, &window, &query);
+    let names = state
+        .storage
+        .otel_metric_names(&request)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({ "names": names })))
 }
 
 /// `GET /api/otel/metrics` — **the metric points**, the newest first.

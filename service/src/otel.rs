@@ -220,6 +220,42 @@ where
     })
 }
 
+/// **A 64-bit whole number that may be a string** — the same habit, for the
+/// numbers that are not signed.
+///
+/// ⇒ ⇒ The protobuf's `uint64` is a string in the JSON encoding too ⇒ ⇒ —
+/// so the histogram's count and its buckets arrive as text ⇒ ⇒ ⇒.
+fn uint64<'de, D>(deserializer: D) -> Result<Option<u64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match value {
+        Some(serde_json::Value::String(text)) => text.parse::<u64>().ok(),
+        Some(serde_json::Value::Number(number)) => number.as_u64(),
+        _ => None,
+    })
+}
+
+/// **A list of them** — the histogram's buckets.
+fn uint64s<'de, D>(deserializer: D) -> Result<Vec<u64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match value {
+        Some(serde_json::Value::Array(items)) => items
+            .iter()
+            .filter_map(|item| match item {
+                serde_json::Value::String(text) => text.parse::<u64>().ok(),
+                serde_json::Value::Number(number) => number.as_u64(),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    })
+}
+
 /// A histogram.
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -237,15 +273,17 @@ pub struct HistogramPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    #[serde(default, deserialize_with = "uint64")]
     pub count: Option<u64>,
     pub sum: Option<f64>,
     pub min: Option<f64>,
     pub max: Option<f64>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "uint64s")]
     pub bucket_counts: Vec<u64>,
     #[serde(default)]
     pub explicit_bounds: Vec<f64>,
 }
+
 
 /// An exponential histogram.
 #[derive(Debug, Deserialize, Default)]
@@ -264,11 +302,13 @@ pub struct ExponentialHistogramPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    #[serde(default, deserialize_with = "uint64")]
     pub count: Option<u64>,
     pub sum: Option<f64>,
     pub min: Option<f64>,
     pub max: Option<f64>,
     pub scale: Option<i32>,
+    #[serde(default, deserialize_with = "uint64")]
     pub zero_count: Option<u64>,
     #[serde(default)]
     pub positive: Option<Buckets>,
@@ -301,6 +341,7 @@ pub struct SummaryPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    #[serde(default, deserialize_with = "uint64")]
     pub count: Option<u64>,
     pub sum: Option<f64>,
     #[serde(default)]
@@ -580,6 +621,31 @@ pub struct OtelResource {
     pub known: BTreeMap<String, String>,
 }
 
+/// **A moment in nanoseconds, over the wire, as text.**
+///
+/// ⇒ ⇒ **The nanoseconds do not fit in a JSON number** ⇒ ⇒ — 1.8 × 10¹⁸ is
+/// past 2⁵³ ⇒ ⇒ ⇒ — and a browser's number keeps fifteen digits, so the
+/// last ones are lost ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The moment goes over the
+/// wire as text** ⇒ ⇒ ⇒ ⇒ ⇒ — which is what OTLP does with its own 64-bit
+/// integers ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn nanos_as_text<S>(value: &i64, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    serializer.serialize_str(&value.to_string())
+}
+
+/// **A moment in nanoseconds that may be missing** — over the wire, as text.
+fn optional_nanos_as_text<S>(value: &Option<i64>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    match value {
+        Some(value) => serializer.serialize_str(&value.to_string()),
+        None => serializer.serialize_none(),
+    }
+}
+
 /// **A log record, as we keep it.**
 #[derive(Debug, Default, Clone, serde::Serialize)]
 pub struct OtelLog {
@@ -587,7 +653,9 @@ pub struct OtelLog {
     pub scope_name: Option<String>,
     pub scope_version: Option<String>,
     /// **The moment — nanoseconds.**
+    #[serde(serialize_with = "nanos_as_text")]
     pub timestamp: i64,
+    #[serde(serialize_with = "optional_nanos_as_text")]
     pub observed_timestamp: Option<i64>,
     pub severity_number: Option<i64>,
     pub severity_text: Option<String>,
@@ -616,6 +684,7 @@ pub struct OtelMetric {
     /// `summary`.
     pub kind: String,
     /// **The moment — nanoseconds.**
+    #[serde(serialize_with = "nanos_as_text")]
     pub timestamp: i64,
     pub value: Option<f64>,
     pub unit: Option<String>,
@@ -1072,4 +1141,287 @@ struct Point {
     min: Option<f64>,
     max: Option<f64>,
     buckets: BTreeMap<String, f64>,
+}
+
+// --------------------------------------------------------------------------------------
+// The questions, and the answers
+// --------------------------------------------------------------------------------------
+
+/// **The severity an error has** — OTel's own numbers.
+///
+/// OTel numbers the severities in fours: TRACE is 1 to 4, DEBUG is 5 to 8,
+/// INFO is 9 to 12, WARN is 13 to 16, ERROR is 17 to 20 and FATAL is 21 to 24.
+/// ⇒ ⇒ **An error is 17 or more** ⇒ ⇒ — and that is the one number the
+/// dashboard counts.
+pub const ERROR_SEVERITY: i32 = 17;
+
+/// **A question about the telemetry** — the window, the filters, and the shape
+/// of the answer.
+///
+/// **The moments are nanoseconds** ⇒ ⇒ — OTel's own unit, and the unit the
+/// tables keep ⇒ ⇒ ⇒. ⇒ ⇒ The window the API takes is in milliseconds ⇒ ⇒
+/// (the web's own unit) ⇒ ⇒ ⇒, and the conversion happens where the window
+/// is read ⇒ ⇒ ⇒.
+#[derive(Debug, Clone)]
+pub struct OtelQuery {
+    /// The org the telemetry belongs to.
+    pub org_id: String,
+    /// The start of the window — nanoseconds, inclusive.
+    pub start_nanos: i64,
+    /// The end of the window — nanoseconds, exclusive.
+    pub end_nanos: i64,
+    /// **The width of one time bucket** — nanoseconds.
+    ///
+    /// **The bucket is an absolute multiple of this width** ⇒ ⇒ — the width
+    /// is counted from the epoch, not from the start of the window ⇒ ⇒ ⇒ —
+    /// so the buckets of two resources line up, and so do the buckets of two
+    /// requests ⇒ ⇒ ⇒.
+    pub bucket_nanos: i64,
+    /// Only this resource.
+    pub resource_id: Option<String>,
+    /// **Only the records of these severities** — the numbers themselves.
+    ///
+    /// ⇒ ⇒ **A list, not a range** ⇒ ⇒ — the reader picks whole bands
+    /// (INFO · WARN · ERROR) ⇒ ⇒ ⇒ — and "INFO and ERROR" is not a range:
+    /// a range would bring WARN along with it ⇒ ⇒ ⇒ ⇒.
+    pub severities: Vec<i32>,
+    /// Only the records whose body has this text in it.
+    pub text: Option<String>,
+    /// The metric the question is about.
+    pub metric_name: Option<String>,
+    /// **The attribute the metric's series are grouped by** — `http.route`
+    /// and the like.
+    pub group_by: Option<String>,
+    /// How many rows to give back.
+    pub limit: i64,
+    /// **The cursor** — only the rows that are older than this.
+    ///
+    /// ⇒ ⇒ **The log table has no row id** ⇒ ⇒ — so two records of the same
+    /// nanosecond cannot be told apart ⇒ ⇒ ⇒ — and the page that follows
+    /// starts after both of them ⇒ ⇒ ⇒.
+    pub before_nanos: Option<i64>,
+}
+
+impl OtelQuery {
+    /// A question about one org's telemetry.
+    pub fn new(
+        org_id: &str,
+        start_nanos: i64,
+        end_nanos: i64,
+        bucket_nanos: i64,
+    ) -> Self {
+        Self {
+            org_id: org_id.to_string(),
+            start_nanos,
+            end_nanos,
+            bucket_nanos,
+            resource_id: None,
+            severities: Vec::new(),
+            text: None,
+            metric_name: None,
+            group_by: None,
+            limit: 100,
+            before_nanos: None,
+        }
+    }
+}
+
+/// **Is this a name we may put in a statement?**
+///
+/// **The attribute's key goes into the SQL as a literal** ⇒ ⇒ — the engines
+/// have no way to bind the key of a map ⇒ ⇒ — so it has to be a name and
+/// nothing else ⇒ ⇒ ⇒: letters, digits, the dot, the dash, the underscore
+/// ⇒ ⇒.
+pub fn is_attribute_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= 128
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
+}
+
+/// **The counts of one resource** — over the window.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelResourceCount {
+    /// The resource the records are about.
+    pub resource_id: String,
+    /// How many records it has.
+    pub logs: i64,
+    /// How many of them are errors.
+    pub errors: i64,
+}
+
+/// **The counts of one time bucket** — over the window.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelBucket {
+    /// The start of the bucket — nanoseconds.
+    ///
+    /// **It is an absolute multiple of the bucket's width** ⇒ ⇒ — the epoch is
+    /// the zero of the count ⇒ ⇒ ⇒.
+    #[serde(serialize_with = "nanos_as_text")]
+    pub at_nanos: i64,
+    /// How many records fall in it.
+    pub logs: i64,
+    /// How many of them are errors.
+    pub errors: i64,
+}
+
+/// **The counts of one severity** — over the window.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelSeverityCount {
+    /// The severity's number — OTel's own.
+    pub severity_number: Option<i32>,
+    /// The severity's text — `ERROR` and the like.
+    pub severity_text: Option<String>,
+    /// How many records have it.
+    pub logs: i64,
+}
+
+/// **One bucket of one resource.**
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelResourceBucket {
+    pub resource_id: String,
+    pub bucket: OtelBucket,
+}
+
+/// **The overview of a window** — the three counts the first screen wants.
+///
+/// **The totals are not a statement of their own** ⇒ ⇒ — they are the
+/// per-resource counts, added up ⇒ ⇒ ⇒ — so the two can never disagree
+/// ⇒ ⇒ ⇒.
+#[derive(Debug, Clone, Default, serde::Serialize)]
+pub struct OtelOverview {
+    /// Per resource.
+    pub resources: Vec<OtelResourceCount>,
+    /// Per resource, per bucket.
+    pub buckets: Vec<OtelResourceBucket>,
+    /// Per severity.
+    pub severities: Vec<OtelSeverityCount>,
+}
+
+impl OtelOverview {
+    /// **The totals of the window** — the records, the errors, the resources.
+    pub fn totals(&self) -> (i64, i64, i64) {
+        let logs: i64 = self.resources.iter().map(|row| row.logs).sum();
+        let errors: i64 = self.resources.iter().map(|row| row.errors).sum();
+        (logs, errors, self.resources.len() as i64)
+    }
+
+    /// **The buckets of one resource** — in the order they came.
+    pub fn buckets_of(&self, resource_id: &str) -> Vec<OtelBucket> {
+        self.buckets
+            .iter()
+            .filter(|row| row.resource_id == resource_id)
+            .map(|row| row.bucket.clone())
+            .collect()
+    }
+}
+
+/// **One point of a series** — a bucket of a metric.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelSeriesPoint {
+    /// The start of the bucket — nanoseconds.
+    #[serde(rename = "at")]
+    #[serde(serialize_with = "nanos_as_text")]
+    pub at_nanos: i64,
+    /// **How many observations the bucket holds.**
+    ///
+    /// ⇒ ⇒ A gauge's point is one observation ⇒ ⇒; a histogram's point is
+    /// as many as its own count says ⇒ ⇒ ⇒.
+    pub count: i64,
+    /// **Their total.**
+    pub sum: f64,
+    /// **The smallest of them.**
+    pub min: f64,
+    /// **The largest of them.**
+    pub max: f64,
+}
+
+/// **One row of a series** — a bucket, a resource, and the value of the
+/// attribute the series are grouped by.
+#[derive(Debug, Clone)]
+pub struct OtelSeriesRow {
+    pub at_nanos: i64,
+    pub resource_id: String,
+    /// The value of the attribute — empty when the series are not grouped.
+    pub value: String,
+    /// **The metric's kind** — the same in every row of the metric.
+    pub kind: Option<String>,
+    /// **The metric's unit** — the same in every row of the metric.
+    pub unit: Option<String>,
+    pub count: i64,
+    pub sum: f64,
+    pub min: f64,
+    pub max: f64,
+}
+
+/// **One series** — a resource, and the value of the attribute.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelSeries {
+    /// **The key of the series** — `http.route=/cart`, or empty when the
+    /// series are not grouped by an attribute.
+    pub key: String,
+    /// The resource the points are about.
+    pub resource_id: String,
+    /// The points — one per bucket, oldest first.
+    pub buckets: Vec<OtelSeriesPoint>,
+}
+
+/// **The key of a series** — the attribute's name and its value.
+pub fn series_key(group_by: Option<&str>, value: &str) -> String {
+    match group_by {
+        Some(group) => format!("{group}={value}"),
+        None => String::new(),
+    }
+}
+
+/// **The rows of a series, folded** — one series per resource and per value.
+///
+/// **The folding is here, not in the engines** ⇒ ⇒ — so the four of them
+/// give the same series in the same order ⇒ ⇒ ⇒.
+pub fn fold_series(group_by: Option<&str>, rows: Vec<OtelSeriesRow>) -> Vec<OtelSeries> {
+    let mut order: Vec<(String, String)> = Vec::new();
+    let mut buckets: std::collections::HashMap<(String, String), Vec<OtelSeriesPoint>> =
+        std::collections::HashMap::new();
+    for row in rows {
+        let key = (row.resource_id.clone(), row.value.clone());
+        if !buckets.contains_key(&key) {
+            order.push(key.clone());
+        }
+        buckets.entry(key).or_default().push(OtelSeriesPoint {
+            at_nanos: row.at_nanos,
+            count: row.count,
+            sum: row.sum,
+            min: row.min,
+            max: row.max,
+        });
+    }
+    order
+        .into_iter()
+        .map(|(resource_id, value)| {
+            let points = buckets
+                .remove(&(resource_id.clone(), value.clone()))
+                .unwrap_or_default();
+            OtelSeries {
+                key: series_key(group_by, &value),
+                resource_id,
+                buckets: points,
+            }
+        })
+        .collect()
+}
+
+/// **The names of the metrics** — over the window.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelMetricName {
+    /// The metric's name — `http.server.duration` and the like.
+    pub name: String,
+    /// The kind — `gauge` · `sum` · `histogram` and the like.
+    pub kind: Option<String>,
+    /// The unit — `ms`, `By`, and the like.
+    pub unit: Option<String>,
+    /// How many points the metric has.
+    pub points: i64,
+    /// How many resources report it.
+    pub resources: i64,
 }

@@ -169,6 +169,45 @@ impl Dialect for Duck {
         self.with_cold_rows(&hot, website_id, "revenue")
     }
 
+    // -- the telemetry --
+
+    /// **The telemetry is in the org's file** ⇒ ⇒ — the org's data is one
+    /// directory ⇒ ⇒ ⇒ — so the table is written under the org's alias ⇒ ⇒
+    /// ⇒.
+    fn otel_table(&self, org_id: &str, table: &str) -> String {
+        format!("{}.{}", crate::db::org_alias(org_id), table)
+    }
+
+    /// **DuckDB keeps the moments as `TIMESTAMP_NS`** ⇒ ⇒ — so they have to
+    /// be counted ⇒ ⇒ ⇒.
+    fn epoch_ns(&self, table: &str, column: &str) -> String {
+        format!("epoch_ns({table}.{column})")
+    }
+
+    /// **DuckDB's `make_timestamp_ns`** ⇒ ⇒ — it takes the nanoseconds and
+    /// gives the moment ⇒ ⇒ ⇒.
+    fn ns_moment(&self, expr: &str) -> String {
+        format!("make_timestamp_ns({expr})")
+    }
+
+    /// **DuckDB's `/` is a float division** ⇒ ⇒ — and a double cannot hold a
+    /// moment (nineteen digits) ⇒ ⇒ ⇒ — so the integer division `//` is
+    /// used ⇒ ⇒ ⇒.
+    fn ns_bucket(&self, expr: &str, width: i64) -> String {
+        format!("(({expr} // {width}) * {width})")
+    }
+
+    /// **DuckDB has a map type** ⇒ ⇒ — and the value of a key is read with
+    /// the index ⇒ ⇒ ⇒.
+    fn attr_value(&self, column: &str, key: &str) -> String {
+        format!("{column}['{key}']")
+    }
+
+    /// **DuckDB's `contains`** ⇒ ⇒ — it says the text is in the string ⇒ ⇒
+    /// ⇒.
+    fn contains_text(&self, column: &str, placeholder: &str) -> String {
+        format!("contains(lower({column}), {placeholder})")
+    }
 }
 
 /// A row of DuckDB, read by the name of its column.
@@ -254,7 +293,7 @@ fn map_entries<T>(
 }
 
 /// The values of a statement, as DuckDB wants them.
-fn values(statement: &crate::query::Statement) -> Vec<Value> {
+pub(crate) fn values(statement: &crate::query::Statement) -> Vec<Value> {
     statement.values.iter().map(value).collect()
 }
 
@@ -263,6 +302,7 @@ fn value(param: &Param) -> Value {
     match param {
         Param::Text(text) => Value::Text(text.clone()),
         Param::Int(number) => Value::BigInt(*number),
+        Param::Small(number) => Value::Int(*number),
         Param::Float(number) => Value::Double(*number),
         // A uuid is bound as its text — the same way the appender binds it.
         Param::Uuid(id) => Value::Text(id.to_string()),
@@ -499,6 +539,46 @@ impl Storage for Db {
     fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
         self.ensure_org(org_id)?;
         self.with_read(|conn| crate::otel_db::otel_resources(conn, org_id))
+    }
+
+    /// **The overview of a window of telemetry.**
+    fn otel_overview(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<crate::otel::OtelOverview> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_overview(conn, query, &dialect))
+    }
+
+    /// **The page of log records** — the newest first.
+    fn otel_log_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelLog>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_log_page(conn, query, &dialect))
+    }
+
+    /// **The rows of one metric's series.**
+    fn otel_series(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSeriesRow>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_series(conn, query, &dialect))
+    }
+
+    /// **The names of the metrics** — over the window.
+    fn otel_metric_names(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelMetricName>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_metric_names(conn, query, &dialect))
     }
 
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {

@@ -7,7 +7,11 @@
 use anyhow::Result;
 use duckdb::Connection;
 
-use crate::otel::{Attributes, OtelLog, OtelMetric, OtelResource};
+use crate::otel::{
+    Attributes, OtelBucket, OtelLog, OtelMetric, OtelMetricName, OtelOverview, OtelQuery,
+    OtelResource, OtelResourceBucket, OtelResourceCount, OtelSeriesRow, OtelSeverityCount,
+};
+use crate::query::Dialect;
 
 /// **The telemetry, in** — the resources, the logs and the metrics.
 ///
@@ -199,30 +203,163 @@ pub fn otel_logs(conn: &Connection, org_id: &str, limit: i64) -> Result<Vec<Otel
     let mut rows = stmt.query([limit])?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
-        out.push(OtelLog {
+        out.push(log_of(row)?);
+    }
+    Ok(out)
+}
+
+/// **One log record, read back** — the columns in the order the statements
+/// ask for them.
+fn log_of(row: &duckdb::Row<'_>) -> Result<OtelLog> {
+    Ok(OtelLog {
+        resource_id: row.get(0)?,
+        scope_name: row.get(1)?,
+        scope_version: row.get(2)?,
+        timestamp: row.get(3)?,
+        observed_timestamp: row.get(4)?,
+        severity_number: row.get(5)?,
+        severity_text: row.get(6)?,
+        body: row.get(7)?,
+        trace_id: row.get(8)?,
+        span_id: row.get(9)?,
+        flags: row.get(10)?,
+        attributes: Attributes {
+            string: map_of_text_read(row.get(11)?),
+            number: map_of_number_read(row.get(12)?),
+            date: map_of_text_read(row.get(13)?),
+        },
+        state: row.get(14)?,
+        state_from: row.get(15)?,
+        state_to: row.get(16)?,
+        comment: row.get(17)?,
+    })
+}
+
+// --------------------------------------------------------------------------------------
+// The reads — the overview, the page of logs, the series
+// --------------------------------------------------------------------------------------
+
+/// **The overview of a window** — the counts per resource, per bucket and per
+/// severity.
+///
+/// **The statements are the shared ones** (see [`crate::query`]) ⇒ ⇒ — and
+/// the totals are the per-resource counts, added up here ⇒ ⇒ ⇒ — so the four
+/// engines give the same numbers ⇒ ⇒ ⇒.
+pub fn otel_overview(
+    conn: &Connection,
+    query: &OtelQuery,
+    dialect: &dyn Dialect,
+) -> Result<OtelOverview> {
+    let mut overview = OtelOverview::default();
+
+    let statement = crate::query::otel_overview_resources(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    while let Some(row) = rows.next()? {
+        overview.resources.push(OtelResourceCount {
             resource_id: row.get(0)?,
-            scope_name: row.get(1)?,
-            scope_version: row.get(2)?,
-            timestamp: row.get(3)?,
-            observed_timestamp: row.get(4)?,
-            severity_number: row.get(5)?,
-            severity_text: row.get(6)?,
-            body: row.get(7)?,
-            trace_id: row.get(8)?,
-            span_id: row.get(9)?,
-            flags: row.get(10)?,
-            attributes: Attributes {
-                string: map_of_text_read(row.get(11)?),
-                number: map_of_number_read(row.get(12)?),
-                date: map_of_text_read(row.get(13)?),
+            logs: row.get(1)?,
+            errors: row.get(2)?,
+        });
+    }
+    drop(stmt);
+
+    let statement = crate::query::otel_overview_buckets(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    while let Some(row) = rows.next()? {
+        overview.buckets.push(OtelResourceBucket {
+            resource_id: row.get(0)?,
+            bucket: OtelBucket {
+                at_nanos: row.get(1)?,
+                logs: row.get(2)?,
+                errors: row.get(3)?,
             },
-            state: row.get(14)?,
-            state_from: row.get(15)?,
-            state_to: row.get(16)?,
-            comment: row.get(17)?,
+        });
+    }
+    drop(stmt);
+
+    let statement = crate::query::otel_overview_severity(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    while let Some(row) = rows.next()? {
+        overview.severities.push(OtelSeverityCount {
+            severity_number: row.get(0)?,
+            severity_text: row.get(1)?,
+            logs: row.get(2)?,
+        });
+    }
+
+    Ok(overview)
+}
+
+/// **The page of log records** — the newest first.
+pub fn otel_log_page(
+    conn: &Connection,
+    query: &OtelQuery,
+    dialect: &dyn Dialect,
+) -> Result<Vec<OtelLog>> {
+    let statement = crate::query::otel_log_page(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(log_of(row)?);
+    }
+    Ok(out)
+}
+
+/// **The rows of one metric's series** — the points of every bucket.
+pub fn otel_series(
+    conn: &Connection,
+    query: &OtelQuery,
+    dialect: &dyn Dialect,
+) -> Result<Vec<OtelSeriesRow>> {
+    let statement = crate::query::otel_metric_series(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(OtelSeriesRow {
+            at_nanos: row.get(0)?,
+            resource_id: row.get(1)?,
+            value: row.get::<_, Option<String>>(2)?.unwrap_or_default(),
+            kind: row.get(3)?,
+            unit: row.get(4)?,
+            count: row.get(5)?,
+            sum: row.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
+            min: row.get::<_, Option<f64>>(7)?.unwrap_or(0.0),
+            max: row.get::<_, Option<f64>>(8)?.unwrap_or(0.0),
         });
     }
     Ok(out)
+}
+
+/// **The names of the metrics** — over the window.
+pub fn otel_metric_names(
+    conn: &Connection,
+    query: &OtelQuery,
+    dialect: &dyn Dialect,
+) -> Result<Vec<OtelMetricName>> {
+    let statement = crate::query::otel_metric_names(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(OtelMetricName {
+            name: row.get(0)?,
+            kind: row.get(1)?,
+            unit: row.get(2)?,
+            points: row.get(3)?,
+            resources: row.get(4)?,
+        });
+    }
+    Ok(out)
+}
+
+/// **The values of a statement** — as DuckDB wants them.
+fn values(statement: &crate::query::Statement) -> Vec<duckdb::types::Value> {
+    crate::reports::values(statement)
 }
 
 /// **The metric points** — the newest first.

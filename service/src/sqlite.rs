@@ -283,6 +283,44 @@ impl Dialect for SqliteDialect {
             None => "revenue".to_string(),
         }
     }
+
+    // -- the telemetry --
+
+    /// **The telemetry is in the org's file** ⇒ ⇒ — the org's data is one
+    /// file ⇒ ⇒ ⇒ — so the table is written under the org's alias ⇒ ⇒ ⇒.
+    fn otel_table(&self, org_id: &str, table: &str) -> String {
+        format!("{}.{}", crate::db::org_alias(org_id), table)
+    }
+
+    /// **SQLite keeps the moments as the nanoseconds they are** ⇒ ⇒.
+    fn epoch_ns(&self, table: &str, column: &str) -> String {
+        format!("{table}.{column}")
+    }
+
+    /// **SQLite keeps the moments as the nanoseconds they are** ⇒ ⇒ — so the
+    /// number is the moment ⇒ ⇒ ⇒.
+    fn ns_moment(&self, expr: &str) -> String {
+        expr.to_string()
+    }
+
+    /// **SQLite's `/` on two integers is an integer division** ⇒ ⇒ — and the
+    /// moment is an integer ⇒ ⇒ ⇒.
+    fn ns_bucket(&self, expr: &str, width: i64) -> String {
+        format!("(({expr} / {width}) * {width})")
+    }
+
+    /// **SQLite has no map** ⇒ ⇒ — the map is a JSON document in a text
+    /// column ⇒ ⇒ ⇒ — so the value of a key is read out of the document ⇒ ⇒
+    /// ⇒.
+    fn attr_value(&self, column: &str, key: &str) -> String {
+        format!("json_extract({column}, '$.\"{key}\"')")
+    }
+
+    /// **SQLite's `instr`** ⇒ ⇒ — it says where the text is in the string ⇒
+    /// ⇒ ⇒.
+    fn contains_text(&self, column: &str, placeholder: &str) -> String {
+        format!("instr(lower({column}), {placeholder}) > 0")
+    }
 }
 
 /// A row of SQLite, read by the name of its column.
@@ -357,6 +395,7 @@ fn values(statement: &crate::query::Statement) -> Vec<Box<dyn rusqlite::ToSql>> 
             match param {
                 Param::Text(text) => Box::new(text.clone()),
                 Param::Int(number) => Box::new(*number),
+                Param::Small(number) => Box::new(*number),
                 Param::Float(number) => Box::new(*number),
                 Param::Uuid(id) => Box::new(id.to_string()),
                 // The event id goes in as the **sixteen bytes** it is made of —
@@ -1372,8 +1411,145 @@ fn sqlite_json(row: &rusqlite::Row<'_>, index: usize) -> Result<serde_json::Valu
     Ok(serde_json::Value::Object(object))
 }
 
-fn init_site_schema(conn: &Connection, alias: &str) -> Result<()> {
-    let mut ddl = String::new();
+// --------------------------------------------------------------------------------------
+// The telemetry's reads
+// --------------------------------------------------------------------------------------
+
+/// **The overview of a window** — the counts per resource, per bucket and per
+/// severity.
+///
+/// **The statements are the shared ones** (see [`crate::query`]) ⇒ ⇒ — and the
+/// totals are the per-resource counts, added up by the caller ⇒ ⇒ ⇒ — so the
+/// four engines give the same numbers ⇒ ⇒ ⇒.
+fn otel_overview(
+    conn: &Connection,
+    query: &crate::otel::OtelQuery,
+    dialect: &SqliteDialect,
+) -> Result<crate::otel::OtelOverview> {
+    let mut overview = crate::otel::OtelOverview::default();
+
+    let statement = crate::query::otel_overview_resources(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    {
+        let mut stmt = conn.prepare(&statement.sql)?;
+        let mut rows = stmt.query(params.as_slice())?;
+        while let Some(row) = rows.next()? {
+            overview.resources.push(crate::otel::OtelResourceCount {
+                resource_id: row.get(0)?,
+                logs: row.get(1)?,
+                errors: row.get(2)?,
+            });
+        }
+    }
+
+    let statement = crate::query::otel_overview_buckets(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    {
+        let mut stmt = conn.prepare(&statement.sql)?;
+        let mut rows = stmt.query(params.as_slice())?;
+        while let Some(row) = rows.next()? {
+            overview.buckets.push(crate::otel::OtelResourceBucket {
+                resource_id: row.get(0)?,
+                bucket: crate::otel::OtelBucket {
+                    at_nanos: row.get(1)?,
+                    logs: row.get(2)?,
+                    errors: row.get(3)?,
+                },
+            });
+        }
+    }
+
+    let statement = crate::query::otel_overview_severity(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    {
+        let mut stmt = conn.prepare(&statement.sql)?;
+        let mut rows = stmt.query(params.as_slice())?;
+        while let Some(row) = rows.next()? {
+            overview.severities.push(crate::otel::OtelSeverityCount {
+                severity_number: row.get(0)?,
+                severity_text: row.get(1)?,
+                logs: row.get(2)?,
+            });
+        }
+    }
+
+    Ok(overview)
+}
+
+/// **The page of log records** — the newest first.
+fn otel_log_page(
+    conn: &Connection,
+    query: &crate::otel::OtelQuery,
+    dialect: &SqliteDialect,
+) -> Result<Vec<crate::otel::OtelLog>> {
+    let statement = crate::query::otel_log_page(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(params.as_slice())?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(crate::otel::log_from_value(&sqlite_json(row, 0)?)?);
+    }
+    Ok(out)
+}
+
+/// **The rows of one metric's series** — the points of every bucket.
+fn otel_series(
+    conn: &Connection,
+    query: &crate::otel::OtelQuery,
+    dialect: &SqliteDialect,
+) -> Result<Vec<crate::otel::OtelSeriesRow>> {
+    let statement = crate::query::otel_metric_series(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(params.as_slice())?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(crate::otel::OtelSeriesRow {
+            at_nanos: row.get(0)?,
+            resource_id: row.get(1)?,
+            value: row.get::<_, Option<String>>(2)?.unwrap_or_default(),
+            kind: row.get(3)?,
+            unit: row.get(4)?,
+            count: row.get(5)?,
+            sum: row.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
+            min: row.get::<_, Option<f64>>(7)?.unwrap_or(0.0),
+            max: row.get::<_, Option<f64>>(8)?.unwrap_or(0.0),
+        });
+    }
+    Ok(out)
+}
+
+/// **The names of the metrics** — over the window.
+fn otel_metric_names(
+    conn: &Connection,
+    query: &crate::otel::OtelQuery,
+    dialect: &SqliteDialect,
+) -> Result<Vec<crate::otel::OtelMetricName>> {
+    let statement = crate::query::otel_metric_names(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(params.as_slice())?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(crate::otel::OtelMetricName {
+            name: row.get(0)?,
+            kind: row.get(1)?,
+            unit: row.get(2)?,
+            points: row.get(3)?,
+            resources: row.get(4)?,
+        });
+    }
+    Ok(out)
+}
+
+fn init_site_schema(conn: &Connection, alias: &str) -> Result<()> {    let mut ddl = String::new();
     for (table, columns) in SITE_TABLES {
         ddl.push_str(&crate::schema::table_ddl(
             &format!("{alias}.{table}"),
@@ -2282,6 +2458,46 @@ fn write_otel(
             }
             Ok(out)
         })
+    }
+
+    /// **The overview of a window of telemetry.**
+    fn otel_overview(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<crate::otel::OtelOverview> {
+        self.attach_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with(|conn| otel_overview(conn, query, &dialect))
+    }
+
+    /// **The page of log records** — the newest first.
+    fn otel_log_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelLog>> {
+        self.attach_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with(|conn| otel_log_page(conn, query, &dialect))
+    }
+
+    /// **The rows of one metric's series.**
+    fn otel_series(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSeriesRow>> {
+        self.attach_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with(|conn| otel_series(conn, query, &dialect))
+    }
+
+    /// **The names of the metrics** — over the window.
+    fn otel_metric_names(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelMetricName>> {
+        self.attach_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with(|conn| otel_metric_names(conn, query, &dialect))
     }
 
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {

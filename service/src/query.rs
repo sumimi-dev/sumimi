@@ -20,6 +20,7 @@
 use chrono::NaiveDateTime;
 use uuid::Uuid;
 
+use crate::otel::OtelQuery;
 use crate::storage::{Dimension, ReportQuery, TimeRange, PAGEVIEWS};
 
 /// A parameter of a statement, in the shape every engine understands.
@@ -32,6 +33,10 @@ pub enum Param {
     Text(String),
     /// A whole number.
     Int(i64),
+    /// **A small whole number** — the kind of column it goes into is a
+    /// `SmallInt` in one engine and an `Int32` in another ⇒ ⇒ — so the
+    /// severity is bound as the small number it is ⇒ ⇒ ⇒.
+    Small(i32),
     /// A number with a fraction.
     Float(f64),
     /// A sixteen-byte id.
@@ -99,6 +104,70 @@ pub trait Dialect {
     /// ⇒ ⇒ **the same string in both engines** — the API is one API, and the
     /// id that comes out of it is the same id in either.
     fn event_id_text(&self, expr: &str) -> String;
+
+    // ----------------------------------------------------------------------------------
+    // The telemetry
+    //
+    // ⇒ ⇒ The telemetry's tables are the same everywhere (see [`crate::schema`]), but
+    // ⇒ ⇒ ⇒ **where they live and how a moment is counted are the engine's business**
+    // ⇒ ⇒ ⇒ — the same way the web's tables are.
+    // ----------------------------------------------------------------------------------
+
+    /// **The telemetry table, as this engine names it.**
+    ///
+    /// **The engines that keep one file per org put the org's file in front
+    /// of the table** (`o_….otel_log`) ⇒ ⇒ — the ones that keep everything in
+    /// one database do not (`otel_log`), and the org is a column there ⇒ ⇒
+    /// ⇒.
+    fn otel_table(&self, org_id: &str, table: &str) -> String;
+
+    /// **A moment in nanoseconds, as the column's own type.**
+    ///
+    /// ⇒ ⇒ **The condition is on the column** ⇒ ⇒ — the nanoseconds are
+    /// turned into the engine's moment on the other side of the comparison
+    /// ⇒ ⇒ ⇒ — so the engine still prunes with its own key (or its own
+    /// index) ⇒ ⇒ ⇒.
+    fn ns_moment(&self, expr: &str) -> String;
+
+    /// **A moment in nanoseconds, as a whole number.**
+    ///
+    /// **The telemetry's moments are nanoseconds** ⇒ ⇒ — OTel's own unit ⇒ ⇒
+    /// ⇒ — and DuckDB keeps them as `TIMESTAMP_NS` ⇒ ⇒ (so they have to be
+    /// counted) ⇒ ⇒ ⇒; the other three keep the nanoseconds already ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The column is named with its table** ⇒ ⇒ — ClickHouse reads an
+    /// alias in the same list as the column it is made of ⇒ ⇒ ⇒ — so the
+    /// name has to be the whole one ⇒ ⇒ ⇒.
+    fn epoch_ns(&self, table: &str, column: &str) -> String;
+
+    /// **The bucket a moment in nanoseconds falls into.**
+    ///
+    /// **The bucket is an absolute multiple of the width** ⇒ ⇒ — the epoch is
+    /// the zero of the count ⇒ ⇒ ⇒ — so the buckets of two resources line up,
+    /// and so do the buckets of two requests ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The division is an integer one** ⇒ ⇒ — a float division would
+    /// lose the nanoseconds (a double holds fifteen digits, and a moment has
+    /// nineteen) ⇒ ⇒ ⇒.
+    fn ns_bucket(&self, expr: &str, width: i64) -> String;
+
+    /// **The value of one attribute**, out of a map column.
+    ///
+    /// **This is the least portable thing in the whole layer** ⇒ ⇒ — the map
+    /// is a map in DuckDB and in ClickHouse, and a JSON document in SQLite
+    /// and in PostgreSQL ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ The key is put in as a literal ⇒ ⇒ (no engine can bind the key of
+    /// a map) ⇒ ⇒ — so it is checked before it gets here ⇒ ⇒ ⇒ (see
+    /// [`crate::otel::is_attribute_key`]) ⇒ ⇒ ⇒.
+    fn attr_value(&self, column: &str, key: &str) -> String;
+
+    /// **The condition that says the column has the text in it.**
+    ///
+    /// **It is a search, not a pattern** ⇒ ⇒ — the reader types a part of a
+    /// body and wants the rows that have it ⇒ ⇒ ⇒ — so the text is compared
+    /// as it is ⇒ ⇒ (no wildcards, nothing to escape) ⇒ ⇒ ⇒.
+    fn contains_text(&self, column: &str, placeholder: &str) -> String;
 }
 
 /// How fine the buckets of a time series are.
@@ -599,6 +668,260 @@ pub fn revenue(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
 }
 
 
+// --------------------------------------------------------------------------------------
+// The telemetry
+// --------------------------------------------------------------------------------------
+
+/// **The conditions of a telemetry read** — and the values that go with them.
+///
+/// The clause and the values are built together, so a backend cannot ask for
+/// one and forget the other (the same rule as the web's filters).
+pub struct OtelFilters {
+    clauses: Vec<String>,
+    values: Vec<Param>,
+}
+
+impl OtelFilters {
+    /// **The window** — the org, the two moments, and the resource when the
+    /// caller named one.
+    ///
+    /// **The org is a condition in every engine** ⇒ ⇒ — the engines that keep
+    /// one file per org have the column too, and the ones that keep one
+    /// database need it ⇒ ⇒ ⇒.
+    pub fn window(query: &OtelQuery, table: &str, dialect: &dyn Dialect) -> Self {
+        let mut filters = OtelFilters {
+            clauses: Vec::new(),
+            values: Vec::new(),
+        };
+        filters.push_text("org_id", &query.org_id, dialect);
+        // **The column is named with its table** ⇒ ⇒ — the log page's own
+        // list has an alias called `timestamp` ⇒ ⇒ (the moment in
+        // nanoseconds) ⇒ ⇒ ⇒ — and ClickHouse reads that alias in the
+        // conditions ⇒ ⇒ ⇒ — so the condition names the whole column ⇒ ⇒
+        // ⇒.
+        let at = format!("{table}.timestamp");
+        filters.push_time(&at, ">=", query.start_nanos, dialect);
+        filters.push_time(&at, "<", query.end_nanos, dialect);
+        if let Some(resource) = query.resource_id.as_ref().filter(|r| !r.is_empty()) {
+            filters.push_text("resource_id", resource, dialect);
+        }
+        filters
+    }
+
+    /// **The page of logs** — the window's conditions, and the severity, the
+    /// text and the cursor.
+    pub fn logs(query: &OtelQuery, table: &str, dialect: &dyn Dialect) -> Self {
+        let mut filters = OtelFilters::window(query, table, dialect);
+        // **The severities are a list** ⇒ ⇒ — the reader picks the bands
+        // they want ⇒ ⇒ ⇒ — and a range would bring the bands in between
+        // along with it ⇒ ⇒ ⇒ ⇒.
+        if !query.severities.is_empty() {
+            // **The n-th placeholder takes the n-th value** ⇒ ⇒ — so the
+            // placeholders are counted before the values are pushed ⇒ ⇒ ⇒.
+            let placeholders: Vec<String> = (0..query.severities.len())
+                .map(|index| dialect.placeholder(filters.values.len() + index + 1))
+                .collect();
+            filters
+                .clauses
+                .push(format!("severity_number IN ({})", placeholders.join(", ")));
+            for severity in &query.severities {
+                filters.values.push(Param::Small(*severity));
+            }
+        }
+        if let Some(text) = query.text.as_ref().filter(|t| !t.is_empty()) {
+            let placeholder = dialect.placeholder(filters.values.len() + 1);
+            filters.clauses.push(dialect.contains_text("body", &placeholder));
+            // **The text goes in as it is, in lower case** ⇒ ⇒ — the search
+            // does not care about the case ⇒ ⇒ ⇒.
+            filters.values.push(Param::Text(text.to_lowercase()));
+        }
+        if let Some(before) = query.before_nanos {
+            let at = format!("{table}.timestamp");
+            filters.push_time(&at, "<", before, dialect);
+        }
+        filters
+    }
+
+    /// Add a condition on a text.
+    fn push_text(&mut self, column: &str, value: &str, dialect: &dyn Dialect) {
+        self.clauses.push(format!(
+            "{column} = {}",
+            dialect.placeholder(self.values.len() + 1)
+        ));
+        self.values.push(Param::Text(value.to_string()));
+    }
+
+    /// Add a condition on a moment.
+    ///
+    /// **The condition is on the column** ⇒ ⇒ — the nanoseconds are turned
+    /// into the engine's own moment on the other side of the comparison ⇒ ⇒
+    /// ⇒ — so the engine still prunes with its own key (or its own index)
+    /// ⇒ ⇒ ⇒.
+    fn push_time(&mut self, column: &str, op: &str, value: i64, dialect: &dyn Dialect) {
+        let placeholder = dialect.placeholder(self.values.len() + 1);
+        self.clauses
+            .push(format!("{column} {op} {}", dialect.ns_moment(&placeholder)));
+        self.values.push(Param::Int(value));
+    }
+
+    /// The SQL condition.
+    pub fn clause(&self) -> String {
+        self.clauses.join(" AND ")
+    }
+
+    /// The parameters, in order.
+    pub fn values(&self) -> &[Param] {
+        &self.values
+    }
+}
+
+/// **The counts per resource** — the overview's first screen.
+///
+/// ⇒ ⇒ **An error is a severity of 17 or more** ⇒ ⇒ — OTel's own numbers
+/// ⇒ ⇒ ⇒ — and the count is the count of a case, which every engine reads
+/// the same way ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The overview is three statements and a fold** ⇒ ⇒ — the counts per
+/// resource, the counts per bucket and the counts per severity ⇒ ⇒ ⇒ — and
+/// the totals are the per-resource counts, added up here ⇒ ⇒ ⇒. ⇒ ⇒ It is
+/// not one statement with grouping sets ⇒ ⇒ — SQLite has no grouping sets
+/// ⇒ ⇒ ⇒ — and the fold is in one place ⇒ ⇒ (see
+/// [`crate::otel::OtelOverview::totals`]) ⇒ ⇒ ⇒ — so the four engines give
+/// the same numbers ⇒ ⇒ ⇒.
+pub fn otel_overview_resources(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::window(query, &table, dialect);
+    let sql = format!(
+        "SELECT resource_id,
+                COUNT(*) AS logs,
+                COUNT(CASE WHEN severity_number >= {error} THEN 1 END) AS errors
+         FROM {table} WHERE {where_clause}
+         GROUP BY resource_id
+         ORDER BY logs DESC, resource_id ASC",
+        error = crate::otel::ERROR_SEVERITY,
+        table = table,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The counts per resource, per bucket** — the overview's chart.
+pub fn otel_overview_buckets(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::window(query, &table, dialect);
+    let sql = format!(
+        "SELECT resource_id, {bucket} AS at_nanos,
+                COUNT(*) AS logs,
+                COUNT(CASE WHEN severity_number >= {error} THEN 1 END) AS errors
+         FROM {table} WHERE {where_clause}
+         GROUP BY resource_id, at_nanos
+         ORDER BY at_nanos ASC, resource_id ASC",
+        bucket = dialect.ns_bucket(&dialect.epoch_ns(&table, "timestamp"), query.bucket_nanos),
+        error = crate::otel::ERROR_SEVERITY,
+        table = table,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The counts per severity** — the overview's second screen.
+pub fn otel_overview_severity(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::window(query, &table, dialect);
+    let sql = format!(
+        "SELECT severity_number, MAX(severity_text) AS severity_text, COUNT(*) AS logs
+         FROM {table} WHERE {where_clause}
+         GROUP BY severity_number
+         ORDER BY logs DESC, severity_number ASC",
+        table = table,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The page of log records** — the newest first.
+///
+/// ⇒ ⇒ **The moments are counted in the statement** ⇒ ⇒ — the nanoseconds
+/// are the same number in every engine ⇒ ⇒ ⇒ — so a row reads back the same
+/// way wherever it was written ⇒ ⇒ ⇒.
+pub fn otel_log_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::logs(query, &table, dialect);
+    let sql = format!(
+        "SELECT resource_id, scope_name, scope_version, {at} AS timestamp, {observed} AS observed_timestamp,
+                severity_number, severity_text, body, trace_id, span_id, flags,
+                attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment
+         FROM {table} WHERE {where_clause}
+         ORDER BY {at} DESC
+         LIMIT {limit}",
+        at = dialect.epoch_ns(&table, "timestamp"),
+        observed = dialect.epoch_ns(&table, "observed_timestamp"),
+        table = table,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The series of one metric** — the points of every bucket.
+///
+/// **The series are the resource and the attribute** ⇒ ⇒ — the resource is a
+/// plain column and portable ⇒ ⇒ ⇒; the attribute is the one thing that is
+/// not ⇒ ⇒ (see [`Dialect::attr_value`]) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The histogram's point carries a distribution, not a number** ⇒ ⇒ —
+/// so the point's own count, sum, min and max are used ⇒ ⇒ ⇒: a bucket's
+/// count is the number of **observations** it holds, its sum their **total**,
+/// and its min and max their **extremes** ⇒ ⇒ ⇒. ⇒ ⇒ A gauge's point is one
+/// observation, so the same four numbers say the same thing there ⇒ ⇒ ⇒.
+pub fn otel_metric_series(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_metric");
+    let mut filters = OtelFilters::window(query, &table, dialect);
+    filters.push_text(
+        "name",
+        query.metric_name.as_deref().unwrap_or_default(),
+        dialect,
+    );
+    // **The key of the series** ⇒ ⇒ — the value of the attribute the reader
+    // asked for ⇒ ⇒ ⇒; the empty string when there is none ⇒ ⇒ ⇒.
+    let key = match query.group_by.as_deref().filter(|g| !g.is_empty()) {
+        Some(group) => dialect.attr_value("attrs_string", group),
+        None => "''".to_string(),
+    };
+    let sql = format!(
+        "SELECT {bucket} AS at_nanos, resource_id, {key} AS series_key,
+                MAX(kind) AS kind, MAX(unit) AS unit,
+                CAST(SUM(COALESCE(count, 1)) AS BIGINT) AS observations,
+                SUM(COALESCE(sum, value)) AS total,
+                MIN(COALESCE(min, value)) AS smallest,
+                MAX(COALESCE(max, value)) AS largest
+         FROM {table} WHERE {where_clause}
+         GROUP BY at_nanos, resource_id, series_key
+         ORDER BY at_nanos ASC, resource_id ASC, series_key ASC",
+        bucket = dialect.ns_bucket(&dialect.epoch_ns(&table, "timestamp"), query.bucket_nanos),
+        key = key,
+        table = table,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The names of the metrics** — over the window.
+pub fn otel_metric_names(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_metric");
+    let filters = OtelFilters::window(query, &table, dialect);
+    let sql = format!(
+        "SELECT name, MAX(kind) AS kind, MAX(unit) AS unit,
+                COUNT(*) AS points, COUNT(DISTINCT resource_id) AS resources
+         FROM {table} WHERE {where_clause}
+         GROUP BY name
+         ORDER BY points DESC, name ASC",
+        table = table,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
 /// The raw rows of a website — the deep read.
 ///
 /// The field-level check reads the rows as they are stored, so the columns it
@@ -656,6 +979,24 @@ mod tests {
         }
         fn revenue_table(&self, _website_id: &str) -> String {
             "revenue".to_string()
+        }
+        fn otel_table(&self, _org_id: &str, table: &str) -> String {
+            table.to_string()
+        }
+        fn epoch_ns(&self, table: &str, column: &str) -> String {
+            format!("{table}.{column}")
+        }
+        fn ns_moment(&self, expr: &str) -> String {
+            expr.to_string()
+        }
+        fn ns_bucket(&self, expr: &str, width: i64) -> String {
+            format!("(({expr} / {width}) * {width})")
+        }
+        fn attr_value(&self, column: &str, key: &str) -> String {
+            format!("{column} ->> '{key}'")
+        }
+        fn contains_text(&self, column: &str, placeholder: &str) -> String {
+            format!("strpos(lower({column}), {placeholder}) > 0")
         }
     }
 

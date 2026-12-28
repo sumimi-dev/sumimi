@@ -317,6 +317,12 @@ fn is_public(path: &str) -> bool {
         "/api/send" | "/api/collect" | "/api/heartbeat" | "/api/login"
     ) || path == "/sumimi.js"
         || path == "/"
+        // **The pages that have their own address** ⇒ ⇒ — the uptime and the
+        // telemetry are pages of their own ⇒ ⇒ ⇒ — and the shell of a page
+        // is public, like the wall's is ⇒ ⇒ ⇒ (the data behind it is not:
+        // every one of the API's answers still wants a token ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        || path == "/uptime"
+        || path == "/otel"
         || path == "/debug"
         || path.starts_with("/app/")
         || path == "/docs"
@@ -586,6 +592,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/otel/logs", get(otel::read_logs))
         .route("/api/otel/metrics", get(otel::read_metrics))
         .route("/api/otel/resources", get(otel::read_resources))
+        // **The telemetry's dashboard** — the window, the counts and the
+        // series ⇒ ⇒ ⇒.
+        .route("/api/otel/overview", get(otel::overview))
+        .route("/api/otel/series", get(otel::series))
+        .route("/api/otel/metric-names", get(otel::metric_names))
         // The instance's own health — the self-check.
         .route("/api/status", get(status::status))
         .route("/api/status/samples", get(status::samples))
@@ -707,6 +718,8 @@ pub fn router(state: AppState) -> Router {
         // **The uptime has its own address** — a page of its own, not a view
         // inside the panel's.
         .route("/uptime", get(crate::static_files::index))
+        // **And so does the telemetry** — the same shape, the same reason.
+        .route("/otel", get(crate::static_files::index))
         .fallback(get(crate::static_files::not_found))
         // **The website's own routes** ⇒ ⇒ — the gate in front of them lives
         // in the sub-router ⇒ ⇒ (so the collection path, which is hot, does

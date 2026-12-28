@@ -434,6 +434,44 @@ impl crate::query::Dialect for PgDialect {
     fn event_id_text(&self, expr: &str) -> String {
         format!("CAST({expr} AS TEXT)")
     }
+
+    // -- the telemetry --
+
+    /// **PostgreSQL keeps every org in one database** ⇒ ⇒ — so the table is
+    /// reached without a qualifier ⇒ ⇒ ⇒ — and the row's own `org_id` says
+    /// which org it belongs to ⇒ ⇒ ⇒.
+    fn otel_table(&self, _org_id: &str, table: &str) -> String {
+        table.to_string()
+    }
+
+    /// **PostgreSQL keeps the moments as the nanoseconds they are** ⇒ ⇒.
+    fn epoch_ns(&self, table: &str, column: &str) -> String {
+        format!("{table}.{column}")
+    }
+
+    /// **PostgreSQL keeps the moments as the nanoseconds they are** ⇒ ⇒ — so
+    /// the number is the moment ⇒ ⇒ ⇒.
+    fn ns_moment(&self, expr: &str) -> String {
+        expr.to_string()
+    }
+
+    /// **PostgreSQL's `/` on two integers is an integer division** ⇒ ⇒ — and
+    /// the moment is an integer ⇒ ⇒ ⇒.
+    fn ns_bucket(&self, expr: &str, width: i64) -> String {
+        format!("(({expr} / {width}) * {width})")
+    }
+
+    /// **PostgreSQL has no map** ⇒ ⇒ — the map is a JSON document in a JSONB
+    /// column ⇒ ⇒ ⇒ — and `->>` reads the value of a key out of it ⇒ ⇒ ⇒.
+    fn attr_value(&self, column: &str, key: &str) -> String {
+        format!("{column} ->> '{key}'")
+    }
+
+    /// **PostgreSQL's `strpos`** ⇒ ⇒ — it says where the text is in the
+    /// string ⇒ ⇒ ⇒.
+    fn contains_text(&self, column: &str, placeholder: &str) -> String {
+        format!("strpos(lower({column}), {placeholder}) > 0")
+    }
 }
 
 /// A row of PostgreSQL, read by the name of its column.
@@ -518,6 +556,7 @@ fn values(
             match param {
                 crate::query::Param::Text(text) => Box::new(text.clone()),
                 crate::query::Param::Int(number) => Box::new(*number),
+                crate::query::Param::Small(number) => Box::new(*number),
                 crate::query::Param::Float(number) => Box::new(*number),
                 crate::query::Param::Uuid(id) => Box::new(*id),
                 // The event id — PostgreSQL has a uuid type, so the id goes
@@ -1828,36 +1867,49 @@ impl Storage for PostgresBackend {
                     ],
                 )
                 .await?;
-                // **The well-known attributes go into the kind's own table**
-                // ⇒ ⇒ — so a query filters on a column and not on a map ⇒ ⇒.
-                let kind_table = match resource.kind.as_str() {
-                    "host" => Some("otel_host"),
-                    "container" => Some("otel_container"),
-                    "cloud" => Some("otel_cloud"),
-                    "process" => Some("otel_process"),
-                    "service" => Some("otel_service"),
-                    _ => None,
-                };
-                let Some(kind_table) = kind_table else { continue };
-                for (column, value) in &resource.known {
-                    let column = column.clone();
-                    let value = value.clone();
-                    let sql = format!(
-                        "INSERT INTO {kind_table} (resource_id, org_id, {column})
-                         VALUES ($1, $2, $3)
-                         ON CONFLICT (resource_id) DO UPDATE SET org_id = excluded.org_id, {column} = excluded.{column}"
-                    );
-                    let pid = value.parse::<i32>().ok();
-                    let value = if column == "process_pid" {
-                        pid.map(|pid| pid.to_string())
-                    } else {
-                        Some(value)
-                    };
-                    tx.execute(
-                        &sql,
-                        &[&resource.resource_id, &org_id, &value],
-                    )
-                    .await?;
+                // **The well-known attributes go into the tables of the kinds
+                // they belong to** ⇒ ⇒ — so a query filters on a column and
+                // not on a map ⇒ ⇒ ⇒.
+                //
+                // **A resource is often more than one kind** ⇒ ⇒ — a process
+                // runs on a host, in a container, in a cloud ⇒ ⇒ — and each
+                // kind's table takes the attributes that are its own ⇒ ⇒ ⇒.
+                for (kind, kind_table) in [
+                    ("host", "otel_host"),
+                    ("container", "otel_container"),
+                    ("cloud", "otel_cloud"),
+                    ("process", "otel_process"),
+                    ("service", "otel_service"),
+                ] {
+                    let columns: Vec<String> = resource
+                        .known
+                        .keys()
+                        .filter(|column| column.starts_with(&format!("{kind}_")))
+                        .cloned()
+                        .collect();
+                    if columns.is_empty() {
+                        continue;
+                    }
+                    for column in columns {
+                        let value = resource.known.get(&column).cloned().unwrap_or_default();
+                        // **The kind's table has no org of its own** ⇒ ⇒ —
+                        // the resource's id is the key, and the id is the
+                        // hash of the attributes ⇒ ⇒ ⇒ — so the row is the
+                        // same whoever reports it ⇒ ⇒ ⇒.
+                        let sql = format!(
+                            "INSERT INTO {kind_table} (resource_id, {column})
+                             VALUES ($1, $2)
+                             ON CONFLICT (resource_id) DO UPDATE SET {column} = excluded.{column}"
+                        );
+                        // **The process's pid is a number** ⇒ ⇒ — the
+                        // column is an `Int32` ⇒ ⇒ ⇒.
+                        let pid = value.parse::<i32>().ok();
+                        if column == "process_pid" {
+                            tx.execute(&sql, &[&resource.resource_id, &pid]).await?;
+                            continue;
+                        }
+                        tx.execute(&sql, &[&resource.resource_id, &value]).await?;
+                    }
                 }
             }
             for log in logs {
@@ -1873,12 +1925,12 @@ impl Storage for PostgresBackend {
                         &log.scope_version,
                         &log.timestamp,
                         &log.observed_timestamp,
-                        &log.severity_number,
+                        &log.severity_number.map(|number| number as i32),
                         &log.severity_text,
                         &log.body,
                         &log.trace_id,
                         &log.span_id,
-                        &log.flags,
+                        &log.flags.map(|flags| flags as i32),
                         &crate::otel::map_json(&log.attributes.string),
                         &crate::otel::number_json(&log.attributes.number),
                         &crate::otel::map_json(&log.attributes.date),
@@ -1981,6 +2033,138 @@ impl Storage for PostgresBackend {
             let mut out = Vec::with_capacity(rows.len());
             for row in &rows {
                 out.push(otel_metric_from(row)?);
+            }
+            Ok(out)
+        })
+    }
+
+    /// **The overview of a window of telemetry.**
+    fn otel_overview(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<crate::otel::OtelOverview> {
+        use crate::row::Row as _;
+        self.with(|client| async move {
+            let mut overview = crate::otel::OtelOverview::default();
+
+            let statement = crate::query::otel_overview_resources(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            for row in client.query(statement.sql.as_str(), &params).await? {
+                let row = PgRow(&row);
+                overview.resources.push(crate::otel::OtelResourceCount {
+                    resource_id: row.text("resource_id")?.unwrap_or_default(),
+                    logs: row.int("logs")?.unwrap_or(0),
+                    errors: row.int("errors")?.unwrap_or(0),
+                });
+            }
+
+            let statement = crate::query::otel_overview_buckets(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            for row in client.query(statement.sql.as_str(), &params).await? {
+                let row = PgRow(&row);
+                overview.buckets.push(crate::otel::OtelResourceBucket {
+                    resource_id: row.text("resource_id")?.unwrap_or_default(),
+                    bucket: crate::otel::OtelBucket {
+                        at_nanos: row.int("at_nanos")?.unwrap_or(0),
+                        logs: row.int("logs")?.unwrap_or(0),
+                        errors: row.int("errors")?.unwrap_or(0),
+                    },
+                });
+            }
+
+            let statement = crate::query::otel_overview_severity(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            for row in client.query(statement.sql.as_str(), &params).await? {
+                let row = PgRow(&row);
+                overview.severities.push(crate::otel::OtelSeverityCount {
+                    severity_number: row.int("severity_number")?.map(|number| number as i32),
+                    severity_text: row.text("severity_text")?,
+                    logs: row.int("logs")?.unwrap_or(0),
+                });
+            }
+
+            Ok(overview)
+        })
+    }
+
+    /// **The page of log records** — the newest first.
+    fn otel_log_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelLog>> {
+        self.with(|client| async move {
+            let statement = crate::query::otel_log_page(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            let rows = client.query(statement.sql.as_str(), &params).await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                out.push(otel_log_from(row)?);
+            }
+            Ok(out)
+        })
+    }
+
+    /// **The rows of one metric's series.**
+    fn otel_series(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSeriesRow>> {
+        use crate::row::Row as _;
+        self.with(|client| async move {
+            let statement = crate::query::otel_metric_series(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            let rows = client.query(statement.sql.as_str(), &params).await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                let row = PgRow(row);
+                out.push(crate::otel::OtelSeriesRow {
+                    at_nanos: row.int("at_nanos")?.unwrap_or(0),
+                    resource_id: row.text("resource_id")?.unwrap_or_default(),
+                    value: row.text("series_key")?.unwrap_or_default(),
+                    kind: row.text("kind")?,
+                    unit: row.text("unit")?,
+                    count: row.int("observations")?.unwrap_or(0),
+                    sum: row.float("total")?.unwrap_or(0.0),
+                    min: row.float("smallest")?.unwrap_or(0.0),
+                    max: row.float("largest")?.unwrap_or(0.0),
+                });
+            }
+            Ok(out)
+        })
+    }
+
+    /// **The names of the metrics** — over the window.
+    fn otel_metric_names(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelMetricName>> {
+        use crate::row::Row as _;
+        self.with(|client| async move {
+            let statement = crate::query::otel_metric_names(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            let rows = client.query(statement.sql.as_str(), &params).await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                let row = PgRow(row);
+                out.push(crate::otel::OtelMetricName {
+                    name: row.text("name")?.unwrap_or_default(),
+                    kind: row.text("kind")?,
+                    unit: row.text("unit")?,
+                    points: row.int("points")?.unwrap_or(0),
+                    resources: row.int("resources")?.unwrap_or(0),
+                });
             }
             Ok(out)
         })

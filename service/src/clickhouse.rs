@@ -173,6 +173,48 @@ impl Dialect for ChDialect {
     fn event_id_text(&self, expr: &str) -> String {
         format!("toString({expr})")
     }
+
+    // -- the telemetry --
+
+    /// **ClickHouse keeps every org in one database** ⇒ ⇒ — so the table is
+    /// reached without a qualifier ⇒ ⇒ ⇒ — and the row's own `org_id` says
+    /// which org it belongs to ⇒ ⇒ ⇒.
+    fn otel_table(&self, _org_id: &str, table: &str) -> String {
+        table.to_string()
+    }
+
+    /// **ClickHouse keeps the moments as `DateTime64(9)`** ⇒ ⇒ — so they have
+    /// to be counted ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The column is named with its table** ⇒ ⇒ — ClickHouse reads an
+    /// alias in the same list as the column it is made of ⇒ ⇒ ⇒.
+    fn epoch_ns(&self, table: &str, column: &str) -> String {
+        format!("toUnixTimestamp64Nano({table}.{column})")
+    }
+
+    /// **ClickHouse's `fromUnixTimestamp64Nano`** ⇒ ⇒ — it takes the
+    /// nanoseconds and gives the moment ⇒ ⇒ ⇒.
+    fn ns_moment(&self, expr: &str) -> String {
+        format!("fromUnixTimestamp64Nano({expr})")
+    }
+
+    /// **ClickHouse's `/` is a float division** ⇒ ⇒ — and a double cannot
+    /// hold a moment (nineteen digits) ⇒ ⇒ ⇒ — so `intDiv` is used ⇒ ⇒ ⇒.
+    fn ns_bucket(&self, expr: &str, width: i64) -> String {
+        format!("(intDiv({expr}, {width}) * {width})")
+    }
+
+    /// **ClickHouse has a map type** ⇒ ⇒ — and the value of a key is read
+    /// with the index ⇒ ⇒ ⇒.
+    fn attr_value(&self, column: &str, key: &str) -> String {
+        format!("{column}['{key}']")
+    }
+
+    /// **ClickHouse's `position`** ⇒ ⇒ — it says where the text is in the
+    /// string ⇒ ⇒ ⇒.
+    fn contains_text(&self, column: &str, placeholder: &str) -> String {
+        format!("position(lower({column}), {placeholder}) > 0")
+    }
 }
 
 /// The columns whose values are **few** — the browser, the region, the
@@ -706,6 +748,7 @@ fn literal(value: &Param) -> String {
     match value {
         Param::Text(text) => quote(text),
         Param::Int(number) => number.to_string(),
+        Param::Small(number) => number.to_string(),
         Param::Float(number) => {
             let text = number.to_string();
             if text.contains('.') {
@@ -1084,6 +1127,18 @@ fn text_of(row: &Value, name: &str) -> Option<String> {
     })
 }
 
+/// **A moment in nanoseconds, as ClickHouse reads it** — the text of the
+/// moment, with all nine digits of the fraction.
+///
+/// ⇒ ⇒ **The number is not enough** ⇒ ⇒ — ClickHouse reads a number as
+/// seconds and a fraction, and a double cannot hold a moment (nineteen
+/// digits) ⇒ ⇒ ⇒ — so the text is written ⇒ ⇒ ⇒.
+fn moment_of(nanos: i64) -> String {
+    chrono::DateTime::from_timestamp_nanos(nanos)
+        .format("%Y-%m-%d %H:%M:%S%.9f")
+        .to_string()
+}
+
 impl Storage for ClickHouseBackend {
     fn backend(&self) -> &'static str {
         "clickhouse"
@@ -1387,8 +1442,8 @@ fn write_otel(
                     "org_id": org_id,
                     "scope_name": log.scope_name,
                     "scope_version": log.scope_version,
-                    "timestamp": log.timestamp,
-                    "observed_timestamp": log.observed_timestamp,
+                    "timestamp": moment_of(log.timestamp),
+                    "observed_timestamp": log.observed_timestamp.map(moment_of),
                     "severity_number": log.severity_number,
                     "severity_text": log.severity_text,
                     "body": log.body,
@@ -1418,7 +1473,7 @@ fn write_otel(
                     "scope_version": metric.scope_version,
                     "name": metric.name,
                     "kind": metric.kind,
-                    "timestamp": metric.timestamp,
+                    "timestamp": moment_of(metric.timestamp),
                     "value": metric.value,
                     "unit": metric.unit,
                     "is_monotonic": metric.is_monotonic,
@@ -1440,7 +1495,9 @@ fn write_otel(
     fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
         let limit = limit.clamp(1, 10_000);
         let rows = self.rows(&format!(
-            "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp, \
+            "SELECT resource_id, scope_name, scope_version, \
+                    toUnixTimestamp64Nano(timestamp) AS timestamp, \
+                    toUnixTimestamp64Nano(observed_timestamp) AS observed_timestamp, \
                     severity_number, severity_text, body, trace_id, span_id, flags, \
                     attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment \
              FROM otel_log WHERE org_id = {org} ORDER BY timestamp DESC LIMIT {limit}",
@@ -1463,7 +1520,8 @@ fn write_otel(
         let limit = limit.clamp(1, 10_000);
         let rows = match name {
             Some(name) => self.rows(&format!(
-                "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value, \
+                "SELECT resource_id, scope_name, scope_version, name, kind, \
+                        toUnixTimestamp64Nano(timestamp) AS timestamp, value, \
                         unit, is_monotonic, count, sum, min, max, bucket_counts, \
                         attrs_string, attrs_number, attrs_date \
                  FROM otel_metric WHERE org_id = {org} AND name = {name} \
@@ -1473,7 +1531,8 @@ fn write_otel(
                 limit = limit,
             ))?,
             None => self.rows(&format!(
-                "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value, \
+                "SELECT resource_id, scope_name, scope_version, name, kind, \
+                        toUnixTimestamp64Nano(timestamp) AS timestamp, value, \
                         unit, is_monotonic, count, sum, min, max, bucket_counts, \
                         attrs_string, attrs_number, attrs_date \
                  FROM otel_metric WHERE org_id = {org} ORDER BY timestamp DESC LIMIT {limit}",
@@ -1484,6 +1543,111 @@ fn write_otel(
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
             out.push(crate::otel::metric_from_value(row)?);
+        }
+        Ok(out)
+    }
+
+    /// **The overview of a window of telemetry.**
+    fn otel_overview(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<crate::otel::OtelOverview> {
+        use crate::row::Row as _;
+        let mut overview = crate::otel::OtelOverview::default();
+        {
+            let rows = self.query(&crate::query::otel_overview_resources(query, &ChDialect))?;
+            for row in &rows {
+                let row = ChRow(row);
+                overview.resources.push(crate::otel::OtelResourceCount {
+                    resource_id: row.text("resource_id")?.unwrap_or_default(),
+                    logs: row.int("logs")?.unwrap_or(0),
+                    errors: row.int("errors")?.unwrap_or(0),
+                });
+            }
+        }
+        {
+            let rows = self.query(&crate::query::otel_overview_buckets(query, &ChDialect))?;
+            for row in &rows {
+                let row = ChRow(row);
+                overview.buckets.push(crate::otel::OtelResourceBucket {
+                    resource_id: row.text("resource_id")?.unwrap_or_default(),
+                    bucket: crate::otel::OtelBucket {
+                        at_nanos: row.int("at_nanos")?.unwrap_or(0),
+                        logs: row.int("logs")?.unwrap_or(0),
+                        errors: row.int("errors")?.unwrap_or(0),
+                    },
+                });
+            }
+        }
+        {
+            let rows = self.query(&crate::query::otel_overview_severity(query, &ChDialect))?;
+            for row in &rows {
+                let row = ChRow(row);
+                overview.severities.push(crate::otel::OtelSeverityCount {
+                    severity_number: row.int("severity_number")?.map(|number| number as i32),
+                    severity_text: row.text("severity_text")?,
+                    logs: row.int("logs")?.unwrap_or(0),
+                });
+            }
+        }
+        Ok(overview)
+    }
+
+    /// **The page of log records** — the newest first.
+    fn otel_log_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelLog>> {
+        let rows = self.query(&crate::query::otel_log_page(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(crate::otel::log_from_value(row)?);
+        }
+        Ok(out)
+    }
+
+    /// **The rows of one metric's series.**
+    fn otel_series(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSeriesRow>> {
+        use crate::row::Row as _;
+        let rows = self.query(&crate::query::otel_metric_series(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let row = ChRow(row);
+            out.push(crate::otel::OtelSeriesRow {
+                at_nanos: row.int("at_nanos")?.unwrap_or(0),
+                resource_id: row.text("resource_id")?.unwrap_or_default(),
+                value: row.text("series_key")?.unwrap_or_default(),
+                kind: row.text("kind")?,
+                unit: row.text("unit")?,
+                count: row.int("observations")?.unwrap_or(0),
+                sum: row.float("total")?.unwrap_or(0.0),
+                min: row.float("smallest")?.unwrap_or(0.0),
+                max: row.float("largest")?.unwrap_or(0.0),
+            });
+        }
+        Ok(out)
+    }
+
+    /// **The names of the metrics** — over the window.
+    fn otel_metric_names(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelMetricName>> {
+        use crate::row::Row as _;
+        let rows = self.query(&crate::query::otel_metric_names(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let row = ChRow(row);
+            out.push(crate::otel::OtelMetricName {
+                name: row.text("name")?.unwrap_or_default(),
+                kind: row.text("kind")?,
+                unit: row.text("unit")?,
+                points: row.int("points")?.unwrap_or(0),
+                resources: row.int("resources")?.unwrap_or(0),
+            });
         }
         Ok(out)
     }

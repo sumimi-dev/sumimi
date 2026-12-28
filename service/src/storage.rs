@@ -813,6 +813,44 @@ pub trait Storage: Send + Sync {
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
+    /// **The overview of a window of telemetry** — the counts per resource,
+    /// per bucket and per severity.
+    ///
+    /// **The totals are not a statement of their own** ⇒ ⇒ — they are the
+    /// per-resource counts, added up ⇒ ⇒ ⇒ — so the two can never disagree
+    /// ⇒ ⇒ ⇒.
+    fn otel_overview(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<crate::otel::OtelOverview> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The page of log records** — the newest first.
+    fn otel_log_page(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelLog>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The rows of one metric's series** — the points of every bucket.
+    fn otel_series(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSeriesRow>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The names of the metrics** — over the window.
+    fn otel_metric_names(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelMetricName>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
     /// **The checks of one target, newest first.**
     ///
     /// `since` is a moment in **seconds** since the epoch, and `limit` caps
