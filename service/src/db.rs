@@ -483,6 +483,13 @@ pub struct Orgs {
     pub sites: HashMap<String, String>,
     /// The org of each watched server.
     pub targets: HashMap<String, String>,
+    /// **The instance's own site** — the one the product made (see
+    /// [`SELF_SITE_NAME`]).
+    ///
+    /// **It is the special one**: the product knows its name and its id, so
+    /// the data plane can put its data back where it belongs without asking
+    /// anybody (see [`merge_special_site`]).
+    pub self_site: Option<String>,
 }
 
 impl Default for Orgs {
@@ -491,6 +498,7 @@ impl Default for Orgs {
             default: NO_ORG.to_string(),
             sites: HashMap::new(),
             targets: HashMap::new(),
+            self_site: None,
         }
     }
 }
@@ -881,6 +889,72 @@ pub fn migrate_layout(
         }
     }
     Ok(())
+}
+
+/// **The name of the instance's own site.**
+///
+/// The product makes it (see [`crate::server`]) ⇒ ⇒ and the name is the
+/// product's ⇒ ⇒ — so the merge below can put the site's row back without
+/// asking anything.
+pub const SELF_SITE_NAME: &str = "Sumimi";
+
+/// **Merge the special site's data into the layout.**
+///
+/// **The special site is the instance's own** — the product made it ⇒ ⇒ and
+/// the product knows its name and its id ⇒ ⇒.
+///
+/// **Its data can be lying outside the layout**: the old flat tree, from
+/// before the orgs existed. A layout change moves the files of the sites the
+/// registry knows ⇒ ⇒ and a site the registry has lost is left behind ⇒ ⇒ —
+/// its file stays in the old tree ⇒ ⇒ and the site is not registered ⇒ ⇒ and
+/// so its data is in no report and in no backup ⇒ ⇒.
+///
+/// **What this does**: the file is moved into the layout, the site's row is
+/// made, and the old copy is taken away ⇒ ⇒ **one copy, and the backup sees
+/// it** ⇒ ⇒.
+///
+/// Returns whether something was merged.
+pub fn merge_special_site(
+    conn: &Connection,
+    path: &Path,
+    website_id: &str,
+    org_id: &str,
+    extension: &str,
+) -> Result<bool> {
+    // **The site is registered** ⇒ ⇒ then the layout change moved its file
+    // already (see [`migrate_layout`]) ⇒ ⇒ and there is nothing to merge.
+    if site_ids(conn)?.iter().any(|id| id == website_id) {
+        return Ok(false);
+    }
+
+    // **Its file, where it is.** The old flat tree is beside the main file;
+    // the layout is under the org's folder.
+    let old = sites_dir(path).join(format!("{}.{extension}", site_alias(website_id)));
+    let new = site_path(path, org_id, website_id, extension);
+    if old.exists() {
+        move_with_side_files(&old, &new)?;
+    }
+
+    // **Its shards** — the same move the layout change makes for the other
+    // sites.
+    let old_cold = previous_cold_root(path);
+    if old_cold.is_dir() {
+        move_into(
+            &old_cold.join(website_id),
+            &org_site_cold_dir(path, org_id, website_id),
+        )?;
+    }
+
+    // **The row** — the site is registered, so the reports see it and the
+    // panel can point at it.
+    let now = now();
+    conn.execute(
+        "INSERT INTO website (id, name, domain, created_at, updated_at, retention_days, region_header, settings, org_id)
+         VALUES (?, ?, NULL, ?, ?, 0, NULL, NULL, ?)",
+        duckdb::params![website_id, SELF_SITE_NAME, now, now, org_id],
+    )?;
+
+    Ok(true)
 }
 
 /// The alias a site's file is attached under.

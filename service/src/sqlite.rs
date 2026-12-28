@@ -613,6 +613,7 @@ impl SqliteBackend {
                     default: crate::db::NO_ORG.to_string(),
                     sites: orgs,
                     targets: Default::default(),
+                    self_site: None,
                 },
                 "sqlite",
             )?;

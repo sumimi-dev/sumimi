@@ -214,7 +214,7 @@ fn ensure_self_site(
             return Ok(id);
         }
     }
-    let website = storage.create_website("Sumimi", None, 0, None, org_id)?;
+    let website = storage.create_website(crate::db::SELF_SITE_NAME, None, 0, None, org_id)?;
     instance.set_website_org(&website.id, org_id)?;
     instance.set_setting(KEY, &website.id)?;
     Ok(website.id)
@@ -491,6 +491,12 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     // **The org map** — the control plane's answer, and the authority.
     let orgs = crate::db::Orgs {
         default: default_org.clone(),
+        // **The instance's own site** ⇒ ⇒ — the data plane merges its data
+        // into the layout by itself ⇒ ⇒ (see
+        // [`crate::db::merge_special_site`]) ⇒ ⇒.
+        self_site: instance
+            .setting("self_site")?
+            .filter(|id| !id.is_empty()),
         sites: instance
             .website_orgs()?
             .into_iter()

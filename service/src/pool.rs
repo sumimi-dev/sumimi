@@ -240,6 +240,7 @@ fn reconcile_orgs(
         default: orgs.default.clone(),
         sites: owned,
         targets: orgs.targets.clone(),
+        self_site: orgs.self_site.clone(),
     };
     let site_ids = crate::db::site_ids(conn)?;
     // **Every site has an org** ⇒ ⇒ — the ones with none of their own go into
@@ -255,10 +256,29 @@ fn reconcile_orgs(
             .or_insert_with(|| resolved.default.clone());
     }
     crate::db::migrate_layout(path, &site_ids, &resolved, extension)?;
+
+    // **The special site's data, if it is lying outside the layout** ⇒ ⇒ it
+    // is merged in ⇒ ⇒ — one copy, and the backup sees it ⇒ ⇒.
+    //
+    // **The layout change moves the files of the sites the registry knows**
+    // ⇒ ⇒ and a site the registry has lost is left behind ⇒ ⇒ — so this is
+    // the one site that is checked on its own ⇒ ⇒ (see
+    // [`crate::db::merge_special_site`]).
+    if let Some(self_site) = resolved.self_site.as_ref() {
+        let org = resolved.org_of(self_site);
+        if crate::db::merge_special_site(conn, path, self_site, &org, extension)? {
+            tracing::warn!(
+                "the data of the instance's own site {} was outside the layout — it is merged in \
+                 now, and the old copy is gone",
+                self_site
+            );
+        }
+    }
     Ok(crate::db::Orgs {
         default: resolved.default,
         sites: every,
         targets: resolved.targets,
+        self_site: resolved.self_site,
     })
 }
 
