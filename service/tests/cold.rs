@@ -532,7 +532,13 @@ fn the_uptime_has_a_cold_tier_of_its_own() {
         sealed
             .days
             .iter()
-            .any(|(site, _)| site.ends_with(sumimi_service::cold::UPTIME_SITE)),
+            .any(|(site, _)| {
+                site.ends_with(&format!(
+                    "{}/{}",
+                    sumimi_service::cold::UPTIME_SITE,
+                    sumimi_service::cold::UPTIME_VERSION
+                ))
+            }),
         "the uptime's days should be in the list"
     );
 

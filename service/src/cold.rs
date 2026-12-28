@@ -281,6 +281,11 @@ pub const UPTIME_TABLE: Sharded = Sharded {
 /// **The key of the uptime's shards** — the target, then the moment.
 pub const KEY_UPTIME: &str = "target_id, checked_at";
 
+/// **The uptime's own version segment** — the shape of the checks is changed
+/// on its own schedule ⇒ ⇒ and the web's cold layer is not washed with it
+/// ⇒ ⇒.
+pub const UPTIME_VERSION: &str = "v1";
+
 /// **The uptime's tree in the cold tier** — the directory it lives under.
 ///
 /// **The uptime is not a site** ⇒ ⇒ its checks are in the main file ⇒ ⇒ but
@@ -633,11 +638,24 @@ impl Cold {
         Some(parts.join(" UNION ALL BY NAME "))
     }
 
+    /// **The uptime's tree** — its own, with **its own version segment**
+    /// inside ⇒ ⇒.
+    ///
+    /// **The version is inside** ⇒ ⇒ — the web's version segment is the
+    /// web's own ⇒ ⇒ — so the shape of the checks can change without the
+    /// web's cold layer being washed with it ⇒ ⇒ (and the other way round
+    /// ⇒ ⇒).
+    pub fn uptime_dir(&self, key: &str) -> PathBuf {
+        // **The key carries the version** ⇒ ⇒ (`<org>/uptime/v1` ⇒ ⇒) — so
+        // the tree is where the key says ⇒ ⇒.
+        self.site_dir(key)
+    }
+
     /// **The uptime's shards, in an org's tree** — the uptime is the org's
     /// own data ⇒ ⇒ and its tree is in the org's folder ⇒ ⇒ ⇒.
     pub fn uptime_read_expr(&self, org: &str, table: &str) -> Option<String> {
-        let dir = crate::db::org_cold_root(&self.base, org).join(UPTIME_SITE);
-        self.read_expr_at(&dir, table)
+        let key = self.uptime_key(org);
+        self.read_expr_at(&self.uptime_dir(&key), table)
     }
 
     /// **The key a site's shards are filed under** — the org and the site.
@@ -651,9 +669,9 @@ impl Cold {
         }
     }
 
-    /// **The uptime's cold key** — the org and the tree.
+    /// **The uptime's cold key** — the org, the tree and **its version**.
     pub fn uptime_key(&self, org: &str) -> String {
-        format!("{org}/{UPTIME_SITE}")
+        format!("{org}/{UPTIME_SITE}/{UPTIME_VERSION}")
     }
 
     /// Whether the directory has shards of that table.

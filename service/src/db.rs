@@ -875,6 +875,24 @@ pub fn migrate_layout(
     // their orgs'.
     let old_cold = previous_cold_root(path);
     let new_cold = current_cold_root(path);
+
+    // **The uptime's tree gets its own version segment** ⇒ ⇒ — the shape of
+    // the checks is changed on its own schedule ⇒ ⇒ and the web's cold layer
+    // is not washed with it ⇒ ⇒.
+    //
+    // **What was there before moves into the version's folder** ⇒ ⇒ — the
+    // shards stay where they are, under one more folder ⇒ ⇒.
+    for tree in [
+        old_cold.join(crate::cold::UPTIME_SITE),
+        new_cold.join(crate::cold::UPTIME_SITE),
+    ] {
+        version_uptime_tree(&tree)?;
+    }
+    for org in orgs.sites.values() {
+        let tree = crate::db::org_cold_root(path, org).join(crate::cold::UPTIME_SITE);
+        version_uptime_tree(&tree)?;
+    }
+
     if old_cold.is_dir() {
         move_into(
             &old_cold.join(crate::cold::UPTIME_SITE),
@@ -955,6 +973,31 @@ pub fn merge_special_site(
     )?;
 
     Ok(true)
+}
+
+/// **The uptime's tree, under its own version** — what was there moves one
+/// folder in ⇒ ⇒, so the shards stay readable and the version is the only
+/// thing that changes when the shape does.
+fn version_uptime_tree(tree: &Path) -> Result<()> {
+    let versioned = tree.join(crate::cold::UPTIME_VERSION);
+    if !tree.is_dir() || versioned.is_dir() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(&versioned)?;
+    let Ok(entries) = std::fs::read_dir(tree) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name() else {
+            continue;
+        };
+        if name == crate::cold::UPTIME_VERSION {
+            continue;
+        }
+        let _ = move_into(&path, &versioned.join(name));
+    }
+    Ok(())
 }
 
 /// The alias a site's file is attached under.
