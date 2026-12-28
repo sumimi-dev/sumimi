@@ -94,7 +94,7 @@ fn shards(root: &Path) -> Vec<PathBuf> {
 fn parquet_columns(conn: &duckdb::Connection, glob: &str) -> anyhow::Result<Vec<(String, u64)>> {
     let mut stmt = conn.prepare(&format!(
         "SELECT path_in_schema, CAST(sum(total_compressed_size) AS BIGINT) AS bytes \
-         FROM parquet_metadata('{glob}') GROUP BY 1"
+         FROM parquet_metadata([{glob}]) GROUP BY 1"
     ))?;
     let mut rows = stmt.query([])?;
     let mut out = Vec::new();
@@ -199,8 +199,10 @@ fn main() -> anyhow::Result<()> {
     }
     db.merge_cold(GRACE_DAYS)?;
     let archive = started.elapsed();
-    let cold_root = db.cold().root().to_path_buf();
-    let cold = tree(&cold_root);
+    // **The shards live in the orgs' trees** — the layout moved them there
+    // (schema v19) — so every root is walked, not just the instance's.
+    let cold_roots = db.cold().roots();
+    let cold: u64 = cold_roots.iter().map(|root| tree(root)).sum();
     println!("archive        {:.1} s", archive.as_secs_f64());
     println!("cold tier      {cold} B   ({:.1} B/row)", cold as f64 / rows as f64);
 
@@ -208,7 +210,11 @@ fn main() -> anyhow::Result<()> {
     // The shards' order — today's against D-079's shape and against the key
     // ClickHouse's own table has
     // ------------------------------------------------------------------
-    let files = shards(&cold_root);
+    let mut files: Vec<PathBuf> = Vec::new();
+    for root in &cold_roots {
+        files.extend(shards(root));
+    }
+    files.sort();
     println!();
     println!("shards         {} files", files.len());
     let mut bytes = 0u64;
@@ -317,7 +323,14 @@ fn main() -> anyhow::Result<()> {
     // ------------------------------------------------------------------
     // Column by column — ours (every order) against ClickHouse's
     // ------------------------------------------------------------------
-    let shard_glob = format!("{}/**/*.parquet", cold_root.to_string_lossy());
+    // **The shards live in the orgs' trees** — the layout moved them there
+    // (schema v19) — so every root is walked, not just the instance's.
+    let cold_roots = db.cold().roots();
+    let shard_glob = cold_roots
+        .iter()
+        .map(|root| format!("{}/**/*.parquet", root.to_string_lossy()))
+        .collect::<Vec<String>>()
+        .join(", ");
     let (today_columns, order_columns, theirs) = db.with_read(|conn| {
         let today = parquet_columns(conn, &shard_glob)?;
         let orders = ORDERS
