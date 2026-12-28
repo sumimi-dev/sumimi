@@ -277,3 +277,35 @@ fn the_resource_is_the_hash_of_its_attributes() {
         "other attributes are another resource"
     );
 }
+
+/// **The same resource, twice** — a collector sends it in every batch.
+///
+/// **The resource's id is the key** ⇒ ⇒ — so the second batch has to land on
+/// the row the first one made ⇒ ⇒ and not make a second one ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ This is the case that broke the ingest: the kind tables' insert had
+/// no upsert ⇒ ⇒ and the second batch hit the key ⇒ ⇒ ⇒.
+#[test]
+fn the_same_resource_twice() {
+    let path = temp_db("twice");
+    let db = Db::open(&path, "256MB").unwrap();
+
+    let request: ExportLogsRequest = serde_json::from_str(LOGS).unwrap();
+    let (resources, logs) = otel::logs_of(&request).unwrap();
+
+    db.write_otel(ORG, &resources, &logs, &[]).unwrap();
+    db.write_otel(ORG, &resources, &logs, &[])
+        .expect("the second write must not fail");
+
+    // **And the resource is still one** — the second write landed on the row
+    // the first one made ⇒ ⇒ and did not make a second resource ⇒ ⇒ ⇒.
+    let resources = db.otel_resources(ORG).unwrap();
+    assert_eq!(resources.len(), 1, "one resource, not two");
+
+    // **The records are two** ⇒ ⇒ — the logs are append only and nothing
+    // deduplicates them ⇒ ⇒ ⇒.
+    let read = db.otel_logs(ORG, 10).unwrap();
+    assert_eq!(read.len(), 2, "the record was written twice");
+
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}

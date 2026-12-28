@@ -88,9 +88,15 @@ pub fn write_otel(
                 .collect();
             conn.execute(
                 &format!(
-                    "INSERT INTO {alias}.{table} (resource_id, {}) VALUES (?1, {})",
+                    "INSERT INTO {alias}.{table} (resource_id, {}) VALUES (?1, {}) \
+                     ON CONFLICT (resource_id) DO UPDATE SET {}",
                     columns.join(", "),
-                    placeholders.join(", ")
+                    placeholders.join(", "),
+                    columns
+                        .iter()
+                        .map(|column| format!("{column} = excluded.{column}"))
+                        .collect::<Vec<String>>()
+                        .join(", ")
                 ),
                 duckdb::params_from_iter(
                     std::iter::once(duckdb::types::Value::Text(resource.resource_id.clone()))
