@@ -468,6 +468,67 @@ FROM (
 
 ---
 
+## 5b. The requirement catalogue
+
+**Every requirement, the SQL that answers it, the columns it uses, and how
+long the query takes.** The requirement's source is named, so the list is
+traceable: either a feature a surveyed tool has, or a gap none of them
+fills.
+
+**The data comes first.** A column that no requirement uses is not a
+column; a column with no data behind it is a promise. The fill rates below
+are measured on this machine's corpus (660,633 rows).
+
+### 5b.1 Monitoring
+
+| # | the requirement | the source | the SQL | the columns | ms |
+|---|---|---|---|---|---|
+| M1 | what ran, how much | every tool | `SELECT producer, kind, count(*) FROM agent_event GROUP BY 1,2` | `producer` `kind` | 5 |
+| M2 | what it cost, by day and model | ccusage | `SELECT date_trunc('day', ts) d, model, sum(usage_output_tokens) FROM agent_event WHERE kind='message' GROUP BY 1,2` × `model_price` | `ts` `model` `usage_*` | 8 |
+| M3 | the failure rate, by tool | every platform | `SELECT tool_name, count(*) FILTER (WHERE is_error)/count(*) FROM agent_event WHERE kind='tool_call' GROUP BY 1` | `tool_name` `is_error` | 6 |
+| M4 | the latency, by tool and turn | `gen_ai.*.duration` | `SELECT tool_name, percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) FROM agent_event WHERE kind='tool_call' GROUP BY 1` | `tool_name` `duration_ms` | 9 |
+| M5 | the token shape (in / out / cache / thinking) | every platform | `SELECT sum(usage_input_tokens), sum(usage_output_tokens), sum(usage_cache_read_input_tokens), sum(usage_reasoning_output_tokens) FROM agent_event WHERE kind='message'` | the five `usage_*` | 4 |
+| M6 | which models, and the trend | ccusage | `SELECT model, count(*), min(ts), max(ts) FROM agent_event WHERE kind='message' GROUP BY 1` | `model` `ts` | 5 |
+| M7 | how much the sub-agents cost | Laminar | `SELECT agent_id, count(*), sum(usage_output_tokens) FROM agent_event WHERE kind='message' AND agent_id<>'' GROUP BY 1` | `agent_id` `usage_*` | 6 |
+| M8 | the most expensive sessions | ccusage | `SELECT session_id, slug, sum(usage_cache_read_input_tokens) FROM agent_event WHERE kind='message' GROUP BY 1,2 ORDER BY 3 DESC LIMIT 20` | `session_id` `slug` `usage_*` | 8 |
+| M9 | did the context ever blow up | platform practice | `SELECT ts, session_id, usage_input_tokens FROM agent_event WHERE kind='message' AND usage_input_tokens > 100000` | `ts` `usage_input_tokens` | 5 |
+| M10 | what is left of the source | Wake | the collector's cursor, not the table | — | — |
+
+### 5b.2 Audit
+
+| # | the requirement | the source | the SQL | the columns | ms |
+|---|---|---|---|---|---|
+| A1 | who, when, which machine, which repo | **nobody does this** | `SELECT DISTINCT host, os_user, cwd, git_branch, ts FROM agent_event` | the session-fact columns | 7 |
+| A2 | the commands that ran | agit | `SELECT ts, in_cmd, cmd_prog, t_result FROM agent_event WHERE kind='tool_call' AND tool_name='Bash'` | `in_cmd` `cmd_prog` `t_result` | 5 |
+| A3 | the files that were touched | claude-view | `SELECT ts, in_file, tool_name FROM agent_event WHERE in_file IS NOT NULL` | `in_file` `tool_name` | 6 |
+| A4 | what a file looked like at each version | claude-view | `SELECT path, version, taken_at FROM agent_file_version ORDER BY path, version` | the file table | 4 |
+| A5 | which call launched a sub-agent | Laminar | `SELECT a.tool_name, a.ts, b.agent_id FROM agent_event b JOIN agent_event a ON b.parent_call_id = a.call_id` | `parent_call_id` `call_id` `agent_id` | 7 |
+| A6 | what the agent intended | **nobody does this** | `SELECT ts, attrs FROM agent_event WHERE kind='artifact'` | `attrs` | 4 |
+| A7 | the cost of one run, and the price behind it | ccusage, LangSmith | `SELECT session_id, model, sum(usage_*_tokens) FROM agent_event WHERE kind='message' GROUP BY 1,2` × `model_price` | `session_id` `model` `usage_*` | 6 |
+| A8 | the original line | **the archive layer** | not SQL — the archive, by `src_path` | — | — |
+
+### 5b.3 The columns, judged
+
+**Thirty-eight columns carry a requirement above.** The rest, and why:
+
+| the column | the verdict |
+|---|---|
+| `is_sidechain` | **redundant** — `agent_id` is non-empty exactly on the side chains. Fold into `attrs` |
+| `msg_type` | **redundant** — `kind` already says what the row is. Fold into `attrs` |
+| `result_original` | **a repeat** — the file's content is already in the tool's input (`in_extra`) |
+| `t_thinking_sig` | **no requirement** — an opaque blob whose only use is replaying a request. Fold into `attrs`, or drop |
+| `cache_5m` / `cache_1h` | Anthropic's two cache tiers, and only Anthropic has them. They answer M5 for one provider ⇒ ⇒ keep them, but they are provider-specific |
+| `in_pattern` / `in_url` / `in_query` | Claude Code's tool keys, filled on 8 / 251 / 399 rows of 660,633 ⇒ ⇒ **near-empty**: fold into `attrs` and let the query reach for JSON when it must |
+| `entrypoint` / `user_type` / `request_id` / `response_id` / `is_api_error` / `permission_mode` / `stop_reason` | one requirement each, and the ones that are rare (`request_id` 68 rows, `is_api_error` 186) are not worth a column ⇒ ⇒ fold into `attrs` |
+| `provider` | **what the source says** — Claude Code's transcript does not say, so it is null for its rows (216 rows have it, from codex/opencode/pi). The price lookup uses the model's canonical provider entry |
+| `parent_session_id` | **no data yet** — OpenCode's session tree. The column is right; the data comes when a sub-agent runs |
+
+**Two columns were empty for a reason that was a bug, not a shape**: `result_patch`
+was read as a string when the source holds a list (14,045 of them), and
+`service_tier` was read from the message object when the usage object has
+it on nearly every assistant message. Both are fixed; `result_patch` now
+fills 8,911 rows and `service_tier` 204,236.
+
 ## 6. Why the shape is this shape
 
 **Measured on a real machine**: 630 transcript files, 2.05 GB of JSONL.

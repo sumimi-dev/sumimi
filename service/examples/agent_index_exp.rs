@@ -415,8 +415,12 @@ fn collect_results(
                             tur.and_then(|t| t.get("stderr")).and_then(Value::as_str).map(str::to_string);
                         let original =
                             tur.and_then(|t| t.get("originalFile")).and_then(Value::as_str).map(str::to_string);
-                        let patch =
-                            tur.and_then(|t| t.get("structuredPatch")).and_then(Value::as_str).map(str::to_string);
+                        // **It is a list of hunks, not a string** — reading it
+                        // as a string dropped all 14,000 of them.
+                        let patch = tur
+                            .and_then(|t| t.get("structuredPatch"))
+                            .filter(|v| !v.is_null())
+                            .map(|v| serde_json::to_string(v).unwrap_or_default());
                         let interrupted = tur.and_then(|t| t.get("interrupted")).and_then(Value::as_bool);
                         map.entry((session.clone(), id)).or_default().push((
                             ts,
@@ -586,7 +590,13 @@ fn write_rows(
                 request_id: v.get("requestId").and_then(Value::as_str).map(str::to_string),
                 permission_mode: v.get("permissionMode").and_then(Value::as_str).map(str::to_string),
                 response_id: msg.and_then(|m| m.get("id")).and_then(Value::as_str).map(str::to_string),
-                service_tier: msg.and_then(|m| m.get("service_tier")).and_then(Value::as_str).map(str::to_string),
+                // **The usage object carries it on nearly every assistant
+                // message; the message object only on some of them.**
+                service_tier: msg
+                    .and_then(|m| m.get("service_tier"))
+                    .or_else(|| usage.and_then(|u| u.get("service_tier")))
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
                 stop_reason: msg.and_then(|m| m.get("stop_reason")).and_then(Value::as_str).map(str::to_string),
                 is_api_error: v.get("isApiErrorMessage").and_then(Value::as_bool),
                 role: msg.and_then(|m| m.get("role")).and_then(Value::as_str).map(str::to_string),
@@ -611,9 +621,11 @@ fn write_rows(
                 usage_reasoning_output_tokens: Some(thinking_tok),
                 cwd: cwd.clone(),
                 git_branch: git_branch.clone(),
-                provider: provider_of(
-                    msg.and_then(|m| m.get("model")).and_then(Value::as_str),
-                ),
+                // **The transcript does not name the provider.** Deriving
+                // it from the model name is a guess (the model may be
+                // served by a gateway), so it stays null here; the price
+                // lookup uses the model's canonical provider entry.
+                provider: None,
                 attrs: rest_of_line(&v, msg),
                 ..Default::default()
             };
@@ -1963,17 +1975,6 @@ fn append(app: &mut duckdb::Appender, r: &Row) -> Result<()> {
         r.attrs,
     ])?;
     Ok(())
-}
-
-/// **Which provider served the model** — the transcript names the model and
-/// nothing else, so the provider is read off the model name.
-fn provider_of(model: Option<&str>) -> Option<String> {
-    let m = model?.to_ascii_lowercase();
-    if m.contains("claude") {
-        Some("anthropic".to_string())
-    } else {
-        None
-    }
 }
 
 /// **The rows by kind.**
