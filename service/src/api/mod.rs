@@ -603,15 +603,30 @@ pub fn router(state: AppState) -> Router {
         // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
         .route(
             "/opentelemetry.proto.collector.logs.v1.LogsService/Export",
-            post(otel::grpc_logs),
+            post(otel::grpc_logs)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
         )
         .route(
             "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export",
-            post(otel::grpc_metrics),
+            post(otel::grpc_metrics)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
         )
         .route(
             "/opentelemetry.proto.collector.trace.v1.TraceService/Export",
-            post(otel::grpc_traces),
+            post(otel::grpc_traces)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
         )
         .route("/api/otel/logs", get(otel::read_logs))
         .route("/api/otel/metrics", get(otel::read_metrics))
