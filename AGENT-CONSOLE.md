@@ -4,7 +4,7 @@
 actually did, and the three things you want to ask it: *what did it cost*,
 *was it any good*, and *what happened last month*.
 
-**It is one table and four more.** The big one — `agent_event`, one row per message, block, tool
+**It is one table and two more.** The big one — `agent_event`, one row per message, block, tool
 call and metadata line of every transcript Claude Code, Codex, OpenCode and
 Pi wrote — is designed in [AGENT-INDEX.md](./AGENT-INDEX.md). This document
 is the product around it: the other tables, the ingestion, the compression,
@@ -47,7 +47,7 @@ price table, a file-version table, and a rubric table.
 
 ## 2. The tables
 
-**Four tables, and three things that are not tables.** The point of this
+**Three tables, and three things that are not tables.** The point of this
 section is to be honest about which is which: what has to be *collected*
 (because the source will be deleted), what can be *computed* (so it must
 not be a table), and what belongs to the *collector* rather than to the
@@ -57,7 +57,6 @@ archive.
 |---|---|---|---|
 | `agent_event` | the runs: every message, block, call, artifact and metadata line | **collected** | 911,792 rows · 121.4 MB |
 | `agent_file_version` | a file's versions | **collected** (the source is pruned) | 20,424 rows · 7.6 MB compressed |
-| `agent_session` | one row per session: machine, user, repo, branch, endpoint, dates | **collected** | ~1,500 rows |
 | `model_price` | the prices, with their date and their source | **collected** (from outside) | a few hundred rows |
 | `agent_eval` | the rubrics | **authored** | a handful |
 | the cost daily | the cost rollup | **computed** — one query, 5 ms | not a table |
@@ -116,41 +115,47 @@ CREATE TABLE agent_file_version (
 across 115 sessions, **296.3 MB of content**. See §7 for what that costs
 once it is in the table.
 
-### 2.3 `agent_session` — one row per session
+**This is the one table that copies the user's own data** — the file
+contents are the user's code. It is here because the source is pruned
+after a month and this is the survivor, but it is a copy, and it should
+be a switch: the ledger is complete without it (the *changes* are already
+in the tool calls), and the copy is what makes "what did this file look
+like at that moment" answerable.
 
-The facts a transcript does not carry, and which every audit question
-needs. **One row per session, not per event** — they do not change while
-the session runs.
+**No platform in this category does it.** Langfuse, Phoenix, Opik,
+LangSmith, Datadog, Grafana and Honeycomb all track agent runs and none
+of them tracks the files the agent touched — the closest is a git sha or
+a version string on the span. So this table is either our differentiator
+or dead weight, and the honest answer is that only the two agents with a
+file store of their own (Claude Code's `file-history`, OpenCode's
+snapshot repo) make it worth anything; for Codex and Pi the edits are
+already in the transcript, and there is nothing extra to collect.
 
-```sql
-CREATE TABLE agent_session (
-    session_id     VARCHAR,
-    producer       VARCHAR,
-    producer_version VARCHAR,
-    provider       VARCHAR,    -- which endpoint served it (the model is not enough)
-    endpoint       VARCHAR,
-    host           VARCHAR,
-    os_user        VARCHAR,
-    repo_path      VARCHAR,
-    git_branch     VARCHAR,
-    git_head       VARCHAR,
-    title          VARCHAR,
-    first_ts       TIMESTAMP,
-    last_ts        TIMESTAMP,
-    ingested_at    TIMESTAMP,
-    collector_version VARCHAR,
-    tool_calls     BIGINT,
-    failures       BIGINT
-);
-```
+### 2.3 The session facts live on the rows
 
-**Why the provider is here and not derived from the model.** Claude Code's
-transcript names the model and nothing else — it cannot say that
-`MiniMax-M3` was served by a gateway rather than by MiniMax. The
-collector knows, because it ingested through it. **A price lookup that
-guesses the provider from the model name is a lookup that guesses.**
+**There is no session table.** The main table already carries `cwd`,
+`git_branch` and `provider`; what is missing is the machine, the user and
+the collector that read the transcript — three short strings that are
+constant for a session.
 
-### 2.4 `model_price` — the prices, with their provenance
+**They go on the rows**, the way every observability platform does it
+(Datadog puts `env`, `service` and `tags` on every span). Measured on
+this machine's 911,792 rows:
+
+| the column | its bytes |
+|---|---|
+| `repo_path` | 231,717 |
+| `git_branch` | 96,719 |
+| `endpoint` | 90 |
+| `host` | 76 |
+| `os_user` | 60 |
+| **all five** | **329,953 (0.33 MB)** |
+
+**A dictionary of a few values compresses to almost nothing**, so the
+facts are 0.33 MB a quarter rather than a table with a join in front of
+every question.
+
+### 2.3 `model_price` — the prices, with their provenance
 
 ```sql
 CREATE TABLE model_price (
@@ -206,7 +211,7 @@ the last one is a *flagged* result, never a silent zero. A dashboard that
 shows "$0" for 97.8% of your tokens is worse than one that says "no
 price".
 
-### 2.5 `agent_eval` — the rubrics
+### 2.4 `agent_eval` — the rubrics
 
 ```sql
 CREATE TABLE agent_eval (
@@ -226,7 +231,7 @@ results is worth having when you want to compare *the score as it was
 given* with *the score as it is computed now* — which is a history of
 judgements, and is a real thing to want.
 
-### 2.6 What is not a table
+### 2.5 What is not a table
 
 - **A manifest of transcripts.** Every line becomes a row; there is nothing
   to account for, and the manifest would be as big as the table it audits.
@@ -240,13 +245,12 @@ judgements, and is a real thing to want.
 - **The read cursor.** That is the collector's bookkeeping, so it lives in
   the control plane (the instance's own SQLite), not in the archive.
 
-### 2.7 How volatile is all this?
+### 2.6 How volatile is all this?
 
 | | the schema | the rows |
 |---|---|---|
 | `agent_event` | append-only columns; a new question gets a new column, never a changed one | append-only; 911,792 rows today |
 | `agent_file_version` | the same rule | append-only; the source is pruned, so this is the survivor |
-| `agent_session` | the same rule | one row per session, written once |
 | `model_price` | stable | **the volatile one** — the upstream table changes daily, so rows are versioned by date and never overwritten |
 | `agent_eval` | stable | changes when you edit a rubric — which is the point |
 
@@ -254,7 +258,7 @@ judgements, and is a real thing to want.
 that genuinely moves is the price table, and it moves by *adding rows*,
 which is what makes an old cost reproducible.
 
-### 2.8 What is this for, if not enterprise compliance?
+### 2.7 What is this for, if not enterprise compliance?
 
 **This is the operator's ledger.** The transcripts never leave the machine
 — they hold unredacted prompts, thinking, and code — and that is the point:
@@ -379,7 +383,7 @@ disagree, that disagreement is itself a finding.
 | what did this machine spend this month? | one `GROUP BY` over the message rows × the price table |
 | what did the session cost, by model? | `SELECT model, sum(...) FROM agent_event WHERE kind='message' AND session_id=$S GROUP BY 1` × the price table |
 | which model is expensive here? | `ORDER BY cost DESC` over the daily rollup |
-| what ran, when, and who was it? | `agent_event` ⋈ `agent_session` |
+| what ran, when, and who was it? | the session columns on the rows |
 | what did the agent change on disk? | `agent_file_version` where `source='agent'` |
 | which sessions had a failure, and where? | `agent_event` where `is_error`, by session |
 | which files did a session change? | `agent_file_version` where `source='agent'` and the session's time window |
@@ -414,7 +418,7 @@ every one of those is a query over the tables:
 
 | the question | where the answer is |
 |---|---|
-| what ran, when, in which session, on which machine | `agent_event` ⋈ `agent_session` |
+| what ran, when, in which session, on which machine | the rows' own columns |
 | what did it cost | the message rows' usage × `model_price` |
 | which commands did it run | the `tool_call` rows |
 | which files did it change | `agent_file_version` |
@@ -702,6 +706,36 @@ accompanies this document; the short form:
 | **inspect_ai / promptfoo / Ragas / DeepEval** | evaluate trajectories | the score shape, the trajectory metrics, the span-forest model, `gen_ai.evaluation.result` | driving the agent; needing a gold trajectory; scorers as code |
 | **Langfuse / Phoenix / Opik / Weave** | hosted trajectory platforms | the score-attaches-to-a-run model | the hosted part |
 
+**What the platforms do with the same questions** (read from their
+schemas, not their marketing):
+
+| | Langfuse | Phoenix | Opik | LangSmith | Datadog | Grafana | Honeycomb |
+|---|---|---|---|---|---|---|---|
+| the record | wide row + JSON payload | wide row + `attributes` JSONB | wide row + JSON | run tree | wide row + `meta.*` | OTel attributes | wide event |
+| a session table | no (derived view) | yes (id + span only) | yes (id + span only) | no | no (a key you write) | no | no |
+| prices | own table, **overwritten on change** | built-in + custom | own tables, custom has history | **versioned by an activation date** | own rate card, cost frozen on the record | own metric | none |
+| the rubric | scores only | `evaluators` as data | automation rules as data | evaluators as objects | experiment | evals | no |
+| retention | unlimited by default | unlimited by default | none built in | 14 / 180 days (cloud) | 15 days (cloud) | not confirmed | 60 days |
+| files the agent changed | no | no | no | no | no | no | no |
+
+**Three things they all do the same way, and one they all skip.**
+
+1. **The record is a wide row with a JSON payload.** None of them splits
+   the tool arguments and the results into typed columns — those live in
+   the input/output JSON. **We do**, and that is most of why our file is
+   17x smaller than the raw.
+2. **The cost is computed at ingest and frozen onto the record.** Only
+   LangSmith versions the prices by date; Langfuse overwrites the price
+   row, so an old run's cost drifts when a price changes. We keep the
+   price row with its date and its source, and **we do not freeze the
+   cost** — it is computed from the rows, so it can be recomputed.
+3. **The rubric is data, so it can be re-run** (Phoenix's `evaluators`,
+   Opik's automation rules, LangSmith's evaluators). Our rubric table is
+   the same idea.
+4. **Nobody tracks the files the agent changed.** That is the whole of
+   our difference in this category — and the one thing the platforms have
+   no answer for.
+
 **The four gaps, stated plainly:**
 
 1. No unified event store: the money tools and the audit tools keep
@@ -719,7 +753,7 @@ accompanies this document; the short form:
 |---|---|---|
 | 1 | the `agent_event` collector for the four agents | done, in the experiment |
 | 2 | the cold writer's compression level (`cold.rs`) | three lines, worth 48% on every shard |
-| 3 | `agent_session` + `model_price` + the cost query + the cost page | the first pillar. The session row comes first because it carries the **provider** — without it the price lookup is a guess |
+| 3 | the session columns + `model_price` + the cost query + the cost page | the first pillar. The **provider** has to be recorded from the configuration the collector ingested through — without it the price lookup is a guess |
 | 4 | `agent_file_version` (the two stores that exist) | the history layer nobody has |
 | 5 | the artifact rows (`kind='artifact'`) | intent, for evaluation |
 | 6 | `agent_eval` + the SQL scorers | the evaluation pillar, without shipping code |
@@ -738,7 +772,7 @@ private), and a diff store (§7.4).
 
 | | measured on this machine |
 |---|---|
-| the corpus | 630 Claude Code transcripts + 4 Pi + 3 OpenCode + 3 Codex rollouts, 2.05 GB of JSONL |
+| the corpus | 630 Claude Code transcripts + 5 Pi + 5 OpenCode + 4 Codex rollouts, 2.05 GB of JSONL |
 | the event table | **911,792 rows · 121.3 MB of Parquet (17.0x)** |
 | queries | 1–15 ms |
 | the file-history table | 20,424 versions · 296.3 MB raw → **7.6 MB (39.1x)** when ordered |
@@ -746,3 +780,6 @@ private), and a diff store (§7.4).
 | the price table | 7,940 model keys, 6.8 MB, updated daily — most of our models have no bare-name entry |
 | a per-row hash chain would have cost | **+29.2 MB (+24%)** — measured, then dropped: there was no requirement for it |
 | the four agents | one table, four producers, one set of questions |
+| **a year of this machine's usage** | **1.71 GB** of events (against 28.8 GB of raw JSONL) + 91 MB of file versions + 4.6 MB of session facts |
+| the session facts as columns | **0.33 MB** on 911,792 rows — five dictionary-encoded strings |
+| what the platforms store | a wide row with a JSON payload, the cost frozen onto the record, the rubric as data — and none of them tracks the files an agent changed |
