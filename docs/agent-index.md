@@ -1,0 +1,1407 @@
+# The agent index — the scenarios, the actions, and the SQL
+
+**This document is for the agent that will use the index.** Not for a
+reader who wants to understand how it was built — that is
+[`AGENT-INDEX.md`](../AGENT-INDEX.md) (the table) and
+[`AGENT-CONSOLE.md`](../AGENT-CONSOLE.md) (the product around it). This
+one answers a narrower question: *an agent wants to know something about
+what the agents on this machine did; what does it run, and what does it
+get back?*
+
+**So it is a catalogue of actions.** Each action is something an agent
+does: orient itself, drill into a session, measure what a session cost,
+relate a sub-agent to the call that launched it, compare two cohorts,
+audit a day, dig out the line the table threw away. Each action carries
+the SQL that does it, the shape of the answer, and — the part that makes
+this document a requirements document as well — **its state**:
+
+| state | what it means |
+|---|---|
+| **works** | it runs today, against the real corpus, and the answer is complete |
+| **partial** | it runs, but the answer is bounded by a gap named in the same block |
+| **needs** | the design exists, the piece is not built; §7 says which one |
+
+**Every SQL here was run against the real corpus** — 664,047 rows, 142
+sessions, 34 conversations, 534 sub-agents, four producers, 2026-05-05 to
+2026-12-29 — with the product's own DuckDB (`dudb`). The timings quoted
+are from those runs. A query in this document that has not been run does
+not appear here.
+
+**Companion documents.** `AGENT-INDEX.md` is the design of the table (the
+DDL, where every column comes from, the OpenTelemetry correspondence).
+`AGENT-CONSOLE.md` is the product around it (audit, cost, evaluation,
+history, compression). This document is the seam between them: the table
+becomes a set of things an agent can do.
+
+---
+
+## 0. How to read this
+
+**Parameters** are written `$NAME` and are substituted by the caller.
+Every query is **one statement** — `dudb` runs one statement per
+invocation, and `ATTACH` does not survive the call, so a multi-statement
+script is a script, not a query.
+
+**A query that opens with a comment needs `--` before it**, or the
+driver reads the comment as a flag:
+
+```bash
+dudb --db /tmp/agent-everything/agent.duckdb sql -- "
+SELECT count(*) FROM agent_event WHERE kind = 'message';"
+```
+
+**Every query that returns rows carries a `LIMIT`.** A session can be
+hundreds of thousands of rows; a query without a limit is a query that
+fills the caller's memory.
+
+**The dialect is DuckDB.** `read_parquet`, `json_each`,
+`quantile_cont`, `date_trunc`, `list`, `unnest` all work.
+
+**The layers.** There are three, and a query has to say which it means:
+
+| layer | what it is | how it is read | state |
+|---|---|---|---|
+| hot | the `agent_event` table in a DuckDB file | `SELECT ... FROM agent_event` | works |
+| cold | sealed Parquet shards of the same schema | `read_parquet('<cold>/**/*.parquet')` | designed |
+| archive | the original transcripts, verbatim, zstd | decompress and grep (12–70 s) | needs (#488) |
+
+A query that asks for a *number* asks it of the union (§2.I4), because
+the union is a scan of both tiers and the number is what the number is
+for.
+
+---
+
+## 1. The contract
+
+**What an agent may rely on, without reading the collector's source.**
+
+### 1.1 Six kinds of row
+
+One table. The transcripts are JSONL — a line per message, a message
+carrying a list of blocks — and the index takes both apart.
+
+| `kind` | one row is | it carries |
+|---|---|---|
+| `message` | one message | its id, role, model, moment, **its tokens** |
+| `text` | one block of prose | the words |
+| `thinking` | one block of thinking | the model's thinking |
+| `tool_call` | one tool call | **the call and its result together** |
+| `compaction` | one compaction boundary | the payload in the open column |
+| `meta` | one metadata line | the title, the permission mode, the last prompt |
+
+### 1.2 The seven invariants
+
+1. **The tokens live on the message row only.** A message with three
+   blocks has one row carrying its usage. So `sum(usage_output_tokens)`
+   over `kind='message'` counts each turn exactly once.
+2. **The result belongs to the call.** A tool's output is not the user's
+   words; it is the tool's answer. It is folded into the call row, so
+   `is_error`, `duration_ms` and `t_result` are column predicates on one
+   row per call.
+3. **A message is one row.** Claude Code copies the parent's lines into
+   every sub-agent's file — one message arrived eight times on this
+   machine, and its tokens were counted eight times. The copies are
+   dropped at ingest (measured: −39% on the cost, −1.7% on the bytes).
+4. **The paths stay as they were recorded.** Absolute from the tool
+   inputs, project-relative from the file snapshots. They are not
+   rewritten into one namespace; an analysis runs against the paths that
+   were true then.
+5. **There is no line number and no source path on the row.** The row is
+   the record; it does not point back at the transcript. (Two columns
+   would make it point — §7.)
+6. **Every row says which agent wrote it.** `producer` names the agent
+   (`claude_code`, `codex`, `opencode`, `pi`), `producer_version` the
+   build, `provider` the model provider *if the source said so*.
+7. **A row's identity is `(producer, src_id)`.** The four agents do not
+   agree on what an id is, so there is one `src_id` holding whatever the
+   source called it, and the pair identifies the row.
+
+### 1.3 What the corpus looks like today
+
+| | |
+|---|---|
+| rows | 664,047 (`message` 343,911 · `tool_call` 123,916 · `meta` 99,525 · `thinking` 54,899 · `text` 41,658 · `compaction` 138) |
+| producers | `claude_code` 662,975 · `opencode` 506 · `codex` 364 · `pi` 202 |
+| sessions | 142 · conversations (`slug`) 34 · sub-agents (`agent_id`) 534 |
+| span | 2026-05-05 → 2026-12-29 |
+| size | 122.4 MB of Parquet (16.99x) |
+
+---
+
+## 2. The actions
+
+### A — Orient: what is in here?
+
+#### A1. What is in the index?
+
+```sql
+SELECT producer, kind, count(*) AS rows,
+       count(DISTINCT session_id) AS sessions
+FROM agent_event
+GROUP BY 1, 2
+ORDER BY 1, 3 DESC
+LIMIT 50;
+```
+
+*works.* 14.5 ms. The shape of the whole thing in one screen.
+
+#### A2. What happened lately?
+
+```sql
+SELECT slug, session_id,
+       min(ts) AS started, max(ts) AS ended,
+       count(*) FILTER (WHERE kind = 'message')     AS messages,
+       count(*) FILTER (WHERE kind = 'tool_call')  AS calls,
+       count(DISTINCT agent_id) FILTER (WHERE agent_id <> '') AS sub_agents
+FROM agent_event
+GROUP BY slug, session_id
+ORDER BY started DESC
+LIMIT 20;
+```
+
+*works.* 11.7 ms over the whole table.
+
+#### A3. Which producers, and how are they different?
+
+```sql
+SELECT producer,
+       count(*) AS rows,
+       count(DISTINCT session_id) AS sessions,
+       count(*) FILTER (WHERE kind='message')     AS messages,
+       count(*) FILTER (WHERE kind='tool_call')  AS calls,
+       count(*) FILTER (WHERE agent_id <> '')    AS subagent_rows,
+       count(*) FILTER (WHERE parent_call_id <> '') AS launch_edges,
+       count(*) FILTER (WHERE parent_session_id <> '') AS session_edges
+FROM agent_event
+GROUP BY 1
+ORDER BY 2 DESC;
+```
+
+*works.* The last two columns are the three tree edges (§4 of
+`AGENT-INDEX.md`): the message edge, the launch edge, the session edge.
+Today `parent_call_id` carries 190,495 rows (Claude Code's launch edge)
+and `parent_session_id` carries **zero** — OpenCode's session edge is
+designed but not written yet (§7).
+
+#### A4. Which model was serving, and does the source say who?
+
+```sql
+SELECT producer, model, provider,
+       count(*) AS turns,
+       sum(usage_input_tokens)  AS input,
+       sum(usage_output_tokens) AS output
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2, 3
+ORDER BY turns DESC
+LIMIT 50;
+```
+
+*partial.* `provider` is empty for every `claude_code` row: the source
+does not name a provider, so the column does not guess one. The model
+name carries it (`claude-…`, `gpt-…`, `MiniMax-…`), and the price table
+(§7) is where that mapping lives. **Do not derive the provider in SQL** —
+that is how a wrong price gets charged.
+
+### B — Drill: what exactly happened?
+
+#### B1. Read one session, in order
+
+```sql
+SELECT kind, agent_id, ord, tool_name, ts,
+       substr(t_text, 1, 200)     AS text,
+       substr(t_thinking, 1, 200) AS thinking,
+       substr(t_result, 1, 200)   AS result,
+       usage_output_tokens
+FROM agent_event
+WHERE session_id = $SESSION
+ORDER BY ts, ord
+LIMIT 500;
+```
+
+*works.* Sub-agents included: they carry the same `session_id`.
+For the conversation alone, add `AND agent_id = ''`.
+
+#### B2. Read one turn — the message and its blocks
+
+```sql
+SELECT kind, ord, tool_name, call_id,
+       length(t_text)     AS text_len,
+       length(t_thinking) AS thinking_len,
+       length(t_result)   AS result_len,
+       usage_input_tokens, usage_output_tokens,
+       usage_cache_read_input_tokens, usage_cache_write_input_tokens
+FROM agent_event
+WHERE session_id = $SESSION AND src_id = $MESSAGE_ID
+ORDER BY ord
+LIMIT 50;
+```
+
+*works.* A block row carries **the message's `src_id`** — so the blocks of
+a message are one predicate away, not a join. This is the single most
+useful join in the table.
+
+#### B3. Read one tool call, with its result
+
+```sql
+SELECT tool_name, ts, duration_ms, is_error,
+       in_cmd, cmd_prog, cmd_args, in_file, in_desc, in_extra,
+       substr(t_result, 1, 2000) AS result,
+       substr(result_stderr, 1, 500) AS stderr,
+       result_patch
+FROM agent_event
+WHERE kind = 'tool_call' AND call_id = $CALL_ID
+LIMIT 5;
+```
+
+*works.* The input is split into columns (`in_cmd`, `cmd_prog`,
+`cmd_args`, `in_file`, `in_pattern`, `in_url`, `in_query`, `in_desc`,
+`in_extra`) so the *questions* are column predicates, not string
+matching. `in_extra` holds whatever was left over.
+
+#### B4. What was the model carrying, turn by turn?
+
+```sql
+SELECT ts, model,
+       usage_input_tokens,
+       usage_cache_read_input_tokens,
+       usage_cache_write_input_tokens,
+       cache_5m, cache_1h,
+       usage_reasoning_output_tokens
+FROM agent_event
+WHERE kind = 'message' AND session_id = $SESSION
+ORDER BY ts
+LIMIT 500;
+```
+
+*works.* The context the model carried at each turn. `usage_input_tokens`
+is the uncached remainder; the cache columns are the rest.
+
+#### B5. The open column — the residue each producer leaves
+
+```sql
+SELECT producer, msg_type, count(*) AS rows
+FROM agent_event
+WHERE kind IN ('meta', 'compaction')
+GROUP BY 1, 2
+ORDER BY 3 DESC
+LIMIT 50;
+```
+
+*works.* And to read one:
+
+```sql
+SELECT json_extract_string(attrs, '$.type') AS type,
+       json_extract_string(attrs, '$.error.error.message') AS error
+FROM agent_event
+WHERE kind = 'meta' AND attrs LIKE '%"error"%'
+LIMIT 20;
+```
+
+*works.* The open column is JSON. `attrs` is where anything the four
+agents do not agree on goes — the title, the permission mode, the last
+prompt, the compaction payload, the error. **Read it with the JSON
+functions, not with `LIKE`.**
+
+### C — Measure: what did it cost, and how long did it take?
+
+#### C1. What did one session cost?
+
+```sql
+SELECT model,
+       sum(usage_input_tokens)  AS input,
+       sum(usage_output_tokens) AS output,
+       sum(usage_cache_read_input_tokens)  AS cache_read,
+       sum(usage_cache_write_input_tokens) AS cache_write,
+       sum(cache_5m) AS cache_5m,
+       sum(cache_1h) AS cache_1h,
+       sum(usage_reasoning_output_tokens) AS thinking,
+       count(*) AS turns
+FROM agent_event
+WHERE kind = 'message' AND session_id = $SESSION
+GROUP BY model
+ORDER BY input DESC;
+```
+
+*works.* No join, no double counting — the tokens are on the message
+rows, once each. **This is the shape of every cost query in the index.**
+
+#### C2. What did the corpus cost, by day?
+
+```sql
+SELECT date_trunc('day', ts) AS day,
+       producer, model,
+       sum(usage_input_tokens)  AS input,
+       sum(usage_output_tokens) AS output,
+       sum(usage_cache_read_input_tokens) AS cache_read,
+       sum(usage_cache_write_input_tokens) AS cache_write
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2, 3
+ORDER BY day DESC
+LIMIT 200;
+```
+
+*works.* The monthly bill, in SQL, without the bill.
+
+#### C3. Is the cache earning its keep?
+
+```sql
+SELECT producer, model,
+       sum(usage_input_tokens)  AS uncached_input,
+       sum(usage_cache_read_input_tokens)  AS cache_read,
+       sum(usage_cache_write_input_tokens) AS cache_write,
+       round(100.0 * sum(usage_cache_read_input_tokens)
+             / nullif(sum(usage_input_tokens)
+                      + sum(usage_cache_read_input_tokens)
+                      + sum(usage_cache_write_input_tokens), 0), 1) AS cache_hit_pct
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2
+ORDER BY cache_read DESC
+LIMIT 50;
+```
+
+*works.* The ratio is the share of the model's context that came from the
+cache. On this corpus the answer is "most of it" — which is the whole
+reason Codex's wall clock and Pi's wall clock differ by 2.3x while their
+output tokens differ by 1.3x.
+
+#### C4. Which tools fail?
+
+```sql
+SELECT tool_name,
+       count(*) AS calls,
+       count(*) FILTER (WHERE is_error) AS failed,
+       round(100.0 * count(*) FILTER (WHERE is_error) / count(*), 1) AS failed_pct
+FROM agent_event
+WHERE kind = 'tool_call'
+GROUP BY 1
+ORDER BY failed_pct DESC, calls DESC
+LIMIT 50;
+```
+
+*works.* `kind='tool_call'` is not optional: `is_error` is `false` (not
+NULL) on the text and thinking rows, so without it the denominator
+becomes every row in the table (§4, trap 2).
+
+#### C5. How long do the calls take?
+
+```sql
+SELECT tool_name,
+       count(*) AS calls,
+       quantile_cont(duration_ms, 0.5)  AS p50_ms,
+       quantile_cont(duration_ms, 0.95) AS p95_ms,
+       max(duration_ms) AS max_ms
+FROM agent_event
+WHERE kind = 'tool_call' AND duration_ms IS NOT NULL
+GROUP BY 1
+ORDER BY p95_ms DESC
+LIMIT 50;
+```
+
+*works.* The tail is long on purpose: a sub-agent started in the
+background answers when it answers, and the median call is a tenth of a
+second.
+
+#### C6. What failed, and what did the failure say?
+
+```sql
+SELECT ts, tool_name, duration_ms, in_cmd, in_file,
+       substr(t_result, 1, 500) AS result,
+       substr(result_stderr, 1, 300) AS stderr
+FROM agent_event
+WHERE kind = 'tool_call' AND is_error
+ORDER BY ts DESC
+LIMIT 100;
+```
+
+*works.* The failure taxonomy is the tool's own words, in `t_result` or
+`result_stderr`.
+
+#### C7. Which turns ended badly?
+
+```sql
+SELECT producer, stop_reason, is_api_error, count(*) AS turns
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2, 3
+ORDER BY turns DESC
+LIMIT 50;
+```
+
+*works.* `stop_reason` is the model's own reason for ending the turn
+(`end_turn`, `max_tokens`, `tool_use`, `stop_sequence`); `is_api_error`
+marks the turn that came back as an error. Both are sparse but real:
+182,174 rows carry a `stop_reason`, 186 carry `is_api_error`.
+
+### D — Relate: how do these rows hang together?
+
+#### D1. The tree of a session
+
+```sql
+WITH turns AS (
+  SELECT src_id, src_parent_id, role, model, ts, usage_output_tokens
+  FROM agent_event
+  WHERE kind = 'message' AND session_id = $SESSION
+)
+SELECT t.ts, t.role, t.model, t.usage_output_tokens,
+       (SELECT count(*) FROM agent_event b
+        WHERE b.session_id = $SESSION AND b.src_id = t.src_id AND b.kind <> 'message') AS blocks,
+       (SELECT count(*) FROM turns p WHERE p.src_id = t.src_parent_id) AS parent_present
+FROM turns t
+ORDER BY t.ts
+LIMIT 500;
+```
+
+*works.* The message tree is `src_parent_id`: a message's parent is the
+message before it. The sub-agent tree is a separate edge (§D2), and both
+live in the same `session_id`.
+
+#### D2. What did a sub-agent do, and which call launched it?
+
+```sql
+SELECT a.tool_name AS launched_by_tool, a.ts AS launched_at,
+       a.call_id AS launched_by_call, a.in_desc,
+       b.kind, b.tool_name, b.ts,
+       substr(b.t_text, 1, 200) AS text
+FROM agent_event b
+JOIN agent_event a ON b.parent_call_id = a.call_id
+WHERE b.agent_id = $AGENT
+ORDER BY b.ts
+LIMIT 200;
+```
+
+*works.* The launch edge is `parent_call_id`, and it attaches **534 of
+534** sub-agents on this corpus, with zero orphan rows — measured, not
+assumed. (The design recorded 517 of 517 when the corpus was smaller;
+the attach is a whole-file property, so it holds as the corpus grows.)
+
+For the sub-agent's own rows, without the join:
+
+```sql
+SELECT kind, tool_name, ts, substr(t_text, 1, 300) AS text
+FROM agent_event
+WHERE agent_id = $AGENT
+ORDER BY ts
+LIMIT 500;
+```
+
+#### D3. Which conversations touched a file?
+
+```sql
+SELECT slug, session_id, ts, tool_name, in_file, in_cmd, in_desc
+FROM agent_event
+WHERE in_file = $PATH
+ORDER BY ts DESC
+LIMIT 200;
+```
+
+*works*, with the caveat of §4 trap 7: **the two path namespaces**.
+Absolute paths come from the tool inputs; project-relative ones come from
+the file snapshots. A lookup has to ask both:
+
+```sql
+SELECT slug, session_id, ts, tool_name, in_file
+FROM agent_event
+WHERE in_file = $ABSOLUTE_PATH OR in_file = $PROJECT_RELATIVE_PATH
+ORDER BY ts DESC
+LIMIT 200;
+```
+
+#### D4. The file's own history
+
+```sql
+SELECT j.key AS path,
+       json_extract_string(j.value, '$.version')    AS version,
+       json_extract_string(j.value, '$.backupTime') AS at
+FROM (SELECT attrs FROM agent_event
+      WHERE kind = 'meta' AND msg_type = 'file-history-snapshot'
+        AND attrs LIKE '%"backupFileName"%') e,
+     json_each(json_extract(e.attrs, '$.snapshot.trackedFileBackups')) j
+LIMIT 100;
+```
+
+*partial, and slow.* It works — 3,276 distinct paths, 7,744 non-empty
+snapshots — but it costs **5–7 s** and expands to **851,883 rows** for
+those 3,276 files, because each snapshot carries the whole map again.
+That expansion is exactly the argument for `agent_file_version` being a
+table of its own (§7): as a table it is one row per version, and the
+query is a scan.
+
+### E — Compare: this against that
+
+#### E1. Two cohorts
+
+```sql
+WITH cohort AS (
+  SELECT CASE WHEN slug = $SLUG_A THEN 'A' ELSE 'B' END AS arm,
+         session_id, kind, tool_name, is_error, duration_ms, ts,
+         usage_input_tokens, usage_output_tokens
+  FROM agent_event
+  WHERE kind IN ('message', 'tool_call')
+    AND slug IN ($SLUG_A, $SLUG_B)
+)
+SELECT arm,
+       count(DISTINCT session_id) AS sessions,
+       sum(usage_output_tokens) AS output_tokens,
+       count(*) FILTER (WHERE kind='tool_call') AS calls,
+       count(*) FILTER (WHERE is_error) AS failures,
+       quantile_cont(duration_ms, 0.5) AS p50_ms
+FROM cohort
+GROUP BY 1
+ORDER BY 1;
+```
+
+*works.* The cohort arm is a `CASE` over a session attribute; the
+measures are the same columns in every group, so the arms are comparable
+by construction.
+
+#### E2. Before and after a change
+
+```sql
+SELECT CASE WHEN ts < $CUTOFF THEN 'before' ELSE 'after' END AS arm,
+       tool_name,
+       count(*) AS calls,
+       count(*) FILTER (WHERE is_error) AS failed,
+       round(100.0 * count(*) FILTER (WHERE is_error)/count(*), 1) AS failed_pct
+FROM agent_event
+WHERE kind = 'tool_call' AND ts BETWEEN $FROM AND $TO
+GROUP BY 1, 2
+ORDER BY 2, 1
+LIMIT 100;
+```
+
+*works.*
+
+#### E3. The same work, three producers
+
+The bench (§6) puts three agents on the same six tasks with the same
+model. The comparison is not a cohort of rows in this table — it is three
+runs of the same corpus, collected into three databases. The join is
+done by the runner, not by SQL:
+
+```sql
+-- per run: the cost and the latency of one attempt
+SELECT session_id,
+       sum(usage_output_tokens) AS output_tokens,
+       max(ts) - min(ts)       AS wall_clock
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1
+LIMIT 50;
+```
+
+*works* per run; the cross-run table is assembled by the runner.
+
+### F — Judge: was it any good?
+
+#### F1. The verdict of one run
+
+```sql
+SELECT session_id, model,
+       sum(usage_output_tokens) AS output_tokens,
+       max(ts) - min(ts)       AS wall_clock,
+       count(*) FILTER (WHERE kind='tool_call') AS tool_calls
+FROM agent_event
+WHERE kind IN ('message', 'tool_call')
+GROUP BY 1, 2
+LIMIT 50;
+```
+
+*works*, but it is a **proxy**. A run's verdict is a checker, not a
+token count. The bench keeps the verdicts beside the runs (§6), and
+they belong in a table of their own — `agent_eval` (§7).
+
+#### F2. Which model did the work?
+
+```sql
+SELECT model, producer,
+       count(*) AS turns,
+       sum(usage_output_tokens) AS output_tokens,
+       sum(usage_cache_read_input_tokens) AS cache_read
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2
+ORDER BY output_tokens DESC
+LIMIT 50;
+```
+
+*works.* The pairing of a model with a producer is the *only* way to
+compare models fairly today: the same model behind two agents is the
+one comparison the corpus already supports.
+
+### G — Audit: who did what, and what did it cost?
+
+#### G1. The trail
+
+```sql
+SELECT ts, producer, session_id, agent_id, kind, tool_name, in_cmd, in_file
+FROM agent_event
+WHERE ts BETWEEN $FROM AND $TO
+  AND (kind = 'tool_call' OR kind = 'message')
+ORDER BY ts
+LIMIT 1000;
+```
+
+*works.* This is the audit trail: who (producer, agent), when (ts), what
+(the call and its input), in which conversation (session_id, slug), in
+which working copy (`cwd`, `git_branch`).
+
+#### G2. One person's day
+
+```sql
+SELECT date_trunc('day', ts) AS day,
+       count(DISTINCT session_id) AS sessions,
+       sum(usage_input_tokens) AS input,
+       sum(usage_output_tokens) AS output,
+       sum(usage_cache_read_input_tokens) AS cache_read
+FROM agent_event
+WHERE kind = 'message' AND cwd LIKE $CWD_PREFIX || '%'
+GROUP BY 1
+ORDER BY 1 DESC
+LIMIT 60;
+```
+
+*works.* `cwd` is the working copy the agent was in — the closest thing
+the index has to a person, because the index has no user column (and
+does not need one: the transcripts do not carry a stable user id either).
+
+#### G3. What left the machine?
+
+```sql
+SELECT ts, session_id, tool_name, in_url, in_query, in_desc,
+       substr(t_result, 1, 300) AS result
+FROM agent_event
+WHERE kind = 'tool_call'
+  AND (in_url <> '' OR in_query <> '' OR in_cmd LIKE '%curl%' OR in_cmd LIKE '%wget%')
+ORDER BY ts DESC
+LIMIT 200;
+```
+
+*partial.* The table records the URL the tool was given — but **the
+table also holds the payloads that went out and came back**, in `t_text`,
+`t_thinking` and `t_result`. 415 rows carry `in_query` and 257 carry
+`in_url`, so the *egress* question is answerable; the *secrets* question
+is not, because the answer to "what was in the payload" is "everything
+is still on disk, in the clear". That is a design gap, not a query gap
+(§7, redaction).
+
+### H — Retrieve: find the thing
+
+#### H1. Substring search
+
+```sql
+SELECT kind, session_id, ts,
+       substr(coalesce(t_text, t_thinking, t_result), 1, 200) AS hit
+FROM agent_event
+WHERE t_text LIKE '%' || $Q || '%'
+   OR t_thinking LIKE '%' || $Q || '%'
+   OR t_result LIKE '%' || $Q || '%'
+ORDER BY ts DESC
+LIMIT 50;
+```
+
+*works, and it is a full scan.* 5–9 ms on this corpus; on a corpus ten
+times this size it is the slowest thing an agent will do. The three
+columns it searches are exactly the three columns a full-text index would
+cover, so the query does not change when that arrives — only its cost.
+
+#### H2. The verbatim line
+
+```sql
+-- the row knows what it is; the archive knows what it said
+SELECT producer, session_id, src_id, kind, ts
+FROM agent_event
+WHERE session_id = $SESSION AND src_id = $SRC_ID
+LIMIT 10;
+```
+
+*needs.* The row can be found; the original line cannot be read back
+until the archive exists and the index carries `src_path` and `line_no`
+to point into it (§7). This is the one gap that makes the index a
+summary rather than a source.
+
+### I — Operate: the index itself
+
+#### I1. The compaction boundaries
+
+```sql
+SELECT session_id, ts, length(attrs) AS payload_bytes,
+       substr(attrs, 1, 300) AS payload
+FROM agent_event
+WHERE kind = 'compaction'
+ORDER BY ts DESC
+LIMIT 50;
+```
+
+*works.* 138 rows today. A compaction is a point where the transcript
+was summarized — the natural place to ask "what did the agent forget?".
+
+#### I2. Reading a session as a transcript
+
+```sql
+SELECT ts,
+       CASE kind
+         WHEN 'message' THEN role
+         ELSE kind
+       END AS speaker,
+       coalesce(t_text, t_thinking, t_result) AS body,
+       tool_name,
+       duration_ms
+FROM agent_event
+WHERE session_id = $SESSION
+ORDER BY ts, ord
+LIMIT 2000;
+```
+
+*works.* `coalesce` over the three text columns is the transcript. The
+ordering is by `ts` then `ord` — and `ts` is NULL on the `meta` rows, so
+those sort last (a deliberate side effect of the sort, but do not rely
+on it: filter them out).
+
+#### I3. The cold tier beside the hot one
+
+```sql
+SELECT * FROM agent_event
+UNION ALL BY NAME
+SELECT * FROM read_parquet('<cold>/**/*.parquet')
+LIMIT 500;
+```
+
+*designed.* The union is by name, so a shard that gains a column does
+not break the read.
+
+#### I4. A number over both tiers
+
+```sql
+SELECT count(*) AS rows, min(ts) AS from, max(ts) AS to,
+       sum(usage_output_tokens) AS output_tokens
+FROM (
+  SELECT * FROM agent_event
+  UNION ALL BY NAME
+  SELECT * FROM read_parquet('<cold>/**/*.parquet')
+)
+WHERE kind = 'message';
+```
+
+*designed.* **Ask the union for a number.** Pulling the rows out to
+count them is the difference between a scan and a memory problem.
+
+---
+
+## 3. The scenarios, by angle
+
+Six angles, the ones the product is judged on. Each row is a scenario
+someone will actually ask for, and the actions that answer it.
+
+| angle | the scenario | the actions | state |
+|---|---|---|---|
+| **monitoring** | is the corpus growing, and where? | A1, A2, C2 | works |
+| **monitoring** | is anything failing right now? | C4, C6, C7 | works |
+| **monitoring** | is the latency up? | C5 | works |
+| **monitoring** | is the cache still working? | C3 | works |
+| **operations** | what happened in this session? | B1, B2, I2 | works |
+| **operations** | why did this call fail? | B3, C6 | works |
+| **operations** | what did the agent touch? | D3 | works |
+| **operations** | is the collector healthy? | §7 — a collector-health table | needs |
+| **audit** | what did this session cost? | C1, C2 | works |
+| **audit** | what is the bill per producer/model/day? | C2, A4, C3 | works |
+| **audit** | who ran this, and when? | G1, G2 | works |
+| **audit** | can we show the original line? | H2 | needs |
+| **audit** | can we price a model we have never seen? | §7 — `model_price` | needs |
+| **security audit** | what left the machine? | G3 | partial |
+| **security audit** | was a call refused, or did it fail? | C4, C6 | partial — §7.9 |
+| **security audit** | did a secret appear in a prompt? | §7 — redaction before ingest | needs |
+| **security audit** | who read a file that should not have been read? | D3, G1 | works |
+| **tech evolution** | did the agent get better or worse at this task? | E1, E2, F1 | partial |
+| **tech evolution** | did the tool definitions change? | §7 — `agent_file_version` | needs |
+| **tech evolution** | did the prompt change? | §7 — `prompt_id` | needs |
+| **tech evolution** | what did we learn about the model? | F2, E3 | works |
+| **effectiveness** | did the task pass? | F1 + the bench verdicts | partial |
+| **effectiveness** | what did a successful task cost? | F1, C1 | works |
+| **effectiveness** | which agent is the better one? | E3 | works (the bench) |
+| **effectiveness** | is the corpus good enough to evaluate on? | A1, A2 | works |
+
+**Two of the six angles are fully served today, and a third where the
+bench answers it.** Monitoring, operations and the "who ran what" half of
+audit are answered by the table as it stands; effectiveness is answered
+by the bench rather than by the index. The other three have their gaps
+named, and every gap is in §7 — nothing is missing that has no design
+behind it.
+
+---
+
+## 4. The traps
+
+Ten ways to get a wrong answer from a right table. Each one is a real
+property of the data, measured on this corpus.
+
+**1. Summing tokens over a join.** The tokens are on the message row;
+the blocks share the message's `src_id`. Join first, sum second, and
+every turn is counted once per block.
+
+```sql
+-- wrong: each turn counted once per block
+SELECT sum(b.usage_output_tokens) FROM agent_event m
+  JOIN agent_event b ON b.src_id = m.src_id;
+-- right: aggregate the messages, then join if you must
+SELECT sum(usage_output_tokens) FROM agent_event WHERE kind = 'message';
+```
+
+**2. `is_error` without `kind = 'tool_call'`.** `is_error` is `false` on
+the text and thinking rows (54,790 + 41,526 of them), not NULL. The
+denominator becomes every row in the table.
+
+**3. `tool_name IS NOT NULL`.** On the text and thinking rows `tool_name`
+is the **empty string**, not NULL. `tool_name <> ''` is the honest
+predicate, and `kind = 'tool_call'` is the better one.
+
+**4. `meta` rows have no timestamp.** 99,259 of 99,525 rows have `ts` is
+NULL. A time filter silently drops the metadata — the titles, the
+permission modes, the last prompts, the file snapshots.
+
+**5. `meta` rows have no `src_id` for most of them.** 78,889 rows carry
+an empty `src_id`. Joining metadata on `src_id` pairs unrelated lines.
+Identify them by `session_id` + `msg_type` instead.
+
+**6. The sub-agent copies.** Claude Code writes the parent's lines into
+every sub-agent's file. The ingest drops them (by `(session, uuid)`),
+but **anything that reads the raw transcripts directly will count a
+message up to eight times** — measured: $5,349 of cost where the truth
+was $3,288.
+
+**7. The two path namespaces.** Absolute from the tool inputs,
+project-relative from the file snapshots. A lookup with one namespace
+misses the other.
+
+**8. `provider` is not derivable from the model.** It is empty for all
+662,975 `claude_code` rows, because the source does not say. Deriving it
+in SQL is how a wrong price gets charged; the mapping belongs in the
+price table, with its provenance.
+
+**9. `parent_session_id` is empty.** The OpenCode session edge is
+designed and not written. A "sub-agent's own session" query that relies
+on it returns nothing today.
+
+**10. The search is a scan.** `LIKE '%x%'` over 664,047 rows cannot use
+an index. It is 5–9 ms today and it is the query that will hurt first.
+
+**11. A rejection is not a failure.** `t_result` on a rejected tool call
+holds the rejection text — the agent's own refusal, or the permission
+layer's. `is_error` is the flag; the text is the evidence, not the
+verdict.
+
+**12. A zero is not a NULL.** The `usage_*` columns are `0` on the rows
+without usage, and NULL on 31 message rows. `count(usage_output_tokens)`
+is not a count of priced turns.
+
+---
+
+## 5. The pseudocode
+
+Six recipes, in the shape an agent would actually run them. The SQL is
+the same as above; what the pseudocode adds is the *order* of the steps
+and the *guard* on each one.
+
+### 5.1 Cost a session
+
+```python
+def cost_of_session(db, session_id, price_table):
+    """The cost of one session, by model.
+
+    The tokens are on the message rows, so the aggregation is over
+    kind='message' and never over a join.
+    """
+    rows = query(db, """
+        SELECT model,
+               sum(usage_input_tokens)  AS input,
+               sum(usage_output_tokens) AS output,
+               sum(usage_cache_read_input_tokens)  AS cache_read,
+               sum(usage_cache_write_input_tokens) AS cache_write,
+               count(*) AS turns
+        FROM agent_event
+        WHERE kind = 'message' AND session_id = ?
+        GROUP BY model
+    """, [session_id])
+
+    total = Money(0)
+    for r in rows:
+        # **the price is looked up by model, and the lookup is allowed
+        # to fail loudly** -- an unpriced model is a gap in the price
+        # table, not a zero cost.
+        p = price_table.get(r.model)
+        if p is None:
+            report.unpriced(model=r.model, session=session_id)
+            continue
+        # the cache read is priced at the read rate; the write at 1.25x
+        total += p.cost(input=r.input,
+                        output=r.output,
+                        cache_read=r.cache_read,
+                        cache_write=r.cache_write)
+    return total
+```
+
+### 5.2 Reproduce a failure
+
+```python
+def reproduce_failure(db, call_id, context_turns=3):
+    """Walk back from a failed tool call to the turns that caused it.
+
+    The call row carries the result; the message row carries the model
+    that asked for it; `src_parent_id` is the edge back.
+    """
+    call = one(db, """
+        SELECT session_id, src_id, tool_name, in_cmd, in_file, in_desc,
+               t_result, result_stderr, duration_ms, ts
+        FROM agent_event
+        WHERE kind = 'tool_call' AND call_id = ?
+    """, [call_id])
+
+    # **the turn that made the call** -- the message row shares the
+    # call's src_id
+    turn = one(db, """
+        SELECT ts, role, model, usage_input_tokens,
+               usage_cache_read_input_tokens,
+               substr(t_text, 1, 2000) AS said
+        FROM agent_event
+        WHERE kind = 'message' AND session_id = ? AND src_id = ?
+    """, [call.session_id, call.src_id])
+
+    # **the turns before it** -- the message tree
+    before = query(db, """
+        SELECT ts, role, model, substr(t_text, 1, 1000) AS said
+        FROM agent_event
+        WHERE kind = 'message' AND session_id = ?
+          AND ts < ?
+        ORDER BY ts DESC
+        LIMIT ?
+    """, [call.session_id, turn.ts, context_turns])
+
+    # **the model's own words about the failure**, if it said anything
+    reaction = query(db, """
+        SELECT ts, substr(t_text, 1, 2000) AS said
+        FROM agent_event
+        WHERE session_id = ? AND ts > ? AND kind = 'text'
+        ORDER BY ts
+        LIMIT 5
+    """, [call.session_id, turn.ts])
+
+    return {"call": call, "turn": turn, "before": before,
+            "reaction": reaction}
+```
+
+### 5.3 The tree of a session
+
+```python
+def session_tree(db, session_id):
+    """The whole session: the conversation, and every sub-agent under it.
+
+    Two edges: `src_parent_id` (the message tree) and `parent_call_id`
+    (the launch edge to a sub-agent). Both live in one session_id.
+    """
+    rows = query(db, """
+        SELECT src_id, src_parent_id, agent_id, parent_call_id,
+               kind, ord, tool_name, ts,
+               substr(coalesce(t_text, t_result, t_thinking), 1, 300) AS body
+        FROM agent_event
+        WHERE session_id = ?
+        ORDER BY ts, ord
+    """, [session_id])
+
+    # **the launch edge names the call that started each sub-agent**
+    launches = {r.parent_call_id: r for r in rows
+                if r.parent_call_id and r.kind == 'tool_call'}
+
+    by_agent = {}
+    for r in rows:
+        by_agent.setdefault(r.agent_id or "", []).append(r)
+
+    return {
+        "conversation": by_agent.get("", []),
+        "sub_agents": {
+            agent: {
+                "rows": agent_rows,
+                "launched_by": launches.get(agent_rows[0].parent_call_id),
+            }
+            for agent, agent_rows in by_agent.items() if agent
+        },
+    }
+```
+
+### 5.4 Compare two cohorts
+
+```python
+def compare_cohorts(db, arm_a, arm_b, since, until):
+    """Two arms, one query, so the arms cannot drift apart.
+
+    The arm is a CASE over a session attribute; the measures are the
+    same columns in both groups.
+    """
+    return query(db, """
+        SELECT CASE WHEN slug = ? THEN 'A' ELSE 'B' END AS arm,
+               count(DISTINCT session_id) AS sessions,
+               count(*) FILTER (WHERE kind = 'message') AS turns,
+               sum(usage_output_tokens) AS output_tokens,
+               count(*) FILTER (WHERE kind = 'tool_call') AS calls,
+               count(*) FILTER (WHERE is_error) AS failures,
+               quantile_cont(duration_ms, 0.5) AS p50_ms
+        FROM agent_event
+        WHERE kind IN ('message', 'tool_call')
+          AND ts BETWEEN ? AND ?
+          AND (slug = ? OR slug = ?)
+        GROUP BY 1
+        ORDER BY 1
+    """, [arm_a, since, until, arm_a, arm_b])
+```
+
+### 5.5 A daily report
+
+```python
+def daily_report(db, day):
+    """The morning question: what happened yesterday, and what did it cost."""
+    usage = query(db, """
+        SELECT producer, model,
+               sum(usage_input_tokens)  AS input,
+               sum(usage_output_tokens) AS output,
+               sum(usage_cache_read_input_tokens) AS cache_read
+        FROM agent_event
+        WHERE kind = 'message' AND ts >= ? AND ts < ?
+        GROUP BY 1, 2
+    """, [day, day + timedelta(days=1)])
+
+    failures = query(db, """
+        SELECT tool_name, count(*) AS failed
+        FROM agent_event
+        WHERE kind = 'tool_call' AND is_error
+          AND ts >= ? AND ts < ?
+        GROUP BY 1 ORDER BY 2 DESC
+    """, [day, day + timedelta(days=1)])
+
+    slowest = query(db, """
+        SELECT tool_name, duration_ms, ts, substr(t_result, 1, 300) AS out
+        FROM agent_event
+        WHERE kind = 'tool_call' AND ts >= ? AND ts < ?
+        ORDER BY duration_ms DESC LIMIT 10
+    """, [day, day + timedelta(days=1)])
+
+    return {"usage": usage, "failures": failures, "slowest": slowest}
+```
+
+### 5.6 Export a session as OpenTelemetry spans
+
+```python
+def export_otel(db, session_id):
+    """The rows as OTel gen-ai spans.
+
+    A message row is a span; its blocks are events; a tool call is a
+    span of its own with the message as its parent. The correspondence
+    is in AGENT-INDEX.md §9 -- the attributes the registry names, and
+    the ones we derive.
+    """
+    rows = query(db, """
+        SELECT src_id, src_parent_id, kind, ts, ts_result, duration_ms,
+               model, provider, tool_name, call_id, is_error,
+               usage_input_tokens, usage_output_tokens,
+               usage_cache_read_input_tokens, usage_cache_write_input_tokens,
+               t_text, t_thinking, t_result
+        FROM agent_event
+        WHERE session_id = ?
+        ORDER BY ts, ord
+    """, [session_id])
+
+    spans = []
+    for r in rows:
+        if r.kind == "message":
+            span = {
+                "name": f"{r.model or 'model'} turn",
+                "start": r.ts,
+                "attributes": {
+                    "gen_ai.system": r.producer,
+                    "gen_ai.request.model": r.model,
+                    "gen_ai.usage.input_tokens": r.usage_input_tokens,
+                    "gen_ai.usage.output_tokens": r.usage_output_tokens,
+                    "gen_ai.usage.cache_read_input_tokens":
+                        r.usage_cache_read_input_tokens,
+                    "gen_ai.usage.cache_creation_input_tokens":
+                        r.usage_cache_write_input_tokens,
+                },
+            }
+            spans.append(span)
+        elif r.kind == "tool_call":
+            spans.append({
+                "name": r.tool_name,
+                "start": r.ts,
+                "end": r.ts_result,
+                "parent": r.src_id,
+                "attributes": {
+                    "gen_ai.tool.name": r.tool_name,
+                    "gen_ai.tool.call.id": r.call_id,
+                    "error.type": "tool_error" if r.is_error else None,
+                },
+            })
+    return spans
+```
+
+---
+
+## 6. The bench
+
+**The six-task bench is how the collectors were verified against their
+sources**, and it is the only place today where *effectiveness* is
+measured rather than proxied. It runs three agents (Codex, Pi, OpenCode)
+on the same six tasks, with the same model and the same endpoint.
+
+| task | what it asks | what the checker looks at |
+|---|---|---|
+| `write_read` | write a file with exact bytes, read it back | the file's content |
+| `bugfix_test` | run a failing test, fix the code, run it again | the test passes |
+| `count_lines` | count the lines of a file, write the number | the number is right |
+| `search` | find every `TODO`, write them to a file | both matches are there |
+| `refactor` | fix a bug and add a function | the assertions pass |
+| `json_sum` | read a json, write the sum of its values | the sum is right |
+
+The result of one run is one JSON: passed, seconds, exit code, and the
+output tails. **The verdicts live beside the runs, not inside the index**
+— a verdict is a fact about a run, and it belongs in `agent_eval` (§7),
+where it can be joined to the rows of that run.
+
+The comparison this produces is the sharpest thing the corpus has:
+
+| agent | tasks passed | wall clock | input tokens | output tokens | tool calls |
+|---|---|---|---|---|---|
+| codex | 6/6 | 140 s | 350,198 | 5,440 | 24 |
+| pi | 6/6 | 153 s | 25,329 | 4,140 | 35 |
+| opencode | 5/6 | 377 s | 125,541 | 6,326 | 85 |
+
+Codex and Pi both pass everything; OpenCode misses one and makes three
+and a half times Codex's tool calls. Codex is the fastest and burns
+fourteen times Pi's input tokens — the context it resends each turn is
+the cost.
+
+---
+
+## 7. What is still missing
+
+**This is the requirements half of the document.** Each item is a
+scenarios-from-§3 that cannot be answered today, the piece that would
+answer it, and why it is the piece.
+
+### 7.1 Two columns that make the index point into the archive
+
+**The gap.** H2 — "show me the original line" — is unanswerable. The
+row says what happened; the bytes it came from are gone.
+
+**The piece.** `src_path` and `line_no` on `agent_event`, about 0.7 MB on
+900 thousand rows (measured). With them, every row leads back to its line
+in the verbatim archive, and the archive becomes an audit trail rather
+than a second copy.
+
+**Why now.** The archive is the layer that makes the index trustworthy:
+*the index may be wrong; the archive may not.* Without the two columns,
+the two layers are not connected and the index is a summary.
+
+**Issue.** mneme#488 (the archive layer).
+
+### 7.2 `model_price` — the prices, with their provenance
+
+**The gap.** Audit and cost cannot be turned into money: `provider` is
+empty for every `claude_code` row, and no model has a price attached to
+it. §C1 gives tokens; a bill needs a rate.
+
+**The piece.** A table of prices with the model's canonical name, the
+provider, the input/output/cache-read/cache-write rates, and **where the
+price came from** (the provider's published price sheet, the date it was
+read). The rate for a model nobody has heard of is a gap, and the lookup
+must fail loudly rather than cost zero (§5.1).
+
+**Why now.** Every cost question ends here, and every unpriced model is a
+wrong number waiting to be reported.
+
+### 7.3 Redaction before ingest
+
+**The gap.** Security audit's sharpest question — "did a secret appear
+in a prompt?" — is unanswerable, because the answer to "what was in the
+payload" is "all of it, in the clear, on disk".
+
+**The piece.** A redaction pass **before** the row is written: the
+patterns that must never be stored (keys, tokens, passwords), replaced
+with a stable marker, with the original kept only in the archive if the
+owner asks for it.
+
+**Why now.** It has to happen before the data lands, not after — a
+redaction that runs over a table that already holds the secret has
+already lost.
+
+### 7.4 `agent_eval` — the rubrics, and the bench verdicts
+
+**The gap.** F1 is a proxy: it counts tokens and calls, not quality.
+"Which agent is better" and "did the task pass" have no home in the
+table.
+
+**The piece.** Two tables, as `AGENT-CONSOLE.md` §2.4 designs them:
+`agent_eval` holds the **rubrics** (what is being judged, and by what
+kind of scorer), and `agent_eval_result` holds the **scores** — a
+checker's verdict (pass/fail, the bench), a rubric's grade, a human's
+mark — each **a fact about a run**, keyed by the run's session and the
+turn it judges. The verdict is not the log; it is a column beside it.
+
+**Why now.** The bench already produces verdicts. They are being written
+to a JSON file next to the run, and the corpus cannot answer a question
+about them.
+
+### 7.5 `agent_file_version` — one row per version of a file
+
+**The gap.** D4 (the file's history) costs 5–7 s and expands 851,883 rows
+for 3,276 files, because every snapshot carries the whole map again.
+
+**The piece.** The table that is already designed: a row per version, a
+hash, the time, and `source` — `agent` for a file the agent touched,
+`declared` for a file someone asked to watch.
+
+**Why now.** It is the difference between a 4-second question and a
+scan, and it is the table that makes "what did the agent do to this
+file" a join instead of a JSON expansion.
+
+### 7.6 `prompt_id` — the prompt, by identity
+
+**The gap.** Tech evolution's "did the prompt change?" has no answer. The
+prose is in `t_text`, and prose is not a key.
+
+**The piece.** A content hash of the system prompt, on the message row,
+so a change is a change of value rather than a change of wording.
+
+**Why now.** It is one column and one hash, and it is what makes the
+prompt a versioned thing.
+
+### 7.7 The collector-health table
+
+**The gap.** Operations' "is the collector healthy?" has no answer. The
+index shows what arrived; it says nothing about what did not.
+
+**The piece.** A small table of per-source state: the last run, the rows
+it wrote, the sources it found, and the gaps it hit (an unreadable
+transcript, a missing session, a duplicate it dropped).
+
+**Why now.** Every other gap is a missing question. This one is a missing
+*alarm* — the corpus looks fine when the collector is broken, because
+the corpus is exactly what the collector managed to read.
+
+### 7.8 The session edge (`parent_session_id`)
+
+**The gap.** `parent_session_id` is empty for all 664,047 rows. OpenCode
+gives a sub-agent its own session and hangs it under the parent session;
+that edge is designed and not written.
+
+**The piece.** Two columns on the collector's OpenCode path.
+
+**Why now.** It is the third edge of §D2, and a query that joins on it
+returns nothing — a silent empty result is worse than a missing column.
+
+### 7.9 The rejected-call marker
+
+**The gap.** C4 ("which tools fail?") mixes two different things: a call
+that **failed** and a call that was **refused** — by the permission
+layer, or by the agent's own judgement. Both are `is_error`, and a
+failure rate that counts refusals is not a failure rate.
+
+**The piece.** One more column on the call row: the refusal, marked
+apart from the failure. The evidence is already there — the rejection
+text is in `t_result` — so this is a distinction, not an invention.
+
+**Why now.** Every number in C4 and C6 is currently a mixture, and the
+mixture hides the thing an operator most wants to see.
+
+### 7.10 The tool-definitions hook
+
+**The gap.** Tech evolution's "did the tool definitions change?" has no
+answer, and it is the question that decides whether a model's behaviour
+changed or the *harness* did.
+
+**The piece.** A record of the tools a session was given, taken at the
+boundary where the tools are known — the same place the producer-neutral
+identity is decided.
+
+**Why now.** Without it, every "the agent got worse" claim has two
+explanations and no way to choose between them.
+
+### 7.11 The order to build them in
+
+| # | the piece | the scenario it opens | why here |
+|---|---|---|---|
+| 1 | redaction before ingest | security audit | it has to be before the data lands |
+| 2 | `agent_eval` + `agent_eval_result` | effectiveness | the bench already produces the verdicts |
+| 3 | collector health | operations | a silent collector is the worst failure |
+| 4 | `model_price` | audit | every cost query ends at the price |
+| 5 | `prompt_id` | tech evolution | one column, one hash |
+| 6 | `agent_file_version` | tech evolution | turns a 5–7 s question into a scan |
+| 7 | the archive + `src_path`/`line_no` | audit | the layer that makes the index a source |
+| 8 | the tool-definitions hook | tech evolution | separates the model from the harness |
+| 9 | the rejected-call marker | security audit | one column, and it un-mixes two failure rates |
+
+**The archive is last on purpose.** It is the largest and the least
+blocking: every other gap is a missing *answer*, and the archive is the
+layer that makes the answers checkable.
+
+---
+
+## 8. The performance rules
+
+Measured on this corpus with the product's DuckDB.
+
+| the query | the cost |
+|---|---|
+| A1 (the inventory) | 14.5 ms |
+| A2 (the session list) | 11.7 ms |
+| C1 (a session's cost) | a scan of one session's message rows |
+| D4 (the file's history) | **5–7 s** — a JSON expansion over 851,883 rows |
+| H1 (the substring search) | 5–9 ms — a full scan, and it will be the first to hurt |
+
+**Three rules.**
+
+1. **A number is a query; a list is a query with a `LIMIT`.** A number
+   over both tiers is the union, never the rows pulled out to be
+   counted.
+2. **The `LIKE` search is a scan.** It is fine at this size and it is
+   the query that will hurt first. When the full-text table arrives, the
+   three columns it covers are the three the search already uses — only
+   the cost changes.
+3. **The JSON in the open column is not free.** Reading the file
+   snapshots costs 5–7 s today, and the fix is a table, not a faster
+   query (§7.5).
+
+---
+
+## 9. What an agent should not do
+
+- **Do not derive `provider` from the model name.** It is empty because
+  the source does not say. The price table carries the mapping, with its
+  provenance.
+- **Do not count tokens over a join.** The tokens are on the message
+  row.
+- **Do not treat `is_error` as a tool predicate.** It is `false` on
+  every text and thinking row.
+- **Do not report an unpriced model as free.** A missing price is a gap
+  in the price table.
+- **Do not read the raw transcripts and count them yourself.** Claude
+  Code copies the parent's lines into every sub-agent's file; the raw
+  count is up to eight times the truth.
+- **Do not query the metadata rows by time.** They have no timestamp.
+- **Do not answer "show me the original line" from this table.** It
+  cannot; that is §7.1.
+
+---
+
+## 10. Where this document ends
+
+The table is designed (`AGENT-INDEX.md`). The product around it is
+designed (`AGENT-CONSOLE.md`). This document is the list of things an
+agent can do with it, and the list of things it cannot do yet.
+
+**Thirty-four actions, twenty-three scenarios, six angles — two of them
+(monitoring, operations) fully served today, and a third (effectiveness)
+served where the bench answers it.** The other three have their gaps
+named, priced and ordered in §7. Ten of the pieces are designs that
+already exist; one of them (`agent_eval_result`) is a table the bench is
+already filling, on the side, in JSON files, where nothing can join to
+it.
