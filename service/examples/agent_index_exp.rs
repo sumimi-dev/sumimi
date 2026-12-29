@@ -241,7 +241,17 @@ fn main() -> Result<()> {
             (r1 + r2 + r3 + r4, t1 + t2 + t3 + t4, raw_bytes)
         }
         "codex" => {
-            let files = transcripts(&root)?;
+            // **Several roots** — a batch keeps each run's storage in its
+            // own directory, and the collector reads all of them.
+            let mut files = Vec::new();
+            for part in root.to_string_lossy().split(',') {
+                let p = PathBuf::from(part);
+                if p.is_dir() {
+                    files.extend(transcripts(&p)?);
+                } else if p.exists() {
+                    files.push(p);
+                }
+            }
             let raw_bytes: u64 = files
                 .iter()
                 .filter_map(|f| fs::metadata(f).ok().map(|m| m.len()))
@@ -254,7 +264,10 @@ fn main() -> Result<()> {
             (r, t, raw_bytes)
         }
         "pi" => {
-            let files = transcripts(&root)?;
+            let mut files = Vec::new();
+            for part in root.to_string_lossy().split(',') {
+                files.extend(transcripts(&PathBuf::from(part))?);
+            }
             let raw_bytes: u64 = files
                 .iter()
                 .filter_map(|f| fs::metadata(f).ok().map(|m| m.len()))
@@ -269,11 +282,36 @@ fn main() -> Result<()> {
         "opencode" => {
             println!("== the source");
             println!("  producer  opencode");
-            println!("  db        {}", root.display());
-            let raw_bytes = fs::metadata(&root).map(|m| m.len()).unwrap_or(0);
-            println!("  bytes     {raw_bytes} ({:.2} MB)", raw_bytes as f64 / 1e6);
-            let (r, t) = write_opencode(&conn, &root)?;
-            (r, t, raw_bytes)
+            let mut rows = 0u64;
+            let mut text_bytes = 0u64;
+            let mut raw_bytes = 0u64;
+            for part in root.to_string_lossy().split(',') {
+                let p = PathBuf::from(part);
+                // **A root is a database file, or a directory that holds one.**
+                let db = if p.is_dir() {
+                    let mut found = None;
+                    for cand in ["opencode.db", "data/opencode/opencode.db"] {
+                        let c = p.join(cand);
+                        if c.exists() {
+                            found = Some(c);
+                            break;
+                        }
+                    }
+                    match found {
+                        Some(c) => c,
+                        None => continue,
+                    }
+                } else {
+                    p
+                };
+                let size = fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
+                println!("  db        {}  ({:.2} MB)", db.display(), size as f64 / 1e6);
+                raw_bytes += size;
+                let (r, t) = write_opencode(&conn, &db)?;
+                rows += r;
+                text_bytes += t;
+            }
+            (rows, text_bytes, raw_bytes)
         }
         other => {
             eprintln!("unknown source: {other}");
@@ -896,6 +934,9 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
         let mut producer_version: Option<String> = None;
         let mut provider: Option<String> = None;
         let mut model: Option<String> = None;
+        // **The response ids that already have a message row** — a turn that
+        // only called tools has none, and its tokens need a row of their own.
+        let mut turns_seen: HashSet<String> = HashSet::new();
         for line in text.lines() {
             let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
             let t = v.get("type").and_then(Value::as_str).unwrap_or("").to_string();
@@ -968,6 +1009,12 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                             let src_id =
                                 p.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
                             let role = p.get("role").and_then(Value::as_str).unwrap_or("").to_string();
+                            if role == "assistant" {
+                                let head = src_id.split('_').next().unwrap_or("").to_string();
+                                if !head.is_empty() {
+                                    turns_seen.insert(head);
+                                }
+                            }
                             // **The message's id is the response id with a
                             // suffix** (`<response_id>_msg_1`), so the usage
                             // is found by the part before the first `_`.
@@ -1140,8 +1187,43 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     }
                 }
                 "token_usage_record" => {
-                    // **The tokens are on the message row** — they are found
-                    // by the response id, which is the message's own id.
+                    // **The usage belongs to the model turn, not to the
+                    // message text.** A turn that only called tools has no
+                    // assistant message — and without this row its tokens
+                    // are lost (74% of them, measured). So the turn gets a
+                    // row of its own, carrying the usage.
+                    let response_id = p
+                        .get("response_id")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string();
+                    if !response_id.is_empty() && !turns_seen.contains(&response_id) {
+                        turns_seen.insert(response_id.clone());
+                        let u = p.get("usage");
+                        let g = |k: &str| u.and_then(|u| u.get(k)).and_then(Value::as_i64).unwrap_or(0);
+                        let r = Row {
+                            producer: "codex".to_string(),
+                            producer_version: producer_version.clone(),
+                            provider: provider.clone(),
+                            session_id: session.clone(),
+                            src_id: format!("{response_id}_msg"),
+                            kind: "message".to_string(),
+                            msg_type: Some("model_turn".to_string()),
+                            role: Some("assistant".to_string()),
+                            model: model.clone(),
+                            response_id: Some(response_id.clone()),
+                            ts,
+                            usage_input_tokens: Some(g("input_tokens")),
+                            usage_output_tokens: Some(g("output_tokens")),
+                            usage_cache_read_input_tokens: Some(g("cached_input_tokens")),
+                            usage_cache_write_input_tokens: Some(g("cache_write_input_tokens")),
+                            usage_reasoning_output_tokens: Some(g("reasoning_output_tokens")),
+                            cwd: cwd.clone(),
+                            ..Default::default()
+                        };
+                        append(&mut app, &r)?;
+                        rows += 1;
+                    }
                 }
                 "world_state" => {
                     let r = Row {
