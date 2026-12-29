@@ -866,6 +866,23 @@ pub struct OtelLog {
     pub comment: Option<String>,
 }
 
+
+/// **A point's attributes** ⇒ ⇒ — the scope's own come first ⇒ ⇒ — and the
+/// point's own win ⇒ ⇒ ⇒ — the same rule the records and the spans follow ⇒
+/// ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn point_attributes(scope: Option<&Scope>, own: &[KeyValue]) -> Attributes {
+    let mut attributes = Attributes::of(
+        &scope
+            .map(|scope| scope.attributes.clone())
+            .unwrap_or_default(),
+    );
+    let own = Attributes::of(own);
+    attributes.string.extend(own.string);
+    attributes.number.extend(own.number);
+    attributes.date.extend(own.date);
+    attributes
+}
+
 /// **A metric point, as we keep it.**
 #[derive(Debug, Default, Clone, serde::Serialize)]
 pub struct OtelMetric {
@@ -1101,7 +1118,58 @@ pub fn body_of(body: &Option<AnyValue>) -> Option<String> {
     if let Some(bytes) = &body.bytes_value {
         return Some(bytes.clone());
     }
+    // **A body that is not a plain value is kept whole** ⇒ ⇒ — an array or
+    // a map of values is the body itself ⇒ ⇒ — and dropping it would lose
+    // a fact the producer took the trouble to send ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if let Some(list) = &body.array_value {
+        return Some(json_of(list));
+    }
+    if let Some(list) = &body.kvlist_value {
+        return Some(json_of_list(list));
+    }
     None
+}
+
+/// **A body that is a list of values** ⇒ ⇒ — as the JSON it came in as ⇒ ⇒ ⇒.
+fn json_of(list: &ArrayValue) -> String {
+    let values: Vec<serde_json::Value> = list
+        .values
+        .iter()
+        .map(|value| {
+            serde_json::json!({
+                "stringValue": value.string_value,
+                "boolValue": value.bool_value,
+                "intValue": value.int_value,
+                "doubleValue": value.double_value,
+                "bytesValue": value.bytes_value,
+                "arrayValue": value.array_value.as_ref().map(json_of),
+                "kvlistValue": value.kvlist_value.as_ref().map(json_of_list),
+            })
+        })
+        .collect();
+    serde_json::Value::Array(values).to_string()
+}
+
+/// **A body that is a map of values** ⇒ ⇒ — as the JSON it came in as ⇒ ⇒ ⇒.
+fn json_of_list(list: &KeyValueList) -> String {
+    let values: Vec<serde_json::Value> = list
+        .values
+        .iter()
+        .map(|item| {
+            serde_json::json!({
+                "key": item.key,
+                "value": item.value.as_ref().map(|value| serde_json::json!({
+                    "stringValue": value.string_value,
+                    "boolValue": value.bool_value,
+                    "intValue": value.int_value,
+                    "doubleValue": value.double_value,
+                    "bytesValue": value.bytes_value,
+                })),
+            })
+        })
+        .collect();
+    serde_json::Value::Array(values).to_string()
 }
 
 /// **The bytes of an id** — base64 on the wire, hex in our column.
@@ -1328,7 +1396,19 @@ fn resource_of(resource: Option<&Resource>, schema_url: Option<&str>) -> OtelRes
 
 /// **One log record, as we keep it.**
 fn log_of(resource: &OtelResource, scope: Option<&Scope>, record: &LogRecord) -> OtelLog {
-    let mut attributes = Attributes::of(&record.attributes);
+    // **The scope's attributes come first** ⇒ ⇒ — they are the
+    // instrumentation's own ⇒ ⇒ — and the record's own attributes win ⇒ ⇒
+    // ⇒ — the same rule the spans follow ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let mut attributes = Attributes::of(
+        &scope
+            .map(|scope| scope.attributes.clone())
+            .unwrap_or_default(),
+    );
+    let own = Attributes::of(&record.attributes);
+    attributes.string.extend(own.string);
+    attributes.number.extend(own.number);
+    attributes.date.extend(own.date);
     // **The bones and the skin** are lifted out of the maps ⇒ ⇒ — into their
     // own columns ⇒ ⇒ ⇒.
     let state = attributes.string.remove("state");
@@ -1386,7 +1466,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
             push(
                 "gauge",
                 point.time_unix_nano.clone(),
-                Attributes::of(&point.attributes),
+                point_attributes(scope, &point.attributes),
                 Point {
                     value: point.as_double.or(point.as_int.map(|value| value as f64)),
                     ..Point::default()
@@ -1399,7 +1479,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
             push(
                 "sum",
                 point.time_unix_nano.clone(),
-                Attributes::of(&point.attributes),
+                point_attributes(scope, &point.attributes),
                 Point {
                     value: point.as_double.or(point.as_int.map(|value| value as f64)),
                     is_monotonic: sum.is_monotonic,
@@ -1422,7 +1502,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
             push(
                 "histogram",
                 point.time_unix_nano.clone(),
-                Attributes::of(&point.attributes),
+                point_attributes(scope, &point.attributes),
                 Point {
                     count: point.count.map(|count| count as i64),
                     sum: point.sum,
@@ -1445,7 +1525,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
             push(
                 "exponential_histogram",
                 point.time_unix_nano.clone(),
-                Attributes::of(&point.attributes),
+                point_attributes(scope, &point.attributes),
                 Point {
                     count: point.count.map(|count| count as i64),
                     sum: point.sum,
@@ -1462,7 +1542,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
             push(
                 "summary",
                 point.time_unix_nano.clone(),
-                Attributes::of(&point.attributes),
+                point_attributes(scope, &point.attributes),
                 Point {
                     count: point.count.map(|count| count as i64),
                     sum: point.sum,
