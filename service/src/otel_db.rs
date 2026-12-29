@@ -360,6 +360,26 @@ pub fn otel_span_page(
     Ok(out)
 }
 
+/// **The extent of the telemetry** — the first moment and the last.
+pub fn otel_extent(
+    conn: &Connection,
+    query: &OtelQuery,
+    dialect: &dyn Dialect,
+) -> Result<Option<(i64, i64)>> {
+    let statement = crate::query::otel_extent(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    let Some(row) = rows.next()? else {
+        return Ok(None);
+    };
+    let start: Option<i64> = row.get(0)?;
+    let end: Option<i64> = row.get(1)?;
+    Ok(match (start, end) {
+        (Some(start), Some(end)) => Some((start, end)),
+        _ => None,
+    })
+}
+
 /// **One span, read back** — the columns in the order the statement asks for
 /// them.
 fn span_of(row: &duckdb::Row<'_>) -> Result<crate::otel::OtelSpan> {

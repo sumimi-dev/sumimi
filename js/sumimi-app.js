@@ -7086,7 +7086,13 @@
       state.otel.windowRange = state.range;
     }
     var extent = otelExtent();
-    if (!extent) return null;
+    if (!extent) {
+      // **An empty window cannot say where the data is** ⇒ ⇒ — so the
+      // server is asked ⇒ ⇒ ⇒ — and the answer is the telemetry's own
+      // extent, over the whole history ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+      // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      return otelAskExtent();
+    }
     var window = state.otel.window || rangeWindow();
     var minutes = (window.end - window.start) / 60000;
     var extentMinutes = Math.max(1, (extent.end - extent.start) / 60000);
@@ -7100,6 +7106,36 @@
       });
     }
     return null;
+  }
+
+  /**
+   * **Where the telemetry is** ⇒ ⇒ — asked of the server when the window
+   * holds nothing ⇒ ⇒ ⇒ — and the page goes there ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒
+   * ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   *
+   * ⇒ ⇒ **The window the reader chose is not overridden** ⇒ ⇒ — only an
+   * empty one is ⇒ ⇒ ⇒ — and the reader can go back with the range picker ⇒
+   * ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelAskExtent() {
+    if (state.otel.window) return null;
+    return request('/api/otel/extent').then(function (answer) {
+      var start = otelMs(answer && answer.start);
+      var end = otelMs(answer && answer.end);
+      if (!isFinite(start) || !isFinite(end) || end <= start) return null;
+      // **A minute of room on each side** ⇒ ⇒ — the first record is not
+      // exactly at the edge ⇒ ⇒ ⇒.
+      var window = { start: start - 60000, end: end + 60000 };
+      state.otel.window = window;
+      state.otel.windowRange = state.range;
+      return otelOverviewRequest(null).then(function (again) {
+        state.otel.overview = again || null;
+        return again;
+      });
+    }).catch(function (error) {
+      trace('✗ the extent: ' + errorMessage(error));
+      return null;
+    });
   }
 
   function loadOtel() {

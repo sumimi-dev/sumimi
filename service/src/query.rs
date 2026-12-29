@@ -682,6 +682,17 @@ pub struct OtelFilters {
 }
 
 impl OtelFilters {
+    /// **The org alone** — the one condition every statement about the
+    /// telemetry has.
+    pub fn org(query: &OtelQuery, dialect: &dyn Dialect) -> Self {
+        let mut filters = OtelFilters {
+            clauses: Vec::new(),
+            values: Vec::new(),
+        };
+        filters.push_text("org_id", &query.org_id, dialect);
+        filters
+    }
+
     /// **The window** — the org, the two moments, and the resource when the
     /// caller named one.
     ///
@@ -926,6 +937,24 @@ pub fn otel_span_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
         table = table,
         where_clause = filters.clause(),
         limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The extent of the telemetry** — the first moment and the last.
+///
+/// ⇒ ⇒ **The window cannot say it** ⇒ ⇒ — a window with nothing in it says
+/// nothing about when the data is ⇒ ⇒ ⇒ — so the extent is asked for over
+/// the whole history ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+pub fn otel_extent(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::org(query, dialect);
+    let sql = format!(
+        "SELECT MIN({at}) AS start_nanos, MAX({at}) AS end_nanos \
+         FROM {table} WHERE {where_clause}",
+        at = dialect.epoch_ns(&table, "timestamp"),
+        table = table,
+        where_clause = filters.clause(),
     );
     Statement::of(sql, filters.values().to_vec())
 }

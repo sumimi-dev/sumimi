@@ -530,6 +530,13 @@ impl Storage for Db {
         self.with_read(|conn| crate::otel_db::otel_span_page(conn, query, &dialect))
     }
 
+    /// **The extent of the telemetry** — the first moment and the last.
+    fn otel_extent(&self, query: &crate::otel::OtelQuery) -> Result<Option<(i64, i64)>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_extent(conn, query, &dialect))
+    }
+
     /// **The log records** — the newest first.
     fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
         self.ensure_org(org_id)?;

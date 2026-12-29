@@ -2168,6 +2168,26 @@ impl Storage for PostgresBackend {
         })
     }
 
+    /// **The extent of the telemetry** — the first moment and the last.
+    fn otel_extent(&self, query: &crate::otel::OtelQuery) -> Result<Option<(i64, i64)>> {
+        self.with(|client| async move {
+            let statement = crate::query::otel_extent(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            let rows = client.query(statement.sql.as_str(), &params).await?;
+            let Some(row) = rows.first() else {
+                return Ok(None);
+            };
+            let start: Option<i64> = row.try_get(0)?;
+            let end: Option<i64> = row.try_get(1)?;
+            Ok(match (start, end) {
+                (Some(start), Some(end)) => Some((start, end)),
+                _ => None,
+            })
+        })
+    }
+
     /// **The rows of one metric's series.**
     fn otel_series(
         &self,

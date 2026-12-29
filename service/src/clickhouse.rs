@@ -1663,6 +1663,20 @@ fn write_otel(
         Ok(out)
     }
 
+    /// **The extent of the telemetry** — the first moment and the last.
+    fn otel_extent(&self, query: &crate::otel::OtelQuery) -> Result<Option<(i64, i64)>> {
+        let rows = self.query(&crate::query::otel_extent(query, &ChDialect))?;
+        let Some(row) = rows.first() else {
+            return Ok(None);
+        };
+        let start = row.get("start_nanos").and_then(|value| value.as_i64());
+        let end = row.get("end_nanos").and_then(|value| value.as_i64());
+        Ok(match (start, end) {
+            (Some(start), Some(end)) => Some((start, end)),
+            _ => None,
+        })
+    }
+
     /// **The rows of one metric's series.**
     fn otel_series(
         &self,

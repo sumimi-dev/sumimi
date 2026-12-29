@@ -358,6 +358,31 @@ pub async fn read_logs(
     Ok(Json(serde_json::json!({ "logs": logs, "next": next })))
 }
 
+/// `GET /api/otel/extent` — **where the telemetry is** — the first moment and
+/// the last.
+///
+/// ⇒ ⇒ **The window cannot say it** ⇒ ⇒ — a window with nothing in it says
+/// nothing about when the data is ⇒ ⇒ ⇒ — so the reader who finds an empty
+/// page can ask where the data lives ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒.
+pub async fn extent(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    // **The question has no window** ⇒ ⇒ — the whole history is the window ⇒
+    // ⇒ ⇒ — and the statement asks for the org's own rows only ⇒ ⇒ ⇒.
+    let request = crate::otel::OtelQuery::new(&org, 0, i64::MAX / 4, 60_000_000_000);
+    let extent = state
+        .storage
+        .otel_extent(&request)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({
+        "start": extent.map(|(start, _)| start.to_string()),
+        "end": extent.map(|(_, end)| end.to_string()),
+    })))
+}
+
 /// `GET /api/otel/overview` — **the first screen**: the counts per resource,
 /// per bucket and per severity.
 ///

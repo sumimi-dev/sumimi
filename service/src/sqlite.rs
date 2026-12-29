@@ -1516,6 +1516,28 @@ fn otel_span_page(
     Ok(out)
 }
 
+/// **The extent of the telemetry** — the first moment and the last.
+fn otel_extent(
+    conn: &Connection,
+    query: &crate::otel::OtelQuery,
+    dialect: &SqliteDialect,
+) -> Result<Option<(i64, i64)>> {
+    let statement = crate::query::otel_extent(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(params.as_slice())?;
+    let Some(row) = rows.next()? else {
+        return Ok(None);
+    };
+    let start: Option<i64> = row.get(0)?;
+    let end: Option<i64> = row.get(1)?;
+    Ok(match (start, end) {
+        (Some(start), Some(end)) => Some((start, end)),
+        _ => None,
+    })
+}
+
 /// **The rows of one metric's series** — the points of every bucket.
 fn otel_series(
     conn: &Connection,
@@ -2542,6 +2564,13 @@ fn write_otel(
         self.attach_org(&query.org_id)?;
         let dialect = self.dialect();
         self.with(|conn| otel_span_page(conn, query, &dialect))
+    }
+
+    /// **The extent of the telemetry** — the first moment and the last.
+    fn otel_extent(&self, query: &crate::otel::OtelQuery) -> Result<Option<(i64, i64)>> {
+        self.attach_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with(|conn| otel_extent(conn, query, &dialect))
     }
 
     /// **The rows of one metric's series.**

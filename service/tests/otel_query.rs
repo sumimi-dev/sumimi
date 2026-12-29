@@ -1013,6 +1013,21 @@ async fn the_endpoints_answer() {
         T0.to_string()
     );
 
+    // --- the extent ---
+    let request = Request::builder()
+        .uri("/api/otel/extent")
+        .header("authorization", format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    // **The first and the last of the records** ⇒ ⇒ — and the moments are
+    // text ⇒ ⇒ (the nanoseconds do not fit in a JSON number) ⇒ ⇒ ⇒.
+    assert_eq!(answer["start"].as_str().unwrap(), T0.to_string());
+    assert_eq!(answer["end"].as_str().unwrap(), (T0 + 130_000_000_000).to_string());
+
     // --- the series ---
     let request = Request::builder()
         .uri(format!(

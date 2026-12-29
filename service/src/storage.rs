@@ -800,6 +800,17 @@ pub trait Storage: Send + Sync {
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
+    /// **The extent of the telemetry** — the first moment and the last.
+    ///
+    /// ⇒ ⇒ **It is a question about the whole history** ⇒ ⇒ — the window
+    /// cannot answer it ⇒ ⇒ ⇒ — and it is what tells the reader where the
+    /// data is when the window they asked for holds none ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+    /// ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn otel_extent(&self, query: &crate::otel::OtelQuery) -> Result<Option<(i64, i64)>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
     /// **The log records** — the newest first.
     fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
         let _ = (org_id, limit);
