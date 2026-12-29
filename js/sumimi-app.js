@@ -126,7 +126,7 @@
     'otel.empty': { en: 'Nothing yet', zh: '还没有', ja: 'まだない', es: 'Nada todavía' },
     'otel.services': { en: 'The services', zh: '服务', ja: 'サービス', es: 'Los servicios' },
     'otel.serviceCount': { en: '{n} services', zh: '{n} 个服务', ja: '{n} サービス', es: '{n} servicios' },
-    'otel.allServices': { en: 'all', zh: '全部', ja: 'すべて', es: 'todos' },
+    'otel.viewAll': { en: 'Everything', zh: '全局', ja: '全体', es: 'Todo' },
     'otel.servicePods': { en: '{n} instances', zh: '{n} 个实例', ja: '{n} インスタンス', es: '{n} instancias' },
     'otel.tabLogs': { en: 'Logs', zh: '日志', ja: 'ログ', es: 'Registros' },
     'otel.tabMetrics': { en: 'Metrics', zh: '指标', ja: 'メトリクス', es: 'Métricas' },
@@ -930,8 +930,10 @@
      * of it ⇒ ⇒ ⇒.
      */
     otel: {
-      /** The window's shape, as the server says it. */
+      /** The whole instance's shape, as the server says it. */
       overview: null,
+      /** **The view's own shape** ⇒ ⇒ — what the right side draws ⇒ ⇒ ⇒. */
+      viewOverview: null,
       /** The resources — the names are looked up in them. */
       resources: [],
       /** The log records that are on screen. */
@@ -947,8 +949,12 @@
       /** Whether the page is waiting for the server. */
       loading: false
     },
-    /** The service the telemetry page is about; '' ⇒ all of them. */
-    otelService: '',
+    /** **The view the telemetry page is about** ⇒ ⇒ — '*' ⇒ the whole
+     * instance ⇒ ⇒ ⇒; the services have their own ⇒ ⇒ ⇒. */
+    otelView: '*',
+    /** **Each view's own filters** ⇒ ⇒ — the search, the severities and the
+     * metric belong to the view the reader was on ⇒ ⇒ ⇒. */
+    otelViewStates: {},
     /** The severity bands the reader picked; empty ⇒ all of them. */
     otelSeverities: [],
     /** The text the reader searches the bodies for. */
@@ -1877,7 +1883,10 @@
 
     // **The telemetry page's own state** ⇒ ⇒ — the service, the severities
     // and the text are what a reader would want to share ⇒ ⇒ ⇒.
-    if (params.svc) state.otelService = params.svc;
+    // **The selection has its own key** ⇒ ⇒ — `view` is the panel's page
+    // ⇒ ⇒ ⇒ — and two of them in one address would take the last one ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if (params.sel) state.otelView = params.sel;
     if (params.sev) {
       state.otelSeverities = params.sev.split(',').map(function (value) {
         return parseInt(value, 10);
@@ -1956,7 +1965,9 @@
     // **The telemetry page's own state** ⇒ ⇒ — the service, the severities,
     // the text and the metric ⇒ ⇒ ⇒.
     if (state.view === 'otel') {
-      if (state.otelService) parts.push('svc=' + encodeURIComponent(state.otelService));
+      if (state.otelView && state.otelView !== '*') {
+        parts.push('sel=' + encodeURIComponent(state.otelView));
+      }
       if (state.otelSeverities && state.otelSeverities.length) {
         parts.push('sev=' + state.otelSeverities.join(','));
       }
@@ -5551,14 +5562,7 @@
     // — the left: the services —
     var side = el('aside', { class: 'otel-side' });
     side.appendChild(el('div', { class: 'otel-side-head' }, [
-      el('h3', { class: 'otel-side-title', id: 'sumimi-otel-service-count', text: '' }),
-      el('button', {
-        type: 'button',
-        class: 'btn btn-ghost btn-sm otel-side-all',
-        text: t('otel.allServices'),
-        title: t('otel.filterAll'),
-        onclick: function () { otelSelectService(''); }
-      })
+      el('h3', { class: 'otel-side-title', id: 'sumimi-otel-service-count', text: '' })
     ]));
     side.appendChild(el('div', { class: 'otel-services', id: 'sumimi-otel-services' }));
     main.appendChild(side);
@@ -5740,7 +5744,7 @@
    * it and the last one ⇒ ⇒ ⇒.
    */
   function otelExtent() {
-    var overview = otelOverview();
+    var overview = otelAllOverview();
     var resources = overview.byResource || [];
     var first = null;
     var last = null;
@@ -5760,7 +5764,10 @@
     var holder = document.getElementById('sumimi-otel-tiles');
     if (!holder) return;
     clear(holder);
-    var overview = otelOverview();
+    // **The head is the instance's** ⇒ ⇒ — the view is what the column on
+    // the left is about ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var overview = otelAllOverview();
     var totals = overview.totals || {};
     // **The minutes are the telemetry's own** ⇒ ⇒ — a wall with a sliver on
     // it would say "four logs a minute" for a day of traffic ⇒ ⇒ ⇒ ⇒.
@@ -5865,11 +5872,13 @@
     var holder = document.getElementById('sumimi-otel-services');
     if (!holder) return;
     clear(holder);
-    var rows = otelServiceRows();
+    var rows = otelViewRows();
 
     var counter = document.getElementById('sumimi-otel-service-count');
     if (counter) {
-      counter.textContent = otelFormat('otel.serviceCount', { n: num(rows.length) });
+      // **The count is of the services** ⇒ ⇒ — the summary above them is
+      // not a service ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      counter.textContent = otelFormat('otel.serviceCount', { n: num(Math.max(0, rows.length - 1)) });
       counter.setAttribute('title', t('otel.services'));
     }
 
@@ -5881,9 +5890,9 @@
       return;
     }
     var window = otelWindow();
-    var axis = otelAxis(otelOverview(), window, otelBucketMs(window));
+    var axis = otelAxis(otelAllOverview(), window, otelBucketMs(window));
     rows.forEach(function (row) {
-      holder.appendChild(otelServiceEntry(row, axis));
+      holder.appendChild(otelViewEntry(row, axis));
     });
   }
 
@@ -5896,8 +5905,9 @@
    * number would eat the list ⇒ ⇒ ⇒). **The chosen one says so with the
    * accent** ⇒ ⇒ — the accent says it before the reader reads a word ⇒ ⇒ ⇒.
    */
-  function otelServiceEntry(row, axis) {
-    var selected = state.otelService === row.id;
+  function otelViewEntry(row, axis) {
+    var viewId = row.id === '*' ? '*' : 'svc:' + row.id;
+    var selected = state.otelView === viewId;
     var aligned = otelAlign(row.buckets, axis.step);
     var cells = axis.buckets.map(function (bucket) {
       return aligned[bucket.at] || { at: bucket.at, logs: 0, errors: 0 };
@@ -5914,16 +5924,16 @@
     if (row.host) facts.push(row.host);
 
     return el('div', {
-      class: 'otel-svc' + (selected ? ' is-on' : ''),
+      class: 'otel-svc' + (row.id === '*' ? ' is-all' : '') + (selected ? ' is-on' : ''),
       role: 'button',
       tabindex: '0',
       'aria-pressed': selected ? 'true' : 'false',
       title: (selected ? t('otel.serviceSelected') + ' · ' : '') + facts.join(' · '),
-      onclick: function () { otelSelectService(row.id); },
+      onclick: function () { otelSelectView(viewId); },
       onkeydown: function (event) {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          otelSelectService(row.id);
+          otelSelectView(viewId);
         }
       }
     }, [
@@ -6041,7 +6051,8 @@
     // it does not scroll away with the list ⇒ ⇒ ⇒).
     var total = otelLogTotal();
     if (total > logs.length && foot) {
-      var narrowed = state.otelSeverities.length || state.otelSearch || state.otelService;
+      var narrowed = state.otelSeverities.length || state.otelSearch ||
+        (state.otelView && state.otelView !== '*');
       foot.appendChild(el('p', {
         class: 'otel-hint',
         text: otelFormat(narrowed ? 'otel.showingFiltered' : 'otel.showing', {
@@ -6212,11 +6223,11 @@
   function otelChosenSeries(answer) {
     var list = answer.series || [];
     var chosen = null;
-    if (state.otelService) {
-      // **The service is a set of pods** ⇒ ⇒ — and the series carry the pod
-      // ⇒ ⇒ ⇒ — so any of the service's pods is the service's series ⇒ ⇒
-      // ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-      var ids = otelServiceIds(state.otelService);
+    // **The view is a set of pods** ⇒ ⇒ — and the series carry the pod
+    // ⇒ ⇒ ⇒ — so any of the view's pods is the view's series ⇒ ⇒ ⇒ ⇒ ⇒
+    // **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var ids = otelViewIds(otelCurrentView());
+    if (ids.length) {
       list.forEach(function (row) {
         if (!chosen && ids.indexOf(row.resource_id) >= 0) chosen = row;
       });
@@ -6254,11 +6265,83 @@
     });
   }
 
+  // --- the telemetry: the views -------------------------------------------------
+
+  /**
+   * **The views** — the column on the left.
+   *
+   * ⇒ ⇒ **The first one is the whole instance** ⇒ ⇒ — and the rest are the
+   * services ⇒ ⇒ ⇒ — and later the reader's own groups of services will sit
+   * here too ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelViews() {
+    var views = [{ id: '*', label: t('otel.viewAll'), all: true, services: null }];
+    otelServiceRows().forEach(function (row) {
+      views.push({ id: 'svc:' + row.id, label: row.id, services: [row.id] });
+    });
+    return views;
+  }
+
+  /** **The view that is on screen** — the whole instance unless the reader chose one. */
+  function otelCurrentView() {
+    var views = otelViews();
+    var id = state.otelView || '*';
+    for (var i = 0; i < views.length; i++) if (views[i].id === id) return views[i];
+    return views[0];
+  }
+
+  /**
+   * **The pods of a view** ⇒ ⇒ — the ids the server's filters need ⇒ ⇒ ⇒.
+   *
+   * ⇒ ⇒ **The whole instance has no ids** ⇒ ⇒ — nothing is filtered ⇒ ⇒
+   * ⇒ — and a view is a set of pods ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelViewIds(view) {
+    if (!view || !view.services) return [];
+    var ids = [];
+    otelServiceRows().forEach(function (row) {
+      if (view.services.indexOf(row.id) >= 0) ids = ids.concat(row.ids);
+    });
+    return ids;
+  }
+
+  /**
+   * **Each view keeps its own filters** ⇒ ⇒ — the search, the severities and
+   * the metric belong to the view the reader was looking at ⇒ ⇒ ⇒ ⇒ ⇒
+   * **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelSaveViewState() {
+    state.otelViewStates[state.otelView || '*'] = {
+      search: state.otelSearch,
+      severities: (state.otelSeverities || []).slice(),
+      metric: state.otelMetric
+    };
+  }
+
+  function otelLoadViewState() {
+    var saved = state.otelViewStates[state.otelView || '*'] || {};
+    state.otelSearch = saved.search || '';
+    state.otelSeverities = (saved.severities || []).slice();
+    state.otelMetric = saved.metric || '';
+  }
+
   // --- the telemetry: the small helpers --------------------------------------
 
-  /** The window's shape, as the server says it. */
-  function otelOverview() {
+  /**
+   * **The whole instance's shape** ⇒ ⇒ — what the column on the left is made
+   * of ⇒ ⇒ ⇒.
+   */
+  function otelAllOverview() {
     return (state.otel && state.otel.overview) || {};
+  }
+
+  /**
+   * **The view's own shape** ⇒ ⇒ — what the right side draws ⇒ ⇒ ⇒.
+   */
+  function otelOverview() {
+    return (state.otel && state.otel.viewOverview) || otelAllOverview();
   }
 
   /**
@@ -6375,6 +6458,43 @@
     return counts;
   }
 
+  /**
+   * **The rows of the column** ⇒ ⇒ — the whole instance first ⇒ ⇒ ⇒ — and
+   * then the services ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelViewRows() {
+    var rows = otelServiceRows();
+    var all = { id: '*', name: t('otel.viewAll'), ids: [], logs: 0, errors: 0, buckets: [] };
+    rows.forEach(function (row) {
+      all.ids = all.ids.concat(row.ids);
+      all.logs += row.logs;
+      all.errors += row.errors;
+      otelMergeBuckets(all.buckets, row.buckets);
+    });
+    return [all].concat(rows);
+  }
+
+  /**
+   * **Two sets of buckets, added up** ⇒ ⇒ — the pods of a service sit at the
+   * same moments ⇒ ⇒ ⇒ — so the service's strip is the pods' strips, added
+   * up ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelMergeBuckets(target, source) {
+    (source || []).forEach(function (bucket) {
+      var found = null;
+      target.forEach(function (one) { if (one.at === bucket.at) found = one; });
+      if (!found) {
+        found = { at: bucket.at, logs: 0, errors: 0 };
+        target.push(found);
+      }
+      found.logs += Number(bucket.logs) || 0;
+      found.errors += Number(bucket.errors) || 0;
+    });
+    return target;
+  }
+
   /** **The services of the window** — the biggest one first. */
   function otelServiceRows() {
     var names = otelResourceNames();
@@ -6383,7 +6503,7 @@
     // **A pod is a resource** ⇒ ⇒ — the fleet rolls and the resource changes
     // ⇒ ⇒ ⇒ — and the service is the name they share ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
     // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-    (otelOverview().byResource || []).forEach(function (resource) {
+    (otelAllOverview().byResource || []).forEach(function (resource) {
       var meta = names[resource.resource_id] || {};
       var name = meta.name || resource.resource_id;
       var row = byName[name];
@@ -6408,30 +6528,10 @@
       row.errors += Number(resource.errors) || 0;
       // **The pods' buckets are at the same moments** ⇒ ⇒ — so they are
       // added up ⇒ ⇒ ⇒.
-      (resource.buckets || []).forEach(function (bucket) {
-        var found = null;
-        row.buckets.forEach(function (one) { if (one.at === bucket.at) found = one; });
-        if (!found) {
-          found = { at: bucket.at, logs: 0, errors: 0 };
-          row.buckets.push(found);
-        }
-        found.logs += Number(bucket.logs) || 0;
-        found.errors += Number(bucket.errors) || 0;
-      });
+      otelMergeBuckets(row.buckets, resource.buckets);
     });
     rows.sort(function (a, b) { return b.logs - a.logs; });
     return rows;
-  }
-
-  /**
-   * **The pods of a service** ⇒ ⇒ — the ids the log filter needs ⇒ ⇒ ⇒.
-   */
-  function otelServiceIds(name) {
-    var ids = [];
-    otelServiceRows().forEach(function (row) {
-      if (row.id === name) ids = row.ids;
-    });
-    return ids;
   }
 
   /** **The names of the resources** — the service's name and its badges. */
@@ -6551,11 +6651,40 @@
   /**
    * **Choose a service** ⇒ ⇒ — or let it go when it is chosen already ⇒ ⇒.
    */
-  function otelSelectService(id) {
-    state.otelService = (state.otelService === id) ? '' : id;
+  /**
+   * **Choose a view** ⇒ ⇒ — the whole instance, a service, or one of the
+   * reader's own groups ⇒ ⇒ ⇒.
+   *
+   * ⇒ ⇒ **The right side follows it** ⇒ ⇒ — the shape, the chips, the list
+   * and the search ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelSelectView(id) {
+    // **The view that is on screen keeps its filters** ⇒ ⇒ — they belong to
+    // it ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    otelSaveViewState();
+    state.otelView = id || '*';
+    otelLoadViewState();
+    // **The search box shows the view's own text** ⇒ ⇒ — the box is not
+    // redrawn (the caret must stay where it is) ⇒ ⇒ ⇒ — so its value is
+    // set here ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var input = document.getElementById('sumimi-otel-search');
+    if (input) input.value = state.otelSearch;
     writeHashState();
-    loadOtelLogs(true);
-    paintOtel();
+    otelLoadScope()
+      .then(function () {
+        return loadOtelLogs(true);
+      })
+      .then(function () {
+        return loadOtelMetricNames();
+      })
+      .then(function () {
+        paintOtel();
+      })
+      .catch(function (error) {
+        trace('✗ the telemetry: ' + errorMessage(error));
+        paintOtel();
+      });
   }
 
   /** **Choose a severity** ⇒ ⇒ — the chips are the facets of the list. */
@@ -6571,7 +6700,9 @@
 
   /** **Let every filter go.** */
   function otelClearFilters() {
-    state.otelService = '';
+    // **The view stays** ⇒ ⇒ — the filters are what go ⇒ ⇒ ⇒ — and the
+    // reader goes back to the whole instance by hand ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
     state.otelSeverities = [];
     state.otelSearch = '';
     var search = document.getElementById('sumimi-otel-search');
@@ -6584,16 +6715,18 @@
   /** **How many log records the window holds** — the truth of the count. */
   function otelLogTotal() {
     var overview = otelOverview();
-    if (state.otelService) {
-      // **The service's own count** ⇒ ⇒ — the pods are added up into it ⇒ ⇒
-      // ⇒ — so the foot says how many the service has, not how many the
-      // instance has ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    // **The view's own count** ⇒ ⇒ — the pods are added up into it ⇒ ⇒ ⇒ —
+    // so the foot says how many the view has, not how many the instance has
+    // ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var view = otelCurrentView();
+    if (view && view.services) {
+      // **The view's services** ⇒ ⇒ — and their pods are added up into their
+      // counts ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
       var total = 0;
-      var found = false;
       otelServiceRows().forEach(function (row) {
-        if (row.id === state.otelService) { total = row.logs; found = true; }
+        if (view.services.indexOf(row.id) >= 0) total += row.logs;
       });
-      if (found) return total;
+      return total;
     }
     return Number((overview.totals || {}).logs) || 0;
   }
@@ -6605,10 +6738,37 @@
    * **The overview, over the window the reader asked for** ⇒ ⇒ — or over the
    * window the page has learned is the telemetry's own ⇒ ⇒ ⇒.
    */
-  function otelOverviewRequest() {
+  function otelOverviewRequest(ids) {
     var window = state.otel.window || rangeWindow();
     var bucket = otelBucketMs(window);
-    return request('/api/otel/overview?startAt=' + window.start + '&endAt=' + window.end + '&bucket=' + bucket);
+    var path = '/api/otel/overview?startAt=' + window.start + '&endAt=' + window.end + '&bucket=' + bucket;
+    // **A view is a set of pods** ⇒ ⇒ — and the pods are the resources ⇒ ⇒
+    // ⇒ — so the view's shape is asked for by its pods ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if (ids && ids.length) path += '&resource=' + encodeURIComponent(ids.join(','));
+    return request(path);
+  }
+
+  /**
+   * **The view's own shape** ⇒ ⇒ — asked for when the view is not the whole
+   * instance ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelLoadScope() {
+    var ids = otelViewIds(otelCurrentView());
+    if (!ids.length) {
+      // **The whole instance** ⇒ ⇒ — its overview is the view's overview ⇒ ⇒
+      // ⇒ — and nothing is asked twice ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+      // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      state.otel.viewOverview = state.otel.overview;
+      return Promise.resolve();
+    }
+    return otelOverviewRequest(ids).then(function (answer) {
+      state.otel.viewOverview = answer || null;
+    }).catch(function (error) {
+      trace('✗ the telemetry: ' + errorMessage(error));
+      state.otel.viewOverview = null;
+    });
   }
 
   /**
@@ -6636,7 +6796,7 @@
     // the difference is not worth another question ⇒ ⇒ ⇒.
     if (!state.otel.window && extentMinutes < minutes / 2) {
       state.otel.window = { start: extent.start, end: extent.end };
-      return otelOverviewRequest().then(function (answer) {
+      return otelOverviewRequest(null).then(function (answer) {
         state.otel.overview = answer || null;
         return answer;
       });
@@ -6647,7 +6807,7 @@
   function loadOtel() {
     var shapeless = false;
     state.otel.loading = true;
-    return otelOverviewRequest()
+    return otelOverviewRequest(null)
       .then(function (answer) {
         state.otel.overview = answer || null;
         // **And the wall is drawn on the telemetry's own extent** ⇒ ⇒ — a
@@ -6664,6 +6824,13 @@
       })
       .then(function () {
         return loadOtelResources();
+      })
+      .then(function () {
+        // **The view's own shape** ⇒ ⇒ — the whole instance's overview is
+        // the column on the left ⇒ ⇒ ⇒ — and the view's is what the right
+        // side draws ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+        // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        return otelLoadScope();
       })
       .then(function () {
         // **A reader who is reading is left alone** ⇒ ⇒ — the poll refreshes
@@ -6708,13 +6875,11 @@
     if (reset) otelLogScrollReset = true;
     var window = state.otel.window || rangeWindow();
     var path = '/api/otel/logs?startAt=' + window.start + '&endAt=' + window.end + '&limit=' + OTEL_LOG_LIMIT;
-    // **The service is a set of pods** ⇒ ⇒ — and the pods are the resources
+    // **The view is a set of pods** ⇒ ⇒ — and the pods are the resources
     // ⇒ ⇒ ⇒ — so the filter asks for all of them ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
     // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-    if (state.otelService) {
-      var ids = otelServiceIds(state.otelService);
-      if (ids.length) path += '&resource=' + encodeURIComponent(ids.join(','));
-    }
+    var ids = otelViewIds(otelCurrentView());
+    if (ids.length) path += '&resource=' + encodeURIComponent(ids.join(','));
     if (state.otelSeverities.length) {
       // **The bands are four numbers wide** ⇒ ⇒ — and the chosen ones are
       // sent as the numbers they stand for ⇒ ⇒ ⇒ — because a range would
@@ -10387,7 +10552,8 @@
     state.tv = false;
     // **The telemetry page's own state** ⇒ ⇒ — the address says what is
     // chosen ⇒ ⇒ ⇒.
-    state.otelService = '';
+    state.otelView = '*';
+    state.otelViewStates = {};
     state.otelSeverities = [];
     state.otelSearch = '';
     state.otelMetric = '';

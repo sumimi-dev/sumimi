@@ -1384,6 +1384,19 @@ p {
   cursor: pointer;
 }
 
+/* **The summary of everything is the first entry** ⇒ ⇒ — and a line under
+   it says so ⇒ ⇒ ⇒ (the services are below it ⇒ ⇒ ⇒). */
+.otel-svc.is-all {
+  margin-bottom: 4px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.otel-svc.is-all .otel-svc-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .otel-svc:hover {
   background: var(--surface-3);
   border-color: var(--border-strong);
