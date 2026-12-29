@@ -1,0 +1,75 @@
+# The fixture — a small corpus with the shapes the real one has.
+#
+# **It is not a random sample; it is the shapes that break queries.**
+# Every property the document warns about is here on purpose:
+#
+#   · the tokens live on the message row only, and nowhere else
+#   · the tool result is folded into the call row
+#   · `tool_name` is the **empty string** on the text and thinking rows
+#   · `is_error` is **false**, not null, on the text and thinking rows
+#   · the metadata rows have **no timestamp**
+#   · one metadata row has **no `src_id`**
+#   · a call row carries the **message's `src_id`** (claude_code and pi)
+#   · an OpenCode call carries the **part's own id**, and the message's
+#     id in `src_parent_id`
+#   · a Codex turn that only called tools has **no assistant message**,
+#     so its usage sits on a `model_turn` row of its own
+#   · a sub-agent hangs off the call that launched it
+#
+# Two conversations (`conv-1`, `conv-2`) so the cohort queries have two
+# arms.
+
+statement ok
+INSERT INTO agent_event (producer, producer_version, session_id, slug, src_id, src_parent_id, kind, ord, msg_type, role, model, ts, usage_input_tokens, usage_output_tokens, usage_cache_read_input_tokens, usage_cache_write_input_tokens, usage_reasoning_output_tokens, cwd, git_branch, permission_mode, response_id, stop_reason)
+VALUES
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'u1', '', 'message', 0, 'user', 'user', 'MiniMax-M3', '2026-12-01 10:00:00', 100, 50, 1000, 0, 0, '/repo', 'main', 'default', NULL, NULL),
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'a1', 'u1', 'message', 0, 'assistant', 'assistant', 'MiniMax-M3', '2026-12-01 10:00:05', 200, 80, 2000, 500, 20, '/repo', 'main', 'default', 'resp-1', 'tool_use'),
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'u2', 'a1', 'message', 0, 'user', 'user', 'MiniMax-M3', '2026-12-01 10:00:08', 300, 60, 0, 0, NULL, '/repo', 'main', 'default', NULL, NULL),
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'a2', 'u2', 'message', 0, 'assistant', 'assistant', 'MiniMax-M3', '2026-12-01 10:00:09', 400, 90, 0, 0, NULL, '/repo', 'main', 'default', 'resp-2', 'end_turn');
+
+statement ok
+INSERT INTO agent_event (producer, producer_version, session_id, slug, src_id, src_parent_id, kind, ord, msg_type, role, model, ts, usage_input_tokens, usage_output_tokens, usage_cache_read_input_tokens, usage_cache_write_input_tokens, usage_reasoning_output_tokens, cwd, git_branch, permission_mode, response_id, stop_reason, agent_id, parent_call_id)
+VALUES
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'sub1', '', 'message', 0, 'assistant', 'assistant', 'MiniMax-M3', '2026-12-01 10:00:10', 10, 5, 0, 0, NULL, '/repo', 'main', 'default', NULL, NULL, 'agent-1', 'call_3');
+
+statement ok
+INSERT INTO agent_event (producer, producer_version, session_id, slug, src_id, src_parent_id, kind, ord, msg_type, ts, cwd, git_branch, tool_name, t_text, t_thinking, is_error)
+VALUES
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'u1', '', 'text', 0, 'user', '2026-12-01 10:00:00', '/repo', 'main', '', 'hello there', NULL, false),
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'a1', 'u1', 'thinking', 0, 'assistant', '2026-12-01 10:00:05', '/repo', 'main', '', NULL, 'let me check the files', false);
+
+statement ok
+INSERT INTO agent_event (producer, producer_version, session_id, slug, src_id, src_parent_id, kind, ord, msg_type, model, ts, cwd, git_branch, call_id, tool_name, t_result, in_cmd, cmd_prog, cmd_args, in_file, in_desc, is_error, ts_result, duration_ms, result_stderr)
+VALUES
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'a1', 'u1', 'tool_call', 1, 'assistant', NULL, '2026-12-01 10:00:05', '/repo', 'main', 'call_1', 'Bash', 'a.txt b.txt', 'ls -la', 'ls', '-la', NULL, NULL, false, '2026-12-01 10:00:06', 1000, NULL),
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'a1', 'u1', 'tool_call', 2, 'assistant', NULL, '2026-12-01 10:00:05', '/repo', 'main', 'call_2', 'Edit', 'error: no such file', NULL, NULL, NULL, '/repo/a.txt', 'fix it', true, '2026-12-01 10:00:07', 2000, 'no such file'),
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'a2', 'u2', 'tool_call', 0, 'assistant', NULL, '2026-12-01 10:00:09', '/repo', 'main', 'call_3', 'Agent', NULL, NULL, NULL, NULL, NULL, 'do the thing', false, NULL, NULL, NULL);
+
+statement ok
+INSERT INTO agent_event (producer, producer_version, session_id, slug, src_id, src_parent_id, kind, ord, msg_type, role, model, ts, usage_input_tokens, usage_output_tokens, cwd, git_branch, call_id, tool_name, in_cmd, t_result, is_error, ts_result, duration_ms)
+VALUES
+  ('claude_code', '2.1.138', 's-other', 'conv-2', 'v1', '', 'message', 0, 'user', 'user', NULL, '2026-12-02 10:00:00', 150, 55, '/other', 'main', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+  ('claude_code', '2.1.138', 's-other', 'conv-2', 'v1', '', 'tool_call', 0, 'assistant', NULL, 'MiniMax-M3', '2026-12-02 10:00:00', NULL, NULL, '/other', 'main', 'call_v1', 'Bash', 'echo hi', 'boom', true, '2026-12-02 10:00:01', 1000);
+
+statement ok
+INSERT INTO agent_event (producer, producer_version, session_id, slug, src_id, kind, ord, msg_type, ts, attrs)
+VALUES
+  ('claude_code', '2.1.138', 's-main', 'conv-1', '', 'meta', 0, 'ai-title', NULL, '{"type":"ai-title","title":"the title"}'),
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 's-main', 'meta', 0, 'file-history-snapshot', NULL, '{"type":"file-history-snapshot","snapshot":{"trackedFileBackups":{"src/a.txt":{"backupFileName":null,"backupTime":"2026-12-01T10:00:07.000Z","version":1}}}}');
+
+statement ok
+INSERT INTO agent_event (producer, producer_version, session_id, slug, src_id, kind, ord, msg_type, ts, attrs)
+VALUES
+  ('claude_code', '2.1.138', 's-main', 'conv-1', 'comp-1', 'compaction', 0, 'compact_boundary', NULL, '{"type":"compact_boundary"}');
+
+statement ok
+INSERT INTO agent_event (producer, producer_version, provider, session_id, slug, src_id, src_parent_id, kind, ord, msg_type, model, ts, usage_input_tokens, usage_output_tokens)
+VALUES
+  ('codex', '0.180.0', 'openai', 's-cx', 'conv-cx', 'msg_cx1', '', 'message', 0, 'model_turn', 'gpt-5-codex', '2026-12-01 10:01:00', 1000, 200),
+  ('opencode', '1.19.6', 'anthropic', 's-oc', 'conv-oc', 'msg_oc1', 'msg_oc0', 'message', 0, 'message', 'MiniMax-M3', '2026-12-01 10:02:00', 50, 10),
+  ('pi', NULL, 'anthropic', 's-pi', 'conv-pi', 'pi001', '', 'message', 0, 'message', 'MiniMax-M3', '2026-12-01 10:03:00', 20, 4);
+
+statement ok
+INSERT INTO agent_event (producer, producer_version, provider, session_id, slug, src_id, src_parent_id, kind, ord, msg_type, call_id, tool_name, in_file, t_result, is_error, ts, ts_result, duration_ms)
+VALUES
+  ('opencode', '1.19.6', 'anthropic', 's-oc', 'conv-oc', 'prt_oc1', 'msg_oc1', 'tool_call', 0, 'message', 'call_oc1', 'write', 'a.txt', 'written', false, '2026-12-01 10:02:01', '2026-12-01 10:02:01.5', 500);

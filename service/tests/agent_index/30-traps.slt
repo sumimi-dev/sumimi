@@ -1,0 +1,283 @@
+# The traps — the wrong answer, next to the right one.
+#
+# **A trap that is only described in prose is a trap that gets walked
+# into.** Each block below runs the query that looks right, then the
+# query that is right, and the difference between the two answers is
+# the trap.
+
+# ---- Trap 1. Summing tokens over a join counts every turn once per block.
+
+query I
+SELECT sum(m.usage_output_tokens) AS wrong
+FROM agent_event m JOIN agent_event b ON b.src_id = m.src_id;
+
+----
+989
+
+
+
+
+
+
+query I
+SELECT sum(usage_output_tokens) AS right
+FROM agent_event WHERE kind = 'message';
+
+----
+554
+
+
+
+
+
+
+# ---- Trap 2. `is_error` without `kind = 'tool_call'` counts the whole table.
+
+query I
+SELECT count(*) AS wrong
+FROM agent_event WHERE is_error;
+
+----
+2
+
+
+
+
+
+
+query I
+SELECT count(*) AS right
+FROM agent_event WHERE kind = 'tool_call' AND is_error;
+
+----
+2
+
+
+
+
+
+
+# ---- Trap 3. `tool_name IS NOT NULL` is true on the text and thinking rows.
+
+query I
+SELECT count(*) AS wrong
+FROM agent_event WHERE tool_name IS NOT NULL;
+
+----
+7
+
+
+
+
+
+
+query I
+SELECT count(*) AS right
+FROM agent_event WHERE kind = 'tool_call';
+
+----
+5
+
+
+
+
+
+
+# ---- Trap 4. The metadata rows have no timestamp, so a time filter drops them.
+
+query I
+SELECT count(*) AS wrong
+FROM agent_event WHERE ts BETWEEN TIMESTAMP '2026-12-01 00:00:00' AND TIMESTAMP '2026-12-02 00:00:00';
+
+----
+14
+
+
+
+
+
+
+query I
+SELECT count(*) AS right
+FROM agent_event WHERE kind IN ('message','tool_call')
+  AND ts BETWEEN TIMESTAMP '2026-12-01 00:00:00' AND TIMESTAMP '2026-12-02 00:00:00';
+
+----
+12
+
+
+
+
+
+
+# ---- Trap 5. One metadata row has no `src_id`, so joining on it pairs strangers.
+
+query I
+SELECT count(*) AS wrong
+FROM agent_event a JOIN agent_event b ON b.src_id = a.src_id
+WHERE a.kind = 'meta';
+
+----
+2
+
+
+
+
+
+
+query I
+SELECT count(*) AS meta_rows_without_an_id
+FROM agent_event WHERE kind = 'meta' AND src_id = '';
+
+----
+1
+
+
+
+
+
+
+# ---- Trap 6. `provider` is empty for the producer whose source does not say.
+
+query I
+SELECT count(*) AS rows_without_a_provider
+FROM agent_event WHERE producer = 'claude_code' AND provider IS NULL;
+
+----
+15
+
+
+
+
+
+
+# ---- Trap 7. The two path namespaces. One lookup misses the other.
+
+query I
+SELECT count(*) AS absolute
+FROM agent_event WHERE in_file = '/repo/a.txt';
+
+----
+1
+
+
+
+
+
+
+query I
+SELECT count(*) AS relative
+FROM agent_event WHERE in_file = 'a.txt';
+
+----
+1
+
+
+
+
+
+
+# ---- Trap 8. A zero is not a NULL: `count(column)` is not a count of priced turns.
+
+query I
+SELECT count(usage_cache_read_input_tokens) AS wrong
+FROM agent_event;
+
+----
+5
+
+
+
+
+
+query I
+SELECT count(*) FILTER (WHERE usage_cache_read_input_tokens > 0) AS right
+FROM agent_event WHERE kind = 'message';
+
+----
+2
+
+
+
+
+
+
+# ---- Trap 9. `duration_ms` is the round trip, not the tool's own time.
+
+query TII
+SELECT c.tool_name,
+       c.duration_ms,
+       epoch(c.ts_result - c.ts) AS the_same_thing
+FROM agent_event c
+WHERE c.kind = 'tool_call' AND c.duration_ms IS NOT NULL
+ORDER BY c.call_id
+LIMIT 50;
+
+----
+Bash	1000	1.0
+Edit	2000	2.0
+write	500	0.5
+Bash	1000	1.0
+
+
+
+
+
+
+# ---- Trap 10. The block carries the message's moment — the fix that makes
+#                "when" answerable at all.
+
+query I
+SELECT count(*) AS calls_without_a_time
+FROM agent_event WHERE kind = 'tool_call' AND ts IS NULL;
+
+----
+0
+
+
+
+
+
+
+# ---- Trap 11. A call row carries the message's `src_id` (Claude Code and Pi),
+#                so the turn that made it is one predicate away.
+
+query TT
+SELECT c.call_id, m.src_id AS the_message
+FROM agent_event c
+JOIN agent_event m
+  ON m.producer = c.producer AND m.session_id = c.session_id
+ AND m.src_id = c.src_id AND m.kind = 'message'
+WHERE c.kind = 'tool_call' AND c.producer = 'claude_code'
+ORDER BY c.call_id
+LIMIT 50;
+
+----
+call_1	a1
+call_2	a1
+call_3	a2
+call_v1	v1
+
+
+
+
+
+
+# ---- Trap 12. An OpenCode call does NOT carry the message's id — the
+#                message's id is in `src_parent_id`, and the call's own
+#                id is in `src_id`.
+
+query TT
+SELECT c.call_id, c.src_id AS the_parts_own_id, c.src_parent_id AS the_message
+FROM agent_event c
+WHERE c.kind = 'tool_call' AND c.producer = 'opencode'
+ORDER BY c.call_id
+LIMIT 50;
+
+----
+call_oc1	prt_oc1	msg_oc1
+
+
+
+
+

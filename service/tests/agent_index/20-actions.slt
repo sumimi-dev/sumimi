@@ -1,0 +1,840 @@
+# The actions — every documented query, pinned to its answer.
+#
+# **This file is generated from `docs/agent-index.md`.** Every query in
+# the document is here with its parameters filled in and its answer
+# written down, so a query whose answer changes cannot change quietly.
+#
+# `service/tests/agent_index_doc.rs` checks that this file still mirrors
+# the document — the two cannot drift apart.
+#
+# Every query has a **total order**: a tie would make the test flaky,
+# and a flaky test is worse than no test.
+
+# ---- 1.5 The times — what `ts` and `duration_ms` measure
+query TTTI
+-- the call's moment, for every producer that has one
+SELECT c.tool_name,
+       COALESCE(c.ts, m.ts) AS called_at,
+       c.ts_result          AS answered_at,
+       c.duration_ms
+FROM agent_event c
+LEFT JOIN agent_event m
+       ON m.producer = c.producer AND m.session_id = c.session_id
+      AND m.src_id = c.src_id AND m.kind = 'message'
+WHERE c.kind = 'tool_call'
+ORDER BY called_at, c.call_id
+LIMIT 50;
+
+----
+Bash	"2026-12-01T10:00:05.000000Z"	"2026-12-01T10:00:06.000000Z"	1000
+Edit	"2026-12-01T10:00:05.000000Z"	"2026-12-01T10:00:07.000000Z"	2000
+Agent	"2026-12-01T10:00:09.000000Z"	null	null
+write	"2026-12-01T10:02:01.000000Z"	"2026-12-01T10:02:01.500000Z"	500
+Bash	"2026-12-02T10:00:00.000000Z"	"2026-12-02T10:00:01.000000Z"	1000
+
+
+# ---- A1. What is in the index?
+query TTII
+SELECT producer, kind, count(*) AS rows,
+       count(DISTINCT session_id) AS sessions
+FROM agent_event
+GROUP BY 1, 2
+ORDER BY 1, 3 DESC, 2
+LIMIT 50;
+
+----
+claude_code	message	6	2
+claude_code	tool_call	4	2
+claude_code	meta	2	1
+claude_code	compaction	1	1
+claude_code	text	1	1
+claude_code	thinking	1	1
+codex	message	1	1
+opencode	message	1	1
+opencode	tool_call	1	1
+pi	message	1	1
+
+
+# ---- A2. What happened lately?
+query TTTTIII
+SELECT slug, session_id,
+       min(ts) AS started, max(ts) AS ended,
+       count(*) FILTER (WHERE kind = 'message')     AS messages,
+       count(*) FILTER (WHERE kind = 'tool_call')  AS calls,
+       count(DISTINCT agent_id) FILTER (WHERE agent_id <> '') AS sub_agents
+FROM agent_event
+GROUP BY slug, session_id
+ORDER BY started DESC, session_id
+LIMIT 20;
+
+----
+conv-2	s-other	"2026-12-02T10:00:00.000000Z"	"2026-12-02T10:00:00.000000Z"	1	1	0
+conv-pi	s-pi	"2026-12-01T10:03:00.000000Z"	"2026-12-01T10:03:00.000000Z"	1	0	0
+conv-oc	s-oc	"2026-12-01T10:02:00.000000Z"	"2026-12-01T10:02:01.000000Z"	1	1	0
+conv-cx	s-cx	"2026-12-01T10:01:00.000000Z"	"2026-12-01T10:01:00.000000Z"	1	0	0
+conv-1	s-main	"2026-12-01T10:00:00.000000Z"	"2026-12-01T10:00:10.000000Z"	5	3	1
+
+
+# ---- A3. Which producers, and how are they different?
+query TIIIIIII
+SELECT producer,
+       count(*) AS rows,
+       count(DISTINCT session_id) AS sessions,
+       count(*) FILTER (WHERE kind='message')     AS messages,
+       count(*) FILTER (WHERE kind='tool_call')  AS calls,
+       count(*) FILTER (WHERE agent_id <> '')    AS subagent_rows,
+       count(*) FILTER (WHERE parent_call_id <> '') AS launch_edges,
+       count(*) FILTER (WHERE parent_session_id <> '') AS session_edges
+FROM agent_event
+GROUP BY 1
+ORDER BY 2 DESC, 1;
+
+----
+claude_code	15	2	6	4	1	1	0
+opencode	2	1	1	1	0	0	0
+codex	1	1	1	0	0	0	0
+pi	1	1	1	0	0	0	0
+
+
+# ---- A4. Which model was serving, and does the source say who?
+query TTTIII
+SELECT producer, model, provider,
+       count(*) AS turns,
+       sum(usage_input_tokens)  AS input,
+       sum(usage_output_tokens) AS output
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2, 3
+ORDER BY turns DESC, 1, 2
+LIMIT 50;
+
+----
+claude_code	MiniMax-M3	null	5	1010	285
+claude_code	null	null	1	150	55
+codex	gpt-5-codex	openai	1	1000	200
+opencode	MiniMax-M3	anthropic	1	50	10
+pi	MiniMax-M3	anthropic	1	20	4
+
+
+# ---- B1. Read one session, in order
+query TTTITTTTI
+SELECT tool_name, kind, agent_id, ord, ts,
+       substr(t_text, 1, 200)     AS text,
+       substr(t_thinking, 1, 200) AS thinking,
+       substr(t_result, 1, 200)   AS result,
+       usage_output_tokens
+FROM agent_event
+WHERE session_id = 's-main'
+ORDER BY ts, ord, kind, src_id
+LIMIT 500;
+
+----
+null	message	null	0	"2026-12-01T10:00:00.000000Z"	null	null	null	50
+	text	null	0	"2026-12-01T10:00:00.000000Z"	hello there	null	null	null
+null	message	null	0	"2026-12-01T10:00:05.000000Z"	null	null	null	80
+	thinking	null	0	"2026-12-01T10:00:05.000000Z"	null	let me check the files	null	null
+Bash	tool_call	null	1	"2026-12-01T10:00:05.000000Z"	null	null	a.txt b.txt	null
+Edit	tool_call	null	2	"2026-12-01T10:00:05.000000Z"	null	null	error: no such file	null
+null	message	null	0	"2026-12-01T10:00:08.000000Z"	null	null	null	60
+null	message	null	0	"2026-12-01T10:00:09.000000Z"	null	null	null	90
+Agent	tool_call	null	0	"2026-12-01T10:00:09.000000Z"	null	null	null	null
+null	message	agent-1	0	"2026-12-01T10:00:10.000000Z"	null	null	null	5
+null	compaction	null	0	null	null	null	null	null
+null	meta	null	0	null	null	null	null	null
+null	meta	null	0	null	null	null	null	null
+
+
+# ---- B2. Read one turn — the message and its blocks
+query TITTIIIIIII
+-- claude_code and pi: the blocks carry the message's own src_id
+SELECT kind, ord, tool_name, call_id,
+       length(t_text)     AS text_len,
+       length(t_thinking) AS thinking_len,
+       length(t_result)   AS result_len,
+       usage_input_tokens, usage_output_tokens,
+       usage_cache_read_input_tokens, usage_cache_write_input_tokens
+FROM agent_event
+WHERE session_id = 's-main' AND src_id = 'a1'
+ORDER BY ord, kind
+LIMIT 50;
+
+----
+message	0	null	null	null	null	null	200	80	2000	500
+thinking	0		null	null	22	null	null	null	null	null
+tool_call	1	Bash	call_1	null	null	11	null	null	null	null
+tool_call	2	Edit	call_2	null	null	19	null	null	null	null
+
+
+# ---- B2. Read one turn — the message and its blocks
+query TITTTTIII
+-- opencode keeps the block's own id in src_id and the message's id in
+-- src_parent_id, so both are tried
+SELECT kind, ord, tool_name, call_id, src_id, src_parent_id,
+       length(t_text)     AS text_len,
+       length(t_thinking) AS thinking_len,
+       length(t_result)   AS result_len
+FROM agent_event
+WHERE session_id = 's-main'
+  AND ('a1' = src_id OR 'a1' = src_parent_id)
+ORDER BY ord
+LIMIT 50;
+
+----
+message	0	null	null	a1	u1	null	null	null
+message	0	null	null	u2	a1	null	null	null
+thinking	0		null	a1	u1	null	22	null
+tool_call	1	Bash	call_1	a1	u1	null	null	11
+tool_call	2	Edit	call_2	a1	u1	null	null	19
+
+
+# ---- B2. Read one turn — the message and its blocks
+query TITTT
+-- codex: no tree, so the blocks are the ones in the same instant
+SELECT kind, ord, tool_name, call_id, ts
+FROM agent_event
+WHERE session_id = 's-main' AND kind <> 'message'
+  AND ts BETWEEN TIMESTAMP '2026-12-01 10:00:05' AND TIMESTAMP '2026-12-01 10:00:05' + INTERVAL 1 SECOND
+ORDER BY ts
+LIMIT 50;
+
+----
+thinking	0		null	"2026-12-01T10:00:05.000000Z"
+tool_call	1	Bash	call_1	"2026-12-01T10:00:05.000000Z"
+tool_call	2	Edit	call_2	"2026-12-01T10:00:05.000000Z"
+
+
+# ---- B3. Read one tool call, with its result
+query TTITTTTTTTTTT
+SELECT tool_name, ts, duration_ms, is_error,
+       in_cmd, cmd_prog, cmd_args, in_file, in_desc, in_extra,
+       substr(t_result, 1, 2000) AS result,
+       substr(result_stderr, 1, 500) AS stderr,
+       result_patch
+FROM agent_event
+WHERE kind = 'tool_call' AND call_id = 'call_2'
+LIMIT 5;
+
+----
+Edit	"2026-12-01T10:00:05.000000Z"	2000	true	null	null	null	/repo/a.txt	fix it	null	error: no such file	no such file	null
+
+
+# ---- B4. What was the model carrying, turn by turn?
+query TTIIIIII
+SELECT ts, model,
+       usage_input_tokens,
+       usage_cache_read_input_tokens,
+       usage_cache_write_input_tokens,
+       cache_5m, cache_1h,
+       usage_reasoning_output_tokens
+FROM agent_event
+WHERE kind = 'message' AND session_id = 's-main'
+ORDER BY ts
+LIMIT 500;
+
+----
+"2026-12-01T10:00:00.000000Z"	MiniMax-M3	100	1000	0	null	null	0
+"2026-12-01T10:00:05.000000Z"	MiniMax-M3	200	2000	500	null	null	20
+"2026-12-01T10:00:08.000000Z"	MiniMax-M3	300	0	0	null	null	null
+"2026-12-01T10:00:09.000000Z"	MiniMax-M3	400	0	0	null	null	null
+"2026-12-01T10:00:10.000000Z"	MiniMax-M3	10	0	0	null	null	null
+
+
+# ---- B5. The open column — the residue each producer leaves
+query TTI
+SELECT producer, msg_type, count(*) AS rows
+FROM agent_event
+WHERE kind IN ('meta', 'compaction')
+GROUP BY 1, 2
+ORDER BY 3 DESC, 1, 2
+LIMIT 50;
+
+----
+claude_code	ai-title	1
+claude_code	compact_boundary	1
+claude_code	file-history-snapshot	1
+
+
+# ---- B5. The open column — the residue each producer leaves
+query TT
+SELECT json_extract_string(attrs, '$.type') AS type,
+       json_extract_string(attrs, '$.error.error.message') AS error
+FROM agent_event
+WHERE kind = 'meta' AND attrs LIKE '%"error"%'
+LIMIT 20;
+
+----
+
+
+# ---- C1. What did one session cost?
+query TIIIIIIII
+SELECT model,
+       sum(usage_input_tokens)  AS input,
+       sum(usage_output_tokens) AS output,
+       sum(usage_cache_read_input_tokens)  AS cache_read,
+       sum(usage_cache_write_input_tokens) AS cache_write,
+       sum(cache_5m) AS cache_5m,
+       sum(cache_1h) AS cache_1h,
+       sum(usage_reasoning_output_tokens) AS thinking,
+       count(*) AS turns
+FROM agent_event
+WHERE kind = 'message' AND session_id = 's-main'
+GROUP BY model
+ORDER BY input DESC, model;
+
+----
+MiniMax-M3	1010	285	3000	500	null	null	20	5
+
+
+# ---- C2. What did the corpus cost, by day?
+query TTTIIII
+SELECT date_trunc('day', ts) AS day,
+       producer, model,
+       sum(usage_input_tokens)  AS input,
+       sum(usage_output_tokens) AS output,
+       sum(usage_cache_read_input_tokens) AS cache_read,
+       sum(usage_cache_write_input_tokens) AS cache_write
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2, 3
+ORDER BY day DESC, producer, model
+LIMIT 200;
+
+----
+"2026-12-02T00:00:00.000000Z"	claude_code	null	150	55	null	null
+"2026-12-01T00:00:00.000000Z"	claude_code	MiniMax-M3	1010	285	3000	500
+"2026-12-01T00:00:00.000000Z"	codex	gpt-5-codex	1000	200	null	null
+"2026-12-01T00:00:00.000000Z"	opencode	MiniMax-M3	50	10	null	null
+"2026-12-01T00:00:00.000000Z"	pi	MiniMax-M3	20	4	null	null
+
+
+# ---- C3. Is the cache earning its keep?
+query TTIIIR
+SELECT producer, model,
+       sum(usage_input_tokens)  AS uncached_input,
+       sum(usage_cache_read_input_tokens)  AS cache_read,
+       sum(usage_cache_write_input_tokens) AS cache_write,
+       round(100.0 * sum(usage_cache_read_input_tokens)
+             / nullif(sum(usage_input_tokens)
+                      + sum(usage_cache_read_input_tokens)
+                      + sum(usage_cache_write_input_tokens), 0), 1) AS cache_hit_pct
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2
+ORDER BY cache_read DESC, 1, 2
+LIMIT 50;
+
+----
+claude_code	MiniMax-M3	1010	3000	500	66.5
+claude_code	null	150	null	null	null
+codex	gpt-5-codex	1000	null	null	null
+opencode	MiniMax-M3	50	null	null	null
+pi	MiniMax-M3	20	null	null	null
+
+
+# ---- C4. Which tools fail?
+query TIIR
+SELECT tool_name,
+       count(*) AS calls,
+       count(*) FILTER (WHERE is_error) AS failed,
+       round(100.0 * count(*) FILTER (WHERE is_error) / count(*), 1) AS failed_pct
+FROM agent_event
+WHERE kind = 'tool_call'
+GROUP BY 1
+ORDER BY failed_pct DESC, tool_name
+LIMIT 50;
+
+----
+Edit	1	1	100.0
+Bash	2	1	50.0
+Agent	1	0	0.0
+write	1	0	0.0
+
+
+# ---- C5. How long do the calls take?
+query TIRRI
+SELECT tool_name,
+       count(*) AS calls,
+       quantile_cont(duration_ms, 0.5)  AS p50_ms,
+       quantile_cont(duration_ms, 0.95) AS p95_ms,
+       max(duration_ms) AS max_ms
+FROM agent_event
+WHERE kind = 'tool_call' AND duration_ms IS NOT NULL
+GROUP BY 1
+ORDER BY p95_ms DESC, tool_name
+LIMIT 50;
+
+----
+Edit	1	2000.0	2000.0	2000
+Bash	2	1000.0	1000.0	1000
+write	1	500.0	500.0	500
+
+
+# ---- C6. What failed, and what did the failure say?
+query TTITTTT
+SELECT ts, tool_name, duration_ms, in_cmd, in_file,
+       substr(t_result, 1, 500) AS result,
+       substr(result_stderr, 1, 300) AS stderr
+FROM agent_event
+WHERE kind = 'tool_call' AND is_error
+ORDER BY ts, call_id
+LIMIT 100;
+
+----
+"2026-12-01T10:00:05.000000Z"	Edit	2000	null	/repo/a.txt	error: no such file	no such file
+"2026-12-02T10:00:00.000000Z"	Bash	1000	echo hi	null	boom	null
+
+
+# ---- C7. Which turns ended badly?
+query TTTI
+SELECT producer, stop_reason, is_api_error, count(*) AS turns
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2, 3
+ORDER BY turns DESC, 1, 2
+LIMIT 50;
+
+----
+claude_code	null	null	4
+claude_code	end_turn	null	1
+claude_code	tool_use	null	1
+codex	null	null	1
+opencode	null	null	1
+pi	null	null	1
+
+
+# ---- D1. The tree of a session
+query TTTIII
+WITH turns AS (
+  SELECT src_id, src_parent_id, role, model, ts, usage_output_tokens
+  FROM agent_event
+  WHERE kind = 'message' AND session_id = 's-main'
+)
+SELECT t.ts, t.role, t.model, t.usage_output_tokens,
+       (SELECT count(*) FROM agent_event b
+        WHERE b.session_id = 's-main' AND b.src_id = t.src_id AND b.kind <> 'message') AS blocks,
+       (SELECT count(*) FROM turns p WHERE p.src_id = t.src_parent_id) AS parent_present
+FROM turns t
+ORDER BY t.ts, t.src_id
+LIMIT 500;
+
+----
+"2026-12-01T10:00:00.000000Z"	user	MiniMax-M3	50	1	0
+"2026-12-01T10:00:05.000000Z"	assistant	MiniMax-M3	80	3	1
+"2026-12-01T10:00:08.000000Z"	user	MiniMax-M3	60	0	1
+"2026-12-01T10:00:09.000000Z"	assistant	MiniMax-M3	90	1	1
+"2026-12-01T10:00:10.000000Z"	assistant	MiniMax-M3	5	0	0
+
+
+# ---- D2. What did a sub-agent do, and which call launched it?
+query TTTTTTTT
+SELECT a.tool_name AS launched_by_tool, a.ts AS launched_at,
+       a.call_id AS launched_by_call, a.in_desc,
+       b.kind, b.tool_name, b.ts,
+       substr(b.t_text, 1, 200) AS text
+FROM agent_event b
+JOIN agent_event a ON b.parent_call_id = a.call_id
+WHERE b.agent_id = 'agent-1'
+ORDER BY b.ts, b.src_id
+LIMIT 200;
+
+----
+Agent	"2026-12-01T10:00:09.000000Z"	call_3	do the thing	message	null	"2026-12-01T10:00:10.000000Z"	null
+
+
+# ---- D2. What did a sub-agent do, and which call launched it?
+query TTTT
+SELECT kind, tool_name, ts, substr(t_text, 1, 300) AS text
+FROM agent_event
+WHERE agent_id = 'agent-1'
+ORDER BY ts
+LIMIT 500;
+
+----
+message	null	"2026-12-01T10:00:10.000000Z"	null
+
+
+# ---- D3. Which conversations touched a file?
+query TTTTTTT
+SELECT slug, session_id, ts, tool_name, in_file, in_cmd, in_desc
+FROM agent_event
+WHERE in_file = '/repo/a.txt'
+ORDER BY ts DESC, call_id
+LIMIT 200;
+
+----
+conv-1	s-main	"2026-12-01T10:00:05.000000Z"	Edit	/repo/a.txt	null	fix it
+
+
+# ---- D3. Which conversations touched a file?
+query TTTTT
+SELECT slug, session_id, ts, tool_name, in_file
+FROM agent_event
+WHERE in_file = '/repo/a.txt' OR in_file = 'a.txt'
+ORDER BY ts DESC
+LIMIT 200;
+
+----
+conv-oc	s-oc	"2026-12-01T10:02:01.000000Z"	write	a.txt
+conv-1	s-main	"2026-12-01T10:00:05.000000Z"	Edit	/repo/a.txt
+
+
+# ---- D4. The file's own history
+query TTT
+SELECT j.key AS path,
+       json_extract_string(j.value, '$.version')    AS version,
+       json_extract_string(j.value, '$.backupTime') AS at
+FROM (SELECT attrs FROM agent_event
+      WHERE kind = 'meta' AND msg_type = 'file-history-snapshot'
+        AND attrs LIKE '%"backupFileName"%') e,
+     json_each(json_extract(e.attrs, '$.snapshot.trackedFileBackups')) j
+ORDER BY 1, 2
+LIMIT 100;
+
+----
+src/a.txt	1	2026-12-01T10:00:07.000Z
+
+
+# ---- E1. Two cohorts
+query TIIIIR
+WITH cohort AS (
+  SELECT CASE WHEN slug = 'conv-1' THEN 'A' ELSE 'B' END AS arm,
+         session_id, kind, tool_name, is_error, duration_ms, ts,
+         usage_input_tokens, usage_output_tokens
+  FROM agent_event
+  WHERE kind IN ('message', 'tool_call')
+    AND slug IN ('conv-1', 'conv-2')
+)
+SELECT arm,
+       count(DISTINCT session_id) AS sessions,
+       sum(usage_output_tokens) AS output_tokens,
+       count(*) FILTER (WHERE kind='tool_call') AS calls,
+       count(*) FILTER (WHERE is_error) AS failures,
+       quantile_cont(duration_ms, 0.5) AS p50_ms
+FROM cohort
+GROUP BY 1
+ORDER BY 1;
+
+----
+A	1	285	3	1	1500.0
+B	1	55	1	1	1000.0
+
+
+# ---- E2. Before and after a change
+query TTIIR
+SELECT CASE WHEN ts < TIMESTAMP '2026-12-02 00:00:00' THEN 'before' ELSE 'after' END AS arm,
+       tool_name,
+       count(*) AS calls,
+       count(*) FILTER (WHERE is_error) AS failed,
+       round(100.0 * count(*) FILTER (WHERE is_error)/count(*), 1) AS failed_pct
+FROM agent_event
+WHERE kind = 'tool_call' AND ts BETWEEN TIMESTAMP '2026-12-01 10:00:00' AND TIMESTAMP '2026-12-01 10:00:06'
+GROUP BY 1, 2
+ORDER BY 2, 1
+LIMIT 100;
+
+----
+before	Bash	1	0	0.0
+before	Edit	1	1	100.0
+
+
+# ---- E3. The same work, three producers
+query TIT
+-- per run: the cost and the latency of one attempt
+SELECT session_id,
+       sum(usage_output_tokens) AS output_tokens,
+       max(ts) - min(ts)       AS wall_clock
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1
+ORDER BY 1
+LIMIT 50;
+
+----
+s-cx	200	"0 months 0 days 0 nanos"
+s-main	285	"0 months 0 days 10000000000 nanos"
+s-oc	10	"0 months 0 days 0 nanos"
+s-other	55	"0 months 0 days 0 nanos"
+s-pi	4	"0 months 0 days 0 nanos"
+
+
+# ---- F1. The verdict of one run
+query TTITI
+SELECT session_id, model,
+       sum(usage_output_tokens) AS output_tokens,
+       max(ts) - min(ts)       AS wall_clock,
+       count(*) FILTER (WHERE kind='tool_call') AS tool_calls
+FROM agent_event
+WHERE kind IN ('message', 'tool_call')
+GROUP BY 1, 2
+LIMIT 50;
+
+----
+s-main	MiniMax-M3	285	"0 months 0 days 10000000000 nanos"	0
+s-pi	MiniMax-M3	4	"0 months 0 days 0 nanos"	0
+s-other	null	55	"0 months 0 days 0 nanos"	0
+s-oc	null	null	"0 months 0 days 0 nanos"	1
+s-other	MiniMax-M3	null	"0 months 0 days 0 nanos"	1
+s-oc	MiniMax-M3	10	"0 months 0 days 0 nanos"	0
+s-main	null	null	"0 months 0 days 4000000000 nanos"	3
+s-cx	gpt-5-codex	200	"0 months 0 days 0 nanos"	0
+
+
+# ---- F2. Which model did the work?
+query TTIII
+SELECT model, producer,
+       count(*) AS turns,
+       sum(usage_output_tokens) AS output_tokens,
+       sum(usage_cache_read_input_tokens) AS cache_read
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1, 2
+ORDER BY output_tokens DESC
+LIMIT 50;
+
+----
+MiniMax-M3	claude_code	5	285	3000
+gpt-5-codex	codex	1	200	null
+null	claude_code	1	55	null
+MiniMax-M3	opencode	1	10	null
+MiniMax-M3	pi	1	4	null
+
+
+# ---- G1. The trail
+query TTTTTTTT
+SELECT ts, producer, session_id, agent_id, kind, tool_name, in_cmd, in_file
+FROM agent_event
+WHERE ts BETWEEN TIMESTAMP '2026-12-01 10:00:00' AND TIMESTAMP '2026-12-01 10:00:06'
+  AND (kind = 'tool_call' OR kind = 'message')
+ORDER BY ts, kind, call_id
+LIMIT 1000;
+
+----
+"2026-12-01T10:00:00.000000Z"	claude_code	s-main	null	message	null	null	null
+"2026-12-01T10:00:05.000000Z"	claude_code	s-main	null	message	null	null	null
+"2026-12-01T10:00:05.000000Z"	claude_code	s-main	null	tool_call	Bash	ls -la	null
+"2026-12-01T10:00:05.000000Z"	claude_code	s-main	null	tool_call	Edit	null	/repo/a.txt
+
+
+# ---- G2. One person's day
+query TIIII
+SELECT date_trunc('day', ts) AS day,
+       count(DISTINCT session_id) AS sessions,
+       sum(usage_input_tokens) AS input,
+       sum(usage_output_tokens) AS output,
+       sum(usage_cache_read_input_tokens) AS cache_read
+FROM agent_event
+WHERE kind = 'message' AND cwd LIKE '/repo' || '%'
+GROUP BY 1
+ORDER BY 1 DESC
+LIMIT 60;
+
+----
+"2026-12-01T00:00:00.000000Z"	1	1010	285	3000
+
+
+# ---- G3. What left the machine?
+query TTTTTTT
+SELECT ts, session_id, tool_name, in_url, in_query, in_desc,
+       substr(t_result, 1, 300) AS result
+FROM agent_event
+WHERE kind = 'tool_call'
+  AND (in_url <> '' OR in_query <> '' OR in_cmd LIKE '%curl%' OR in_cmd LIKE '%wget%')
+ORDER BY ts DESC
+LIMIT 200;
+
+----
+
+
+# ---- H1. Substring search
+query TTTT
+SELECT kind, session_id, ts,
+       substr(coalesce(t_text, t_thinking, t_result), 1, 200) AS hit
+FROM agent_event
+WHERE t_text LIKE '%' || 'hello' || '%'
+   OR t_thinking LIKE '%' || 'hello' || '%'
+   OR t_result LIKE '%' || 'hello' || '%'
+ORDER BY ts DESC, kind, src_id
+LIMIT 50;
+
+----
+text	s-main	"2026-12-01T10:00:00.000000Z"	hello there
+
+
+# ---- I1. The compaction boundaries
+query TTIT
+SELECT session_id, ts, length(attrs) AS payload_bytes,
+       substr(attrs, 1, 300) AS payload
+FROM agent_event
+WHERE kind = 'compaction'
+ORDER BY ts DESC
+LIMIT 50;
+
+----
+s-main	null	27	{"type":"compact_boundary"}
+
+
+# ---- I2. Reading a session as a transcript
+query TTTTI
+SELECT ts,
+       CASE kind
+         WHEN 'message' THEN role
+         ELSE kind
+       END AS speaker,
+       coalesce(t_text, t_thinking, t_result) AS body,
+       tool_name,
+       duration_ms
+FROM agent_event
+WHERE session_id = 's-main'
+ORDER BY ts, ord, kind, src_id
+LIMIT 2000;
+
+----
+"2026-12-01T10:00:00.000000Z"	user	null	null	null
+"2026-12-01T10:00:00.000000Z"	text	hello there		null
+"2026-12-01T10:00:05.000000Z"	assistant	null	null	null
+"2026-12-01T10:00:05.000000Z"	thinking	let me check the files		null
+"2026-12-01T10:00:05.000000Z"	tool_call	a.txt b.txt	Bash	1000
+"2026-12-01T10:00:05.000000Z"	tool_call	error: no such file	Edit	2000
+"2026-12-01T10:00:08.000000Z"	user	null	null	null
+"2026-12-01T10:00:09.000000Z"	assistant	null	null	null
+"2026-12-01T10:00:09.000000Z"	tool_call	null	Agent	null
+"2026-12-01T10:00:10.000000Z"	assistant	null	null	null
+null	compaction	null	null	null
+null	meta	null	null	null
+null	meta	null	null	null
+
+
+# ---- The morning after
+query TTTTTTT
+SELECT ts, slug, session_id, tool_name, in_cmd, is_error,
+       substr(t_result, 1, 300) AS result
+FROM agent_event
+WHERE kind = 'tool_call'
+  AND ts >= TIMESTAMP '2026-12-01 00:00:00' AND ts < TIMESTAMP '2026-12-01 00:00:00' + INTERVAL 1 DAY
+  AND (in_cmd LIKE '%test%' OR cmd_prog IN ('cargo', 'pytest', 'npm', 'go'))
+ORDER BY ts, call_id
+LIMIT 200;
+
+----
+
+
+# ---- The morning after
+query TIIII
+SELECT date_trunc('month', ts) AS month,
+       count(DISTINCT session_id) AS sessions,
+       sum(usage_input_tokens)  AS input,
+       sum(usage_output_tokens) AS output,
+       sum(usage_cache_read_input_tokens) AS cache_read
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1
+ORDER BY 1 DESC
+LIMIT 24;
+
+----
+"2026-12-01T00:00:00.000000Z"	5	2230	554	3000
+
+
+# ---- The code review
+query TITT
+SELECT in_cmd, count(*) AS times, min(ts) AS first_ts, max(ts) AS last_ts
+FROM agent_event
+WHERE kind = 'tool_call' AND session_id = 's-main' AND in_cmd <> ''
+GROUP BY 1
+HAVING count(*) > 2
+ORDER BY 2 DESC, 1
+LIMIT 20;
+
+----
+
+
+# ---- The code review
+query TTTT
+WITH last_edit AS (
+  SELECT max(ts) AS ts FROM agent_event
+  WHERE kind = 'tool_call' AND in_file = '/repo/a.txt'
+    AND tool_name IN ('Edit', 'Write', 'edit', 'write')
+)
+SELECT ts, tool_name, in_cmd, is_error
+FROM agent_event
+WHERE kind = 'tool_call' AND ts > (SELECT ts FROM last_edit)
+ORDER BY ts, call_id
+LIMIT 50;
+
+----
+"2026-12-01T10:00:09.000000Z"	Agent	null	false
+"2026-12-01T10:02:01.000000Z"	write	null	false
+"2026-12-02T10:00:00.000000Z"	Bash	echo hi	true
+
+
+# ---- The incident
+query TTTT
+WITH c AS (SELECT session_id, ts FROM agent_event
+           WHERE kind = 'tool_call' AND call_id = 'call_2')
+SELECT (SELECT ts FROM c) AS call_ts, u.ts AS the_user_said_at, u.role,
+       substr(u.t_text, 1, 300) AS the_user_said
+FROM agent_event u, c
+WHERE u.kind = 'message' AND u.session_id = c.session_id
+  AND u.role = 'user' AND u.ts <= c.ts
+ORDER BY u.ts DESC
+LIMIT 1;
+
+----
+"2026-12-01T10:00:05.000000Z"	"2026-12-01T10:00:00.000000Z"	user	null
+
+
+# ---- The incident
+query TTTTTT
+SELECT ts, slug, session_id, cwd, in_cmd, is_error
+FROM agent_event
+WHERE kind = 'tool_call' AND in_cmd LIKE '%rm %'
+  AND cwd LIKE '%prod%'
+ORDER BY ts DESC, call_id
+LIMIT 50;
+
+----
+
+
+# ---- The incident
+query TTTT
+SELECT ts, session_id, kind,
+       substr(coalesce(t_text, t_thinking, t_result), 1, 200) AS hit
+FROM agent_event
+WHERE t_text LIKE '%sk-%'
+   OR t_thinking LIKE '%sk-%'
+   OR t_result LIKE '%sk-%'
+ORDER BY ts DESC, src_id
+LIMIT 50;
+
+----
+
+
+# ---- The incident
+query TTTTTT
+SELECT ts, slug, session_id, tool_name, cwd, in_file
+FROM agent_event
+WHERE kind = 'tool_call' AND cwd <> '' AND in_file LIKE '/%'
+  AND in_file NOT LIKE cwd || '/%'
+ORDER BY ts DESC, call_id
+LIMIT 50;
+
+----
+
+
+# ---- The handover
+query TTRI
+SELECT slug, session_id, epoch(max(ts) - min(ts)) AS span_s,
+       count(*) FILTER (WHERE kind = 'tool_call') AS calls
+FROM agent_event
+GROUP BY slug, session_id
+ORDER BY span_s DESC, session_id
+LIMIT 20;
+
+----
+conv-1	s-main	10.0	3
+conv-oc	s-oc	1.0	1
+conv-cx	s-cx	0.0	0
+conv-2	s-other	0.0	1
+conv-pi	s-pi	0.0	0
+
+

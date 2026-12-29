@@ -1,0 +1,71 @@
+# The agent index — the schema the tests run against.
+#
+# **This DDL is the collector's, and it is checked against it.**
+# `service/tests/agent_index_ddl.rs` reads the `DDL` constant out of
+# `service/examples/agent_index_exp.rs` and fails the build if the two
+# have drifted apart. So a column added to the collector and a column
+# added here are the same change, or the test is red.
+#
+# The comments are stripped here on purpose: the drift check compares
+# the DDL as SQL, not as prose.
+
+statement ok
+CREATE TABLE agent_event (
+    producer VARCHAR,
+    producer_version VARCHAR,
+    provider VARCHAR,
+    session_id VARCHAR,
+    agent_id VARCHAR,
+    slug VARCHAR,
+    src_id VARCHAR,
+    src_parent_id VARCHAR,
+    parent_session_id VARCHAR,
+    parent_call_id VARCHAR,
+    kind VARCHAR,
+    ord SMALLINT,
+    msg_type VARCHAR,
+    role VARCHAR,
+    model VARCHAR,
+    ts TIMESTAMP,
+    usage_input_tokens BIGINT,
+    usage_output_tokens BIGINT,
+    usage_cache_read_input_tokens BIGINT,
+    usage_cache_write_input_tokens BIGINT,
+    usage_reasoning_output_tokens BIGINT,
+    cache_5m BIGINT,
+    cache_1h BIGINT,
+    cwd VARCHAR,
+    git_branch VARCHAR,
+    is_sidechain BOOLEAN,
+    user_type VARCHAR,
+    entrypoint VARCHAR,
+    request_id VARCHAR,
+    response_id VARCHAR,
+    service_tier VARCHAR,
+    stop_reason VARCHAR,
+    is_api_error BOOLEAN,
+    permission_mode VARCHAR,
+    call_id VARCHAR,
+    tool_name VARCHAR,
+    t_text VARCHAR,
+    t_thinking VARCHAR,
+    t_thinking_sig VARCHAR,
+    t_result VARCHAR,
+    in_cmd VARCHAR,
+    cmd_prog VARCHAR,
+    cmd_args VARCHAR,
+    in_file VARCHAR,
+    in_pattern VARCHAR,
+    in_url VARCHAR,
+    in_query VARCHAR,
+    in_desc VARCHAR,
+    in_extra VARCHAR,
+    is_error BOOLEAN,
+    ts_result TIMESTAMP,
+    duration_ms BIGINT,
+    result_stderr VARCHAR,
+    result_original VARCHAR,
+    result_patch VARCHAR,
+    result_interrupted BOOLEAN,
+    attrs VARCHAR
+);
