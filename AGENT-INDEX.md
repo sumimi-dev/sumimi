@@ -848,16 +848,20 @@ One JSON object per line: `{timestamp, type, payload}`.
 **Source**: `~/.pi/agent/sessions/--<cwd-encoded>--/<ISO>_<sessionId>.jsonl`.
 The first line is the session header; after that, one entry per line.
 
+**This one was read off real sessions** — pi 0.73.1 was installed and driven
+against a live endpoint, and the transcripts it wrote are what the table in
+§10.5 was built from.
+
 | the entry | the row |
 |---|---|
-| header (`type: session`) | a `meta` row; `cwd` on every row of the session, `producer_version` from `version` |
+| header (`type: session`) | a `meta` row; `cwd` on every row of the session. **The header's `version` is the session *format* version (3), not pi's build** — so it stays in the open column and `producer_version` stays empty rather than being invented |
 | `type: message`, role `user` / `assistant` / `system` | a `message` row. `src_id` is the entry's `id`, `src_parent_id` its `parentId` |
 | the assistant's `content[]` of type `text` | a `text` row |
 | the assistant's `content[]` of type `thinking` | a `thinking` row |
 | the assistant's `content[]` of type `toolCall` | a `tool_call` row: `call_id` from the block's `id`, the arguments from `arguments` |
-| a message with role `toolResult` | **the answer to a call** — folded into the `tool_call` row with the same `toolCallId`. `isError` becomes `is_error`, `durationMs` becomes `duration_ms` |
+| a message with role `toolResult` | **the answer to a call** — folded into the `tool_call` row with the same `toolCallId`. `isError` becomes `is_error` |
 | `type: compaction` | a `compaction` row |
-| `type: model_change`, `usage`, `branch_summary`, `context_edit`, `label`, `session_info`, `custom` | `meta` rows |
+| `type: model_change`, `thinking_level_change`, `usage`, `branch_summary`, `context_edit`, `label`, `session_info`, `custom` | `meta` rows |
 
 **Pi's three rules.**
 
@@ -870,20 +874,27 @@ The first line is the session header; after that, one entry per line.
    carries `usage` (`input`, `output`, `cacheRead`, `cacheWrite`,
    `reasoning`, and the cost), so the usage lands on the message row.
 
+**Two things the entries do not carry**, and the adapter has to know them:
+**the session id is only in the header** (no entry repeats it), and **pi
+does not record its own build**. The first is read from the header of the
+file being read; the second is left empty.
+
 ### 10.3 OpenCode
 
-**Source**: `~/.local/share/opencode/opencode.db` — SQLite, read-only. Three
-tables carry the conversation: `session_v2`, `session_message`,
-`session_part`.
+**Source**: `~/.local/share/opencode/opencode.db` — SQLite, read-only. The
+conversation lives in three tables, and which three depends on the version.
+
+**This one was read off a real store** — opencode 1.19.6 was installed and
+driven against a live endpoint.
 
 | the table | the row |
 |---|---|
-| `session_v2` | a `meta` row. `directory` becomes `cwd`, `version` becomes `producer_version`, `tokens_*` are the session's total (a `meta` row of its own), and `parent_id` becomes `parent_session_id` on every row of that session |
-| `session_message` | a `message` row: `id` becomes `src_id`, `type` the role, `seq` the order, `data.tokens` the usage, `data.modelID` the model |
-| `session_part` of type `text` | a `text` row |
-| `session_part` of type `reasoning` | a `thinking` row |
-| `session_part` of type `tool` | a `tool_call` row: `call_id` from the part's `call_id`, `tool_name` from `data.name`, the arguments from `data.state.input`, **the result from `data.state.content`**, the failure from `data.state.status`, and `data.state.time` becomes `ts_result` and `duration_ms` |
-| `session_part` of type `step-start` / `step-finish` | `meta` rows |
+| `session` (v1) / `session_v2` | a `meta` row. `directory` becomes `cwd`, `version` becomes `producer_version` (it is the build), and `parent_id` becomes `parent_session_id` on every row of that session |
+| `message` (v1) / `session_message` (v2) | a `message` row: `id` becomes `src_id`, `data.role` the role, `data.modelID` the model, `data.providerID` the provider, `data.tokens` the usage, `data.parentID` the parent |
+| `part` (v1) / `session_part` (v2) of type `text` | a `text` row |
+| … of type `reasoning` | a `thinking` row |
+| … of type `tool` | a `tool_call` row: `call_id` from the part's `callID`, `tool_name` from `data.tool`, the arguments from `data.state.input`, **the result from `data.state.output`**, the failure from `data.state.status` (`error`), and `data.state.time` becomes `ts_result` and `duration_ms` |
+| … of type `step-start` / `step-finish` | `meta` rows |
 
 **OpenCode's three rules.**
 
@@ -895,23 +906,80 @@ tables carry the conversation: `session_v2`, `session_message`,
    carries `parent_session_id` and not only a message edge. The call that
    launched it is found by the same rule as Claude's: the child session's
    first message contains the prompt the parent's call was given.
-3. **The messages are linear.** In v2 the message rows carry `seq` and no
-   parent, so `src_parent_id` is null. (v1 put `parentID` on the message,
-   and it is filled there.)
+3. **The messages carry their own parent, in v1.** The measured v1 store
+   puts `parentID` on the message, and the assistant messages of a turn all
+   point at the user message that started the turn — a star, not a chain.
+   In v2 the messages are linear (`seq`) and there is no parent, so
+   `src_parent_id` is null there.
 
 **Version drift is part of the job.** OpenCode's store has been three
 shapes: JSON files under `storage/` (v0), the same SQLite file with the
 tables `session` / `message` / `part` (v1), and the v2 tables above. The
 adapter reads the schema it finds and fills the same columns either way.
+The 1.19.6 store on this machine holds **both** table sets — the v2 tables
+exist and are empty, the v1 tables hold the data — so "which shape is this"
+is a question about where the rows are, not about which tables exist.
 
 ### 10.4 The one thing all four have to do
 
 **The call and its result live in different places in three of the four
 agents**, so the fold has to be found by an id that both sides carry: the
 tool call's id. Claude Code has it in the block, Codex in `call_id`,
-OpenCode in the part's `call_id`, Pi in the block's `id` and the result's
+OpenCode in the part's `callID`, Pi in the block's `id` and the result's
 `toolCallId`. **That id is the one join key the four agents agree on**, and
 it is why the table has a column for it (`call_id`) and why the launch edge
 (`parent_call_id`) can point at it.
+
+### 10.5 The three in one table
+
+**They were installed, driven against a live endpoint, and their rows went
+into the same table.**
+
+| | claude_code | pi | opencode |
+|---|---|---|---|
+| the build | 2.1.138 | 0.73.1 | 1.19.6 |
+| rows | 909,570 | 26 | 26 |
+| `message` | 484,956 | 8 | 8 |
+| `tool_call` | 171,243 | 3 | 2 |
+| `text` | 55,213 | 6 | 5 |
+| `meta` | 111,153 | 9 | 11 |
+| tokens in / out / cache read | 1,646,619,714 / 278,191,905 / 84,264,972,528 | 1,881 / 199 / 6,094 | 18,594 / 100 / 24,004 |
+
+**pi and opencode have few rows because their sessions are few** — three
+sessions and one task each, not because the adapter drops anything: every
+entry of every file became a row, and every tool call carries its result.
+
+**The same two questions, one table, no filter:**
+
+```sql
+SELECT producer, kind, count(*)
+FROM agent_event
+GROUP BY 1, 2
+ORDER BY 1, 3 DESC;
+
+SELECT producer, sum(usage_input_tokens), sum(usage_output_tokens),
+       sum(usage_cache_read_input_tokens)
+FROM agent_event
+WHERE kind = 'message'
+GROUP BY 1
+ORDER BY 1;
+```
+
+**Which is the point of the whole shape**: the question is asked once, and
+the answer spans three agents that disagree about where the tree is, what
+an id is, and where the tokens live.
+
+**The adapters are in the experiment**, not in the product yet:
+`service/examples/agent_index_exp.rs`, run as
+
+```bash
+cargo run --release --example agent_index_exp -p sumimi-service -- \
+    all ~/.claude/projects /tmp/agent-all
+```
+
+`all` reads the three sources on this machine — Claude Code's projects
+directory, `~/.pi/agent/sessions`, and
+`~/.local/share/opencode/opencode.db` — and writes them into one table.
+`claude`, `pi` and `opencode` read one of them each.
 
 

@@ -35,9 +35,14 @@
 //! four agents do not agree on what an id is, and the table does not invent
 //! one they would have to be translated into.
 //!
+//! **The three agents, one table.** The source is an argument:
+//! `claude` reads a projects directory, `pi` a sessions directory,
+//! `opencode` a SQLite store, and `all` reads all three on this machine
+//! into one table.
+//!
 //! ```bash
 //! cargo run --release --example agent_index_exp -p sumimi-service -- \
-//!     ~/.claude/projects /tmp/agent-exp
+//!     all ~/.claude/projects /tmp/agent-all
 //! ```
 
 use anyhow::Result;
@@ -122,54 +127,16 @@ CREATE TABLE agent_event (
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
+    let source = args.next().unwrap_or_else(|| {
+        eprintln!("usage: agent_index_exp <claude|pi|opencode> <path> <out_dir>");
+        std::process::exit(2);
+    });
     let root = PathBuf::from(args.next().unwrap_or_else(|| {
-        eprintln!("usage: agent_index_exp <transcript_root> <out_dir>");
+        eprintln!("usage: agent_index_exp <claude|pi|opencode> <path> <out_dir>");
         std::process::exit(2);
     }));
     let out = PathBuf::from(args.next().unwrap_or_else(|| "/tmp/agent-exp".to_string()));
     fs::create_dir_all(&out)?;
-
-    let files = transcripts(&root)?;
-    let raw_bytes: u64 = files
-        .iter()
-        .filter_map(|f| fs::metadata(f).ok().map(|m| m.len()))
-        .sum();
-    println!("== the source");
-    println!("  files     {}", files.len());
-    println!("  bytes     {raw_bytes} ({:.2} GB)", raw_bytes as f64 / 1e9);
-
-    // **Two passes**: the first collects the tool results (a result arrives
-    // after the call that asked for it, so it cannot be written in the same
-    // breath), the second writes the rows.
-    let t0 = Instant::now();
-    let (results, launches, starts) = collect_results(&files)?;
-    // **Which call launched which sub-agent** — the prompt is the join: the
-    // parent's call carries it, and the sub-agent's first line is it.
-    let mut launched: HashMap<(String, String), String> = HashMap::new();
-    for ((session, agent_id), (prompt, ts, _)) in &starts {
-        let mut best: Option<(i64, String)> = None;
-        for (s2, ts2, key) in &launches {
-            if s2 != session || ts2 > ts {
-                continue;
-            }
-            let (p2, id2) = key.split_once('\u{1}').unwrap_or((key.as_str(), ""));
-            // **The sub-agent's first line is the prompt with a preamble in
-            // front of it** — so the prompt is *inside* it, not equal to it.
-            if p2.is_empty() || !prompt.contains(p2) {
-                continue;
-            }
-            if best.as_ref().map(|(bt, _)| *ts2 >= *bt).unwrap_or(true) {
-                best = Some((*ts2, id2.to_string()));
-            }
-        }
-        if let Some((_, id)) = best {
-            launched.insert((session.clone(), agent_id.clone()), id);
-        }
-    }
-    println!("  launches  {} sub-agents matched to a call", launched.len());
-    println!("\n== the first pass");
-    println!("  results   {}", results.len());
-    println!("  time      {:.1}s", t0.elapsed().as_secs_f64());
 
     let db = out.join("agent.duckdb");
     let _ = fs::remove_file(&db);
@@ -177,7 +144,126 @@ fn main() -> Result<()> {
     conn.execute_batch(DDL)?;
 
     let t1 = Instant::now();
-    let (rows, text_bytes) = write_rows(&conn, &files, &results, &launched)?;
+    let (rows, text_bytes, raw_bytes) = match source.as_str() {
+        "claude" => {
+            let files = transcripts(&root)?;
+            let raw_bytes: u64 = files
+                .iter()
+                .filter_map(|f| fs::metadata(f).ok().map(|m| m.len()))
+                .sum();
+            println!("== the source");
+            println!("  producer  claude_code");
+            println!("  files     {}", files.len());
+            println!("  bytes     {raw_bytes} ({:.2} GB)", raw_bytes as f64 / 1e9);
+
+            // **Two passes**: the first collects the tool results (a result
+            // arrives after the call that asked for it, so it cannot be
+            // written in the same breath), the second writes the rows.
+            let t0 = Instant::now();
+            let (results, launches, starts) = collect_results(&files)?;
+            // **Which call launched which sub-agent** — the prompt is the
+            // join: the parent's call carries it, and the sub-agent's first
+            // line is it.
+            let mut launched: HashMap<(String, String), String> = HashMap::new();
+            for ((session, agent_id), (prompt, ts, _)) in &starts {
+                let mut best: Option<(i64, String)> = None;
+                for (s2, ts2, key) in &launches {
+                    if s2 != session || ts2 > ts {
+                        continue;
+                    }
+                    let (p2, id2) = key.split_once('\u{1}').unwrap_or((key.as_str(), ""));
+                    // **The sub-agent's first line is the prompt with a
+                    // preamble in front of it** — so the prompt is *inside*
+                    // it, not equal to it.
+                    if p2.is_empty() || !prompt.contains(p2) {
+                        continue;
+                    }
+                    if best.as_ref().map(|(bt, _)| *ts2 >= *bt).unwrap_or(true) {
+                        best = Some((*ts2, id2.to_string()));
+                    }
+                }
+                if let Some((_, id)) = best {
+                    launched.insert((session.clone(), agent_id.clone()), id);
+                }
+            }
+            println!("  launches  {} sub-agents matched to a call", launched.len());
+            println!("\n== the first pass");
+            println!("  results   {}", results.len());
+            println!("  time      {:.1}s", t0.elapsed().as_secs_f64());
+            let (r, t) = write_rows(&conn, &files, &results, &launched)?;
+            (r, t, raw_bytes)
+        }
+        "all" => {
+            // **The three of them, in one table** — the point of the shape.
+            let files = transcripts(&root)?;
+            let raw_bytes: u64 = files
+                .iter()
+                .filter_map(|f| fs::metadata(f).ok().map(|m| m.len()))
+                .sum();
+            println!("== the source");
+            println!("  producers claude_code, pi, opencode");
+            let t0 = Instant::now();
+            let (results, launches, starts) = collect_results(&files)?;
+            let mut launched: HashMap<(String, String), String> = HashMap::new();
+            for ((session, agent_id), (prompt, ts, _)) in &starts {
+                let mut best: Option<(i64, String)> = None;
+                for (s2, ts2, key) in &launches {
+                    if s2 != session || ts2 > ts {
+                        continue;
+                    }
+                    let (p2, id2) = key.split_once('\u{1}').unwrap_or((key.as_str(), ""));
+                    if p2.is_empty() || !prompt.contains(p2) {
+                        continue;
+                    }
+                    if best.as_ref().map(|(bt, _)| *ts2 >= *bt).unwrap_or(true) {
+                        best = Some((*ts2, id2.to_string()));
+                    }
+                }
+                if let Some((_, id)) = best {
+                    launched.insert((session.clone(), agent_id.clone()), id);
+                }
+            }
+            println!("  launches  {} sub-agents matched to a call", launched.len());
+            println!("\n== the first pass");
+            println!("  results   {}", results.len());
+            println!("  time      {:.1}s", t0.elapsed().as_secs_f64());
+            let (r1, t1) = write_rows(&conn, &files, &results, &launched)?;
+            // **The other two, from where they live on this machine.**
+            let home = std::env::var("HOME").unwrap_or_default();
+            let pi_root = PathBuf::from(&home).join(".pi/agent/sessions");
+            let pi_files = transcripts(&pi_root)?;
+            let (r2, t2) = write_pi(&conn, &pi_files)?;
+            let oc_db = PathBuf::from(&home).join(".local/share/opencode/opencode.db");
+            let (r3, t3) = write_opencode(&conn, &oc_db)?;
+            (r1 + r2 + r3, t1 + t2 + t3, raw_bytes)
+        }
+        "pi" => {
+            let files = transcripts(&root)?;
+            let raw_bytes: u64 = files
+                .iter()
+                .filter_map(|f| fs::metadata(f).ok().map(|m| m.len()))
+                .sum();
+            println!("== the source");
+            println!("  producer  pi");
+            println!("  files     {}", files.len());
+            println!("  bytes     {raw_bytes} ({:.2} MB)", raw_bytes as f64 / 1e6);
+            let (r, t) = write_pi(&conn, &files)?;
+            (r, t, raw_bytes)
+        }
+        "opencode" => {
+            println!("== the source");
+            println!("  producer  opencode");
+            println!("  db        {}", root.display());
+            let raw_bytes = fs::metadata(&root).map(|m| m.len()).unwrap_or(0);
+            println!("  bytes     {raw_bytes} ({:.2} MB)", raw_bytes as f64 / 1e6);
+            let (r, t) = write_opencode(&conn, &root)?;
+            (r, t, raw_bytes)
+        }
+        other => {
+            eprintln!("unknown source: {other}");
+            std::process::exit(2);
+        }
+    };
     println!("\n== the rows");
     println!("  rows      {rows}");
     println!("  text      {:.1} MB", text_bytes as f64 / 1e6);
@@ -195,7 +281,7 @@ fn main() -> Result<()> {
     let pq_size = fs::metadata(&pq)?.len();
     println!("\n== the parquet");
     println!(
-        "  size      {:.1} MB   ({:.2}x of the raw jsonl)   {:.0}s",
+        "  size      {:.1} MB   ({:.2}x of the raw)   {:.0}s",
         pq_size as f64 / 1e6,
         raw_bytes as f64 / pq_size as f64,
         t2.elapsed().as_secs_f64()
@@ -204,6 +290,11 @@ fn main() -> Result<()> {
     println!("\n== the rows by kind");
     for (kind, n) in kinds(&conn)? {
         println!("  {kind:<12} {n}");
+    }
+
+    println!("\n== the rows by producer");
+    for (p, n) in producers(&conn)? {
+        println!("  {p:<12} {n}");
     }
 
     println!("\n== the per-column bill");
@@ -663,6 +754,653 @@ fn write_rows(
     Ok((rows, text_bytes))
 }
 
+/// **The rows by producer.**
+fn producers(conn: &Connection) -> Result<Vec<(String, i64)>> {
+    let mut stmt =
+        conn.prepare("SELECT producer, count(*) FROM agent_event GROUP BY 1 ORDER BY 2 DESC")?;
+    let mut rows = stmt.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push((row.get(0)?, row.get(1)?));
+    }
+    Ok(out)
+}
+
+/// **Pi's sessions** — JSONL, one entry per line, the first line the header.
+///
+/// Three rules: the tool result is a message of its own, so the merge
+/// happens across entries by `toolCallId`; the tree is real (`parentId`),
+/// and one file can hold several trees; the tokens are on the assistant
+/// message, exactly where Claude Code puts them.
+fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
+    let mut app = conn.appender("agent_event")?;
+    let mut rows = 0u64;
+    let mut text_bytes = 0u64;
+
+    // **The first pass** — the results, keyed by the call they answer.
+    let mut results: HashMap<(String, String), Result_> = HashMap::new();
+    for path in files {
+        let Ok(text) = fs::read_to_string(path) else { continue };
+        let lines: Vec<&str> = text.lines().collect();
+        let Some(header) = pi_header(&lines) else { continue };
+        let session = header.id.clone();
+        for line in lines {
+            let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+            if v.get("type").and_then(Value::as_str) != Some("message") {
+                continue;
+            }
+            let Some(m) = v.get("message") else { continue };
+            if m.get("role").and_then(Value::as_str) != Some("toolResult") {
+                continue;
+            }
+            let call_id = m.get("toolCallId").and_then(Value::as_str).unwrap_or_default().to_string();
+            let ts = m
+                .get("timestamp")
+                .and_then(Value::as_i64)
+                .or_else(|| v.get("timestamp").and_then(Value::as_str).and_then(ts_of))
+                .unwrap_or(0);
+            let text = result_text(m.get("content"));
+            let is_error = m.get("isError").and_then(Value::as_bool).unwrap_or(false);
+            results.insert((session.clone(), call_id), (ts, text, is_error, None, None, None, None));
+        }
+    }
+
+    // **The second pass** — every entry.
+    for path in files {
+        let Ok(text) = fs::read_to_string(path) else { continue };
+        let lines: Vec<&str> = text.lines().collect();
+        let Some(header) = pi_header(&lines) else { continue };
+        let session = header.id.clone();
+
+        // **The header itself** — the session's own facts.
+        let r = Row {
+            producer: "pi".to_string(),
+                        session_id: session.clone(),
+            slug: header.slug.clone().unwrap_or_default(),
+            kind: "meta".to_string(),
+            msg_type: Some("session".to_string()),
+            cwd: Some(header.cwd.clone()),
+            // **The header's `version` is the session *format* version**, not
+            // pi's build — so it stays in the open column and the build
+            // column stays empty rather than being invented.
+            attrs: Some(serde_json::to_string(&header.raw).unwrap_or_default()),
+            ..Default::default()
+        };
+        append(&mut app, &r)?;
+        rows += 1;
+
+        for line in lines {
+            let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+            let etype = v.get("type").and_then(Value::as_str).unwrap_or_default().to_string();
+            if etype == "session" {
+                continue;
+            }
+            let src_id = v.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+            let src_parent_id =
+                v.get("parentId").and_then(Value::as_str).unwrap_or_default().to_string();
+            let ts = v.get("timestamp").and_then(Value::as_str).and_then(ts_of);
+            let entry_ts = ts.and_then(|t| chrono::DateTime::from_timestamp_millis(t).map(|d| d.naive_utc()));
+
+            let m = v.get("message");
+            let role = m.and_then(|m| m.get("role")).and_then(Value::as_str).unwrap_or("");
+
+            // **A tool result is not a row of its own** — it belongs to the
+            // call it answers.
+            if role == "toolResult" {
+                continue;
+            }
+
+            let usage = m.and_then(|m| m.get("usage"));
+            let ug = |k: &str| usage.and_then(|u| u.get(k)).and_then(Value::as_i64).unwrap_or(0);
+            let model = m.and_then(|m| m.get("model")).and_then(Value::as_str).map(str::to_string);
+            let provider = m.and_then(|m| m.get("provider")).and_then(Value::as_str).map(str::to_string);
+
+            let kind = match etype.as_str() {
+                "message" => "message",
+                "compaction" => "compaction",
+                _ => "meta",
+            };
+
+            // **The message row.**
+            if kind == "message" {
+                let r = Row {
+                    producer: "pi".to_string(),
+                                        session_id: session.clone(),
+                    slug: header.slug.clone().unwrap_or_default(),
+                    src_id: src_id.clone(),
+                    src_parent_id: src_parent_id.clone(),
+                    kind: "message".to_string(),
+                    msg_type: Some(etype.clone()),
+                    role: Some(role.to_string()),
+                    model: model.clone(),
+                    provider: provider.clone(),
+                    ts: entry_ts,
+                    usage_input_tokens: Some(ug("input")),
+                    usage_output_tokens: Some(ug("output")),
+                    usage_cache_read_input_tokens: Some(ug("cacheRead")),
+                    usage_cache_write_input_tokens: Some(ug("cacheWrite")),
+                    usage_reasoning_output_tokens: Some(ug("reasoning")),
+                    cwd: Some(header.cwd.clone()),
+                    response_id: m
+                        .and_then(|m| m.get("responseId"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
+                    stop_reason: m
+                        .and_then(|m| m.get("stopReason"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
+                    attrs: rest_of_pi(&v),
+                    ..Default::default()
+                };
+                append(&mut app, &r)?;
+                rows += 1;
+            } else {
+                let r = Row {
+                    producer: "pi".to_string(),
+                                        session_id: session.clone(),
+                    slug: header.slug.clone().unwrap_or_default(),
+                    src_id: src_id.clone(),
+                    src_parent_id: src_parent_id.clone(),
+                    kind: kind.to_string(),
+                    msg_type: Some(etype.clone()),
+                    ts: entry_ts,
+                    cwd: Some(header.cwd.clone()),
+                    attrs: Some(serde_json::to_string(&v).unwrap_or_default()),
+                    ..Default::default()
+                };
+                append(&mut app, &r)?;
+                rows += 1;
+                continue;
+            }
+
+            // **The blocks** — the message's own content.
+            let blocks: Vec<Value> = match m.and_then(|m| m.get("content")) {
+                Some(Value::Array(a)) => a.clone(),
+                Some(Value::String(x)) => vec![Value::String(x.clone())],
+                _ => vec![],
+            };
+            for (ord, b) in blocks.iter().enumerate() {
+                let ord = ord as i16;
+                let (bkind, call_id, tool_name, body, extra) = match b {
+                    Value::String(x) => ("text", "", "", Some(x.clone()), None),
+                    Value::Object(_) => {
+                        let bt = b.get("type").and_then(Value::as_str).unwrap_or("");
+                        match bt {
+                            "text" => ("text", "", "", b.get("text").and_then(Value::as_str).map(str::to_string), None),
+                            "thinking" => ("thinking", "", "", b.get("thinking").and_then(Value::as_str).map(str::to_string), None),
+                            "toolCall" => (
+                                "tool_call",
+                                b.get("id").and_then(Value::as_str).unwrap_or(""),
+                                b.get("name").and_then(Value::as_str).unwrap_or(""),
+                                None,
+                                b.get("arguments").cloned(),
+                            ),
+                            _ => continue,
+                        }
+                    }
+                    _ => continue,
+                };
+                let (cmd, file, pattern, url, desc) = pi_args(extra.as_ref());
+                let in_extra = pi_extra(extra.as_ref());
+                let (cmd_prog, cmd_args) = split_command(cmd.as_deref());
+                let (t_text, t_thinking) = if bkind == "thinking" {
+                    (None, body.clone())
+                } else {
+                    (body.clone(), None)
+                };
+                let (ts_result, t_result, err) = if bkind == "tool_call" {
+                    match results.get(&(session.clone(), call_id.to_string())) {
+                        Some((rts, rtext, rerr, ..)) => (
+                            chrono::DateTime::from_timestamp_millis(*rts).map(|t| t.naive_utc()),
+                            rtext.clone(),
+                            *rerr,
+                        ),
+                        None => (None, None, false),
+                    }
+                } else {
+                    (None, None, false)
+                };
+                let duration_ms = match (ts_result, ts) {
+                    (Some(r), Some(c)) => (r.and_utc().timestamp_millis() - c).max(0),
+                    _ => 0,
+                };
+                text_bytes += t_text.as_ref().map(|t| t.len()).unwrap_or(0) as u64;
+                text_bytes += t_thinking.as_ref().map(|t| t.len()).unwrap_or(0) as u64;
+                text_bytes += t_result.as_ref().map(|t| t.len()).unwrap_or(0) as u64;
+                let r = Row {
+                    producer: "pi".to_string(),
+                                        session_id: session.clone(),
+                    slug: header.slug.clone().unwrap_or_default(),
+                    src_id: src_id.clone(),
+                    src_parent_id: src_parent_id.clone(),
+                    kind: bkind.to_string(),
+                    ord,
+                    msg_type: Some(etype.clone()),
+                    call_id: Some(call_id.to_string()),
+                    tool_name: Some(tool_name.to_string()),
+                    t_text,
+                    t_thinking,
+                    t_result,
+                    in_cmd: cmd,
+                    cmd_prog,
+                    cmd_args,
+                    in_file: file,
+                    in_pattern: pattern,
+                    in_url: url,
+                    in_desc: desc,
+                    in_extra,
+                    is_error: Some(err),
+                    ts_result,
+                    duration_ms: Some(duration_ms),
+                    cwd: Some(header.cwd.clone()),
+                    model: model.clone(),
+                    provider: provider.clone(),
+                    ts: entry_ts,
+                    ..Default::default()
+                };
+                append(&mut app, &r)?;
+                rows += 1;
+            }
+        }
+        if rows % 1_000 == 0 {
+            app.flush()?;
+        }
+    }
+    app.flush()?;
+    Ok((rows, text_bytes))
+}
+
+/// **Pi's header** — the first line of the file.
+struct PiHeader {
+    id: String,
+    cwd: String,
+    slug: Option<String>,
+    version: Option<String>,
+    raw: Value,
+}
+
+fn pi_header(lines: &[&str]) -> Option<PiHeader> {
+    for line in lines {
+        let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+        if v.get("type").and_then(Value::as_str) != Some("session") {
+            continue;
+        }
+        return Some(PiHeader {
+            id: v.get("id").and_then(Value::as_str).unwrap_or_default().to_string(),
+            cwd: v.get("cwd").and_then(Value::as_str).unwrap_or_default().to_string(),
+            slug: v.get("slug").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string),
+            version: v.get("version").and_then(Value::as_str).map(str::to_string),
+            raw: v,
+        });
+    }
+    None
+}
+
+/// **Pi's tool arguments** — the keys its own tools use.
+fn pi_args(extra: Option<&Value>) -> (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) {
+    let Some(o) = extra.and_then(|e| e.as_object()) else {
+        return (None, None, None, None, None);
+    };
+    (
+        o.get("command").and_then(Value::as_str).map(str::to_string),
+        o.get("path").and_then(Value::as_str).map(str::to_string),
+        o.get("pattern").and_then(Value::as_str).map(str::to_string),
+        o.get("url").and_then(Value::as_str).map(str::to_string),
+        o.get("description").and_then(Value::as_str).map(str::to_string),
+    )
+}
+
+/// **The rest of Pi's tool arguments** — the keys no column took.
+fn pi_extra(extra: Option<&Value>) -> Option<String> {
+    let Some(o) = extra.and_then(|e| e.as_object()) else { return None };
+    let mut rest = o.clone();
+    for k in ["command", "path", "pattern", "url", "description"] {
+        rest.remove(k);
+    }
+    if rest.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&Value::Object(rest)).unwrap_or_default())
+    }
+}
+
+/// **The open column, for Pi** — the keys of the entry no column took.
+fn rest_of_pi(v: &Value) -> Option<String> {
+    let Some(obj) = v.as_object() else { return None };
+    let mut map = serde_json::Map::new();
+    for (k, val) in obj {
+        if matches!(
+            k.as_str(),
+            "type" | "id" | "parentId" | "timestamp" | "message"
+        ) {
+            continue;
+        }
+        map.insert(k.clone(), val.clone());
+    }
+    if let Some(m) = v.get("message").and_then(|m| m.as_object()) {
+        let mut mm = serde_json::Map::new();
+        for (k, val) in m {
+            if matches!(
+                k.as_str(),
+                "role" | "content" | "model" | "provider" | "usage" | "api"
+                    | "responseId" | "stopReason" | "timestamp"
+            ) {
+                continue;
+            }
+            mm.insert(k.clone(), val.clone());
+        }
+        if !mm.is_empty() {
+            map.insert("message".to_string(), Value::Object(mm));
+        }
+    }
+    if map.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&Value::Object(map)).unwrap_or_default())
+    }
+}
+
+/// **OpenCode's store** — SQLite, and it has been three shapes: JSON files
+/// (v0), the tables `session` / `message` / `part` (v1), and the tables
+/// `session_v2` / `session_message` / `session_part` (v2). The adapter reads
+/// the shape it finds and fills the same columns either way.
+fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
+    use rusqlite::{Connection as Sqlite, OpenFlags};
+    let sql = Sqlite::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut app = conn.appender("agent_event")?;
+    let mut rows = 0u64;
+    let mut text_bytes = 0u64;
+
+    let has = |name: &str| -> bool {
+        sql.query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
+            [name],
+            |r| r.get::<_, i64>(0),
+        )
+        .map(|n| n > 0)
+        .unwrap_or(false)
+    };
+    let v2 = has("session_v2") && has("session_message");
+    let (sessions, messages, parts) = if v2 {
+        ("session_v2", "session_message", "session_part")
+    } else {
+        ("session", "message", "part")
+    };
+
+    // **The sessions** — the facts every row of that session carries.
+    let mut meta: HashMap<String, (Option<String>, Option<String>, Option<String>)> = HashMap::new();
+    {
+        let mut stmt = sql.prepare(&format!("SELECT id, parent_id, directory, version FROM {sessions}"))?;
+        let mut q = stmt.query([])?;
+        while let Some(row) = q.next()? {
+            let id: String = row.get(0)?;
+            let parent: Option<String> = row.get(1)?;
+            let dir: Option<String> = row.get(2)?;
+            let ver: Option<String> = row.get(3)?;
+            meta.insert(id.clone(), (parent, dir, ver));
+        }
+    }
+
+    // **The session rows themselves.**
+    {
+        let mut stmt = sql.prepare(&format!("SELECT id, parent_id, slug, directory, title, version FROM {sessions}"))?;
+        let mut q = stmt.query([])?;
+        while let Some(row) = q.next()? {
+            let id: String = row.get(0)?;
+            let parent: Option<String> = row.get(1)?;
+            let slug: Option<String> = row.get(2)?;
+            let dir: Option<String> = row.get(3)?;
+            let title: Option<String> = row.get(4)?;
+            let ver: Option<String> = row.get(5)?;
+            let r = Row {
+                producer: "opencode".to_string(),
+                producer_version: ver.clone(),
+                session_id: id.clone(),
+                slug: slug.clone().unwrap_or_default(),
+                parent_session_id: parent.clone(),
+                kind: "meta".to_string(),
+                msg_type: Some("session".to_string()),
+                cwd: dir.clone(),
+                attrs: Some(
+                    serde_json::json!({ "title": title, "slug": slug }).to_string(),
+                ),
+                ..Default::default()
+            };
+            append(&mut app, &r)?;
+            rows += 1;
+        }
+    }
+
+    // **The messages.**
+    let mut msg_time: HashMap<String, i64> = HashMap::new();
+    {
+        let mut stmt = sql.prepare(&format!("SELECT id, session_id, time_created, data FROM {messages} ORDER BY time_created"))?;
+        let mut q = stmt.query([])?;
+        while let Some(row) = q.next()? {
+            let id: String = row.get(0)?;
+            let session: String = row.get(1)?;
+            let time_created: i64 = row.get(2)?;
+            let data: String = row.get(3)?;
+            let Ok(d) = serde_json::from_str::<Value>(&data) else { continue };
+            msg_time.insert(id.clone(), time_created);
+            let (parent, dir, ver) = meta.get(&session).cloned().unwrap_or((None, None, None));
+            let tokens = d.get("tokens");
+            let tg = |k: &str| tokens.and_then(|t| t.get(k)).and_then(Value::as_i64).unwrap_or(0);
+            let cache = tokens.and_then(|t| t.get("cache"));
+            let r = Row {
+                producer: "opencode".to_string(),
+                producer_version: ver.clone(),
+                session_id: session.clone(),
+                slug: d.get("slug").and_then(Value::as_str).unwrap_or_default().to_string(),
+                src_id: id.clone(),
+                src_parent_id: d
+                    .get("parentID")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
+                parent_session_id: parent.clone(),
+                kind: "message".to_string(),
+                msg_type: Some("message".to_string()),
+                role: d.get("role").and_then(Value::as_str).map(str::to_string),
+                model: d.get("modelID").and_then(Value::as_str).map(str::to_string),
+                provider: d.get("providerID").and_then(Value::as_str).map(str::to_string),
+                ts: chrono::DateTime::from_timestamp_millis(time_created).map(|t| t.naive_utc()),
+                usage_input_tokens: Some(tg("input")),
+                usage_output_tokens: Some(tg("output")),
+                usage_reasoning_output_tokens: Some(tg("reasoning")),
+                usage_cache_read_input_tokens: Some(
+                    cache.and_then(|c| c.get("read")).and_then(Value::as_i64).unwrap_or(0),
+                ),
+                usage_cache_write_input_tokens: Some(
+                    cache.and_then(|c| c.get("write")).and_then(Value::as_i64).unwrap_or(0),
+                ),
+                cwd: dir.clone(),
+                stop_reason: d.get("finish").and_then(Value::as_str).map(str::to_string),
+                ..Default::default()
+            };
+            append(&mut app, &r)?;
+            rows += 1;
+        }
+    }
+
+    // **The parts.**
+    {
+        let mut stmt = sql.prepare(&format!("SELECT id, message_id, session_id, data FROM {parts} ORDER BY time_created"))?;
+        let mut q = stmt.query([])?;
+        let mut ord_of: HashMap<String, i16> = HashMap::new();
+        while let Some(row) = q.next()? {
+            let id: String = row.get(0)?;
+            let message_id: String = row.get(1)?;
+            let session: String = row.get(2)?;
+            let data: String = row.get(3)?;
+            let Ok(d) = serde_json::from_str::<Value>(&data) else { continue };
+            let ptype = d.get("type").and_then(Value::as_str).unwrap_or("").to_string();
+            let ord = {
+                let e = ord_of.entry(message_id.clone()).or_insert(-1);
+                *e += 1;
+                *e
+            };
+            let (parent, dir, ver) = meta.get(&session).cloned().unwrap_or((None, None, None));
+            let ts = msg_time.get(&message_id).copied();
+            let ts = ts.and_then(|t| chrono::DateTime::from_timestamp_millis(t).map(|d| d.naive_utc()));
+
+            match ptype.as_str() {
+                "text" | "reasoning" => {
+                    let text = d
+                        .get("text")
+                        .and_then(Value::as_str)
+                        .map(str::to_string);
+                    text_bytes += text.as_ref().map(|t| t.len()).unwrap_or(0) as u64;
+                    let is_thinking = ptype == "reasoning";
+                    let r = Row {
+                        producer: "opencode".to_string(),
+                        producer_version: ver.clone(),
+                        session_id: session.clone(),
+                        src_id: id.clone(),
+                        src_parent_id: message_id.clone(),
+                        parent_session_id: parent.clone(),
+                        kind: if is_thinking { "thinking" } else { "text" }.to_string(),
+                        ord: ord as i16,
+                        msg_type: Some("message".to_string()),
+                        t_text: if is_thinking { None } else { text.clone() },
+                        t_thinking: if is_thinking { text.clone() } else { None },
+                        cwd: dir.clone(),
+                        ts,
+                        ..Default::default()
+                    };
+                    append(&mut app, &r)?;
+                    rows += 1;
+                }
+                "tool" => {
+                    let state = d.get("state");
+                    let input = state.and_then(|s| s.get("input")).cloned();
+                    let (cmd, file, pattern, url, desc) = opencode_args(input.as_ref());
+                    let in_extra = opencode_extra(input.as_ref());
+                    let (cmd_prog, cmd_args) = split_command(cmd.as_deref());
+                    let output = state
+                        .and_then(|s| s.get("output"))
+                        .map(|o| match o {
+                            Value::String(s) => s.clone(),
+                            other => other.to_string(),
+                        });
+                    let status = state.and_then(|s| s.get("status")).and_then(Value::as_str);
+                    let start = state
+                        .and_then(|s| s.get("time"))
+                        .and_then(|t| t.get("start"))
+                        .and_then(Value::as_i64);
+                    let end = state
+                        .and_then(|s| s.get("time"))
+                        .and_then(|t| t.get("end"))
+                        .and_then(Value::as_i64);
+                    text_bytes += output.as_ref().map(|t| t.len()).unwrap_or(0) as u64;
+                    let r = Row {
+                        producer: "opencode".to_string(),
+                        producer_version: ver.clone(),
+                        session_id: session.clone(),
+                        src_id: id.clone(),
+                        src_parent_id: message_id.clone(),
+                        parent_session_id: parent.clone(),
+                        kind: "tool_call".to_string(),
+                        ord: ord as i16,
+                        msg_type: Some("message".to_string()),
+                        call_id: d.get("callID").and_then(Value::as_str).map(str::to_string),
+                        tool_name: d.get("tool").and_then(Value::as_str).map(str::to_string),
+                        t_result: output,
+                        in_cmd: cmd,
+                        cmd_prog,
+                        cmd_args,
+                        in_file: file,
+                        in_pattern: pattern,
+                        in_url: url,
+                        in_desc: desc,
+                        in_extra,
+                        is_error: Some(matches!(status, Some("error"))),
+                        ts_result: end
+                            .and_then(|t| chrono::DateTime::from_timestamp_millis(t).map(|d| d.naive_utc())),
+                        duration_ms: match (start, end) {
+                            (Some(s), Some(e)) => Some((e - s).max(0)),
+                            _ => None,
+                        },
+                        cwd: dir.clone(),
+                        ts,
+                        ..Default::default()
+                    };
+                    append(&mut app, &r)?;
+                    rows += 1;
+                }
+                _ => {
+                    let r = Row {
+                        producer: "opencode".to_string(),
+                        producer_version: ver.clone(),
+                        session_id: session.clone(),
+                        src_id: id.clone(),
+                        src_parent_id: message_id.clone(),
+                        parent_session_id: parent.clone(),
+                        kind: "meta".to_string(),
+                        ord: ord as i16,
+                        msg_type: Some(ptype.clone()),
+                        cwd: dir.clone(),
+                        ts,
+                        attrs: Some(data.clone()),
+                        ..Default::default()
+                    };
+                    append(&mut app, &r)?;
+                    rows += 1;
+                }
+            }
+            if rows % 1_000 == 0 {
+                app.flush()?;
+            }
+        }
+    }
+    app.flush()?;
+    Ok((rows, text_bytes))
+}
+
+/// **OpenCode's tool arguments** — the keys its own tools use.
+fn opencode_args(input: Option<&Value>) -> (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) {
+    let Some(o) = input.and_then(|e| e.as_object()) else {
+        return (None, None, None, None, None);
+    };
+    (
+        o.get("command").and_then(Value::as_str).map(str::to_string),
+        o.get("filePath").and_then(Value::as_str).map(str::to_string),
+        o.get("pattern").and_then(Value::as_str).map(str::to_string),
+        o.get("url").and_then(Value::as_str).map(str::to_string),
+        o.get("description").and_then(Value::as_str).map(str::to_string),
+    )
+}
+
+/// **The rest of OpenCode's tool arguments.**
+fn opencode_extra(input: Option<&Value>) -> Option<String> {
+    let Some(o) = input.and_then(|e| e.as_object()) else { return None };
+    let mut rest = o.clone();
+    for k in ["command", "filePath", "pattern", "url", "description"] {
+        rest.remove(k);
+    }
+    if rest.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&Value::Object(rest)).unwrap_or_default())
+    }
+}
+
+/// **A command, split into its program and its arguments.**
+fn split_command(cmd: Option<&str>) -> (Option<String>, Option<String>) {
+    let Some(c) = cmd else { return (None, None) };
+    let mut parts = c.splitn(2, char::is_whitespace);
+    let prog = parts.next().unwrap_or_default().to_string();
+    let args = parts.next().unwrap_or_default().trim().to_string();
+    (Some(prog), if args.is_empty() { None } else { Some(args) })
+}
+
+/// **A timestamp, in milliseconds.**
+fn ts_of(s: &str) -> Option<i64> {
+    chrono::DateTime::parse_from_rfc3339(s)
+        .ok()
+        .map(|t| t.timestamp_millis())
+}
+
 /// **One row** — every field of it, so the append has one place to count.
 #[derive(Default)]
 struct Row {
@@ -784,6 +1522,8 @@ fn questions() -> Vec<(&'static str, &'static str)> {
         ("a search through the text", "SELECT count(*) FROM agent_event WHERE t_text LIKE '%DuckDB%' OR t_thinking LIKE '%DuckDB%'"),
         ("the thinking, by session", "SELECT slug, sum(length(t_thinking)) FROM agent_event WHERE kind='thinking' GROUP BY 1 ORDER BY 2 DESC LIMIT 1"),
         ("the sub-agents", "SELECT count(DISTINCT agent_id) FROM agent_event WHERE agent_id <> ''"),
+        ("what each agent did", "SELECT producer, kind, count(*) FROM agent_event GROUP BY 1, 2 ORDER BY 1, 3 DESC"),
+        ("the tokens, per agent", "SELECT producer, sum(usage_input_tokens), sum(usage_output_tokens), sum(usage_cache_read_input_tokens) FROM agent_event WHERE kind = 'message' GROUP BY 1 ORDER BY 1"),
     ]
 }
 
