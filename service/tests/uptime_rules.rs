@@ -123,6 +123,7 @@ fn a_rule_we_cannot_judge_says_so() {
             url: format!("http://127.0.0.1:{body}/"),
             org_id: ORG.to_string(),
             rules: path_rule("$.status", "==", "ok"),
+            control: Default::default(),
             kind: "http".to_string(),
             max_retries: 0,
             retry_interval_secs: 0,

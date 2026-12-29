@@ -3718,6 +3718,18 @@ p {
   border-style: dashed;
 }
 
+/* **What the monitor does about itself** — paused, or under a window. */
+.uptime-badge.is-paused,
+.uptime-badge.is-maintenance {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* **The rules** — folded away until they are wanted. */
 .uptime-advanced {
   flex-basis: 100%;

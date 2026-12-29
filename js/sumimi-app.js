@@ -145,6 +145,12 @@
     'uptime.average': { en: 'average', zh: '平均', ja: '平均', es: 'media' },
     'uptime.offline': { en: 'times we were offline', zh: '次我们自己离线', ja: '回オフライン', es: 'veces sin red' },
     'uptime.checkNow': { en: 'Check now', zh: '现在检查一次', ja: '今すぐ確認', es: 'Comprobar ahora' },
+    'uptime.pause': { en: 'Pause', zh: '暂停', ja: '一時停止', es: 'Pausar' },
+    'uptime.resume': { en: 'Resume', zh: '恢复', ja: '再開', es: 'Reanudar' },
+    'uptime.paused': { en: 'paused', zh: '已暂停', ja: '一時停止中', es: 'en pausa' },
+    'uptime.maintenance': { en: 'maintenance', zh: '维护中', ja: 'メンテナンス中', es: 'mantenimiento' },
+    'uptime.maintenanceOne': { en: 'Maintain 1h', zh: '维护一小时', ja: '1時間メンテナンス', es: 'Mantenimiento 1h' },
+    'uptime.maintenanceClear': { en: 'End maintenance', zh: '结束维护', ja: 'メンテナンス終了', es: 'Fin del mantenimiento' },
     'uptime.probes': { en: 'What is watched', zh: '看着哪些地址', ja: '監視対象', es: 'Qué se vigila' },
     'uptime.addProbe': { en: 'Add an address', zh: '加一个地址', ja: 'アドレスを追加', es: 'Añadir una dirección' },
     'uptime.removeProbe': { en: 'Stop watching', zh: '不看了', ja: '監視を止める', es: 'Dejar de vigilar' },
@@ -5580,9 +5586,60 @@
    * **Kuma's words** ⇒ ⇒ — the kind of monitor, the heartbeat interval, the
    * tags it is filed under ⇒ ⇒.
    */
+  /**
+   * **Change one monitor** — the pause, the window, the knobs.
+   *
+   * The server keeps the rules and the control in one text, and it merges
+   * what comes in, so the page only sends what it changes.
+   */
+  function uptimeChange(target, change) {
+    request('/api/uptime/targets/' + target.id, {
+      method: 'PATCH',
+      body: JSON.stringify(change)
+    }).then(function () { loadUptime(); })
+      .catch(function () {});
+  }
+
+  /**
+   * **The availability as it is written** — and **nothing checked yet is not
+   * zero per cent**, it is nothing said yet.
+   */
+  function uptimePercent(availability) {
+    if (!availability || !availability.checks) return '—';
+    if (typeof availability.percent !== 'number') return '—';
+    return availability.percent.toFixed(2) + '%';
+  }
+
+  /**
+   * **Is a window over this monitor right now?** — the server says so (its
+   * own clock), and the page reads it.
+   */
+  function uptimeInWindow(target) {
+    if (typeof target.inMaintenance === 'boolean') return target.inMaintenance;
+    var windows = target.maintenance;
+    if (!windows || !windows.length) return false;
+    var now = Date.now();
+    return windows.some(function (window) {
+      if (!window) return false;
+      var from = window.from ? Date.parse(window.from) : null;
+      var to = window.to ? Date.parse(window.to) : null;
+      if (from !== null && Number.isNaN(from)) from = null;
+      if (to !== null && Number.isNaN(to)) to = null;
+      if (from !== null && now < from) return false;
+      if (to !== null && now >= to) return false;
+      return true;
+    });
+  }
+
   function uptimeBadges(target) {
     var out = [];
     out.push(el('span', { class: 'uptime-badge is-kind', text: target.monitorType || 'http' }));
+    // **What the monitor does about itself** — paused, or under a window.
+    if (target.paused) {
+      out.push(el('span', { class: 'uptime-badge is-paused', text: t('uptime.paused') }));
+    } else if (uptimeInWindow(target)) {
+      out.push(el('span', { class: 'uptime-badge is-maintenance', text: t('uptime.maintenance') }));
+    }
     var interval = target.intervalSecs || 0;
     out.push(el('span', {
       class: 'uptime-badge',
@@ -5773,7 +5830,7 @@
             el('span', { text: stateText })
           ]),
           el('p', { class: 'uptime-percent' }, [
-            el('span', { class: 'uptime-percent-value', text: typeof availability.percent === 'number' ? availability.percent.toFixed(2) + '%' : '—' }),
+            el('span', { class: 'uptime-percent-value', text: uptimePercent(availability) }),
             el('span', { class: 'uptime-percent-label', text: t('uptime.availability') })
           ])
         ])
@@ -5786,11 +5843,30 @@
         el('span', { text: ' · ' }),
         el('span', {
           class: 'uptime-bar-caption-percent',
-          text: typeof availability.percent === 'number' ? availability.percent.toFixed(2) + '%' : '—'
+          text: uptimePercent(availability)
         })
       ]),
       facts.length ? el('p', { class: 'uptime-facts', text: facts.join(' · ') }) : null,
       el('div', { class: 'uptime-row-tools' }, [
+        // **The pause** — the monitor is not asked. It is not a failure and
+        // not a deletion: the history stays.
+        el('button', {
+          type: 'button',
+          class: 'btn btn-sm' + (target.paused ? ' is-on' : ''),
+          title: target.paused ? t('uptime.resume') : t('uptime.pause'),
+          onclick: function () {
+            uptimeChange(target, { paused: !target.paused });
+          }
+        }, [target.paused ? t('uptime.resume') : t('uptime.pause')]),
+        // **The window** — an hour in which it is not judged.
+        el('button', {
+          type: 'button',
+          class: 'btn btn-sm' + (uptimeInWindow(target) ? ' is-on' : ''),
+          title: uptimeInWindow(target) ? t('uptime.maintenanceClear') : t('uptime.maintenanceOne'),
+          onclick: function () {
+            uptimeChange(target, { maintenanceHours: uptimeInWindow(target) ? 0 : 1 });
+          }
+        }, [uptimeInWindow(target) ? t('uptime.maintenanceClear') : t('uptime.maintenanceOne')]),
         el('button', {
           type: 'button',
           class: 'btn btn-sm',
@@ -8796,7 +8872,12 @@
     // **The page in the address is the one that opens** — and `/uptime` is
     // the uptime's own address ⇒ ⇒ (it is a page of its own, not a view
     // inside the panel's ⇒ ⇒).
-    if (!state.view && /\/uptime\/?$/.test(window.location.pathname)) {
+    //
+    // **The address beats the default** ⇒ ⇒ (the default is the wall ⇒ ⇒) ⇒
+    // ⇒ — but a hash that names a view beats both ⇒ ⇒ (the reader chose it
+    // ⇒ ⇒) ⇒ ⇒.
+    var hashView = /[#&]view=([^&]+)/.exec(window.location.hash || '');
+    if (!hashView && /\/uptime\/?$/.test(window.location.pathname)) {
       state.view = 'uptime';
     }
     startClock();

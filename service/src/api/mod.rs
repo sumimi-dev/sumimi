@@ -317,6 +317,10 @@ fn is_public(path: &str) -> bool {
         "/api/send" | "/api/collect" | "/api/heartbeat" | "/api/login"
     ) || path == "/sumimi.js"
         || path == "/"
+        // **The uptime has its own address** — a page of its own, not a view
+        // inside the panel's — so a reader who bookmarks it, or reloads it,
+        // gets the page and not a refusal.
+        || path == "/uptime"
         || path == "/debug"
         || path.starts_with("/app/")
         || path == "/docs"
@@ -643,7 +647,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             "/api/uptime/targets/{id}",
-            get(admin::uptime_target).delete(admin::remove_uptime_target),
+            get(admin::uptime_target)
+                .patch(admin::update_uptime_target)
+                .delete(admin::remove_uptime_target),
         )
         .route("/api/uptime/targets/{id}/check", post(admin::check_uptime))
         .route(

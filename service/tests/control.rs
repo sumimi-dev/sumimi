@@ -466,6 +466,139 @@ async fn an_uptime_check_is_recorded() {
     assert_eq!(targets[0]["availability"]["checks"], 1);
 }
 
+/// **The uptime has its own address** — a reader who opens it, or reloads
+/// it, gets the page and not a refusal.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_uptime_page_is_open_to_a_reader() {
+    let (app, _db, _writer, _guard) = app("uptime-page").await;
+
+    // **Without a token** — the page is public, the numbers behind it are not.
+    let request = Request::builder()
+        .method("GET")
+        .uri("/uptime")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(
+        response.status(),
+        StatusCode::OK,
+        "the page opens without a token"
+    );
+
+    // **And the dashboard's own address still opens.**
+    let request = Request::builder()
+        .method("GET")
+        .uri("/")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK, "and so does the wall");
+}
+
+/// A monitor can be paused and put under a window — **without the table
+/// changing**: the knobs live in the one text the target already has.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_monitor_can_be_paused_and_put_under_a_window() {
+    let (app, _db, _writer, _guard) = app("uptime-pause").await;
+
+    let (status, added) = call(
+        &app,
+        "POST",
+        "/api/uptime/targets",
+        Some(r#"{"name": "Example", "url": "http://127.0.0.1:1/"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "the target is watched");
+    let id = added["target"]["id"].as_str().unwrap().to_string();
+
+    // **It is paused.**
+    let (status, paused) = call(
+        &app,
+        "PATCH",
+        &format!("/api/uptime/targets/{id}"),
+        Some(r#"{"paused": true}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "the monitor is paused");
+    assert_eq!(paused["target"]["paused"], true, "and the target says so");
+
+    // **A paused monitor is not judged** — the check is maintenance, which is
+    // not a failure.
+    let (status, checked) = call(&app, "POST", &format!("/api/uptime/targets/{id}/check"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        checked["check"]["status"], 3,
+        "a paused monitor is maintenance, not down: {}",
+        checked["check"]
+    );
+
+    // **And the list says it is paused**, so the page can show it.
+    let (status, list) = call(&app, "GET", "/api/uptime/targets", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list["targets"][0]["paused"], true, "the list says so too");
+
+    // **It is resumed.**
+    let (status, resumed) = call(
+        &app,
+        "PATCH",
+        &format!("/api/uptime/targets/{id}"),
+        Some(r#"{"paused": false}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(resumed["target"]["paused"], false);
+
+    // **And the check is a real one again.**
+    let (status, checked) = call(&app, "POST", &format!("/api/uptime/targets/{id}/check"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        checked["check"]["status"], 0,
+        "the address does not answer, so it is down: {}",
+        checked["check"]
+    );
+
+    // **A window of an hour** — the server opens it with its own clock.
+    let (status, windowed) = call(
+        &app,
+        "PATCH",
+        &format!("/api/uptime/targets/{id}"),
+        Some(r#"{"maintenanceHours": 1}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let windows = windowed["target"]["maintenance"].as_array().unwrap();
+    assert_eq!(windows.len(), 1, "one window");
+    assert!(windows[0].get("from").is_some(), "it opens at a time");
+    assert!(windows[0].get("to").is_some(), "and closes at a time");
+
+    // **And a monitor under a window is not judged either.**
+    let (status, checked) = call(&app, "POST", &format!("/api/uptime/targets/{id}/check"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        checked["check"]["status"], 3,
+        "a monitor under a window is maintenance: {}",
+        checked["check"]
+    );
+
+    // **The window is cleared.**
+    let (status, cleared) = call(
+        &app,
+        "PATCH",
+        &format!("/api/uptime/targets/{id}"),
+        Some(r#"{"maintenanceHours": 0}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        cleared["target"]["maintenance"]
+            .as_array()
+            .map(|windows| windows.is_empty())
+            .unwrap_or(true),
+        "the window is gone: {}",
+        cleared["target"]
+    );
+}
+
 /// The watched addresses of a server can be managed.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_watched_endpoints_can_be_managed() {

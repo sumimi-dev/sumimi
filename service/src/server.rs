@@ -953,6 +953,9 @@ async fn check_the_websites(
         // **The rules are the target's own** — what counts as up is the
         // monitor's business, not the instance's.
         let rules = crate::uptime::Rules::of(&target);
+        // **And what the monitor does about itself** — paused, and the
+        // windows in which it is not judged.
+        let control = crate::uptime::Control::of(&target);
         // **And so is the timeout** — Kuma's `timeout` — the instance's when
         // the monitor does not say.
         let timeout = crate::uptime::timeout_of(&target, timeout);
@@ -963,6 +966,7 @@ async fn check_the_websites(
                 url,
                 org_id: target.org_id.clone(),
                 rules: rules.clone(),
+                control: control.clone(),
                 kind,
                 max_retries: target.max_retries,
                 retry_interval_secs: target.retry_interval_secs,

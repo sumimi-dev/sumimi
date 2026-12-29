@@ -722,6 +722,28 @@ pub struct UptimeQuery {
     pub limit: Option<i64>,
 }
 
+/// **The target as the page sees it** — the knobs of the monitor, and what it
+/// does about itself (paused · the windows).
+fn target_value(target: &crate::uptime::UptimeTarget) -> serde_json::Value {
+    let mut value = serde_json::to_value(target).unwrap_or(serde_json::Value::Null);
+    if let Some(object) = value.as_object_mut() {
+        let control = crate::uptime::Control::of(target);
+        object.insert(
+            "paused".into(),
+            serde_json::json!(control.paused.unwrap_or(false)),
+        );
+        // **And whether a window is over it right now** — the server's clock,
+        // so the page and the server agree.
+        let in_window = control.in_window(crate::db::now());
+        object.insert(
+            "maintenance".into(),
+            serde_json::json!(control.maintenance.clone().unwrap_or_default()),
+        );
+        object.insert("inMaintenance".into(), serde_json::json!(in_window));
+    }
+    value
+}
+
 /// `GET /api/uptime/targets` — the servers that are watched.
 ///
 /// **Each one says how it is** ⇒ ⇒ ⇒ (the newest check ⇒ ⇒ ⇒, and the
@@ -742,7 +764,7 @@ pub async fn uptime_targets(
         }
         let checks = checks_in_window(&state, &target.id, &target.org_id, &query)?;
         let availability = crate::uptime::Availability::of(&checks);
-        let mut value = serde_json::to_value(&target).unwrap_or(serde_json::Value::Null);
+        let mut value = target_value(&target);
         if let Some(object) = value.as_object_mut() {
             object.insert("availability".into(), serde_json::to_value(&availability).unwrap_or_default());
             // **The state of the server** ⇒ ⇒ (the worst of its addresses ⇒ ⇒ —
@@ -827,6 +849,129 @@ pub async fn add_uptime_target(
     Ok(Json(serde_json::json!({ "target": target })))
 }
 
+/// **The body of an update** — the knobs of a monitor.
+///
+/// **The rules and the control are one text** (that column is one text), so
+/// what the client sends is merged into what is there — and the control
+/// (paused · the windows) is ours to apply.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetUpdate {
+    /// The name a reader knows it by.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The address that is asked.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// The kind of monitor.
+    #[serde(default)]
+    pub monitor_type: Option<String>,
+    /// How often it is asked, in seconds.
+    #[serde(default)]
+    pub interval_secs: Option<i64>,
+    /// How long one attempt may take, in seconds.
+    #[serde(default)]
+    pub timeout_secs: Option<i64>,
+    /// How many times one round tries again.
+    #[serde(default)]
+    pub max_retries: Option<i64>,
+    /// How long between two tries, in seconds.
+    #[serde(default)]
+    pub retry_interval_secs: Option<i64>,
+    /// What counts as up — the rules, as one JSON object.
+    #[serde(default)]
+    pub rules: Option<serde_json::Value>,
+    /// The tags — the groups a reader filters by.
+    #[serde(default)]
+    pub tags: Option<Vec<String>>,
+    /// **Pause it** — the monitor is not asked.
+    #[serde(default)]
+    pub paused: Option<bool>,
+    /// **A window in which it is not judged** — in hours from now. Zero
+    /// clears it.
+    #[serde(default)]
+    pub maintenance_hours: Option<f64>,
+}
+
+/// `PATCH /api/uptime/targets/{id}` — change a monitor.
+pub async fn update_uptime_target(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+    Json(request): Json<TargetUpdate>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let mut target = may_see_target(&state, &user, &id)?;
+
+    if let Some(name) = request.name.map(|name| name.trim().to_string()) {
+        if !name.is_empty() {
+            target.name = name;
+        }
+    }
+    if let Some(url) = request.url.map(|url| url.trim().to_string()) {
+        if !url.is_empty() {
+            target.url = url;
+        }
+    }
+    if let Some(kind) = request
+        .monitor_type
+        .as_deref()
+        .map(|kind| kind.trim().to_lowercase())
+        .filter(|kind| !kind.is_empty())
+    {
+        target.monitor_type = kind;
+    }
+    if let Some(interval) = request.interval_secs {
+        target.interval_secs = interval.max(0);
+    }
+    if let Some(timeout) = request.timeout_secs {
+        target.timeout_secs = timeout.max(0);
+    }
+    if let Some(retries) = request.max_retries {
+        target.max_retries = retries.max(0);
+    }
+    if let Some(retry_interval) = request.retry_interval_secs {
+        target.retry_interval_secs = retry_interval.max(0);
+    }
+    if let Some(tags) = request.tags {
+        target.tags = serde_json::to_string(&tags).unwrap_or_default();
+    }
+
+    // **The rules and the control live in one text** — the knobs the client
+    // sends are merged into what is there, so a change to one does not lose
+    // the other.
+    let mut blob: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&target.rules).unwrap_or_default();
+    if let Some(rules) = request.rules.as_ref().and_then(|rules| rules.as_object()) {
+        for (key, value) in rules {
+            blob.insert(key.clone(), value.clone());
+        }
+    }
+    if let Some(paused) = request.paused {
+        blob.insert("paused".into(), serde_json::json!(paused));
+    }
+    if let Some(hours) = request.maintenance_hours {
+        if hours <= 0.0 {
+            // **The window is cleared.**
+            blob.insert("maintenance".into(), serde_json::json!([]));
+        } else {
+            // **The window is opened by us** — the client's clock is not the
+            // server's, and the window has to be in the server's time.
+            let now = crate::db::now();
+            let to = now
+                + chrono::Duration::milliseconds((hours * 3_600_000.0).round() as i64);
+            blob.insert(
+                "maintenance".into(),
+                serde_json::json!([{ "from": now, "to": to }]),
+            );
+        }
+    }
+    target.rules = serde_json::to_string(&serde_json::Value::Object(blob)).unwrap_or_default();
+
+    // **The write is an upsert** — the row is what it is now.
+    state.instance.add_uptime_target(&target)?;
+    Ok(Json(serde_json::json!({ "target": target_value(&target) })))
+}
+
 /// `DELETE /api/uptime/targets/{id}` — stop watching a server.
 pub async fn remove_uptime_target(
     State(state): State<AppState>,
@@ -892,6 +1037,7 @@ pub async fn check_uptime(
         url,
         org_id: target.org_id.clone(),
         rules: crate::uptime::Rules::of(&target),
+        control: crate::uptime::Control::of(&target),
         kind,
         max_retries: target.max_retries,
         retry_interval_secs: target.retry_interval_secs,

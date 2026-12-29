@@ -1124,22 +1124,30 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             for endpoint in urls {
                 // **The rules are the target's own** — what counts as up is
                 // the monitor's business, not the instance's.
-                let (rules, kind) = instance
+                let (rules, kind, control) = instance
                     .uptime_targets()?
                     .into_iter()
                     .find(|target| target.id == website)
                     .map(|target| {
                         (
                             sumimi_service::uptime::Rules::of(&target),
-                            target.monitor_type,
+                            target.monitor_type.clone(),
+                            sumimi_service::uptime::Control::of(&target),
                         )
                     })
-                    .unwrap_or_else(|| (Default::default(), "http".to_string()));
+                    .unwrap_or_else(|| {
+                        (
+                            Default::default(),
+                            "http".to_string(),
+                            Default::default(),
+                        )
+                    });
                 let ask = sumimi_service::uptime::UptimeAsk {
                     target_id: website.to_string(),
                     url: endpoint.clone(),
                     org_id: org.clone(),
                     rules,
+                    control,
                     kind,
                     max_retries: 0,
                     retry_interval_secs: 0,
@@ -1224,7 +1232,7 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
         let org = instance_orgs(&paths)?.default;
         // **The rules and the kind are the target's own** — what counts as up
         // is the monitor's business, not the instance's.
-        let (rules, kind) = match sumimi_service::instance::SqliteInstance::open(&paths.instance) {
+        let (rules, kind, control) = match sumimi_service::instance::SqliteInstance::open(&paths.instance) {
             Ok(instance) => instance
                 .uptime_targets()?
                 .into_iter()
@@ -1232,13 +1240,21 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
                 .map(|target| {
                     (
                         sumimi_service::uptime::Rules::of(&target),
-                        target.monitor_type,
+                        target.monitor_type.clone(),
+                        sumimi_service::uptime::Control::of(&target),
                     )
                 })
-                .unwrap_or_else(|| (Default::default(), "http".to_string())),
+                .unwrap_or_else(|| {
+                    (
+                        Default::default(),
+                        "http".to_string(),
+                        Default::default(),
+                    )
+                }),
             Err(_) => (
                 sumimi_service::uptime::Rules::default(),
                 "http".to_string(),
+                Default::default(),
             ),
         };
         let ask = sumimi_service::uptime::UptimeAsk {
@@ -1246,6 +1262,7 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             url: url.to_string(),
             org_id: org.clone(),
             rules,
+            control,
             kind,
             max_retries: 0,
             retry_interval_secs: 0,

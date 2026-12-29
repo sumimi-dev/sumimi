@@ -582,6 +582,69 @@ fn details_of(err: &ureq::Error) -> Option<String> {
     Some(serde_json::Value::Object(document).to_string())
 }
 
+/// **A window in which the monitor is not judged.**
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Window {
+    /// When the window opens.
+    #[serde(default)]
+    pub from: Option<NaiveDateTime>,
+    /// When it closes. Nothing means "until further notice".
+    #[serde(default)]
+    pub to: Option<NaiveDateTime>,
+}
+
+/// **What the monitor does about itself** — paused, and the windows in which
+/// it is not to be judged.
+///
+/// It lives in the same JSON text as the rules (that column is one text), but
+/// it is a different thing: **the rules say what counts as up, this says
+/// whether we ask at all.**
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Control {
+    /// **Paused** — the monitor is not asked.
+    #[serde(default)]
+    pub paused: Option<bool>,
+    /// The windows in which it is not judged.
+    #[serde(default)]
+    pub maintenance: Option<Vec<Window>>,
+}
+
+impl Control {
+    /// **The control of a target** — it is read out of the same text as the
+    /// rules.
+    pub fn of(target: &UptimeTarget) -> Control {
+        serde_json::from_str(&target.rules).unwrap_or_default()
+    }
+
+    /// **Is the monitor to be judged at this moment?** — `None` when it is,
+    /// and the reason when it is not.
+    ///
+    /// **A paused monitor and a monitor under a window are not failures** —
+    /// they are not judged, so the status is maintenance (Kuma's third
+    /// state).
+    pub fn blocks(&self, at: NaiveDateTime) -> Option<String> {
+        if self.paused.unwrap_or(false) {
+            return Some("the monitor is paused".to_string());
+        }
+        if self.in_window(at) {
+            return Some("a maintenance window covers it".to_string());
+        }
+        None
+    }
+
+    /// **Is a window over it right now?** — the server's clock, so the page
+    /// and the server agree about it.
+    pub fn in_window(&self, at: NaiveDateTime) -> bool {
+        self.maintenance.iter().flatten().any(|window| {
+            let open = window.from.map(|from| at >= from).unwrap_or(true);
+            let closed = window.to.map(|to| at < to).unwrap_or(true);
+            open && closed
+        })
+    }
+}
+
 /// **How long one attempt may take** — the target's own timeout, or the
 /// instance's when the monitor does not say.
 ///
@@ -609,6 +672,9 @@ pub struct UptimeAsk {
     pub org_id: String,
     /// What counts as up.
     pub rules: Rules,
+    /// **What the monitor does about itself** — paused, and the windows in
+    /// which it is not judged.
+    pub control: Control,
     /// **The kind of monitor** — it decides the probe.
     pub kind: String,
     /// How many times one round tries again.
@@ -741,10 +807,34 @@ impl Checker {
             url,
             org_id,
             rules,
+            control,
             kind,
             ..
         } = ask;
         let at = crate::db::now();
+
+        // **Is the monitor paused, or is a window over it?** — then it is not
+        // judged at all, and the status is maintenance: not a failure, and not
+        // an answer either.
+        if let Some(reason) = control.blocks(at) {
+            return UptimeCheck {
+                org_id: org_id.to_string(),
+                target_id: target_id.to_string(),
+                url: Some(url.to_string()),
+                monitor_type: kind.to_string(),
+                at,
+                status: if is_final { STATUS_MAINTENANCE } else { STATUS_PENDING },
+                http_code: None,
+                transport_code: None,
+                latency_ms: None,
+                attempt_no,
+                is_final,
+                error: Some(reason),
+                details: None,
+                network_ok: None,
+            };
+        }
+
         let (status, http_code, transport_code, latency_ms, error, details, network_ok) =
             match probe_for(kind) {
                 None => (
