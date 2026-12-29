@@ -1,21 +1,23 @@
-//! **The agent index, in the shape it should have** — one wide table, five
+//! **The agent index, in the shape it should have** — one wide table, six
 //! kinds of row, nothing dropped.
 //!
 //! The transcripts are JSONL: one line per message, and a message carries an
 //! array of blocks. The index takes both apart and puts them in one table:
 //!
 //! - `kind = 'message'` — one row per message, carrying the message's own
-//!   attributes (its uuid, its role, its model, its moment, **its tokens**);
+//!   attributes (its id, its role, its model, its moment, **its tokens**);
 //! - `kind = 'text'` / `'thinking'` — one row per block of prose;
 //! - `kind = 'tool_call'` — one row per tool call, carrying **the call and
 //!   its result together** (the input, the output, whether it failed, how
 //!   long it took);
+//! - `kind = 'compaction'` — one row per compaction boundary;
 //! - `kind = 'meta'` — one row per metadata line (the title, the permission
 //!   mode, the last prompt), its payload in the open column.
 //!
 //! **The tokens live on the message row only.** A message with three blocks
-//! has one row carrying its usage, so `sum(out_tok)` counts it once — the
-//! properties of a message repeat across its blocks, but a measure does not.
+//! has one row carrying its usage, so `sum(usage_output_tokens)` counts it
+//! once — the properties of a message repeat across its blocks, but a
+//! measure does not.
 //!
 //! **The result belongs to the call.** A tool's output is not the user's
 //! words; it is the tool's answer, delivered in the user's turn. Folding it
@@ -25,6 +27,13 @@
 //!
 //! It also makes the table smaller: one row per call instead of two, so the
 //! columns that repeat per row are paid half as often.
+//!
+//! **The table is the agents' table, not one agent's.** Every row says which
+//! agent wrote it (`producer`), which build (`producer_version`), and which
+//! model provider was behind the model (`provider`). The identity columns
+//! hold what the source called a thing (`src_id`, `src_parent_id`) — the
+//! four agents do not agree on what an id is, and the table does not invent
+//! one they would have to be translated into.
 //!
 //! ```bash
 //! cargo run --release --example agent_index_exp -p sumimi-service -- \
@@ -39,14 +48,25 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// **Which agent wrote the rows** — the table is the agents' table, and every
+/// row says which one it came from.
+const PRODUCER: &str = "claude_code";
+
 const DDL: &str = "
 CREATE TABLE agent_event (
+    -- **who wrote this row** — which agent, which build of it, which provider
+    -- served the model. The table is the agents' table, not one agent's.
+    producer         VARCHAR,
+    producer_version VARCHAR,
+    provider         VARCHAR,
     -- **identity**
     session_id     VARCHAR,
     agent_id       VARCHAR,
     slug           VARCHAR,
-    msg_uuid       VARCHAR,
-    parent_msg_uuid VARCHAR,
+    src_id         VARCHAR,
+    src_parent_id  VARCHAR,
+    parent_session_id VARCHAR,
+    parent_call_id VARCHAR,
     -- **what this row is**
     kind           VARCHAR,
     ord            SMALLINT,
@@ -55,28 +75,26 @@ CREATE TABLE agent_event (
     role           VARCHAR,
     model          VARCHAR,
     ts             TIMESTAMP,
-    in_tok         BIGINT,
-    out_tok        BIGINT,
-    cache_read     BIGINT,
-    cache_write    BIGINT,
+    usage_input_tokens  BIGINT,
+    usage_output_tokens BIGINT,
+    usage_cache_read_input_tokens  BIGINT,
+    usage_cache_write_input_tokens BIGINT,
+    usage_reasoning_output_tokens BIGINT,
     cache_5m       BIGINT,
     cache_1h       BIGINT,
-    thinking_tok   BIGINT,
     cwd            VARCHAR,
     git_branch     VARCHAR,
     is_sidechain     BOOLEAN,
     user_type        VARCHAR,
     entrypoint       VARCHAR,
-    version          VARCHAR,
     request_id       VARCHAR,
-    message_id       VARCHAR,
+    response_id      VARCHAR,
     service_tier     VARCHAR,
     stop_reason      VARCHAR,
     is_api_error     BOOLEAN,
     permission_mode  VARCHAR,
-    launched_by_block_id VARCHAR,
     -- **the block's own attributes**
-    block_id       VARCHAR,
+    call_id        VARCHAR,
     tool_name      VARCHAR,
     t_text         VARCHAR,
     t_thinking     VARCHAR,
@@ -363,8 +381,8 @@ fn write_rows(
             let session = v.get("sessionId").and_then(Value::as_str).unwrap_or_default().to_string();
             let agent_id = v.get("agentId").and_then(Value::as_str).unwrap_or_default().to_string();
             let slug = v.get("slug").and_then(Value::as_str).unwrap_or_default().to_string();
-            let msg_uuid = v.get("uuid").and_then(Value::as_str).unwrap_or_default().to_string();
-            let parent_msg_uuid = v.get("parentUuid").and_then(Value::as_str).unwrap_or_default().to_string();
+            let src_id = v.get("uuid").and_then(Value::as_str).unwrap_or_default().to_string();
+            let src_parent_id = v.get("parentUuid").and_then(Value::as_str).unwrap_or_default().to_string();
             let ts = v
                 .get("timestamp")
                 .and_then(Value::as_str)
@@ -378,21 +396,26 @@ fn write_rows(
             if line_type != "user" && line_type != "assistant" {
                 let attrs = serde_json::to_string(&v).unwrap_or_default();
                 text_bytes += attrs.len() as u64;
+                let kind = match v.get("subtype").and_then(Value::as_str) {
+                    Some("compact_boundary") => "compaction",
+                    _ => "meta",
+                };
                 let r = Row {
+                    producer: PRODUCER.to_string(),
+                    producer_version: v.get("version").and_then(Value::as_str).map(str::to_string),
                     session_id: session.clone(),
                     agent_id: agent_id.clone(),
                     slug: slug.clone(),
-                    msg_uuid: msg_uuid.clone(),
-                    parent_msg_uuid: parent_msg_uuid.clone(),
-                    kind: "meta".to_string(),
+                    src_id: src_id.clone(),
+                    src_parent_id: src_parent_id.clone(),
+                    parent_call_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
+                    kind: kind.to_string(),
                     msg_type: Some(line_type.to_string()),
                     is_sidechain: v.get("isSidechain").and_then(Value::as_bool),
                     user_type: v.get("userType").and_then(Value::as_str).map(str::to_string),
                     entrypoint: v.get("entrypoint").and_then(Value::as_str).map(str::to_string),
-                    version: v.get("version").and_then(Value::as_str).map(str::to_string),
                     request_id: v.get("requestId").and_then(Value::as_str).map(str::to_string),
                     permission_mode: v.get("permissionMode").and_then(Value::as_str).map(str::to_string),
-                    launched_by_block_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                     attrs: Some(attrs),
                     ..Default::default()
                 };
@@ -420,31 +443,32 @@ fn write_rows(
                 .and_then(Value::as_i64)
                 .unwrap_or(0);
             let r = Row {
+                producer: PRODUCER.to_string(),
+                producer_version: v.get("version").and_then(Value::as_str).map(str::to_string),
                 session_id: session.clone(),
                 agent_id: agent_id.clone(),
                 slug: slug.clone(),
-                msg_uuid: msg_uuid.clone(),
-                parent_msg_uuid: parent_msg_uuid.clone(),
+                src_id: src_id.clone(),
+                src_parent_id: src_parent_id.clone(),
+                parent_call_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                 kind: "message".to_string(),
                 msg_type: Some(line_type.to_string()),
                 is_sidechain: v.get("isSidechain").and_then(Value::as_bool),
                 user_type: v.get("userType").and_then(Value::as_str).map(str::to_string),
                 entrypoint: v.get("entrypoint").and_then(Value::as_str).map(str::to_string),
-                version: v.get("version").and_then(Value::as_str).map(str::to_string),
                 request_id: v.get("requestId").and_then(Value::as_str).map(str::to_string),
                 permission_mode: v.get("permissionMode").and_then(Value::as_str).map(str::to_string),
-                message_id: msg.and_then(|m| m.get("id")).and_then(Value::as_str).map(str::to_string),
+                response_id: msg.and_then(|m| m.get("id")).and_then(Value::as_str).map(str::to_string),
                 service_tier: msg.and_then(|m| m.get("service_tier")).and_then(Value::as_str).map(str::to_string),
                 stop_reason: msg.and_then(|m| m.get("stop_reason")).and_then(Value::as_str).map(str::to_string),
                 is_api_error: v.get("isApiErrorMessage").and_then(Value::as_bool),
-                launched_by_block_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                 role: msg.and_then(|m| m.get("role")).and_then(Value::as_str).map(str::to_string),
                 model: msg.and_then(|m| m.get("model")).and_then(Value::as_str).map(str::to_string),
                 ts: Some(ts),
-                in_tok: Some(g("input_tokens")),
-                out_tok: Some(g("output_tokens")),
-                cache_read: Some(g("cache_read_input_tokens")),
-                cache_write: Some(g("cache_creation_input_tokens")),
+                usage_input_tokens: Some(g("input_tokens")),
+                usage_output_tokens: Some(g("output_tokens")),
+                usage_cache_read_input_tokens: Some(g("cache_read_input_tokens")),
+                usage_cache_write_input_tokens: Some(g("cache_creation_input_tokens")),
                 cache_5m: Some(
                     cache_creation
                         .and_then(|c| c.get("ephemeral_5m_input_tokens"))
@@ -457,9 +481,12 @@ fn write_rows(
                         .and_then(Value::as_i64)
                         .unwrap_or(0),
                 ),
-                thinking_tok: Some(thinking_tok),
+                usage_reasoning_output_tokens: Some(thinking_tok),
                 cwd: cwd.clone(),
                 git_branch: git_branch.clone(),
+                provider: provider_of(
+                    msg.and_then(|m| m.get("model")).and_then(Value::as_str),
+                ),
                 attrs: rest_of_line(&v, msg),
                 ..Default::default()
             };
@@ -559,16 +586,18 @@ fn write_rows(
                 text_bytes += t_thinking.as_ref().map(|t| t.len()).unwrap_or(0) as u64;
                 text_bytes += t_result.as_ref().map(|t| t.len()).unwrap_or(0) as u64;
                 let r = Row {
+                    producer: PRODUCER.to_string(),
+                    producer_version: v.get("version").and_then(Value::as_str).map(str::to_string),
                     session_id: session.clone(),
                     agent_id: agent_id.clone(),
                     slug: slug.clone(),
-                    msg_uuid: msg_uuid.clone(),
-                    parent_msg_uuid: parent_msg_uuid.clone(),
+                    src_id: src_id.clone(),
+                    src_parent_id: src_parent_id.clone(),
+                    parent_call_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                     kind: kind.to_string(),
                     ord,
-                    launched_by_block_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                     msg_type: Some(line_type.to_string()),
-                    block_id: Some(block_id.to_string()),
+                    call_id: Some(block_id.to_string()),
                     tool_name: Some(tool_name.to_string()),
                     t_text,
                     t_thinking,
@@ -606,38 +635,41 @@ fn write_rows(
 /// **One row** — every field of it, so the append has one place to count.
 #[derive(Default)]
 struct Row {
+    producer: String,
+    producer_version: Option<String>,
+    provider: Option<String>,
     session_id: String,
     agent_id: String,
     slug: String,
-    msg_uuid: String,
-    parent_msg_uuid: String,
+    src_id: String,
+    src_parent_id: String,
+    parent_session_id: Option<String>,
+    parent_call_id: Option<String>,
     kind: String,
     ord: i16,
     msg_type: Option<String>,
     role: Option<String>,
     model: Option<String>,
     ts: Option<chrono::NaiveDateTime>,
-    in_tok: Option<i64>,
-    out_tok: Option<i64>,
-    cache_read: Option<i64>,
-    cache_write: Option<i64>,
+    usage_input_tokens: Option<i64>,
+    usage_output_tokens: Option<i64>,
+    usage_cache_read_input_tokens: Option<i64>,
+    usage_cache_write_input_tokens: Option<i64>,
+    usage_reasoning_output_tokens: Option<i64>,
     cache_5m: Option<i64>,
     cache_1h: Option<i64>,
-    thinking_tok: Option<i64>,
     cwd: Option<String>,
     git_branch: Option<String>,
     is_sidechain: Option<bool>,
     user_type: Option<String>,
     entrypoint: Option<String>,
-    version: Option<String>,
     request_id: Option<String>,
-    message_id: Option<String>,
+    response_id: Option<String>,
     service_tier: Option<String>,
     stop_reason: Option<String>,
     is_api_error: Option<bool>,
     permission_mode: Option<String>,
-    launched_by_block_id: Option<String>,
-    block_id: Option<String>,
+    call_id: Option<String>,
     tool_name: Option<String>,
     t_text: Option<String>,
     t_thinking: Option<String>,
@@ -665,19 +697,37 @@ struct Row {
 /// is the order of the `CREATE TABLE` above.
 fn append(app: &mut duckdb::Appender, r: &Row) -> Result<()> {
     app.append_row(params![
-        r.session_id, r.agent_id, r.slug, r.msg_uuid, r.parent_msg_uuid, r.kind, r.ord,
+        r.producer, r.producer_version, r.provider,
+        r.session_id, r.agent_id, r.slug, r.src_id, r.src_parent_id,
+        r.parent_session_id, r.parent_call_id,
+        r.kind, r.ord,
         r.msg_type, r.role, r.model, r.ts,
-        r.in_tok, r.out_tok, r.cache_read, r.cache_write, r.cache_5m, r.cache_1h, r.thinking_tok,
-        r.cwd, r.git_branch, r.is_sidechain, r.user_type, r.entrypoint, r.version,
-        r.request_id, r.message_id, r.service_tier, r.stop_reason, r.is_api_error, r.permission_mode,
-        r.launched_by_block_id,
-        r.block_id, r.tool_name, r.t_text, r.t_thinking, r.t_result, r.in_cmd, r.cmd_prog, r.cmd_args,
-        r.in_file, r.in_pattern, r.in_url, r.in_query, r.in_desc, r.in_extra,
+        r.usage_input_tokens, r.usage_output_tokens,
+        r.usage_cache_read_input_tokens, r.usage_cache_write_input_tokens,
+        r.usage_reasoning_output_tokens,
+        r.cache_5m, r.cache_1h,
+        r.cwd, r.git_branch, r.is_sidechain, r.user_type, r.entrypoint,
+        r.request_id, r.response_id, r.service_tier, r.stop_reason, r.is_api_error,
+        r.permission_mode,
+        r.call_id, r.tool_name, r.t_text, r.t_thinking, r.t_result,
+        r.in_cmd, r.cmd_prog, r.cmd_args, r.in_file, r.in_pattern, r.in_url, r.in_query,
+        r.in_desc, r.in_extra,
         r.is_error, r.ts_result, r.duration_ms,
         r.result_stderr, r.result_original, r.result_patch, r.result_interrupted,
         r.attrs,
     ])?;
     Ok(())
+}
+
+/// **Which provider served the model** — the transcript names the model and
+/// nothing else, so the provider is read off the model name.
+fn provider_of(model: Option<&str>) -> Option<String> {
+    let m = model?.to_ascii_lowercase();
+    if m.contains("claude") {
+        Some("anthropic".to_string())
+    } else {
+        None
+    }
 }
 
 /// **The rows by kind.**
@@ -695,7 +745,7 @@ fn kinds(conn: &Connection) -> Result<Vec<(String, i64)>> {
 fn questions() -> Vec<(&'static str, &'static str)> {
     vec![
         ("the sessions, newest first", "SELECT slug, count(*) FROM agent_event WHERE kind='message' GROUP BY 1 ORDER BY 1 DESC LIMIT 1"),
-        ("the cost of one session", "SELECT model, sum(out_tok), sum(cache_read) FROM agent_event WHERE kind='message' AND session_id=(SELECT session_id FROM agent_event WHERE kind='message' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1) GROUP BY 1"),
+        ("the cost of one session", "SELECT model, sum(usage_output_tokens), sum(usage_cache_read_input_tokens) FROM agent_event WHERE kind='message' AND session_id=(SELECT session_id FROM agent_event WHERE kind='message' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1) GROUP BY 1"),
         ("the calls that failed", "SELECT tool_name, count(*) FROM agent_event WHERE kind='tool_call' AND is_error GROUP BY 1 ORDER BY 2 DESC LIMIT 1"),
         ("the slowest calls", "SELECT tool_name, duration_ms FROM agent_event WHERE kind='tool_call' ORDER BY duration_ms DESC LIMIT 1"),
         ("who touched a file", "SELECT tool_name, count(*) FROM agent_event WHERE in_file IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 1"),
