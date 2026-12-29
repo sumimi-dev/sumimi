@@ -91,7 +91,8 @@ CREATE TABLE row (
     snapshot_version BIGINT,
     snapshot_time   TIMESTAMP,
     attachment_type VARCHAR,
-    meta_payload    VARCHAR
+    meta_payload    VARCHAR,
+    raw_line       VARCHAR
 );
 ";
 
@@ -161,6 +162,22 @@ fn main() -> Result<()> {
         "  the same rows as json: {:.1} MB  ({}) — give it to xz next",
         fs::metadata(&ndjson)?.len() as f64 / 1e6,
         ndjson.display()
+    );
+
+    // The other shape: the original line, and only the columns that make it
+    // searchable. The parsed columns are then redundant — the line has them.
+    let pq2 = out.join("raw_only.parquet");
+    let _ = fs::remove_file(&pq2);
+    conn.execute_batch(&format!(
+        "COPY (SELECT row_id, src_path, line_no, part, session_id, msg_uuid, parent_uuid, parent_row_id,
+                ts, msg_type, role, model, block_type, block_id, tool_name,
+                in_tok, out_tok, cache_read, cache_write, is_error, is_sidechain, raw_line
+         FROM row) TO '{}' ({options})",
+        pq2.display()
+    ))?;
+    println!(
+        "  only the original line plus the index columns: {:.1} MB",
+        fs::metadata(&pq2)?.len() as f64 / 1e6
     );
 
     // The per-column bill.
@@ -234,6 +251,7 @@ struct Row {
     snapshot_time: Option<chrono::NaiveDateTime>,
     attachment_type: Option<String>,
     meta_payload: Option<String>,
+    raw_line: Option<String>,
 }
 
 /// **The one place the row meets the table** — the order of the fields here
@@ -250,7 +268,7 @@ fn append(app: &mut duckdb::Appender, r: &Row) -> Result<()> {
         r.source_tool_uuid, r.prompt_id,
         r.result_stderr, r.result_original, r.result_patch, r.result_interrupted,
         r.snapshot_path, r.snapshot_backup, r.snapshot_version, r.snapshot_time,
-        r.attachment_type, r.meta_payload,
+        r.attachment_type, r.meta_payload, r.raw_line,
     ])?;
     Ok(())
 }
@@ -335,6 +353,7 @@ fn load(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                 cache_write: g("cache_creation_input_tokens"),
                 is_sidechain: v.get("isSidechain").and_then(Value::as_bool).unwrap_or(false),
                 block_type: block_type.to_string(),
+                raw_line: Some(line.to_string()),
                 ..Default::default()
             };
 
