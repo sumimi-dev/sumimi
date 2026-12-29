@@ -730,6 +730,48 @@ answers.
 
 ---
 
+## 8b. The archive: the verbatim layer
+
+**The index is a derivation; the archive is the source.** Claude Code
+prunes its transcripts (nothing on this machine is older than 60 days), so
+the product keeps its own copy of the raw lines — and the two layers do
+different jobs:
+
+| | the index | the archive |
+|---|---|---|
+| what it is | the parsed rows in Parquet | the raw JSONL, verbatim, compressed |
+| what it answers | the three pillars, in SQL | "show me the original line" |
+| what it costs | 119.3 MB (17.3x) | 287 MB (xz) or 354 MB (zstd) |
+| how it is read | a query, 0.08 s | decompress and grep, 12–70 s |
+
+**Two layers is what the platforms do** (read from their sources, §9):
+Langfuse keeps the payloads in a blob store beside its ClickHouse tables
+(encrypted); LangSmith moves the big payloads to S3 and keeps the pointer;
+agentsview has a `docbank` beside its SQLite; Honeycomb has an S3 archive
+it can restore from; Claude Code itself keeps `file-history` beside the
+transcripts; OpenCode keeps a snapshot repo beside its database. The ones
+that do not copy — ccusage, claude-view — are betting the source survives.
+
+**The archive format, measured on this machine's 2.2 GB of transcripts:**
+
+| | size | write | read back |
+|---|---|---|---|
+| the raw tar | 2.23 GB | — | — |
+| **xz -9** | **287.4 MB (7.7x)** | 95 s | **69.7 s** |
+| **zstd -19** | 354.4 MB (6.3x) | 77 s | **12.5 s** |
+
+**xz is 19% smaller and 5.6x slower to read.** The archive exists to be
+dug into, so the read-back decides it: **zstd -19**.
+
+**The index points into the archive.** A row that says the agent ran
+something must be able to lead to the original line — that is what makes
+the archive an audit trail rather than a second copy — so the index keeps
+`src_path` and `line_no` (about 0.7 MB on 900 thousand rows).
+
+**What this makes the product:** three layers, not two stores — the hot
+table, the cold shards, and the verbatim archive — and one rule: **the
+index may be wrong; the archive may not.**
+
 ## 9. What the existing tools do — the survey
 
 Read from source, not from the READMEs. Full detail in the issue that
