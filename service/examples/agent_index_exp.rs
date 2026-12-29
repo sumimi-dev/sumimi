@@ -238,7 +238,54 @@ fn main() -> Result<()> {
             let codex_root = PathBuf::from(&home).join(".codex/sessions");
             let codex_files = transcripts(&codex_root)?;
             let (r4, t4) = write_codex(&conn, &codex_files)?;
-            (r1 + r2 + r3 + r4, t1 + t2 + t3 + t4, raw_bytes)
+            // **A bench keeps each run's storage in its own directory**, so
+            // the bench's runs are read too — the same directories the
+            // collector's own roots point at.
+            let mut r5 = 0;
+            let mut t5 = 0;
+            let bench = PathBuf::from("/tmp/bench/runs");
+            if bench.exists() {
+                let mut pi_roots: Vec<String> = Vec::new();
+                let mut oc_roots: Vec<String> = Vec::new();
+                let mut cx_roots: Vec<String> = Vec::new();
+                for agent in ["pi", "opencode", "codex"] {
+                    let dir = bench.join(agent);
+                    let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+                    for e in entries.flatten() {
+                        let w = e.path();
+                        match agent {
+                            "pi" => pi_roots.push(w.join("pi").to_string_lossy().to_string()),
+                            "opencode" => {
+                                let db = w.join("data/opencode/opencode.db");
+                                if db.exists() {
+                                    oc_roots.push(db.to_string_lossy().to_string());
+                                }
+                            }
+                            _ => cx_roots.push(w.join("codex/sessions").to_string_lossy().to_string()),
+                        }
+                    }
+                }
+                if !pi_roots.is_empty() {
+                    let files: Vec<PathBuf> = pi_roots.iter().flat_map(|r| transcripts(Path::new(r)).unwrap_or_default()).collect();
+                    let (a, b) = write_pi(&conn, &files)?;
+                    r5 += a;
+                    t5 += b;
+                }
+                if !oc_roots.is_empty() {
+                    for r in &oc_roots {
+                        let (a, b) = write_opencode(&conn, Path::new(r))?;
+                        r5 += a;
+                        t5 += b;
+                    }
+                }
+                if !cx_roots.is_empty() {
+                    let files: Vec<PathBuf> = cx_roots.iter().flat_map(|r| transcripts(Path::new(r)).unwrap_or_default()).collect();
+                    let (a, b) = write_codex(&conn, &files)?;
+                    r5 += a;
+                    t5 += b;
+                }
+            }
+            (r1 + r2 + r3 + r4 + r5, t1 + t2 + t3 + t4 + t5, raw_bytes)
         }
         "codex" => {
             // **Several roots** — a batch keeps each run's storage in its
