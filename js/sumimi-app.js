@@ -125,6 +125,10 @@
     'otel.metrics': { en: 'The metrics', zh: '指标', ja: 'メトリクス', es: 'Las métricas' },
     'otel.empty': { en: 'Nothing yet', zh: '还没有', ja: 'まだない', es: 'Nada todavía' },
     'otel.services': { en: 'The services', zh: '服务', ja: 'サービス', es: 'Los servicios' },
+    'otel.serviceCount': { en: '{n} services', zh: '{n} 个服务', ja: '{n} サービス', es: '{n} servicios' },
+    'otel.allServices': { en: 'all', zh: '全部', ja: 'すべて', es: 'todos' },
+    'otel.tabLogs': { en: 'Logs', zh: '日志', ja: 'ログ', es: 'Registros' },
+    'otel.tabMetrics': { en: 'Metrics', zh: '指标', ja: 'メトリクス', es: 'Métricas' },
     'otel.tileResources': { en: 'services', zh: '服务', ja: 'サービス', es: 'servicios' },
     'otel.tileLogsPerMinute': { en: 'logs a minute', zh: '每分钟日志', ja: '1分あたりのログ', es: 'registros por minuto' },
     'otel.tileErrorsPerMinute': { en: 'errors a minute', zh: '每分钟错误', ja: '1分あたりのエラー', es: 'errores por minuto' },
@@ -950,6 +954,8 @@
     otelSearch: '',
     /** The metric whose series is on screen. */
     otelMetric: '',
+    /** Which of the two panes of the right column is open: 'logs' or 'metrics'. */
+    otelPanel: 'logs',
     /**
      * Whether the instance's debug mode is on.
      *
@@ -1880,6 +1886,7 @@
     }
     if (params.q) state.otelSearch = params.q;
     if (params.metric) state.otelMetric = params.metric;
+    if (params.panel === 'metrics') state.otelPanel = 'metrics';
 
     // **The window in the URL belongs to whoever is on screen**: the site's,
     // when a site is open, and the wall's otherwise.
@@ -1954,6 +1961,7 @@
       }
       if (state.otelSearch) parts.push('q=' + encodeURIComponent(state.otelSearch));
       if (state.otelMetric) parts.push('metric=' + encodeURIComponent(state.otelMetric));
+      if (state.otelPanel === 'metrics') parts.push('panel=metrics');
     }
 
     FILTER_DEFS.forEach(function (def) {
@@ -5495,6 +5503,16 @@
   var otelSearchTimer = null;
 
   /**
+   * **Where the list is scrolled to** ⇒ ⇒ — it is kept across the repaints
+   * ⇒ ⇒ (the list is drawn again every thirty seconds ⇒ ⇒ — and a reader
+   * who is reading should not be sent back to the top ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+   */
+  var otelLogScroll = 0;
+
+  /** **The list goes back to the top** ⇒ ⇒ — the filters changed ⇒ ⇒ ⇒. */
+  var otelLogScrollReset = false;
+
+  /**
    * **The fixture** — the server's shapes in miniature.
    *
    * **It is used only when a request fails** ⇒ ⇒ — the endpoints may not be
@@ -5506,6 +5524,10 @@
 
   /**
    * The telemetry page — **the wall's own page for the telemetry.**
+   *
+   * ⇒ ⇒ **Two columns, and the page does not scroll** ⇒ ⇒ — the services on
+   * the left ⇒ ⇒ (narrow, their own list) and the work on the right ⇒ ⇒
+   * (the logs, which are the page's reason to exist) ⇒ ⇒ ⇒.
    */
   function renderOtel() {
     if (!wallRoot) return;
@@ -5519,21 +5541,105 @@
 
     // **The head** — the title, and the four numbers that lead.
     inner.appendChild(otelHead());
-    // **The shape of the window** — the volume, and the decomposition.
-    inner.appendChild(el('div', { class: 'otel-shape', id: 'sumimi-otel-shape' }));
-    // **The filters** — the severities, the service and the text.
-    inner.appendChild(otelFilters());
-    // **The services** — one card each.
-    inner.appendChild(el('h3', { class: 'otel-head', text: t('otel.services') }));
-    inner.appendChild(el('div', { class: 'otel-services', id: 'sumimi-otel-services' }));
+
+    // **The two columns** ⇒ ⇒ — the services on the left, the work on the
+    // right ⇒ ⇒ ⇒.
+    var main = el('div', { class: 'otel-main' });
+    inner.appendChild(main);
+
+    // — the left: the services —
+    var side = el('aside', { class: 'otel-side' });
+    side.appendChild(el('div', { class: 'otel-side-head' }, [
+      el('h3', { class: 'otel-side-title', id: 'sumimi-otel-service-count', text: '' }),
+      el('button', {
+        type: 'button',
+        class: 'btn btn-ghost btn-sm otel-side-all',
+        text: t('otel.allServices'),
+        title: t('otel.filterAll'),
+        onclick: function () { otelSelectService(''); }
+      })
+    ]));
+    side.appendChild(el('div', { class: 'otel-services', id: 'sumimi-otel-services' }));
+    main.appendChild(side);
+
+    // — the right: the shape of the window, the two panes —
+    var col = el('section', { class: 'otel-col' });
+    // **The shape of the window** ⇒ ⇒ — a thin band at the top of the major
+    // column ⇒ ⇒ (it is the wall's headline ⇒ ⇒ — but it must not push the
+    // log list down ⇒ ⇒ ⇒).
+    col.appendChild(el('div', { class: 'otel-shape', id: 'sumimi-otel-shape' }));
+    col.appendChild(otelTabs());
     // **The logs** — the newest of them, and the cursor to the next page.
-    inner.appendChild(el('h3', { class: 'otel-head', text: t('otel.logs') }));
-    inner.appendChild(el('div', { class: 'otel-logs', id: 'sumimi-otel-logs' }));
+    var logPane = el('div', { class: 'otel-pane', id: 'sumimi-otel-pane-logs' });
+    logPane.appendChild(otelFilters());
+    logPane.appendChild(el('div', { class: 'otel-logs', id: 'sumimi-otel-logs' }));
+    // **The foot of the list** ⇒ ⇒ — what it is showing, and the cursor ⇒ ⇒
+    // (both of them stay on the screen ⇒ ⇒ — the list scrolls, they do not
+    // ⇒ ⇒ ⇒).
+    logPane.appendChild(el('div', { class: 'otel-logs-foot', id: 'sumimi-otel-logs-foot' }));
+    col.appendChild(logPane);
     // **The metrics** — the names, and the one that is drawn.
-    inner.appendChild(el('h3', { class: 'otel-head', text: t('otel.metrics') }));
-    inner.appendChild(el('div', { class: 'otel-metrics', id: 'sumimi-otel-metrics' }));
+    var metricPane = el('div', { class: 'otel-pane', id: 'sumimi-otel-pane-metrics' });
+    metricPane.appendChild(el('div', { class: 'otel-metrics', id: 'sumimi-otel-metrics' }));
+    col.appendChild(metricPane);
+    main.appendChild(col);
 
     paintOtel();
+  }
+
+  /**
+   * **The two panes** — the logs and the metrics, one at a time.
+   *
+   * **The metrics are a tab and not a section** ⇒ ⇒ — the logs are the
+   * page's reason to exist ⇒ ⇒ ⇒ (a third block under the list would push
+   * it down again ⇒ ⇒ ⇒ — the thing the owner complained about) ⇒ ⇒ ⇒.
+   */
+  function otelTabs() {
+    var tabs = el('div', { class: 'otel-tabs', role: 'tablist' });
+    [['logs', 'otel.tabLogs', 'otel.logs'], ['metrics', 'otel.tabMetrics', 'otel.metrics']]
+      .forEach(function (pair) {
+        tabs.appendChild(el('button', {
+          type: 'button',
+          class: 'otel-tab is-' + pair[0],
+          role: 'tab',
+          id: 'sumimi-otel-tab-' + pair[0],
+          'aria-controls': 'sumimi-otel-pane-' + pair[0],
+          'aria-selected': 'false',
+          title: t(pair[2]),
+          text: t(pair[1]),
+          onclick: function () { otelSetPanel(pair[0]); }
+        }));
+      });
+    return tabs;
+  }
+
+  /**
+   * **Open one of the two panes** ⇒ ⇒ — and say which one it is in the
+   * address ⇒ ⇒ (a view can be shared ⇒ ⇒ ⇒).
+   */
+  function otelSetPanel(name) {
+    state.otelPanel = (name === 'metrics') ? 'metrics' : 'logs';
+    writeHashState();
+    otelSyncPanes();
+    // **The curve is drawn in the box it is given** ⇒ ⇒ — and the box only
+    // has a size once the pane is open ⇒ ⇒ ⇒.
+    if (state.otelPanel === 'metrics') paintOtelMetrics();
+  }
+
+  /** **Which pane is open** ⇒ ⇒ — the tabs and the panes agree. */
+  function otelSyncPanes() {
+    var metrics = state.otelPanel === 'metrics';
+    var logPane = document.getElementById('sumimi-otel-pane-logs');
+    var metricPane = document.getElementById('sumimi-otel-pane-metrics');
+    if (logPane) logPane.classList.toggle('is-on', !metrics);
+    if (metricPane) metricPane.classList.toggle('is-on', metrics);
+    ['logs', 'metrics'].forEach(function (name) {
+      var tab = document.getElementById('sumimi-otel-tab-' + name);
+      if (!tab) return;
+      var on = (name === 'metrics') === metrics;
+      tab.classList.toggle('is-on', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
   }
 
   /**
@@ -5559,16 +5665,6 @@
   function otelFilters() {
     var chips = el('div', { class: 'otel-sev-chips', id: 'sumimi-otel-chips' });
 
-    var select = el('select', {
-      class: 'select otel-service-select',
-      id: 'sumimi-otel-service',
-      title: t('otel.filterService'),
-      'aria-label': t('otel.filterService'),
-      onchange: function (event) {
-        otelSelectService(event.target.value || '');
-      }
-    });
-
     var search = el('input', {
       type: 'search',
       class: 'field-input otel-search',
@@ -5593,14 +5689,13 @@
       onclick: function () { otelClearFilters(); }
     });
 
+    // **The service is not a dropdown here** ⇒ ⇒ — it is the list on the
+    // left ⇒ ⇒ (a second way to say the same thing is the redundancy the
+    // owner asked to lose ⇒ ⇒ ⇒).
     return el('div', { class: 'otel-filters' }, [
       el('div', { class: 'otel-filter-group' }, [
         el('span', { class: 'otel-filter-label', text: t('otel.filterSeverity') }),
         chips
-      ]),
-      el('div', { class: 'otel-filter-group' }, [
-        el('span', { class: 'otel-filter-label', text: t('otel.filterService') }),
-        select
       ]),
       el('div', { class: 'otel-filter-group' }, [search]),
       clear
@@ -5615,6 +5710,7 @@
     paintOtelServices();
     paintOtelLogs();
     paintOtelMetrics();
+    otelSyncPanes();
   }
 
   /**
@@ -5717,23 +5813,16 @@
     }));
     holder.appendChild(bars);
 
-    var counts = otelSeverityCounts(overview);
-    var parts = [];
-    OTEL_BANDS.forEach(function (band) {
-      var count = counts[band.key] || 0;
-      if (!count) return;
-      parts.push(el('span', { class: 'otel-decomp-part is-' + band.key }, [
-        el('span', { class: 'otel-decomp-name', text: t('otel.sev.' + band.key) }),
-        el('span', { class: 'otel-decomp-count num', text: num(count) })
-      ]));
-    });
-    holder.appendChild(el('p', { class: 'otel-decomp' }, parts.length ? parts : [
-      el('span', { class: 'otel-empty', text: t('otel.emptyWindow') })
-    ]));
+    // **The decomposition of the window is not drawn twice** ⇒ ⇒ — the
+    // severity chips carry the same counts ⇒ ⇒ (one number, one place ⇒ ⇒
+    // — the owner asked to lose the redundancy ⇒ ⇒ ⇒).
+    if (!axis.buckets.length) {
+      holder.appendChild(el('p', { class: 'otel-empty', text: t('otel.emptyWindow') }));
+    }
   }
 
   /**
-   * **The filters, drawn** — the chips with their counts, and the services.
+   * **The filters, drawn** — the chips with their counts.
    *
    * **The chips' counts are the window's** ⇒ ⇒ — they ignore the severity
    * filter itself ⇒ ⇒ (the same rule Datadog uses ⇒ ⇒ — choosing one
@@ -5741,8 +5830,7 @@
    */
   function paintOtelFilters() {
     var chips = document.getElementById('sumimi-otel-chips');
-    var select = document.getElementById('sumimi-otel-service');
-    if (!chips || !select) return;
+    if (!chips) return;
 
     var counts = otelSeverityCounts(otelOverview());
     clear(chips);
@@ -5759,24 +5847,24 @@
         el('span', { class: 'otel-sev-chip-count num', text: num(counts[band.key] || 0) })
       ]));
     });
-
-    var rows = otelServiceRows();
-    clear(select);
-    select.appendChild(el('option', { value: '', text: t('otel.filterAll') }));
-    rows.forEach(function (row) {
-      select.appendChild(el('option', { value: row.id, text: row.name + ' · ' + num(row.logs) }));
-    });
-    select.value = state.otelService;
   }
 
+
   /**
-   * **The services** — one card each, with the number that leads.
+   * **The services** — one entry each, in the column on the left.
    */
   function paintOtelServices() {
     var holder = document.getElementById('sumimi-otel-services');
     if (!holder) return;
     clear(holder);
     var rows = otelServiceRows();
+
+    var counter = document.getElementById('sumimi-otel-service-count');
+    if (counter) {
+      counter.textContent = otelFormat('otel.serviceCount', { n: num(rows.length) });
+      counter.setAttribute('title', t('otel.services'));
+    }
+
     if (!rows.length) {
       holder.appendChild(el('div', { class: 'empty' }, [
         el('p', { class: 'empty-title', text: t('otel.noServices') }),
@@ -5787,37 +5875,40 @@
     var window = otelWindow();
     var axis = otelAxis(otelOverview(), window, otelBucketMs(window));
     rows.forEach(function (row) {
-      holder.appendChild(otelServiceCard(row, axis));
+      holder.appendChild(otelServiceEntry(row, axis));
     });
   }
 
   /**
-   * **One service** — its name, its badges, the number that leads, the strip
-   * and the facts.
+   * **One service** — its name, the number that leads, the errors and the
+   * strip.
+   *
+   * **It is an entry in a narrow column** ⇒ ⇒ — not a card ⇒ ⇒ ⇒ (a card
+   * wants a wide box ⇒ ⇒ — the column is 260px ⇒ ⇒ — and a card's big
+   * number would eat the list ⇒ ⇒ ⇒). **The chosen one says so with the
+   * accent** ⇒ ⇒ — the accent says it before the reader reads a word ⇒ ⇒ ⇒.
    */
-  function otelServiceCard(row, axis) {
+  function otelServiceEntry(row, axis) {
     var selected = state.otelService === row.id;
     var aligned = otelAlign(row.buckets, axis.step);
     var cells = axis.buckets.map(function (bucket) {
       return aligned[bucket.at] || { at: bucket.at, logs: 0, errors: 0 };
     });
 
-    var badges = [];
-    if (row.kind) badges.push(el('span', { class: 'otel-badge is-kind', text: row.kind }));
-    if (row.namespace) badges.push(el('span', { class: 'otel-badge', text: row.namespace }));
-    if (row.version) badges.push(el('span', { class: 'otel-badge', text: row.version }));
-
     var facts = [];
+    if (row.kind) facts.push(row.kind);
+    if (row.namespace) facts.push(row.namespace);
+    if (row.version) facts.push(row.version);
     if (row.instance) facts.push(row.instance);
     if (row.host) facts.push(row.host);
     if (row.id) facts.push(row.id);
 
-    return el('section', {
-      class: 'otel-service' + (selected ? ' is-on' : ''),
+    return el('div', {
+      class: 'otel-svc' + (selected ? ' is-on' : ''),
       role: 'button',
       tabindex: '0',
-      title: selected ? t('otel.serviceSelected') : row.name,
       'aria-pressed': selected ? 'true' : 'false',
+      title: (selected ? t('otel.serviceSelected') + ' · ' : '') + facts.join(' · '),
       onclick: function () { otelSelectService(row.id); },
       onkeydown: function (event) {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -5826,18 +5917,15 @@
         }
       }
     }, [
-      el('div', { class: 'otel-service-head' }, [
-        el('div', { class: 'otel-service-name' }, [
-          el('p', { class: 'otel-service-title', text: row.name }),
-          badges.length ? el('div', { class: 'otel-badges' }, badges) : null
-        ]),
-        el('div', { class: 'otel-service-numbers' }, [
-          el('p', { class: 'otel-service-logs num', text: num(row.logs) }),
-          el('p', { class: 'otel-service-errors num', text: num(row.errors) + ' ' + t('otel.errorCount') })
-        ])
+      el('span', { class: 'otel-svc-head' }, [
+        el('span', { class: 'otel-svc-name', text: row.name }),
+        row.kind ? el('span', { class: 'otel-svc-kind', text: row.kind }) : null
       ]),
-      otelStrip(cells),
-      facts.length ? el('p', { class: 'otel-facts', text: facts.join(' · ') }) : null
+      el('span', { class: 'otel-svc-numbers' }, [
+        el('span', { class: 'otel-svc-logs num', text: num(row.logs) }),
+        el('span', { class: 'otel-svc-errors num', text: num(row.errors) + ' ' + t('otel.errorCount') })
+      ]),
+      otelStrip(cells)
     ]);
   }
 
@@ -5917,8 +6005,18 @@
    */
   function paintOtelLogs() {
     var holder = document.getElementById('sumimi-otel-logs');
+    var foot = document.getElementById('sumimi-otel-logs-foot');
     if (!holder) return;
+    // **Where the reader is** ⇒ ⇒ — the list is drawn again from time to
+    // time ⇒ ⇒ (and a row that opens pushes the rest down ⇒ ⇒) ⇒ ⇒ ⇒.
+    var old = holder.querySelector('.otel-log-list');
+    if (old) otelLogScroll = old.scrollTop;
+    if (otelLogScrollReset) {
+      otelLogScroll = 0;
+      otelLogScrollReset = false;
+    }
     clear(holder);
+    if (foot) clear(foot);
     var logs = (state.otel && state.otel.logs) || [];
     if (!logs.length) {
       holder.appendChild(el('div', { class: 'empty' }, [
@@ -5929,11 +6027,12 @@
     }
 
     // **The truth about the truncation** ⇒ ⇒ — the list shows the newest of
-    // them, and it says how many there are ⇒ ⇒ ⇒.
+    // them, and it says how many there are ⇒ ⇒ ⇒ (it sits in the foot ⇒ ⇒ —
+    // it does not scroll away with the list ⇒ ⇒ ⇒).
     var total = otelLogTotal();
-    if (total > logs.length) {
+    if (total > logs.length && foot) {
       var narrowed = state.otelSeverities.length || state.otelSearch || state.otelService;
-      holder.appendChild(el('p', {
+      foot.appendChild(el('p', {
         class: 'otel-hint',
         text: otelFormat(narrowed ? 'otel.showingFiltered' : 'otel.showing', {
           shown: num(logs.length),
@@ -5945,11 +6044,17 @@
     var list = el('div', { class: 'otel-log-list' });
     logs.forEach(function (log) { list.appendChild(otelLogRow(log)); });
     holder.appendChild(list);
+    // **The reader stays where they are** ⇒ ⇒ — the list is drawn again ⇒ ⇒
+    // (a row that opens, a poll, the next page) ⇒ ⇒ — and the place is kept
+    // ⇒ ⇒ ⇒.
+    list.scrollTop = otelLogScroll;
 
     // **The cursor, not the page numbers** ⇒ ⇒ — the next page is the older
-    // rows, and the server knows where they start ⇒ ⇒.
-    if (state.otel.next) {
-      holder.appendChild(el('button', {
+    // rows, and the server knows where they start ⇒ ⇒ (it is in the foot ⇒ ⇒
+    // — the reader does not have to scroll past two hundred rows to find it
+    // ⇒ ⇒ ⇒).
+    if (state.otel.next && foot) {
+      foot.appendChild(el('button', {
         type: 'button',
         class: 'btn btn-sm otel-more',
         text: t('otel.loadMore'),
@@ -6505,6 +6610,13 @@
         return loadOtelResources();
       })
       .then(function () {
+        // **A reader who is reading is left alone** ⇒ ⇒ — the poll refreshes
+        // the wall ⇒ ⇒ — and the list under their eyes stays as it is ⇒ ⇒
+        // ⇒ (the log list is a long scroll ⇒ ⇒ — and being sent back to the
+        // top every thirty seconds is the worst thing a log list can do ⇒ ⇒
+        // ⇒) ⇒ ⇒ ⇒.
+        var list = document.querySelector('.otel-log-list');
+        if (list && list.scrollTop > 40) return null;
         return loadOtelLogs(true);
       })
       .then(function () {
@@ -6535,6 +6647,9 @@
 
   /** **The log records** — the newest first, and the cursor for the next page. */
   function loadOtelLogs(reset) {
+    // **A new question starts at the top** ⇒ ⇒ — the list is asked for
+    // again from the beginning ⇒ ⇒ ⇒.
+    if (reset) otelLogScrollReset = true;
     var window = state.otel.window || rangeWindow();
     var path = '/api/otel/logs?startAt=' + window.start + '&endAt=' + window.end + '&limit=' + OTEL_LOG_LIMIT;
     if (state.otelService) path += '&resource=' + encodeURIComponent(state.otelService);
@@ -10214,6 +10329,7 @@
     state.otelSeverities = [];
     state.otelSearch = '';
     state.otelMetric = '';
+    state.otelPanel = 'logs';
     readHashState();
     syncRangeButtons();
 

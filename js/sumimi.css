@@ -991,13 +991,6 @@ p {
 }
 
 /* **The telemetry page** — the resources, the logs and the metrics. */
-.otel-head {
-  color: var(--text);
-  font-size: var(--fs-label);
-  font-weight: 600;
-  margin: 22px 0 10px;
-}
-
 .otel-empty {
   color: var(--text-muted);
   font-size: var(--fs-label);
@@ -1008,12 +1001,31 @@ p {
    **It is a monitoring wall** ⇒ ⇒ ⇒ (the same feeling the big screen has ⇒ ⇒
    — a grid, corner brackets and a monospace clock ⇒ ⇒) ⇒ ⇒. */
 
+/* **The page does not scroll** ⇒ ⇒ — the head is fixed ⇒ ⇒ (it is a header,
+   not a section) ⇒ ⇒ and the two columns scroll on their own ⇒ ⇒ ⇒ (the log
+   list is on the screen from the first paint ⇒ ⇒ — that is the whole point
+   ⇒ ⇒ ⇒). */
 .wall.is-otel {
-  overflow-y: auto;
+  overflow: hidden;
+}
+
+.wall.is-otel .page-body {
+  display: flex;
+  overflow: hidden;
+  padding-bottom: 0;
+  flex-direction: column;
+}
+
+.wall.is-otel .page-body-inner {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
 }
 
 .otel-head-block {
   display: flex;
+  flex: none;
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px;
@@ -1040,9 +1052,11 @@ p {
   }
 }
 
+/* **The head is a header** ⇒ ⇒ — not a section ⇒ ⇒ ⇒ (it is short, so the
+   log list gets the room ⇒ ⇒ ⇒). */
 .otel-tile {
   min-width: 0;
-  padding: 10px 13px;
+  padding: 7px 11px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1051,7 +1065,7 @@ p {
 .otel-tile-value {
   margin: 0;
   font-family: var(--mono);
-  font-size: clamp(19px, 1.7vw, 26px);
+  font-size: clamp(17px, 1.3vw, 21px);
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -1070,17 +1084,21 @@ p {
 
 /* --- the shape of the window ----------------------------------------------
    **One bar per bucket, one bar in total** ⇒ ⇒ (the buckets are not stacked
-   ⇒ ⇒ — the bar says how much, not of what ⇒ ⇒) ⇒ ⇒. */
+   ⇒ ⇒ — the bar says how much, not of what ⇒ ⇒) ⇒ ⇒.
+
+   **It is a thin band at the top of the major column** ⇒ ⇒ — the wall's
+   headline ⇒ ⇒ — but it must not push the log list down ⇒ ⇒ ⇒ (the log list
+   is the page's reason to exist ⇒ ⇒ ⇒). */
 .otel-shape {
-  margin-top: 16px;
+  flex: none;
+  margin-bottom: 10px;
 }
 
 .otel-shape-bars {
   display: flex;
-  height: 88px;
+  height: 44px;
   align-items: flex-end;
   gap: 1px;
-  padding: 8px 0 0;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
 }
@@ -1110,44 +1128,130 @@ p {
   background: var(--surface-3);
 }
 
-/* **The decomposition is words** ⇒ ⇒ — not another chart ⇒ ⇒ ⇒. */
-.otel-decomp {
-  margin: 10px 0 0;
+/* --- the two columns ------------------------------------------------------
+   **The services on the left, the work on the right** ⇒ ⇒ — and the right
+   one is the major part ⇒ ⇒ ⇒ (the log search is what the page is for ⇒ ⇒
+   ⇒). */
+.otel-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+/* — the left: the services — */
+.otel-side {
+  display: flex;
+  width: 264px;
+  flex: none;
+  min-height: 0;
+  flex-direction: column;
+  padding-right: 16px;
+  border-right: 1px solid var(--border);
+}
+
+.otel-side-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.otel-side-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-label);
+  font-weight: 600;
+}
+
+.otel-side-all {
+  margin-left: auto;
+}
+
+/* **The list scrolls on its own** ⇒ ⇒ — the page does not scroll ⇒ ⇒ ⇒. */
+.otel-services {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+/* — the right: the work — */
+.otel-col {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/* **The two panes** — the logs and the metrics ⇒ ⇒ — one at a time ⇒ ⇒ ⇒
+   (the metrics are a tab and not a section ⇒ ⇒ — a third block under the
+   list would push the list down again ⇒ ⇒ ⇒). */
+.otel-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.otel-tab {
+  padding: 8px 14px 9px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
   color: var(--text-muted);
-  font-family: var(--mono);
-  font-size: var(--fs-micro);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.otel-decomp-part {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.otel-decomp-part + .otel-decomp-part::before {
-  margin-right: 8px;
-  content: '·';
-  color: var(--text-faint);
-}
-
-.otel-decomp-count {
+.otel-tab:hover {
   color: var(--text);
 }
 
-.otel-decomp-part.is-fatal .otel-decomp-name {
-  color: var(--purple);
+.otel-tab.is-on {
+  border-bottom-color: var(--accent);
+  color: var(--text);
 }
 
-.otel-decomp-part.is-error .otel-decomp-name {
-  color: var(--neg);
+.otel-pane {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
 }
 
-.otel-decomp-part.is-warn .otel-decomp-name {
-  color: var(--accent);
+.otel-pane.is-on {
+  display: flex;
 }
 
-.otel-decomp-part.is-info .otel-decomp-name {
-  color: var(--blue);
+/* **The list of records scrolls in its own box** ⇒ ⇒ — the page does not ⇒ ⇒
+   ⇒ (the records are on the screen from the first paint ⇒ ⇒ ⇒). */
+.otel-logs {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* **The foot of the list** ⇒ ⇒ — what it is showing, and the cursor ⇒ ⇒. */
+.otel-logs-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
 }
 
 /* --- the filters ------------------------------------------------------------
@@ -1156,10 +1260,11 @@ p {
    filter itself ⇒ ⇒ — the same rule Datadog uses ⇒ ⇒) ⇒ ⇒. */
 .otel-filters {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  margin-top: 16px;
+  margin-bottom: 10px;
 }
 
 .otel-filter-group {
@@ -1254,132 +1359,98 @@ p {
   border-color: var(--blue-line);
 }
 
-.otel-service-select,
 .otel-search {
-  min-width: 200px;
-  max-width: 280px;
+  min-width: 220px;
+  max-width: 320px;
 }
 
 /* --- the services -----------------------------------------------------------
-   **One card each** ⇒ ⇒ — and the card is a panel of the wall ⇒ ⇒ ⇒ (the
-   corner brackets are the wall's own ⇒ ⇒ ⇒). */
-.otel-services {
+   **One entry each** ⇒ ⇒ — in the narrow column on the left ⇒ ⇒ ⇒ (a card
+   wants a wide box ⇒ ⇒ — the column is 264px ⇒ ⇒ — and a card's big number
+   would eat the list ⇒ ⇒ ⇒). */
+.otel-svc {
   display: flex;
+  width: 100%;
+  flex: none;
   flex-direction: column;
-  gap: 12px;
-}
-
-.otel-service {
-  position: relative;
-  padding: 14px 16px;
+  gap: 6px;
+  padding: 9px 10px;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  outline: none;
 }
 
-.otel-service:hover {
+.otel-svc:hover {
+  background: var(--surface-3);
   border-color: var(--border-strong);
 }
 
-.otel-service:focus-visible {
+.otel-svc:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 /* **The chosen one says so** ⇒ ⇒ — the accent says it before the reader
    reads a word ⇒ ⇒ ⇒. */
-.otel-service.is-on {
+.otel-svc.is-on {
+  background: var(--surface-3);
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 
-.otel-service::before,
-.otel-service::after {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  border-color: var(--border-strong);
-  border-style: solid;
-  content: '';
-  pointer-events: none;
-}
-
-.otel-service::before {
-  top: 8px;
-  left: 8px;
-  border-width: 1px 0 0 1px;
-}
-
-.otel-service::after {
-  right: 8px;
-  bottom: 8px;
-  border-width: 0 1px 1px 0;
-}
-
-.otel-service-head {
+.otel-svc-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.otel-service-name {
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
 }
 
-.otel-service-title {
-  margin: 0;
+.otel-svc-name {
+  min-width: 0;
   overflow: hidden;
   font-family: var(--mono);
-  font-size: var(--fs-title);
+  font-size: var(--fs-label);
   font-weight: 600;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.otel-badges {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 6px;
-}
-
-.otel-badge {
-  padding: 2px 8px;
+.otel-svc-kind {
+  flex: none;
+  padding: 1px 6px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--text-muted);
+  color: var(--text-faint);
   font-family: var(--mono);
   font-size: var(--fs-micro);
 }
 
-.otel-badge.is-kind {
-  color: var(--text);
+.otel-svc-numbers {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.otel-service-numbers {
-  flex: none;
-  text-align: right;
-}
-
-/* **The number that leads** ⇒ ⇒ — big, and in the monospace face ⇒ ⇒. */
-.otel-service-logs {
-  margin: 0;
+/* **The number that leads** ⇒ ⇒ — and it is in the monospace face ⇒ ⇒. */
+.otel-svc-logs {
   font-family: var(--mono);
-  font-size: clamp(21px, 2vw, 28px);
+  font-size: var(--fs-title);
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
 
-.otel-service-errors {
-  margin: 2px 0 0;
+.otel-svc-errors {
   color: var(--neg);
   font-family: var(--mono);
   font-size: var(--fs-micro);
+  white-space: nowrap;
 }
 
 /* **The strip** ⇒ ⇒ ⇒ — the height is the volume ⇒ ⇒ ⇒ and the colour is
@@ -1443,21 +1514,22 @@ p {
   background: var(--border-strong);
 }
 
-.otel-facts {
-  margin: 10px 0 0;
-  overflow: hidden;
-  color: var(--text-faint);
-  font-family: var(--mono);
-  font-size: var(--fs-micro);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* **The strip in the narrow column** ⇒ ⇒ — the same geometry as the uptime's
+   bar ⇒ ⇒ ⇒ — but the short kind ⇒ ⇒ (the column is 264px wide ⇒ ⇒). */
+.otel-svc .otel-strip {
+  height: 16px;
+  margin-top: 0;
+}
+
+.otel-svc .otel-strip-cell {
+  max-width: 6px;
 }
 
 /* --- the logs ---------------------------------------------------------------
    **The list** ⇒ ⇒ — the moment, the severity, the body and the bones ⇒ ⇒.
    **A row opens in place** ⇒ ⇒ — the attributes, the trace and the span ⇒ ⇒. */
 .otel-hint {
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--text-muted);
   font-family: var(--mono);
   font-size: var(--fs-micro);
@@ -1465,10 +1537,13 @@ p {
 
 .otel-log-list {
   display: flex;
+  flex: 1;
+  min-height: 0;
   flex-direction: column;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .otel-log {
@@ -1516,8 +1591,11 @@ p {
 /* **The bones** ⇒ ⇒ — the state, and the two it came from and went to ⇒ ⇒. */
 .otel-bones {
   display: inline-flex;
+  min-width: 0;
+  max-width: 38%;
   gap: 6px;
-  flex-wrap: wrap;
+  overflow: hidden;
+  flex-wrap: nowrap;
   justify-content: flex-end;
 }
 
@@ -1532,9 +1610,11 @@ p {
 }
 
 .otel-comment {
+  overflow: hidden;
   color: var(--text-faint);
   font-size: var(--fs-micro);
   font-style: italic;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1588,7 +1668,8 @@ p {
 }
 
 .otel-more {
-  margin-top: 10px;
+  flex: none;
+  margin-top: 0;
 }
 
 /* --- the metrics ------------------------------------------------------------
@@ -1640,9 +1721,19 @@ p {
   font-size: var(--fs-micro);
 }
 
+.otel-metrics {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/* **The curve fills the pane** ⇒ ⇒ — the metric is a peer of the logs ⇒ ⇒ ⇒
+   (it gets the whole right column when its tab is open ⇒ ⇒ ⇒). */
 .otel-chart {
   width: 100%;
-  height: 240px;
+  flex: 1;
+  min-height: 220px;
   margin-top: 6px;
 }
 
