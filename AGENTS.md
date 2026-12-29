@@ -1262,7 +1262,12 @@ renewal cron job, no reverse proxy whose only job is TLS.
    `en` and `zh-CN` where the docs have a translation.
 5. Every public API route has an integration test; every DuckDB query in `cli/` has a test
    against a generated fixture database.
-6. `cargo test` and `cargo clippy -- -D warnings` must pass before push.
+6. **`.x-cmd/verify` must pass before push.** It is the local equivalent of CI's basic path
+   (clippy, the tests, the tracker's tests, the dashboard's tests) **plus the four-engine
+   comparison, which CI does not run** — that one needs a PostgreSQL and a ClickHouse, and the
+   runner has neither, so a change to a column's shape is only proved by it. Measured on a
+   developer machine: four minutes, against CI's nineteen to fifty-five. While working, run
+   `.x-cmd/verify --only 2` for the tests alone; `cargo check` takes eleven seconds.
 7. **Every secret comes from the operating system's random source.** The JWT signing key,
    the generated admin password and the password salt all go through
    `config::random_secret` / `config::random_bytes` — and the shim behind them is small
@@ -1404,6 +1409,7 @@ which compiles it once per target, checks it, and publishes it ⇒ ⇒ ⇒ ⇒ �
 | **the dependency** | `duckdb = { version = "0.1", package = "duckdbx", git = "…/duckdbx" }` — **the name the code already uses, and the package that carries the link instructions** ⇒ ⇒ ⇒ one crate, one act |
 | **the feature** | `duckdb-prebuilt` links the library in `DUCKDB_LIB_DIR`; `duckdb-static` compiles it here; **the two are exclusive** (`service/build.rs` stops the build) |
 | **the command** | **`.x-cmd/build`** ⇒ ⇒ ⇒ 它先看一眼要不要取包（`.x-cmd/prepare`）⇒ ⇒ ⇒ 再编 ⇒ ⇒ ⇒ 1 分 45 秒 ⇒ ⇒ ⇒ 不是 20 分钟 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **这是本地编译的唯一入口** ⇒ ⇒ ⇒ |
+| **the check** | **`.x-cmd/verify`** — 本机一次跑完 CI 的 basic path（clippy · 测试 · 采集器 · 面板），**再加上 CI 不跑的四后端对照**（它要 PostgreSQL 与 ClickHouse，runner 上没有）⇒ ⇒ ⇒ 本机 4 分钟，CI 19～55 分钟 ⇒ ⇒ ⇒ |
 | **the build** | `DUCKDB_LIB_DIR=… DUCKDB_STATIC=1 cargo build --release -p sumimi --no-default-features --features duckdb-prebuilt,tls` — 那是 `.x-cmd/build` 里面那一行 ⇒ ⇒ ⇒ |
 | **where the directory comes from** | `duckdbx fetch --target "$(rustc -vV \| sed -n 's/^host: //p')"` — it takes the package, checks its bytes against the hash the release says, and prints the directory ⇒ ⇒ ⇒ **`--export` prints both variables** (the directory and `DUCKDB_STATIC=1`) ⇒ ⇒ ⇒ and the shell takes them: `eval "$(duckdbx fetch … --export)"` ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ the two have to be set **before** `cargo` starts ⇒ ⇒ ⇒ (the bindings crate reads them in its own build script, and a build script cannot set an environment variable for another crate's build script) ⇒ ⇒ ⇒ |
 | **the package** | `libduckdb_static.a` · `duckdb.h` · `version.txt` (the DuckDB it was compiled from) · `features.txt` (the extensions inside) · `link.txt` (what to link) · `link-search.txt` |

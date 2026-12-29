@@ -49,3 +49,8 @@ __pycache__/
 # **The engine the build took** — `.x-cmd/prepare` writes it there, and it is
 # a path on this machine, not a thing to commit.
 .x-cmd/prepare.env
+
+# **This machine's two servers** — the addresses of the PostgreSQL and the
+# ClickHouse that the four-engine test wants. They are this machine's, not the
+# repository's.
+.x-cmd/verify.env

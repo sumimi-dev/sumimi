@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+#
+# **验** —— 本机一次跑完 CI 跑的那些事。
+#
+# **为什么有它**
+#
+# CI 的每一件都要等一个 runner，而 runner 有时候要十几分钟（这一轮量到：
+# 一次 CI 跑 19～55 分钟，其中大头是编译）。本机跑同一件要几十秒。
+# 所以规矩是：**本机绿了才推**，推了以后 CI 只剩本机做不了的那几件
+# （交叉编译、别的架构、别的操作系统）。
+#
+# **它跑什么**（和 .github/workflows/ci.yml 的 basic path 一一对应）
+#
+# | 步 | CI 的哪个 job | 本机实测 |
+# |---|---|---|
+# | 1 clippy | Clippy | 约 1 分钟 |
+# | 2 测试 | The functional tests | 约 3～8 分钟 |
+# | 3 采集器 | The tracker's tests | 几秒 |
+# | 4 面板 | The dashboard's tests | 约 1 分钟 |
+# | 5 四后端 | **CI 没有这一步** | 约 1 分钟 |
+#
+# **第五步是这一条最重要的**：四个后端（引擎、SQLite、PostgreSQL、ClickHouse）
+# 的对照测试在 CI 上是**跳过的**（它要 PostgreSQL 与 ClickHouse，而 runner 上
+# 没有这两个），所以它只在本机跑。改了列的形状，那一步才是关口。
+#
+# **用法**
+#
+#     .x-cmd/verify              # 全部五步
+#     .x-cmd/verify --only 2     # 只跑第二步
+#
+# **本机的两个后端**（第四步与第五步要它们）：地址写在 `.x-cmd/verify.env`
+# （不在仓里），第五步没有它们就跳过，并说明它被跳过了。
+#
+set -uo pipefail
+
+root="${___X_CMD_WSROOT:-}"
+[ -n "$root" ] || root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+# **那个引擎的两个变量** —— cargo 要在启动之前就看得见它们。
+if [ -f "$root/.x-cmd/prepare.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$root/.x-cmd/prepare.env"
+  set +a
+fi
+
+# **本机的两个后端的地址**（不在仓里）。
+if [ -f "$root/.x-cmd/verify.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$root/.x-cmd/verify.env"
+  set +a
+fi
+
+features="--no-default-features --features duckdb-prebuilt,tls"
+failed=0
+declare -a report=()
+
+# **一步** —— 跑完记下用时，红了也往下走（一次跑完说完整张单子）。
+step() {
+  local name="$1"
+  shift
+  local start end
+  start=$(date +%s)
+  echo ""
+  echo "==> $name"
+  if "$@"; then
+    end=$(date +%s)
+    echo "    ok ($((end - start))s)"
+    report+=("ok    $((end - start))s  $name")
+  else
+    end=$(date +%s)
+    echo "    FAILED ($((end - start))s)"
+    report+=("FAIL  $((end - start))s  $name")
+    failed=$((failed + 1))
+  fi
+}
+
+# **一步，但是在一段 shell 里**（要换目录的）。
+clippy() {
+  cargo clippy --workspace --all-targets $features -- -D warnings
+}
+
+tests() {
+  cargo test --workspace --no-fail-fast $features
+}
+
+tracker() {
+  (cd tracker && deno check src/mod.ts && deno test --allow-env src/)
+}
+
+dashboard() {
+  (cd tests && deno test --allow-all)
+}
+
+# **四个后端** —— CI 上没有这一步（它要 PostgreSQL 与 ClickHouse）。
+# 没有地址就跳过，并且说清楚它被跳过了。
+four_engines() {
+  if [ -z "${SUMIMI_TEST_PG:-}" ] || [ -z "${SUMIMI_TEST_CLICKHOUSE:-}" ]; then
+    echo "    skipped: the four engines need SUMIMI_TEST_PG and SUMIMI_TEST_CLICKHOUSE"
+    echo "    (see .x-cmd/verify.env — the addresses of this machine)"
+    return 0
+  fi
+  cargo test -p sumimi-service --test backends_agree $features -- --nocapture
+}
+
+only=""
+if [ "${1:-}" = "--only" ]; then
+  only="$2"
+fi
+
+want() {
+  [ -z "$only" ] || [ "$only" = "$1" ]
+}
+
+want 1 && step "1 clippy" clippy
+want 2 && step "2 the tests" tests
+want 3 && step "3 the tracker's tests" tracker
+want 4 && step "4 the dashboard's tests" dashboard
+want 5 && step "5 the four engines" four_engines
+
+echo ""
+echo "------------------------------------------------------------"
+if [ ${#report[@]} -gt 0 ]; then
+  for line in "${report[@]}"; do
+    echo "  $line"
+  done
+fi
+if [ "$failed" -gt 0 ]; then
+  echo "  $failed step(s) failed"
+  exit 1
+fi
+echo "  everything passed"
