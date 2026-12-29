@@ -863,6 +863,12 @@ fn write_rows(
                     in_desc: desc,
                     in_extra,
                     is_error: Some(err),
+                    // **The block carries the message's moment.** Claude
+                    // Code timestamps the line, not the block inside it, so
+                    // without this every call, text and thinking row had a
+                    // null ts — and a null ts means "no order", which
+                    // quietly breaks every question about *when*.
+                    ts: Some(ts),
                     ts_result,
                     duration_ms: Some(duration_ms),
                     result_stderr: stderr,
