@@ -116,7 +116,7 @@ fn main() -> anyhow::Result<()> {
         Ok(())
     })?;
     let sealed = db.seal_cold(0)?;
-    db.finish_cold(&sealed.days, &sealed.shards)?;
+    db.finish_cold(&sealed.shards)?;
     let cold = tree(db.cold().root());
     let hot_after = tree(&directory);
     println!("封口之后的冷层          {cold} B   ({:.1} B/行)", cold as f64 / count as f64);

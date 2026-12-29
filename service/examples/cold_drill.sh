@@ -23,6 +23,7 @@ for round in $(seq 1 "$ROUNDS"); do
   rm -rf "$DIR"
   SUMIMI_APP_URL=/app SUMIMI_JS_DIR=$ROOT/js SUMIMI_ADMIN_PASSWORD=drill-pass \
   SUMIMI_ADMIN_USER=admin SUMIMI_RETENTION_DAYS=90 SUMIMI_COLD_GRACE_DAYS=1 \
+  SUMIMI_COLD_INTERVAL_SECS=3 SUMIMI_COLD_MERGE_INTERVAL_SECS=3 \
     "$ROOT/target/release/sumimi" serve --port $PORT --dir "$DIR" \
     > "/tmp/cold-drill-$round.log" 2>&1 &
   PID=$!

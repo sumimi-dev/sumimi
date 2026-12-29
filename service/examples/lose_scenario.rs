@@ -194,7 +194,7 @@ fn main() -> anyhow::Result<()> {
     // rows go, and the parts are merged.
     let started = Instant::now();
     let sealed = db.seal_cold(GRACE_DAYS)?;
-    db.finish_cold(&sealed.days, &sealed.shards)?;
+    db.finish_cold(&sealed.shards)?;
     db.merge_cold(GRACE_DAYS)?;
     let archive = started.elapsed();
     // **The shards live in the orgs' trees** — the layout moved them there

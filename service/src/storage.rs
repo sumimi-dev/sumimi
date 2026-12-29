@@ -926,11 +926,7 @@ pub trait Storage: Send + Sync {
     /// The caller does this after the shards are in the bucket: a shard that
     /// is not in the bucket is not a backup, and the rows stay where they
     /// are.
-    fn finish_cold(
-        &self,
-        _days: &[(String, chrono::NaiveDate)],
-        _shards: &[crate::cold::Shard],
-    ) -> Result<()> {
+    fn finish_cold(&self, _shards: &[crate::cold::Shard]) -> Result<()> {
         Ok(())
     }
 

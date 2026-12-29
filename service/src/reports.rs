@@ -730,147 +730,51 @@ impl Storage for Db {
         })
     }
 
-    fn finish_cold(
-        &self,
-        days: &[(String, chrono::NaiveDate)],
-        shards: &[crate::cold::Shard],
-    ) -> Result<()> {
+    fn finish_cold(&self, shards: &[crate::cold::Shard]) -> Result<()> {
         let cold = self.cold().clone();
         // **One lock for the whole batch** ⇒ ⇒ — the hot rows go and the
         // shards become visible in it ⇒ ⇒ — so no report sees a day twice
         // (once in the shard, once in the hot tier) and none misses it ⇒ ⇒
         // ⇒.
         self.with_write(|conn| {
-            for (site, day) in days {
-                let start = day.and_hms_opt(0, 0, 0).unwrap();
-                let end = start + chrono::Duration::days(1);
-                match site.split_once('/') {
-                    // **The telemetry's tree** ⇒ ⇒ — the key is the org and
-                    // the tree ⇒ ⇒ and the rows are in the org's file ⇒ ⇒
-                    // ⇒.
-                    Some((org, tree)) if tree.starts_with(crate::cold::OTEL_SITE) => {
-                        let alias = crate::db::org_alias(org);
-                        // **Only the rows the shard holds go** — a row that
-                        // arrived after the shard was written is not in it,
-                        // and it stays in the hot file until the next round
-                        // takes it.
-                        //
-                        // This is the invariant the whole cold tier rests on:
-                        // a row may only leave the hot tier if a shard has
-                        // it.
-                        for shard in shards.iter().filter(|shard| {
-                            shard.site == *site && shard.start == start && shard.end == end
-                        }) {
-                            let Some(name) =
-                                shard.path.file_name().map(|n| n.to_string_lossy().to_string())
-                            else {
-                                continue;
-                            };
-                            let Some(table) = name.split('.').next() else {
-                                continue;
-                            };
-                            let Some(table) = crate::cold::OTEL_TABLES
-                                .iter()
-                                .find(|sharded| sharded.table == table)
-                            else {
-                                continue;
-                            };
-                            // **A shard that is already published** — its
-                            // rows went with the first round that took it.
-                            if !shard.path.exists() {
-                                continue;
-                            }
-                            let path = shard.path.to_string_lossy().replace('\'', "''");
-                            // **The rows are named by what they hold** ⇒ ⇒ —
-                            // the moment and the resource are not enough ⇒
-                            // ⇒ (two records can share them) ⇒ ⇒ ⇒ — so
-                            // the delete takes the rows the shard holds and
-                            // nothing else ⇒ ⇒ ⇒.
-                            let identity = crate::cold::identity_of(table.table, "s");
-                            let hot = crate::cold::identity_of(
-                                table.table,
-                                &format!("{alias}.{name}", name = table.table),
-                            );
-                            let gone = conn.execute(
-                                &format!(
-                                    "DELETE FROM {alias}.{name} WHERE {hot} IN (\
-                                     SELECT {identity} FROM read_parquet('{path}') s)",
-                                    name = table.table,
-                                ),
-                                [],
-                            )?;
-                            tracing::info!(
-                                table = table.table,
-                                rows = gone,
-                                file = %shard.path.display(),
-                                "the hot rows went into the shard"
-                            );
-                        }
-                    }
-                    Some((org, _)) => {
-                        let alias = crate::db::org_alias(org);
-                        conn.execute(
-                            &format!("DELETE FROM {alias}.uptime_check WHERE checked_at < ?"),
-                            duckdb::params![end],
-                        )?;
-                    }
-                    None => {
-                        // **The rows the shards hold go** ⇒ ⇒ — not every row
-                        // before the day ⇒ ⇒ (a row that arrived late for a
-                        // day that is sealed already would go without being
-                        // in a shard) ⇒ ⇒ ⇒.
-                        let (events_table, revenue_table) = tables(self.layout(), site);
-                        for shard in shards.iter().filter(|shard| shard.site == *site) {
-                            let Some(name) =
-                                shard.path.file_name().map(|n| n.to_string_lossy().to_string())
-                            else {
-                                continue;
-                            };
-                            let Some(table) = name.split('.').next() else {
-                                continue;
-                            };
-                            // **The key of the table** ⇒ ⇒ — the events are
-                            // named by their event id and the revenue by its
-                            // own ⇒ ⇒ and both are unique ⇒ ⇒ ⇒.
-                            let (hot_table, key) = match table {
-                                "website_event" => (&events_table, "event_id"),
-                                "revenue" => (&revenue_table, "id"),
-                                _ => continue,
-                            };
-                            // **A shard that is already published** — its rows
-                            // went with the first round that took it.
-                            if !shard.path.exists() {
-                                continue;
-                            }
-                            let path = shard.path.to_string_lossy().replace('\'', "''");
-                            let gone = conn.execute(
-                                &format!(
-                                    "DELETE FROM {hot_table} WHERE {key} IN (\
-                                     SELECT {key} FROM read_parquet('{path}'))"
-                                ),
-                                [],
-                            )?;
-                            tracing::info!(
-                                table = table,
-                                rows = gone,
-                                file = %shard.path.display(),
-                                "the hot rows went into the shard"
-                            );
-                        }
-                    }
-                }
-            }
-
-            // **Then the shards become visible** ⇒ ⇒ — every site's, after
-            // every delete ⇒ ⇒ (a shard of another day must not go away
-            // before its own rows are gone) ⇒ ⇒ ⇒.
-            let mut sites: Vec<&str> = Vec::new();
+            // **The trees of the batch** ⇒ ⇒ — the web's sites, the uptime's
+            // tree, the telemetry's tree ⇒ ⇒ ⇒.
+            let mut trees: Vec<&str> = Vec::new();
             for shard in shards {
-                if !sites.contains(&shard.site.as_str()) {
-                    sites.push(&shard.site);
+                if !trees.contains(&shard.site.as_str()) {
+                    trees.push(&shard.site);
                 }
             }
-            for site in sites {
+            for site in trees {
+                // **The rows the shards hold go** — and nothing else ⇒ ⇒ ⇒.
+                //
+                // This is the invariant the whole cold tier rests on: a row
+                // may only leave the hot tier if a shard has it.
+                let alias = crate::cold::catalog_of(site);
+                for shard in shards.iter().filter(|shard| shard.site == *site) {
+                    let Some(name) =
+                        shard.path.file_name().map(|n| n.to_string_lossy().to_string())
+                    else {
+                        continue;
+                    };
+                    let Some(table) = crate::cold::table_of(site, &name) else {
+                        continue;
+                    };
+                    // **A shard that is already published** — its rows went
+                    // with the first round that took it.
+                    if !shard.path.exists() {
+                        continue;
+                    }
+                    let gone = crate::cold::delete_rows_of(conn, &alias, table, &shard.path)?;
+                    tracing::info!(
+                        table = table.table,
+                        rows = gone,
+                        file = %shard.path.display(),
+                        "the hot rows went into the shard"
+                    );
+                }
+                // **Then the shards become visible** ⇒ ⇒ — after every delete
+                // ⇒ ⇒ (a shard must not go away before its rows do) ⇒ ⇒ ⇒.
                 crate::cold::publish(&cold, site, shards)?;
             }
             Ok(())

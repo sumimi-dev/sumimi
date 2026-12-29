@@ -696,10 +696,11 @@ pub async fn serve_with_geo(
         let grace_days = config.cold_grace_days;
         let config_retention_days = config.retention_days;
         tokio::spawn(async move {
-            // **The tick is short** ⇒ ⇒ — a target with its own rhythm is
-            // asked on it ⇒ ⇒ — and the tick itself asks nothing ⇒ ⇒ (the
-            // target's own clock decides ⇒ ⇒).
-            let tick = interval.min(std::time::Duration::from_secs(10));
+            // **The tick is the interval the operator asked for** ⇒ ⇒ — the
+            // seal writes files and deletes rows ⇒ ⇒ ⇒ — and it counts what
+            // is due every time ⇒ ⇒ ⇒ (so a tick that comes too often is
+            // work that is thrown away) ⇒ ⇒ ⇒.
+            let tick = interval;
             let mut ticker = tokio::time::interval(tick);
             loop {
                 ticker.tick().await;
@@ -730,11 +731,10 @@ pub async fn serve_with_geo(
                         // the day twice (once in the shard, once in the hot
                         // tier) and never misses it.
                         let storage = state.storage.clone();
-                        let days = sealed.days.clone();
                         let shards = sealed.shards.clone();
                         let retention = config_retention_days;
                         let deleted = tokio::task::spawn_blocking(move || {
-                            storage.finish_cold(&days, &shards)?;
+                            storage.finish_cold(&shards)?;
                             // **The retention rides along with the export.**
                             // Every export is a chance to delete what is out
                             // of the window ⇒ ⇒ ⇒ (no timer of its own ⇒ ⇒ ⇒
@@ -779,10 +779,10 @@ pub async fn serve_with_geo(
         let interval = std::time::Duration::from_secs(config.cold_merge_interval_secs);
         let grace_days = config.cold_grace_days;
         tokio::spawn(async move {
-            // **The tick is short** ⇒ ⇒ — a target with its own rhythm is
-            // asked on it ⇒ ⇒ — and the tick itself asks nothing ⇒ ⇒ (the
-            // target's own clock decides ⇒ ⇒).
-            let tick = interval.min(std::time::Duration::from_secs(10));
+            // **The tick is the interval the operator asked for** ⇒ ⇒ — the
+            // fold rewrites a week ⇒ ⇒ ⇒ — and a fold that comes too often
+            // rewrites it again for nothing ⇒ ⇒ ⇒.
+            let tick = interval;
             let mut ticker = tokio::time::interval(tick);
             loop {
                 ticker.tick().await;

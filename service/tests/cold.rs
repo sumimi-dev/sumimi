@@ -106,7 +106,7 @@ fn the_cold_tier_holds_the_old_rows() {
 
     // **Now they go** — what the job does once the backup is verified: the
     // hot rows leave and the shards become visible, both in one lock.
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
     assert_eq!(hot(&db), 0, "the hot rows should have gone into the shards");
     assert!(
         db.cold().has_shards(&site.id),
@@ -144,7 +144,7 @@ fn a_restart_does_not_hand_out_the_ids_the_shards_hold() {
         let site = db.create_website("Example", None, 0, None,sumimi_service::db::NO_ORG).unwrap();
         db.write_batch(&old_hits(&site.id)).unwrap();
         let sealed = db.seal_cold(0).unwrap();
-        db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+        db.finish_cold(&sealed.shards).unwrap();
         site.id
     };
 
@@ -217,7 +217,7 @@ fn the_cold_read_names_its_table() {
     // **The properties have their own shards** — the same directory.
     let sealed = db.seal_cold(0).unwrap();
     // **The hot rows go** — what the job does once the shard is verified.
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     let query = ReportQuery::new(&site.id, TimeRange::last_days(7));
     let log = db.event_log(&query).unwrap();
@@ -261,7 +261,7 @@ fn an_unfinished_day_is_picked_up_again() {
     }
 
     // **Now it is published.**
-    db.finish_cold(&second.days, &second.shards).unwrap();
+    db.finish_cold(&second.shards).unwrap();
     assert!(db.cold().has_shards(&site.id), "the shards are published");
 }
 
@@ -278,7 +278,7 @@ fn the_shards_carry_the_field_ids() {
     let site = db.create_website("Example", None, 0, None,sumimi_service::db::NO_ORG).unwrap();
     db.write_batch(&old_hits(&site.id)).unwrap();
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **The shards** — every file under the parts.
     let mut files = Vec::new();
@@ -388,7 +388,7 @@ fn the_shards_group_the_visits() {
 
     // **The day is due** —— it is sealed and the hot rows go.
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **The shards** — the rows in the order the files hold them.
     let mut files = Vec::new();
@@ -451,7 +451,7 @@ fn the_retention_window_takes_the_shards_too() {
 
     // **The days are sealed and published** —— the rows are in the shards now.
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
     assert!(db.cold().has_shards(&site.id), "the shards should be there");
 
     let query = ReportQuery::new(&site.id, TimeRange::last_days(7));
@@ -543,7 +543,7 @@ fn the_uptime_has_a_cold_tier_of_its_own() {
     assert_eq!(hot, 24, "the seal does not delete the hot rows");
 
     // **Now they go** —— what the job does once the backup is verified.
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
     let hot: i64 = db
         .with_read(|conn| {
             let alias = sumimi_service::db::org_alias(ORG);
@@ -600,7 +600,7 @@ fn the_uptime_rows_have_a_retention_window() {
     db.write_uptime_checks(&checks).unwrap();
 
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
     assert!(
         db.cold().has_shards(&db.cold().uptime_key(ORG)),
         "the shards should be there"
@@ -663,7 +663,7 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
     db.write_uptime_checks(&checks).unwrap();
 
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **The shards are v2** —— the format the uptime's own rows earn.
     let version = db
@@ -813,7 +813,7 @@ fn the_telemetry_has_a_cold_tier_of_its_own() {
     );
 
     // **Now they go** — what the job does once the backup is verified.
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **The shards are published** ⇒ ⇒ — in the org's own tree ⇒ ⇒ ⇒.
     assert!(
@@ -889,12 +889,12 @@ fn the_telemetry_leaves_the_hot_file() {
     assert_eq!(hot(&db), (2, 2, 2), "the rows are in the hot file");
 
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     assert_eq!(
         hot(&db),
-        (1, 1, 1),
-        "the rows of the day that is still open stay hot"
+        (0, 0, 0),
+        "every row that is due left the hot file"
     );
     assert!(
         db.cold().has_shards(&db.cold().otel_key(ORG)),
@@ -922,7 +922,7 @@ fn the_telemetry_leaves_the_hot_file() {
             Ok(count)
         })
         .unwrap();
-    assert_eq!(shard_rows, 1, "the shard should hold the record of the closed day");
+    assert_eq!(shard_rows, 2, "the shards hold both records");
 }
 
 /// **The telemetry's rows have a retention window too.**
@@ -948,7 +948,7 @@ fn the_telemetry_rows_have_a_retention_window() {
     db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
 
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
     assert!(
         db.cold().has_shards(&db.cold().otel_key(ORG)),
         "the shards should be there"
@@ -995,7 +995,7 @@ fn the_telemetry_parts_are_folded() {
     }
 
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **The part is folded** — one shard holds the week's records.
     let merged = db.merge_cold(0).unwrap();
@@ -1018,6 +1018,10 @@ fn the_telemetry_parts_are_folded() {
 /// another day — keeps filling a day that the seal has already taken. The
 /// shard holds the rows that had come when it was written, so the rows that
 /// come after it are not in it, and they must not be deleted either.
+///
+/// ⇒ ⇒ **The day that is due is archived** ⇒ ⇒ — and the row that arrives
+/// after it goes into a shard of its own ⇒ ⇒ (the older shard is never
+/// overwritten) ⇒ ⇒ ⇒.
 #[test]
 fn a_row_that_arrives_late_is_not_lost() {
     let directory = Temp::new("otel-cold-late");
@@ -1068,32 +1072,35 @@ fn a_row_that_arrives_late_is_not_lost() {
 
     // **The seal** — the day is older than the grace, so it is sealed.
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
     assert_eq!(
         hot(&db),
-        1,
-        "the row of the open day stays hot — the producer may still fill it"
+        0,
+        "the row left the hot file — it is in a shard now"
     );
-    assert_eq!(shards(&db), 0, "and no shard holds it yet");
+    assert_eq!(shards(&db), 1, "and the shard holds it");
 
     // **The producer sends that day again** — the late row.
     let (resources, logs, metrics, spans) = telemetry(at + 1_000_000);
     db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
     assert_eq!(
         hot(&db),
-        2,
-        "the late row stays in the hot file — it is not in the shard"
+        1,
+        "the late row stays in the hot file — it is not in a shard yet"
     );
-    assert_eq!(shards(&db), 0, "and no shard holds it yet");
+    assert_eq!(shards(&db), 1, "and the first shard still holds the first row");
 
-    // **And the seal runs again** — the late row must still be there.
+    // **And the seal runs again** — the late row goes into a shard of its
+    // own, and the older one is not overwritten.
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
     assert_eq!(
         hot(&db) + shards(&db),
         2,
         "every row sent is somewhere: the hot file or a shard"
     );
+    assert_eq!(hot(&db), 0, "and the hot file is empty");
+    assert_eq!(shards(&db), 2, "the two rows are in two shards");
 }
 
 /// **A row that no shard holds stays in the hot file.**
@@ -1133,7 +1140,7 @@ fn a_row_that_is_not_in_the_shard_stays_hot() {
 
     // **Now the hot rows go** ⇒ ⇒ — what the job does once the backup is
     // verified ⇒ ⇒ ⇒.
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **The row that the shard does not hold is still there** ⇒ ⇒ — the
     // delete took the rows the shard holds and nothing else ⇒ ⇒ ⇒.
@@ -1186,7 +1193,7 @@ fn the_late_rows_go_into_a_shard_of_their_own() {
 
     // **The first round** ⇒ ⇒ — the old day goes into its shard ⇒ ⇒ ⇒.
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **The producer sends that day again** ⇒ ⇒ ⇒.
     let (resources, mut logs, metrics, spans) = telemetry(old);
@@ -1196,7 +1203,7 @@ fn the_late_rows_go_into_a_shard_of_their_own() {
     // **And the seal runs again** ⇒ ⇒ — the late row goes into a shard of
     // its own ⇒ ⇒ (the older one is not overwritten) ⇒ ⇒ ⇒.
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **Both records are there** ⇒ ⇒ ⇒.
     let query = sumimi_service::otel::OtelQuery::new(ORG, old - 1, fresh + 1, 60_000_000_000);
@@ -1232,7 +1239,7 @@ fn the_fold_does_not_eat_its_own_result() {
 
     // **The seal takes the two days** ⇒ ⇒ ⇒.
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **The fold** ⇒ ⇒ — the week's shards become one file ⇒ ⇒ ⇒.
     db.merge_cold(0).unwrap();
@@ -1243,7 +1250,7 @@ fn the_fold_does_not_eat_its_own_result() {
     logs[0].body = Some("another order went through".to_string());
     db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
     let sealed = db.seal_cold(0).unwrap();
-    db.finish_cold(&sealed.days, &sealed.shards).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
 
     // **And the fold runs again** ⇒ ⇒ — the part is folded once more ⇒ ⇒
     // ⇒.
@@ -1255,4 +1262,157 @@ fn the_fold_does_not_eat_its_own_result() {
         sumimi_service::otel::OtelQuery::new(ORG, first - 1, fresh + 1, 60_000_000_000);
     let rows = db.otel_log_page(&query).unwrap();
     assert_eq!(rows.len(), 4, "no row is lost and none is twice");
+}
+
+/// **A web row that no shard holds stays in the hot file.**
+///
+/// ⇒ ⇒ **The web's cold tier deletes by the rows the shard holds** ⇒ ⇒ —
+/// the event id and the revenue's own ⇒ ⇒ ⇒ — **and not by the day** ⇒ ⇒
+/// (a row that arrived after the shard was written is not one of them) ⇒ ⇒
+/// ⇒.
+#[test]
+fn a_web_row_that_is_not_in_the_shard_stays_hot() {
+    let directory = Temp::new("cold-web-exact");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None, sumimi_service::db::NO_ORG).unwrap();
+    db.write_batch(&old_hits(&site.id)).unwrap();
+
+    // **The seal takes the old days.**
+    let sealed = db.seal_cold(0).unwrap();
+    assert!(sealed.rows > 0, "the old rows should have been sealed");
+
+    // **A row of one of those days arrives** — it is not in the shard.
+    let now = chrono::Utc::now().naive_utc();
+    let late = HitBuilder::new(&site.id, "session-late", "visitor-late")
+        .url("/late")
+        .at(now - chrono::Duration::days(3))
+        .build();
+    db.write_batch(&[late]).unwrap();
+
+    // **Now the hot rows go** — the rows the shard holds and nothing else.
+    db.finish_cold(&sealed.shards).unwrap();
+
+    // **The late row is still there.**
+    let hot: i64 = db
+        .with_read(|conn| {
+            let alias = sumimi_service::db::site_alias(&site.id);
+            conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.website_event"),
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(Into::into)
+        })
+        .unwrap();
+    assert_eq!(hot, 1, "the row that no shard holds must stay in the hot file");
+
+    // **And the report still counts it** — the hot row and the shards are
+    // one table.
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(30));
+    let pageviews = db.summary(&query).unwrap().pageviews;
+    assert_eq!(pageviews, 11, "every row is still counted");
+}
+
+/// **The web's late rows go into a shard of their own.**
+///
+/// ⇒ ⇒ **A day that is due is archived** ⇒ ⇒ — and the rows that arrive
+/// after it go into a shard of their own ⇒ ⇒ (the older one is never
+/// overwritten) ⇒ ⇒ ⇒.
+#[test]
+fn the_web_late_rows_go_into_a_shard_of_their_own() {
+    let directory = Temp::new("cold-web-append");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None, sumimi_service::db::NO_ORG).unwrap();
+    db.write_batch(&old_hits(&site.id)).unwrap();
+
+    // **The first round** — the old days go into their shards.
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+
+    // **The producer sends one of those days again.**
+    let now = chrono::Utc::now().naive_utc();
+    let late = HitBuilder::new(&site.id, "session-late", "visitor-late")
+        .url("/late")
+        .at(now - chrono::Duration::days(3))
+        .build();
+    db.write_batch(&[late]).unwrap();
+
+    // **And the seal runs again** — the late row goes into a shard of its
+    // own.
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+
+    // **The hot file is empty** — every row that is due left it.
+    let hot: i64 = db
+        .with_read(|conn| {
+            let alias = sumimi_service::db::site_alias(&site.id);
+            conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.website_event"),
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(Into::into)
+        })
+        .unwrap();
+    assert_eq!(hot, 0, "the late row left the hot file too");
+
+    // **And the report still counts every row.**
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(30));
+    let pageviews = db.summary(&query).unwrap().pageviews;
+    assert_eq!(pageviews, 11, "every row is still counted — none twice");
+}
+
+/// **The web's fold does not eat its own result.**
+///
+/// ⇒ ⇒ **A part is folded into one file** ⇒ ⇒ — and a part that is folded
+/// twice (a day that was filled again in between) must not lose its rows to
+/// its own result ⇒ ⇒ ⇒.
+#[test]
+fn the_web_fold_does_not_eat_its_own_result() {
+    let directory = Temp::new("cold-web-fold");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None, sumimi_service::db::NO_ORG).unwrap();
+
+    // **Two days of one week** ⇒ ⇒ — a Monday and a Tuesday of the week
+    // before last ⇒ ⇒ (they share a part ⇒ ⇒ ⇒).
+    let now = chrono::Utc::now().naive_utc();
+    let monday = (now - chrono::Duration::days(14)).date();
+    let monday = monday - chrono::Duration::days(chrono::Datelike::weekday(&monday).num_days_from_monday() as i64);
+    let hits: Vec<sumimi_service::models::Hit> = [monday, monday + chrono::Duration::days(1)]
+        .iter()
+        .enumerate()
+        .map(|(index, day)| {
+            HitBuilder::new(&site.id, &format!("session-{index}"), "visitor")
+                .url("/a")
+                .at(day.and_hms_opt(3, 0, 0).unwrap())
+                .build()
+        })
+        .collect();
+    db.write_batch(&hits).unwrap();
+
+    // **The seal takes the two days** ⇒ ⇒ ⇒.
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+
+    // **The fold** ⇒ ⇒ — the week's shards become one file ⇒ ⇒ ⇒.
+    db.merge_cold(0).unwrap();
+
+    // **The producer sends the first day again** ⇒ ⇒ — so the part has a
+    // shard to fold in once more ⇒ ⇒ ⇒.
+    let late = HitBuilder::new(&site.id, "session-late", "visitor")
+        .url("/late")
+        .at(monday.and_hms_opt(4, 0, 0).unwrap())
+        .build();
+    db.write_batch(&[late]).unwrap();
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+
+    // **And the fold runs again** ⇒ ⇒ ⇒.
+    db.merge_cold(0).unwrap();
+
+    // **Every row is still there** ⇒ ⇒ — the fold did not eat the result it
+    // had written before ⇒ ⇒ ⇒.
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(30));
+    let pageviews = db.summary(&query).unwrap().pageviews;
+    assert_eq!(pageviews, 3, "no row is lost and none is twice");
 }
