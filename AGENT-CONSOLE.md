@@ -4,11 +4,12 @@
 actually did, and the three things you want to ask it: *what did it cost*,
 *was it any good*, and *what happened last month*.
 
-**It is one table and seven small ones.** The big one — `agent_event`, one
-row per message, block, tool call and metadata line of every transcript
-Claude Code, Codex, OpenCode and Pi wrote — is designed in
-[AGENT-INDEX.md](./AGENT-INDEX.md). This document is the product around it:
-the other tables, the ingestion, the compression, and the three pillars.
+**It is one table, three more, one file, and two things that are not
+tables.** The big one — `agent_event`, one row per message, block, tool
+call and metadata line of every transcript Claude Code, Codex, OpenCode and
+Pi wrote — is designed in [AGENT-INDEX.md](./AGENT-INDEX.md). This document
+is the product around it: the other tables, the ingestion, the compression,
+and the three pillars.
 
 **Everything here is measured or read from source.** The numbers in §7 come
 from this machine; the survey in §9 is what the existing tools do and what
@@ -40,17 +41,35 @@ Three families of tools exist, and they never meet.
    nobody joins either with Codex's and Pi's in-command edits.
 
 **So: one compressed store, four agents, three pillars, one query language.**
-The product is the sumimi console reading one table, plus a pricing table, a
-file-version table, an artifact table, and two evaluation tables.
+The product is the sumimi console reading one table, plus a session table, a
+price table, a file-version table, and a rubric table.
 
 ---
 
 ## 2. The tables
 
+**Four tables, one file, and two things that are not tables.** The point of
+this section is to be honest about which is which: what has to be
+*collected* (because the source will be deleted), what can be *computed*
+(so it must not be a table), and what belongs to the *collector* rather
+than to the archive.
+
+| | what it is | collected or computed | size on this machine |
+|---|---|---|---|
+| `agent_event` | the runs: every message, block, call, artifact and metadata line | **collected** | 911,792 rows · 121.4 MB |
+| `agent_file_version` | a file's versions | **collected** (the source is pruned) | 20,424 rows · 7.6 MB compressed |
+| `agent_session` | one row per session: machine, user, repo, branch, endpoint, dates | **collected** | ~1,500 rows |
+| `model_price` | the prices, with their date and their source | **collected** (from outside) | a few hundred rows |
+| `agent_eval` | the rubrics | **authored** | a handful |
+| the manifest | the shards' hashes | **written at seal time** | one file |
+| the cost daily | the cost rollup | **computed** — one query, 5 ms | not a table |
+| the eval results | the scores | **computed** — re-runnable | a table only if you want the history |
+| the read cursor | where the collector stopped | **the collector's own state** | control plane, not the archive |
+
 ### 2.1 `agent_event` — the big one
 
 Designed in AGENT-INDEX.md §2. Measured on this machine: **911,792 rows,
-121.3 MB of Parquet (17.0x of 2.05 GB of raw JSONL)**, queries 1–15 ms.
+121.4 MB of Parquet (17.0x of 2.05 GB of raw JSONL)**, queries 1–15 ms.
 
 It holds four producers' rows side by side:
 
@@ -60,6 +79,11 @@ It holds four producers' rows side by side:
 | `codex` | 0.180.0 | 149 |
 | `opencode` | 1.19.6 | 100 |
 | `pi` | 0.73.1 | 73 |
+
+**The artifacts live here too**, as rows of `kind = 'artifact'` — the
+agent's task list, its todos, its plan, the prompt history. They are
+metadata with a payload, which is exactly what a `meta` row already is, so
+they cost no new table and no new grain.
 
 ### 2.2 `agent_file_version` — the file's history
 
@@ -94,34 +118,39 @@ CREATE TABLE agent_file_version (
 across 115 sessions, **296.3 MB of content**. See §7 for what that costs
 once it is in the table.
 
-### 2.3 `agent_artifact` — what the agent intended
+### 2.3 `agent_session` — one row per session
 
-The agent's own side stores, which no transcript carries:
-
-| `artifact_kind` | from | what it holds |
-|---|---|---|
-| `task` | Claude Code `~/.claude/tasks/<session>/<n>.json` | subject, description, status, `blockedBy` |
-| `todo` | Claude Code `~/.claude/todos/<session>-agent-<id>.json` | the todo list |
-| `plan` | Claude Code `~/.claude/plans/` | the plan file |
-| `prompt` | Claude Code `~/.claude/history.jsonl` | what the human typed, when |
-| `shell_env` | Claude Code `~/.claude/shell-snapshots/` | the environment the shell had |
-| `permission` | OpenCode `permission` table | what the agent was allowed to do |
-| `world_state` | Codex `world_state` lines | the environment's state |
+The facts a transcript does not carry, and which every audit question
+needs. **One row per session, not per event** — they do not change while
+the session runs.
 
 ```sql
-CREATE TABLE agent_artifact (
-    session_id  VARCHAR,
-    agent_id    VARCHAR,
-    artifact_kind VARCHAR,
-    artifact_id VARCHAR,
-    taken_at    TIMESTAMP,
-    payload     VARCHAR       -- json
+CREATE TABLE agent_session (
+    session_id     VARCHAR,
+    producer       VARCHAR,
+    producer_version VARCHAR,
+    provider       VARCHAR,    -- which endpoint served it (the model is not enough)
+    endpoint       VARCHAR,
+    host           VARCHAR,
+    os_user        VARCHAR,
+    repo_path      VARCHAR,
+    git_branch     VARCHAR,
+    git_head       VARCHAR,
+    title          VARCHAR,
+    first_ts       TIMESTAMP,
+    last_ts        TIMESTAMP,
+    ingested_at    TIMESTAMP,
+    collector_version VARCHAR,
+    tool_calls     BIGINT,
+    failures       BIGINT
 );
 ```
 
-**Why it matters:** the task list is the agent's *intent*, and the
-transcript is the *execution*. Evaluation needs both — "did it do what it
-planned" is a question about two tables.
+**Why the provider is here and not derived from the model.** Claude Code's
+transcript names the model and nothing else — it cannot say that
+`MiniMax-M3` was served by a gateway rather than by MiniMax. The
+collector knows, because it ingested through it. **A price lookup that
+guesses the provider from the model name is a lookup that guesses.**
 
 ### 2.4 `model_price` — the prices, with their provenance
 
@@ -157,46 +186,29 @@ their sources, §9):
    a cost can be recomputed — or disputed — later. The money tools fetch
    from a moving branch, keep no snapshot id, and record no timestamp.
 
-**The missing-price state is a first-class outcome.** Measured on this
-machine: **most of the corpus's models have no bare-name entry** in
-LiteLLM's table (7,940 model keys, 6.8 MB, updated daily). `MiniMax-M3`,
-`glm-5` and `GLM-4.5-Air` are only there under provider prefixes. So the
-lookup is: exact `(provider, model)` → alias → fuzzy → **unpriced**, and
+**The lookup is `(provider, model)`, and the provider is not in the
+transcript.** LiteLLM's table (7,940 model keys, 6.8 MB, updated daily)
+keys the canonical prices as `minimax/MiniMax-M3`,
+`minimax/MiniMax-M3.1-Flash`, `zai/glm-5` — so the model name is only half
+the key. The other half comes from **which endpoint served the session**,
+and no transcript records that. So the collector takes the provider from
+the configuration it ingested through, and the session row carries it.
+
+**The same model name has up to nineteen different prices**, because every
+gateway that resells it sets its own: `MiniMax-M3` appears 39 times in
+that table, in 19 distinct prices (3e-7 × 11 entries, 1.5e-7 × 7, and
+seventeen more). A price table keyed on the model alone is not a price
+table, it is a guess.
+
+**The missing-price state is a first-class outcome.** `MiniMax-M4` has no
+canonical entry at all — the newest model this machine used is priced
+only through a reseller. So the lookup is: exact `(provider, model)` →
+the model's canonical provider entry → alias → fuzzy → **unpriced**, and
 the last one is a *flagged* result, never a silent zero. A dashboard that
-shows "$0" for 97.8% of your tokens is worse than one that says "no price".
+shows "$0" for 97.8% of your tokens is worse than one that says "no
+price".
 
-**And the owner can override.** The gateway this machine uses has its own
-prices, which no public table knows. `source = 'manual'` rows win.
-
-### 2.5 `agent_cost_daily` — the rollup
-
-```sql
-CREATE TABLE agent_cost_daily (
-    day         DATE,
-    producer    VARCHAR,
-    provider    VARCHAR,
-    model       VARCHAR,
-    project     VARCHAR,
-    msgs        BIGINT,
-    tool_calls  BIGINT,
-    failures    BIGINT,
-    input_tokens  BIGINT,
-    output_tokens BIGINT,
-    cache_read_tokens  BIGINT,
-    cache_write_tokens BIGINT,
-    cost        DOUBLE,
-    priced      BOOLEAN,   -- false when the price was missing
-    price_id    VARCHAR    -- the price row used, so the number is reproducible
-);
-```
-
-**One row per day per producer per model per project.** It is small (a few
-thousand rows a year) and it is what the dashboards read. The cost is
-computed **at ingest**, from the token columns and the price row that
-applies on that day, and the price row's id is stored with it — so the
-number on the dashboard can be traced back to the price that produced it.
-
-### 2.6 `agent_eval` and `agent_eval_result` — the scores
+### 2.5 `agent_eval` — the rubrics
 
 ```sql
 CREATE TABLE agent_eval (
@@ -208,58 +220,73 @@ CREATE TABLE agent_eval (
     scorer_version VARCHAR,
     created_at   TIMESTAMP
 );
-
-CREATE TABLE agent_eval_result (
-    eval_id      VARCHAR,
-    target_kind  VARCHAR,      -- session | session_set | file_version
-    target_id    VARCHAR,
-    score        DOUBLE,
-    label        VARCHAR,
-    explanation  VARCHAR,
-    detail       VARCHAR,      -- json
-    evaluated_at TIMESTAMP,
-    evaluator    VARCHAR       -- the model that judged, or 'sql'
-);
 ```
 
-**The two ideas every evaluation platform converges on** (read from their
-sources): a score is `{name, value, label, explanation}`, and a score
-attaches to a run id rather than to the log. Both are kept.
+**The results are not a table by default.** A score is a query over
+`agent_event` with a rubric attached, so it can be re-run; a table of
+results is worth having when you want to compare *the score as it was
+given* with *the score as it is computed now* — which is a history of
+judgements, and is a real thing to want.
 
-**The third idea is ours:** **the scorer is a row, not code.** A scorer is
-a SQL query over `agent_event` (or a rule, or an LLM prompt), so it can be
-shipped, versioned, re-run, and compared — without shipping a Python
-package. The platforms' scorers are registered functions, so an offline
-product cannot offer scorers it does not have the code for.
+### 2.6 The manifest — a file, not a table
 
-### 2.7 `agent_shard_manifest` — the tamper-evidence
-
-```sql
-CREATE TABLE agent_shard_manifest (
-    shard_path   VARCHAR,
-    row_count    BIGINT,
-    byte_size    BIGINT,
-    sha256       VARCHAR,
-    schema_version INTEGER,
-    written_at   TIMESTAMP,
-    prev_manifest_sha VARCHAR  -- the chain, one link per shard
-);
+```json
+{
+  "shards": [
+    { "path": "shard-0001.parquet", "rows": 911792, "bytes": 121435465,
+      "sha256": "4f2c…", "schema_version": 3, "written_at": "…" }
+  ],
+  "head": "77be…"
+}
 ```
 
-**One row per sealed shard, not per event row.** §7 measures why: a
-per-row hash chain costs **29.2 MB** on the corpus — a quarter of the
-store — and buys the same proof at the shard level for 64 bytes a shard.
+**One hash per shard, chained, and the head signed and committed to Git.**
+§7 measures what the finer alternative costs.
 
-### 2.8 What is not a table
+### 2.7 What is not a table
 
 - **A manifest of transcripts.** Every line becomes a row; there is nothing
   to account for, and the manifest would be as big as the table it audits.
 - **The tokens.** They are on the message rows; a separate usage table
   would count them twice.
+- **The cost rollup.** It is one `GROUP BY` over the message rows — five
+  milliseconds on this machine's corpus. It becomes a table only if the
+  dashboard gets slow.
 - **The file contents inside the event rows.** The content is in
   `agent_file_version`; the event row points at it by path and version.
+- **The read cursor.** That is the collector's bookkeeping, so it lives in
+  the control plane (the instance's own SQLite), not in the archive.
 
----
+### 2.8 How volatile is all this?
+
+| | the schema | the rows |
+|---|---|---|
+| `agent_event` | append-only columns; a new question gets a new column, never a changed one | append-only; 911,792 rows today |
+| `agent_file_version` | the same rule | append-only; the source is pruned, so this is the survivor |
+| `agent_session` | the same rule | one row per session, written once |
+| `model_price` | stable | **the volatile one** — the upstream table changes daily, so rows are versioned by date and never overwritten |
+| `agent_eval` | stable | changes when you edit a rubric — which is the point |
+| the manifest | stable | rewritten when a shard is sealed |
+
+**So the schemas are stable and the data is append-only.** The one thing
+that genuinely moves is the price table, and it moves by *adding rows*,
+which is what makes an old cost reproducible.
+
+### 2.9 What is this for, if not enterprise compliance?
+
+**This is the operator's ledger.** The transcripts never leave the machine
+— they hold unredacted prompts, thinking, and code — and that is the point:
+the owner's own work stays local. What an enterprise audit actually reads
+is the **git side** (the code, the commits, the pull requests), and that is
+already versioned and signed by someone else's tool.
+
+What this store adds on top of git is the part git does not have: **what
+the agent did between the commits** — the commands it ran, the files it
+read, the ones it edited, the tokens it burned, and the ideas it had on
+the way. The tamper-evidence is what makes the ledger *attestable*: a
+signed manifest says "these bytes, on this machine, on this day". Hand
+that to someone and it is evidence; it is not a compliance system, and it
+does not pretend to be one.
 
 ## 3. Ingestion
 
@@ -270,10 +297,10 @@ Claude Code JSONL ─┐
 Codex rollout JSONL ─┤
 Pi session JSONL ───┼──► parse ──► normalise ──► agent_event ──► Parquet (zstd 22)
 OpenCode SQLite ────┘      │            │              │
-                           │            │              └──► daily rollup ──► agent_cost_daily
+                           │            │              └──► the cost rollup (a query)
                            │            │
                            │            ├──► file versions ──► agent_file_version
-                           │            ├──► artifacts ──────► agent_artifact
+                           │            ├──► artifacts ──────► agent_event (kind='artifact')
                            │            └──► prices ─────────► model_price
                            │
                            └──► the source's own side stores (file-history, tasks, todos, snapshots)
@@ -303,7 +330,11 @@ The viewers re-parse everything on every query (that is why they are
 simple, and why they get slow). The ledger records **what it has already
 read** and only reads the delta:
 
+The cursor itself lives in the control plane — the instance's own SQLite —
+not in the archive:
+
 ```sql
+-- in the control plane, not in the ledger
 CREATE TABLE agent_source_cursor (
     source_path  VARCHAR,
     producer     VARCHAR,
@@ -323,18 +354,9 @@ One of the existing tools has this shape and is worth copying
 The audit question "who ran this" is not answered by the transcripts. The
 ingest records what the transcripts do not:
 
-```sql
-CREATE TABLE agent_run_context (
-    session_id   VARCHAR,
-    host         VARCHAR,
-    os_user      VARCHAR,
-    repo_path    VARCHAR,
-    git_branch   VARCHAR,
-    git_head     VARCHAR,
-    ingested_at  TIMESTAMP,
-    collector_version VARCHAR
-);
-```
+The facts go on the session row (§2.3) — one row per session, not per
+event: the host, the user, the repository, the branch, the head, when it
+was ingested, and which collector version read it.
 
 **None of the existing audit tools record this** — their keys are session
 ids only. A ledger that cannot say which machine and which checkout a run
@@ -365,10 +387,10 @@ disagree, that disagreement is itself a finding.
 
 | the question | the query |
 |---|---|
-| what did this machine spend this month? | `SELECT day, producer, sum(cost) FROM agent_cost_daily GROUP BY 1, 2` |
+| what did this machine spend this month? | one `GROUP BY` over the message rows × the price table |
 | what did the session cost, by model? | `SELECT model, sum(...) FROM agent_event WHERE kind='message' AND session_id=$S GROUP BY 1` × the price table |
 | which model is expensive here? | `ORDER BY cost DESC` over the daily rollup |
-| what ran, when, and who was it? | `agent_event` ⋈ `agent_run_context` |
+| what ran, when, and who was it? | `agent_event` ⋈ `agent_session` |
 | what did the agent change on disk? | `agent_file_version` where `source='agent'` |
 | did anything change after the fact? | verify the manifest chain; compare the shard's sha256 |
 | which tokens had no price? | `WHERE priced = false` — the number is missing, and that is the report |
@@ -378,16 +400,16 @@ disagree, that disagreement is itself a finding.
 The corpus on this machine is 26 days of real usage. Priced against
 LiteLLM's table with the best available alias:
 
-| model | input | output | cache read | total |
-|---|---|---|---|---|
-| `MiniMax-M3` | $422.39 | $294.62 | $4,519.59 | **$5,236.61** |
-| `MiniMax-M3.1-Flash` | $45.09 | $25.52 | $210.88 | **$281.49** |
-| `glm-5` | $31.36 | $28.03 | $196.05 | **$255.45** |
-| `MiniMax-M4` | $25.80 | $11.25 | $37.67 | **$74.72** |
-| `GLM-4.5-Air` | $0.04 | $0.02 | $0.00 | **$0.06** |
-| | | | | **$5,848.32** |
+| model | the price used | input | output | cache read | total |
+|---|---|---|---|---|---|
+| `MiniMax-M3` | `minimax/MiniMax-M3` | $383.99 | $267.84 | $4,108.72 | **$4,760.55** |
+| `MiniMax-M3.1-Flash` | `minimax/MiniMax-M3.1-Flash` | $45.09 | $25.52 | $210.88 | **$281.49** |
+| `glm-5` | `zai/glm-5` | $28.51 | $25.48 | $178.23 | **$232.23** |
+| `MiniMax-M4` | *no canonical entry* | $25.80 | $11.25 | $37.67 | **$74.72** |
+| `GLM-4.5-Air` | `zai/glm-4.5-air` | $0.04 | $0.02 | $0.00 | **$0.06** |
+| | | | | | **$5,349.04** |
 
-**About $6,750 a month at list prices.** Two things that number says:
+**About $6,170 a month at list prices.** Two things that number says:
 
 - **Cache reads are 97.8% of the tokens and 84.9% of the money.** A cost
   view that does not break out the cache tiers is useless.
@@ -506,7 +528,7 @@ Four layers, each of which a viewer gets right or wrong:
 | the runs | what happened, when, in which session | `agent_event` |
 | the words | what was said and thought | `agent_event`'s text columns, full-text search |
 | the files | what changed on disk, in which version | `agent_file_version` |
-| the intent | what the agent meant to do | `agent_artifact` |
+| the intent | what the agent meant to do | `agent_event` where `kind='artifact'` |
 
 **The files layer is the one nobody does across agents.** One project reads
 Claude Code's `file-history`; nobody reads OpenCode's snapshot store; and
@@ -589,17 +611,22 @@ in order. So: do not sort the events; do sort the file versions.
 
 ### 7.2 Tamper-evidence is where the bytes go
 
-| | size | note |
-|---|---|---|
-| the event table | 121.3 MB | |
-| **+ two 32-char hash columns per row** (a row-level chain) | **+29.2 MB (+24%)** | 911,792 rows × 2 × 32 bytes, incompressible |
-| a per-shard manifest | 64 bytes a shard | ~10 shards a year |
+| what is added | size | what it proves | what it does not prove |
+|---|---|---|---|
+| the event table, as it is | 121.4 MB | — | — |
+| **+ one 32-char hash per row** (the row's own content) | **136.0 MB (+14.6 MB)** | this row was not edited | that no row was reordered or removed |
+| **+ two hash columns per row** (a chain: this row's hash plus the previous row's) | **150.7 MB (+29.2 MB)** | this row was not edited, **and** the order and the count are intact | which shard changed, without re-reading it |
+| **one hash per shard + a manifest** | **+64 bytes a shard** | the shard's bytes are unchanged since it was sealed; the manifest's order and count are intact | which row changed inside it |
 
-**A per-row chain costs a quarter of the store and proves the same thing
-at shard granularity.** So: one hash per shard, the chain over shards, and
-the head signed and committed to Git. The earlier decision (per-shard
-SHA-256 + manifest + manifest in Git) is also the cheap one, and now it is
-measured rather than preferred.
+**The three answers to "what was tampered with", at three prices.** The
+per-row chain is the finest — it names the row — and it costs a quarter of
+the store, because the hashes are random and do not compress. The per-shard
+hash says "this archive is as it was on the day we sealed it", which is
+what a signed manifest in Git already lets anyone check, for free.
+
+**So the chain is over shards** (the earlier decision, now measured), and
+the per-row chain is the option to open only if someone needs to name the
+row.
 
 ### 7.3 The tiering
 
@@ -696,9 +723,9 @@ accompanies this document; the short form:
 |---|---|---|
 | 1 | the `agent_event` collector for the four agents | done, in the experiment |
 | 2 | the cold writer's compression level (`cold.rs`) | three lines, worth 48% on every shard |
-| 3 | `model_price` + the cost rollup + the cost page | the first pillar, and the numbers are already measurable |
+| 3 | `agent_session` + `model_price` + the cost query + the cost page | the first pillar. The session row comes first because it carries the **provider** — without it the price lookup is a guess |
 | 4 | `agent_file_version` (the two stores that exist) | the history layer nobody has |
-| 5 | `agent_artifact` | intent, for evaluation |
+| 5 | the artifact rows (`kind='artifact'`) | intent, for evaluation |
 | 6 | the manifest + the signer | the audit pillar, at shard granularity |
 | 7 | `agent_eval` + the SQL scorers | the evaluation pillar, without shipping code |
 | 8 | the export to OTel spans | the interop, and the way scores leave |
@@ -720,7 +747,7 @@ private), and a diff store (§7.4).
 | the event table | **911,792 rows · 121.3 MB of Parquet (17.0x)** |
 | queries | 1–15 ms |
 | the file-history table | 20,424 versions · 296.3 MB raw → **7.6 MB (39.1x)** when ordered |
-| the cost of the corpus | **$5,848.32** for 26 days at list prices (~$6,750 a month) |
+| the cost of the corpus | **$5,349.04** for 26 days at list prices (~$6,170 a month) |
 | the price table | 7,940 model keys, 6.8 MB, updated daily — most of our models have no bare-name entry |
 | the row-hash chain | **+29.2 MB (+24%)** — which is why the chain is over shards |
 | the four agents | one table, four producers, one set of questions |
