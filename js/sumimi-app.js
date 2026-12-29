@@ -6585,10 +6585,15 @@
   function otelLogTotal() {
     var overview = otelOverview();
     if (state.otelService) {
-      var rows = overview.byResource || [];
-      for (var i = 0; i < rows.length; i++) {
-        if (rows[i].resource_id === state.otelService) return Number(rows[i].logs) || 0;
-      }
+      // **The service's own count** ⇒ ⇒ — the pods are added up into it ⇒ ⇒
+      // ⇒ — so the foot says how many the service has, not how many the
+      // instance has ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      var total = 0;
+      var found = false;
+      otelServiceRows().forEach(function (row) {
+        if (row.id === state.otelService) { total = row.logs; found = true; }
+      });
+      if (found) return total;
     }
     return Number((overview.totals || {}).logs) || 0;
   }
