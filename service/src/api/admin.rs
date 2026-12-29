@@ -779,6 +779,11 @@ pub async fn uptime_targets(
             );
             object.insert("lastCheck".into(), checks.last().cloned().map(|check| serde_json::to_value(check).unwrap_or_default()).unwrap_or(serde_json::Value::Null));
             object.insert("checks".into(), serde_json::to_value(&checks).unwrap_or_default());
+            // **The incidents** — derived from the checks, not stored.
+            object.insert(
+                "incidents".into(),
+                serde_json::to_value(crate::uptime::incidents_of(&checks)).unwrap_or_default(),
+            );
         }
         out.push(value);
     }
@@ -999,6 +1004,8 @@ pub async fn uptime_target(
         "target": target,
         "checks": checks,
         "availability": crate::uptime::Availability::of(&checks),
+        // **The incidents** — derived from the checks, not stored.
+        "incidents": crate::uptime::incidents_of(&checks),
         "endpoints": state.instance.uptime_endpoints(&id)?,
     })))
 }

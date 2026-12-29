@@ -99,3 +99,72 @@ fn a_down_answer_is_a_down_address() {
     assert_eq!(state.state, "down");
     assert_eq!(state.down.len(), 1);
 }
+
+/// **A run of down and the up that ended it** is one event.
+#[test]
+fn a_run_of_down_is_one_event() {
+    let now = chrono::Utc::now().naive_utc();
+    let rows = vec![
+        check(STATUS_UP, now - chrono::Duration::minutes(10)),
+        check(STATUS_DOWN, now - chrono::Duration::minutes(5)),
+        check(STATUS_DOWN, now - chrono::Duration::minutes(4)),
+        check(STATUS_UP, now - chrono::Duration::minutes(3)),
+    ];
+    let incidents = sumimi_service::uptime::incidents_of(&rows);
+    assert_eq!(incidents.len(), 1, "one event");
+    let incident = &incidents[0];
+    assert_eq!(incident.checks, 2, "the two down rows");
+    assert_eq!(
+        incident.duration_secs, 120,
+        "from the first down to the up that ended it"
+    );
+    assert!(!incident.is_open(), "and it is closed");
+}
+
+/// **An event that is going on** has no end yet.
+#[test]
+fn an_event_that_is_going_on_has_no_end() {
+    let now = chrono::Utc::now().naive_utc();
+    let rows = vec![
+        check(STATUS_DOWN, now - chrono::Duration::minutes(2)),
+        check(STATUS_DOWN, now - chrono::Duration::minutes(1)),
+    ];
+    let incidents = sumimi_service::uptime::incidents_of(&rows);
+    assert_eq!(incidents.len(), 1);
+    assert!(incidents[0].is_open(), "it is still going");
+    assert_eq!(incidents[0].checks, 2);
+}
+
+/// **A pending row is not a verdict** — it neither opens nor closes an event.
+#[test]
+fn a_pending_row_does_not_open_or_close_an_event() {
+    let now = chrono::Utc::now().naive_utc();
+    let mut pending = check(STATUS_PENDING, now - chrono::Duration::minutes(2));
+    pending.is_final = false;
+    let rows = vec![
+        check(STATUS_DOWN, now - chrono::Duration::minutes(3)),
+        pending,
+        check(STATUS_UP, now - chrono::Duration::minutes(1)),
+    ];
+    let incidents = sumimi_service::uptime::incidents_of(&rows);
+    assert_eq!(incidents.len(), 1, "one event");
+    assert_eq!(incidents[0].checks, 1, "the down row is the event");
+    assert!(!incidents[0].is_open(), "and the up ended it");
+}
+
+/// **We could not say** — the event stays open, because we do not know that
+/// the site came back.
+#[test]
+fn we_could_not_say_does_not_close_an_event() {
+    let now = chrono::Utc::now().naive_utc();
+    let rows = vec![
+        check(STATUS_DOWN, now - chrono::Duration::minutes(3)),
+        check(STATUS_UNKNOWN, now - chrono::Duration::minutes(2)),
+    ];
+    let incidents = sumimi_service::uptime::incidents_of(&rows);
+    assert_eq!(incidents.len(), 1);
+    assert!(
+        incidents[0].is_open(),
+        "we do not know that it came back"
+    );
+}

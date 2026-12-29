@@ -582,6 +582,74 @@ fn details_of(err: &ureq::Error) -> Option<String> {
     Some(serde_json::Value::Object(document).to_string())
 }
 
+/// **An incident** — a run of down, and the up that ended it.
+///
+/// **It is derived, not stored** (Kuma's rule): the checks are the truth, and
+/// an incident is a shape they have.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Incident {
+    /// When it started.
+    pub from: NaiveDateTime,
+    /// When it ended — the up that closed it. `None` when it is still going.
+    pub to: Option<NaiveDateTime>,
+    /// How many checks it took.
+    pub checks: usize,
+    /// How long it lasted, in seconds.
+    pub duration_secs: i64,
+}
+
+impl Incident {
+    /// **Is it still going?**
+    pub fn is_open(&self) -> bool {
+        self.to.is_none()
+    }
+}
+
+/// **The incidents in a set of checks** — a run of down, and the up that
+/// ended it.
+///
+/// **Only the verdicts count** — a pending row is a try, and a row we could
+/// not read says nothing about the site.
+pub fn incidents_of(checks: &[UptimeCheck]) -> Vec<Incident> {
+    let mut verdicts: Vec<&UptimeCheck> = checks
+        .iter()
+        .filter(|check| check.is_final && check.status != STATUS_PENDING)
+        .collect();
+    verdicts.sort_by_key(|check| check.at);
+
+    let mut incidents: Vec<Incident> = Vec::new();
+    for check in verdicts {
+        match check.status {
+            STATUS_DOWN => {
+                // **A down opens one** — and a down inside one is part of it.
+                if let Some(open) = incidents.last_mut().filter(|incident| incident.is_open()) {
+                    open.checks += 1;
+                    continue;
+                }
+                incidents.push(Incident {
+                    from: check.at,
+                    to: None,
+                    checks: 1,
+                    duration_secs: 0,
+                });
+            }
+            STATUS_UP => {
+                // **An up closes the open one.**
+                if let Some(open) = incidents.last_mut().filter(|incident| incident.is_open()) {
+                    open.to = Some(check.at);
+                    open.duration_secs = (open.to.unwrap() - open.from).num_seconds();
+                }
+            }
+            _ => {
+                // **We could not say** — that is not the site being up, so
+                // the incident stays open.
+            }
+        }
+    }
+    incidents
+}
+
 /// **A window in which the monitor is not judged.**
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -139,6 +139,7 @@
     'uptime.none': { en: 'not checked yet', zh: '还没有检查过', ja: 'まだ未チェック', es: 'sin comprobar' },
     'uptime.availability': { en: 'available', zh: '可用率', ja: '稼働率', es: 'disponible' },
     'uptime.checks': { en: 'checks', zh: '次检查', ja: '回のチェック', es: 'comprobaciones' },
+    'uptime.check': { en: 'check', zh: '次检查', ja: '回のチェック', es: 'comprobación' },
     'uptime.days': { en: 'days', zh: '天', ja: '日', es: 'días' },
     'uptime.hours': { en: 'hours', zh: '小时', ja: '時間', es: 'horas' },
     'uptime.minutes': { en: 'minutes', zh: '分钟', ja: '分', es: 'minutos' },
@@ -151,6 +152,12 @@
     'uptime.maintenance': { en: 'maintenance', zh: '维护中', ja: 'メンテナンス中', es: 'mantenimiento' },
     'uptime.maintenanceOne': { en: 'Maintain 1h', zh: '维护一小时', ja: '1時間メンテナンス', es: 'Mantenimiento 1h' },
     'uptime.maintenanceClear': { en: 'End maintenance', zh: '结束维护', ja: 'メンテナンス終了', es: 'Fin del mantenimiento' },
+    'uptime.events': { en: 'events', zh: '次事件', ja: '件の障害', es: 'incidencias' },
+    'uptime.eventLast': { en: 'the last one', zh: '最近一次', ja: '直近', es: 'la última' },
+    'uptime.eventGoing': { en: 'an event is going on', zh: '有一次事件正在进行', ja: '障害発生中', es: 'hay una incidencia en curso' },
+    'uptime.justNow': { en: 'just now', zh: '刚刚', ja: 'たった今', es: 'ahora mismo' },
+    'uptime.hoursAgo': { en: 'hours ago', zh: '小时前', ja: '時間前', es: 'horas atrás' },
+    'uptime.daysAgo': { en: 'days ago', zh: '天前', ja: '日前', es: 'días atrás' },
     'uptime.probes': { en: 'What is watched', zh: '看着哪些地址', ja: '監視対象', es: 'Qué se vigila' },
     'uptime.addProbe': { en: 'Add an address', zh: '加一个地址', ja: 'アドレスを追加', es: 'Añadir una dirección' },
     'uptime.removeProbe': { en: 'Stop watching', zh: '不看了', ja: '監視を止める', es: 'Dejar de vigilar' },
@@ -168,7 +175,7 @@
     'uptime.invertKeyword': { en: 'and it must NOT be there', zh: '而且不能有这个词', ja: 'かつ 없어야ならない', es: 'y no debe estar' },
     'uptime.upsideDown': { en: 'a down answer means up', zh: '反过来：不通算通', ja: '逆の判定（不通なら通）', es: 'una respuesta mala cuenta como buena' },
     'uptime.tags': { en: 'tags', zh: '标签', ja: 'タグ', es: 'etiquetas' },
-    'uptime.tagsHint': { en: 'comma separated', zh: '用逗号分开', ja: 'カンマ区切り', es: 'separadas por comas' },
+    'uptime.tagsHint': { en: 'comma separated — “public” puts it on the status page', zh: '用逗号分开 —— 写「public」就上状态页', ja: 'カンマ区切り —— 「public」でステータスページ', es: 'separadas por comas — «public» la lleva a la página de estado' },
     'uptime.of': { en: 'of', zh: '/', ja: '/', es: 'de' },
     'uptime.nothing': { en: 'nothing', zh: '没有', ja: 'なし', es: 'nada' },
 
@@ -5601,6 +5608,46 @@
   }
 
   /**
+   * **The events of one monitor** — a run of down, and the up that ended it.
+   *
+   * **The last one is the one that is read** — the reader wants to know how
+   * long the last outage was, and whether it is still going.
+   */
+  function uptimeIncidents(target) {
+    var incidents = target.incidents || [];
+    if (!incidents.length) return null;
+    var last = incidents[incidents.length - 1];
+    var text;
+    if (last.to === null || last.to === undefined) {
+      text = t('uptime.eventGoing') + ' · ' + num(last.checks) + ' ' +
+        (last.checks === 1 ? t('uptime.check') : t('uptime.checks'));
+    } else {
+      text = t('uptime.events') + ' ' + num(incidents.length) + ' · ' +
+        t('uptime.eventLast') + ' ' + uptimeWhen(last.from) + ' · ' +
+        uptimeDuration(last.durationSecs);
+    }
+    return el('p', { class: 'uptime-facts is-events', text: text });
+  }
+
+  /** **When a moment was** — in words a reader can read. */
+  function uptimeWhen(at) {
+    var then = new Date(at);
+    if (Number.isNaN(then.getTime())) return '—';
+    var hours = Math.floor((Date.now() - then.getTime()) / 3600000);
+    if (hours < 1) return t('uptime.justNow');
+    if (hours < 24) return num(hours) + ' ' + t('uptime.hoursAgo');
+    return num(Math.floor(hours / 24)) + ' ' + t('uptime.daysAgo');
+  }
+
+  /** **How long a moment lasted** — in words a reader can read. */
+  function uptimeDuration(seconds) {
+    var minutes = Math.round((seconds || 0) / 60);
+    if (minutes < 1) return num(seconds || 0) + 's';
+    if (minutes < 60) return num(minutes) + 'm';
+    return num(Math.floor(minutes / 60)) + 'h ' + num(minutes % 60) + 'm';
+  }
+
+  /**
    * **The availability as it is written** — and **nothing checked yet is not
    * zero per cent**, it is nothing said yet.
    */
@@ -5847,6 +5894,9 @@
         })
       ]),
       facts.length ? el('p', { class: 'uptime-facts', text: facts.join(' · ') }) : null,
+      // **The events** — a run of down, and the up that ended it. They are
+      // derived from the checks, not stored.
+      uptimeIncidents(target),
       el('div', { class: 'uptime-row-tools' }, [
         // **The pause** — the monitor is not asked. It is not a failure and
         // not a deletion: the history stays.

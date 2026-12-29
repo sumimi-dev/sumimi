@@ -495,6 +495,53 @@ async fn the_uptime_page_is_open_to_a_reader() {
     assert_eq!(response.status(), StatusCode::OK, "and so does the wall");
 }
 
+/// **The status page** — the outside's answer, and it is public.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_status_page_is_public_and_shows_the_published_monitors() {
+    let (app, _db, _writer, _guard) = app("status-page").await;
+
+    // **Two monitors** — one published (it carries the `public` tag), one not.
+    let (status, added) = call(
+        &app,
+        "POST",
+        "/api/uptime/targets",
+        Some(r#"{"name": "The API", "url": "http://127.0.0.1:1/", "tags": ["public"]}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let published = added["target"]["id"].as_str().unwrap().to_string();
+
+    let (status, added) = call(
+        &app,
+        "POST",
+        "/api/uptime/targets",
+        Some(r#"{"name": "The secret one", "url": "http://127.0.0.1:1/"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let hidden = added["target"]["id"].as_str().unwrap().to_string();
+    assert_ne!(published, hidden);
+
+    // **The page, without a token.**
+    let request = Request::builder()
+        .method("GET")
+        .uri("/status")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK, "the page is public");
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let html = String::from_utf8_lossy(&bytes).to_string();
+    assert!(
+        html.contains("The API"),
+        "the published monitor is on it: {html}"
+    );
+    assert!(
+        !html.contains("The secret one"),
+        "and the one that is not published is not: {html}"
+    );
+}
+
 /// A monitor can be paused and put under a window — **without the table
 /// changing**: the knobs live in the one text the target already has.
 #[tokio::test(flavor = "multi_thread")]
