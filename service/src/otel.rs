@@ -1191,6 +1191,8 @@ pub struct OtelQuery {
     pub severities: Vec<i32>,
     /// Only the records whose body has this text in it.
     pub text: Option<String>,
+    /// **Only the records of this trace** ⇒ ⇒ — one request's chain ⇒ ⇒ ⇒.
+    pub trace_id: Option<String>,
     /// The metric the question is about.
     pub metric_name: Option<String>,
     /// **The attribute the metric's series are grouped by** — `http.route`
@@ -1222,6 +1224,7 @@ impl OtelQuery {
             resource_ids: Vec::new(),
             severities: Vec::new(),
             text: None,
+            trace_id: None,
             metric_name: None,
             group_by: None,
             limit: 100,

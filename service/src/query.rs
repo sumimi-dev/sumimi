@@ -740,6 +740,10 @@ impl OtelFilters {
                 filters.values.push(Param::Small(*severity));
             }
         }
+        // **One trace** ⇒ ⇒ — the records of one request's chain ⇒ ⇒ ⇒.
+        if let Some(trace) = query.trace_id.as_ref().filter(|t| !t.is_empty()) {
+            filters.push_text("trace_id", trace, dialect);
+        }
         if let Some(text) = query.text.as_ref().filter(|t| !t.is_empty()) {
             let placeholder = dialect.placeholder(filters.values.len() + 1);
             filters.clauses.push(dialect.contains_text("body", &placeholder));

@@ -92,6 +92,8 @@ pub struct OtelReadQuery {
     pub severities: Option<String>,
     /// Only the records whose body has this text in it.
     pub q: Option<String>,
+    /// **Only the records of this trace** — the hex of the trace's id.
+    pub trace: Option<String>,
     /// How many rows to give back.
     pub limit: Option<i64>,
     /// **The cursor** — nanoseconds; only the records older than this.
@@ -212,6 +214,10 @@ fn query_of(org: &str, window: &Window, query: &OtelReadQuery) -> crate::otel::O
     request.severities = severities_of(query.severities.as_deref());
     if let Some(text) = query.q.as_ref().filter(|t| !t.is_empty()) {
         request.text = Some(text.clone());
+    }
+    // **One trace** ⇒ ⇒ — the records of one request's chain ⇒ ⇒ ⇒.
+    if let Some(trace) = query.trace.as_ref().filter(|t| !t.is_empty()) {
+        request.trace_id = Some(trace.clone());
     }
     request
 }
