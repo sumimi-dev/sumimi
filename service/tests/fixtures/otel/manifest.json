@@ -1,0 +1,129 @@
+{
+  "version": 4,
+  "params": {
+    "seed": 7,
+    "services": 3,
+    "requests": 120,
+    "minutes": 30,
+    "endUnixNano": 1794000000000000000,
+    "batch": 5000,
+    "maxBytes": 1500000,
+    "format": "both"
+  },
+  "burst": {
+    "service": "edge-gateway",
+    "startUnixNano": 1793999550000000000,
+    "endUnixNano": 1793999775000000000
+  },
+  "files": [
+    {
+      "name": "logs-000.json",
+      "kind": "logs",
+      "records": 391,
+      "bytes": 356222
+    },
+    {
+      "name": "metrics-000.json",
+      "kind": "metrics",
+      "points": 540,
+      "bytes": 140135
+    },
+    {
+      "name": "spans-000.json",
+      "kind": "spans",
+      "spans": 736,
+      "bytes": 465274
+    }
+  ],
+  "protoFiles": [
+    {
+      "name": "logs-000.pb",
+      "kind": "logs",
+      "records": 391,
+      "bytes": 163924
+    },
+    {
+      "name": "metrics-000.pb",
+      "kind": "metrics",
+      "points": 540,
+      "bytes": 68995
+    },
+    {
+      "name": "spans-000.pb",
+      "kind": "spans",
+      "spans": 736,
+      "bytes": 197653
+    }
+  ],
+  "totals": {
+    "files": 3,
+    "logRecords": 391,
+    "metricPoints": 540,
+    "spans": 736,
+    "requests": 120,
+    "tracedRecords": 214,
+    "untracedRecords": 177,
+    "spansWithLog": 214,
+    "spansWithoutLog": 522,
+    "logsWithSpan": 214,
+    "logsWithoutSpan": 177
+  },
+  "traces": {
+    "count": 120,
+    "hops": {
+      "1": 43,
+      "2": 60,
+      "3": 17
+    },
+    "medianHops": 2,
+    "maxHops": 3,
+    "spans": {
+      "10": 7,
+      "11": 4,
+      "12": 1,
+      "13": 1,
+      "14": 1,
+      "2": 11,
+      "3": 18,
+      "4": 14,
+      "5": 4,
+      "6": 14,
+      "7": 20,
+      "8": 18,
+      "9": 7
+    },
+    "medianSpans": 6,
+    "maxSpans": 14,
+    "kinds": {
+      "client": 94,
+      "internal": 428,
+      "server": 214
+    }
+  },
+  "graph": [
+    {
+      "from": "web-frontend",
+      "to": "edge-gateway",
+      "probability": 750
+    },
+    {
+      "from": "edge-gateway",
+      "to": "checkout-api",
+      "probability": 900
+    }
+  ],
+  "bytes": {
+    "json": {
+      "logs": 356222,
+      "metrics": 140135,
+      "spans": 465274,
+      "total": 961631
+    },
+    "protobuf": {
+      "logs": 163924,
+      "metrics": 68995,
+      "spans": 197653,
+      "total": 430572
+    }
+  }
+}

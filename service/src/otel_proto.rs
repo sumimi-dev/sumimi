@@ -254,7 +254,10 @@ fn resource(bytes: &[u8]) -> Result<Resource> {
                     out.attributes.push(key_value(body)?);
                 }
             }
-            2 if wire == 2 => out.schema_url = Some(reader.string()?),
+            // **The resource has no schema url** ⇒ ⇒ — the standard keeps it
+            // on the group ⇒ ⇒ ⇒ — and its second field is the count of the
+            // attributes the exporter dropped ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+            // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
             _ => reader.skip(wire)?,
         }
     }
@@ -327,6 +330,8 @@ fn resource_logs(bytes: &[u8]) -> Result<crate::otel::ResourceLogs> {
                     out.scope_logs.push(scope_logs(body)?);
                 }
             }
+            // **The schema url** ⇒ ⇒ — the standard's place for it ⇒ ⇒ ⇒.
+            3 if wire == 2 => out.schema_url = Some(reader.string()?),
             _ => reader.skip(wire)?,
         }
     }
@@ -432,6 +437,8 @@ fn resource_metrics(bytes: &[u8]) -> Result<crate::otel::ResourceMetrics> {
                     out.scope_metrics.push(scope_metrics(body)?);
                 }
             }
+            // **The schema url** ⇒ ⇒ — the standard's place for it ⇒ ⇒ ⇒.
+            3 if wire == 2 => out.schema_url = Some(reader.string()?),
             _ => reader.skip(wire)?,
         }
     }
@@ -591,8 +598,15 @@ fn histogram_point(bytes: &[u8]) -> Result<crate::otel::HistogramPoint> {
             3 if wire == 1 => out.time_unix_nano = Some(reader.fixed64()?.to_string()),
             4 if wire == 1 => out.count = Some(reader.fixed64()?),
             5 if wire == 1 => out.sum = Some(f64::from_bits(reader.fixed64()?)),
-            6 if wire == 2 => out.bucket_counts.extend(packed_varints(reader.length_delimited()?)?),
+            // **The counts are sixty-four bit numbers** ⇒ ⇒ — the standard
+            // packs them as such ⇒ ⇒ (not as varints) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
+            // ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            6 if wire == 2 => out.bucket_counts.extend(packed_fixed64(reader.length_delimited()?)?),
             7 if wire == 2 => out.explicit_bounds.extend(packed_doubles(reader.length_delimited()?)?),
+            // **The smallest and the largest** ⇒ ⇒ — and they have their own
+            // presence in the standard ⇒ ⇒ (so a zero is on the wire) ⇒ ⇒ ⇒.
+            11 if wire == 1 => out.min = Some(f64::from_bits(reader.fixed64()?)),
+            12 if wire == 1 => out.max = Some(f64::from_bits(reader.fixed64()?)),
             9 => {
                 if let Some(body) = body(&mut reader, wire)? {
                     out.attributes.push(key_value(body)?);
@@ -600,6 +614,12 @@ fn histogram_point(bytes: &[u8]) -> Result<crate::otel::HistogramPoint> {
             }
             _ => reader.skip(wire)?,
         }
+    }
+    // **The count is always there** ⇒ ⇒ — and proto3 leaves a zero out ⇒ ⇒
+    // (so a zero and an absent field are the same on this wire) ⇒ ⇒ ⇒ ⇒ ⇒
+    // **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if out.count.is_none() {
+        out.count = Some(0);
     }
     Ok(out)
 }
@@ -636,10 +656,62 @@ fn exponential_histogram_point(bytes: &[u8]) -> Result<crate::otel::ExponentialH
             5 if wire == 1 => out.sum = Some(f64::from_bits(reader.fixed64()?)),
             6 if wire == 0 => out.scale = Some(reader.varint()? as i32),
             7 if wire == 1 => out.zero_count = Some(reader.fixed64()?),
+            // **The smallest and the largest** ⇒ ⇒ — they have their own
+            // presence in the standard ⇒ ⇒ ⇒.
+            12 if wire == 1 => out.min = Some(f64::from_bits(reader.fixed64()?)),
+            13 if wire == 1 => out.max = Some(f64::from_bits(reader.fixed64()?)),
+            // **The buckets** ⇒ ⇒ — the positive ones and the negative ones
+            // ⇒ ⇒ — and they are the same shape as the JSON's ⇒ ⇒ ⇒.
+            8 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.positive = Some(buckets(body)?);
+                }
+            }
+            9 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.negative = Some(buckets(body)?);
+                }
+            }
             1 => {
                 if let Some(body) = body(&mut reader, wire)? {
                     out.attributes.push(key_value(body)?);
                 }
+            }
+            _ => reader.skip(wire)?,
+        }
+    }
+    // **The three numbers proto3 leaves out when they are zero** ⇒ ⇒ — the
+    // count, the scale and the zeroes ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if out.count.is_none() {
+        out.count = Some(0);
+    }
+    if out.scale.is_none() {
+        out.scale = Some(0);
+    }
+    if out.zero_count.is_none() {
+        out.zero_count = Some(0);
+    }
+    Ok(out)
+}
+
+/// **The buckets of an exponential histogram** ⇒ ⇒ — the offset and the
+/// counts ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The offset is a signed number in the zig-zag form** ⇒ ⇒ — the
+/// standard's own way of saying a small negative number in few bytes ⇒ ⇒ ⇒
+/// ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn buckets(bytes: &[u8]) -> Result<crate::otel::Buckets> {
+    let mut out = crate::otel::Buckets::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 if wire == 0 => {
+                let value = reader.varint()? as u32;
+                out.offset = Some(((value >> 1) as i32) ^ -((value & 1) as i32));
+            }
+            2 if wire == 2 => {
+                out.bucket_counts.extend(packed_varints(reader.length_delimited()?)?)
             }
             _ => reader.skip(wire)?,
         }
@@ -688,6 +760,14 @@ fn summary_point(bytes: &[u8]) -> Result<crate::otel::SummaryPoint> {
             }
             _ => reader.skip(wire)?,
         }
+    }
+    // **The count and the sum** ⇒ ⇒ — proto3 leaves a zero out ⇒ ⇒ ⇒ ⇒ ⇒
+    // **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if out.count.is_none() {
+        out.count = Some(0);
+    }
+    if out.sum.is_none() {
+        out.sum = Some(0.0);
     }
     Ok(out)
 }
@@ -753,6 +833,8 @@ fn resource_spans(bytes: &[u8]) -> Result<crate::otel::ResourceSpans> {
                     out.scope_spans.push(scope_spans(body)?);
                 }
             }
+            // **The schema url** ⇒ ⇒ — the standard's place for it ⇒ ⇒ ⇒.
+            3 if wire == 2 => out.schema_url = Some(reader.string()?),
             _ => reader.skip(wire)?,
         }
     }
@@ -927,7 +1009,18 @@ fn packed_varints(bytes: &[u8]) -> Result<Vec<u64>> {
     Ok(out)
 }
 
-/// **A packed run of sixty-four bit numbers** ⇒ ⇒ — the buckets of a
+/// **A packed run of sixty-four bit numbers** ⇒ ⇒ — the counts of a
+/// histogram's buckets come as one block ⇒ ⇒ ⇒.
+fn packed_fixed64(bytes: &[u8]) -> Result<Vec<u64>> {
+    let mut out = Vec::new();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        out.push(reader.fixed64()?);
+    }
+    Ok(out)
+}
+
+/// **A packed run of sixty-four bit numbers** ⇒ ⇒ — the bounds of a
 /// histogram come as one block ⇒ ⇒ ⇒.
 fn packed_doubles(bytes: &[u8]) -> Result<Vec<f64>> {
     let mut out = Vec::new();

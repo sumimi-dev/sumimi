@@ -105,7 +105,7 @@ fn an_otlp_log_payload_becomes_rows() {
     assert_eq!(resources.len(), 1, "one resource");
     assert_eq!(logs.len(), 1, "one log record");
 
-    db.write_otel(ORG, &resources, &logs, &[]).unwrap();
+    db.write_otel(ORG, &resources, &logs, &[], &[]).unwrap();
 
     // **The record is there** — with its moments, its severity and its body.
     let read = db.otel_logs(ORG, 10).unwrap();
@@ -172,7 +172,7 @@ fn the_well_known_attributes_become_columns() {
 
     let request: ExportLogsRequest = serde_json::from_str(LOGS).unwrap();
     let (resources, logs) = otel::logs_of(&request).unwrap();
-    db.write_otel(ORG, &resources, &logs, &[]).unwrap();
+    db.write_otel(ORG, &resources, &logs, &[], &[]).unwrap();
 
     // **The host's own table** — the columns are the semantic conventions'.
     let alias = sumimi_service::db::org_alias(ORG);
@@ -227,7 +227,7 @@ fn an_otlp_metric_payload_becomes_rows() {
     assert_eq!(resources.len(), 1, "one resource");
     assert_eq!(metrics.len(), 2, "two points");
 
-    db.write_otel(ORG, &resources, &[], &metrics).unwrap();
+    db.write_otel(ORG, &resources, &[], &metrics, &[]).unwrap();
 
     let read = db.otel_metrics(ORG, None, 10).unwrap();
     assert_eq!(read.len(), 2, "the points came back");
@@ -293,8 +293,8 @@ fn the_same_resource_twice() {
     let request: ExportLogsRequest = serde_json::from_str(LOGS).unwrap();
     let (resources, logs) = otel::logs_of(&request).unwrap();
 
-    db.write_otel(ORG, &resources, &logs, &[]).unwrap();
-    db.write_otel(ORG, &resources, &logs, &[])
+    db.write_otel(ORG, &resources, &logs, &[], &[]).unwrap();
+    db.write_otel(ORG, &resources, &logs, &[], &[])
         .expect("the second write must not fail");
 
     // **And the resource is still one** — the second write landed on the row

@@ -94,6 +94,10 @@ pub struct ResourceLogs {
     pub resource: Option<Resource>,
     #[serde(default)]
     pub scope_logs: Vec<ScopeLogs>,
+    /// **The schema of the resource's attributes** ⇒ ⇒ — the standard keeps
+    /// it here, on the group ⇒ ⇒ ⇒ — and the resource itself has no such
+    /// field ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    pub schema_url: Option<String>,
 }
 
 /// The logs of one scope.
@@ -142,6 +146,9 @@ pub struct ResourceMetrics {
     pub resource: Option<Resource>,
     #[serde(default)]
     pub scope_metrics: Vec<ScopeMetrics>,
+    /// **The schema of the resource's attributes** ⇒ ⇒ — the standard keeps
+    /// it here, on the group ⇒ ⇒ ⇒.
+    pub schema_url: Option<String>,
 }
 
 /// The metrics of one scope.
@@ -376,6 +383,9 @@ pub struct ResourceSpans {
     pub resource: Option<Resource>,
     #[serde(default)]
     pub scope_spans: Vec<ScopeSpans>,
+    /// **The schema of the resource's attributes** ⇒ ⇒ — the standard keeps
+    /// it here, on the group ⇒ ⇒ ⇒.
+    pub schema_url: Option<String>,
 }
 
 /// The spans of one scope.
@@ -1152,7 +1162,7 @@ pub fn logs_of(request: &ExportLogsRequest) -> Result<(Vec<OtelResource>, Vec<Ot
     let mut resources = Vec::new();
     let mut logs = Vec::new();
     for group in &request.resource_logs {
-        let resource = resource_of(group.resource.as_ref());
+        let resource = resource_of(group.resource.as_ref(), group.schema_url.as_deref());
         for scope in &group.scope_logs {
             for record in &scope.log_records {
                 logs.push(log_of(&resource, scope.scope.as_ref(), record));
@@ -1170,7 +1180,7 @@ pub fn metrics_of(
     let mut resources = Vec::new();
     let mut metrics = Vec::new();
     for group in &request.resource_metrics {
-        let resource = resource_of(group.resource.as_ref());
+        let resource = resource_of(group.resource.as_ref(), group.schema_url.as_deref());
         for scope in &group.scope_metrics {
             for metric in &scope.metrics {
                 metrics.extend(metric_of(&resource, scope.scope.as_ref(), metric));
@@ -1186,7 +1196,7 @@ pub fn spans_of(request: &ExportTracesRequest) -> Result<(Vec<OtelResource>, Vec
     let mut resources = Vec::new();
     let mut spans = Vec::new();
     for group in &request.resource_spans {
-        let resource = resource_of(group.resource.as_ref());
+        let resource = resource_of(group.resource.as_ref(), group.schema_url.as_deref());
         for scope in &group.scope_spans {
             for span in &scope.spans {
                 spans.push(span_of(&resource, scope.scope.as_ref(), span));
@@ -1285,13 +1295,19 @@ fn links_json(links: &[SpanLink]) -> Option<String> {
 }
 
 /// **The resource of a group** — its identity, its kind, and its attributes.
-fn resource_of(resource: Option<&Resource>) -> OtelResource {
+fn resource_of(resource: Option<&Resource>, schema_url: Option<&str>) -> OtelResource {
     let attributes = Attributes::of(
         &resource
             .map(|resource| resource.attributes.clone())
             .unwrap_or_default(),
     );
-    let schema_url = resource.and_then(|resource| resource.schema_url.clone());
+    // **The group's schema url is the standard's place for it** ⇒ ⇒ — the
+    // resource itself has no such field ⇒ ⇒ ⇒ — and the one inside the
+    // resource is kept as a fallback ⇒ ⇒ (a producer that puts it there is
+    // not wrong, only unusual) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let schema_url = schema_url
+        .map(|url| url.to_string())
+        .or_else(|| resource.and_then(|resource| resource.schema_url.clone()));
     let kind = kind_of(&attributes);
     let mut known = BTreeMap::new();
     for name in attributes.string.keys().chain(attributes.number.keys()) {

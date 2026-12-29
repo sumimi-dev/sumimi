@@ -333,3 +333,118 @@ fn an_empty_body_is_empty() {
     assert!(resources.is_empty());
     assert!(logs.is_empty());
 }
+
+// --------------------------------------------------------------------------------------
+// The two encodings, side by side
+// --------------------------------------------------------------------------------------
+
+/// **The fixture** — a file of the dataset ⇒ ⇒ — and the bytes of it ⇒ ⇒ ⇒.
+fn fixture(name: &str) -> Vec<u8> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/otel")
+        .join(name);
+    std::fs::read(&path).unwrap_or_else(|error| panic!("the fixture {name}: {error}"))
+}
+
+/// **The two encodings make the same rows** ⇒ ⇒ — and the protobuf bytes are
+/// the ones **the official Go definitions wrote** ⇒ ⇒ (the gotest tool
+/// marshals them with `go.opentelemetry.io/proto/otlp`) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+/// ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The rows are compared as they go over the wire** ⇒ ⇒ — the JSON of
+/// a row is the same either way ⇒ ⇒ ⇒ — and the order is the order the
+/// payload had ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+#[test]
+fn the_two_encodings_make_the_same_rows() {
+    // --- the logs ---
+    let (pb_resources, pb_logs) =
+        otel_proto::logs_of_protobuf(&fixture("logs-000.pb")).unwrap();
+    let request: sumimi_service::otel::ExportLogsRequest =
+        serde_json::from_slice(&fixture("logs-000.json")).unwrap();
+    let (json_resources, json_logs) = sumimi_service::otel::logs_of(&request).unwrap();
+    assert!(!pb_logs.is_empty(), "the fixture has records");
+    assert_eq!(pb_logs.len(), json_logs.len(), "the same records");
+    same("the resources", &pb_resources, &json_resources);
+    same("the records", &pb_logs, &json_logs);
+
+    // --- the metrics ---
+    let (pb_resources, pb_metrics) =
+        otel_proto::metrics_of_protobuf(&fixture("metrics-000.pb")).unwrap();
+    let request: sumimi_service::otel::ExportMetricsRequest =
+        serde_json::from_slice(&fixture("metrics-000.json")).unwrap();
+    let (json_resources, json_metrics) = sumimi_service::otel::metrics_of(&request).unwrap();
+    assert!(!pb_metrics.is_empty(), "the fixture has points");
+    assert_eq!(pb_metrics.len(), json_metrics.len(), "the same points");
+    same("the points", &pb_metrics, &json_metrics);
+
+    // --- the spans ---
+    let (pb_resources, pb_spans) =
+        otel_proto::spans_of_protobuf(&fixture("spans-000.pb")).unwrap();
+    let request: sumimi_service::otel::ExportTracesRequest =
+        serde_json::from_slice(&fixture("spans-000.json")).unwrap();
+    let (json_resources, json_spans) = sumimi_service::otel::spans_of(&request).unwrap();
+    assert!(!pb_spans.is_empty(), "the fixture has spans");
+    assert_eq!(pb_spans.len(), json_spans.len(), "the same spans");
+    same("the spans", &pb_spans, &json_spans);
+}
+
+/// **The protobuf bytes are smaller** ⇒ ⇒ — and that is the reason the
+/// encoding exists ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+#[test]
+fn the_protobuf_bytes_are_smaller() {
+    for signal in ["logs", "metrics", "spans"] {
+        let json = fixture(&format!("{signal}-000.json")).len();
+        let protobuf = fixture(&format!("{signal}-000.pb")).len();
+        assert!(
+            protobuf < json,
+            "{signal}: {protobuf} bytes of protobuf is not less than {json} of JSON"
+        );
+        eprintln!("{signal}: {json} → {protobuf} bytes");
+    }
+}
+
+/// **Two sets of rows say the same thing** ⇒ ⇒ — and the numbers are
+/// compared with a hair of slack ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The JSON parser is not always the last word** ⇒ ⇒ — `serde_json`
+/// reads some floats one unit in the last place away from the number the
+/// text says ⇒ ⇒ (Rust's own parser does not) ⇒ ⇒ ⇒ — so the JSON path may
+/// hold a number that is a hair off the producer's ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn same<T: serde::Serialize>(what: &str, a: &[T], b: &[T]) {
+    let a: Vec<serde_json::Value> = a.iter().map(|row| serde_json::to_value(row).unwrap()).collect();
+    let b: Vec<serde_json::Value> = b.iter().map(|row| serde_json::to_value(row).unwrap()).collect();
+    assert_eq!(a.len(), b.len(), "{what}: the same number of rows");
+    for (index, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+        equal(what, index, x, y);
+    }
+}
+
+/// **Two values are the same** ⇒ ⇒ — and the numbers may differ by a hair ⇒
+/// ⇒ ⇒.
+fn equal(what: &str, index: usize, x: &serde_json::Value, y: &serde_json::Value) {
+    match (x, y) {
+        (serde_json::Value::Number(a), serde_json::Value::Number(b)) => {
+            let a = a.as_f64().unwrap();
+            let b = b.as_f64().unwrap();
+            let slack = a.abs().max(b.abs()).max(1.0) * 1e-12;
+            assert!(
+                (a - b).abs() <= slack,
+                "{what} row {index}: {a} and {b} are not the same number"
+            );
+        }
+        (serde_json::Value::Object(a), serde_json::Value::Object(b)) => {
+            assert_eq!(a.len(), b.len(), "{what} row {index}: the same keys");
+            for (key, value) in a {
+                equal(what, index, value, b.get(key).unwrap_or(&serde_json::Value::Null));
+            }
+        }
+        (serde_json::Value::Array(a), serde_json::Value::Array(b)) => {
+            assert_eq!(a.len(), b.len(), "{what} row {index}: the same length");
+            for (x, y) in a.iter().zip(b.iter()) {
+                equal(what, index, x, y);
+            }
+        }
+        _ => assert_eq!(x, y, "{what} row {index}"),
+    }
+}
