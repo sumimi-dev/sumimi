@@ -935,24 +935,32 @@ async fn check_the_websites(
                 kind.to_string()
             }
         };
-        let mut urls: Vec<String> = Vec::new();
+        let mut urls: Vec<(String, String)> = Vec::new();
         let url = target.url.trim();
         if !url.is_empty() {
-            urls.push(crate::uptime::address_for(&kind, url));
+            urls.push((
+                crate::uptime::address_for(&kind, url),
+                kind.clone(),
+            ));
         }
-        urls.extend(state.instance.uptime_endpoints(&id).unwrap_or_default());
+        // **The endpoints are HTTP addresses** — the health check, the login
+        // page, the API — so they are asked over HTTP even when the monitor
+        // itself is a port or a name.
+        for endpoint in state.instance.uptime_endpoints(&id).unwrap_or_default() {
+            urls.push((endpoint, "http".to_string()));
+        }
 
         // **The rules are the target's own** — what counts as up is the
         // monitor's business, not the instance's.
         let rules = crate::uptime::Rules::of(&target);
-        for url in urls {
+        for (url, kind) in urls {
             let checker = crate::uptime::Checker::with_timeout(timeout);
             let ask = crate::uptime::UptimeAsk {
                 target_id: id.clone(),
                 url,
                 org_id: target.org_id.clone(),
                 rules: rules.clone(),
-                kind: kind.clone(),
+                kind,
                 max_retries: target.max_retries,
                 retry_interval_secs: target.retry_interval_secs,
             };

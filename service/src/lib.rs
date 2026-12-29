@@ -21,6 +21,7 @@ pub mod favicon;
 pub mod geo;
 pub mod import;
 pub mod instance;
+pub mod jsonpath;
 pub mod limits;
 pub mod machine;
 pub mod memcheck;

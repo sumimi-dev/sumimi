@@ -315,14 +315,19 @@ impl Rules {
     /// **The rules are Kuma's** ⇒ ⇒: the accepted codes decide first ⇒ ⇒ —
     /// and a body with a keyword in it (or without one, when the keyword is
     /// inverted) decides second ⇒ ⇒.
-    pub fn accepts(&self, http_code: u16, body: Option<&str>) -> bool {
+    ///
+    /// **`Err` is a rule we cannot judge** — the body is not JSON, or the
+    /// path is not one we can read, or the operator is one we do not know.
+    /// That is not the site being down: it is us not being able to say, and
+    /// it is said out loud rather than quietly ignored.
+    pub fn accepts(&self, http_code: u16, body: Option<&str>) -> Result<bool, String> {
         // **The upside-down monitor** ⇒ ⇒ — a down answer is its up answer
         // ⇒ ⇒ — is decided before anything else ⇒ ⇒.
-        let normal = self.accepts_code(http_code) && self.accepts_body(body);
+        let normal = self.accepts_code(http_code) && self.accepts_body(body)?;
         if self.upside_down {
-            !normal
+            Ok(!normal)
         } else {
-            normal
+            Ok(normal)
         }
     }
 
@@ -347,21 +352,45 @@ impl Rules {
     }
 
     /// **Does the body say up?**
-    fn accepts_body(&self, body: Option<&str>) -> bool {
-        let Some(keyword) = self.keyword.as_ref().filter(|word| !word.is_empty()) else {
-            return true;
+    fn accepts_body(&self, body: Option<&str>) -> Result<bool, String> {
+        // **The keyword** — a word the body must carry (or must not).
+        if let Some(keyword) = self.keyword.as_ref().filter(|word| !word.is_empty()) {
+            let Some(body) = body else {
+                // **No body** ⇒ ⇒ — and a keyword was asked for ⇒ ⇒ — the answer
+                // cannot say up ⇒ ⇒.
+                return Ok(false);
+            };
+            let has = body.contains(keyword.as_str());
+            let carries = if self.invert_keyword { !has } else { has };
+            if !carries {
+                return Ok(false);
+            }
+        }
+
+        // **The JSON path** — the value at the path, compared with the
+        // expected one. This is Kuma's `jsonPath` knob, and it was read but
+        // never judged (the knob did nothing).
+        self.accepts_json(body)
+    }
+
+    /// **Does the JSON path say up?**
+    fn accepts_json(&self, body: Option<&str>) -> Result<bool, String> {
+        let Some(path) = self.json_path.as_ref().filter(|path| !path.is_empty()) else {
+            return Ok(true);
         };
         let Some(body) = body else {
-            // **No body** ⇒ ⇒ — and a keyword was asked for ⇒ ⇒ — the answer
-            // cannot say up ⇒ ⇒.
-            return false;
+            // **No body** and a path was asked for — the answer cannot say up.
+            return Ok(false);
         };
-        let has = body.contains(keyword.as_str());
-        if self.invert_keyword {
-            !has
-        } else {
-            has
-        }
+        let document: serde_json::Value = serde_json::from_str(body)
+            .map_err(|error| format!("the body is not JSON: {error}"))?;
+        let Some(value) = crate::jsonpath::lookup(&document, path) else {
+            // **The path is not in the body** — the rule is not satisfied.
+            return Ok(false);
+        };
+        let expected = self.expected_value.as_deref().unwrap_or("");
+        let operator = self.json_path_operator.as_deref().unwrap_or("==");
+        crate::jsonpath::compare(value, operator, expected)
     }
 }
 
@@ -957,18 +986,31 @@ impl Probe for Http {
         match request(address, rules, timeout) {
             Ok((http_code, body)) => {
                 let latency = started.elapsed().as_millis() as u64;
-                if rules.accepts(http_code, body.as_deref()) {
-                    Observation::up(latency, Some(http_code))
-                } else {
-                    // **The server answered** — the transport carried it, so
-                    // the answer itself is what is wrong.
-                    Observation {
-                        status: STATUS_DOWN,
-                        http_code: Some(http_code),
-                        transport_code: Some(0),
-                        latency_ms: Some(latency),
-                        error: Some(format!("the server answered with {http_code}")),
-                        details: None,
+                match rules.accepts(http_code, body.as_deref()) {
+                    Ok(true) => Observation::up(latency, Some(http_code)),
+                    Ok(false) => {
+                        // **The server answered** — the transport carried it, so
+                        // the answer itself is what is wrong.
+                        Observation {
+                            status: STATUS_DOWN,
+                            http_code: Some(http_code),
+                            transport_code: Some(0),
+                            latency_ms: Some(latency),
+                            error: Some(format!("the server answered with {http_code}")),
+                            details: None,
+                        }
+                    }
+                    Err(error) => {
+                        // **The rule could not be judged** — that is not the
+                        // site being down, it is us not being able to say.
+                        Observation {
+                            status: STATUS_UNKNOWN,
+                            http_code: Some(http_code),
+                            transport_code: Some(0),
+                            latency_ms: Some(latency),
+                            error: Some(error),
+                            details: None,
+                        }
                     }
                 }
             }
@@ -1220,6 +1262,11 @@ impl TargetState {
     pub fn of(checks: &[UptimeCheck], interval_secs: u64) -> TargetState {
         let mut latest: Vec<&UptimeCheck> = Vec::new();
         for check in checks {
+            // **A pending row is not a verdict** — it is a try of a round that
+            // has not answered yet, so it says nothing about the address.
+            if check.status == STATUS_PENDING {
+                continue;
+            }
             let key = check.url.clone().unwrap_or_default();
             match latest
                 .iter()
@@ -1244,7 +1291,9 @@ impl TargetState {
             let address = check.url.clone().unwrap_or_default();
             if check.is_up() {
                 up.push(address);
-            } else if check.network_ok == Some(false) {
+            } else if check.status == STATUS_UNKNOWN || check.network_ok == Some(false) {
+                // **We cannot say it is down** — our own network was down, or
+                // we have no probe for this kind of monitor.
                 unknown.push(address);
             } else {
                 down.push(address);
@@ -1290,11 +1339,31 @@ fn now_seconds() -> i64 {
 impl Availability {
     /// Work it out from the checks.
     pub fn of(checks: &[UptimeCheck]) -> Availability {
-        let total = checks.len();
-        let unknown = checks.iter().filter(|check| check.network_ok == Some(false)).count();
-        let answered: Vec<&UptimeCheck> = checks.iter().filter(|check| check.is_up()).collect();
+        // **Only the verdicts count** — the tries before the last one of a
+        // round are pending, and a pending row is not a verdict. (Counting
+        // them made a target that retried twice and then answered read as a
+        // third of the time up.)
+        let verdicts: Vec<&UptimeCheck> = checks.iter().filter(|check| check.is_final).collect();
+        let total = verdicts.len();
+        // **What we could not say** — our own network was down, or we have no
+        // probe for this kind of monitor.
+        let unknown = verdicts
+            .iter()
+            .filter(|check| check.status == STATUS_UNKNOWN || check.network_ok == Some(false))
+            .count();
+        let answered: Vec<&UptimeCheck> = verdicts
+            .iter()
+            .filter(|check| check.is_up())
+            .copied()
+            .collect();
         let up = answered.len();
-        let counted = total - unknown;
+        // **A maintenance window is not a failure either** — we were told not
+        // to judge it.
+        let maintenance = verdicts
+            .iter()
+            .filter(|check| check.status == STATUS_MAINTENANCE)
+            .count();
+        let counted = total - unknown - maintenance;
         let percent = if counted == 0 {
             0.0
         } else {
