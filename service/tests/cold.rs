@@ -883,6 +883,10 @@ fn the_telemetry_leaves_the_hot_file() {
     let old = (now - chrono::Duration::days(3)).and_utc().timestamp() * 1_000_000_000;
     let (resources, logs, metrics, spans) = telemetry(old);
     db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
+    // **A newer row** — the producer moved on, so the old day is closed.
+    let newer = (now - chrono::Duration::days(2)).and_utc().timestamp() * 1_000_000_000;
+    let (resources, logs, metrics, spans) = telemetry(newer);
+    db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
 
     let hot = |db: &Db| -> (i64, i64, i64) {
         db.with_read(|conn| {
@@ -904,14 +908,18 @@ fn the_telemetry_leaves_the_hot_file() {
         })
         .unwrap()
     };
-    assert_eq!(hot(&db), (1, 1, 1), "the rows are in the hot file");
+    assert_eq!(hot(&db), (2, 2, 2), "the rows are in the hot file");
 
     let sealed = db.seal_cold(0).unwrap();
     for (tree, day) in &sealed.days {
         db.finish_cold(tree, *day, &sealed.shards).unwrap();
     }
 
-    assert_eq!(hot(&db), (0, 0, 0), "the hot rows should have gone");
+    assert_eq!(
+        hot(&db),
+        (1, 1, 1),
+        "the rows of the day that is still open stay hot"
+    );
     assert!(
         db.cold().has_shards(&db.cold().otel_key(ORG)),
         "the shards should be there"
@@ -927,15 +935,18 @@ fn the_telemetry_leaves_the_hot_file() {
                 .join("otel_log.sumimi.*.parquet")
                 .to_string_lossy()
                 .replace('\'', "''");
-            conn.query_row(
-                &format!("SELECT count(*) FROM read_parquet('{glob}')"),
-                [],
-                |row| row.get(0),
-            )
-            .map_err(Into::into)
+            // **No shards is zero** — the glob matches nothing.
+            let count: i64 = conn
+                .query_row(
+                    &format!("SELECT count(*) FROM read_parquet('{glob}')"),
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap_or(0);
+            Ok(count)
         })
         .unwrap();
-    assert_eq!(shard_rows, 1, "the shard should hold the record");
+    assert_eq!(shard_rows, 1, "the shard should hold the record of the closed day");
 }
 
 /// **The telemetry's rows have a retention window too.**
@@ -954,6 +965,10 @@ fn the_telemetry_rows_have_a_retention_window() {
     let now = chrono::Utc::now().naive_utc();
     let old = (now - chrono::Duration::days(3)).and_utc().timestamp() * 1_000_000_000;
     let (resources, logs, metrics, spans) = telemetry(old);
+    db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
+    // **A newer row** — the producer moved on, so the old day is closed.
+    let newer = (now - chrono::Duration::days(2)).and_utc().timestamp() * 1_000_000_000;
+    let (resources, logs, metrics, spans) = telemetry(newer);
     db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
 
     let sealed = db.seal_cold(0).unwrap();
@@ -1023,4 +1038,92 @@ fn the_telemetry_parts_are_folded() {
     );
     let after = db.otel_log_page(&query).unwrap();
     assert_eq!(after.len(), 10, "the ten records should still be there");
+}
+
+/// **A row that arrives late is not lost** — the drill's lesson.
+///
+/// A producer that sends moments from the past — a backfill, a dataset from
+/// another day — keeps filling a day that the seal has already taken. The
+/// shard holds the rows that had come when it was written, so the rows that
+/// come after it are not in it, and they must not be deleted either.
+#[test]
+fn a_row_that_arrives_late_is_not_lost() {
+    let directory = Temp::new("otel-cold-late");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    // **The day the producer is filling** — three days ago.
+    let day = (now - chrono::Duration::days(3)).date().and_hms_opt(3, 0, 0).unwrap();
+    let at = day.and_utc().timestamp() * 1_000_000_000;
+
+    let hot = |db: &Db| -> i64 {
+        db.with_read(|conn| {
+            let alias = sumimi_service::db::org_alias(ORG);
+            conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.otel_log"),
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(Into::into)
+        })
+        .unwrap()
+    };
+    let shards = |db: &Db| -> i64 {
+        db.with_read(|conn| {
+            let glob = db
+                .cold()
+                .otel_dir(ORG)
+                .join("part=*")
+                .join("otel_log.sumimi.*.parquet")
+                .to_string_lossy()
+                .replace('\'', "''");
+            // **No shards is zero** — the glob matches nothing.
+            let count: i64 = conn
+                .query_row(
+                    &format!("SELECT count(*) FROM read_parquet('{glob}')"),
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap_or(0);
+            Ok(count)
+        })
+        .unwrap()
+    };
+
+    // **The first batch** — one row of that day.
+    let (resources, logs, metrics, spans) = telemetry(at);
+    db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
+
+    // **The seal** — the day is older than the grace, so it is sealed.
+    let sealed = db.seal_cold(0).unwrap();
+    for (tree, day) in &sealed.days {
+        db.finish_cold(tree, *day, &sealed.shards).unwrap();
+    }
+    assert_eq!(
+        hot(&db),
+        1,
+        "the row of the open day stays hot — the producer may still fill it"
+    );
+    assert_eq!(shards(&db), 0, "and no shard holds it yet");
+
+    // **The producer sends that day again** — the late row.
+    let (resources, logs, metrics, spans) = telemetry(at + 1_000_000);
+    db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
+    assert_eq!(
+        hot(&db),
+        2,
+        "the late row stays in the hot file — it is not in the shard"
+    );
+    assert_eq!(shards(&db), 0, "and no shard holds it yet");
+
+    // **And the seal runs again** — the late row must still be there.
+    let sealed = db.seal_cold(0).unwrap();
+    for (tree, day) in &sealed.days {
+        db.finish_cold(tree, *day, &sealed.shards).unwrap();
+    }
+    assert_eq!(
+        hot(&db) + shards(&db),
+        2,
+        "every row sent is somewhere: the hot file or a shard"
+    );
 }

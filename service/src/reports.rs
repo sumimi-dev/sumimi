@@ -747,31 +747,45 @@ impl Storage for Db {
                 // tree ⇒ ⇒ and the rows are in the org's file ⇒ ⇒ ⇒.
                 Some((org, tree)) if tree.starts_with(crate::cold::OTEL_SITE) => {
                     let alias = crate::db::org_alias(org);
-                    for table in crate::cold::OTEL_TABLES {
-                        // **Only that day's rows go** ⇒ ⇒ — the days before it
-                        // are in their own shards ⇒ ⇒ (their rows left when
-                        // they were sealed) ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒**
-                        // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-                        //
-                        // ⇒ ⇒ **A day that was not sealed keeps its rows** ⇒ ⇒
-                        // ⇒ ⇒ — and the retention takes them later ⇒ ⇒ ⇒ ⇒
-                        // **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                    // **Only the rows the shard holds go** — a row that
+                    // arrived after the shard was written is not in it, and
+                    // it stays in the hot file until the next round takes it.
+                    //
+                    // This is the invariant the whole cold tier rests on: a
+                    // row may only leave the hot tier if a shard has it.
+                    for shard in shards {
+                        let Some(name) = shard.path.file_name().map(|n| n.to_string_lossy().to_string())
+                        else {
+                            continue;
+                        };
+                        let Some(table) = name.split('.').next() else {
+                            continue;
+                        };
+                        let Some(table) = crate::cold::OTEL_TABLES
+                            .iter()
+                            .find(|sharded| sharded.table == table)
+                        else {
+                            continue;
+                        };
+                        // **A shard that is already published** — its rows
+                        // went with the first round that took it.
+                        if !shard.path.exists() {
+                            continue;
+                        }
+                        let path = shard.path.to_string_lossy().replace('\'', "''");
                         conn.execute(
                             &format!(
-                                "DELETE FROM {alias}.{name} WHERE {moment} >= make_timestamp_ns(?) \
-                                 AND {moment} < make_timestamp_ns(?)",
+                                "DELETE FROM {alias}.{name} WHERE EXISTS (\
+                                 SELECT 1 FROM read_parquet('{path}') s \
+                                 WHERE s.{moment} = {alias}.{name}.{moment} \
+                                 AND s.resource_id = {alias}.{name}.resource_id)",
                                 name = table.table,
                                 moment = table.moment,
                             ),
-                            duckdb::params![
-                                crate::cold::nanos_of(start),
-                                crate::cold::nanos_of(end)
-                            ],
+                            [],
                         )?;
                     }
                 }
-                // **The uptime's tree** ⇒ ⇒ — the key is the org and the tree
-                // ⇒ ⇒ and the rows are in the org's file ⇒ ⇒ ⇒.
                 Some((org, _)) => {
                     let alias = crate::db::org_alias(org);
                     conn.execute(

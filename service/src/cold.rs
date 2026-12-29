@@ -1986,38 +1986,34 @@ pub fn seal_due_otel(
     let last = today - Duration::days(grace_days + 1);
     let mut total = Sealed::default();
 
-    // **The tree is the org's** ⇒ ⇒ — the rows are in the org's file ⇒ ⇒ and
-    // their key is the org and the tree ⇒ ⇒ ⇒.
+    // **The tree is the org's** — the rows are in the org's file and their
+    // key is the org and the tree.
     let key = cold.otel_key(org);
     let alias = crate::db::org_alias(org);
 
-    // **The oldest record still in the hot tier** — the days before it are
-    // sealed already (their rows are gone).
-    //
-    // ⇒ ⇒ **The oldest of all the tables** ⇒ ⇒ — an org that sends metrics
-    // but no logs would have nothing sealed if the log's day was the one
-    // that decided ⇒ ⇒ ⇒.
-    // **Each table has its own clock** ⇒ ⇒ — the producer sends the logs
-    // and the metrics in different files ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒**
-    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-    //
-    // ⇒ ⇒ **A day a table's clock is still inside may still get rows** ⇒ ⇒
-    // ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    // **Each table has its own clock** — the producer sends the logs and the
+    // metrics in different files, so the two arrive at their own times.
     let mut oldest: Vec<Option<NaiveDateTime>> = Vec::new();
     let mut newest: Vec<Option<NaiveDateTime>> = Vec::new();
     for table in OTEL_TABLES {
-        let first: Option<NaiveDateTime> = conn.query_row(
-            &format!("SELECT min({moment}) FROM {alias}.{name}", moment = table.moment, name = table.table),
+        oldest.push(conn.query_row(
+            &format!(
+                "SELECT min({moment}) FROM {alias}.{name}",
+                moment = table.moment,
+                name = table.table
+            ),
             [],
             |row| row.get(0),
-        )?;
-        oldest.push(first);
-        let last: Option<NaiveDateTime> = conn.query_row(
-            &format!("SELECT max({moment}) FROM {alias}.{name}", moment = table.moment, name = table.table),
+        )?);
+        newest.push(conn.query_row(
+            &format!(
+                "SELECT max({moment}) FROM {alias}.{name}",
+                moment = table.moment,
+                name = table.table
+            ),
             [],
             |row| row.get(0),
-        )?;
-        newest.push(last);
+        )?);
     }
     let earliest = oldest.iter().flatten().min().copied();
     let Some(earliest) = earliest else {
@@ -2031,17 +2027,17 @@ pub fn seal_due_otel(
         let part = part_start(day);
 
         // **The three states of a day** — published, waiting, or not written
-        // yet ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        // yet.
         let mut waiting = Vec::new();
         let mut missing = Vec::new();
         for (index, table) in OTEL_TABLES.iter().enumerate() {
-            // **The table's own clock** ⇒ ⇒ — and the day is sealed only
-            // when the clock has left it ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒**
-            // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            // **A day the clock is still inside is not closed** — the producer
+            // may be sending rows for it right now, and the shard would hold
+            // only the rows that had come when it was written.
             let Some(newest) = newest[index] else {
                 continue;
             };
-            if day > newest.date() - Duration::days(1) {
+            if day >= newest.date() {
                 continue;
             }
             let published = cold
@@ -2055,8 +2051,8 @@ pub fn seal_due_otel(
                 .join(Cold::shard_name(table.table, start, end));
             if waiting_file.exists() {
                 // **Interrupted** — the shard was written but the upload or
-                // the publication did not happen ⇒ ⇒ it goes into the upload
-                // again, and it is not written a second time.
+                // the publication did not happen, so it goes into the upload
+                // again and it is not written a second time.
                 let rows = rows_of(conn, &waiting_file)?;
                 waiting.push(Shard {
                     site: key.clone(),
