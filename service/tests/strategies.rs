@@ -24,17 +24,10 @@ struct Temp(std::path::PathBuf);
 
 impl Temp {
     fn new(name: &str) -> Self {
-        let directory = std::env::temp_dir().join(format!(
-            "sumimi-test-{name}-{}-{:?}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
-        let _ = std::fs::remove_dir_all(&directory);
-        std::fs::create_dir_all(&directory).unwrap();
-        Temp(directory)
+        // The name is the process id and a counter, so two tests in this
+        // binary never share one directory (the clock does not separate them
+        // on Windows).
+        Temp(sumimi_service::testing::temp_dir(name))
     }
 }
 

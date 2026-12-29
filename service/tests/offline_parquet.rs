@@ -42,17 +42,7 @@ struct Temp(PathBuf);
 
 impl Temp {
     fn new(name: &str) -> Self {
-        let directory = std::env::temp_dir().join(format!(
-            "sumimi-test-{name}-{}-{:?}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
-        let _ = std::fs::remove_dir_all(&directory);
-        std::fs::create_dir_all(&directory).unwrap();
-        Temp(directory)
+        Temp(sumimi_service::testing::temp_dir(name))
     }
 
     fn path(&self) -> &Path {

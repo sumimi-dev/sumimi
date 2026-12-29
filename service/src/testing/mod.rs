@@ -38,9 +38,11 @@ pub mod dataset;
 pub mod deep;
 pub mod deep_duckdb;
 pub mod deep_sqlite;
+pub mod temp;
 pub mod umami;
 
 pub use conformance::{run, run_deep, write_rows, Failures};
+pub use temp::temp_dir;
 pub use dataset::{
     query_for, start_date, Dataset, Expectations, Window, WindowExpectation, DAYS, SITES,
 };
