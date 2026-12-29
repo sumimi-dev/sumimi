@@ -689,6 +689,18 @@ impl OtelFilters {
     /// one file per org have the column too, and the ones that keep one
     /// database need it ⇒ ⇒ ⇒.
     pub fn window(query: &OtelQuery, table: &str, dialect: &dyn Dialect) -> Self {
+        Self::window_at(query, table, "timestamp", dialect)
+    }
+
+    /// **The window, on the column that holds the moment** ⇒ ⇒ — the log
+    /// table's moment is `timestamp` ⇒ ⇒ and the span table's is
+    /// `start_timestamp` ⇒ ⇒ ⇒ ⇒.
+    pub fn window_at(
+        query: &OtelQuery,
+        table: &str,
+        column: &str,
+        dialect: &dyn Dialect,
+    ) -> Self {
         let mut filters = OtelFilters {
             clauses: Vec::new(),
             values: Vec::new(),
@@ -699,7 +711,7 @@ impl OtelFilters {
         // nanoseconds) ⇒ ⇒ ⇒ — and ClickHouse reads that alias in the
         // conditions ⇒ ⇒ ⇒ — so the condition names the whole column ⇒ ⇒
         // ⇒.
-        let at = format!("{table}.timestamp");
+        let at = format!("{table}.{column}");
         filters.push_time(&at, ">=", query.start_nanos, dialect);
         filters.push_time(&at, "<", query.end_nanos, dialect);
         // **The resources are a list** ⇒ ⇒ — a service is a set of pods ⇒ ⇒
@@ -716,6 +728,19 @@ impl OtelFilters {
             for resource in &query.resource_ids {
                 filters.values.push(Param::Text(resource.clone()));
             }
+        }
+        filters
+    }
+
+    /// **The page of spans** — the window's conditions, and the trace.
+    ///
+    /// ⇒ ⇒ **The moment of a span is when it began** ⇒ ⇒ — `start_timestamp`
+    /// ⇒ ⇒ ⇒ — so the window holds the spans that began in it ⇒ ⇒ ⇒.
+    pub fn spans(query: &OtelQuery, table: &str, dialect: &dyn Dialect) -> Self {
+        let mut filters = Self::window_at(query, table, "start_timestamp", dialect);
+        // **One trace** ⇒ ⇒ — the chain of one request ⇒ ⇒ ⇒.
+        if let Some(trace) = query.trace_id.as_ref().filter(|t| !t.is_empty()) {
+            filters.push_text("trace_id", trace, dialect);
         }
         filters
     }
@@ -872,6 +897,32 @@ pub fn otel_log_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
          LIMIT {limit}",
         at = dialect.epoch_ns(&table, "timestamp"),
         observed = dialect.epoch_ns(&table, "observed_timestamp"),
+        table = table,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The page of spans** — the chain of one trace, the earliest first.
+///
+/// ⇒ ⇒ **The moments are counted in the statement** ⇒ ⇒ — the same as the
+/// log page's ⇒ ⇒ ⇒ — so a row reads back the same way wherever it was
+/// written ⇒ ⇒ ⇒ ⇒.
+pub fn otel_span_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_span");
+    let filters = OtelFilters::spans(query, &table, dialect);
+    let sql = format!(
+        "SELECT resource_id, scope_name, scope_version, trace_id, span_id, parent_span_id, name, kind,
+                {start} AS start_timestamp, {end} AS end_timestamp,
+                status_code, status_message, flags,
+                dropped_attributes_count, dropped_events_count, dropped_links_count, trace_state,
+                events, links, attrs_string, attrs_number, attrs_date
+         FROM {table} WHERE {where_clause}
+         ORDER BY {start} ASC
+         LIMIT {limit}",
+        start = dialect.epoch_ns(&table, "start_timestamp"),
+        end = dialect.epoch_ns(&table, "end_timestamp"),
         table = table,
         where_clause = filters.clause(),
         limit = query.limit.clamp(1, 1000),

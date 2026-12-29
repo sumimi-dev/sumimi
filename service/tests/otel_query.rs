@@ -13,7 +13,9 @@
 //! `SUMIMI_TEST_CLICKHOUSE`) ⇒ ⇒ ⇒ — so a statement that runs on one engine
 //! and not on another is caught here ⇒ ⇒ ⇒.
 
-use sumimi_service::otel::{self, ExportLogsRequest, ExportMetricsRequest, OtelQuery};
+use sumimi_service::otel::{
+    self, ExportLogsRequest, ExportMetricsRequest, ExportTracesRequest, OtelQuery,
+};
 use sumimi_service::pool::Db;
 use sumimi_service::sqlite::SqliteBackend;
 use sumimi_service::storage::Storage;
@@ -136,6 +138,133 @@ fn histogram_request(service: &'static str, at: i64, count: u64, sum: f64, min: 
         }]
     }))
     .unwrap()
+}
+
+/// **The traces payload** — the resources, and the spans of each.
+///
+/// ⇒ ⇒ **The ids are hex on the wire** ⇒ ⇒ — the JSON encoding of a span's
+/// `traceId` and `spanId` is hex ⇒ ⇒ ⇒ — and that is how they are written
+/// here ⇒ ⇒ ⇒.
+fn traces_request(groups: &[(&'static str, Vec<Span>)]) -> ExportTracesRequest {
+    let groups: Vec<serde_json::Value> = groups
+        .iter()
+        .map(|(service, spans)| {
+            let spans: Vec<serde_json::Value> = spans
+                .iter()
+                .map(|span| {
+                    serde_json::json!({
+                        "traceId": span.trace,
+                        "spanId": span.span,
+                        "parentSpanId": span.parent,
+                        "name": span.name,
+                        "kind": span.kind,
+                        "startTimeUnixNano": span.start.to_string(),
+                        "endTimeUnixNano": span.end.to_string(),
+                        "status": {"code": span.status},
+                        "attributes": [
+                            {"key": "http.route", "value": {"stringValue": span.route}}
+                        ],
+                    })
+                })
+                .collect();
+            serde_json::json!({
+                "resource": {
+                    "attributes": [
+                        {"key": "service.name", "value": {"stringValue": service}},
+                        {"key": "host.name", "value": {"stringValue": "node-3"}},
+                    ]
+                },
+                "scopeSpans": [{"scope": {"name": "sumimi"}, "spans": spans}],
+            })
+        })
+        .collect();
+    serde_json::from_value(serde_json::json!({ "resourceSpans": groups })).unwrap()
+}
+
+/// **One span** — the ids, the name, the kind, the two moments and the
+/// status.
+struct Span {
+    trace: &'static str,
+    span: &'static str,
+    parent: &'static str,
+    name: &'static str,
+    kind: i32,
+    start: i64,
+    end: i64,
+    status: i32,
+    route: &'static str,
+}
+
+/// **The trace the tests write** — three spans, one under the other.
+const TRACE: &str = "0af7651916cd43dd8448eb211c80319c";
+
+/// **The second trace** — one span, so the filter has something to keep out.
+const OTHER_TRACE: &str = "b7ad6b7169203331";
+
+/// **The spans of one request** — the edge, the checkout and the bank.
+///
+/// ⇒ ⇒ **The chain is a tree** ⇒ ⇒ — the edge's span is the root, the
+/// checkout's is its child and the bank's is the child's child ⇒ ⇒ ⇒.
+fn spans() -> Vec<(&'static str, Vec<Span>)> {
+    vec![
+        (
+            "edge-gateway",
+            vec![Span {
+                trace: TRACE,
+                span: "0000000000000001",
+                parent: "",
+                name: "POST /checkout",
+                kind: 2,
+                start: T0,
+                end: T0 + 50_000_000,
+                status: 2,
+                route: "/checkout",
+            }],
+        ),
+        (
+            "checkout-api",
+            vec![Span {
+                trace: TRACE,
+                span: "0000000000000002",
+                parent: "0000000000000001",
+                name: "checkout-api.charge",
+                kind: 3,
+                start: T0 + 5_000_000,
+                end: T0 + 45_000_000,
+                status: 2,
+                route: "/checkout",
+            }],
+        ),
+        (
+            "payment-gateway",
+            vec![
+                Span {
+                    trace: TRACE,
+                    span: "0000000000000003",
+                    parent: "0000000000000002",
+                    name: "payment-gateway.charge",
+                    kind: 2,
+                    start: T0 + 10_000_000,
+                    end: T0 + 40_000_000,
+                    status: 1,
+                    route: "/pay",
+                },
+                // **A span of another trace** ⇒ ⇒ — so the filter has
+                // something to keep out ⇒ ⇒ ⇒.
+                Span {
+                    trace: OTHER_TRACE,
+                    span: "0000000000000004",
+                    parent: "",
+                    name: "POST /cart",
+                    kind: 2,
+                    start: T0 + 60_000_000,
+                    end: T0 + 70_000_000,
+                    status: 1,
+                    route: "/cart",
+                },
+            ],
+        ),
+    ]
 }
 
 /// **The records the tests write** — two resources, eight records.
@@ -546,6 +675,47 @@ fn the_metric_names(storage: &dyn Storage) {
     );
 }
 
+/// **The spans are the chain** — the trace's spans, the earliest first.
+///
+/// ⇒ ⇒ **A span is a fact of its own** ⇒ ⇒ — it has a name, a kind, a parent
+/// and two moments ⇒ ⇒ ⇒ — and the log record is a different thing ⇒ ⇒ ⇒.
+fn the_spans_are_the_spans(storage: &dyn Storage) {
+    let mut query = window(T0 - MINUTE, T0 + 2 * MINUTE);
+    query.trace_id = Some(TRACE.to_string());
+    let rows = storage.otel_span_page(&query).unwrap();
+    assert_eq!(rows.len(), 3, "the trace has three spans");
+    // **The earliest is first** ⇒ ⇒ — the chain is read in the order it
+    // happened ⇒ ⇒ ⇒.
+    assert_eq!(rows[0].name, "POST /checkout");
+    assert_eq!(rows[1].name, "checkout-api.charge");
+    assert_eq!(rows[2].name, "payment-gateway.charge");
+    // **The parent** ⇒ ⇒ — and the root has none ⇒ ⇒ ⇒.
+    assert_eq!(rows[0].parent_span_id, None);
+    assert_eq!(rows[1].parent_span_id.as_deref(), Some("0000000000000001"));
+    assert_eq!(rows[2].parent_span_id.as_deref(), Some("0000000000000002"));
+    // **The kind** ⇒ ⇒ — OTel's own name for the number ⇒ ⇒ ⇒.
+    assert_eq!(rows[0].kind, "server");
+    assert_eq!(rows[1].kind, "client");
+    assert_eq!(rows[2].kind, "server");
+    // **The two moments** ⇒ ⇒ — and the duration is the difference ⇒ ⇒ ⇒.
+    assert_eq!(rows[0].start_timestamp, T0);
+    assert_eq!(rows[0].end_timestamp, Some(T0 + 50_000_000));
+    assert_eq!(rows[2].end_timestamp.unwrap() - rows[2].start_timestamp, 30_000_000);
+    // **The status** ⇒ ⇒ — OTel's own number ⇒ ⇒ ⇒.
+    assert_eq!(rows[0].status_code, Some(2));
+    assert_eq!(rows[2].status_code, Some(1));
+    // **The attributes** ⇒ ⇒ — in the text map ⇒ ⇒ ⇒.
+    assert_eq!(
+        rows[2].attributes.string.get("http.route").map(String::as_str),
+        Some("/pay")
+    );
+    // **The other trace is not here** ⇒ ⇒ — the filter is the trace's id ⇒
+    // ⇒ ⇒.
+    let mut all = window(T0 - MINUTE, T0 + 2 * MINUTE);
+    all.limit = 100;
+    assert_eq!(storage.otel_span_page(&all).unwrap().len(), 4);
+}
+
 // --------------------------------------------------------------------------------------
 // The engines
 // --------------------------------------------------------------------------------------
@@ -554,15 +724,19 @@ fn the_metric_names(storage: &dyn Storage) {
 fn fill(storage: &dyn Storage) {
     let request = logs_request(&records());
     let (resources, logs) = otel::logs_of(&request).unwrap();
-    storage.write_otel(org(), &resources, &logs, &[]).unwrap();
+    storage.write_otel(org(), &resources, &logs, &[], &[]).unwrap();
 
     let request = metrics_request(&points());
     let (resources, metrics) = otel::metrics_of(&request).unwrap();
-    storage.write_otel(org(), &resources, &[], &metrics).unwrap();
+    storage.write_otel(org(), &resources, &[], &metrics, &[]).unwrap();
 
     let request = histogram_request("checkout", T0 + 5_000_000_000, 4, 10.0, 1.0, 4.0);
     let (resources, metrics) = otel::metrics_of(&request).unwrap();
-    storage.write_otel(org(), &resources, &[], &metrics).unwrap();
+    storage.write_otel(org(), &resources, &[], &metrics, &[]).unwrap();
+
+    let request = traces_request(&spans());
+    let (resources, spans) = otel::spans_of(&request).unwrap();
+    storage.write_otel(org(), &resources, &[], &[], &spans).unwrap();
 }
 
 /// **Run every check against one backend.**
@@ -577,6 +751,7 @@ fn check(storage: &dyn Storage) {
     the_series_is_the_series(storage);
     the_histogram_says_what_it_holds(storage);
     the_metric_names(storage);
+    the_spans_are_the_spans(storage);
 }
 
 /// **A temporary directory** — each backend has a file of its own in it.
@@ -694,10 +869,13 @@ async fn the_endpoints_answer() {
     // the org of the caller ⇒ ⇒ ⇒.
     let request = logs_request(&records());
     let (resources, logs) = otel::logs_of(&request).unwrap();
-    db.write_otel(&org, &resources, &logs, &[]).unwrap();
+    db.write_otel(&org, &resources, &logs, &[], &[]).unwrap();
     let request = metrics_request(&points());
     let (resources, metrics) = otel::metrics_of(&request).unwrap();
-    db.write_otel(&org, &resources, &[], &metrics).unwrap();
+    db.write_otel(&org, &resources, &[], &metrics, &[]).unwrap();
+    let request = traces_request(&spans());
+    let (resources, spans) = otel::spans_of(&request).unwrap();
+    db.write_otel(&org, &resources, &[], &[], &spans).unwrap();
 
     let state = sumimi_service::api::AppState::new(
         db.clone(),
@@ -810,6 +988,29 @@ async fn the_endpoints_answer() {
         answer["logs"].as_array().unwrap().len(),
         2,
         "the two records that talk about the payment"
+    );
+
+    // --- the spans of one trace ---
+    let request = Request::builder()
+        .uri(format!("/api/otel/spans?trace={TRACE}"))
+        .header("authorization", format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let spans = answer["spans"].as_array().unwrap();
+    assert_eq!(spans.len(), 3, "the trace has three spans");
+    assert_eq!(spans[0]["name"], serde_json::json!("POST /checkout"));
+    assert_eq!(spans[0]["kind"], serde_json::json!("server"));
+    assert_eq!(spans[1]["parent_span_id"], serde_json::json!("0000000000000001"));
+    // **The moments are text** ⇒ ⇒ — the nanoseconds do not fit in a JSON
+    // number ⇒ ⇒ ⇒.
+    assert!(spans[0]["start_timestamp"].is_string(), "the moment");
+    assert_eq!(
+        spans[0]["start_timestamp"].as_str().unwrap(),
+        T0.to_string()
     );
 
     // --- the series ---

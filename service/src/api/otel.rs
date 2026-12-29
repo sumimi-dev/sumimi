@@ -253,7 +253,7 @@ pub async fn logs(
         .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?;
     state
         .storage
-        .write_otel(&org, &resources, &logs, &[])
+        .write_otel(&org, &resources, &logs, &[], &[])
         .map_err(|error| ApiError::Internal(error.to_string()))?;
     Ok(Json(serde_json::json!({ "partialSuccess": {} })))
 }
@@ -271,9 +271,57 @@ pub async fn metrics(
         .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?;
     state
         .storage
-        .write_otel(&org, &resources, &[], &metrics)
+        .write_otel(&org, &resources, &[], &metrics, &[])
         .map_err(|error| ApiError::Internal(error.to_string()))?;
     Ok(Json(serde_json::json!({ "partialSuccess": {} })))
+}
+
+/// `POST /v1/traces` — **the OTLP traces receiver**.
+///
+/// **The third signal** ⇒ ⇒ — the spans the instrumentation emitted ⇒ ⇒ ⇒ —
+/// and they are facts of their own ⇒ ⇒ (a span is not a log record, and most
+/// spans have no log record at all) ⇒ ⇒ ⇒.
+pub async fn traces(
+    State(state): State<AppState>,
+    user: AuthUser,
+    body: axum::body::Bytes,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let request: crate::otel::ExportTracesRequest = serde_json::from_slice(&body)
+        .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not JSON: {error}")))?;
+    let (resources, spans) = crate::otel::spans_of(&request)
+        .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?;
+    state
+        .storage
+        .write_otel(&org, &resources, &[], &[], &spans)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({ "partialSuccess": {} })))
+}
+
+/// `GET /api/otel/spans` — **the spans of one trace** — the chain, the
+/// earliest first.
+///
+/// ⇒ ⇒ **The trace is the question** ⇒ ⇒ — the reader follows one request ⇒
+/// ⇒ ⇒ — and the window only says how far back to look ⇒ ⇒ ⇒.
+pub async fn read_spans(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<OtelReadQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let window = Window::logs(&query)?;
+    let mut request = query_of(&org, &window, &query);
+    request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    request.trace_id = query
+        .trace
+        .as_ref()
+        .map(|trace| trace.trim().to_lowercase())
+        .filter(|trace| !trace.is_empty());
+    let spans = state
+        .storage
+        .otel_span_page(&request)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({ "spans": spans })))
 }
 
 /// `GET /api/otel/logs` — **the page of log records**, the newest first.

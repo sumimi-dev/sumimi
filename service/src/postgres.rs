@@ -589,6 +589,7 @@ const TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("otel_service", crate::schema::OTEL_SERVICE),
     ("otel_metric", crate::schema::OTEL_METRIC),
     ("otel_log", crate::schema::OTEL_LOG),
+    ("otel_span", crate::schema::OTEL_SPAN),
 ];
 
 /// The schema every PostgreSQL database needs.
@@ -1841,6 +1842,7 @@ impl Storage for PostgresBackend {
         resources: &[crate::otel::OtelResource],
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
+        spans: &[crate::otel::OtelSpan],
     ) -> Result<()> {
         // **The org is a column here** ⇒ ⇒ — a server backend has no folders
         // ⇒ ⇒ and the rows of two orgs live in the same table ⇒ ⇒ ⇒.
@@ -1967,6 +1969,41 @@ impl Storage for PostgresBackend {
                         &crate::otel::map_json(&metric.attributes.string),
                         &crate::otel::number_json(&metric.attributes.number),
                         &crate::otel::map_json(&metric.attributes.date),
+                    ],
+                )
+                .await?;
+            }
+            for span in spans {
+                tx.execute(
+                    "INSERT INTO otel_span (resource_id, org_id, scope_name, scope_version,
+                            trace_id, span_id, parent_span_id, name, kind, start_timestamp, end_timestamp,
+                            status_code, status_message, flags, dropped_attributes_count, dropped_events_count,
+                            dropped_links_count, trace_state, events, links, attrs_string, attrs_number, attrs_date)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)",
+                    &[
+                        &span.resource_id,
+                        &org_id,
+                        &span.scope_name,
+                        &span.scope_version,
+                        &span.trace_id,
+                        &span.span_id,
+                        &span.parent_span_id,
+                        &span.name,
+                        &span.kind,
+                        &span.start_timestamp,
+                        &span.end_timestamp,
+                        &span.status_code.map(|code| code as i32),
+                        &span.status_message,
+                        &span.flags.map(|flags| flags as i32),
+                        &span.dropped_attributes_count,
+                        &span.dropped_events_count,
+                        &span.dropped_links_count,
+                        &span.trace_state,
+                        &span.events,
+                        &span.links,
+                        &crate::otel::map_json(&span.attributes.string),
+                        &crate::otel::number_json(&span.attributes.number),
+                        &crate::otel::map_json(&span.attributes.date),
                     ],
                 )
                 .await?;
@@ -2107,6 +2144,25 @@ impl Storage for PostgresBackend {
             let mut out = Vec::with_capacity(rows.len());
             for row in &rows {
                 out.push(otel_log_from(row)?);
+            }
+            Ok(out)
+        })
+    }
+
+    /// **The page of spans** — the chain of one trace, the earliest first.
+    fn otel_span_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSpan>> {
+        self.with(|client| async move {
+            let statement = crate::query::otel_span_page(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            let rows = client.query(statement.sql.as_str(), &params).await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                out.push(otel_span_from(row)?);
             }
             Ok(out)
         })
@@ -2691,6 +2747,44 @@ fn bytea(bytes: &[u8]) -> String {
 // --------------------------------------------------------------------------------------
 
 /// **A log record, read back.**
+/// **One span, read back** — the columns in the order the statement asks for
+/// them.
+fn otel_span_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelSpan> {
+    use crate::row::Row as _;
+    let row = PgRow(row);
+    Ok(crate::otel::OtelSpan {
+        resource_id: row.text("resource_id")?.unwrap_or_default(),
+        scope_name: row.text("scope_name")?,
+        scope_version: row.text("scope_version")?,
+        trace_id: row.text("trace_id")?.unwrap_or_default(),
+        span_id: row.text("span_id")?.unwrap_or_default(),
+        parent_span_id: row.text("parent_span_id")?,
+        name: row.text("name")?.unwrap_or_default(),
+        kind: row.text("kind")?.unwrap_or_default(),
+        start_timestamp: row.int("start_timestamp")?.unwrap_or(0),
+        end_timestamp: row.int("end_timestamp")?,
+        status_code: row.int("status_code")?,
+        status_message: row.text("status_message")?,
+        flags: row.int("flags")?,
+        dropped_attributes_count: row.int("dropped_attributes_count")?,
+        dropped_events_count: row.int("dropped_events_count")?,
+        dropped_links_count: row.int("dropped_links_count")?,
+        trace_state: row.text("trace_state")?,
+        events: row.text("events")?,
+        links: row.text("links")?,
+        attributes: crate::otel::Attributes {
+            string: row.map_text("attrs_string")?.unwrap_or_default().into_iter().collect(),
+            number: row.map_number("attrs_number")?.unwrap_or_default().into_iter().collect(),
+            date: row
+                .map_time("attrs_date")?
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(key, value)| (key, value.to_string()))
+                .collect(),
+        },
+    })
+}
+
 fn otel_log_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelLog> {
     use crate::row::Row as _;
     let row = PgRow(row);

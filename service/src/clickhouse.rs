@@ -446,6 +446,16 @@ pub fn ddl() -> Vec<String> {
              SETTINGS index_granularity = 8192",
             codecs(&crate::schema::columns_ddl(crate::schema::OTEL_LOG, &Ch))
         ),
+        // **The spans are read one trace at a time** ⇒ ⇒ — the trace is the
+        // first key and the moment is the second ⇒ ⇒ ⇒ — so a trace's chain
+        // is a range of one key ⇒ ⇒ ⇒.
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_span (\n  {}\n)\n\
+             ENGINE = MergeTree\n\
+             ORDER BY (trace_id, start_timestamp)\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_SPAN, &Ch))
+        ),
     ]
 }
 
@@ -1414,6 +1424,7 @@ fn write_otel(
         resources: &[crate::otel::OtelResource],
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
+        spans: &[crate::otel::OtelSpan],
     ) -> Result<()> {
         // **The org is a column here** ⇒ ⇒ — a server backend has no folders
         // ⇒ ⇒ ⇒.
@@ -1489,7 +1500,40 @@ fn write_otel(
                 .to_string(),
             );
         }
-        self.insert("otel_metric", &rows)
+        self.insert("otel_metric", &rows)?;
+
+        let mut rows: Vec<String> = Vec::new();
+        for span in spans {
+            rows.push(
+                serde_json::json!({
+                    "resource_id": span.resource_id,
+                    "org_id": org_id,
+                    "scope_name": span.scope_name,
+                    "scope_version": span.scope_version,
+                    "trace_id": span.trace_id,
+                    "span_id": span.span_id,
+                    "parent_span_id": span.parent_span_id,
+                    "name": span.name,
+                    "kind": span.kind,
+                    "start_timestamp": moment_of(span.start_timestamp),
+                    "end_timestamp": span.end_timestamp.map(moment_of),
+                    "status_code": span.status_code,
+                    "status_message": span.status_message,
+                    "flags": span.flags,
+                    "dropped_attributes_count": span.dropped_attributes_count,
+                    "dropped_events_count": span.dropped_events_count,
+                    "dropped_links_count": span.dropped_links_count,
+                    "trace_state": span.trace_state,
+                    "events": span.events,
+                    "links": span.links,
+                    "attrs_string": crate::otel::map_json(&span.attributes.string),
+                    "attrs_number": crate::otel::number_json(&span.attributes.number),
+                    "attrs_date": crate::otel::map_json(&span.attributes.date),
+                })
+                .to_string(),
+            );
+        }
+        self.insert("otel_span", &rows)
     }
 
     fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
@@ -1602,6 +1646,19 @@ fn write_otel(
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
             out.push(crate::otel::log_from_value(row)?);
+        }
+        Ok(out)
+    }
+
+    /// **The page of spans** — the chain of one trace, the earliest first.
+    fn otel_span_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSpan>> {
+        let rows = self.query(&crate::query::otel_span_page(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(crate::otel::span_from_value(row)?);
         }
         Ok(out)
     }

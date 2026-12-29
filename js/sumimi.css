@@ -1669,6 +1669,100 @@ p {
   margin-left: auto;
 }
 
+/* **The waterfall** ⇒ ⇒ — the spans of one trace, drawn as the bars they
+   are ⇒ ⇒ ⇒.  **The nesting is the parent** ⇒ ⇒ — a span whose parent is
+   on the screen is one step deeper ⇒ ⇒ ⇒ — and the depth is the
+   indentation ⇒ ⇒ ⇒. */
+.otel-falls {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.otel-fall,
+.otel-fall-head {
+  display: grid;
+  grid-template-columns: minmax(180px, 300px) 1fr 72px;
+  gap: 10px;
+  align-items: center;
+  padding: 2px 12px;
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
+
+.otel-fall-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: 6px;
+  padding-bottom: 4px;
+  background: var(--surface);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.otel-fall-col-dur {
+  text-align: right;
+}
+
+.otel-fall-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.otel-fall-service {
+  color: var(--text-muted);
+}
+
+.otel-fall-op {
+  margin-left: 6px;
+  color: var(--text);
+}
+
+.otel-fall-track {
+  position: relative;
+  height: 12px;
+  background: var(--surface-2);
+  border-radius: 2px;
+}
+
+.otel-fall-bar {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--text-muted);
+}
+
+.otel-fall-bar.is-server {
+  background: var(--blue);
+}
+
+.otel-fall-bar.is-client {
+  background: var(--accent);
+}
+
+.otel-fall-bar.is-internal {
+  background: var(--text-muted);
+}
+
+.otel-fall-bar.is-producer,
+.otel-fall-bar.is-consumer {
+  background: var(--purple);
+}
+
+.otel-fall-bar.is-error {
+  background: var(--neg);
+}
+
+.otel-fall-dur {
+  text-align: right;
+  color: var(--text-muted);
+}
+
 .otel-log:last-child {
   border-bottom: 0;
 }

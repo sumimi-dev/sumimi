@@ -357,6 +357,121 @@ pub struct QuantileValue {
 }
 
 // --------------------------------------------------------------------------------------
+// The traces — the third signal
+// --------------------------------------------------------------------------------------
+
+/// **The OTLP traces request** — the JSON encoding of the protobuf.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportTracesRequest {
+    #[serde(default)]
+    pub resource_spans: Vec<ResourceSpans>,
+}
+
+/// The spans of one resource.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceSpans {
+    #[serde(default)]
+    pub resource: Option<Resource>,
+    #[serde(default)]
+    pub scope_spans: Vec<ScopeSpans>,
+}
+
+/// The spans of one scope.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ScopeSpans {
+    #[serde(default)]
+    pub scope: Option<Scope>,
+    #[serde(default)]
+    pub spans: Vec<Span>,
+}
+
+/// **One span** — OTel's own trace data model.
+///
+/// ⇒ ⇒ **The ids are hex on the wire** ⇒ ⇒ — the JSON encoding of a span's
+/// `traceId` and `spanId` is hex, not base64 ⇒ ⇒ ⇒ — and they are kept as
+/// the hex they came in as ⇒ ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Span {
+    pub trace_id: Option<String>,
+    pub span_id: Option<String>,
+    pub parent_span_id: Option<String>,
+    /// **The operation** — `POST /checkout` and the like.
+    pub name: Option<String>,
+    /// **The kind** — OTel's own numbers: `0` unspecified · `1` internal ·
+    /// `2` server · `3` client · `4` producer · `5` consumer.
+    pub kind: Option<i32>,
+    pub start_time_unix_nano: Option<String>,
+    pub end_time_unix_nano: Option<String>,
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    #[serde(default)]
+    pub events: Vec<SpanEvent>,
+    #[serde(default)]
+    pub links: Vec<SpanLink>,
+    #[serde(default)]
+    pub status: Option<Status>,
+    pub flags: Option<u32>,
+    pub dropped_attributes_count: Option<u32>,
+    pub dropped_events_count: Option<u32>,
+    pub dropped_links_count: Option<u32>,
+    pub trace_state: Option<String>,
+}
+
+/// **An event of a span** — something that happened inside it.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SpanEvent {
+    pub time_unix_nano: Option<String>,
+    pub name: Option<String>,
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    pub dropped_attributes_count: Option<u32>,
+}
+
+/// **A link of a span** — another span it points at.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SpanLink {
+    pub trace_id: Option<String>,
+    pub span_id: Option<String>,
+    pub trace_state: Option<String>,
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    pub dropped_attributes_count: Option<u32>,
+    pub flags: Option<u32>,
+}
+
+/// **The status of a span** — OTel's own: `0` unset · `1` ok · `2` error.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub code: Option<i32>,
+    pub message: Option<String>,
+}
+
+/// **The kinds of a span** — OTel's own numbers, and their names.
+pub const SPAN_KINDS: [&str; 6] = [
+    "unspecified",
+    "internal",
+    "server",
+    "client",
+    "producer",
+    "consumer",
+];
+
+/// **The name of a span's kind** — OTel's own.
+pub fn span_kind_of(kind: Option<i32>) -> &'static str {
+    match kind {
+        Some(number) if (1..=5).contains(&number) => SPAN_KINDS[number as usize],
+        _ => "unspecified",
+    }
+}
+
+// --------------------------------------------------------------------------------------
 // What we keep
 // --------------------------------------------------------------------------------------
 
@@ -503,6 +618,10 @@ pub fn number_json(entries: &BTreeMap<String, f64>) -> serde_json::Value {
 }
 
 /// **A map out of a JSON object** — the text map.
+///
+/// ⇒ ⇒ **The engines that keep a map in a text column give it as text** ⇒ ⇒
+/// — SQLite has no map type ⇒ ⇒ ⇒ — so the JSON comes back as a string and
+/// has to be read out of it ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 fn text_of(value: &serde_json::Value) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     if let serde_json::Value::Object(object) = value {
@@ -513,6 +632,17 @@ fn text_of(value: &serde_json::Value) -> BTreeMap<String, String> {
         }
     }
     out
+}
+
+/// **The JSON inside a text** ⇒ ⇒ — the engines with no map type keep one as
+/// text ⇒ ⇒ ⇒ — and the text is JSON ⇒ ⇒ ⇒.
+fn json_in_text(value: &serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::String(text) => {
+            serde_json::from_str(text).unwrap_or(serde_json::Value::Null)
+        }
+        other => other.clone(),
+    }
 }
 
 /// **A map of numbers out of a JSON object** — the number map.
@@ -543,14 +673,57 @@ pub fn log_from_value(row: &serde_json::Value) -> Result<OtelLog> {
         span_id: optional_text(row, "span_id"),
         flags: row.get("flags").and_then(|value| value.as_i64()),
         attributes: Attributes {
-            string: text_of(row.get("attrs_string").unwrap_or(&serde_json::Value::Null)),
-            number: numbers_of(row.get("attrs_number").unwrap_or(&serde_json::Value::Null)),
+            string: text_of(&json_in_text(
+                row.get("attrs_string").unwrap_or(&serde_json::Value::Null),
+            )),
+            number: numbers_of(&json_in_text(
+                row.get("attrs_number").unwrap_or(&serde_json::Value::Null),
+            )),
             date: BTreeMap::new(),
         },
         state: optional_text(row, "state"),
         state_from: optional_text(row, "state_from"),
         state_to: optional_text(row, "state_to"),
         comment: optional_text(row, "comment"),
+    })
+}
+
+/// **A span out of a JSON row**.
+pub fn span_from_value(row: &serde_json::Value) -> Result<OtelSpan> {
+    Ok(OtelSpan {
+        resource_id: text(row, "resource_id"),
+        scope_name: optional_text(row, "scope_name"),
+        scope_version: optional_text(row, "scope_version"),
+        trace_id: text(row, "trace_id"),
+        span_id: text(row, "span_id"),
+        parent_span_id: optional_text(row, "parent_span_id"),
+        name: text(row, "name"),
+        kind: text(row, "kind"),
+        start_timestamp: row
+            .get("start_timestamp")
+            .and_then(|value| value.as_i64())
+            .unwrap_or(0),
+        end_timestamp: row.get("end_timestamp").and_then(|value| value.as_i64()),
+        status_code: row.get("status_code").and_then(|value| value.as_i64()),
+        status_message: optional_text(row, "status_message"),
+        flags: row.get("flags").and_then(|value| value.as_i64()),
+        dropped_attributes_count: row
+            .get("dropped_attributes_count")
+            .and_then(|value| value.as_i64()),
+        dropped_events_count: row.get("dropped_events_count").and_then(|value| value.as_i64()),
+        dropped_links_count: row.get("dropped_links_count").and_then(|value| value.as_i64()),
+        trace_state: optional_text(row, "trace_state"),
+        events: optional_text(row, "events"),
+        links: optional_text(row, "links"),
+        attributes: Attributes {
+            string: text_of(&json_in_text(
+                row.get("attrs_string").unwrap_or(&serde_json::Value::Null),
+            )),
+            number: numbers_of(&json_in_text(
+                row.get("attrs_number").unwrap_or(&serde_json::Value::Null),
+            )),
+            date: BTreeMap::new(),
+        },
     })
 }
 
@@ -570,10 +743,16 @@ pub fn metric_from_value(row: &serde_json::Value) -> Result<OtelMetric> {
         sum: row.get("sum").and_then(|value| value.as_f64()),
         min: row.get("min").and_then(|value| value.as_f64()),
         max: row.get("max").and_then(|value| value.as_f64()),
-        buckets: numbers_of(row.get("bucket_counts").unwrap_or(&serde_json::Value::Null)),
+        buckets: numbers_of(&json_in_text(
+            row.get("bucket_counts").unwrap_or(&serde_json::Value::Null),
+        )),
         attributes: Attributes {
-            string: text_of(row.get("attrs_string").unwrap_or(&serde_json::Value::Null)),
-            number: numbers_of(row.get("attrs_number").unwrap_or(&serde_json::Value::Null)),
+            string: text_of(&json_in_text(
+                row.get("attrs_string").unwrap_or(&serde_json::Value::Null),
+            )),
+            number: numbers_of(&json_in_text(
+                row.get("attrs_number").unwrap_or(&serde_json::Value::Null),
+            )),
             date: BTreeMap::new(),
         },
     })
@@ -586,8 +765,12 @@ pub fn resource_from_value(row: &serde_json::Value) -> Result<OtelResource> {
         kind: text(row, "kind"),
         schema_url: optional_text(row, "schema_url"),
         attributes: Attributes {
-            string: text_of(row.get("attrs_string").unwrap_or(&serde_json::Value::Null)),
-            number: numbers_of(row.get("attrs_number").unwrap_or(&serde_json::Value::Null)),
+            string: text_of(&json_in_text(
+                row.get("attrs_string").unwrap_or(&serde_json::Value::Null),
+            )),
+            number: numbers_of(&json_in_text(
+                row.get("attrs_number").unwrap_or(&serde_json::Value::Null),
+            )),
             date: BTreeMap::new(),
         },
         known: BTreeMap::new(),
@@ -695,6 +878,47 @@ pub struct OtelMetric {
     pub max: Option<f64>,
     /// The histogram's buckets — the bound and how many values fell in it.
     pub buckets: BTreeMap<String, f64>,
+    pub attributes: Attributes,
+}
+
+/// **A span, as we keep it.**
+///
+/// **The moments are nanoseconds** ⇒ ⇒ — and they go over the wire as text,
+/// like the log record's ⇒ ⇒ ⇒.
+#[derive(Debug, Default, Clone, serde::Serialize)]
+pub struct OtelSpan {
+    pub resource_id: String,
+    pub scope_name: Option<String>,
+    pub scope_version: Option<String>,
+    /// **The trace it belongs to** — the hex of sixteen bytes.
+    pub trace_id: String,
+    /// **The span's own id** — the hex of eight bytes.
+    pub span_id: String,
+    /// **The span it came from** — and empty at the top of a trace.
+    pub parent_span_id: Option<String>,
+    /// **The operation** — `POST /checkout` and the like.
+    pub name: String,
+    /// **The kind** — `internal` · `server` · `client` · `producer` ·
+    /// `consumer`.
+    pub kind: String,
+    /// **When it began** — nanoseconds.
+    #[serde(serialize_with = "nanos_as_text")]
+    pub start_timestamp: i64,
+    /// **When it ended** — and it may not have ended yet.
+    #[serde(serialize_with = "optional_nanos_as_text")]
+    pub end_timestamp: Option<i64>,
+    /// **The status** — `0` unset · `1` ok · `2` error.
+    pub status_code: Option<i64>,
+    pub status_message: Option<String>,
+    pub flags: Option<i64>,
+    pub dropped_attributes_count: Option<i64>,
+    pub dropped_events_count: Option<i64>,
+    pub dropped_links_count: Option<i64>,
+    pub trace_state: Option<String>,
+    /// **The events of the span** — as they came, as JSON.
+    pub events: Option<String>,
+    /// **The links of the span** — as they came, as JSON.
+    pub links: Option<String>,
     pub attributes: Attributes,
 }
 
@@ -955,6 +1179,109 @@ pub fn metrics_of(
         resources.push(resource);
     }
     Ok((resources, metrics))
+}
+
+/// **The rows of one OTLP traces request** — the resources and the spans.
+pub fn spans_of(request: &ExportTracesRequest) -> Result<(Vec<OtelResource>, Vec<OtelSpan>)> {
+    let mut resources = Vec::new();
+    let mut spans = Vec::new();
+    for group in &request.resource_spans {
+        let resource = resource_of(group.resource.as_ref());
+        for scope in &group.scope_spans {
+            for span in &scope.spans {
+                spans.push(span_of(&resource, scope.scope.as_ref(), span));
+            }
+        }
+        resources.push(resource);
+    }
+    Ok((resources, spans))
+}
+
+/// **One span, as we keep it.**
+fn span_of(resource: &OtelResource, scope: Option<&Scope>, span: &Span) -> OtelSpan {
+    // **The scope's attributes come first** ⇒ ⇒ — they are the
+    // instrumentation's own ⇒ ⇒ — and the span's own attributes win ⇒ ⇒ ⇒.
+    let mut attributes = Attributes::of(
+        &scope
+            .map(|scope| scope.attributes.clone())
+            .unwrap_or_default(),
+    );
+    let own = Attributes::of(&span.attributes);
+    attributes.string.extend(own.string);
+    attributes.number.extend(own.number);
+    attributes.date.extend(own.date);
+    OtelSpan {
+        resource_id: resource.resource_id.clone(),
+        scope_name: scope.and_then(|scope| scope.name.clone()),
+        scope_version: scope.and_then(|scope| scope.version.clone()),
+        trace_id: id_of(&span.trace_id).unwrap_or_default(),
+        span_id: id_of(&span.span_id).unwrap_or_default(),
+        parent_span_id: id_of(&span.parent_span_id),
+        name: span.name.clone().unwrap_or_default(),
+        kind: span_kind_of(span.kind).to_string(),
+        start_timestamp: nanos(&span.start_time_unix_nano).unwrap_or(0),
+        end_timestamp: nanos(&span.end_time_unix_nano),
+        status_code: span.status.as_ref().and_then(|status| status.code).map(|code| code as i64),
+        status_message: span.status.as_ref().and_then(|status| status.message.clone()),
+        flags: span.flags.map(|flags| flags as i64),
+        dropped_attributes_count: span.dropped_attributes_count.map(|count| count as i64),
+        dropped_events_count: span.dropped_events_count.map(|count| count as i64),
+        dropped_links_count: span.dropped_links_count.map(|count| count as i64),
+        trace_state: span.trace_state.clone(),
+        events: events_json(&span.events),
+        links: links_json(&span.links),
+        attributes,
+    }
+}
+
+/// **The attributes, as one JSON object** — the text map and the number map
+/// together ⇒ ⇒ — and the events and the links keep theirs that way ⇒ ⇒ ⇒.
+fn attributes_json(attributes: &Attributes) -> serde_json::Value {
+    let mut out = serde_json::Map::new();
+    for (key, value) in &attributes.string {
+        out.insert(key.clone(), serde_json::Value::String(value.clone()));
+    }
+    for (key, value) in &attributes.number {
+        out.insert(key.clone(), serde_json::json!(value));
+    }
+    serde_json::Value::Object(out)
+}
+
+/// **The events of a span, as JSON** — as they came ⇒ ⇒.
+fn events_json(events: &[SpanEvent]) -> Option<String> {
+    if events.is_empty() {
+        return None;
+    }
+    let list: Vec<serde_json::Value> = events
+        .iter()
+        .map(|event| {
+            serde_json::json!({
+                "time_unix_nano": event.time_unix_nano,
+                "name": event.name,
+                "attributes": attributes_json(&Attributes::of(&event.attributes)),
+            })
+        })
+        .collect();
+    serde_json::to_string(&list).ok()
+}
+
+/// **The links of a span, as JSON** — as they came ⇒ ⇒.
+fn links_json(links: &[SpanLink]) -> Option<String> {
+    if links.is_empty() {
+        return None;
+    }
+    let list: Vec<serde_json::Value> = links
+        .iter()
+        .map(|link| {
+            serde_json::json!({
+                "trace_id": link.trace_id,
+                "span_id": link.span_id,
+                "trace_state": link.trace_state,
+                "attributes": attributes_json(&Attributes::of(&link.attributes)),
+            })
+        })
+        .collect();
+    serde_json::to_string(&list).ok()
 }
 
 /// **The resource of a group** — its identity, its kind, and its attributes.

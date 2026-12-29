@@ -589,9 +589,19 @@ pub fn router(state: AppState) -> Router {
                     crate::limits::admit,
                 )),
         )
+        .route(
+            "/v1/traces",
+            post(otel::traces)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
         .route("/api/otel/logs", get(otel::read_logs))
         .route("/api/otel/metrics", get(otel::read_metrics))
         .route("/api/otel/resources", get(otel::read_resources))
+        .route("/api/otel/spans", get(otel::read_spans))
         // **The telemetry's dashboard** — the window, the counts and the
         // series ⇒ ⇒ ⇒.
         .route("/api/otel/overview", get(otel::overview))

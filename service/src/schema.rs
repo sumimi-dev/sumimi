@@ -702,6 +702,71 @@ pub const OTEL_LOG: &[Column] = &[
     Column::new("comment", Kind::Text),
 ];
 
+    // **A span** — OTel's own trace data model.
+    //
+    // **A span is a fact, not an index** ⇒ ⇒ — it is what the
+    // instrumentation emitted, on its own, with or without a log record
+    // ⇒ ⇒ ⇒ — and it is the only place a duration lives ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **The fields are OTel's** ⇒ ⇒ — `traceId` · `spanId` ·
+    // `parentSpanId` · `name` · `kind` · `startTimeUnixNano` ·
+    // `endTimeUnixNano` · `status` · `flags` ⇒ ⇒ — and the attributes are in
+    // the three maps ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **There is no key column** ⇒ ⇒ — the same reason the log table has
+    // none ⇒ ⇒ — the table is read as a filtered scan and a key would cost an
+    // index over millions of rows ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    pub const OTEL_SPAN: &[Column] = &[
+        // The resource the span is about.
+        Column::required("resource_id", Kind::Text),
+        // **The org the span belongs to** — the tenant.
+        Column::new("org_id", Kind::Text),
+        // The scope that made it — the instrumentation's name and version.
+        Column::new("scope_name", Kind::Text),
+        Column::new("scope_version", Kind::Text),
+        // **The trace it belongs to** — the hex of OTel's sixteen bytes.
+        Column::required("trace_id", Kind::Text),
+        // **The span's own id** — the hex of OTel's eight bytes.
+        Column::required("span_id", Kind::Text),
+        // **The span it came from** — the hex of eight bytes, and empty for
+        // the span at the top of the trace.
+        Column::new("parent_span_id", Kind::Text),
+        // **The operation** — `POST /checkout` and the like.
+        Column::required("name", Kind::Text),
+        // **The kind of the span** — OTel's own: `internal` · `server` ·
+        // `client` · `producer` · `consumer` ⇒ ⇒ — and the kind is what makes
+        // a call chain a call chain ⇒ ⇒ ⇒.
+        Column::new("kind", Kind::Text),
+        // **When it began** — nanoseconds, OTel's own unit.
+        Column::required("start_timestamp", Kind::TimeNano),
+        // **When it ended** — and it may not have ended yet.
+        Column::new("end_timestamp", Kind::TimeNano),
+        // **The status** — OTel's own numbers: `0` unset · `1` ok · `2` error
+        // ⇒ ⇒ — and the error's own message ⇒ ⇒ ⇒.
+        Column::new("status_code", Kind::Small),
+        Column::new("status_message", Kind::Text),
+        // The span's flags.
+        Column::new("flags", Kind::Small),
+        // **What the exporter dropped** — OTel counts what it could not send
+        // ⇒ ⇒ — and the counts are the only sign that the data is not whole
+        // ⇒ ⇒ ⇒.
+        Column::new("dropped_attributes_count", Kind::Int),
+        Column::new("dropped_events_count", Kind::Int),
+        Column::new("dropped_links_count", Kind::Int),
+        // **The trace's state** — the vendor's own baggage of the trace.
+        Column::new("trace_state", Kind::Text),
+        // **The span's events** — the things that happened inside it ⇒ ⇒ —
+        // and its **links** — the other spans it points at ⇒ ⇒ ⇒. ⇒ ⇒ They
+        // are kept as they came, as JSON ⇒ ⇒ — they are facts of the span and
+        // not rows of their own ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        Column::new("events", Kind::Text),
+        Column::new("links", Kind::Text),
+        // The span's own attributes — the three maps, as everywhere else.
+        Column::new("attrs_string", Kind::Map(MapValue::Text)),
+        Column::new("attrs_number", Kind::Map(MapValue::Real)),
+        Column::new("attrs_date", Kind::Map(MapValue::Time)),
+    ];
+
     // The columns of the `meta` table.
 pub const META: &[Column] = &[
     Column::required("key", Kind::Text).as_key(),

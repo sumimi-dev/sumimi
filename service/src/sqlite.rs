@@ -119,6 +119,7 @@ const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("otel_service", crate::schema::OTEL_SERVICE),
     ("otel_metric", crate::schema::OTEL_METRIC),
     ("otel_log", crate::schema::OTEL_LOG),
+    ("otel_span", crate::schema::OTEL_SPAN),
 ];
 
 /// The tables of a **site's** file: the facts.
@@ -1497,6 +1498,24 @@ fn otel_log_page(
     Ok(out)
 }
 
+/// **The page of spans** — the chain of one trace, the earliest first.
+fn otel_span_page(
+    conn: &Connection,
+    query: &crate::otel::OtelQuery,
+    dialect: &SqliteDialect,
+) -> Result<Vec<crate::otel::OtelSpan>> {
+    let statement = crate::query::otel_span_page(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(params.as_slice())?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(crate::otel::span_from_value(&sqlite_json(row, 0)?)?);
+    }
+    Ok(out)
+}
+
 /// **The rows of one metric's series** — the points of every bucket.
 fn otel_series(
     conn: &Connection,
@@ -2297,6 +2316,7 @@ fn write_otel(
         resources: &[crate::otel::OtelResource],
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
+        spans: &[crate::otel::OtelSpan],
     ) -> Result<()> {
         // **The telemetry lives in the org's file** ⇒ ⇒ ⇒.
         let alias = self.attach_org(org_id)?;
@@ -2375,6 +2395,40 @@ fn write_otel(
                         serde_json::to_string(&crate::otel::map_json(&metric.attributes.string))?,
                         serde_json::to_string(&crate::otel::number_json(&metric.attributes.number))?,
                         serde_json::to_string(&crate::otel::map_json(&metric.attributes.date))?,
+                    ],
+                )?;
+            }
+            for span in spans {
+                tx.execute(
+                    &format!("INSERT INTO {alias}.otel_span (resource_id, org_id, scope_name, scope_version,
+                            trace_id, span_id, parent_span_id, name, kind, start_timestamp, end_timestamp,
+                            status_code, status_message, flags, dropped_attributes_count, dropped_events_count,
+                            dropped_links_count, trace_state, events, links, attrs_string, attrs_number, attrs_date)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)"),
+                    params![
+                        span.resource_id,
+                        org_id,
+                        span.scope_name,
+                        span.scope_version,
+                        span.trace_id,
+                        span.span_id,
+                        span.parent_span_id,
+                        span.name,
+                        span.kind,
+                        span.start_timestamp,
+                        span.end_timestamp,
+                        span.status_code,
+                        span.status_message,
+                        span.flags,
+                        span.dropped_attributes_count,
+                        span.dropped_events_count,
+                        span.dropped_links_count,
+                        span.trace_state,
+                        span.events,
+                        span.links,
+                        serde_json::to_string(&crate::otel::map_json(&span.attributes.string))?,
+                        serde_json::to_string(&crate::otel::number_json(&span.attributes.number))?,
+                        serde_json::to_string(&crate::otel::map_json(&span.attributes.date))?,
                     ],
                 )?;
             }
@@ -2478,6 +2532,16 @@ fn write_otel(
         self.attach_org(&query.org_id)?;
         let dialect = self.dialect();
         self.with(|conn| otel_log_page(conn, query, &dialect))
+    }
+
+    /// **The page of spans** — the chain of one trace, the earliest first.
+    fn otel_span_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSpan>> {
+        self.attach_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with(|conn| otel_span_page(conn, query, &dialect))
     }
 
     /// **The rows of one metric's series.**

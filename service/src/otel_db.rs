@@ -23,6 +23,7 @@ pub fn write_otel(
     resources: &[OtelResource],
     logs: &[OtelLog],
     metrics: &[OtelMetric],
+    spans: &[crate::otel::OtelSpan],
 ) -> Result<()> {
     // **The telemetry lives in the org's file** ⇒ ⇒ — the org's data is one
     // directory ⇒ ⇒ ⇒.
@@ -168,6 +169,40 @@ pub fn write_otel(
             ],
         )?;
     }
+    for span in spans {
+        conn.execute(
+            &format!("INSERT INTO {alias}.otel_span (resource_id, org_id, scope_name, scope_version, \
+                trace_id, span_id, parent_span_id, name, kind, start_timestamp, end_timestamp, \
+                status_code, status_message, flags, dropped_attributes_count, dropped_events_count, \
+                dropped_links_count, trace_state, events, links, attrs_string, attrs_number, attrs_date)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, make_timestamp_ns(?), make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+            duckdb::params![
+                span.resource_id,
+                org_id,
+                span.scope_name,
+                span.scope_version,
+                span.trace_id,
+                span.span_id,
+                span.parent_span_id,
+                span.name,
+                span.kind,
+                span.start_timestamp,
+                span.end_timestamp,
+                span.status_code,
+                span.status_message,
+                span.flags,
+                span.dropped_attributes_count,
+                span.dropped_events_count,
+                span.dropped_links_count,
+                span.trace_state,
+                span.events,
+                span.links,
+                map_of_text(&span.attributes.string),
+                map_of_number(&span.attributes.number),
+                map_of_text(&span.attributes.date),
+            ],
+        )?;
+    }
     Ok(())
 }
 
@@ -307,6 +342,53 @@ pub fn otel_log_page(
         out.push(log_of(row)?);
     }
     Ok(out)
+}
+
+/// **The page of spans** — the chain of one trace, the earliest first.
+pub fn otel_span_page(
+    conn: &Connection,
+    query: &OtelQuery,
+    dialect: &dyn Dialect,
+) -> Result<Vec<crate::otel::OtelSpan>> {
+    let statement = crate::query::otel_span_page(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(span_of(row)?);
+    }
+    Ok(out)
+}
+
+/// **One span, read back** — the columns in the order the statement asks for
+/// them.
+fn span_of(row: &duckdb::Row<'_>) -> Result<crate::otel::OtelSpan> {
+    Ok(crate::otel::OtelSpan {
+        resource_id: row.get(0)?,
+        scope_name: row.get(1)?,
+        scope_version: row.get(2)?,
+        trace_id: row.get(3)?,
+        span_id: row.get(4)?,
+        parent_span_id: row.get(5)?,
+        name: row.get(6)?,
+        kind: row.get(7)?,
+        start_timestamp: row.get(8)?,
+        end_timestamp: row.get(9)?,
+        status_code: row.get(10)?,
+        status_message: row.get(11)?,
+        flags: row.get(12)?,
+        dropped_attributes_count: row.get(13)?,
+        dropped_events_count: row.get(14)?,
+        dropped_links_count: row.get(15)?,
+        trace_state: row.get(16)?,
+        events: row.get(17)?,
+        links: row.get(18)?,
+        attributes: Attributes {
+            string: map_of_text_read(row.get(19)?),
+            number: map_of_number_read(row.get(20)?),
+            date: map_of_text_read(row.get(21)?),
+        },
+    })
 }
 
 /// **The rows of one metric's series** — the points of every bucket.

@@ -502,20 +502,32 @@ impl Storage for Db {
     }
 
 
-    /// **The telemetry, in** — the resources, the logs and the metrics.
+    /// **The telemetry, in** — the resources, the logs, the metrics and the
+    /// spans.
     fn write_otel(
         &self,
         org_id: &str,
         resources: &[crate::otel::OtelResource],
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
+        spans: &[crate::otel::OtelSpan],
     ) -> Result<()> {
         // **The org's file is attached first** ⇒ ⇒ — the telemetry is in it ⇒
         // ⇒ ⇒.
         self.ensure_org(org_id)?;
         self.with_write(|conn| {
-            crate::otel_db::write_otel(conn, org_id, resources, logs, metrics)
+            crate::otel_db::write_otel(conn, org_id, resources, logs, metrics, spans)
         })
+    }
+
+    /// **The page of spans** — the chain of one trace, the earliest first.
+    fn otel_span_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSpan>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_span_page(conn, query, &dialect))
     }
 
     /// **The log records** — the newest first.

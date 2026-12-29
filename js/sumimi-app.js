@@ -131,6 +131,10 @@
     'otel.expand': { en: 'Open', zh: '展开', ja: '開く', es: 'Abrir' },
     'otel.collapse': { en: 'Close', zh: '收起', ja: '閉じる', es: 'Cerrar' },
     'otel.traceRecords': { en: '{n} records', zh: '{n} 条记录', ja: '{n} 件', es: '{n} registros' },
+    'otel.traceSpans': { en: '{n} spans', zh: '{n} 个 span', ja: '{n} span', es: '{n} spans' },
+    'otel.fallService': { en: 'the service and the operation', zh: '服务与操作', ja: 'サービスとオペレーション', es: 'el servicio y la operación' },
+    'otel.fallTime': { en: 'the time of the trace', zh: '这条 trace 的时间', ja: 'トレースの時間', es: 'el tiempo del trace' },
+    'otel.fallDuration': { en: 'the duration', zh: '耗时', ja: '所要時間', es: 'la duración' },
     'otel.traceServices': { en: '{n} services', zh: '{n} 个服务', ja: '{n} サービス', es: '{n} servicios' },
     'otel.traceOutcome': { en: 'worst {sev}', zh: '最坏 {sev}', ja: '最大 {sev}', es: 'peor {sev}' },
     'otel.leaveTrace': { en: 'Leave the trace', zh: '离开这条 trace', ja: 'トレースを離れる', es: 'Salir del trace' },
@@ -945,6 +949,10 @@
       resources: [],
       /** The log records that are on screen. */
       logs: [],
+      /** **The spans of the trace that is being followed** ⇒ ⇒ — the chain
+       * itself ⇒ ⇒ — and they are facts of their own ⇒ ⇒ (a span is not a
+       * log record) ⇒ ⇒ ⇒. */
+      spans: [],
       /** The cursor of the next page of logs; null ⇒ there is no more. */
       next: null,
       /** The metric names of the window. */
@@ -6433,6 +6441,7 @@
     if (!state.otelTrace) return;
 
     var logs = (state.otel && state.otel.logs) || [];
+    var spans = (state.otel && state.otel.spans) || [];
     var services = [];
     var first = null;
     var last = null;
@@ -6449,10 +6458,41 @@
       if (severity > worst) worst = severity;
     });
 
+    // **The spans are the truth about the chain** ⇒ ⇒ — they have the two
+    // moments ⇒ ⇒ (a log record has one) ⇒ ⇒ ⇒ — so the header's numbers
+    // come from them when they are there ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var spanServices = [];
+    var spanFirst = null;
+    var spanLast = null;
+    var spanFailed = false;
+    spans.forEach(function (span) {
+      var name = otelServiceName(span.resource_id);
+      if (name && spanServices.indexOf(name) < 0) spanServices.push(name);
+      var start = otelMs(span.start_timestamp);
+      var end = span.end_timestamp ? otelMs(span.end_timestamp) : start;
+      if (isFinite(start)) {
+        if (spanFirst === null || start < spanFirst) spanFirst = start;
+        if (spanLast === null || end > spanLast) spanLast = end;
+      }
+      if (Number(span.status_code) === 2) spanFailed = true;
+    });
+    if (spans.length) {
+      services = spanServices;
+      first = spanFirst;
+      last = spanLast;
+    }
+
     var parts = [
       el('span', { class: 'otel-trace-id num', text: state.otelTrace }),
       el('span', { class: 'otel-trace-fact', text: otelFormat('otel.traceRecords', { n: num(logs.length) }) })
     ];
+    if (spans.length) {
+      parts.push(el('span', {
+        class: 'otel-trace-fact num',
+        text: otelFormat('otel.traceSpans', { n: num(spans.length) })
+      }));
+    }
     if (services.length) {
       parts.push(el('span', {
         class: 'otel-trace-fact',
@@ -6462,7 +6502,12 @@
     if (first !== null && last !== null && last > first) {
       parts.push(el('span', { class: 'otel-trace-fact num', text: latency(last - first) }));
     }
-    if (worst) {
+    if (spanFailed) {
+      parts.push(el('span', {
+        class: 'otel-trace-fact is-error',
+        text: t('otel.sev.ERROR')
+      }));
+    } else if (worst) {
       parts.push(el('span', {
         class: 'otel-trace-fact is-' + otelBand(worst),
         text: otelFormat('otel.traceOutcome', { sev: t('otel.sev.' + otelBand(worst)) })
@@ -6476,6 +6521,93 @@
     }));
 
     holder.appendChild(el('div', { class: 'otel-trace-head' }, parts));
+    // **The waterfall** ⇒ ⇒ — the chain of the spans themselves ⇒ ⇒ ⇒ — and
+    // it is under the header ⇒ ⇒ (the header says which trace this is, the
+    // waterfall says what it did) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var falls = otelWaterfall(spans);
+    if (falls) holder.appendChild(falls);
+  }
+
+  /**
+   * **The waterfall** ⇒ ⇒ — the spans of one trace, drawn as the bars they
+   * are ⇒ ⇒ ⇒.
+   *
+   * ⇒ ⇒ **A span has two moments** ⇒ ⇒ — when it began and when it ended ⇒ ⇒
+   * ⇒ — and the bar is the difference ⇒ ⇒ ⇒ — so the picture is the real
+   * time of the work, not the records that happened to be logged ⇒ ⇒ ⇒ ⇒ ⇒
+   * **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   *
+   * ⇒ ⇒ **The nesting is the parent** ⇒ ⇒ — a span whose parent is on the
+   * screen is one step deeper ⇒ ⇒ ⇒ — and the depth is the indentation ⇒ ⇒
+   * ⇒.
+   */
+  function otelWaterfall(spans) {
+    if (!spans || !spans.length) return null;
+
+    var byId = {};
+    spans.forEach(function (span) { byId[span.span_id] = span; });
+    var depthOf = function (span) {
+      var depth = 0;
+      var parent = span.parent_span_id ? byId[span.parent_span_id] : null;
+      var guard = 0;
+      while (parent && guard < 32) {
+        depth++;
+        parent = parent.parent_span_id ? byId[parent.parent_span_id] : null;
+        guard++;
+      }
+      return depth;
+    };
+
+    // **The extent of the chain** ⇒ ⇒ — the first span's beginning and the
+    // last span's end ⇒ ⇒ ⇒.
+    var first = null;
+    var last = null;
+    spans.forEach(function (span) {
+      var start = otelMs(span.start_timestamp);
+      var end = span.end_timestamp ? otelMs(span.end_timestamp) : start;
+      if (!isFinite(start)) return;
+      if (first === null || start < first) first = start;
+      if (last === null || end > last) last = end;
+    });
+    if (first === null) return null;
+    var total = Math.max(last - first, 0.001);
+
+    var rows = spans.map(function (span) {
+      var start = otelMs(span.start_timestamp);
+      var end = span.end_timestamp ? otelMs(span.end_timestamp) : start;
+      var left = ((start - first) / total) * 100;
+      var width = ((end - start) / total) * 100;
+      // **A bar that is thinner than a hair is still a bar** ⇒ ⇒ — the
+      // reader has to see that the work happened ⇒ ⇒ ⇒.
+      if (width < 0.4) width = 0.4;
+      if (left > 99.6) left = 99.6;
+      var kind = span.kind || 'unspecified';
+      var failed = Number(span.status_code) === 2;
+      var service = otelServiceName(span.resource_id) || '—';
+      var depth = depthOf(span);
+      var duration = (end - start);
+      return el('div', { class: 'otel-fall' }, [
+        el('div', { class: 'otel-fall-name', style: 'padding-left:' + (depth * 12) + 'px' }, [
+          el('span', { class: 'otel-fall-service', text: service }),
+          el('span', { class: 'otel-fall-op', text: span.name || '—' })
+        ]),
+        el('div', { class: 'otel-fall-track' }, [
+          el('div', {
+            class: 'otel-fall-bar is-' + kind + (failed ? ' is-error' : ''),
+            style: 'left:' + left.toFixed(3) + '%;width:' + width.toFixed(3) + '%'
+          })
+        ]),
+        el('div', { class: 'otel-fall-dur num', text: latency(duration) })
+      ]);
+    });
+
+    return el('div', { class: 'otel-falls' }, [
+      el('div', { class: 'otel-fall-head' }, [
+        el('span', { class: 'otel-fall-col-name', text: t('otel.fallService') }),
+        el('span', { class: 'otel-fall-col-time', text: t('otel.fallTime') }),
+        el('span', { class: 'otel-fall-col-dur', text: t('otel.fallDuration') })
+      ])
+    ].concat(rows));
   }
 
   // --- the telemetry: the small helpers --------------------------------------
@@ -6847,6 +6979,9 @@
     state.otelTrace = (state.otelTrace === id) ? '' : id;
     writeHashState();
     loadOtelLogs(true);
+    // **The chain comes with the records** ⇒ ⇒ — the two are the same
+    // question ⇒ ⇒ ⇒ — and the waterfall is under the header ⇒ ⇒ ⇒.
+    otelLoadSpans();
     paintOtel();
   }
 
@@ -7006,6 +7141,11 @@
         return loadOtelLogs(true);
       })
       .then(function () {
+        // **The chain of the trace that is being followed** ⇒ ⇒ — it comes
+        // with the page when the address names a trace ⇒ ⇒ ⇒.
+        return otelLoadSpans();
+      })
+      .then(function () {
         return loadOtelMetricNames();
       })
       .then(function () {
@@ -7079,6 +7219,40 @@
         state.otel.next = null;
       }
       paintOtelLogs();
+      otelTraceHeader();
+    });
+  }
+
+  /**
+   * **The spans of the trace** ⇒ ⇒ — the chain itself ⇒ ⇒ ⇒ — and they are
+   * asked for only when the trace changes ⇒ ⇒ (the list of records is asked
+   * for again and again, the chain is not) ⇒ ⇒ ⇒.
+   */
+  function otelLoadSpans() {
+    var trace = state.otelTrace;
+    if (!trace) {
+      state.otel.spans = [];
+      state.otel.spansTrace = '';
+      otelTraceHeader();
+      return Promise.resolve();
+    }
+    if (state.otel.spansTrace === trace) {
+      otelTraceHeader();
+      return Promise.resolve();
+    }
+    state.otel.spansTrace = trace;
+    var path = '/api/otel/spans?trace=' + encodeURIComponent(trace) + '&limit=500';
+    return request(path).then(function (answer) {
+      // **The trace may have changed while the answer was on the way** ⇒ ⇒
+      // — so the answer is only taken when it is the one that was asked for
+      // ⇒ ⇒ ⇒.
+      if (state.otelTrace !== trace) return;
+      state.otel.spans = (answer && answer.spans) || [];
+      otelTraceHeader();
+    }).catch(function (error) {
+      trace('✗ the spans: ' + errorMessage(error));
+      if (state.otelTrace !== trace) return;
+      state.otel.spans = [];
       otelTraceHeader();
     });
   }
