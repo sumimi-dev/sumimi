@@ -1,8 +1,9 @@
 //! The telemetry's endpoints — **the OTLP receivers and the reads**.
 //!
-//! **The receivers are OTLP's own addresses** — `/v1/logs` and `/v1/metrics`
-//! ⇒ ⇒ — so an OpenTelemetry Collector (or any agent that speaks OTLP) can
-//! point at this instance without knowing anything about it ⇒ ⇒ ⇒.
+//! **The receivers are OTLP's own addresses** — `/v1/logs` · `/v1/metrics` ·
+//! `/v1/traces` · `/v1development/profiles` ⇒ ⇒ — so an OpenTelemetry
+//! Collector (or any agent that speaks OTLP) can point at this instance
+//! without knowing anything about it ⇒ ⇒ ⇒.
 //!
 //! **The payload is the OTLP/HTTP JSON encoding** ⇒ ⇒ — the standard's own
 //! JSON form of the protobuf ⇒ ⇒ — so nothing has to be compiled in to read
@@ -341,7 +342,7 @@ pub async fn logs(
     };
     state
         .storage
-        .write_otel(&org, &resources, &logs, &[], &[])
+        .write_otel(&org, &resources, &logs, &[], &[], &[])
         .map_err(|error| ApiError::Internal(error.to_string()))?;
     Ok(answer(protobuf))
 }
@@ -367,7 +368,7 @@ pub async fn metrics(
     };
     state
         .storage
-        .write_otel(&org, &resources, &[], &metrics, &[])
+        .write_otel(&org, &resources, &[], &metrics, &[], &[])
         .map_err(|error| ApiError::Internal(error.to_string()))?;
     Ok(answer(protobuf))
 }
@@ -397,7 +398,40 @@ pub async fn traces(
     };
     state
         .storage
-        .write_otel(&org, &resources, &[], &[], &spans)
+        .write_otel(&org, &resources, &[], &[], &spans, &[])
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(answer(protobuf))
+}
+
+/// `POST /v1development/profiles` — **the OTLP profiles receiver**.
+///
+/// ⇒ ⇒ **The path is the standard's own** ⇒ ⇒ — the profiles signal is
+/// **Alpha** ⇒ ⇒ (the standard says so) ⇒ ⇒ ⇒ — and the path it names is
+/// `/v1development/profiles` ⇒ ⇒ ⇒.
+pub async fn profiles(
+    State(state): State<AppState>,
+    user: AuthUser,
+    headers: axum::http::HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<axum::response::Response, ApiError> {
+    let org = org_of(&state, &user)?;
+    let body = body_of(&headers, body, state.config.max_body_bytes)?;
+    let protobuf = is_protobuf(&headers);
+    // **The two encodings are the same rows** ⇒ ⇒ — the protobuf one is
+    // decoded here ⇒ ⇒ ⇒ and the JSON one there ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let (resources, profiles) = if protobuf {
+        crate::otel_proto::profiles_of_protobuf(&body)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?
+    } else {
+        let request: crate::otel::ExportProfilesRequest = serde_json::from_slice(&body)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not JSON: {error}")))?;
+        crate::otel::profiles_of(&request)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?
+    };
+    state
+        .storage
+        .write_otel(&org, &resources, &[], &[], &[], &profiles)
         .map_err(|error| ApiError::Internal(error.to_string()))?;
     Ok(answer(protobuf))
 }
@@ -479,18 +513,34 @@ fn framed(message: &[u8]) -> Vec<u8> {
 }
 
 /// **The message inside the framing** ⇒ ⇒ — and the framing's own words ⇒ ⇒ ⇒.
-fn unframed(body: &[u8]) -> anyhow::Result<&[u8]> {
+fn unframed(body: &[u8], limit: usize) -> anyhow::Result<Vec<u8>> {
     if body.len() < 5 {
         anyhow::bail!("the frame is too short");
     }
-    if body[0] != 0 {
-        anyhow::bail!("the compressed frame is not taken");
-    }
+    // **The flag says whether the message is compressed** ⇒ ⇒ — and gRPC
+    // compresses with gzip ⇒ ⇒ (and the collector's gRPC exporter does it
+    // by default ⇒ ⇒) ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let compressed = body[0] != 0;
     let length = u32::from_be_bytes([body[1], body[2], body[3], body[4]]) as usize;
     if body.len() < 5 + length {
         anyhow::bail!("the frame says more than it has");
     }
-    Ok(&body[5..5 + length])
+    let message = &body[5..5 + length];
+    if !compressed {
+        return Ok(message.to_vec());
+    }
+    // **The unpacked message is the one that counts** ⇒ ⇒ — a small frame can
+    // unpack into a large message ⇒ ⇒ ⇒ — so the limit applies to what comes
+    // out ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    use std::io::Read;
+    let mut out = Vec::new();
+    flate2::read::GzDecoder::new(message)
+        .take(limit as u64 + 1)
+        .read_to_end(&mut out)?;
+    if out.len() > limit {
+        anyhow::bail!("the message is too large once it is unpacked");
+    }
+    Ok(out)
 }
 
 /// **The answer of a gRPC call** ⇒ ⇒ — the message in its frame, and the
@@ -563,15 +613,15 @@ pub async fn grpc_logs(
         Ok(org) => org,
         Err(_) => return grpc_failed("16", "the call is not allowed"),
     };
-    let message = match unframed(&body) {
+    let message = match unframed(&body, state.config.max_body_bytes) {
         Ok(message) => message,
         Err(error) => return grpc_failed("3", &error.to_string()),
     };
-    let (resources, logs) = match crate::otel_proto::logs_of_protobuf(message) {
+    let (resources, logs) = match crate::otel_proto::logs_of_protobuf(&message) {
         Ok(rows) => rows,
         Err(error) => return grpc_failed("3", &error.to_string()),
     };
-    match state.storage.write_otel(&org, &resources, &logs, &[], &[]) {
+    match state.storage.write_otel(&org, &resources, &logs, &[], &[], &[]) {
         Ok(()) => grpc_answer("0", &[]),
         Err(error) => grpc_failed("13", &error.to_string()),
     }
@@ -588,15 +638,15 @@ pub async fn grpc_metrics(
         Ok(org) => org,
         Err(_) => return grpc_failed("16", "the call is not allowed"),
     };
-    let message = match unframed(&body) {
+    let message = match unframed(&body, state.config.max_body_bytes) {
         Ok(message) => message,
         Err(error) => return grpc_failed("3", &error.to_string()),
     };
-    let (resources, metrics) = match crate::otel_proto::metrics_of_protobuf(message) {
+    let (resources, metrics) = match crate::otel_proto::metrics_of_protobuf(&message) {
         Ok(rows) => rows,
         Err(error) => return grpc_failed("3", &error.to_string()),
     };
-    match state.storage.write_otel(&org, &resources, &[], &metrics, &[]) {
+    match state.storage.write_otel(&org, &resources, &[], &metrics, &[], &[]) {
         Ok(()) => grpc_answer("0", &[]),
         Err(error) => grpc_failed("13", &error.to_string()),
     }
@@ -612,15 +662,43 @@ pub async fn grpc_traces(
         Ok(org) => org,
         Err(_) => return grpc_failed("16", "the call is not allowed"),
     };
-    let message = match unframed(&body) {
+    let message = match unframed(&body, state.config.max_body_bytes) {
         Ok(message) => message,
         Err(error) => return grpc_failed("3", &error.to_string()),
     };
-    let (resources, spans) = match crate::otel_proto::spans_of_protobuf(message) {
+    let (resources, spans) = match crate::otel_proto::spans_of_protobuf(&message) {
         Ok(rows) => rows,
         Err(error) => return grpc_failed("3", &error.to_string()),
     };
-    match state.storage.write_otel(&org, &resources, &[], &[], &spans) {
+    match state.storage.write_otel(&org, &resources, &[], &[], &spans, &[]) {
+        Ok(()) => grpc_answer("0", &[]),
+        Err(error) => grpc_failed("13", &error.to_string()),
+    }
+}
+
+/// **The gRPC receiver of the profiles** ⇒ ⇒ — the same, for the profiles ⇒
+/// ⇒ ⇒ — and the service is the standard's own name ⇒ ⇒ ⇒.
+pub async fn grpc_profiles(
+    State(state): State<AppState>,
+    user: AuthUser,
+    body: axum::body::Bytes,
+) -> axum::response::Response {
+    let org = match org_of(&state, &user) {
+        Ok(org) => org,
+        Err(_) => return grpc_failed("16", "the call is not allowed"),
+    };
+    let message = match unframed(&body, state.config.max_body_bytes) {
+        Ok(message) => message,
+        Err(error) => return grpc_failed("3", &error.to_string()),
+    };
+    let (resources, profiles) = match crate::otel_proto::profiles_of_protobuf(&message) {
+        Ok(rows) => rows,
+        Err(error) => return grpc_failed("3", &error.to_string()),
+    };
+    match state
+        .storage
+        .write_otel(&org, &resources, &[], &[], &[], &profiles)
+    {
         Ok(()) => grpc_answer("0", &[]),
         Err(error) => grpc_failed("13", &error.to_string()),
     }
@@ -782,6 +860,27 @@ pub async fn read_metrics(
         .otel_metrics(&org, query.name.as_deref(), limit_of(&query))
         .map_err(|error| ApiError::Internal(error.to_string()))?;
     Ok(Json(serde_json::json!({ "metrics": metrics })))
+}
+
+/// `GET /api/otel/profiles` — **the page of profiles**, the newest first.
+///
+/// ⇒ ⇒ **The window narrows the list** ⇒ ⇒ — the profiles outside it are
+/// not shown ⇒ ⇒ ⇒ — and the profiles are the whole story of the signal ⇒
+/// ⇒ ⇒.
+pub async fn read_profiles(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<OtelReadQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let window = Window::logs(&query)?;
+    let mut request = query_of(&org, &window, &query);
+    request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    let profiles = state
+        .storage
+        .otel_profiles(&request)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({ "profiles": profiles })))
 }
 
 /// `GET /api/otel/resources` — **what the telemetry is about**.

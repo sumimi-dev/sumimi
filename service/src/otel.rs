@@ -2,8 +2,8 @@
 //! keep it.
 //!
 //! **The wire shape is OTel's own** — the OTLP/HTTP JSON encoding of the
-//! `logs` and `metrics` requests ⇒ ⇒ — and the rows land in the tables of
-//! [`crate::schema`] ⇒ ⇒ ⇒.
+//! `logs`, `metrics`, `traces` and `profiles` requests ⇒ ⇒ — and the rows
+//! land in the tables of [`crate::schema`] ⇒ ⇒ ⇒.
 //!
 //! **The attributes are in three maps** — the same model the web's properties
 //! have ⇒ ⇒ — and the key of a map is the **dotted name** the attribute came
@@ -15,7 +15,7 @@ use anyhow::Result;
 use serde::Deserialize;
 
 /// The attributes of a resource or of a record — **OTel's own shape**.
-#[derive(Debug, Deserialize, Default, Clone)]
+#[derive(Debug, Deserialize, Default, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyValue {
     /// The attribute's name — `service.name`, `http.method`, and the like.
@@ -26,7 +26,7 @@ pub struct KeyValue {
 }
 
 /// **One value of an attribute** — the kinds OTel has.
-#[derive(Debug, Deserialize, Default, Clone)]
+#[derive(Debug, Deserialize, Default, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnyValue {
     pub string_value: Option<String>,
@@ -44,7 +44,7 @@ pub struct AnyValue {
 }
 
 /// The values of an array attribute.
-#[derive(Debug, Deserialize, Default, Clone)]
+#[derive(Debug, Deserialize, Default, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ArrayValue {
     #[serde(default)]
@@ -52,7 +52,7 @@ pub struct ArrayValue {
 }
 
 /// The values of a map attribute.
-#[derive(Debug, Deserialize, Default, Clone)]
+#[derive(Debug, Deserialize, Default, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyValueList {
     #[serde(default)]
@@ -274,6 +274,46 @@ where
             })
             .collect(),
         _ => Vec::new(),
+    })
+}
+
+/// **A list of signed numbers** ⇒ ⇒ — the samples' values ⇒ ⇒ ⇒ — and the
+/// JSON encoding writes them as text ⇒ ⇒ (the protobuf's own habit) ⇒ ⇒ ⇒.
+fn int64s<'de, D>(deserializer: D) -> Result<Vec<i64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match value {
+        Some(serde_json::Value::Array(items)) => items
+            .iter()
+            .filter_map(|item| match item {
+                serde_json::Value::String(text) => text.parse::<i64>().ok(),
+                serde_json::Value::Number(number) => number.as_i64(),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    })
+}
+
+/// **An enumeration** ⇒ ⇒ — the number the standard gives it ⇒ ⇒ ⇒ — and
+/// the JSON encoding may write the name instead ⇒ ⇒ (the protobuf's JSON
+/// habit) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn enum_number<'de, D>(deserializer: D) -> Result<Option<i32>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match value {
+        Some(serde_json::Value::Number(number)) => number.as_i64().map(|number| number as i32),
+        Some(serde_json::Value::String(text)) => match text.as_str() {
+            "AGGREGATION_TEMPORALITY_UNSPECIFIED" => Some(0),
+            "AGGREGATION_TEMPORALITY_DELTA" => Some(1),
+            "AGGREGATION_TEMPORALITY_CUMULATIVE" => Some(2),
+            _ => text.parse::<i32>().ok(),
+        },
+        _ => None,
     })
 }
 
@@ -528,6 +568,228 @@ pub fn span_kind_of(kind: Option<i32>) -> &'static str {
         Some(number) if (1..=5).contains(&number) => SPAN_KINDS[number as usize],
         _ => "unspecified",
     }
+}
+
+// --------------------------------------------------------------------------------------
+// The profiles — the fourth signal
+// --------------------------------------------------------------------------------------
+
+/// **The OTLP profiles request** — the JSON encoding of the protobuf.
+///
+/// ⇒ ⇒ **The path is the standard's own** ⇒ ⇒ — `/v1development/profiles`
+/// ⇒ ⇒ — and the signal is **Alpha** ⇒ ⇒ (the standard says so) ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportProfilesRequest {
+    #[serde(default)]
+    pub resource_profiles: Vec<ResourceProfiles>,
+}
+
+/// The profiles of one resource.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceProfiles {
+    pub resource: Option<Resource>,
+    #[serde(default)]
+    pub scope_profiles: Vec<ScopeProfiles>,
+    /// **The schema of the resource's attributes** ⇒ ⇒ — the standard keeps
+    /// it here, on the group ⇒ ⇒ ⇒.
+    pub schema_url: Option<String>,
+}
+
+/// The profiles of one scope.
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ScopeProfiles {
+    pub scope: Option<Scope>,
+    #[serde(default)]
+    pub profiles: Vec<Profile>,
+    /// **The schema of the scope's attributes** ⇒ ⇒ ⇒.
+    pub schema_url: Option<String>,
+}
+
+/// **One profile** — OTel's own profile data model.
+///
+/// ⇒ ⇒ **The field numbers are the standard's** ⇒ ⇒ — the ones in
+/// `opentelemetry/proto/profiles/v1development/profiles.proto` ⇒ ⇒ ⇒ — and
+/// the protobuf decoder reads the same fields (see [`crate::otel_proto`])
+/// ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **A profile is a dictionary with a few samples in it** ⇒ ⇒ — the
+/// samples point at the profile's own tables by index ⇒ ⇒ ⇒ — and the
+/// tables are kept beside them ⇒ ⇒ (see [`OtelProfile::profile_tables`])
+/// ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    /// **The kinds of the samples** ⇒ ⇒ — `cpu`/`nanoseconds` and the like
+    /// ⇒ ⇒ ⇒ — and they are the indices into the string table ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub sample_type: Vec<ValueType>,
+    /// **The samples** ⇒ ⇒ — the stack traces with their values ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub sample: Vec<Sample>,
+    /// **The binaries the profile saw** ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub mapping_table: Vec<Mapping>,
+    /// **The places the program was** ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub location_table: Vec<Location>,
+    /// **The places the samples point at** ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub location_indices: Vec<i32>,
+    /// **The functions the places were in** ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub function_table: Vec<Function>,
+    /// **The attributes the samples point at** ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub attribute_table: Vec<KeyValue>,
+    /// **The units of the attributes** ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub attribute_units: Vec<AttributeUnit>,
+    /// **The traces the samples point at** ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub link_table: Vec<Link>,
+    /// **The strings everything points at** ⇒ ⇒ ⇒ — the table is the
+    /// dictionary of the profile ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub string_table: Vec<String>,
+    /// **When the profile was taken** ⇒ ⇒ — nanoseconds past the epoch ⇒ ⇒ ⇒.
+    #[serde(default, deserialize_with = "int64")]
+    pub time_nanos: Option<i64>,
+    /// **How long the profile covers** ⇒ ⇒ — nanoseconds ⇒ ⇒ ⇒.
+    #[serde(default, deserialize_with = "int64")]
+    pub duration_nanos: Option<i64>,
+    /// **The kind of the events between the samples** ⇒ ⇒ ⇒.
+    pub period_type: Option<ValueType>,
+    /// **How many events there are between the samples** ⇒ ⇒ ⇒.
+    #[serde(default, deserialize_with = "int64")]
+    pub period: Option<i64>,
+    /// **The comments** ⇒ ⇒ — free text for the reader ⇒ ⇒ ⇒ — and they are
+    /// the indices into the string table ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub comment_strindices: Vec<i32>,
+    /// **The sample type the reader wants by default** ⇒ ⇒ ⇒.
+    pub default_sample_type_strindex: Option<i32>,
+    /// **The profile's own id** ⇒ ⇒ — sixteen bytes ⇒ ⇒ ⇒.
+    pub profile_id: Option<String>,
+    /// **The profile's own attributes** ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub attributes: Vec<KeyValue>,
+    /// **What the exporter dropped** ⇒ ⇒ ⇒.
+    pub dropped_attributes_count: Option<u32>,
+    /// **The format of the payload the producer sent** ⇒ ⇒ — `pprof`, `jfr`
+    /// and the like ⇒ ⇒ ⇒.
+    pub original_payload_format: Option<String>,
+    /// **The payload the producer sent** ⇒ ⇒ — the bytes as they came ⇒ ⇒ ⇒.
+    pub original_payload: Option<String>,
+}
+
+/// **A kind of value** ⇒ ⇒ — a name and a unit ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The names are indices into the string table** ⇒ ⇒ — the profile's
+/// own dictionary ⇒ ⇒ ⇒ — and they are made whole when the profile is kept
+/// ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ValueType {
+    pub type_strindex: Option<i32>,
+    pub unit_strindex: Option<i32>,
+    /// **The temporality** ⇒ ⇒ — OTel's own numbers ⇒ ⇒ ⇒.
+    #[serde(default, deserialize_with = "enum_number")]
+    pub aggregation_temporality: Option<i32>,
+}
+
+/// **One sample** ⇒ ⇒ — the values of one stack trace ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Sample {
+    pub locations_start_index: Option<i32>,
+    pub locations_length: Option<i32>,
+    /// **The values** ⇒ ⇒ — the count and the duration of the sample ⇒ ⇒ ⇒.
+    #[serde(default, deserialize_with = "int64s")]
+    pub value: Vec<i64>,
+    /// **The attributes of the sample** ⇒ ⇒ — the indices into the profile's
+    /// attribute table ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub attribute_indices: Vec<i32>,
+    /// **The trace the sample belongs to** ⇒ ⇒ — the index into the link
+    /// table ⇒ ⇒ ⇒.
+    pub link_index: Option<i32>,
+    /// **The moments of the sample** ⇒ ⇒ — nanoseconds ⇒ ⇒ ⇒.
+    #[serde(default, deserialize_with = "uint64s")]
+    pub timestamps_unix_nano: Vec<u64>,
+}
+
+/// **A binary of the profile** ⇒ ⇒ — the memory it took ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Mapping {
+    #[serde(default, deserialize_with = "uint64")]
+    pub memory_start: Option<u64>,
+    #[serde(default, deserialize_with = "uint64")]
+    pub memory_limit: Option<u64>,
+    #[serde(default, deserialize_with = "uint64")]
+    pub file_offset: Option<u64>,
+    pub filename_strindex: Option<i32>,
+    #[serde(default)]
+    pub attribute_indices: Vec<i32>,
+    pub has_functions: Option<bool>,
+    pub has_filenames: Option<bool>,
+    pub has_line_numbers: Option<bool>,
+    pub has_inline_frames: Option<bool>,
+}
+
+/// **A place the program was** ⇒ ⇒ — an address and its lines ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Location {
+    pub mapping_index: Option<i32>,
+    #[serde(default, deserialize_with = "uint64")]
+    pub address: Option<u64>,
+    #[serde(default)]
+    pub line: Vec<Line>,
+    pub is_folded: Option<bool>,
+    #[serde(default)]
+    pub attribute_indices: Vec<i32>,
+}
+
+/// **One line of a place** ⇒ ⇒ — the function and where in it ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Line {
+    pub function_index: Option<i32>,
+    #[serde(default, deserialize_with = "int64")]
+    pub line: Option<i64>,
+    #[serde(default, deserialize_with = "int64")]
+    pub column: Option<i64>,
+}
+
+/// **A function of the program** ⇒ ⇒ — its name and its file ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Function {
+    pub name_strindex: Option<i32>,
+    pub system_name_strindex: Option<i32>,
+    pub filename_strindex: Option<i32>,
+    #[serde(default, deserialize_with = "int64")]
+    pub start_line: Option<i64>,
+}
+
+/// **The unit of an attribute** ⇒ ⇒ — the attribute and the unit ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttributeUnit {
+    pub attribute_key_strindex: Option<i32>,
+    pub unit_strindex: Option<i32>,
+}
+
+/// **A trace a sample points at** ⇒ ⇒ — the trace and the span ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Link {
+    pub trace_id: Option<String>,
+    pub span_id: Option<String>,
 }
 
 // --------------------------------------------------------------------------------------
@@ -788,9 +1050,43 @@ pub fn span_from_value(row: &serde_json::Value) -> Result<OtelSpan> {
     })
 }
 
+/// **A profile out of a JSON row**.
+pub fn profile_from_value(row: &serde_json::Value) -> Result<OtelProfile> {
+    Ok(OtelProfile {
+        resource_id: text(row, "resource_id"),
+        scope_name: optional_text(row, "scope_name"),
+        scope_version: optional_text(row, "scope_version"),
+        profile_id: text(row, "profile_id"),
+        start_timestamp: row
+            .get("start_timestamp")
+            .and_then(|value| value.as_i64())
+            .unwrap_or(0),
+        duration_nanos: row.get("duration_nanos").and_then(|value| value.as_i64()),
+        period_type: optional_text(row, "period_type"),
+        period: row.get("period").and_then(|value| value.as_i64()),
+        comment: optional_text(row, "comment"),
+        sample_type: optional_text(row, "sample_type"),
+        sample: optional_text(row, "sample"),
+        profile_tables: optional_text(row, "profile_tables"),
+        original_payload_format: optional_text(row, "original_payload_format"),
+        original_payload: optional_text(row, "original_payload"),
+        dropped_attributes_count: row
+            .get("dropped_attributes_count")
+            .and_then(|value| value.as_i64()),
+        attributes: Attributes {
+            string: text_of(&json_in_text(
+                row.get("attrs_string").unwrap_or(&serde_json::Value::Null),
+            )),
+            number: numbers_of(&json_in_text(
+                row.get("attrs_number").unwrap_or(&serde_json::Value::Null),
+            )),
+            date: BTreeMap::new(),
+        },
+    })
+}
+
 /// **A metric point out of a JSON row**.
-pub fn metric_from_value(row: &serde_json::Value) -> Result<OtelMetric> {
-    Ok(OtelMetric {
+pub fn metric_from_value(row: &serde_json::Value) -> Result<OtelMetric> {    Ok(OtelMetric {
         resource_id: text(row, "resource_id"),
         scope_name: optional_text(row, "scope_name"),
         scope_version: optional_text(row, "scope_version"),
@@ -1037,6 +1333,49 @@ pub struct OtelSpan {
     pub events: Option<String>,
     /// **The links of the span** — as they came, as JSON.
     pub links: Option<String>,
+    pub attributes: Attributes,
+}
+
+/// **A profile, as we keep it.**
+///
+/// ⇒ ⇒ **The samples are one column of JSON** ⇒ ⇒ — they are facts of the
+/// profile and not rows of their own ⇒ ⇒ (the same rule the span's events
+/// and links follow) ⇒ ⇒ ⇒ — and a table of samples would have to carry the
+/// profile's dictionary beside it anyway ⇒ ⇒ (the samples point into it by
+/// index) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+#[derive(Debug, Default, Clone, serde::Serialize)]
+pub struct OtelProfile {
+    pub resource_id: String,
+    pub scope_name: Option<String>,
+    pub scope_version: Option<String>,
+    /// **The profile's own id** — the hex of OTel's sixteen bytes.
+    pub profile_id: String,
+    /// **When the profile was taken** — nanoseconds.
+    #[serde(serialize_with = "nanos_as_text")]
+    pub start_timestamp: i64,
+    /// **How long the profile covers** — nanoseconds.
+    pub duration_nanos: Option<i64>,
+    /// **The kind of the events between the samples** ⇒ ⇒ — the type and the
+    /// unit it points at, made whole ⇒ ⇒ ⇒.
+    pub period_type: Option<String>,
+    /// **How many events there are between the samples** ⇒ ⇒ ⇒.
+    pub period: Option<i64>,
+    /// **The comments of the profile** — as they came, as JSON.
+    pub comment: Option<String>,
+    /// **The kinds of the samples** — as they came, as JSON.
+    pub sample_type: Option<String>,
+    /// **The samples of the profile** — as they came, as JSON.
+    pub sample: Option<String>,
+    /// **The tables of the profile** ⇒ ⇒ — the dictionary the samples point
+    /// into ⇒ ⇒ ⇒ — and without them the samples say nothing ⇒ ⇒ ⇒ ⇒ ⇒
+    /// **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    pub profile_tables: Option<String>,
+    /// **The format of the payload the producer sent** ⇒ ⇒ ⇒.
+    pub original_payload_format: Option<String>,
+    /// **The payload the producer sent** — the bytes as they came.
+    pub original_payload: Option<String>,
+    /// **What the exporter dropped** ⇒ ⇒ ⇒.
+    pub dropped_attributes_count: Option<i64>,
     pub attributes: Attributes,
 }
 
@@ -1364,6 +1703,216 @@ pub fn spans_of(request: &ExportTracesRequest) -> Result<(Vec<OtelResource>, Vec
         resources.push(resource);
     }
     Ok((resources, spans))
+}
+
+/// **The rows of one OTLP profiles request** — the resources and the profiles.
+pub fn profiles_of(
+    request: &ExportProfilesRequest,
+) -> Result<(Vec<OtelResource>, Vec<OtelProfile>)> {
+    let mut resources = Vec::new();
+    let mut profiles = Vec::new();
+    for group in &request.resource_profiles {
+        let resource = resource_of(group.resource.as_ref(), group.schema_url.as_deref());
+        for scope in &group.scope_profiles {
+            for profile in &scope.profiles {
+                profiles.push(profile_of(&resource, scope.scope.as_ref(), profile));
+            }
+        }
+        resources.push(resource);
+    }
+    Ok((resources, profiles))
+}
+
+/// **One profile, as we keep it.**
+fn profile_of(resource: &OtelResource, scope: Option<&Scope>, profile: &Profile) -> OtelProfile {
+    // **The scope's attributes come first** ⇒ ⇒ — they are the
+    // instrumentation's own ⇒ ⇒ — and the profile's own attributes win ⇒ ⇒ ⇒
+    // — the same rule the spans follow ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let mut attributes = Attributes::of(
+        &scope
+            .map(|scope| scope.attributes.clone())
+            .unwrap_or_default(),
+    );
+    let own = Attributes::of(&profile.attributes);
+    attributes.string.extend(own.string);
+    attributes.number.extend(own.number);
+    attributes.date.extend(own.date);
+    OtelProfile {
+        resource_id: resource.resource_id.clone(),
+        scope_name: scope.and_then(|scope| scope.name.clone()),
+        scope_version: scope.and_then(|scope| scope.version.clone()),
+        // **The id is hex** ⇒ ⇒ — the same spelling the trace's ids use ⇒ ⇒ ⇒.
+        profile_id: id_of(&profile.profile_id).unwrap_or_default(),
+        start_timestamp: profile.time_nanos.unwrap_or(0),
+        duration_nanos: profile.duration_nanos,
+        period_type: period_type_json(profile.period_type.as_ref(), &profile.string_table),
+        period: profile.period,
+        comment: comment_json(&profile.comment_strindices, &profile.string_table),
+        sample_type: value_types_json(&profile.sample_type, &profile.string_table),
+        sample: samples_json(&profile.sample),
+        profile_tables: tables_json(profile),
+        original_payload_format: profile.original_payload_format.clone(),
+        original_payload: profile.original_payload.clone(),
+        dropped_attributes_count: profile.dropped_attributes_count.map(|count| count as i64),
+        attributes,
+    }
+}
+
+/// **A string of the profile's own table** ⇒ ⇒ — the index it points at ⇒ ⇒ ⇒.
+fn string_at(strings: &[String], index: Option<i32>) -> Option<String> {
+    let index = index?;
+    if index < 0 {
+        return None;
+    }
+    strings.get(index as usize).cloned()
+}
+
+/// **The kind of a value** ⇒ ⇒ — the strings it points at, made whole ⇒ ⇒ ⇒.
+fn value_type_json(value: &ValueType, strings: &[String]) -> serde_json::Value {
+    serde_json::json!({
+        "type": string_at(strings, value.type_strindex),
+        "unit": string_at(strings, value.unit_strindex),
+        "aggregationTemporality": value.aggregation_temporality,
+    })
+}
+
+/// **The kinds of the samples** ⇒ ⇒ — as they came, as JSON ⇒ ⇒ ⇒.
+fn value_types_json(types: &[ValueType], strings: &[String]) -> Option<String> {
+    if types.is_empty() {
+        return None;
+    }
+    let list: Vec<serde_json::Value> = types
+        .iter()
+        .map(|value| value_type_json(value, strings))
+        .collect();
+    serde_json::to_string(&list).ok()
+}
+
+/// **The kind of the events between the samples** ⇒ ⇒ — as JSON ⇒ ⇒ ⇒.
+fn period_type_json(value: Option<&ValueType>, strings: &[String]) -> Option<String> {
+    let value = value?;
+    serde_json::to_string(&value_type_json(value, strings)).ok()
+}
+
+/// **The comments of a profile** ⇒ ⇒ — the strings they point at ⇒ ⇒ ⇒.
+fn comment_json(indices: &[i32], strings: &[String]) -> Option<String> {
+    if indices.is_empty() {
+        return None;
+    }
+    let list: Vec<serde_json::Value> = indices
+        .iter()
+        .map(|index| match string_at(strings, Some(*index)) {
+            Some(text) => serde_json::Value::String(text),
+            None => serde_json::Value::Null,
+        })
+        .collect();
+    serde_json::to_string(&list).ok()
+}
+
+/// **The samples of a profile** ⇒ ⇒ — as they came, as JSON ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The numbers are text** ⇒ ⇒ — the values and the moments are
+/// sixty-four bit numbers ⇒ ⇒ (they do not fit in a JSON number) ⇒ ⇒ ⇒ —
+/// and the standard writes them as text too ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒.
+fn samples_json(samples: &[Sample]) -> Option<String> {
+    if samples.is_empty() {
+        return None;
+    }
+    let list: Vec<serde_json::Value> = samples
+        .iter()
+        .map(|sample| {
+            serde_json::json!({
+                "locationsStartIndex": sample.locations_start_index,
+                "locationsLength": sample.locations_length,
+                "value": sample
+                    .value
+                    .iter()
+                    .map(|value| value.to_string())
+                    .collect::<Vec<String>>(),
+                "attributeIndices": sample.attribute_indices,
+                "linkIndex": sample.link_index,
+                "timestampsUnixNano": sample
+                    .timestamps_unix_nano
+                    .iter()
+                    .map(|moment| moment.to_string())
+                    .collect::<Vec<String>>(),
+            })
+        })
+        .collect();
+    serde_json::to_string(&list).ok()
+}
+
+/// **The tables of a profile** ⇒ ⇒ — as they came, as JSON ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The samples point into these tables by index** ⇒ ⇒ — so a profile
+/// without them is a profile whose samples cannot be read ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒
+/// ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn tables_json(profile: &Profile) -> Option<String> {
+    let mut out = serde_json::Map::new();
+    if !profile.string_table.is_empty() {
+        out.insert(
+            "stringTable".to_string(),
+            serde_json::json!(profile.string_table),
+        );
+    }
+    if !profile.location_table.is_empty() {
+        out.insert(
+            "locationTable".to_string(),
+            serde_json::json!(profile.location_table),
+        );
+    }
+    if !profile.location_indices.is_empty() {
+        out.insert(
+            "locationIndices".to_string(),
+            serde_json::json!(profile.location_indices),
+        );
+    }
+    if !profile.mapping_table.is_empty() {
+        out.insert(
+            "mappingTable".to_string(),
+            serde_json::json!(profile.mapping_table),
+        );
+    }
+    if !profile.function_table.is_empty() {
+        out.insert(
+            "functionTable".to_string(),
+            serde_json::json!(profile.function_table),
+        );
+    }
+    if !profile.attribute_table.is_empty() {
+        out.insert(
+            "attributeTable".to_string(),
+            serde_json::json!(profile.attribute_table),
+        );
+    }
+    if !profile.attribute_units.is_empty() {
+        out.insert(
+            "attributeUnits".to_string(),
+            serde_json::json!(profile.attribute_units),
+        );
+    }
+    if !profile.link_table.is_empty() {
+        // **The ids are hex** ⇒ ⇒ — the same spelling the trace's ids use ⇒ ⇒
+        // ⇒ — and the JSON encoding writes them as base64 ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒
+        // ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        let links: Vec<serde_json::Value> = profile
+            .link_table
+            .iter()
+            .map(|link| {
+                serde_json::json!({
+                    "traceId": id_of(&link.trace_id),
+                    "spanId": id_of(&link.span_id),
+                })
+            })
+            .collect();
+        out.insert("linkTable".to_string(), serde_json::json!(links));
+    }
+    if out.is_empty() {
+        return None;
+    }
+    serde_json::Value::Object(out).to_string().into()
 }
 
 /// **One span, as we keep it.**

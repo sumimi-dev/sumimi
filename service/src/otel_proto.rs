@@ -17,8 +17,8 @@
 use anyhow::{anyhow, Result};
 
 use crate::otel::{
-    AnyValue, ArrayValue, ExportLogsRequest, ExportMetricsRequest, ExportTracesRequest, KeyValue,
-    KeyValueList, Resource, Scope,
+    AnyValue, ArrayValue, ExportLogsRequest, ExportMetricsRequest, ExportProfilesRequest,
+    ExportTracesRequest, KeyValue, KeyValueList, Resource, Scope,
 };
 
 // --------------------------------------------------------------------------------------
@@ -102,6 +102,12 @@ impl<'a> Reader<'a> {
     /// **A string** ⇒ ⇒ — the bytes are UTF-8 ⇒ ⇒ ⇒.
     fn string(&mut self) -> Result<String> {
         let body = self.length_delimited()?;
+        String::from_utf8(body.to_vec()).map_err(|error| anyhow!("the string is not UTF-8: {error}"))
+    }
+
+    /// **A string out of bytes we already have** ⇒ ⇒ — the body's own bytes
+    /// ⇒ ⇒ ⇒ — and they are UTF-8 ⇒ ⇒ ⇒.
+    fn string_of(&self, body: &[u8]) -> Result<String> {
         String::from_utf8(body.to_vec()).map_err(|error| anyhow!("the string is not UTF-8: {error}"))
     }
 
@@ -1025,6 +1031,373 @@ fn status(bytes: &[u8]) -> Result<crate::otel::Status> {
         match number {
             2 if wire == 2 => out.message = Some(reader.string()?),
             3 if wire == 0 => out.code = Some(reader.varint()? as i32),
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+// --------------------------------------------------------------------------------------
+// The profiles — the fourth signal
+// --------------------------------------------------------------------------------------
+
+/// **The rows of one OTLP profiles request, protobuf and all** ⇒ ⇒ — the
+/// resources and the profiles ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The field numbers are the standard's** ⇒ ⇒ — the ones in
+/// `opentelemetry/proto/profiles/v1development/profiles.proto` ⇒ ⇒ ⇒ — and
+/// the Go module's own generated code carries them ⇒ ⇒ (the tags of
+/// `go.opentelemetry.io/proto/otlp`) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+pub fn profiles_of_protobuf(
+    bytes: &[u8],
+) -> Result<(Vec<crate::otel::OtelResource>, Vec<crate::otel::OtelProfile>)> {
+    let request = export_profiles_request(bytes)?;
+    crate::otel::profiles_of(&request)
+}
+
+/// **The request itself** ⇒ ⇒ — the same struct the JSON path fills ⇒ ⇒ ⇒.
+fn export_profiles_request(bytes: &[u8]) -> Result<ExportProfilesRequest> {
+    let mut out = ExportProfilesRequest::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.resource_profiles.push(resource_profiles(body)?);
+                }
+            }
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **The profiles of one resource** ⇒ ⇒.
+fn resource_profiles(bytes: &[u8]) -> Result<crate::otel::ResourceProfiles> {
+    let mut out = crate::otel::ResourceProfiles::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.resource = Some(resource(body)?);
+                }
+            }
+            2 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.scope_profiles.push(scope_profiles(body)?);
+                }
+            }
+            // **The schema url** ⇒ ⇒ — the standard's place for it ⇒ ⇒ ⇒.
+            3 if wire == 2 => out.schema_url = Some(reader.string()?),
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **The profiles of one scope** ⇒ ⇒.
+fn scope_profiles(bytes: &[u8]) -> Result<crate::otel::ScopeProfiles> {
+    let mut out = crate::otel::ScopeProfiles::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.scope = Some(scope(body)?);
+                }
+            }
+            2 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.profiles.push(profile(body)?);
+                }
+            }
+            // **The schema url** ⇒ ⇒ — the standard's place for it ⇒ ⇒ ⇒.
+            3 if wire == 2 => out.schema_url = Some(reader.string()?),
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **One profile** ⇒ ⇒ — the standard's own fields ⇒ ⇒ ⇒.
+fn profile(bytes: &[u8]) -> Result<crate::otel::Profile> {
+    let mut out = crate::otel::Profile::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.sample_type.push(value_type(body)?);
+                }
+            }
+            2 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.sample.push(sample(body)?);
+                }
+            }
+            3 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.mapping_table.push(mapping(body)?);
+                }
+            }
+            4 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.location_table.push(location(body)?);
+                }
+            }
+            // **The places the samples point at** ⇒ ⇒ — a run of numbers ⇒ ⇒
+            // ⇒ — and the standard packs them ⇒ ⇒ ⇒.
+            5 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.location_indices
+                        .extend(packed_varints(body)?.into_iter().map(|number| number as i32));
+                } else if wire == 0 {
+                    out.location_indices.push(reader.varint()? as i32);
+                }
+            }
+            6 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.function_table.push(function(body)?);
+                }
+            }
+            7 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.attribute_table.push(key_value(body)?);
+                }
+            }
+            8 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.attribute_units.push(attribute_unit(body)?);
+                }
+            }
+            9 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.link_table.push(link(body)?);
+                }
+            }
+            10 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.string_table.push(reader.string_of(body)?);
+                }
+            }
+            // **The moments and the numbers** ⇒ ⇒ — sixty-four bit numbers
+            // ⇒ ⇒ (the standard counts them in varints) ⇒ ⇒ ⇒.
+            11 if wire == 0 => out.time_nanos = Some(reader.varint()? as i64),
+            12 if wire == 0 => out.duration_nanos = Some(reader.varint()? as i64),
+            13 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.period_type = Some(value_type(body)?);
+                }
+            }
+            14 if wire == 0 => out.period = Some(reader.varint()? as i64),
+            // **The comments** ⇒ ⇒ — the indices into the string table ⇒ ⇒ ⇒.
+            15 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.comment_strindices
+                        .extend(packed_varints(body)?.into_iter().map(|number| number as i32));
+                } else if wire == 0 {
+                    out.comment_strindices.push(reader.varint()? as i32);
+                }
+            }
+            16 if wire == 0 => out.default_sample_type_strindex = Some(reader.varint()? as i32),
+            // **The profile's own id** ⇒ ⇒ — sixteen bytes ⇒ ⇒ ⇒.
+            17 if wire == 2 => out.profile_id = Some(hex(reader.length_delimited()?)),
+            18 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.attributes.push(key_value(body)?);
+                }
+            }
+            19 if wire == 0 => out.dropped_attributes_count = Some(reader.varint()? as u32),
+            20 if wire == 2 => out.original_payload_format = Some(reader.string()?),
+            // **The payload the producer sent** ⇒ ⇒ — the bytes as they came
+            // ⇒ ⇒ ⇒ — and the JSON encoding writes them as base64 ⇒ ⇒ ⇒ ⇒ ⇒
+            // **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            21 if wire == 2 => out.original_payload = Some(base64(reader.length_delimited()?)),
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **A kind of value** ⇒ ⇒ — a name and a unit ⇒ ⇒ ⇒.
+fn value_type(bytes: &[u8]) -> Result<crate::otel::ValueType> {
+    let mut out = crate::otel::ValueType::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 if wire == 0 => out.type_strindex = Some(reader.varint()? as i32),
+            2 if wire == 0 => out.unit_strindex = Some(reader.varint()? as i32),
+            3 if wire == 0 => out.aggregation_temporality = Some(reader.varint()? as i32),
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **One sample** ⇒ ⇒ — the values of one stack trace ⇒ ⇒ ⇒.
+fn sample(bytes: &[u8]) -> Result<crate::otel::Sample> {
+    let mut out = crate::otel::Sample::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 if wire == 0 => out.locations_start_index = Some(reader.varint()? as i32),
+            2 if wire == 0 => out.locations_length = Some(reader.varint()? as i32),
+            // **The values** ⇒ ⇒ — sixty-four bit numbers in a run ⇒ ⇒ ⇒.
+            3 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.value.extend(
+                        packed_varints(body)?
+                            .into_iter()
+                            .map(|number| number as i64),
+                    );
+                } else if wire == 0 {
+                    out.value.push(reader.varint()? as i64);
+                }
+            }
+            4 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.attribute_indices
+                        .extend(packed_varints(body)?.into_iter().map(|number| number as i32));
+                } else if wire == 0 {
+                    out.attribute_indices.push(reader.varint()? as i32);
+                }
+            }
+            5 if wire == 0 => out.link_index = Some(reader.varint()? as i32),
+            6 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.timestamps_unix_nano.extend(packed_varints(body)?);
+                } else if wire == 0 {
+                    out.timestamps_unix_nano.push(reader.varint()?);
+                }
+            }
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **A binary of the profile** ⇒ ⇒ — the memory it took ⇒ ⇒ ⇒.
+fn mapping(bytes: &[u8]) -> Result<crate::otel::Mapping> {
+    let mut out = crate::otel::Mapping::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 if wire == 0 => out.memory_start = Some(reader.varint()?),
+            2 if wire == 0 => out.memory_limit = Some(reader.varint()?),
+            3 if wire == 0 => out.file_offset = Some(reader.varint()?),
+            4 if wire == 0 => out.filename_strindex = Some(reader.varint()? as i32),
+            5 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.attribute_indices
+                        .extend(packed_varints(body)?.into_iter().map(|number| number as i32));
+                } else if wire == 0 {
+                    out.attribute_indices.push(reader.varint()? as i32);
+                }
+            }
+            6 if wire == 0 => out.has_functions = Some(reader.varint()? != 0),
+            7 if wire == 0 => out.has_filenames = Some(reader.varint()? != 0),
+            8 if wire == 0 => out.has_line_numbers = Some(reader.varint()? != 0),
+            9 if wire == 0 => out.has_inline_frames = Some(reader.varint()? != 0),
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **A place the program was** ⇒ ⇒ — an address and its lines ⇒ ⇒ ⇒.
+fn location(bytes: &[u8]) -> Result<crate::otel::Location> {
+    let mut out = crate::otel::Location::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 if wire == 0 => out.mapping_index = Some(reader.varint()? as i32),
+            2 if wire == 0 => out.address = Some(reader.varint()?),
+            3 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.line.push(line(body)?);
+                }
+            }
+            4 if wire == 0 => out.is_folded = Some(reader.varint()? != 0),
+            5 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.attribute_indices
+                        .extend(packed_varints(body)?.into_iter().map(|number| number as i32));
+                } else if wire == 0 {
+                    out.attribute_indices.push(reader.varint()? as i32);
+                }
+            }
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **One line of a place** ⇒ ⇒ — the function and where in it ⇒ ⇒ ⇒.
+fn line(bytes: &[u8]) -> Result<crate::otel::Line> {
+    let mut out = crate::otel::Line::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 if wire == 0 => out.function_index = Some(reader.varint()? as i32),
+            2 if wire == 0 => out.line = Some(reader.varint()? as i64),
+            3 if wire == 0 => out.column = Some(reader.varint()? as i64),
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **A function of the program** ⇒ ⇒ — its name and its file ⇒ ⇒ ⇒.
+fn function(bytes: &[u8]) -> Result<crate::otel::Function> {
+    let mut out = crate::otel::Function::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 if wire == 0 => out.name_strindex = Some(reader.varint()? as i32),
+            2 if wire == 0 => out.system_name_strindex = Some(reader.varint()? as i32),
+            3 if wire == 0 => out.filename_strindex = Some(reader.varint()? as i32),
+            4 if wire == 0 => out.start_line = Some(reader.varint()? as i64),
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **The unit of an attribute** ⇒ ⇒ — the attribute and the unit ⇒ ⇒ ⇒.
+fn attribute_unit(bytes: &[u8]) -> Result<crate::otel::AttributeUnit> {
+    let mut out = crate::otel::AttributeUnit::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 if wire == 0 => out.attribute_key_strindex = Some(reader.varint()? as i32),
+            2 if wire == 0 => out.unit_strindex = Some(reader.varint()? as i32),
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **A trace a sample points at** ⇒ ⇒ — the trace and the span ⇒ ⇒ ⇒.
+fn link(bytes: &[u8]) -> Result<crate::otel::Link> {
+    let mut out = crate::otel::Link::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            1 if wire == 2 => out.trace_id = Some(hex(reader.length_delimited()?)),
+            2 if wire == 2 => out.span_id = Some(hex(reader.length_delimited()?)),
             _ => reader.skip(wire)?,
         }
     }

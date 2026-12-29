@@ -312,6 +312,125 @@ fn the_spans_are_the_spans() {
 }
 
 // --------------------------------------------------------------------------------------
+// The profiles
+// --------------------------------------------------------------------------------------
+
+/// **One profile, protobuf and all** ⇒ ⇒ — the fields the test needs ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The field numbers are the standard's** ⇒ ⇒ — the ones in
+/// `opentelemetry/proto/profiles/v1development/profiles.proto` ⇒ ⇒ ⇒ — and
+/// the payload is written by hand on purpose ⇒ ⇒ (a hand-built payload pins
+/// the field numbers and the wire format ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn profile() -> Vec<u8> {
+    let mut out = Vec::new();
+    // **The kinds of the samples** ⇒ ⇒ — a value type, which is two indices
+    // into the string table ⇒ ⇒ ⇒.
+    let mut sample_type = Vec::new();
+    number_field(&mut sample_type, 1, 1);
+    number_field(&mut sample_type, 2, 2);
+    bytes_field(&mut out, 1, &sample_type);
+    // **One sample** ⇒ ⇒ — where it starts, how long it is, and its values
+    // ⇒ ⇒ ⇒.
+    let mut sample = Vec::new();
+    number_field(&mut sample, 1, 0);
+    number_field(&mut sample, 2, 2);
+    let mut values = Vec::new();
+    varint(&mut values, 1200);
+    bytes_field(&mut sample, 3, &values);
+    bytes_field(&mut sample, 4, &[0]); // the attribute's index
+    bytes_field(&mut out, 2, &sample);
+    // **The strings everything points at** ⇒ ⇒ ⇒.
+    for text in ["", "cpu", "nanoseconds", "the hot path"] {
+        string_field(&mut out, 10, text);
+    }
+    // **The moments and the numbers** ⇒ ⇒ — sixty-four bit numbers, and they
+    // are varints on this wire ⇒ ⇒ ⇒.
+    number_field(&mut out, 11, T0 as u64);
+    number_field(&mut out, 12, 5_000_000_000);
+    // **The kind of the events between the samples** ⇒ ⇒ ⇒.
+    let mut period_type = Vec::new();
+    number_field(&mut period_type, 1, 1);
+    number_field(&mut period_type, 2, 2);
+    bytes_field(&mut out, 13, &period_type);
+    number_field(&mut out, 14, 10_000_000);
+    // **The comment** ⇒ ⇒ — the index into the string table ⇒ ⇒ ⇒.
+    bytes_field(&mut out, 15, &[3]);
+    // **The profile's own id** ⇒ ⇒ — sixteen bytes ⇒ ⇒ ⇒.
+    bytes_field(&mut out, 17, &[0x0a; 16]);
+    // **The profile's own attributes** ⇒ ⇒ ⇒.
+    bytes_field(&mut out, 18, &attribute("profile.name", "checkout"));
+    number_field(&mut out, 19, 2);
+    // **The payload the producer sent** ⇒ ⇒ ⇒.
+    string_field(&mut out, 20, "pprof");
+    bytes_field(&mut out, 21, &[0x08, 0x01]);
+    out
+}
+
+/// **The profiles of one resource** ⇒ ⇒ — the shape a collector sends ⇒ ⇒ ⇒.
+fn profiles_request() -> Vec<u8> {
+    let mut resource = Vec::new();
+    bytes_field(&mut resource, 1, &attribute("service.name", "checkout"));
+
+    let mut scope = Vec::new();
+    string_field(&mut scope, 1, "sumimi");
+
+    let mut scope_profiles = Vec::new();
+    bytes_field(&mut scope_profiles, 1, &scope);
+    bytes_field(&mut scope_profiles, 2, &profile());
+
+    let mut resource_profiles = Vec::new();
+    bytes_field(&mut resource_profiles, 1, &resource);
+    bytes_field(&mut resource_profiles, 2, &scope_profiles);
+
+    let mut out = Vec::new();
+    bytes_field(&mut out, 1, &resource_profiles);
+    out
+}
+
+/// **The decoder reads the profiles** ⇒ ⇒ — and the profile is the profile ⇒
+/// ⇒ ⇒.
+#[test]
+fn the_profiles_are_the_profiles() {
+    let (resources, profiles) = otel_proto::profiles_of_protobuf(&profiles_request()).unwrap();
+    assert_eq!(resources.len(), 1);
+    assert_eq!(profiles.len(), 1);
+    let profile = &profiles[0];
+    // **The id is hex** ⇒ ⇒ — sixteen bytes ⇒ ⇒ ⇒.
+    assert_eq!(profile.profile_id, "0a".repeat(16));
+    // **The moments** ⇒ ⇒ — nanoseconds ⇒ ⇒ ⇒.
+    assert_eq!(profile.start_timestamp, T0 as i64);
+    assert_eq!(profile.duration_nanos, Some(5_000_000_000));
+    assert_eq!(profile.period, Some(10_000_000));
+    // **The scope** ⇒ ⇒ ⇒.
+    assert_eq!(profile.scope_name.as_deref(), Some("sumimi"));
+    // **The comment** ⇒ ⇒ — the string the index points at ⇒ ⇒ ⇒.
+    assert_eq!(
+        profile.comment.as_deref(),
+        Some(r#"["the hot path"]"#),
+        "the comment is the string it points at"
+    );
+    // **The kinds of the samples** ⇒ ⇒ — the strings they point at ⇒ ⇒ ⇒.
+    let sample_type = profile.sample_type.as_deref().unwrap();
+    assert!(sample_type.contains("cpu"), "the type is made whole: {sample_type}");
+    assert!(
+        sample_type.contains("nanoseconds"),
+        "the unit is made whole: {sample_type}"
+    );
+    // **The samples** ⇒ ⇒ — the values they carry ⇒ ⇒ ⇒.
+    let sample = profile.sample.as_deref().unwrap();
+    assert!(sample.contains("1200"), "the sample keeps its values: {sample}");
+    // **The payload the producer sent** ⇒ ⇒ ⇒.
+    assert_eq!(profile.original_payload_format.as_deref(), Some("pprof"));
+    assert_eq!(profile.original_payload.as_deref(), Some("CAE="));
+    // **The attributes** ⇒ ⇒ — in the text map ⇒ ⇒ ⇒.
+    assert_eq!(
+        profile.attributes.string.get("profile.name").map(String::as_str),
+        Some("checkout")
+    );
+}
+
+// --------------------------------------------------------------------------------------
 // The wire itself
 // --------------------------------------------------------------------------------------
 
@@ -386,13 +505,24 @@ fn the_two_encodings_make_the_same_rows() {
     assert!(!pb_spans.is_empty(), "the fixture has spans");
     assert_eq!(pb_spans.len(), json_spans.len(), "the same spans");
     same("the spans", &pb_spans, &json_spans);
+
+    // --- the profiles ---
+    let (pb_resources, pb_profiles) =
+        otel_proto::profiles_of_protobuf(&fixture("profiles-000.pb")).unwrap();
+    let request: sumimi_service::otel::ExportProfilesRequest =
+        serde_json::from_slice(&fixture("profiles-000.json")).unwrap();
+    let (json_resources, json_profiles) = sumimi_service::otel::profiles_of(&request).unwrap();
+    assert!(!pb_profiles.is_empty(), "the fixture has profiles");
+    assert_eq!(pb_profiles.len(), json_profiles.len(), "the same profiles");
+    same("the resources", &pb_resources, &json_resources);
+    same("the profiles", &pb_profiles, &json_profiles);
 }
 
 /// **The protobuf bytes are smaller** ⇒ ⇒ — and that is the reason the
 /// encoding exists ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 #[test]
 fn the_protobuf_bytes_are_smaller() {
-    for signal in ["logs", "metrics", "spans"] {
+    for signal in ["logs", "metrics", "spans", "profiles"] {
         let json = fixture(&format!("{signal}-000.json")).len();
         let protobuf = fixture(&format!("{signal}-000.pb")).len();
         assert!(

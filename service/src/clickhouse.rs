@@ -179,8 +179,8 @@ impl Dialect for ChDialect {
     /// **ClickHouse keeps every org in one database** ⇒ ⇒ — so the table is
     /// reached without a qualifier ⇒ ⇒ ⇒ — and the row's own `org_id` says
     /// which org it belongs to ⇒ ⇒ ⇒.
-    fn otel_table(&self, _org_id: &str, table: &str) -> String {
-        table.to_string()
+    fn otel_table(&self, _org_id: &str, table: &str) -> crate::query::OtelTable {
+        crate::query::OtelTable::named(table)
     }
 
     /// **ClickHouse keeps the moments as `DateTime64(9)`** ⇒ ⇒ — so they have
@@ -188,8 +188,8 @@ impl Dialect for ChDialect {
     ///
     /// ⇒ ⇒ **The column is named with its table** ⇒ ⇒ — ClickHouse reads an
     /// alias in the same list as the column it is made of ⇒ ⇒ ⇒.
-    fn epoch_ns(&self, table: &str, column: &str) -> String {
-        format!("toUnixTimestamp64Nano({table}.{column})")
+    fn epoch_ns(&self, qualifier: &str, column: &str) -> String {
+        format!("toUnixTimestamp64Nano({qualifier}.{column})")
     }
 
     /// **ClickHouse's `fromUnixTimestamp64Nano`** ⇒ ⇒ — it takes the
@@ -456,6 +456,19 @@ pub fn ddl() -> Vec<String> {
              SETTINGS index_granularity = 8192",
             codecs(&crate::schema::columns_ddl(crate::schema::OTEL_SPAN, &Ch))
         ),
+        // **The profiles are a time series** ⇒ ⇒ — a MergeTree ordered by
+        // the moment ⇒ ⇒ ⇒ — and the moment is the profile's own ⇒ ⇒ ⇒.
+        //
+        // ⇒ ⇒ **The table has no key of its own** ⇒ ⇒ — the schema gives it
+        // none ⇒ ⇒ (the same as the log table and the span table) ⇒ ⇒ ⇒ —
+        // and the order here is the engine's business ⇒ ⇒ ⇒.
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_profile (\n  {}\n)\n\
+             ENGINE = MergeTree\n\
+             ORDER BY start_timestamp\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_PROFILE, &Ch))
+        ),
     ]
 }
 
@@ -473,6 +486,7 @@ fn sync_telemetry_columns(backend: &ClickHouseBackend, database: &str) -> Result
         ("otel_metric", crate::schema::OTEL_METRIC),
         ("otel_log", crate::schema::OTEL_LOG),
         ("otel_span", crate::schema::OTEL_SPAN),
+        ("otel_profile", crate::schema::OTEL_PROFILE),
     ];
     for (table, columns) in tables {
         let rows = backend.rows(&format!(
@@ -1462,6 +1476,7 @@ fn write_otel(
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
         spans: &[crate::otel::OtelSpan],
+        profiles: &[crate::otel::OtelProfile],
     ) -> Result<()> {
         // **The org is a column here** ⇒ ⇒ — a server backend has no folders
         // ⇒ ⇒ ⇒.
@@ -1582,7 +1597,36 @@ fn write_otel(
                 .to_string(),
             );
         }
-        self.insert("otel_span", &rows)
+        self.insert("otel_span", &rows)?;
+
+        let mut rows: Vec<String> = Vec::new();
+        for profile in profiles {
+            rows.push(
+                serde_json::json!({
+                    "resource_id": profile.resource_id,
+                    "org_id": org_id,
+                    "scope_name": profile.scope_name,
+                    "scope_version": profile.scope_version,
+                    "profile_id": profile.profile_id,
+                    "start_timestamp": moment_of(profile.start_timestamp),
+                    "duration_nanos": profile.duration_nanos,
+                    "period_type": profile.period_type,
+                    "period": profile.period,
+                    "comment": profile.comment,
+                    "sample_type": profile.sample_type,
+                    "sample": profile.sample,
+                    "profile_tables": profile.profile_tables,
+                    "original_payload_format": profile.original_payload_format,
+                    "original_payload": profile.original_payload,
+                    "dropped_attributes_count": profile.dropped_attributes_count,
+                    "attrs_string": crate::otel::map_json(&profile.attributes.string),
+                    "attrs_number": crate::otel::number_json(&profile.attributes.number),
+                    "attrs_date": crate::otel::map_json(&profile.attributes.date),
+                })
+                .to_string(),
+            );
+        }
+        self.insert("otel_profile", &rows)
     }
 
     fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
@@ -1715,6 +1759,19 @@ fn write_otel(
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
             out.push(crate::otel::span_from_value(row)?);
+        }
+        Ok(out)
+    }
+
+    /// **The page of profiles** — the newest first.
+    fn otel_profiles(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelProfile>> {
+        let rows = self.query(&crate::query::otel_profiles_page(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(crate::otel::profile_from_value(row)?);
         }
         Ok(out)
     }

@@ -601,6 +601,18 @@ pub fn router(state: AppState) -> Router {
         // **The collector's other transport** ⇒ ⇒ — the standard defines
         // gRPC as well ⇒ ⇒ ⇒ — and the body is the same protobuf ⇒ ⇒ ⇒ ⇒
         // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        // **The profiles are the standard's development path** ⇒ ⇒ — the
+        // signal is Alpha ⇒ ⇒ (the standard says so) ⇒ ⇒ ⇒ — and the path
+        // it names is `/v1development/profiles` ⇒ ⇒ ⇒.
+        .route(
+            "/v1development/profiles",
+            post(otel::profiles)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
         .route(
             "/opentelemetry.proto.collector.logs.v1.LogsService/Export",
             post(otel::grpc_logs)
@@ -628,7 +640,17 @@ pub fn router(state: AppState) -> Router {
                     crate::limits::admit,
                 )),
         )
+        .route(
+            "/opentelemetry.proto.collector.profiles.v1development.ProfilesService/Export",
+            post(otel::grpc_profiles)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
         .route("/api/otel/logs", get(otel::read_logs))
+        .route("/api/otel/profiles", get(otel::read_profiles))
         .route("/api/otel/metrics", get(otel::read_metrics))
         .route("/api/otel/resources", get(otel::read_resources))
         .route("/api/otel/spans", get(otel::read_spans))

@@ -33,6 +33,12 @@
       "kind": "spans",
       "spans": 736,
       "bytes": 465274
+    },
+    {
+      "name": "profiles-000.json",
+      "kind": "profiles",
+      "profiles": 2,
+      "bytes": 3507
     }
   ],
   "protoFiles": [
@@ -53,6 +59,12 @@
       "kind": "spans",
       "spans": 736,
       "bytes": 197653
+    },
+    {
+      "name": "profiles-000.pb",
+      "kind": "profiles",
+      "profiles": 2,
+      "bytes": 930
     }
   ],
   "totals": {
@@ -117,13 +129,15 @@
       "logs": 356222,
       "metrics": 140135,
       "spans": 465274,
-      "total": 961631
+      "profiles": 3507,
+      "total": 965138
     },
     "protobuf": {
       "logs": 163924,
       "metrics": 68995,
       "spans": 197653,
-      "total": 430572
+      "profiles": 930,
+      "total": 431502
     }
   }
 }

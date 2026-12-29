@@ -11,7 +11,10 @@ repository = "https://github.com/sumimi-dev/sumimi"
 
 [workspace.dependencies]
 anyhow = "1"
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+# ⇒ ⇒ **The `http2` feature is on** ⇒ ⇒ — the gRPC receivers speak HTTP/2 ⇒ ⇒
+# ⇒ ⇒ (and without it the server would answer HTTP/1.1 to a client that asked
+# for HTTP/2 ⇒ ⇒) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+axum = { version = "0.8", default-features = false, features = ["http1", "http2", "json", "tokio", "query"] }
 # **The gzip of a body** ⇒ ⇒ — the crate is already in the tree ⇒ ⇒ (the
 # tower's compression layer pulls it in) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
 # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.

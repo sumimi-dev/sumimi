@@ -2,7 +2,7 @@
 //! it back**.
 //!
 //! **The tables are the ones in [`crate::schema`]** ⇒ ⇒ — the resources, the
-//! well-known attributes of the resources, and the two signals ⇒ ⇒ ⇒.
+//! well-known attributes of the resources, and the four signals ⇒ ⇒ ⇒.
 
 use anyhow::Result;
 use duckdb::Connection;
@@ -13,7 +13,8 @@ use crate::otel::{
 };
 use crate::query::Dialect;
 
-/// **The telemetry, in** — the resources, the logs and the metrics.
+/// **The telemetry, in** — the resources, the logs, the metrics, the spans and
+/// the profiles.
 ///
 /// **The resources come first** ⇒ ⇒ — a record points at a resource ⇒ ⇒ and
 /// the resource has to be there before the record is ⇒ ⇒ ⇒.
@@ -24,6 +25,7 @@ pub fn write_otel(
     logs: &[OtelLog],
     metrics: &[OtelMetric],
     spans: &[crate::otel::OtelSpan],
+    profiles: &[crate::otel::OtelProfile],
 ) -> Result<()> {
     // **The telemetry lives in the org's file** ⇒ ⇒ — the org's data is one
     // directory ⇒ ⇒ ⇒.
@@ -218,6 +220,36 @@ pub fn write_otel(
             ],
         )?;
     }
+    for profile in profiles {
+        conn.execute(
+            &format!("INSERT INTO {alias}.otel_profile (resource_id, org_id, scope_name, scope_version, \
+                profile_id, start_timestamp, duration_nanos, period_type, period, comment, \
+                sample_type, sample, profile_tables, original_payload_format, original_payload, \
+                dropped_attributes_count, attrs_string, attrs_number, attrs_date)
+             VALUES (?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+            duckdb::params![
+                profile.resource_id,
+                org_id,
+                profile.scope_name,
+                profile.scope_version,
+                profile.profile_id,
+                profile.start_timestamp,
+                profile.duration_nanos,
+                profile.period_type,
+                profile.period,
+                profile.comment,
+                profile.sample_type,
+                profile.sample,
+                profile.profile_tables,
+                profile.original_payload_format,
+                profile.original_payload,
+                profile.dropped_attributes_count,
+                map_of_text(&profile.attributes.string),
+                map_of_number(&profile.attributes.number),
+                map_of_text(&profile.attributes.date),
+            ],
+        )?;
+    }
     Ok(())
 }
 
@@ -242,14 +274,25 @@ fn map_of_number(entries: &std::collections::BTreeMap<String, f64>) -> duckdb::t
 }
 
 /// **The log records** — the newest first.
-pub fn otel_logs(conn: &Connection, org_id: &str, limit: i64) -> Result<Vec<OtelLog>> {
-    let alias = crate::db::org_alias(org_id);
+///
+/// ⇒ ⇒ **The cold rows are in here too** ⇒ ⇒ — the shards of the org's tree
+/// and the hot rows are one table ⇒ ⇒ ⇒ — so the newest records are the
+/// same records whichever tier they live in ⇒ ⇒ ⇒.
+pub fn otel_logs(
+    conn: &Connection,
+    org_id: &str,
+    limit: i64,
+    dialect: &dyn Dialect,
+) -> Result<Vec<OtelLog>> {
+    let table = dialect.otel_table(org_id, "otel_log");
     let mut stmt = conn.prepare(&format!(
         "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp, \
             severity_number, severity_text, body, trace_id, span_id, flags, \
             attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment, \
             event_name, dropped_attributes_count \
-         FROM {alias}.otel_log ORDER BY timestamp DESC LIMIT ?"
+         FROM {source} ORDER BY {at} DESC LIMIT ?",
+        source = table.source,
+        at = dialect.epoch_ns(&table.qualifier, "timestamp"),
     ))?;
     let mut rows = stmt.query([limit])?;
     let mut out = Vec::new();
@@ -378,6 +421,49 @@ pub fn otel_span_page(
     Ok(out)
 }
 
+/// **The page of profiles** — the newest first.
+pub fn otel_profiles(
+    conn: &Connection,
+    query: &OtelQuery,
+    dialect: &dyn Dialect,
+) -> Result<Vec<crate::otel::OtelProfile>> {
+    let statement = crate::query::otel_profiles_page(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(profile_of(row)?);
+    }
+    Ok(out)
+}
+
+/// **One profile, read back** — the columns in the order the statement asks
+/// for them.
+fn profile_of(row: &duckdb::Row<'_>) -> Result<crate::otel::OtelProfile> {
+    Ok(crate::otel::OtelProfile {
+        resource_id: row.get(0)?,
+        scope_name: row.get(1)?,
+        scope_version: row.get(2)?,
+        profile_id: row.get(3)?,
+        start_timestamp: row.get(4)?,
+        duration_nanos: row.get(5)?,
+        period_type: row.get(6)?,
+        period: row.get(7)?,
+        comment: row.get(8)?,
+        sample_type: row.get(9)?,
+        sample: row.get(10)?,
+        profile_tables: row.get(11)?,
+        original_payload_format: row.get(12)?,
+        original_payload: row.get(13)?,
+        dropped_attributes_count: row.get(14)?,
+        attributes: Attributes {
+            string: map_of_text_read(row.get(15)?),
+            number: map_of_number_read(row.get(16)?),
+            date: map_of_text_read(row.get(17)?),
+        },
+    })
+}
+
 /// **The extent of the telemetry** — the first moment and the last.
 pub fn otel_extent(
     conn: &Connection,
@@ -483,24 +569,30 @@ fn values(statement: &crate::query::Statement) -> Vec<duckdb::types::Value> {
 }
 
 /// **The metric points** — the newest first.
+///
+/// ⇒ ⇒ **The cold rows are in here too** ⇒ ⇒ — the same table as the log
+/// page's ⇒ ⇒ ⇒.
 pub fn otel_metrics(
     conn: &Connection,
     org_id: &str,
     name: Option<&str>,
     limit: i64,
+    dialect: &dyn Dialect,
 ) -> Result<Vec<OtelMetric>> {
-    let alias = crate::db::org_alias(org_id);
+    let table = dialect.otel_table(org_id, "otel_metric");
     let columns = "resource_id, scope_name, scope_version, name, kind, timestamp, value, \
                    unit, is_monotonic, count, sum, min, max, bucket_counts, \
                    attrs_string, attrs_number, attrs_date, description, \
                    aggregation_temporality, start_timestamp, scale, zero_count, \
                    negative_buckets, quantiles, flags, exemplars";
+    let at = dialect.epoch_ns(&table.qualifier, "timestamp");
     let mut out = Vec::new();
     match name {
         Some(name) => {
             let mut stmt = conn.prepare(&format!(
-                "SELECT {columns} FROM {alias}.otel_metric WHERE name = ? \
-                 ORDER BY timestamp DESC LIMIT ?"
+                "SELECT {columns} FROM {source} WHERE name = ? \
+                 ORDER BY {at} DESC LIMIT ?",
+                source = table.source,
             ))?;
             let mut rows = stmt.query(duckdb::params![name, limit])?;
             while let Some(row) = rows.next()? {
@@ -509,7 +601,8 @@ pub fn otel_metrics(
         }
         None => {
             let mut stmt = conn.prepare(&format!(
-                "SELECT {columns} FROM {alias}.otel_metric ORDER BY timestamp DESC LIMIT ?"
+                "SELECT {columns} FROM {source} ORDER BY {at} DESC LIMIT ?",
+                source = table.source,
             ))?;
             let mut rows = stmt.query([limit])?;
             while let Some(row) = rows.next()? {

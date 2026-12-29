@@ -444,13 +444,13 @@ impl crate::query::Dialect for PgDialect {
     /// **PostgreSQL keeps every org in one database** ⇒ ⇒ — so the table is
     /// reached without a qualifier ⇒ ⇒ ⇒ — and the row's own `org_id` says
     /// which org it belongs to ⇒ ⇒ ⇒.
-    fn otel_table(&self, _org_id: &str, table: &str) -> String {
-        table.to_string()
+    fn otel_table(&self, _org_id: &str, table: &str) -> crate::query::OtelTable {
+        crate::query::OtelTable::named(table)
     }
 
     /// **PostgreSQL keeps the moments as the nanoseconds they are** ⇒ ⇒.
-    fn epoch_ns(&self, table: &str, column: &str) -> String {
-        format!("{table}.{column}")
+    fn epoch_ns(&self, qualifier: &str, column: &str) -> String {
+        format!("{qualifier}.{column}")
     }
 
     /// **PostgreSQL keeps the moments as the nanoseconds they are** ⇒ ⇒ — so
@@ -594,6 +594,7 @@ const TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("otel_metric", crate::schema::OTEL_METRIC),
     ("otel_log", crate::schema::OTEL_LOG),
     ("otel_span", crate::schema::OTEL_SPAN),
+    ("otel_profile", crate::schema::OTEL_PROFILE),
 ];
 
 /// The schema every PostgreSQL database needs.
@@ -1876,6 +1877,7 @@ impl Storage for PostgresBackend {
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
         spans: &[crate::otel::OtelSpan],
+        profiles: &[crate::otel::OtelProfile],
     ) -> Result<()> {
         // **The org is a column here** ⇒ ⇒ — a server backend has no folders
         // ⇒ ⇒ and the rows of two orgs live in the same table ⇒ ⇒ ⇒.
@@ -2060,6 +2062,37 @@ impl Storage for PostgresBackend {
                 )
                 .await?;
             }
+            for profile in profiles {
+                tx.execute(
+                    "INSERT INTO otel_profile (resource_id, org_id, scope_name, scope_version,
+                            profile_id, start_timestamp, duration_nanos, period_type, period, comment,
+                            sample_type, sample, profile_tables, original_payload_format, original_payload,
+                            dropped_attributes_count, attrs_string, attrs_number, attrs_date)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
+                    &[
+                        &profile.resource_id,
+                        &org_id,
+                        &profile.scope_name,
+                        &profile.scope_version,
+                        &profile.profile_id,
+                        &profile.start_timestamp,
+                        &profile.duration_nanos,
+                        &profile.period_type,
+                        &profile.period,
+                        &profile.comment,
+                        &profile.sample_type,
+                        &profile.sample,
+                        &profile.profile_tables,
+                        &profile.original_payload_format,
+                        &profile.original_payload,
+                        &profile.dropped_attributes_count,
+                        &crate::otel::map_json(&profile.attributes.string),
+                        &crate::otel::number_json(&profile.attributes.number),
+                        &crate::otel::map_json(&profile.attributes.date),
+                    ],
+                )
+                .await?;
+            }
             tx.commit().await?;
             Ok(())
         })
@@ -2219,6 +2252,25 @@ impl Storage for PostgresBackend {
             let mut out = Vec::with_capacity(rows.len());
             for row in &rows {
                 out.push(otel_span_from(row)?);
+            }
+            Ok(out)
+        })
+    }
+
+    /// **The page of profiles** — the newest first.
+    fn otel_profiles(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelProfile>> {
+        self.with(|client| async move {
+            let statement = crate::query::otel_profiles_page(query, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            let rows = client.query(statement.sql.as_str(), &params).await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                out.push(otel_profile_from(row)?);
             }
             Ok(out)
         })
@@ -2824,6 +2876,40 @@ fn bytea(bytes: &[u8]) -> String {
 // --------------------------------------------------------------------------------------
 
 /// **A log record, read back.**
+/// **One profile, read back** — the columns in the order the statement asks
+/// for them.
+fn otel_profile_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelProfile> {
+    use crate::row::Row as _;
+    let row = PgRow(row);
+    Ok(crate::otel::OtelProfile {
+        resource_id: row.text("resource_id")?.unwrap_or_default(),
+        scope_name: row.text("scope_name")?,
+        scope_version: row.text("scope_version")?,
+        profile_id: row.text("profile_id")?.unwrap_or_default(),
+        start_timestamp: row.int("start_timestamp")?.unwrap_or(0),
+        duration_nanos: row.int("duration_nanos")?,
+        period_type: row.text("period_type")?,
+        period: row.int("period")?,
+        comment: row.text("comment")?,
+        sample_type: row.text("sample_type")?,
+        sample: row.text("sample")?,
+        profile_tables: row.text("profile_tables")?,
+        original_payload_format: row.text("original_payload_format")?,
+        original_payload: row.text("original_payload")?,
+        dropped_attributes_count: row.int("dropped_attributes_count")?,
+        attributes: crate::otel::Attributes {
+            string: row.map_text("attrs_string")?.unwrap_or_default().into_iter().collect(),
+            number: row.map_number("attrs_number")?.unwrap_or_default().into_iter().collect(),
+            date: row
+                .map_time("attrs_date")?
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(key, value)| (key, value.to_string()))
+                .collect(),
+        },
+    })
+}
+
 /// **One span, read back** — the columns in the order the statement asks for
 /// them.
 fn otel_span_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelSpan> {

@@ -120,6 +120,7 @@ const MAIN_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("otel_metric", crate::schema::OTEL_METRIC),
     ("otel_log", crate::schema::OTEL_LOG),
     ("otel_span", crate::schema::OTEL_SPAN),
+    ("otel_profile", crate::schema::OTEL_PROFILE),
 ];
 
 /// The tables of a **site's** file: the facts.
@@ -289,13 +290,17 @@ impl Dialect for SqliteDialect {
 
     /// **The telemetry is in the org's file** ⇒ ⇒ — the org's data is one
     /// file ⇒ ⇒ ⇒ — so the table is written under the org's alias ⇒ ⇒ ⇒.
-    fn otel_table(&self, org_id: &str, table: &str) -> String {
-        format!("{}.{}", crate::db::org_alias(org_id), table)
+    fn otel_table(&self, org_id: &str, table: &str) -> crate::query::OtelTable {
+        crate::query::OtelTable::named(&format!(
+            "{}.{}",
+            crate::db::org_alias(org_id),
+            table
+        ))
     }
 
     /// **SQLite keeps the moments as the nanoseconds they are** ⇒ ⇒.
-    fn epoch_ns(&self, table: &str, column: &str) -> String {
-        format!("{table}.{column}")
+    fn epoch_ns(&self, qualifier: &str, column: &str) -> String {
+        format!("{qualifier}.{column}")
     }
 
     /// **SQLite keeps the moments as the nanoseconds they are** ⇒ ⇒ — so the
@@ -1539,6 +1544,24 @@ fn otel_span_page(
     Ok(out)
 }
 
+/// **The page of profiles** — the newest first.
+fn otel_profiles(
+    conn: &Connection,
+    query: &crate::otel::OtelQuery,
+    dialect: &SqliteDialect,
+) -> Result<Vec<crate::otel::OtelProfile>> {
+    let statement = crate::query::otel_profiles_page(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(params.as_slice())?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(crate::otel::profile_from_value(&sqlite_json(row, 0)?)?);
+    }
+    Ok(out)
+}
+
 /// **The extent of the telemetry** — the first moment and the last.
 fn otel_extent(
     conn: &Connection,
@@ -2362,6 +2385,7 @@ fn write_otel(
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
         spans: &[crate::otel::OtelSpan],
+        profiles: &[crate::otel::OtelProfile],
     ) -> Result<()> {
         // **The telemetry lives in the org's file** ⇒ ⇒ ⇒.
         let alias = self.attach_org(org_id)?;
@@ -2493,6 +2517,36 @@ fn write_otel(
                     ],
                 )?;
             }
+            for profile in profiles {
+                tx.execute(
+                    &format!("INSERT INTO {alias}.otel_profile (resource_id, org_id, scope_name, scope_version,
+                            profile_id, start_timestamp, duration_nanos, period_type, period, comment,
+                            sample_type, sample, profile_tables, original_payload_format, original_payload,
+                            dropped_attributes_count, attrs_string, attrs_number, attrs_date)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)"),
+                    params![
+                        profile.resource_id,
+                        org_id,
+                        profile.scope_name,
+                        profile.scope_version,
+                        profile.profile_id,
+                        profile.start_timestamp,
+                        profile.duration_nanos,
+                        profile.period_type,
+                        profile.period,
+                        profile.comment,
+                        profile.sample_type,
+                        profile.sample,
+                        profile.profile_tables,
+                        profile.original_payload_format,
+                        profile.original_payload,
+                        profile.dropped_attributes_count,
+                        serde_json::to_string(&crate::otel::map_json(&profile.attributes.string))?,
+                        serde_json::to_string(&crate::otel::number_json(&profile.attributes.number))?,
+                        serde_json::to_string(&crate::otel::map_json(&profile.attributes.date))?,
+                    ],
+                )?;
+            }
             tx.commit()?;
             Ok(())
         })
@@ -2609,6 +2663,16 @@ fn write_otel(
         self.attach_org(&query.org_id)?;
         let dialect = self.dialect();
         self.with(|conn| otel_span_page(conn, query, &dialect))
+    }
+
+    /// **The page of profiles** — the newest first.
+    fn otel_profiles(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelProfile>> {
+        self.attach_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with(|conn| otel_profiles(conn, query, &dialect))
     }
 
     /// **The extent of the telemetry** — the first moment and the last.
@@ -3561,8 +3625,10 @@ mod tests {
                 "otel_log",
                 "otel_metric",
                 "otel_process",
+                "otel_profile",
                 "otel_resource",
                 "otel_service",
+                "otel_span",
                 "uptime_check",
                 "website",
             ]
@@ -3753,8 +3819,10 @@ mod tests {
                 "otel_log",
                 "otel_metric",
                 "otel_process",
+                "otel_profile",
                 "otel_resource",
                 "otel_service",
+                "otel_span",
                 "uptime_check",
                 "website",
             ]

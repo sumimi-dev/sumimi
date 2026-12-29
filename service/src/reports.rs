@@ -174,14 +174,40 @@ impl Dialect for Duck {
     /// **The telemetry is in the org's file** ⇒ ⇒ — the org's data is one
     /// directory ⇒ ⇒ ⇒ — so the table is written under the org's alias ⇒ ⇒
     /// ⇒.
-    fn otel_table(&self, org_id: &str, table: &str) -> String {
-        format!("{}.{}", crate::db::org_alias(org_id), table)
+    ///
+    /// ⇒ ⇒ **And the cold rows are read as one table with the hot ones** ⇒ ⇒
+    /// — the shards of the org's tree are the union's other half ⇒ ⇒ — so
+    /// the report does not know where the rows live ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The union is given a name** ⇒ ⇒ — `t` ⇒ ⇒ — because a
+    /// statement has to be able to say "the moment of that table" ⇒ ⇒ and a
+    /// union cannot be qualified ⇒ ⇒ ⇒.
+    fn otel_table(&self, org_id: &str, table: &str) -> crate::query::OtelTable {
+        let hot = format!("{}.{}", crate::db::org_alias(org_id), table);
+        // **The shards of the org's tree** ⇒ ⇒ — `None` when the tree has
+        // none ⇒ ⇒ and the report then reads the hot rows alone (which is
+        // what it did before the cold tier existed) ⇒ ⇒ ⇒.
+        //
+        // **The remote tier does not carry the telemetry yet** ⇒ ⇒ — the
+        // bucket's manifest is the sites' ⇒ ⇒ — so the local tree is the one
+        // that is read here ⇒ ⇒ ⇒.
+        let cold = self
+            .cold
+            .as_ref()
+            .and_then(|cold| cold.otel_read_expr(org_id, table));
+        match cold {
+            Some(cold) => crate::query::OtelTable {
+                source: format!("((SELECT * FROM {hot}) UNION ALL BY NAME ({cold})) AS t"),
+                qualifier: "t".to_string(),
+            },
+            None => crate::query::OtelTable::named(&hot),
+        }
     }
 
     /// **DuckDB keeps the moments as `TIMESTAMP_NS`** ⇒ ⇒ — so they have to
     /// be counted ⇒ ⇒ ⇒.
-    fn epoch_ns(&self, table: &str, column: &str) -> String {
-        format!("epoch_ns({table}.{column})")
+    fn epoch_ns(&self, qualifier: &str, column: &str) -> String {
+        format!("epoch_ns({qualifier}.{column})")
     }
 
     /// **DuckDB's `make_timestamp_ns`** ⇒ ⇒ — it takes the nanoseconds and
@@ -502,8 +528,8 @@ impl Storage for Db {
     }
 
 
-    /// **The telemetry, in** — the resources, the logs, the metrics and the
-    /// spans.
+    /// **The telemetry, in** — the resources, the logs, the metrics, the
+    /// spans and the profiles.
     fn write_otel(
         &self,
         org_id: &str,
@@ -511,13 +537,24 @@ impl Storage for Db {
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
         spans: &[crate::otel::OtelSpan],
+        profiles: &[crate::otel::OtelProfile],
     ) -> Result<()> {
         // **The org's file is attached first** ⇒ ⇒ — the telemetry is in it ⇒
         // ⇒ ⇒.
         self.ensure_org(org_id)?;
         self.with_write(|conn| {
-            crate::otel_db::write_otel(conn, org_id, resources, logs, metrics, spans)
+            crate::otel_db::write_otel(conn, org_id, resources, logs, metrics, spans, profiles)
         })
+    }
+
+    /// **The page of profiles** — the newest first.
+    fn otel_profiles(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelProfile>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_profiles(conn, query, &dialect))
     }
 
     /// **The page of spans** — the chain of one trace, the earliest first.
@@ -540,7 +577,8 @@ impl Storage for Db {
     /// **The log records** — the newest first.
     fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
         self.ensure_org(org_id)?;
-        self.with_read(|conn| crate::otel_db::otel_logs(conn, org_id, limit))
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_logs(conn, org_id, limit, &dialect))
     }
 
     /// **The metric points** — the newest first.
@@ -551,7 +589,8 @@ impl Storage for Db {
         limit: i64,
     ) -> Result<Vec<crate::otel::OtelMetric>> {
         self.ensure_org(org_id)?;
-        self.with_read(|conn| crate::otel_db::otel_metrics(conn, org_id, name, limit))
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_metrics(conn, org_id, name, limit, &dialect))
     }
 
     /// **The resources** — what the telemetry is about.
@@ -636,6 +675,10 @@ impl Storage for Db {
         // **The uptime has no site of its own** ⇒ ⇒ its window is the
         // instance's ⇒ ⇒ and its rows go from both tiers ⇒ ⇒ ⇒ — and the
         // rows are in the orgs' files ⇒ ⇒ ⇒.
+        //
+        // **The telemetry is the org's too** ⇒ ⇒ — it is not a website's
+        // rows ⇒ ⇒ — so its window is the instance's as well ⇒ ⇒ ⇒ (the
+        // same rule, the same knob: `SUMIMI_RETENTION_DAYS`) ⇒ ⇒ ⇒.
         if website.is_none() && default_days > 0 {
             let cutoff = crate::db::now() - chrono::Duration::days(default_days as i64);
             let cold = self.cold().clone();
@@ -649,6 +692,10 @@ impl Storage for Db {
                     Ok::<_, anyhow::Error>(())
                 })?;
                 crate::cold::delete_shards_before(&cold, &cold.uptime_key(&org), cutoff)?;
+                // **The telemetry's rows go from both tiers** ⇒ ⇒ — the hot
+                // ones and the shards ⇒ ⇒ ⇒.
+                self.with_write(|conn| delete_otel_before(conn, &org, cutoff))?;
+                crate::cold::delete_shards_before(&cold, &cold.otel_key(&org), cutoff)?;
             }
         }
         Ok(removed)
@@ -670,6 +717,14 @@ impl Storage for Db {
                 sealed.shards.extend(uptime.shards);
                 sealed.rows += uptime.rows;
                 sealed.days.extend(uptime.days);
+                // **The telemetry has a tree of its own** ⇒ ⇒ — its days are
+                // sealed on their own ⇒ ⇒ (the rows are in the org's file,
+                // not in a site's file ⇒ ⇒ and their key is the moment and
+                // the resource) ⇒ ⇒ ⇒ — **and the tree is the org's** ⇒ ⇒ ⇒.
+                let otel = crate::cold::seal_due_otel(conn, &cold, &org, grace_days, today)?;
+                sealed.shards.extend(otel.shards);
+                sealed.rows += otel.rows;
+                sealed.days.extend(otel.days);
             }
             Ok(sealed)
         })
@@ -687,6 +742,21 @@ impl Storage for Db {
         // misses it.
         self.with_write(|conn| {
             match site.split_once('/') {
+                // **The telemetry's tree** ⇒ ⇒ — the key is the org and the
+                // tree ⇒ ⇒ and the rows are in the org's file ⇒ ⇒ ⇒.
+                Some((org, tree)) if tree.starts_with(crate::cold::OTEL_SITE) => {
+                    let alias = crate::db::org_alias(org);
+                    for table in crate::cold::OTEL_TABLES {
+                        conn.execute(
+                            &format!(
+                                "DELETE FROM {alias}.{name} WHERE {moment} < make_timestamp_ns(?)",
+                                name = table.table,
+                                moment = table.moment,
+                            ),
+                            duckdb::params![crate::cold::nanos_of(end)],
+                        )?;
+                    }
+                }
                 // **The uptime's tree** ⇒ ⇒ — the key is the org and the tree
                 // ⇒ ⇒ and the rows are in the org's file ⇒ ⇒ ⇒.
                 Some((org, _)) => {
@@ -1453,6 +1523,31 @@ fn write_revenue(
             ])?;
         }
         appender.flush()?;
+    }
+    Ok(())
+}
+
+/// **The telemetry's rows that are out of the window go** — the three fact
+/// tables of the org's file, and the profile's.
+///
+/// **The window is the instance's** ⇒ ⇒ — the telemetry is the org's data,
+/// not a website's ⇒ ⇒ — and it is the window the uptime's checks follow ⇒
+/// ⇒ ⇒ (the same knob: `SUMIMI_RETENTION_DAYS`) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The moments are nanoseconds** ⇒ ⇒ — so the cut-off is made with
+/// `make_timestamp_ns` ⇒ ⇒ — and the same cut-off is what the shards are
+/// deleted by ⇒ ⇒ ⇒ (the two tiers go together) ⇒ ⇒ ⇒.
+fn delete_otel_before(conn: &Connection, org: &str, cutoff: NaiveDateTime) -> Result<()> {
+    let alias = crate::db::org_alias(org);
+    for table in crate::cold::OTEL_TABLES {
+        conn.execute(
+            &format!(
+                "DELETE FROM {alias}.{name} WHERE {moment} < make_timestamp_ns(?)",
+                name = table.table,
+                moment = table.moment,
+            ),
+            duckdb::params![crate::cold::nanos_of(cutoff)],
+        )?;
     }
     Ok(())
 }

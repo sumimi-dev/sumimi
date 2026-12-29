@@ -770,8 +770,8 @@ pub trait Storage: Send + Sync {
     /// interval, so the checks of one round go in together.
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()>;
 
-    /// **Write the telemetry** — the resources, the logs, the metrics and the
-    /// spans.
+    /// **Write the telemetry** — the resources, the logs, the metrics, the
+    /// spans and the profiles.
     ///
     /// **The resources come first** ⇒ ⇒ — a record points at a resource ⇒ ⇒
     /// and the resource has to be there before the record is ⇒ ⇒ ⇒.
@@ -786,8 +786,18 @@ pub trait Storage: Send + Sync {
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
         spans: &[crate::otel::OtelSpan],
+        profiles: &[crate::otel::OtelProfile],
     ) -> Result<()> {
-        let _ = (org_id, resources, logs, metrics, spans);
+        let _ = (org_id, resources, logs, metrics, spans, profiles);
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The page of profiles** — the newest first.
+    fn otel_profiles(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelProfile>> {
+        let _ = query;
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 

@@ -829,6 +829,75 @@ pub const OTEL_LOG: &[Column] = &[
         Column::new("attrs_date", Kind::Map(MapValue::Time)),
     ];
 
+    // **A profile** — OTel's own profile data model.
+    //
+    // **A profile is a fact of its own** ⇒ ⇒ — it is what the profiler took,
+    // on its own, with or without a span ⇒ ⇒ ⇒ — and it is the only place a
+    // profile's duration lives ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **The fields are OTel's** ⇒ ⇒ — `profileId` · `timeNanos` ·
+    // `durationNanos` · `periodType` · `period` · `comment` · `sampleType` ·
+    // `sample` · `attributes` · `droppedAttributesCount` ·
+    // `originalPayloadFormat` · `originalPayload` ⇒ ⇒ — and the attributes
+    // are in the three maps ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **There is no key column** ⇒ ⇒ — the same reason the log table and
+    // the span table have none ⇒ ⇒ — the table is read as a filtered scan
+    // and a key would cost an index over millions of rows ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒
+    // ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **The samples are one column of JSON** ⇒ ⇒ — they are the bulky
+    // part of a profile ⇒ ⇒ ⇒ — and they are facts of the profile and not
+    // rows of their own ⇒ ⇒ ⇒ (the same rule the span's events and links
+    // follow) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    pub const OTEL_PROFILE: &[Column] = &[
+        // The resource the profile is about.
+        Column::required("resource_id", Kind::Text),
+        // **The org the profile belongs to** — the tenant.
+        Column::new("org_id", Kind::Text),
+        // The scope that took it — the instrumentation's name and version.
+        Column::new("scope_name", Kind::Text),
+        Column::new("scope_version", Kind::Text),
+        // **The profile's own id** — the hex of OTel's sixteen bytes.
+        Column::required("profile_id", Kind::Text),
+        // **When the profile was taken** — nanoseconds, OTel's own unit.
+        //
+        // ⇒ ⇒ OTel calls it `timeNanos` ⇒ ⇒ — the moment the collection
+        // happened ⇒ ⇒ ⇒ — and it is the start of the profile's window ⇒ ⇒
+        // ⇒.
+        Column::required("start_timestamp", Kind::TimeNano),
+        // **How long the profile covers** — nanoseconds.
+        Column::new("duration_nanos", Kind::Int),
+        // **The kind of the events between the samples** ⇒ ⇒ — the type and
+        // the unit it points at, made whole ⇒ ⇒ ⇒.
+        Column::new("period_type", Kind::Text),
+        // **How many events there are between the samples** ⇒ ⇒ ⇒.
+        Column::new("period", Kind::Int),
+        // **The comments of the profile** ⇒ ⇒ — the strings they point at,
+        // as JSON ⇒ ⇒ ⇒.
+        Column::new("comment", Kind::Text),
+        // **The kinds of the samples** ⇒ ⇒ — as JSON ⇒ ⇒ ⇒.
+        Column::new("sample_type", Kind::Text),
+        // **The samples of the profile** ⇒ ⇒ — as JSON ⇒ ⇒ ⇒.
+        Column::new("sample", Kind::Text),
+        // **The tables of the profile** ⇒ ⇒ — the dictionary the samples
+        // point into by index ⇒ ⇒ ⇒ — and without them the samples say
+        // nothing ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        Column::new("profile_tables", Kind::Text),
+        // **The format of the payload the producer sent** ⇒ ⇒ — `pprof`,
+        // `jfr` and the like ⇒ ⇒ ⇒.
+        Column::new("original_payload_format", Kind::Text),
+        // **The payload the producer sent** ⇒ ⇒ — the bytes as they came
+        // ⇒ ⇒ ⇒.
+        Column::new("original_payload", Kind::Text),
+        // **What the exporter dropped** ⇒ ⇒ ⇒.
+        Column::new("dropped_attributes_count", Kind::Int),
+        // The profile's own attributes — the three maps, as everywhere else.
+        Column::new("attrs_string", Kind::Map(MapValue::Text)),
+        Column::new("attrs_number", Kind::Map(MapValue::Real)),
+        Column::new("attrs_date", Kind::Map(MapValue::Time)),
+    ];
+
     // The columns of the `meta` table.
 pub const META: &[Column] = &[
     Column::required("key", Kind::Text).as_key(),

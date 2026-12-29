@@ -714,3 +714,313 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
     let after = db.uptime_checks(ORG, "target-a", since, 100).unwrap();
     assert_eq!(after.len(), 40, "the forty checks should still be there");
 }
+
+// --------------------------------------------------------------------------------------
+// The telemetry
+// --------------------------------------------------------------------------------------
+
+/// **The telemetry the tests write** — a resource, a record, a point and a
+/// span, all of them at the given moment.
+///
+/// ⇒ ⇒ **The moments are nanoseconds** ⇒ ⇒ — OpenTelemetry's own unit ⇒ ⇒ —
+/// and the tests' are two days apart, so one of them is sealed and the other
+/// is not ⇒ ⇒ ⇒.
+fn telemetry(at: i64) -> (
+    Vec<sumimi_service::otel::OtelResource>,
+    Vec<sumimi_service::otel::OtelLog>,
+    Vec<sumimi_service::otel::OtelMetric>,
+    Vec<sumimi_service::otel::OtelSpan>,
+) {
+    let resource = sumimi_service::otel::OtelResource {
+        resource_id: "res-1".to_string(),
+        kind: "service".to_string(),
+        ..Default::default()
+    };
+    let log = sumimi_service::otel::OtelLog {
+        resource_id: "res-1".to_string(),
+        scope_name: Some("sumimi".to_string()),
+        timestamp: at,
+        observed_timestamp: Some(at),
+        severity_number: Some(9),
+        severity_text: Some("INFO".to_string()),
+        body: Some("the order went through".to_string()),
+        trace_id: Some("5b8efff798038103d269b633813fc60c".to_string()),
+        ..Default::default()
+    };
+    let metric = sumimi_service::otel::OtelMetric {
+        resource_id: "res-1".to_string(),
+        scope_name: Some("sumimi".to_string()),
+        name: "http.server.duration".to_string(),
+        kind: "gauge".to_string(),
+        timestamp: at,
+        value: Some(12.5),
+        unit: Some("ms".to_string()),
+        ..Default::default()
+    };
+    let span = sumimi_service::otel::OtelSpan {
+        resource_id: "res-1".to_string(),
+        scope_name: Some("sumimi".to_string()),
+        trace_id: "5b8efff798038103d269b633813fc60c".to_string(),
+        span_id: "eee19b7ec3c1b174".to_string(),
+        name: "POST /checkout".to_string(),
+        kind: "server".to_string(),
+        start_timestamp: at,
+        end_timestamp: Some(at + 50_000_000),
+        status_code: Some(1),
+        ..Default::default()
+    };
+    (
+        vec![resource],
+        vec![log],
+        vec![metric],
+        vec![span],
+    )
+}
+
+/// **The telemetry has a cold tier of its own.**
+///
+/// **The telemetry is the org's data** ⇒ ⇒ — not a website's ⇒ ⇒ — so its
+/// rows leave the hot file into the org's own tree ⇒ ⇒ ⇒, and the way they
+/// leave it is the web's way: a day becomes a shard, the shard is read back,
+/// and only then do the hot rows go ⇒ ⇒ ⇒.
+#[test]
+fn the_telemetry_has_a_cold_tier_of_its_own() {
+    let directory = Temp::new("otel-cold");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    // **Two days apart** ⇒ ⇒ — the older one is sealed, the newer one is not
+    // ⇒ ⇒ ⇒ (the seal leaves the last day alone).
+    let now = chrono::Utc::now().naive_utc();
+    let old = (now - chrono::Duration::days(3)).and_utc().timestamp() * 1_000_000_000;
+    let fresh = (now - chrono::Duration::hours(2)).and_utc().timestamp() * 1_000_000_000;
+
+    for at in [old, fresh] {
+        let (resources, logs, metrics, spans) = telemetry(at);
+        db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
+    }
+
+    // **The window holds both** ⇒ ⇒ — the old one and the fresh one ⇒ ⇒ ⇒.
+    let query = sumimi_service::otel::OtelQuery::new(ORG, old - 1, fresh + 1, 60_000_000_000);
+    let before = db.otel_log_page(&query).unwrap();
+    assert_eq!(before.len(), 2, "both records should be there");
+
+    // **The cold tier's turn** — no grace, so the days that are due go.
+    let sealed = db.seal_cold(0).unwrap();
+    assert!(
+        sealed.rows > 0,
+        "the old telemetry should have been sealed ({:?})",
+        sealed.days
+    );
+    assert!(
+        sealed
+            .days
+            .iter()
+            .any(|(tree, _)| tree.ends_with(&format!(
+                "{}/{}",
+                sumimi_service::cold::OTEL_SITE,
+                sumimi_service::cold::OTEL_VERSION
+            ))),
+        "the telemetry's days should be in the list"
+    );
+
+    // **The reports still say the same** — the waiting shards are invisible,
+    // so the day is not counted twice.
+    let waiting = db.otel_log_page(&query).unwrap();
+    assert_eq!(
+        waiting.len(),
+        before.len(),
+        "the day must not be counted twice while its shard waits"
+    );
+
+    // **Now they go** — what the job does once the backup is verified.
+    for (tree, day) in &sealed.days {
+        db.finish_cold(tree, *day, &sealed.shards).unwrap();
+    }
+
+    // **The shards are published** ⇒ ⇒ — in the org's own tree ⇒ ⇒ ⇒.
+    assert!(
+        db.cold().has_shards(&db.cold().otel_key(ORG)),
+        "the shards should be published"
+    );
+
+    // **The numbers are the same** — the rows moved, the answers did not.
+    let after = db.otel_log_page(&query).unwrap();
+    assert_eq!(after.len(), before.len(), "no row is lost and none is twice");
+    let bodies: Vec<&str> = after.iter().filter_map(|row| row.body.as_deref()).collect();
+    assert_eq!(
+        bodies,
+        vec!["the order went through", "the order went through"],
+        "both records are there"
+    );
+
+    // **The extent is the same** ⇒ ⇒ — it is asked over the whole history ⇒
+    // ⇒ — and the cold rows are part of it ⇒ ⇒ ⇒.
+    let extent = db.otel_extent(&query).unwrap();
+    assert_eq!(
+        extent,
+        Some((old, fresh)),
+        "the first and the last moment do not move"
+    );
+
+    // **The metric and the span are there too** ⇒ ⇒ — the three tables are
+    // one tree ⇒ ⇒ ⇒.
+    let metrics = db.otel_metrics(ORG, None, 10).unwrap();
+    assert_eq!(metrics.len(), 2, "both points should be there");
+    let spans = db.otel_span_page(&query).unwrap();
+    assert_eq!(spans.len(), 2, "both spans should be there");
+}
+
+/// **The hot rows of the telemetry go, and the shards hold them.**
+///
+/// **The rows leave the hot file** ⇒ ⇒ — that is the point of the cold tier
+/// ⇒ ⇒ — and the shards hold exactly what the hot rows held ⇒ ⇒ ⇒.
+#[test]
+fn the_telemetry_leaves_the_hot_file() {
+    let directory = Temp::new("otel-cold-hot");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let old = (now - chrono::Duration::days(3)).and_utc().timestamp() * 1_000_000_000;
+    let (resources, logs, metrics, spans) = telemetry(old);
+    db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
+
+    let hot = |db: &Db| -> (i64, i64, i64) {
+        db.with_read(|conn| {
+            let alias = sumimi_service::db::org_alias(ORG);
+            let mut counts = (0, 0, 0);
+            for (index, table) in ["otel_log", "otel_metric", "otel_span"].iter().enumerate() {
+                let count: i64 = conn.query_row(
+                    &format!("SELECT count(*) FROM {alias}.{table}"),
+                    [],
+                    |row| row.get(0),
+                )?;
+                match index {
+                    0 => counts.0 = count,
+                    1 => counts.1 = count,
+                    _ => counts.2 = count,
+                }
+            }
+            Ok(counts)
+        })
+        .unwrap()
+    };
+    assert_eq!(hot(&db), (1, 1, 1), "the rows are in the hot file");
+
+    let sealed = db.seal_cold(0).unwrap();
+    for (tree, day) in &sealed.days {
+        db.finish_cold(tree, *day, &sealed.shards).unwrap();
+    }
+
+    assert_eq!(hot(&db), (0, 0, 0), "the hot rows should have gone");
+    assert!(
+        db.cold().has_shards(&db.cold().otel_key(ORG)),
+        "the shards should be there"
+    );
+    // **The shards hold the rows** ⇒ ⇒ — the same count, read back from the
+    // Parquet files ⇒ ⇒ ⇒.
+    let shard_rows: i64 = db
+        .with_read(|conn| {
+            let glob = db
+                .cold()
+                .otel_dir(ORG)
+                .join("part=*")
+                .join("otel_log.sumimi.*.parquet")
+                .to_string_lossy()
+                .replace('\'', "''");
+            conn.query_row(
+                &format!("SELECT count(*) FROM read_parquet('{glob}')"),
+                [],
+                |row| row.get(0),
+            )
+            .map_err(Into::into)
+        })
+        .unwrap();
+    assert_eq!(shard_rows, 1, "the shard should hold the record");
+}
+
+/// **The telemetry's rows have a retention window too.**
+///
+/// **The window is about the disk** ⇒ ⇒ — the rows that are out of it go
+/// from the hot tier and from the shards ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The window is the instance's** ⇒ ⇒ — the telemetry is the org's
+/// data, not a website's ⇒ ⇒ — and it is the same knob the uptime's checks
+/// follow ⇒ ⇒ ⇒.
+#[test]
+fn the_telemetry_rows_have_a_retention_window() {
+    let directory = Temp::new("otel-cold-prune");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let old = (now - chrono::Duration::days(3)).and_utc().timestamp() * 1_000_000_000;
+    let (resources, logs, metrics, spans) = telemetry(old);
+    db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
+
+    let sealed = db.seal_cold(0).unwrap();
+    for (tree, day) in &sealed.days {
+        db.finish_cold(tree, *day, &sealed.shards).unwrap();
+    }
+    assert!(
+        db.cold().has_shards(&db.cold().otel_key(ORG)),
+        "the shards should be there"
+    );
+
+    // **The prune** — the window is one day, the records are three days old.
+    db.prune(None, 1).unwrap();
+
+    // **The shards are gone** — the disk is the window, not just the file.
+    assert!(
+        !db.cold().has_shards(&db.cold().otel_key(ORG)),
+        "the shards should have gone with the window"
+    );
+
+    // **And the rows are not counted any more** ⇒ ⇒ — the window covers the
+    // hot tier and the cold one ⇒ ⇒ ⇒.
+    let query = sumimi_service::otel::OtelQuery::new(ORG, old - 1, old + 1, 60_000_000_000);
+    let after = db.otel_log_page(&query).unwrap();
+    assert!(
+        after.is_empty(),
+        "the records that are out of the window are not counted any more"
+    );
+}
+
+/// **The telemetry's parts are folded, like the web's.**
+///
+/// **The merge is the same flow** ⇒ ⇒ — the days of a part become one shard
+/// ⇒ ⇒ — and the report does not notice ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The format is the telemetry's own** ⇒ ⇒ — v1, the web's format ⇒ ⇒
+/// — and the key is the moment and the resource ⇒ ⇒ ⇒.
+#[test]
+fn the_telemetry_parts_are_folded() {
+    let directory = Temp::new("otel-cold-merge");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    // **Ten days of records** — enough for a whole part to be complete.
+    let now = chrono::Utc::now().naive_utc();
+    let first = (now - chrono::Duration::days(10)).and_utc().timestamp() * 1_000_000_000;
+    for day in 0..10 {
+        let at = first + day * 86_400_000_000_000;
+        let (resources, logs, metrics, spans) = telemetry(at);
+        db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
+    }
+
+    let sealed = db.seal_cold(0).unwrap();
+    for (tree, day) in &sealed.days {
+        db.finish_cold(tree, *day, &sealed.shards).unwrap();
+    }
+
+    // **The part is folded** — one shard holds the week's records.
+    let merged = db.merge_cold(0).unwrap();
+    assert!(!merged.is_empty(), "a part should have been folded");
+
+    // **The records are still there** — the fold did not change anything.
+    let query = sumimi_service::otel::OtelQuery::new(
+        ORG,
+        first - 1,
+        first + 10 * 86_400_000_000_000,
+        60_000_000_000,
+    );
+    let after = db.otel_log_page(&query).unwrap();
+    assert_eq!(after.len(), 10, "the ten records should still be there");
+}

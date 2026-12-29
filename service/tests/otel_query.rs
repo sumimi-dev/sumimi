@@ -14,7 +14,8 @@
 //! and not on another is caught here ⇒ ⇒ ⇒.
 
 use sumimi_service::otel::{
-    self, ExportLogsRequest, ExportMetricsRequest, ExportTracesRequest, OtelQuery,
+    self, ExportLogsRequest, ExportMetricsRequest, ExportProfilesRequest, ExportTracesRequest,
+    OtelQuery,
 };
 use sumimi_service::pool::Db;
 use sumimi_service::sqlite::SqliteBackend;
@@ -264,6 +265,68 @@ fn traces_request(groups: &[(&'static str, Vec<Span>)]) -> ExportTracesRequest {
         })
         .collect();
     serde_json::from_value(serde_json::json!({ "resourceSpans": groups })).unwrap()
+}
+
+/// **The profiles payload** — the resources, and the profiles of each.
+///
+/// ⇒ ⇒ **A profile is a dictionary with samples in it** ⇒ ⇒ — the samples
+/// point at the profile's own tables by index ⇒ ⇒ ⇒ — and the tables come
+/// with it ⇒ ⇒ ⇒.
+fn profiles_request(groups: &[(&'static str, Vec<(i64, i64)>)]) -> ExportProfilesRequest {
+    let groups: Vec<serde_json::Value> = groups
+        .iter()
+        .map(|(service, profiles)| {
+            let profiles: Vec<serde_json::Value> = profiles
+                .iter()
+                .map(|(at, duration)| {
+                    serde_json::json!({
+                        "profileId": "AAAAAAAAAAAAAAAAAAAAAA==",
+                        "timeNanos": at.to_string(),
+                        "durationNanos": duration.to_string(),
+                        "periodType": {"typeStrindex": 1, "unitStrindex": 2},
+                        "period": "10000000",
+                        "commentStrindices": [3],
+                        "stringTable": ["", "cpu", "nanoseconds", "the hot path"],
+                        "sampleType": [{"typeStrindex": 1, "unitStrindex": 2}],
+                        "sample": [{
+                            "locationsStartIndex": 0,
+                            "locationsLength": 1,
+                            "value": ["1200"],
+                            "attributeIndices": [0],
+                        }],
+                        "attributeTable": [
+                            {"key": "thread.name", "value": {"stringValue": "worker-3"}}
+                        ],
+                        "locationTable": [{
+                            "mappingIndex": 0,
+                            "address": "4198400",
+                            "line": [{"functionIndex": 0, "line": "42"}],
+                        }],
+                        "locationIndices": [0],
+                        "functionTable": [{"nameStrindex": 5, "startLine": "30"}],
+                        "mappingTable": [{"memoryStart": "4194304", "filenameStrindex": 4}],
+                        "attributes": [
+                            {"key": "profile.name", "value": {"stringValue": service}}
+                        ],
+                        "droppedAttributesCount": 2,
+                        "originalPayloadFormat": "pprof",
+                        "originalPayload": "CAE=",
+                    })
+                })
+                .collect();
+            serde_json::json!({
+                "resource": {
+                    "attributes": [
+                        {"key": "service.name", "value": {"stringValue": service}},
+                        {"key": "host.name", "value": {"stringValue": "node-3"}},
+                    ],
+                    "droppedAttributesCount": 3
+                },
+                "scopeProfiles": [{"scope": {"name": "sumimi"}, "profiles": profiles}],
+            })
+        })
+        .collect();
+    serde_json::from_value(serde_json::json!({ "resourceProfiles": groups })).unwrap()
 }
 
 /// **One span** — the ids, the name, the kind, the two moments and the
@@ -907,6 +970,70 @@ fn the_spans_are_the_spans(storage: &dyn Storage) {
     assert_eq!(storage.otel_span_page(&all).unwrap().len(), 4);
 }
 
+/// **The profiles are the profiles** — the profile's own fields survive the
+/// write and the read, in every engine.
+///
+/// ⇒ ⇒ **A profile is a fact of its own** ⇒ ⇒ — the id, the moment, the
+/// duration, the samples and the payload are its own ⇒ ⇒ ⇒ — and the four
+/// engines say the same thing about it ⇒ ⇒ ⇒.
+fn the_profiles_are_the_profiles(storage: &dyn Storage) {
+    let mut query = window(T0 - MINUTE, T0 + 2 * MINUTE);
+    query.limit = 100;
+    let rows = storage.otel_profiles(&query).unwrap();
+    assert_eq!(rows.len(), 2, "two profiles");
+    // **The newest is first** ⇒ ⇒ — the page is the same shape as the log
+    // page's ⇒ ⇒ ⇒.
+    assert_eq!(rows[0].start_timestamp, T0);
+    assert_eq!(rows[1].start_timestamp, T0 - 30_000_000_000);
+    let profile = &rows[0];
+    // **The id** ⇒ ⇒ — the hex of OTel's sixteen bytes ⇒ ⇒ ⇒.
+    assert_eq!(profile.profile_id, "00".repeat(16));
+    // **The scope** ⇒ ⇒ ⇒.
+    assert_eq!(profile.scope_name.as_deref(), Some("sumimi"));
+    // **The duration and the period** ⇒ ⇒ ⇒.
+    assert_eq!(profile.duration_nanos, Some(5_000_000_000));
+    assert_eq!(profile.period, Some(10_000_000));
+    // **The period's kind** ⇒ ⇒ — the strings it points at, made whole ⇒ ⇒
+    // ⇒.
+    let period_type = profile.period_type.as_deref().unwrap();
+    assert!(period_type.contains("cpu"), "the period's type: {period_type}");
+    assert!(
+        period_type.contains("nanoseconds"),
+        "the period's unit: {period_type}"
+    );
+    // **The comment** ⇒ ⇒ — the string it points at ⇒ ⇒ ⇒.
+    assert_eq!(
+        profile.comment.as_deref(),
+        Some(r#"["the hot path"]"#),
+        "the comment is the string it points at"
+    );
+    // **The kinds of the samples** ⇒ ⇒ ⇒.
+    let sample_type = profile.sample_type.as_deref().unwrap();
+    assert!(
+        sample_type.contains("cpu"),
+        "the sample's type is made whole: {sample_type}"
+    );
+    // **The samples** ⇒ ⇒ — the values they carry ⇒ ⇒ ⇒.
+    let sample = profile.sample.as_deref().unwrap();
+    assert!(sample.contains("1200"), "the sample keeps its values: {sample}");
+    // **The tables** ⇒ ⇒ — the dictionary the samples point into ⇒ ⇒ ⇒.
+    let tables = profile.profile_tables.as_deref().unwrap();
+    assert!(
+        tables.contains("the hot path"),
+        "the profile keeps its own tables: {tables}"
+    );
+    // **The payload the producer sent** ⇒ ⇒ ⇒.
+    assert_eq!(profile.original_payload_format.as_deref(), Some("pprof"));
+    assert_eq!(profile.original_payload.as_deref(), Some("CAE="));
+    // **What the exporter dropped** ⇒ ⇒ ⇒.
+    assert_eq!(profile.dropped_attributes_count, Some(2));
+    // **The attributes** ⇒ ⇒ — in the text map ⇒ ⇒ ⇒.
+    assert_eq!(
+        profile.attributes.string.get("profile.name").map(String::as_str),
+        Some("checkout")
+    );
+}
+
 // --------------------------------------------------------------------------------------
 // The engines
 // --------------------------------------------------------------------------------------
@@ -915,23 +1042,106 @@ fn the_spans_are_the_spans(storage: &dyn Storage) {
 fn fill(storage: &dyn Storage) {
     let request = logs_request(&records());
     let (resources, logs) = otel::logs_of(&request).unwrap();
-    storage.write_otel(org(), &resources, &logs, &[], &[]).unwrap();
+    storage.write_otel(org(), &resources, &logs, &[], &[], &[]).unwrap();
 
     let request = metrics_request(&points());
     let (resources, metrics) = otel::metrics_of(&request).unwrap();
-    storage.write_otel(org(), &resources, &[], &metrics, &[]).unwrap();
+    storage.write_otel(org(), &resources, &[], &metrics, &[], &[]).unwrap();
 
     let request = histogram_request("checkout", T0 + 5_000_000_000, 4, 10.0, 1.0, 4.0);
     let (resources, metrics) = otel::metrics_of(&request).unwrap();
-    storage.write_otel(org(), &resources, &[], &metrics, &[]).unwrap();
+    storage.write_otel(org(), &resources, &[], &metrics, &[], &[]).unwrap();
 
     let request = traces_request(&spans());
     let (resources, spans) = otel::spans_of(&request).unwrap();
-    storage.write_otel(org(), &resources, &[], &[], &spans).unwrap();
+    storage.write_otel(org(), &resources, &[], &[], &spans, &[]).unwrap();
 
     let request = facts_request("checkout", T0 + 5_000_000_000);
     let (resources, metrics) = otel::metrics_of(&request).unwrap();
-    storage.write_otel(org(), &resources, &[], &metrics, &[]).unwrap();
+    storage.write_otel(org(), &resources, &[], &metrics, &[], &[]).unwrap();
+
+    let request = profiles_request(&[(
+        "checkout",
+        vec![(T0, 5_000_000_000), (T0 - 30_000_000_000, 4_000_000_000)],
+    )]);
+    let (resources, profiles) = otel::profiles_of(&request).unwrap();
+    storage.write_otel(org(), &resources, &[], &[], &[], &profiles).unwrap();
+}
+
+/// **The rows move to the cold tier, and the numbers do not.**
+///
+/// ⇒ ⇒ **The old rows leave the hot file** ⇒ ⇒ — they become Parquet shards
+/// beside it ⇒ ⇒ — and the report reads the hot rows and the shards as one
+/// table ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The engines that have no cold tier do nothing** ⇒ ⇒ — the rows stay
+/// where they are ⇒ ⇒ — and the numbers are the same either way ⇒ ⇒ ⇒.
+fn the_cold_tier_does_not_change_the_numbers(storage: &dyn Storage) {
+    let query = window(T0, T0 + 10 * MINUTE);
+    let before = storage.otel_overview(&query).unwrap();
+    let logs_before = storage.otel_log_page(&query).unwrap();
+    let metrics_before = storage.otel_metric_names(&query).unwrap();
+
+    // **The cold tier's turn** — the days that are due become shards, and
+    // the hot rows go once the shard has been read back.
+    let sealed = storage.seal_cold(0).unwrap();
+    for (tree, day) in &sealed.days {
+        storage.finish_cold(tree, *day, &sealed.shards).unwrap();
+    }
+
+    // **The numbers are the same** ⇒ ⇒ — the rows moved, the answers did not
+    // ⇒ ⇒ ⇒.
+    let after = storage.otel_overview(&query).unwrap();
+    assert_eq!(
+        after.totals(),
+        before.totals(),
+        "the counts do not change when the rows move to the cold tier"
+    );
+    let logs_after = storage.otel_log_page(&query).unwrap();
+    assert_eq!(
+        logs_after.len(),
+        logs_before.len(),
+        "no record is lost and none is counted twice"
+    );
+    let metrics_after = storage.otel_metric_names(&query).unwrap();
+    assert_eq!(
+        metrics_after.len(),
+        metrics_before.len(),
+        "the metric names do not change"
+    );
+
+    // **The pages still walk** ⇒ ⇒ — the cursor is a moment, and the records
+    // are the same ones ⇒ ⇒ ⇒ — so no record is on two pages and none is
+    // missed ⇒ ⇒ ⇒.
+    let mut query = window(T0, T0 + 10 * MINUTE);
+    query.limit = 3;
+    let first = storage.otel_log_page(&query).unwrap();
+    assert_eq!(first.len(), 3, "the first page has three records");
+    let mut seen: Vec<i64> = first.iter().map(|log| log.timestamp).collect();
+    let mut cursor = first.last().unwrap().timestamp;
+    let mut pages = 1;
+    while seen.len() < 8 && pages < 5 {
+        let mut query = window(T0, T0 + 10 * MINUTE);
+        query.limit = 3;
+        query.before_nanos = Some(cursor);
+        let page = storage.otel_log_page(&query).unwrap();
+        if page.is_empty() {
+            break;
+        }
+        pages += 1;
+        for log in &page {
+            assert!(
+                !seen.contains(&log.timestamp),
+                "the record at {} is not on two pages",
+                log.timestamp
+            );
+            assert!(log.timestamp < cursor, "the page is older than the cursor");
+            seen.push(log.timestamp);
+        }
+        cursor = page.last().unwrap().timestamp;
+    }
+    assert_eq!(pages, 3, "eight records make three pages of three");
+    assert_eq!(seen.len(), 8, "every record was on exactly one page");
 }
 
 /// **Run every check against one backend.**
@@ -949,6 +1159,8 @@ fn check(storage: &dyn Storage) {
     the_metric_keeps_its_facts(storage);
     the_exemplars_and_the_counts_are_kept(storage);
     the_spans_are_the_spans(storage);
+    the_profiles_are_the_profiles(storage);
+    the_cold_tier_does_not_change_the_numbers(storage);
 }
 
 /// **A temporary directory** — each backend has a file of its own in it.
@@ -1066,13 +1278,13 @@ async fn the_endpoints_answer() {
     // the org of the caller ⇒ ⇒ ⇒.
     let request = logs_request(&records());
     let (resources, logs) = otel::logs_of(&request).unwrap();
-    db.write_otel(&org, &resources, &logs, &[], &[]).unwrap();
+    db.write_otel(&org, &resources, &logs, &[], &[], &[]).unwrap();
     let request = metrics_request(&points());
     let (resources, metrics) = otel::metrics_of(&request).unwrap();
-    db.write_otel(&org, &resources, &[], &metrics, &[]).unwrap();
+    db.write_otel(&org, &resources, &[], &metrics, &[], &[]).unwrap();
     let request = traces_request(&spans());
     let (resources, spans) = otel::spans_of(&request).unwrap();
-    db.write_otel(&org, &resources, &[], &[], &spans).unwrap();
+    db.write_otel(&org, &resources, &[], &[], &spans, &[]).unwrap();
 
     let state = sumimi_service::api::AppState::new(
         db.clone(),
@@ -1253,6 +1465,62 @@ async fn the_endpoints_answer() {
     let body = response.into_body().collect().await.unwrap().to_bytes();
     let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert!(answer["partialSuccess"].is_object(), "the answer is the standard's");
+
+    // --- the profiles receiver ---
+    //
+    // ⇒ ⇒ **The path is the standard's own** ⇒ ⇒ — the development path of
+    // the Alpha signal ⇒ ⇒ ⇒ — and the answer is the standard's answer ⇒ ⇒
+    // ⇒.
+    let payload = serde_json::json!({
+        "resourceProfiles": [{
+            "resource": {"attributes": [
+                {"key": "service.name", "value": {"stringValue": "checkout"}}
+            ]},
+            "scopeProfiles": [{"scope": {"name": "sumimi"}, "profiles": [{
+                "profileId": "AAAAAAAAAAAAAAAAAAAAAA==",
+                "timeNanos": T0.to_string(),
+                "durationNanos": "5000000000",
+                "stringTable": ["", "cpu", "nanoseconds"],
+                "sampleType": [{"typeStrindex": 1, "unitStrindex": 2}],
+                "sample": [{"locationsLength": 1, "value": ["1200"]}],
+                "attributes": [
+                    {"key": "profile.name", "value": {"stringValue": "checkout"}}
+                ],
+            }]}],
+        }]
+    });
+    let request = Request::builder()
+        .method("POST")
+        .uri("/v1development/profiles")
+        .header("authorization", format!("Bearer {token}"))
+        .header("content-type", "application/json")
+        .body(Body::from(serde_json::to_vec(&payload).unwrap()))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK, "the profiles are taken");
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert!(answer["partialSuccess"].is_object(), "the answer is the standard's");
+
+    // --- the page of profiles ---
+    let request = Request::builder()
+        .uri(format!("/api/otel/profiles?startAt={start}&endAt={end}"))
+        .header("authorization", format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let profiles = answer["profiles"].as_array().unwrap();
+    assert_eq!(profiles.len(), 1, "the profile is there");
+    assert_eq!(profiles[0]["profile_id"], serde_json::json!("00".repeat(16)));
+    // **The moment is text** ⇒ ⇒ — the nanoseconds do not fit in a JSON
+    // number ⇒ ⇒ ⇒.
+    assert_eq!(
+        profiles[0]["start_timestamp"].as_str().unwrap(),
+        T0.to_string()
+    );
 
     // --- the extent ---
     let request = Request::builder()

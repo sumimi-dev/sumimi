@@ -73,6 +73,13 @@ fn columns_of(table: &str) -> &'static [crate::schema::Column] {
         "website_event" => crate::schema::EVENT,
         "revenue" => crate::schema::REVENUE,
         "uptime_check" => crate::schema::UPTIME_CHECK,
+        // **The telemetry's own four** ⇒ ⇒ — the fact tables of the signals
+        // ⇒ ⇒ — the resources and the kinds stay in the hot file (they are
+        // small and every row points at one of them) ⇒ ⇒ ⇒.
+        "otel_log" => crate::schema::OTEL_LOG,
+        "otel_metric" => crate::schema::OTEL_METRIC,
+        "otel_span" => crate::schema::OTEL_SPAN,
+        "otel_profile" => crate::schema::OTEL_PROFILE,
         _ => &[],
     }
 }
@@ -293,6 +300,71 @@ pub const UPTIME_VERSION: &str = "v1";
 /// ⇒ ⇒ so the uptime gets a directory of its own ⇒ ⇒ **and the name is one
 /// no website can have** (the websites' ids are UUIDs) ⇒ ⇒ ⇒.
 pub const UPTIME_SITE: &str = "uptime";
+
+/// **The telemetry's tables** — the four that are read as scans.
+///
+/// **The telemetry is not a site either** ⇒ ⇒ — its rows are the org's ⇒ ⇒ —
+/// so the tables that grow without bound get their own tree, beside the
+/// uptime's ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **Only the fact tables are sharded** ⇒ ⇒ — the resources and the five
+/// kind tables stay in the hot file ⇒ ⇒ (they are small, and every row
+/// points at one of them ⇒ ⇒) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **There is no key** ⇒ ⇒ — the tables have none, and the owner has
+/// not decided on one ⇒ ⇒ — so the shards are ordered by **the moment and
+/// the resource** ⇒ ⇒ (the rows of one resource sit next to each other ⇒ ⇒
+/// and the resource's id is then a constant inside a group ⇒ ⇒) ⇒ ⇒ ⇒.
+pub const OTEL_TABLES: &[Sharded] = &[
+    Sharded {
+        table: "otel_log",
+        moment: "timestamp",
+        key_day: "timestamp, resource_id",
+        key_part: "timestamp, resource_id",
+        ids: false,
+        version: "v1",
+    },
+    Sharded {
+        table: "otel_metric",
+        moment: "timestamp",
+        key_day: "timestamp, resource_id",
+        key_part: "timestamp, resource_id",
+        ids: false,
+        version: "v1",
+    },
+    Sharded {
+        table: "otel_span",
+        moment: "start_timestamp",
+        key_day: "start_timestamp, resource_id",
+        key_part: "start_timestamp, resource_id",
+        ids: false,
+        version: "v1",
+    },
+    Sharded {
+        table: "otel_profile",
+        moment: "start_timestamp",
+        key_day: "start_timestamp, resource_id",
+        key_part: "start_timestamp, resource_id",
+        ids: false,
+        version: "v1",
+    },
+];
+
+/// **The telemetry's tree in the cold tier** — the directory it lives under.
+///
+/// **The telemetry is the org's data** ⇒ ⇒ — it is in the org's folder ⇒ ⇒
+/// — so its shards are in the org's cold root too ⇒ ⇒ ⇒.
+pub const OTEL_SITE: &str = "otel";
+
+/// **The telemetry's own version segment** — the shape of the telemetry is
+/// changed on its own schedule ⇒ ⇒ and the web's cold layer is not washed
+/// with it ⇒ ⇒ ⇒.
+///
+/// **The version is a directory, not a flag** ⇒ ⇒ — the shards of one version
+/// have one schema between them ⇒ ⇒ — so a shape that changes later starts
+/// a new tree and the old shards stay where they are (they are not read, and
+/// not migrated either) ⇒ ⇒ ⇒.
+pub const OTEL_VERSION: &str = "v1";
 
 /// The file that says a site has shards.
 ///
@@ -672,6 +744,29 @@ impl Cold {
     /// **The uptime's cold key** — the org, the tree and **its version**.
     pub fn uptime_key(&self, org: &str) -> String {
         format!("{org}/{UPTIME_SITE}/{UPTIME_VERSION}")
+    }
+
+    /// **The telemetry's cold key** — the org, the tree and **its version**.
+    ///
+    /// **It is the uptime's shape** ⇒ ⇒ — the org, the tree, the version ⇒
+    /// ⇒ — because the two are the same kind of thing: the data of an org,
+    /// and not of a website ⇒ ⇒ ⇒.
+    pub fn otel_key(&self, org: &str) -> String {
+        format!("{org}/{OTEL_SITE}/{OTEL_VERSION}")
+    }
+
+    /// **The telemetry's tree** — its own, inside the org's cold root.
+    pub fn otel_dir(&self, org: &str) -> PathBuf {
+        self.site_dir(&self.otel_key(org))
+    }
+
+    /// **The telemetry's rows, as the reports read them** — the shards of the
+    /// org's tree.
+    ///
+    /// `None` when the tree has no shards — the report then reads the hot
+    /// rows alone, which is what it did before the cold tier existed.
+    pub fn otel_read_expr(&self, org: &str, table: &str) -> Option<String> {
+        self.read_expr_at(&self.otel_dir(org), table)
     }
 
     /// Whether the directory has shards of that table.
@@ -1256,10 +1351,10 @@ fn seal_table(
         .query_row(
             &format!(
                 "SELECT count(*) FROM {source} \
-                 WHERE {moment} >= ? AND {moment} < ?",
-                moment = table.moment
+                 WHERE {condition}",
+                condition = day_condition(table),
             ),
-            duckdb::params![start, end],
+            duckdb::params_from_iter(day_values(table, start, end)),
             |row| row.get(0),
         )
         .with_context(|| format!("counting the rows of {name} on {day}"))?;
@@ -1337,13 +1432,13 @@ fn seal_table(
 
     conn.execute_batch(&format!(
         "COPY (SELECT * FROM {source} \
-           WHERE {moment} >= TIMESTAMP '{start}' AND {moment} < TIMESTAMP '{end}' \
+           WHERE {bounds} \
            ORDER BY {key}) \
          TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}}{version})",
         temporary.to_string_lossy().replace('\'', "''"),
+        bounds = day_bounds(table, start, end),
         ids = field_ids(table.table),
         key = table.key_day,
-        moment = table.moment,
         version = version_option(table.version)
     ))
     .with_context(|| format!("writing the shard of {name} for {day}"))?;
@@ -1376,6 +1471,95 @@ fn source_of(catalog: &str, table: &str) -> String {
         table.to_string()
     } else {
         format!("{catalog}.{table}")
+    }
+}
+
+/// **Is the table's moment a nanosecond one?** ⇒ ⇒ — the telemetry's are
+/// (OpenTelemetry's own unit) ⇒ ⇒ and the web's are microseconds ⇒ ⇒ ⇒.
+fn nano_moment(table: &Sharded) -> bool {
+    columns_of(table.table)
+        .iter()
+        .find(|column| column.name == table.moment)
+        .map(|column| column.kind == crate::schema::Kind::TimeNano)
+        .unwrap_or(false)
+}
+
+/// **The nanoseconds of a moment** — the epoch, in nanoseconds.
+///
+/// **The telemetry's moments are nanoseconds** ⇒ ⇒ — OpenTelemetry's own unit
+/// ⇒ ⇒ — so this is the number the engine's own moment is made of ⇒ ⇒ ⇒.
+pub fn nanos_of(moment: NaiveDateTime) -> i64 {
+    moment.and_utc().timestamp() * 1_000_000_000
+}
+
+/// **The microseconds of a moment** — the epoch, in microseconds.
+fn micros_of(moment: NaiveDateTime) -> i64 {
+    moment.and_utc().timestamp() * 1_000_000
+}
+
+/// **The two ends of a day, as the condition that says "the rows of this
+/// day"** — with the parameters that go with it.
+///
+/// **The telemetry's moments are nanoseconds** ⇒ ⇒ — the column is
+/// `TIMESTAMP_NS` ⇒ ⇒ and a plain timestamp would be cast with the
+/// session's timezone ⇒ ⇒ ⇒ — so the two ends are made with
+/// `make_timestamp_ns` ⇒ ⇒ ⇒. **The web's moments are microseconds** ⇒ ⇒
+/// and they stay the timestamps they always were ⇒ ⇒ ⇒.
+fn day_condition(table: &Sharded) -> String {
+    if nano_moment(table) {
+        format!(
+            "{moment} >= make_timestamp_ns(?) AND {moment} < make_timestamp_ns(?)",
+            moment = table.moment
+        )
+    } else {
+        format!(
+            "{moment} >= ? AND {moment} < ?",
+            moment = table.moment
+        )
+    }
+}
+
+/// **The values of the day's condition** — in the table's own unit.
+fn day_values(
+    table: &Sharded,
+    start: NaiveDateTime,
+    end: NaiveDateTime,
+) -> Vec<duckdb::types::Value> {
+    if nano_moment(table) {
+        vec![
+            duckdb::types::Value::BigInt(nanos_of(start)),
+            duckdb::types::Value::BigInt(nanos_of(end)),
+        ]
+    } else {
+        vec![
+            duckdb::types::Value::Timestamp(duckdb::types::TimeUnit::Microsecond, micros_of(start)),
+            duckdb::types::Value::Timestamp(duckdb::types::TimeUnit::Microsecond, micros_of(end)),
+        ]
+    }
+}
+
+/// **The two ends of a day, as the literals of a statement** — the same
+/// condition, written out.
+///
+/// **The COPY has no parameters** ⇒ ⇒ — so the two ends are written into the
+/// statement ⇒ ⇒ — and they are made the same way the condition makes them
+/// ⇒ ⇒ (the nanoseconds of the day, not a timestamp the session's timezone
+/// would shift) ⇒ ⇒ ⇒.
+fn day_bounds(table: &Sharded, start: NaiveDateTime, end: NaiveDateTime) -> String {
+    if nano_moment(table) {
+        format!(
+            "{moment} >= make_timestamp_ns({start}) AND {moment} < make_timestamp_ns({end})",
+            moment = table.moment,
+            start = nanos_of(start),
+            end = nanos_of(end),
+        )
+    } else {
+        format!(
+            "{moment} >= TIMESTAMP '{start}' AND {moment} < TIMESTAMP '{end}'",
+            moment = table.moment,
+            start = start,
+            end = end,
+        )
     }
 }
 
@@ -1561,7 +1745,12 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
 fn sharded_of(table: &str) -> &'static Sharded {
     match table {
         "uptime_check" => &UPTIME_TABLE,
-        _ => &TABLES[0],
+        // **The telemetry's own four** ⇒ ⇒ — each with its own moment and
+        // its own order ⇒ ⇒ ⇒.
+        _ => OTEL_TABLES
+            .iter()
+            .find(|sharded| sharded.table == table)
+            .unwrap_or(&TABLES[0]),
     }
 }
 
@@ -1774,6 +1963,120 @@ pub fn seal_due_uptime(
     Ok(total)
 }
 
+/// **Seal the days of the telemetry that are due** — the records of a day
+/// become shards, and the hot rows go after the shard has been read back.
+///
+/// **The telemetry is the org's data** ⇒ ⇒ — the rows are in the org's file
+/// ⇒ ⇒ — and its shards live in their own tree (see [`OTEL_SITE`]) ⇒ ⇒ ⇒.
+///
+/// **The three tables are sealed together** ⇒ ⇒ — a day is a day for all of
+/// them ⇒ ⇒ — and the day is **the log's day** ⇒ ⇒ (the log is the big one,
+/// and the metric and the span rows of a day belong to the same day) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The three states of a day** ⇒ ⇒ — published (it is sealed), waiting
+/// (the shard was written but the publication did not happen ⇒ ⇒ it goes
+/// into the upload again), or missing (it is written now) ⇒ ⇒ ⇒.
+pub fn seal_due_otel(
+    conn: &Connection,
+    cold: &Cold,
+    org: &str,
+    grace_days: i64,
+    today: NaiveDate,
+) -> Result<Sealed> {
+    let last = today - Duration::days(grace_days + 1);
+    let mut total = Sealed::default();
+
+    // **The tree is the org's** ⇒ ⇒ — the rows are in the org's file ⇒ ⇒ and
+    // their key is the org and the tree ⇒ ⇒ ⇒.
+    let key = cold.otel_key(org);
+    let alias = crate::db::org_alias(org);
+
+    // **The oldest record still in the hot tier** — the days before it are
+    // sealed already (their rows are gone).
+    //
+    // ⇒ ⇒ **The oldest of all the tables** ⇒ ⇒ — an org that sends metrics
+    // but no logs would have nothing sealed if the log's day was the one
+    // that decided ⇒ ⇒ ⇒.
+    let mut earliest: Option<NaiveDateTime> = None;
+    for table in OTEL_TABLES {
+        let oldest: Option<NaiveDateTime> = conn.query_row(
+            &format!("SELECT min({moment}) FROM {alias}.{name}", moment = table.moment, name = table.table),
+            [],
+            |row| row.get(0),
+        )?;
+        earliest = match (earliest, oldest) {
+            (Some(left), Some(right)) => Some(left.min(right)),
+            (left, right) => left.or(right),
+        };
+    }
+    let Some(earliest) = earliest else {
+        return Ok(total);
+    };
+
+    let mut day = earliest.date();
+    while day <= last {
+        let start = day.and_hms_opt(0, 0, 0).unwrap();
+        let end = start + Duration::days(1);
+        let part = part_start(day);
+
+        // **The three states of a day** — published, waiting, or not written
+        // yet.
+        let mut waiting = Vec::new();
+        let mut missing = false;
+        for table in OTEL_TABLES {
+            let published = cold
+                .part_dir(&key, part)
+                .join(Cold::shard_name(table.table, start, end));
+            if published.exists() {
+                continue;
+            }
+            let waiting_file = cold
+                .pending_dir(&key, part)
+                .join(Cold::shard_name(table.table, start, end));
+            if waiting_file.exists() {
+                // **Interrupted** — the shard was written but the upload or
+                // the publication did not happen ⇒ ⇒ it goes into the upload
+                // again, and it is not written a second time.
+                let rows = rows_of(conn, &waiting_file)?;
+                waiting.push(Shard {
+                    site: key.clone(),
+                    path: waiting_file,
+                    relative: published
+                        .strip_prefix(cold.site_dir(&key))
+                        .unwrap_or(&published)
+                        .to_path_buf(),
+                    start,
+                    end,
+                    rows,
+                });
+                continue;
+            }
+            missing = true;
+        }
+
+        if missing {
+            let mut sealed = Sealed::default();
+            for table in OTEL_TABLES {
+                seal_table(conn, cold, &key, table, day, 0, &mut sealed)?;
+            }
+            for shard in &sealed.shards {
+                // **Read it back.** A shard that was written but cannot be
+                // read — or that lost rows on the way — is not a backup.
+                verify(conn, &shard.path, shard.rows)?;
+            }
+            total.rows += sealed.rows;
+            total.shards.extend(sealed.shards);
+        } else {
+            total.rows += waiting.iter().map(|shard| shard.rows).sum::<i64>();
+            total.shards.extend(waiting);
+        }
+
+        total.days.push((key.clone(), day));
+        day += Duration::days(1);
+    }
+    Ok(total)
+}
+
 /// Merge the parts that are complete into one shard each.
 ///
 /// A part is **complete** when every one of its days has been sealed — that
@@ -1785,6 +2088,9 @@ pub fn seal_due_uptime(
 ///
 /// **The uptime's tree is merged too** ⇒ ⇒ its own directory, its own key
 /// (the target and the moment) ⇒ ⇒ ⇒.
+///
+/// **And the telemetry's tree** ⇒ ⇒ — the same way, in the org's folder ⇒
+/// ⇒ ⇒.
 pub fn merge_due(
     conn: &Connection,
     cold: &Cold,
@@ -1800,6 +2106,9 @@ pub fn merge_due(
     // **The uptime's tree is the org's** ⇒ ⇒ — one tree per org ⇒ ⇒ ⇒.
     for org in orgs {
         merged.extend(merge_tree(conn, cold, &cold.uptime_key(org), last)?);
+        // **The telemetry's tree is the org's too** ⇒ ⇒ — one tree per org
+        // ⇒ ⇒ and it is merged the same way ⇒ ⇒ ⇒.
+        merged.extend(merge_tree(conn, cold, &cold.otel_key(org), last)?);
     }
     Ok(merged)
 }

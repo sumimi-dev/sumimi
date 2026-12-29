@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTelemetry 接收端</title>
+<meta name="description" content="四个 OpenTelemetry 信号走 OTLP：collector 已经认识的地址，JSON 或 protobuf，HTTP 或 gRPC —— 日志、指标、链路与性能剖析。">
+<link rel="canonical" href="https://sumimi.dev/zh/telemetry/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="OpenTelemetry 接收端">
+<meta property="og:description" content="四个 OpenTelemetry 信号走 OTLP：collector 已经认识的地址，JSON 或 protobuf，HTTP 或 gRPC —— 日志、指标、链路与性能剖析。">
+<meta property="og:url" content="https://sumimi.dev/zh/telemetry/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OpenTelemetry 接收端">
+<meta name="twitter:description" content="四个 OpenTelemetry 信号走 OTLP：collector 已经认识的地址，JSON 或 protobuf，HTTP 或 gRPC —— 日志、指标、链路与性能剖析。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "OpenTelemetry 接收端", "description": "四个 OpenTelemetry 信号走 OTLP：collector 已经认识的地址，JSON 或 protobuf，HTTP 或 gRPC —— 日志、指标、链路与性能剖析。", "url": "https://sumimi.dev/zh/telemetry/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "OpenTelemetry 接收端", "item": "https://sumimi.dev/zh/telemetry/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/telemetry/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/telemetry/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/telemetry/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../docs/" aria-current="page">文档</a></li>
+        <li><a href="../blog/">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../telemetry/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+      <aside class="docs-rail">
+        <p class="rail-title">文档</p>
+        <nav class="rail-nav" aria-label="文档">
+          <p class="rail-group">概览</p>
+          <a href="../docs/">概览</a>
+          <p class="rail-group">上手</p>
+          <a href="../install/">安装</a>
+          <a href="../self-host/">自托管</a>
+          <p class="rail-group">使用</p>
+          <a href="../tracker/">采集器</a>
+          <a href="../api/">HTTP API</a>
+          <a href="../cli/">命令行</a>
+          <p class="rail-group">遥测</p>
+          <a href="./" aria-current="page">OpenTelemetry</a>
+          <p class="rail-group">参考</p>
+          <a href="../memory/">内存与容量</a>
+          <a href="../privacy/">隐私</a>
+          <a href="../faq/">常见问题</a>
+        </nav>
+      </aside>
+      <article class="docs-body">
+
+    <h1 class="page-title">OpenTelemetry</h1>
+    <p class="page-lede">
+      Sumimi 用 OTLP 收 OpenTelemetry 的信号 —— collector 本来就认识的地址，JSON 或 protobuf，
+      HTTP 或 gRPC。collector、agent，或者任何一个说 OTLP 的客户端，都可以把日志、指标、链路与
+      性能剖析发过来，不必知道 Sumimi 是什么：路径是标准自己的路径，落下来的行也是标准自己的行。
+    </p>
+
+    <h2>四个接收端</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>信号</th><th>路径</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>日志</td>
+            <td><code>POST /v1/logs</code></td>
+            <td>标准自己的路径。</td>
+          </tr>
+          <tr>
+            <td>指标</td>
+            <td><code>POST /v1/metrics</code></td>
+            <td>标准自己的路径。</td>
+          </tr>
+          <tr>
+            <td>链路</td>
+            <td><code>POST /v1/traces</code></td>
+            <td>标准自己的路径。</td>
+          </tr>
+          <tr>
+            <td>性能剖析</td>
+            <td><code>POST /v1development/profiles</code></td>
+            <td>
+              标准的<em>开发中</em>路径 —— profiles 这个信号还是
+              <a href="https://opentelemetry.io/docs/specs/otel/document-status/">Alpha</a>，
+              所以标准给了它一个带版本的路径。
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      每个接收端都按调用方要的那种编码来收：<code>content-type</code> 说它是哪一种。
+      <code>application/x-protobuf</code> 是 collector 的默认，<code>application/json</code> 是
+      同一条消息的标准 JSON 编码，gzip 的请求体会先解开再读。
+    </p>
+    <p>
+      接收端与 API 的其余部分用同一套凭据 —— 一个 bearer token，会话或 API key 都行 ——
+      遥测数据落在这个调用方所属的 org 里。
+    </p>
+
+    <h2>gRPC 的服务名</h2>
+    <p>
+      标准也定义了 gRPC，消息体还是那个 protobuf，前面多一层 gRPC 的帧：
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>信号</th><th>服务</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>日志</td>
+            <td><code>/opentelemetry.proto.collector.logs.v1.LogsService/Export</code></td>
+          </tr>
+          <tr>
+            <td>指标</td>
+            <td><code>/opentelemetry.proto.collector.metrics.v1.MetricsService/Export</code></td>
+          </tr>
+          <tr>
+            <td>链路</td>
+            <td><code>/opentelemetry.proto.collector.trace.v1.TraceService/Export</code></td>
+          </tr>
+          <tr>
+            <td>性能剖析</td>
+            <td><code>/opentelemetry.proto.collector.profiles.v1development.ProfilesService/Export</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      导出的回答是标准自己的：一个空对象，里面一个 <code>partialSuccess</code>，表示什么都没被
+      丢下，编码与请求一样。gRPC 的调用把同样的话放在 trailers 里。
+    </p>
+
+    <h2>留了什么</h2>
+    <p>
+      每个信号有自己的一张表 —— <code>otel_log</code>、<code>otel_metric</code>、
+      <code>otel_span</code> 和 <code>otel_profile</code> —— 而这些行所指向的 resource 也是一行，
+      用它的属性的哈希来认。名字都是 OpenTelemetry 自己的：时间戳是纳秒，severity 是 OTel 的数字，
+      span 的 trace id 与 span id 是十六进制。
+    </p>
+    <p>
+      属性放进三张 map —— 文本的、数字的和日期的 —— 键就是它带来的那个带点的名字，所以
+      <code>service.name</code> 就是 <code>service.name</code>，不是单独一列。常用的那几个会被提出来：
+      查询筛的是 <code>service_name</code>，不是一张 map。
+    </p>
+    <p>
+      记录里笨重的部分整体留着，就是它们进来的那份 JSON：span 的 events 与 links、指标点的
+      exemplars、性能剖析的 samples —— 剖析自己的那几张表也放在旁边，因为 sample 是按索引指着
+      它们的。
+    </p>
+
+    <h2>读回来</h2>
+    <p>
+      遥测数据是从面板自己的接口读回来的，窗口与筛法都跟 API 的其余部分一样：
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>接口</th><th>回答什么</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>GET /api/otel/logs</code></td><td>日志记录的一页，最新的在前。</td></tr>
+          <tr><td><code>GET /api/otel/metrics</code></td><td>指标点，最新的在前。</td></tr>
+          <tr><td><code>GET /api/otel/spans</code></td><td>一条链路的 spans，最早的在前。</td></tr>
+          <tr><td><code>GET /api/otel/profiles</code></td><td>性能剖析的一页，最新的在前。</td></tr>
+          <tr><td><code>GET /api/otel/overview</code></td><td>按 resource、按时间桶、按 severity 的计数。</td></tr>
+          <tr><td><code>GET /api/otel/series</code></td><td>一个指标的序列。</td></tr>
+          <tr><td><code>GET /api/otel/metric-names</code></td><td>一个窗口里的指标名。</td></tr>
+          <tr><td><code>GET /api/otel/resources</code></td><td>这些遥测说的是谁。</td></tr>
+          <tr><td><code>GET /api/otel/extent</code></td><td>遥测在哪儿 —— 最早与最晚的那一刻。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      四个引擎 —— DuckDB、SQLite、PostgreSQL 与 ClickHouse —— 留着同样的表，给出同样的数；
+      语句只写一遍，各引擎用自己的方言跑它。
+    </p>
+
+    <p class="footnote">
+      接收端属于 Apache-2.0 授权的 Sumimi 的一部分。OpenTelemetry 的名字、路径与载荷都是
+      OpenTelemetry 项目自己的。
+    </p>
+
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 授权。自托管、无 Cookie、不回传遥测。</p>
+    <ul>
+      <li><a href="../">首页</a></li>
+      <li><a href="../docs/">文档</a></li>
+      <li><a href="../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

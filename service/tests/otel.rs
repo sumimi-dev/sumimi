@@ -9,7 +9,7 @@
 //! own) and the **moments** (the timestamps are nanoseconds, and the web's
 //! are microseconds — the two are not to be confused).
 
-use sumimi_service::otel::{self, ExportLogsRequest, ExportMetricsRequest};
+use sumimi_service::otel::{self, ExportLogsRequest, ExportMetricsRequest, ExportProfilesRequest};
 use sumimi_service::pool::Db;
 use sumimi_service::storage::Storage;
 
@@ -93,6 +93,92 @@ const METRICS: &str = r#"{
   }]
 }"#;
 
+/// **A profiles payload, in OTel's own JSON** ⇒ ⇒ — the development path's
+/// own shape ⇒ ⇒ ⇒.
+const PROFILES: &str = r#"{
+  "resourceProfiles": [{
+    "resource": {
+      "attributes": [
+        {"key": "service.name", "value": {"stringValue": "checkout"}},
+        {"key": "host.name", "value": {"stringValue": "node-3"}}
+      ]
+    },
+    "scopeProfiles": [{
+      "scope": {"name": "sumimi", "version": "0.14.0"},
+      "profiles": [{
+        "profileId": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "timeNanos": "1794000000000000000",
+        "durationNanos": "5000000000",
+        "periodType": {"typeStrindex": 1, "unitStrindex": 2},
+        "period": "10000000",
+        "commentStrindices": [3],
+        "stringTable": ["", "cpu", "nanoseconds", "the hot path"],
+        "sampleType": [{"typeStrindex": 1, "unitStrindex": 2}],
+        "sample": [{
+          "locationsStartIndex": 0,
+          "locationsLength": 1,
+          "value": ["1200"],
+          "attributeIndices": [0]
+        }],
+        "attributeTable": [
+          {"key": "thread.name", "value": {"stringValue": "worker-3"}}
+        ],
+        "attributes": [
+          {"key": "profile.name", "value": {"stringValue": "checkout"}}
+        ],
+        "droppedAttributesCount": 2,
+        "originalPayloadFormat": "pprof",
+        "originalPayload": "CAE="
+      }]
+    }]
+  }]
+}"#;
+
+/// **A profiles payload becomes rows** ⇒ ⇒ — the profile's own fields are
+/// kept ⇒ ⇒ ⇒ — and the samples are one column of JSON ⇒ ⇒ ⇒.
+#[test]
+fn an_otlp_profiles_payload_becomes_rows() {
+    let path = temp_db("profiles");
+    let db = Db::open(&path, "256MB").unwrap();
+
+    let request: ExportProfilesRequest = serde_json::from_str(PROFILES).unwrap();
+    let (resources, profiles) = otel::profiles_of(&request).unwrap();
+    assert_eq!(resources.len(), 1, "one resource");
+    assert_eq!(profiles.len(), 1, "one profile");
+
+    db.write_otel(ORG, &resources, &[], &[], &[], &profiles).unwrap();
+
+    let query = sumimi_service::otel::OtelQuery::new(ORG, 0, i64::MAX / 4, 60_000_000_000);
+    let rows = db.otel_profiles(&query).unwrap();
+    assert_eq!(rows.len(), 1, "the profile came back");
+    let profile = &rows[0];
+    // **The id is hex** — the same spelling the trace's ids use.
+    assert_eq!(profile.profile_id, "00".repeat(16));
+    // **The moments** — nanoseconds.
+    assert_eq!(profile.start_timestamp, 1_794_000_000_000_000_000);
+    assert_eq!(profile.duration_nanos, Some(5_000_000_000));
+    // **The period** — the kind and the count.
+    assert_eq!(profile.period, Some(10_000_000));
+    assert!(profile.period_type.as_deref().unwrap().contains("cpu"));
+    // **The comment** — the string it points at.
+    assert_eq!(
+        profile.comment.as_deref(),
+        Some(r#"["the hot path"]"#)
+    );
+    // **The samples** — one column of JSON.
+    assert!(profile.sample.as_deref().unwrap().contains("1200"));
+    // **The payload the producer sent**.
+    assert_eq!(profile.original_payload_format.as_deref(), Some("pprof"));
+    assert_eq!(profile.original_payload.as_deref(), Some("CAE="));
+    // **The attributes** — in the text map.
+    assert_eq!(
+        profile.attributes.string.get("profile.name").map(String::as_str),
+        Some("checkout")
+    );
+
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
 /// **A log payload becomes rows** — the names are OTel's, the moments are
 /// nanoseconds, and the state machine's bones and skin have their columns.
 #[test]
@@ -105,7 +191,7 @@ fn an_otlp_log_payload_becomes_rows() {
     assert_eq!(resources.len(), 1, "one resource");
     assert_eq!(logs.len(), 1, "one log record");
 
-    db.write_otel(ORG, &resources, &logs, &[], &[]).unwrap();
+    db.write_otel(ORG, &resources, &logs, &[], &[], &[]).unwrap();
 
     // **The record is there** — with its moments, its severity and its body.
     let read = db.otel_logs(ORG, 10).unwrap();
@@ -172,7 +258,7 @@ fn the_well_known_attributes_become_columns() {
 
     let request: ExportLogsRequest = serde_json::from_str(LOGS).unwrap();
     let (resources, logs) = otel::logs_of(&request).unwrap();
-    db.write_otel(ORG, &resources, &logs, &[], &[]).unwrap();
+    db.write_otel(ORG, &resources, &logs, &[], &[], &[]).unwrap();
 
     // **The host's own table** — the columns are the semantic conventions'.
     let alias = sumimi_service::db::org_alias(ORG);
@@ -227,7 +313,7 @@ fn an_otlp_metric_payload_becomes_rows() {
     assert_eq!(resources.len(), 1, "one resource");
     assert_eq!(metrics.len(), 2, "two points");
 
-    db.write_otel(ORG, &resources, &[], &metrics, &[]).unwrap();
+    db.write_otel(ORG, &resources, &[], &metrics, &[], &[]).unwrap();
 
     let read = db.otel_metrics(ORG, None, 10).unwrap();
     assert_eq!(read.len(), 2, "the points came back");
@@ -293,8 +379,8 @@ fn the_same_resource_twice() {
     let request: ExportLogsRequest = serde_json::from_str(LOGS).unwrap();
     let (resources, logs) = otel::logs_of(&request).unwrap();
 
-    db.write_otel(ORG, &resources, &logs, &[], &[]).unwrap();
-    db.write_otel(ORG, &resources, &logs, &[], &[])
+    db.write_otel(ORG, &resources, &logs, &[], &[], &[]).unwrap();
+    db.write_otel(ORG, &resources, &logs, &[], &[], &[])
         .expect("the second write must not fail");
 
     // **And the resource is still one** — the second write landed on the row

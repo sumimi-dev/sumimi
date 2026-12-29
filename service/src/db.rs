@@ -184,6 +184,7 @@ pub const ORG_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("otel_metric", crate::schema::OTEL_METRIC),
     ("otel_log", crate::schema::OTEL_LOG),
     ("otel_span", crate::schema::OTEL_SPAN),
+    ("otel_profile", crate::schema::OTEL_PROFILE),
 ];
 
 /// The tables of a **site's** file: the facts.

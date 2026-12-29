@@ -119,7 +119,11 @@ pub trait Dialect {
     /// of the table** (`o_….otel_log`) ⇒ ⇒ — the ones that keep everything in
     /// one database do not (`otel_log`), and the org is a column there ⇒ ⇒
     /// ⇒.
-    fn otel_table(&self, org_id: &str, table: &str) -> String;
+    ///
+    /// ⇒ ⇒ **The source and the qualifier are apart** ⇒ ⇒ — the cold tier
+    /// reads the hot rows and the shards as one table, and that table has no
+    /// name of its own ⇒ ⇒ ⇒ (see [`OtelTable`]) ⇒ ⇒ ⇒.
+    fn otel_table(&self, org_id: &str, table: &str) -> OtelTable;
 
     /// **A moment in nanoseconds, as the column's own type.**
     ///
@@ -138,7 +142,10 @@ pub trait Dialect {
     /// ⇒ ⇒ **The column is named with its table** ⇒ ⇒ — ClickHouse reads an
     /// alias in the same list as the column it is made of ⇒ ⇒ ⇒ — so the
     /// name has to be the whole one ⇒ ⇒ ⇒.
-    fn epoch_ns(&self, table: &str, column: &str) -> String;
+    ///
+    /// ⇒ ⇒ **The name is the qualifier** ⇒ ⇒ — the table's own name, or the
+    /// alias the cold tier's union is given ⇒ ⇒ ⇒.
+    fn epoch_ns(&self, qualifier: &str, column: &str) -> String;
 
     /// **The bucket a moment in nanoseconds falls into.**
     ///
@@ -672,6 +679,38 @@ pub fn revenue(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
 // The telemetry
 // --------------------------------------------------------------------------------------
 
+/// **The telemetry's table, as a statement names it** — the source and the
+/// qualifier.
+///
+/// **The source is what the statement reads from** ⇒ ⇒ — the table itself,
+/// or the union of the hot rows and the cold ones ⇒ ⇒ ⇒.
+///
+/// **The qualifier is how a column of it is named** ⇒ ⇒ — the table's own
+/// name, or the alias the union is given ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The two are apart because the union has no name** ⇒ ⇒ — the cold
+/// tier reads the hot rows and the shards as **one table** ⇒ ⇒ — and a
+/// statement has to be able to say "the moment of that table" either way ⇒ ⇒
+/// ⇒.
+#[derive(Debug, Clone)]
+pub struct OtelTable {
+    /// The source — what the statement reads from (`FROM {source}`).
+    pub source: String,
+    /// The qualifier — how a column of the source is named
+    /// (`{qualifier}.{column}`).
+    pub qualifier: String,
+}
+
+impl OtelTable {
+    /// **A table of its own** — the source and the qualifier are the same.
+    pub fn named(name: &str) -> Self {
+        OtelTable {
+            source: name.to_string(),
+            qualifier: name.to_string(),
+        }
+    }
+}
+
 /// **The conditions of a telemetry read** — and the values that go with them.
 ///
 /// The clause and the values are built together, so a backend cannot ask for
@@ -699,8 +738,8 @@ impl OtelFilters {
     /// **The org is a condition in every engine** ⇒ ⇒ — the engines that keep
     /// one file per org have the column too, and the ones that keep one
     /// database need it ⇒ ⇒ ⇒.
-    pub fn window(query: &OtelQuery, table: &str, dialect: &dyn Dialect) -> Self {
-        Self::window_at(query, table, "timestamp", dialect)
+    pub fn window(query: &OtelQuery, qualifier: &str, dialect: &dyn Dialect) -> Self {
+        Self::window_at(query, qualifier, "timestamp", dialect)
     }
 
     /// **The window, on the column that holds the moment** ⇒ ⇒ — the log
@@ -708,7 +747,7 @@ impl OtelFilters {
     /// `start_timestamp` ⇒ ⇒ ⇒ ⇒.
     pub fn window_at(
         query: &OtelQuery,
-        table: &str,
+        qualifier: &str,
         column: &str,
         dialect: &dyn Dialect,
     ) -> Self {
@@ -722,7 +761,7 @@ impl OtelFilters {
         // nanoseconds) ⇒ ⇒ ⇒ — and ClickHouse reads that alias in the
         // conditions ⇒ ⇒ ⇒ — so the condition names the whole column ⇒ ⇒
         // ⇒.
-        let at = format!("{table}.{column}");
+        let at = format!("{qualifier}.{column}");
         filters.push_time(&at, ">=", query.start_nanos, dialect);
         filters.push_time(&at, "<", query.end_nanos, dialect);
         // **The resources are a list** ⇒ ⇒ — a service is a set of pods ⇒ ⇒
@@ -747,8 +786,8 @@ impl OtelFilters {
     ///
     /// ⇒ ⇒ **The moment of a span is when it began** ⇒ ⇒ — `start_timestamp`
     /// ⇒ ⇒ ⇒ — so the window holds the spans that began in it ⇒ ⇒ ⇒.
-    pub fn spans(query: &OtelQuery, table: &str, dialect: &dyn Dialect) -> Self {
-        let mut filters = Self::window_at(query, table, "start_timestamp", dialect);
+    pub fn spans(query: &OtelQuery, qualifier: &str, dialect: &dyn Dialect) -> Self {
+        let mut filters = Self::window_at(query, qualifier, "start_timestamp", dialect);
         // **One trace** ⇒ ⇒ — the chain of one request ⇒ ⇒ ⇒.
         if let Some(trace) = query.trace_id.as_ref().filter(|t| !t.is_empty()) {
             filters.push_text("trace_id", trace, dialect);
@@ -758,8 +797,8 @@ impl OtelFilters {
 
     /// **The page of logs** — the window's conditions, and the severity, the
     /// text and the cursor.
-    pub fn logs(query: &OtelQuery, table: &str, dialect: &dyn Dialect) -> Self {
-        let mut filters = OtelFilters::window(query, table, dialect);
+    pub fn logs(query: &OtelQuery, qualifier: &str, dialect: &dyn Dialect) -> Self {
+        let mut filters = OtelFilters::window(query, qualifier, dialect);
         // **The severities are a list** ⇒ ⇒ — the reader picks the bands
         // they want ⇒ ⇒ ⇒ — and a range would bring the bands in between
         // along with it ⇒ ⇒ ⇒ ⇒.
@@ -788,7 +827,7 @@ impl OtelFilters {
             filters.values.push(Param::Text(text.to_lowercase()));
         }
         if let Some(before) = query.before_nanos {
-            let at = format!("{table}.timestamp");
+            let at = format!("{qualifier}.timestamp");
             filters.push_time(&at, "<", before, dialect);
         }
         filters
@@ -842,16 +881,16 @@ impl OtelFilters {
 /// the same numbers ⇒ ⇒ ⇒.
 pub fn otel_overview_resources(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let table = dialect.otel_table(&query.org_id, "otel_log");
-    let filters = OtelFilters::window(query, &table, dialect);
+    let filters = OtelFilters::window(query, &table.qualifier, dialect);
     let sql = format!(
         "SELECT resource_id,
                 COUNT(*) AS logs,
                 COUNT(CASE WHEN severity_number >= {error} THEN 1 END) AS errors
-         FROM {table} WHERE {where_clause}
+         FROM {source} WHERE {where_clause}
          GROUP BY resource_id
          ORDER BY logs DESC, resource_id ASC",
         error = crate::otel::ERROR_SEVERITY,
-        table = table,
+        source = table.source,
         where_clause = filters.clause(),
     );
     Statement::of(sql, filters.values().to_vec())
@@ -860,17 +899,17 @@ pub fn otel_overview_resources(query: &OtelQuery, dialect: &dyn Dialect) -> Stat
 /// **The counts per resource, per bucket** — the overview's chart.
 pub fn otel_overview_buckets(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let table = dialect.otel_table(&query.org_id, "otel_log");
-    let filters = OtelFilters::window(query, &table, dialect);
+    let filters = OtelFilters::window(query, &table.qualifier, dialect);
     let sql = format!(
         "SELECT resource_id, {bucket} AS at_nanos,
                 COUNT(*) AS logs,
                 COUNT(CASE WHEN severity_number >= {error} THEN 1 END) AS errors
-         FROM {table} WHERE {where_clause}
+         FROM {source} WHERE {where_clause}
          GROUP BY resource_id, at_nanos
          ORDER BY at_nanos ASC, resource_id ASC",
-        bucket = dialect.ns_bucket(&dialect.epoch_ns(&table, "timestamp"), query.bucket_nanos),
+        bucket = dialect.ns_bucket(&dialect.epoch_ns(&table.qualifier, "timestamp"), query.bucket_nanos),
         error = crate::otel::ERROR_SEVERITY,
-        table = table,
+        source = table.source,
         where_clause = filters.clause(),
     );
     Statement::of(sql, filters.values().to_vec())
@@ -879,13 +918,13 @@ pub fn otel_overview_buckets(query: &OtelQuery, dialect: &dyn Dialect) -> Statem
 /// **The counts per severity** — the overview's second screen.
 pub fn otel_overview_severity(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let table = dialect.otel_table(&query.org_id, "otel_log");
-    let filters = OtelFilters::window(query, &table, dialect);
+    let filters = OtelFilters::window(query, &table.qualifier, dialect);
     let sql = format!(
         "SELECT severity_number, MAX(severity_text) AS severity_text, COUNT(*) AS logs
-         FROM {table} WHERE {where_clause}
+         FROM {source} WHERE {where_clause}
          GROUP BY severity_number
          ORDER BY logs DESC, severity_number ASC",
-        table = table,
+        source = table.source,
         where_clause = filters.clause(),
     );
     Statement::of(sql, filters.values().to_vec())
@@ -898,18 +937,18 @@ pub fn otel_overview_severity(query: &OtelQuery, dialect: &dyn Dialect) -> State
 /// way wherever it was written ⇒ ⇒ ⇒.
 pub fn otel_log_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let table = dialect.otel_table(&query.org_id, "otel_log");
-    let filters = OtelFilters::logs(query, &table, dialect);
+    let filters = OtelFilters::logs(query, &table.qualifier, dialect);
     let sql = format!(
         "SELECT resource_id, scope_name, scope_version, {at} AS timestamp, {observed} AS observed_timestamp,
                 severity_number, severity_text, body, trace_id, span_id, flags,
                 attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment,
                 event_name, dropped_attributes_count
-         FROM {table} WHERE {where_clause}
+         FROM {source} WHERE {where_clause}
          ORDER BY {at} DESC
          LIMIT {limit}",
-        at = dialect.epoch_ns(&table, "timestamp"),
-        observed = dialect.epoch_ns(&table, "observed_timestamp"),
-        table = table,
+        at = dialect.epoch_ns(&table.qualifier, "timestamp"),
+        observed = dialect.epoch_ns(&table.qualifier, "observed_timestamp"),
+        source = table.source,
         where_clause = filters.clause(),
         limit = query.limit.clamp(1, 1000),
     );
@@ -923,19 +962,44 @@ pub fn otel_log_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
 /// written ⇒ ⇒ ⇒ ⇒.
 pub fn otel_span_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let table = dialect.otel_table(&query.org_id, "otel_span");
-    let filters = OtelFilters::spans(query, &table, dialect);
+    let filters = OtelFilters::spans(query, &table.qualifier, dialect);
     let sql = format!(
         "SELECT resource_id, scope_name, scope_version, trace_id, span_id, parent_span_id, name, kind,
                 {start} AS start_timestamp, {end} AS end_timestamp,
                 status_code, status_message, flags,
                 dropped_attributes_count, dropped_events_count, dropped_links_count, trace_state,
                 events, links, attrs_string, attrs_number, attrs_date
-         FROM {table} WHERE {where_clause}
+         FROM {source} WHERE {where_clause}
          ORDER BY {start} ASC
          LIMIT {limit}",
-        start = dialect.epoch_ns(&table, "start_timestamp"),
-        end = dialect.epoch_ns(&table, "end_timestamp"),
-        table = table,
+        start = dialect.epoch_ns(&table.qualifier, "start_timestamp"),
+        end = dialect.epoch_ns(&table.qualifier, "end_timestamp"),
+        source = table.source,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The page of profiles** — the newest first.
+///
+/// ⇒ ⇒ **The moment of a profile is when it was taken** ⇒ ⇒ — the profile's
+/// own `start_timestamp` ⇒ ⇒ ⇒ — and the moments are counted in the
+/// statement ⇒ ⇒ (the same as the log page's) ⇒ ⇒ ⇒.
+pub fn otel_profiles_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_profile");
+    let filters = OtelFilters::window_at(query, &table.qualifier, "start_timestamp", dialect);
+    let sql = format!(
+        "SELECT resource_id, scope_name, scope_version, profile_id,
+                {start} AS start_timestamp, duration_nanos, period_type, period,
+                comment, sample_type, sample, profile_tables,
+                original_payload_format, original_payload, dropped_attributes_count,
+                attrs_string, attrs_number, attrs_date
+         FROM {source} WHERE {where_clause}
+         ORDER BY {start} DESC
+         LIMIT {limit}",
+        start = dialect.epoch_ns(&table.qualifier, "start_timestamp"),
+        source = table.source,
         where_clause = filters.clause(),
         limit = query.limit.clamp(1, 1000),
     );
@@ -952,9 +1016,9 @@ pub fn otel_extent(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let filters = OtelFilters::org(query, dialect);
     let sql = format!(
         "SELECT MIN({at}) AS start_nanos, MAX({at}) AS end_nanos \
-         FROM {table} WHERE {where_clause}",
-        at = dialect.epoch_ns(&table, "timestamp"),
-        table = table,
+         FROM {source} WHERE {where_clause}",
+        at = dialect.epoch_ns(&table.qualifier, "timestamp"),
+        source = table.source,
         where_clause = filters.clause(),
     );
     Statement::of(sql, filters.values().to_vec())
@@ -973,7 +1037,7 @@ pub fn otel_extent(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
 /// observation, so the same four numbers say the same thing there ⇒ ⇒ ⇒.
 pub fn otel_metric_series(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let table = dialect.otel_table(&query.org_id, "otel_metric");
-    let mut filters = OtelFilters::window(query, &table, dialect);
+    let mut filters = OtelFilters::window(query, &table.qualifier, dialect);
     filters.push_text(
         "name",
         query.metric_name.as_deref().unwrap_or_default(),
@@ -992,12 +1056,12 @@ pub fn otel_metric_series(query: &OtelQuery, dialect: &dyn Dialect) -> Statement
                 SUM(COALESCE(sum, value)) AS total,
                 MIN(COALESCE(min, value)) AS smallest,
                 MAX(COALESCE(max, value)) AS largest
-         FROM {table} WHERE {where_clause}
+         FROM {source} WHERE {where_clause}
          GROUP BY at_nanos, resource_id, series_key
          ORDER BY at_nanos ASC, resource_id ASC, series_key ASC",
-        bucket = dialect.ns_bucket(&dialect.epoch_ns(&table, "timestamp"), query.bucket_nanos),
+        bucket = dialect.ns_bucket(&dialect.epoch_ns(&table.qualifier, "timestamp"), query.bucket_nanos),
         key = key,
-        table = table,
+        source = table.source,
         where_clause = filters.clause(),
     );
     Statement::of(sql, filters.values().to_vec())
@@ -1006,14 +1070,14 @@ pub fn otel_metric_series(query: &OtelQuery, dialect: &dyn Dialect) -> Statement
 /// **The names of the metrics** — over the window.
 pub fn otel_metric_names(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let table = dialect.otel_table(&query.org_id, "otel_metric");
-    let filters = OtelFilters::window(query, &table, dialect);
+    let filters = OtelFilters::window(query, &table.qualifier, dialect);
     let sql = format!(
         "SELECT name, MAX(kind) AS kind, MAX(unit) AS unit,
                 COUNT(*) AS points, COUNT(DISTINCT resource_id) AS resources
-         FROM {table} WHERE {where_clause}
+         FROM {source} WHERE {where_clause}
          GROUP BY name
          ORDER BY points DESC, name ASC",
-        table = table,
+        source = table.source,
         where_clause = filters.clause(),
     );
     Statement::of(sql, filters.values().to_vec())
@@ -1077,11 +1141,11 @@ mod tests {
         fn revenue_table(&self, _website_id: &str) -> String {
             "revenue".to_string()
         }
-        fn otel_table(&self, _org_id: &str, table: &str) -> String {
-            table.to_string()
+        fn otel_table(&self, _org_id: &str, table: &str) -> OtelTable {
+            OtelTable::named(table)
         }
-        fn epoch_ns(&self, table: &str, column: &str) -> String {
-            format!("{table}.{column}")
+        fn epoch_ns(&self, qualifier: &str, column: &str) -> String {
+            format!("{qualifier}.{column}")
         }
         fn ns_moment(&self, expr: &str) -> String {
             expr.to_string()
