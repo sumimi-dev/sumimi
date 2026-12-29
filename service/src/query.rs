@@ -702,8 +702,20 @@ impl OtelFilters {
         let at = format!("{table}.timestamp");
         filters.push_time(&at, ">=", query.start_nanos, dialect);
         filters.push_time(&at, "<", query.end_nanos, dialect);
-        if let Some(resource) = query.resource_id.as_ref().filter(|r| !r.is_empty()) {
-            filters.push_text("resource_id", resource, dialect);
+        // **The resources are a list** ⇒ ⇒ — a service is a set of pods ⇒ ⇒
+        // ⇒ — and the pods are the resources ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+        // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        if !query.resource_ids.is_empty() {
+            let placeholders: Vec<String> = (0..query.resource_ids.len())
+                .map(|index| dialect.placeholder(filters.values.len() + index + 1))
+                .collect();
+            filters.clauses.push(format!(
+                "resource_id IN ({})",
+                placeholders.join(", ")
+            ));
+            for resource in &query.resource_ids {
+                filters.values.push(Param::Text(resource.clone()));
+            }
         }
         filters
     }

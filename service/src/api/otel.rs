@@ -78,7 +78,10 @@ pub struct OtelReadQuery {
     pub end_at: Option<i64>,
     /// The width of one bucket — milliseconds.
     pub bucket: Option<i64>,
-    /// Only this resource.
+    /// **Only these resources** — the ids, comma-separated.
+    ///
+    /// ⇒ ⇒ **More than one** ⇒ ⇒ — a service is a set of pods, and the pods
+    /// are the resources ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
     pub resource: Option<String>,
     /// **Only the records of these severities** — a comma-separated list of
     /// OTel's own numbers (`9,13,17`).
@@ -195,9 +198,17 @@ fn query_of(org: &str, window: &Window, query: &OtelReadQuery) -> crate::otel::O
         window.end_nanos,
         window.bucket_nanos,
     );
-    if let Some(resource) = query.resource.as_ref().filter(|r| !r.is_empty()) {
-        request.resource_id = Some(resource.clone());
-    }
+    // **The ids come as a list** ⇒ ⇒ — the pods of a service ⇒ ⇒ ⇒.
+    request.resource_ids = query
+        .resource
+        .as_deref()
+        .map(|list| {
+            list.split(',')
+                .map(|one| one.trim().to_string())
+                .filter(|one| !one.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
     request.severities = severities_of(query.severities.as_deref());
     if let Some(text) = query.q.as_ref().filter(|t| !t.is_empty()) {
         request.text = Some(text.clone());

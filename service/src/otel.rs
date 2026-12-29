@@ -1177,8 +1177,12 @@ pub struct OtelQuery {
     /// so the buckets of two resources line up, and so do the buckets of two
     /// requests ⇒ ⇒ ⇒.
     pub bucket_nanos: i64,
-    /// Only this resource.
-    pub resource_id: Option<String>,
+    /// **Only these resources** ⇒ ⇒ — the ids, more than one ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **A list, not one** ⇒ ⇒ — a service is a set of pods ⇒ ⇒ ⇒ — and
+    /// the pods are the resources ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    pub resource_ids: Vec<String>,
     /// **Only the records of these severities** — the numbers themselves.
     ///
     /// ⇒ ⇒ **A list, not a range** ⇒ ⇒ — the reader picks whole bands
@@ -1215,7 +1219,7 @@ impl OtelQuery {
             start_nanos,
             end_nanos,
             bucket_nanos,
-            resource_id: None,
+            resource_ids: Vec::new(),
             severities: Vec::new(),
             text: None,
             metric_name: None,

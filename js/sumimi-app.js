@@ -127,6 +127,7 @@
     'otel.services': { en: 'The services', zh: '服务', ja: 'サービス', es: 'Los servicios' },
     'otel.serviceCount': { en: '{n} services', zh: '{n} 个服务', ja: '{n} サービス', es: '{n} servicios' },
     'otel.allServices': { en: 'all', zh: '全部', ja: 'すべて', es: 'todos' },
+    'otel.servicePods': { en: '{n} instances', zh: '{n} 个实例', ja: '{n} インスタンス', es: '{n} instancias' },
     'otel.tabLogs': { en: 'Logs', zh: '日志', ja: 'ログ', es: 'Registros' },
     'otel.tabMetrics': { en: 'Metrics', zh: '指标', ja: 'メトリクス', es: 'Métricas' },
     'otel.tileResources': { en: 'services', zh: '服务', ja: 'サービス', es: 'servicios' },
@@ -5769,7 +5770,14 @@
     var errors = Number(totals.errors) || 0;
 
     var tiles = [
-      { label: t('otel.tileResources'), value: num(Number(totals.resources) || 0), kind: '' },
+      // **The tile counts the services** ⇒ ⇒ — the pods are the resources
+      // ⇒ ⇒ ⇒ — and a reader means services ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+      // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      {
+        label: t('otel.tileResources'),
+        value: num(otelServiceRows().length),
+        kind: ''
+      },
       { label: t('otel.tileLogsPerMinute'), value: (logs / minutes).toFixed(1), kind: '' },
       { label: t('otel.tileErrorsPerMinute'), value: (errors / minutes).toFixed(1), kind: errors ? 'is-neg' : '' },
       {
@@ -5899,9 +5907,11 @@
     if (row.kind) facts.push(row.kind);
     if (row.namespace) facts.push(row.namespace);
     if (row.version) facts.push(row.version);
-    if (row.instance) facts.push(row.instance);
+    // **The pods it has** ⇒ ⇒ — a service is a set of them ⇒ ⇒ ⇒.
+    if (row.ids && row.ids.length > 1) {
+      facts.push(otelFormat('otel.servicePods', { n: num(row.ids.length) }));
+    }
     if (row.host) facts.push(row.host);
-    if (row.id) facts.push(row.id);
 
     return el('div', {
       class: 'otel-svc' + (selected ? ' is-on' : ''),
@@ -6203,8 +6213,12 @@
     var list = answer.series || [];
     var chosen = null;
     if (state.otelService) {
+      // **The service is a set of pods** ⇒ ⇒ — and the series carry the pod
+      // ⇒ ⇒ ⇒ — so any of the service's pods is the service's series ⇒ ⇒
+      // ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      var ids = otelServiceIds(state.otelService);
       list.forEach(function (row) {
-        if (!chosen && row.resource_id === state.otelService) chosen = row;
+        if (!chosen && ids.indexOf(row.resource_id) >= 0) chosen = row;
       });
     }
     return chosen || list[0] || null;
@@ -6364,23 +6378,60 @@
   /** **The services of the window** — the biggest one first. */
   function otelServiceRows() {
     var names = otelResourceNames();
-    var rows = (otelOverview().byResource || []).map(function (resource) {
+    var rows = [];
+    var byName = {};
+    // **A pod is a resource** ⇒ ⇒ — the fleet rolls and the resource changes
+    // ⇒ ⇒ ⇒ — and the service is the name they share ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    (otelOverview().byResource || []).forEach(function (resource) {
       var meta = names[resource.resource_id] || {};
-      return {
-        id: resource.resource_id,
-        name: meta.name || resource.resource_id,
-        kind: meta.kind || '',
-        namespace: meta.namespace || '',
-        version: meta.version || '',
-        host: meta.host || '',
-        instance: meta.instance || '',
-        logs: Number(resource.logs) || 0,
-        errors: Number(resource.errors) || 0,
-        buckets: resource.buckets || []
-      };
+      var name = meta.name || resource.resource_id;
+      var row = byName[name];
+      if (!row) {
+        row = byName[name] = {
+          id: name,
+          ids: [],
+          name: name,
+          kind: meta.kind || '',
+          namespace: meta.namespace || '',
+          version: meta.version || '',
+          host: meta.host || '',
+          instance: meta.instance || '',
+          logs: 0,
+          errors: 0,
+          buckets: []
+        };
+        rows.push(row);
+      }
+      row.ids.push(resource.resource_id);
+      row.logs += Number(resource.logs) || 0;
+      row.errors += Number(resource.errors) || 0;
+      // **The pods' buckets are at the same moments** ⇒ ⇒ — so they are
+      // added up ⇒ ⇒ ⇒.
+      (resource.buckets || []).forEach(function (bucket) {
+        var found = null;
+        row.buckets.forEach(function (one) { if (one.at === bucket.at) found = one; });
+        if (!found) {
+          found = { at: bucket.at, logs: 0, errors: 0 };
+          row.buckets.push(found);
+        }
+        found.logs += Number(bucket.logs) || 0;
+        found.errors += Number(bucket.errors) || 0;
+      });
     });
     rows.sort(function (a, b) { return b.logs - a.logs; });
     return rows;
+  }
+
+  /**
+   * **The pods of a service** ⇒ ⇒ — the ids the log filter needs ⇒ ⇒ ⇒.
+   */
+  function otelServiceIds(name) {
+    var ids = [];
+    otelServiceRows().forEach(function (row) {
+      if (row.id === name) ids = row.ids;
+    });
+    return ids;
   }
 
   /** **The names of the resources** — the service's name and its badges. */
@@ -6652,7 +6703,13 @@
     if (reset) otelLogScrollReset = true;
     var window = state.otel.window || rangeWindow();
     var path = '/api/otel/logs?startAt=' + window.start + '&endAt=' + window.end + '&limit=' + OTEL_LOG_LIMIT;
-    if (state.otelService) path += '&resource=' + encodeURIComponent(state.otelService);
+    // **The service is a set of pods** ⇒ ⇒ — and the pods are the resources
+    // ⇒ ⇒ ⇒ — so the filter asks for all of them ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if (state.otelService) {
+      var ids = otelServiceIds(state.otelService);
+      if (ids.length) path += '&resource=' + encodeURIComponent(ids.join(','));
+    }
     if (state.otelSeverities.length) {
       // **The bands are four numbers wide** ⇒ ⇒ — and the chosen ones are
       // sent as the numbers they stand for ⇒ ⇒ ⇒ — because a range would

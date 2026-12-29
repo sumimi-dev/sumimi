@@ -377,6 +377,50 @@ fn the_text_filter_keeps_the_rest_out(storage: &dyn Storage) {
     assert_eq!(logs.len(), 0, "no record has that text in it");
 }
 
+/// **The resource filter takes a list** — a service is a set of pods, and
+/// the pods are the resources.
+fn the_resource_filter_takes_a_list(storage: &dyn Storage) {
+    // **The resources are two** ⇒ ⇒ — and their ids are the hash of their
+    // attributes ⇒ ⇒ ⇒ — so the overview says which they are ⇒ ⇒ ⇒.
+    let query = window(T0, T0 + 10 * MINUTE);
+    let overview = storage.otel_overview(&query).unwrap();
+    assert_eq!(overview.resources.len(), 2, "two resources");
+    let ids: Vec<String> = overview
+        .resources
+        .iter()
+        .map(|row| row.resource_id.clone())
+        .collect();
+    let counts: Vec<i64> = overview.resources.iter().map(|row| row.logs).collect();
+
+    let mut query = window(T0, T0 + 10 * MINUTE);
+    query.resource_ids = vec![ids[0].clone()];
+    let logs = storage.otel_log_page(&query).unwrap();
+    assert_eq!(logs.len(), counts[0] as usize, "the records of that resource");
+    for log in &logs {
+        assert_eq!(log.resource_id, ids[0], "the record is that resource's");
+    }
+
+    let mut query = window(T0, T0 + 10 * MINUTE);
+    query.resource_ids = ids.clone();
+    let logs = storage.otel_log_page(&query).unwrap();
+    assert_eq!(
+        logs.len(),
+        (counts[0] + counts[1]) as usize,
+        "both resources are in the answer"
+    );
+    for log in &logs {
+        assert!(
+            log.resource_id == ids[0] || log.resource_id == ids[1],
+            "the record is one of the two"
+        );
+    }
+
+    let mut query = window(T0, T0 + 10 * MINUTE);
+    query.resource_ids = vec!["nobody".to_string()];
+    let logs = storage.otel_log_page(&query).unwrap();
+    assert_eq!(logs.len(), 0, "no resource is that one");
+}
+
 /// **The cursor pages through the records** — none is repeated, none is
 /// skipped.
 fn the_cursor_pages(storage: &dyn Storage) {
@@ -528,6 +572,7 @@ fn check(storage: &dyn Storage) {
     the_window_keeps_the_rest_out(storage);
     the_severity_filter_keeps_the_rest_out(storage);
     the_text_filter_keeps_the_rest_out(storage);
+    the_resource_filter_takes_a_list(storage);
     the_cursor_pages(storage);
     the_series_is_the_series(storage);
     the_histogram_says_what_it_holds(storage);
