@@ -760,7 +760,12 @@ pub async fn uptime_targets(
         }
         out.push(value);
     }
-    Ok(Json(serde_json::json!({ "targets": out })))
+    Ok(Json(serde_json::json!({
+        "targets": out,
+        // **The kinds we can really ask** — the page's list comes from here,
+        // so it cannot promise a probe we do not have.
+        "kinds": crate::uptime::probe_kinds(),
+    })))
 }
 
 /// `POST /api/uptime/targets` — watch a server.
@@ -867,18 +872,31 @@ pub async fn check_uptime(
 
     // The check is a blocking HTTP call: it happens on a thread that is allowed
     // to block, never on the request path.
-    let url = target.url.clone();
-    let target_id = target.id.clone();
-    let org_id = target.org_id.clone();
+    //
+    // **The kind of monitor decides the probe** — a port is asked over TCP,
+    // a name over DNS, and a page over HTTP.
+    let kind = {
+        let kind = target.monitor_type.trim();
+        if kind.is_empty() {
+            "http".to_string()
+        } else {
+            kind.to_string()
+        }
+    };
+    let url = crate::uptime::address_for(&kind, &target.url);
     // **The rules are the target's own** — what counts as up is the
     // monitor's business, not the instance's.
-    let rules = crate::uptime::Rules::of(&target);
-    let max_retries = target.max_retries;
-    let retry_interval = target.retry_interval_secs;
-    let rows = tokio::task::spawn_blocking(move || {
-        checker.record_round(&target_id, &url, &org_id, &rules, max_retries, retry_interval)
-    })
-    .await
+    let ask = crate::uptime::UptimeAsk {
+        target_id: target.id.clone(),
+        url,
+        org_id: target.org_id.clone(),
+        rules: crate::uptime::Rules::of(&target),
+        kind,
+        max_retries: target.max_retries,
+        retry_interval_secs: target.retry_interval_secs,
+    };
+    let rows = tokio::task::spawn_blocking(move || checker.record_round(&ask))
+        .await
         .map_err(|err| ApiError::BadRequest(format!("the check failed: {err}")))?;
 
     // **The checks go to the data plane** — with the events, not in the

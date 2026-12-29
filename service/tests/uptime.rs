@@ -234,7 +234,15 @@ fn the_record_says_what_happened() {
     let port = server(200);
     let checker = checker(port);
 
-    let check = checker.record("w1", &format!("http://127.0.0.1:{port}/"), ORG, &sumimi_service::uptime::Rules::default());
+    let check = checker.record(&sumimi_service::uptime::UptimeAsk {
+        target_id: "w1".to_string(),
+        url: format!("http://127.0.0.1:{port}/"),
+        org_id: ORG.to_string(),
+        rules: sumimi_service::uptime::Rules::default(),
+        kind: "http".to_string(),
+        max_retries: 0,
+        retry_interval_secs: 0,
+    });
     assert_eq!(check.target_id, "w1");
     assert!(check.is_up(), "the site answered");
     assert_eq!(check.http_code, Some(200));
@@ -247,7 +255,15 @@ fn the_record_says_what_happened() {
 
     // A site that does not answer, with a fine network.
     let dead = closed_port();
-    let check = checker.record("w1", &format!("http://127.0.0.1:{dead}/"), ORG, &sumimi_service::uptime::Rules::default());
+    let check = checker.record(&sumimi_service::uptime::UptimeAsk {
+        target_id: "w1".to_string(),
+        url: format!("http://127.0.0.1:{dead}/"),
+        org_id: ORG.to_string(),
+        rules: sumimi_service::uptime::Rules::default(),
+        kind: "http".to_string(),
+        max_retries: 0,
+        retry_interval_secs: 0,
+    });
     assert!(!check.is_up());
     assert_eq!(check.network_ok, Some(true), "the network was fine");
     // **The stage is in the row** — the connection was refused, and the row

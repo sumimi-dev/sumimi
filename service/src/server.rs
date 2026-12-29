@@ -924,14 +924,21 @@ async fn check_the_websites(
 
         // The server itself, plus every address that was configured for it —
         // the health check, the login page, the API.
+        //
+        // **The kind of monitor decides how the address is read** — an HTTP
+        // monitor is given a scheme when it has none, a port is not a URL.
+        let kind = {
+            let kind = target.monitor_type.trim();
+            if kind.is_empty() {
+                "http".to_string()
+            } else {
+                kind.to_string()
+            }
+        };
         let mut urls: Vec<String> = Vec::new();
         let url = target.url.trim();
         if !url.is_empty() {
-            urls.push(if url.starts_with("http://") || url.starts_with("https://") {
-                url.to_string()
-            } else {
-                format!("https://{url}")
-            });
+            urls.push(crate::uptime::address_for(&kind, url));
         }
         urls.extend(state.instance.uptime_endpoints(&id).unwrap_or_default());
 
@@ -940,15 +947,16 @@ async fn check_the_websites(
         let rules = crate::uptime::Rules::of(&target);
         for url in urls {
             let checker = crate::uptime::Checker::with_timeout(timeout);
-            let id = id.clone();
-            let org_id = target.org_id.clone();
-            let rules = rules.clone();
-            let max_retries = target.max_retries;
-            let retry_interval = target.retry_interval_secs;
-            let checked = tokio::task::spawn_blocking(move || {
-                checker.record_round(&id, &url, &org_id, &rules, max_retries, retry_interval)
-            })
-            .await;
+            let ask = crate::uptime::UptimeAsk {
+                target_id: id.clone(),
+                url,
+                org_id: target.org_id.clone(),
+                rules: rules.clone(),
+                kind: kind.clone(),
+                max_retries: target.max_retries,
+                retry_interval_secs: target.retry_interval_secs,
+            };
+            let checked = tokio::task::spawn_blocking(move || checker.record_round(&ask)).await;
             let Ok(rows) = checked else {
                 continue;
             };

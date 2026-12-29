@@ -880,6 +880,8 @@
     statusSamples: null,
     /** The servers that are watched — the uptime's own list. */
     uptimeTargets: [],
+    /** The kinds of monitor the server can really ask. */
+    uptimeKinds: [],
     /**
      * Whether the instance's debug mode is on.
      *
@@ -5244,6 +5246,39 @@
   }
 
   /**
+   * **The kinds of monitor we can ask** — the server's own list.
+   *
+   * **The list comes from the server** ⇒ ⇒ ⇒ (the page cannot promise a probe
+   * that does not exist ⇒ ⇒ ⇒) ⇒ ⇒ ⇒, and the fallback is what the server
+   * had before the list was sent ⇒ ⇒ ⇒.
+   */
+  function uptimeKindOptions() {
+    var kinds = state.uptimeKinds && state.uptimeKinds.length
+      ? state.uptimeKinds
+      : ['http', 'https', 'tcp', 'dns'];
+    return kinds.map(function (kind) {
+      var label = kind.toUpperCase();
+      if (kind === 'http') label = 'HTTP';
+      if (kind === 'https') label = 'HTTPS';
+      return el('option', { value: kind, text: label });
+    });
+  }
+
+  /**
+   * **The list of kinds in the form** — the server's list, once it is here.
+   */
+  function uptimeKindInto() {
+    var select = document.getElementById('sumimi-uptime-kind');
+    if (!select) return;
+    var chosen = select.value;
+    clear(select);
+    uptimeKindOptions().forEach(function (option) {
+      select.appendChild(option);
+    });
+    if (chosen) select.value = chosen;
+  }
+
+  /**
    * **The head** — the counts, the way Kuma's dashboard says them.
    *
    * **The numbers are the state of the whole** ⇒ ⇒ — how many are watched
@@ -5467,12 +5502,10 @@
    */
   function uptimeAddForm() {
     var name = el('input', { type: 'text', class: 'field-input', placeholder: t('uptime.addName') });
-    var url = el('input', { type: 'url', class: 'field-input', placeholder: t('uptime.addUrl') });
-    var kind = el('select', { class: 'field-input' }, [
-      el('option', { value: 'http', text: 'HTTP' }),
-      el('option', { value: 'https', text: 'HTTPS' }),
-      el('option', { value: 'tcp', text: 'TCP' })
-    ]);
+    // **The address is not always a URL** — a host and a port are not one, so
+    // the field takes text.
+    var url = el('input', { type: 'text', class: 'field-input', placeholder: t('uptime.addUrl') });
+    var kind = el('select', { class: 'field-input', id: 'sumimi-uptime-kind' }, uptimeKindOptions());
     var interval = el('input', {
       type: 'number',
       min: '0',
@@ -5570,6 +5603,9 @@
     return request('/api/uptime/targets?startAt=' + window.start + '&endAt=' + window.end + '&limit=10000')
       .then(function (answer) {
         state.uptimeTargets = (answer && answer.targets) || [];
+        // **The kinds the server can ask** — the page's list comes from here.
+        state.uptimeKinds = (answer && answer.kinds) || [];
+        uptimeKindInto();
         paintUptime(state.uptimeTargets);
       })
       .catch(function (error) {

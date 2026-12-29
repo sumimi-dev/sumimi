@@ -1124,13 +1124,27 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             for endpoint in urls {
                 // **The rules are the target's own** — what counts as up is
                 // the monitor's business, not the instance's.
-                let rules = instance
+                let (rules, kind) = instance
                     .uptime_targets()?
                     .into_iter()
                     .find(|target| target.id == website)
-                    .map(|target| sumimi_service::uptime::Rules::of(&target))
-                    .unwrap_or_default();
-                let check = checker.record(website, &endpoint, &org, &rules);
+                    .map(|target| {
+                        (
+                            sumimi_service::uptime::Rules::of(&target),
+                            target.monitor_type,
+                        )
+                    })
+                    .unwrap_or_else(|| (Default::default(), "http".to_string()));
+                let ask = sumimi_service::uptime::UptimeAsk {
+                    target_id: website.to_string(),
+                    url: endpoint.clone(),
+                    org_id: org.clone(),
+                    rules,
+                    kind,
+                    max_retries: 0,
+                    retry_interval_secs: 0,
+                };
+                let check = checker.record(&ask);
                 println!(
                     "{endpoint}: {}",
                     if check.is_up() { "up" } else { "down" }
@@ -1186,6 +1200,12 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
                     "references": references,
                 })
             }
+            sumimi_service::uptime::Verdict::Unknown { error } => serde_json::json!({
+                "url": url,
+                "up": false,
+                "error": error,
+                "networkOk": null,
+            }),
         };
         println!("{}", serde_json::to_string_pretty(&value)?);
     } else {
@@ -1202,18 +1222,35 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             &cli.backend,
         );
         let org = instance_orgs(&paths)?.default;
-        // **The rules are the target's own** — what counts as up is the
-        // monitor's business, not the instance's.
-        let rules = match sumimi_service::instance::SqliteInstance::open(&paths.instance) {
+        // **The rules and the kind are the target's own** — what counts as up
+        // is the monitor's business, not the instance's.
+        let (rules, kind) = match sumimi_service::instance::SqliteInstance::open(&paths.instance) {
             Ok(instance) => instance
                 .uptime_targets()?
                 .into_iter()
                 .find(|target| target.id == website)
-                .map(|target| sumimi_service::uptime::Rules::of(&target))
-                .unwrap_or_default(),
-            Err(_) => sumimi_service::uptime::Rules::default(),
+                .map(|target| {
+                    (
+                        sumimi_service::uptime::Rules::of(&target),
+                        target.monitor_type,
+                    )
+                })
+                .unwrap_or_else(|| (Default::default(), "http".to_string())),
+            Err(_) => (
+                sumimi_service::uptime::Rules::default(),
+                "http".to_string(),
+            ),
         };
-        let check = checker.record(website, url, &org, &rules);
+        let ask = sumimi_service::uptime::UptimeAsk {
+            target_id: website.to_string(),
+            url: url.to_string(),
+            org_id: org.clone(),
+            rules,
+            kind,
+            max_retries: 0,
+            retry_interval_secs: 0,
+        };
+        let check = checker.record(&ask);
 
         if let Some(base) = &cli.url {
             // Against a running server, the check goes through the API.

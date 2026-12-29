@@ -26,7 +26,7 @@
 //! A check that succeeded needs no references: the site answered, so the
 //! network was fine.
 
-use std::net::{SocketAddr, TcpStream};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
 use chrono::NaiveDateTime;
@@ -415,6 +415,12 @@ pub enum Verdict {
         /// What went wrong with the references.
         references: Vec<String>,
     },
+    /// **Nothing can be said** — the probe for this kind of monitor is not
+    /// here yet, so the target was not asked at all.
+    Unknown {
+        /// What is missing.
+        error: String,
+    },
 }
 
 impl Verdict {
@@ -429,7 +435,15 @@ impl Verdict {
             Verdict::Up {
                 http_code,
                 latency_ms,
-            } => format!("up — {http_code} in {latency_ms} ms"),
+            } => {
+                // **A probe that does not speak HTTP has no code** — the port
+                // was open, or the name resolved.
+                if *http_code == 0 {
+                    format!("up — {latency_ms} ms")
+                } else {
+                    format!("up — {http_code} in {latency_ms} ms")
+                }
+            }
             Verdict::Down {
                 error,
                 transport_code,
@@ -442,6 +456,7 @@ impl Verdict {
                 "cannot tell — {error} (stage {transport_code}; and our own network failed: {})",
                 references.join("; ")
             ),
+            Verdict::Unknown { error } => format!("cannot tell — {error}"),
         }
     }
 }
@@ -539,6 +554,28 @@ fn details_of(err: &ureq::Error) -> Option<String> {
     Some(serde_json::Value::Object(document).to_string())
 }
 
+/// **What one check needs** — the target, the address, the rules and the kind.
+///
+/// It is one struct because a check takes all of it, and a list of arguments
+/// is a list that can be forgotten to be filled in.
+#[derive(Debug, Clone)]
+pub struct UptimeAsk {
+    /// The target that is checked.
+    pub target_id: String,
+    /// The address that is asked.
+    pub url: String,
+    /// The org the check belongs to.
+    pub org_id: String,
+    /// What counts as up.
+    pub rules: Rules,
+    /// **The kind of monitor** — it decides the probe.
+    pub kind: String,
+    /// How many times one round tries again.
+    pub max_retries: i64,
+    /// How long between two tries.
+    pub retry_interval_secs: i64,
+}
+
 /// The checker: it asks a website whether it is there.
 #[derive(Debug, Clone)]
 pub struct Checker {
@@ -569,61 +606,61 @@ impl Checker {
             ..Self::default()
         }
     }
-
     /// Check a URL.
     ///
     /// This is a **blocking** call: it is made from a thread that is allowed to
     /// block (`spawn_blocking`), never from the request path.
     pub fn check(&self, url: &str, rules: &Rules) -> Verdict {
+        self.check_kind("http", url, rules)
+    }
+
+    /// **Check an address with the probe its kind of monitor names.**
+    ///
+    /// The kind decides the probe (Kuma's rule), so a target that was
+    /// migrated from Kuma as a port is asked over TCP, and one that was
+    /// migrated as a database is not asked over HTTP.
+    pub fn check_kind(&self, kind: &str, address: &str, rules: &Rules) -> Verdict {
         let started = Instant::now();
-        match self.request(url, rules) {
-            Ok((http_code, body)) => {
-                let latency = started.elapsed().as_millis() as u64;
-                // The server answered. A 404 or a 500 still means it is there.
-                if rules.accepts(http_code, body.as_deref()) {
-                    Verdict::Up {
-                        http_code,
-                        latency_ms: latency,
-                    }
-                } else {
-                    Verdict::Down {
-                        error: format!("the server answered with {http_code}"),
-                        // **The transport carried it** — the answer was a 500,
-                        // not a failure of the way there.
-                        transport_code: 0,
-                    }
-                }
-            }
-            Err(error) => {
-                let (transport_code, _) = classify(&error);
-                let message = error.to_string();
-                // It did not answer. Is that the site, or us?
+        let Some(probe) = probe_for(kind) else {
+            return Verdict::Unknown {
+                error: Observation::cannot_tell(kind).error.unwrap_or_default(),
+            };
+        };
+        let observation = probe.ask(address, rules, self.timeout);
+        match observation.status {
+            STATUS_UP => Verdict::Up {
+                http_code: observation.http_code.unwrap_or(0),
+                latency_ms: observation
+                    .latency_ms
+                    .unwrap_or_else(|| started.elapsed().as_millis() as u64),
+            },
+            STATUS_DOWN => {
+                let error = observation.error.unwrap_or_default();
+                let transport_code = observation.transport_code.unwrap_or(0);
+                // **Is the failure ours?** — the references answer too.
                 let references = self.check_references();
                 if references.is_empty() {
                     Verdict::Down {
-                        error: message,
+                        error,
                         transport_code,
                     }
                 } else {
                     Verdict::NetworkDown {
-                        error: message,
+                        error,
                         transport_code,
                         references,
                     }
                 }
             }
+            _ => Verdict::Unknown {
+                error: observation.error.unwrap_or_default(),
+            },
         }
     }
 
     /// The check as a record, ready to be stored.
-    pub fn record(
-        &self,
-        target_id: &str,
-        url: &str,
-        org_id: &str,
-        rules: &Rules,
-    ) -> UptimeCheck {
-        self.record_attempt(target_id, url, org_id, rules, 0, true)
+    pub fn record(&self, ask: &UptimeAsk) -> UptimeCheck {
+        self.record_attempt(ask, 0, true)
     }
 
     /// **One round** — the tries of it, one row each.
@@ -632,28 +669,20 @@ impl Checker {
     /// answered yet ⇒ ⇒ — and the last one is the verdict ⇒ ⇒ (Kuma's rule:
     /// every retry is its own row ⇒ ⇒ and the ones before the last are
     /// PENDING ⇒ ⇒) ⇒ ⇒ ⇒.
-    pub fn record_round(
-        &self,
-        target_id: &str,
-        url: &str,
-        org_id: &str,
-        rules: &Rules,
-        max_retries: i64,
-        retry_interval_secs: i64,
-    ) -> Vec<UptimeCheck> {
+    pub fn record_round(&self, ask: &UptimeAsk) -> Vec<UptimeCheck> {
         let mut rows = Vec::new();
         let mut attempt: i64 = 0;
         loop {
-            let last = attempt >= max_retries;
-            let check = self.record_attempt(target_id, url, org_id, rules, attempt as i16, last);
+            let last = attempt >= ask.max_retries;
+            let check = self.record_attempt(ask, attempt as i16, last);
             let down = check.status == STATUS_DOWN;
             rows.push(check);
-            if last || !down || attempt >= max_retries {
+            if last || !down || attempt >= ask.max_retries {
                 break;
             }
             attempt += 1;
-            if retry_interval_secs > 0 {
-                std::thread::sleep(std::time::Duration::from_secs(retry_interval_secs as u64));
+            if ask.retry_interval_secs > 0 {
+                std::thread::sleep(std::time::Duration::from_secs(ask.retry_interval_secs as u64));
             }
         }
         rows
@@ -662,70 +691,83 @@ impl Checker {
     /// **One try of the round** — the rows before the last one are pending.
     pub fn record_attempt(
         &self,
-        target_id: &str,
-        url: &str,
-        org_id: &str,
-        rules: &Rules,
+        ask: &UptimeAsk,
         attempt_no: i16,
         is_final: bool,
     ) -> UptimeCheck {
+        let UptimeAsk {
+            target_id,
+            url,
+            org_id,
+            rules,
+            kind,
+            ..
+        } = ask;
         let at = crate::db::now();
-        let started = Instant::now();
         let (status, http_code, transport_code, latency_ms, error, details, network_ok) =
-            match self.request(url, rules) {
-                Ok((http_code, body)) => {
-                    let latency = started.elapsed().as_millis() as u64;
-                    if rules.accepts(http_code, body.as_deref()) {
+            match probe_for(kind) {
+                None => (
+                    // **The probe for this kind is not here yet** — the target
+                    // was not asked, so nothing can be said about it.
+                    STATUS_UNKNOWN,
+                    None,
+                    None,
+                    None,
+                    Some(format!("the probe for {kind} is not here yet")),
+                    None,
+                    None,
+                ),
+                Some(probe) => {
+                    let observation = probe.ask(url, rules, self.timeout);
+                    if observation.status == STATUS_UP {
                         (
                             STATUS_UP,
-                            Some(http_code),
-                            Some(0),
-                            Some(latency),
+                            observation.http_code,
+                            observation.transport_code,
+                            observation.latency_ms,
                             None,
                             None,
                             None,
                         )
+                    } else if observation.status == STATUS_DOWN {
+                        // **Is the failure ours?** — the references answer too.
+                        let references = self.check_references();
+                        let network_ok = Some(references.is_empty());
+                        let error = match observation.error {
+                            Some(error) if references.is_empty() => error,
+                            Some(error) => format!(
+                                "{error} (our own network failed too: {})",
+                                references.join("; ")
+                            ),
+                            None => String::new(),
+                        };
+                        (
+                            // **The references answered** — so it is the
+                            // site's fault and it is down; **they did not** —
+                            // then we cannot tell.
+                            if references.is_empty() {
+                                STATUS_DOWN
+                            } else {
+                                STATUS_UNKNOWN
+                            },
+                            observation.http_code,
+                            observation.transport_code,
+                            observation.latency_ms,
+                            Some(error),
+                            observation.details,
+                            network_ok,
+                        )
                     } else {
                         (
-                            STATUS_DOWN,
-                            Some(http_code),
-                            Some(0),
-                            Some(latency),
-                            Some(format!("the server answered with {http_code}")),
-                            None,
+                            STATUS_UNKNOWN,
+                            observation.http_code,
+                            observation.transport_code,
+                            observation.latency_ms,
+                            observation.error,
+                            observation.details,
                             None,
                         )
                     }
-                }
-                Err(error) => {
-                    let (transport_code, _) = classify(&error);
-                    let details = details_of(&error);
-                    let references = self.check_references();
-                    let network_ok = Some(references.is_empty());
-                    let error = if references.is_empty() {
-                        error.to_string()
-                    } else {
-                        format!(
-                            "{error} (our own network failed too: {})",
-                            references.join("; ")
-                        )
-                    };
-                    (
-                        // **The references answered** ⇒ ⇒ — so it is the
-                        // site's fault ⇒ ⇒ and it is down ⇒ ⇒; **they did
-                        // not** ⇒ ⇒ — then we cannot tell ⇒ ⇒.
-                        if references.is_empty() {
-                            STATUS_DOWN
-                        } else {
-                            STATUS_UNKNOWN
-                        },
-                        None,
-                        Some(transport_code),
-                        None,
-                        Some(error),
-                        details,
-                        network_ok,
-                    )
                 }
             };
 
@@ -733,7 +775,7 @@ impl Checker {
             org_id: org_id.to_string(),
             target_id: target_id.to_string(),
             url: Some(url.to_string()),
-            monitor_type: "http".to_string(),
+            monitor_type: kind.to_string(),
             at,
             // **A try that is not the last one is pending** ⇒ ⇒ — the round
             // has not answered yet ⇒ ⇒.
@@ -751,39 +793,6 @@ impl Checker {
         }
     }
 
-    /// Ask a URL for its page.
-    fn request(&self, url: &str, rules: &Rules) -> Result<(u16, Option<String>), ureq::Error> {
-        let agent = ureq::Agent::config_builder()
-            .timeout_global(Some(self.timeout))
-            .build()
-            .new_agent();
-
-        // **The body is only read when a rule asks for it** — a keyword or a
-        // JSON path ⇒ ⇒ — because a body is expensive and nobody asked for it
-        // ⇒ ⇒.
-        if rules.wants_the_body() {
-            match agent.get(url).call() {
-                Ok(response) => {
-                    let code = response.status().as_u16();
-                    let body = response
-                        .into_body()
-                        .read_to_string()
-                        .unwrap_or_default();
-                    return Ok((code, Some(body.chars().take(BODY_LIMIT).collect())));
-                }
-                Err(ureq::Error::StatusCode(code)) => return Ok((code, Some(String::new()))),
-                Err(err) => return Err(err),
-            }
-        }
-
-        match agent.head(url).call() {
-            Ok(response) => Ok((response.status().as_u16(), None)),
-            // A status code is still an answer: the server is there.
-            Err(ureq::Error::StatusCode(code)) => Ok((code, None)),
-            Err(err) => Err(err),
-        }
-    }
-
     /// Check the references. An empty list means "the network is fine".
     fn check_references(&self) -> Vec<String> {
         let mut failures = Vec::new();
@@ -794,7 +803,6 @@ impl Checker {
             .parse::<SocketAddr>()
             .ok()
             .or_else(|| {
-                use std::net::ToSocketAddrs;
                 self.reference_address.to_socket_addrs().ok().and_then(|mut a| a.next())
             }) {
             if TcpStream::connect_timeout(&address, self.timeout).is_err() {
@@ -819,6 +827,344 @@ impl Checker {
 
         failures
     }
+}
+
+/// **Ask a URL for its page** — the HTTP probe's way of asking.
+fn request(
+    url: &str,
+    rules: &Rules,
+    timeout: Duration,
+) -> Result<(u16, Option<String>), ureq::Error> {
+    let agent = ureq::Agent::config_builder()
+        .timeout_global(Some(timeout))
+        .build()
+        .new_agent();
+
+    // **The body is only read when a rule asks for it** — a keyword or a
+    // JSON path ⇒ ⇒ — because a body is expensive and nobody asked for it
+    // ⇒ ⇒.
+    if rules.wants_the_body() {
+        match agent.get(url).call() {
+            Ok(response) => {
+                let code = response.status().as_u16();
+                let body = response
+                    .into_body()
+                    .read_to_string()
+                    .unwrap_or_default();
+                return Ok((code, Some(body.chars().take(BODY_LIMIT).collect())));
+            }
+            Err(ureq::Error::StatusCode(code)) => return Ok((code, Some(String::new()))),
+            Err(err) => return Err(err),
+        }
+    }
+
+    match agent.head(url).call() {
+        Ok(response) => Ok((response.status().as_u16(), None)),
+        // A status code is still an answer: the server is there.
+        Err(ureq::Error::StatusCode(code)) => Ok((code, None)),
+        Err(err) => Err(err),
+    }
+}
+
+// --------------------------------------------------------------------------------------
+// The probes: how a target is asked, and what counts as an answer
+// --------------------------------------------------------------------------------------
+
+/// **What one probe found.**
+#[derive(Debug, Clone)]
+pub struct Observation {
+    /// The status of the answer — one of the five values.
+    pub status: i16,
+    /// The HTTP status code, when the probe spoke HTTP.
+    pub http_code: Option<u16>,
+    /// Which stage the transport failed at (`0` when it carried it).
+    pub transport_code: Option<i16>,
+    /// How long it took, in milliseconds.
+    pub latency_ms: Option<u64>,
+    /// What went wrong.
+    pub error: Option<String>,
+    /// The structured details.
+    pub details: Option<String>,
+}
+
+impl Observation {
+    /// **An answer that counts as up.**
+    fn up(latency_ms: u64, http_code: Option<u16>) -> Self {
+        Observation {
+            status: STATUS_UP,
+            http_code,
+            transport_code: Some(0),
+            latency_ms: Some(latency_ms),
+            error: None,
+            details: None,
+        }
+    }
+
+    /// **An answer that counts as down.**
+    fn down(
+        latency_ms: u64,
+        transport_code: i16,
+        error: String,
+        details: Option<String>,
+    ) -> Self {
+        Observation {
+            status: STATUS_DOWN,
+            http_code: None,
+            transport_code: Some(transport_code),
+            latency_ms: Some(latency_ms),
+            error: Some(error),
+            details,
+        }
+    }
+
+    /// **An answer we cannot give** — the probe for this kind of monitor is
+    /// not here yet, so nothing can be said about the target.
+    fn cannot_tell(kind: &str) -> Self {
+        Observation {
+            status: STATUS_UNKNOWN,
+            http_code: None,
+            transport_code: None,
+            latency_ms: None,
+            error: Some(format!("the probe for {kind} is not here yet")),
+            details: None,
+        }
+    }
+}
+
+/// **A probe asks one thing and says what it found.**
+///
+/// The kind of monitor decides the probe (Kuma's rule, mneme#409), and every
+/// probe says the same thing, so a kind of monitor that arrives later has its
+/// place to sit in without changing the fact table.
+pub trait Probe: Send + Sync {
+    /// The kind of monitor this probe is for.
+    fn kind(&self) -> &'static str;
+
+    /// Ask the address, and say what was found.
+    fn ask(&self, address: &str, rules: &Rules, timeout: Duration) -> Observation;
+}
+
+/// **The HTTP probe** — asks for the page, or only for its head.
+pub struct Http;
+
+impl Probe for Http {
+    fn kind(&self) -> &'static str {
+        "http"
+    }
+
+    fn ask(&self, address: &str, rules: &Rules, timeout: Duration) -> Observation {
+        let started = Instant::now();
+        match request(address, rules, timeout) {
+            Ok((http_code, body)) => {
+                let latency = started.elapsed().as_millis() as u64;
+                if rules.accepts(http_code, body.as_deref()) {
+                    Observation::up(latency, Some(http_code))
+                } else {
+                    // **The server answered** — the transport carried it, so
+                    // the answer itself is what is wrong.
+                    Observation {
+                        status: STATUS_DOWN,
+                        http_code: Some(http_code),
+                        transport_code: Some(0),
+                        latency_ms: Some(latency),
+                        error: Some(format!("the server answered with {http_code}")),
+                        details: None,
+                    }
+                }
+            }
+            Err(error) => {
+                let (transport_code, _) = classify(&error);
+                Observation::down(
+                    started.elapsed().as_millis() as u64,
+                    transport_code,
+                    error.to_string(),
+                    details_of(&error),
+                )
+            }
+        }
+    }
+}
+
+/// **The TCP probe** — the cheapest one: is the port open?
+pub struct Tcp;
+
+impl Probe for Tcp {
+    fn kind(&self) -> &'static str {
+        "tcp"
+    }
+
+    fn ask(&self, address: &str, _rules: &Rules, timeout: Duration) -> Observation {
+        let started = Instant::now();
+        let Some((host, port)) = host_and_port(address) else {
+            return Observation::down(
+                0,
+                10,
+                format!("{address} is not a host and a port"),
+                None,
+            );
+        };
+        let addresses = match (host.as_str(), port).to_socket_addrs() {
+            Ok(addresses) => addresses.collect::<Vec<_>>(),
+            Err(error) => {
+                return Observation::down(
+                    started.elapsed().as_millis() as u64,
+                    1,
+                    format!("{host} could not be looked up: {error}"),
+                    None,
+                )
+            }
+        };
+        let mut last = String::new();
+        for socket in addresses {
+            match TcpStream::connect_timeout(&socket, timeout) {
+                Ok(_) => {
+                    return Observation::up(started.elapsed().as_millis() as u64, None);
+                }
+                Err(error) => last = format!("{socket}: {error}"),
+            }
+        }
+        if last.is_empty() {
+            last = format!("{host} has no address");
+        }
+        Observation::down(
+            started.elapsed().as_millis() as u64,
+            2,
+            format!("the port did not open: {last}"),
+            None,
+        )
+    }
+}
+
+/// **The DNS probe** — did the name resolve?
+pub struct Dns;
+
+impl Probe for Dns {
+    fn kind(&self) -> &'static str {
+        "dns"
+    }
+
+    fn ask(&self, address: &str, _rules: &Rules, _timeout: Duration) -> Observation {
+        let started = Instant::now();
+        let host = host_of(address);
+        if host.is_empty() {
+            return Observation::down(0, 10, format!("{address} has no host"), None);
+        }
+        match (host.as_str(), 0u16).to_socket_addrs() {
+            Ok(addresses) => {
+                let found: Vec<String> = addresses.map(|address| address.to_string()).collect();
+                if found.is_empty() {
+                    return Observation::down(
+                        started.elapsed().as_millis() as u64,
+                        1,
+                        format!("{host} has no address"),
+                        None,
+                    );
+                }
+                Observation::up(started.elapsed().as_millis() as u64, None)
+            }
+            Err(error) => Observation::down(
+                started.elapsed().as_millis() as u64,
+                1,
+                format!("{host} could not be looked up: {error}"),
+                None,
+            ),
+        }
+    }
+}
+
+/// **The HTTP probe.**
+static HTTP: Http = Http;
+/// **The TCP probe.**
+static TCP: Tcp = Tcp;
+/// **The DNS probe.**
+static DNS: Dns = Dns;
+
+/// **The probe of a kind of monitor** — `None` when we do not have it yet.
+///
+/// The kinds that are HTTP with a rule on top of it (`keyword` · `json_query`)
+/// are the HTTP probe: the rule is what tells them apart, and it is already
+/// judged.
+pub fn probe_for(kind: &str) -> Option<&'static dyn Probe> {
+    match kind {
+        "http" | "https" | "keyword" | "json_query" | "json-query" => Some(&HTTP),
+        "tcp" | "port" => Some(&TCP),
+        "dns" => Some(&DNS),
+        _ => None,
+    }
+}
+
+/// **The kinds of monitor we can really ask** — what the page may offer.
+pub fn probe_kinds() -> Vec<&'static str> {
+    vec!["http", "tcp", "dns"]
+}
+
+/// **The address as the probe of this kind wants it.**
+///
+/// An HTTP monitor is given a scheme when it has none (that is what a reader
+/// types); a TCP or a DNS monitor is given the address as it is — a port and
+/// a host are not a URL.
+pub fn address_for(kind: &str, address: &str) -> String {
+    let trimmed = address.trim();
+    match kind {
+        "tcp" | "port" | "dns" => trimmed.to_string(),
+        _ => {
+            if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+                trimmed.to_string()
+            } else if trimmed.is_empty() {
+                String::new()
+            } else {
+                format!("https://{trimmed}")
+            }
+        }
+    }
+}
+
+/// **The host and the port of an address** — "host:port", or a URL's own.
+fn host_and_port(address: &str) -> Option<(String, u16)> {
+    let trimmed = address.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let Some((scheme, rest)) = trimmed.split_once("://") else {
+        return split_host_port(trimmed, 0);
+    };
+    let rest = rest.split('/').next().unwrap_or(rest);
+    let default_port = match scheme.to_ascii_lowercase().as_str() {
+        "http" => 80,
+        "https" => 443,
+        _ => 0,
+    };
+    split_host_port(rest, default_port)
+}
+
+/// **The host of an address** — with the scheme and the path taken off.
+fn host_of(address: &str) -> String {
+    let trimmed = address.trim();
+    let rest = match trimmed.split_once("://") {
+        Some((_, rest)) => rest,
+        None => trimmed,
+    };
+    let rest = rest.split('/').next().unwrap_or(rest);
+    // A port is not part of the name.
+    match rest.rsplit_once(':') {
+        Some((host, port)) if port.parse::<u16>().is_ok() => host.to_string(),
+        _ => rest.to_string(),
+    }
+}
+
+/// **A host and a port out of one piece of text.**
+fn split_host_port(text: &str, default_port: u16) -> Option<(String, u16)> {
+    if let Some((host, port)) = text.rsplit_once(':') {
+        if let Ok(port) = port.parse::<u16>() {
+            if !host.is_empty() && port > 0 {
+                return Some((host.trim_matches(['[', ']']).to_string(), port));
+            }
+        }
+    }
+    if default_port > 0 && !text.is_empty() {
+        return Some((text.to_string(), default_port));
+    }
+    None
 }
 
 /// The availability of a website over a set of checks.
