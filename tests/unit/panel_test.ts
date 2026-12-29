@@ -40,7 +40,7 @@ const fillBuckets = core.fillBuckets as (
   window: { start: number; end: number; everything?: boolean },
 ) => { date: string; name: string; value: number }[];
 const uptimeBuckets = core.uptimeBuckets as (
-  checks: { at: string; ok: boolean; networkOk?: boolean | null }[],
+  checks: { at: string; status: number; networkOk?: boolean | null }[],
   window: { start: number; end: number },
 ) => { start: number; count: number; up: number; down: number; unknown: number; state: string }[];
 const niceScale = core.niceScale as (
@@ -203,9 +203,9 @@ Deno.test("the uptime bar is one bar per bucket", () => {
   const start = Date.UTC(2026, 10, 1, 0, 0, 0);
   const end = Date.UTC(2026, 10, 4, 0, 0, 0);
   const buckets = uptimeBuckets([
-    { at: "2026-11-01T01:00:00", ok: true },
-    { at: "2026-11-01T05:00:00", ok: false },
-    { at: "2026-11-02T06:00:00", ok: true },
+    { at: "2026-11-01T01:00:00", status: 1 },
+    { at: "2026-11-01T05:00:00", status: 0 },
+    { at: "2026-11-02T06:00:00", status: 1 },
   ], { start, end });
 
   assertEquals(buckets.length, 3, "three days — the window");
@@ -219,7 +219,7 @@ Deno.test("a bucket in which we were offline is not a bucket in which the site w
   const start = Date.UTC(2026, 10, 1, 0, 0, 0);
   const end = Date.UTC(2026, 10, 4, 0, 0, 0);
   const buckets = uptimeBuckets([
-    { at: "2026-11-01T01:00:00", ok: false, networkOk: false },
+    { at: "2026-11-01T01:00:00", status: 0, networkOk: false },
   ], { start, end });
 
   assertEquals(buckets.length, 3, "three days — the window");
