@@ -1561,13 +1561,112 @@ p {
 
 .otel-log {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
+  grid-template-columns: auto auto auto 1fr auto auto;
   gap: 10px;
   align-items: baseline;
   padding: 7px 12px;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
   outline: none;
+}
+
+/* **The service the record is from** ⇒ ⇒ — a pod is a resource ⇒ ⇒ ⇒ — and
+   the service is the name the pods share ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-log-service {
+  max-width: 150px;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* **The chevron opens the row** ⇒ ⇒ — the row itself is text to copy ⇒ ⇒
+   ⇒ — so the opening has its own mark ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-log-expand {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font: inherit;
+  cursor: pointer;
+}
+
+.otel-log-expand:hover {
+  color: var(--accent);
+}
+
+/* **An open row shows the whole body** ⇒ ⇒ — a line that is clipped cannot
+   be copied ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-log.is-open {
+  align-items: start;
+}
+
+.otel-log.is-open .otel-log-body {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  user-select: text;
+}
+
+.otel-log-detail {
+  grid-column: 1 / -1;
+  user-select: text;
+}
+
+/* **The trace is a way in** ⇒ ⇒ — the chain of one request ⇒ ⇒ ⇒ ⇒ ⇒
+   **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-trace-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.otel-trace-link:hover {
+  color: var(--blue-fg);
+}
+
+/* **The trace that is on screen** ⇒ ⇒ — its id, its records, the services
+   it crossed, how long it took and how it ended ⇒ ⇒ ⇒. */
+.otel-trace-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+}
+
+.otel-trace-id {
+  color: var(--blue);
+}
+
+.otel-trace-fact.is-error {
+  color: var(--neg);
+}
+
+.otel-trace-fact.is-warn {
+  color: var(--accent);
+}
+
+.otel-trace-fact.is-fatal {
+  color: var(--purple);
+}
+
+.otel-trace-leave {
+  margin-left: auto;
 }
 
 .otel-log:last-child {

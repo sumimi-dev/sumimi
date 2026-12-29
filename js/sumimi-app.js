@@ -127,6 +127,13 @@
     'otel.services': { en: 'The services', zh: '服务', ja: 'サービス', es: 'Los servicios' },
     'otel.serviceCount': { en: '{n} services', zh: '{n} 个服务', ja: '{n} サービス', es: '{n} servicios' },
     'otel.viewAll': { en: 'Everything', zh: '全局', ja: '全体', es: 'Todo' },
+    'otel.followTrace': { en: 'Follow this trace', zh: '追踪这条 trace', ja: 'このトレースを追う', es: 'Seguir este trace' },
+    'otel.expand': { en: 'Open', zh: '展开', ja: '開く', es: 'Abrir' },
+    'otel.collapse': { en: 'Close', zh: '收起', ja: '閉じる', es: 'Cerrar' },
+    'otel.traceRecords': { en: '{n} records', zh: '{n} 条记录', ja: '{n} 件', es: '{n} registros' },
+    'otel.traceServices': { en: '{n} services', zh: '{n} 个服务', ja: '{n} サービス', es: '{n} servicios' },
+    'otel.traceOutcome': { en: 'worst {sev}', zh: '最坏 {sev}', ja: '最大 {sev}', es: 'peor {sev}' },
+    'otel.leaveTrace': { en: 'Leave the trace', zh: '离开这条 trace', ja: 'トレースを離れる', es: 'Salir del trace' },
     'otel.servicePods': { en: '{n} instances', zh: '{n} 个实例', ja: '{n} インスタンス', es: '{n} instancias' },
     'otel.tabLogs': { en: 'Logs', zh: '日志', ja: 'ログ', es: 'Registros' },
     'otel.tabMetrics': { en: 'Metrics', zh: '指标', ja: 'メトリクス', es: 'Métricas' },
@@ -955,6 +962,9 @@
     /** **Each view's own filters** ⇒ ⇒ — the search, the severities and the
      * metric belong to the view the reader was on ⇒ ⇒ ⇒. */
     otelViewStates: {},
+    /** **The trace the reader is following** ⇒ ⇒ — one request's chain ⇒ ⇒
+     * ⇒ — empty ⇒ none ⇒ ⇒ ⇒. */
+    otelTrace: '',
     /** The severity bands the reader picked; empty ⇒ all of them. */
     otelSeverities: [],
     /** The text the reader searches the bodies for. */
@@ -1895,6 +1905,7 @@
       });
     }
     if (params.q) state.otelSearch = params.q;
+    if (params.trace) state.otelTrace = params.trace;
     if (params.metric) state.otelMetric = params.metric;
     if (params.panel === 'metrics') state.otelPanel = 'metrics';
 
@@ -1972,6 +1983,7 @@
         parts.push('sev=' + state.otelSeverities.join(','));
       }
       if (state.otelSearch) parts.push('q=' + encodeURIComponent(state.otelSearch));
+      if (state.otelTrace) parts.push('trace=' + encodeURIComponent(state.otelTrace));
       if (state.otelMetric) parts.push('metric=' + encodeURIComponent(state.otelMetric));
       if (state.otelPanel === 'metrics') parts.push('panel=metrics');
     }
@@ -5577,6 +5589,7 @@
     // **The logs** — the newest of them, and the cursor to the next page.
     var logPane = el('div', { class: 'otel-pane', id: 'sumimi-otel-pane-logs' });
     logPane.appendChild(otelFilters());
+    logPane.appendChild(el('div', { class: 'otel-trace', id: 'sumimi-otel-trace' }));
     logPane.appendChild(el('div', { class: 'otel-logs', id: 'sumimi-otel-logs' }));
     // **The foot of the list** ⇒ ⇒ — what it is showing, and the cursor ⇒ ⇒
     // (both of them stay on the screen ⇒ ⇒ — the list scrolls, they do not
@@ -5713,6 +5726,7 @@
     paintOtelShape();
     paintOtelFilters();
     paintOtelServices();
+    otelTraceHeader();
     paintOtelLogs();
     paintOtelMetrics();
     otelSyncPanes();
@@ -6098,12 +6112,20 @@
     if (log.state_to) bones.push(el('span', { class: 'otel-bone is-to', text: log.state_to }));
     if (log.comment) bones.push(el('span', { class: 'otel-comment', text: log.comment }));
 
+    var service = otelServiceName(log.resource_id);
+
     var row = el('div', {
       class: 'otel-log' + (open ? ' is-open' : ''),
       role: 'button',
       tabindex: '0',
       'aria-expanded': open ? 'true' : 'false',
-      onclick: function () { otelToggleLog(key); },
+      onclick: function (event) {
+        // **A reader who is copying is left alone** ⇒ ⇒ — the click at the
+        // end of a drag would close the row under their hands ⇒ ⇒ ⇒ ⇒ ⇒
+        // **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        if (otelTextIsSelected(event)) return;
+        otelToggleLog(key);
+      },
       onkeydown: function (event) {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -6115,17 +6137,70 @@
       el('span', { class: 'otel-sev-chip is-' + band + ' is-static' }, [
         el('span', { class: 'otel-sev-chip-name', text: log.severity_text || t('otel.sev.' + band) })
       ]),
+      service ? el('span', { class: 'otel-log-service', text: service }) : null,
       el('span', { class: 'otel-log-body', text: log.body || '' }),
-      bones.length ? el('span', { class: 'otel-bones' }, bones) : null
+      bones.length ? el('span', { class: 'otel-bones' }, bones) : null,
+      // **The chevron opens it** ⇒ ⇒ — the row itself is text to select
+      // ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      el('button', {
+        type: 'button',
+        class: 'otel-log-expand',
+        title: open ? t('otel.collapse') : t('otel.expand'),
+        'aria-label': open ? t('otel.collapse') : t('otel.expand'),
+        text: open ? '▾' : '▸',
+        onclick: function (event) {
+          event.stopPropagation();
+          otelToggleLog(key);
+        }
+      })
     ]);
     if (open) row.appendChild(otelLogDetails(log));
     return row;
   }
 
+  /**
+   * **Was the reader selecting text?** ⇒ ⇒ — and not the tail of an old
+   * selection somewhere else on the page ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelTextIsSelected(event) {
+    var selection = window.getSelection && window.getSelection();
+    // **A collapsed selection is no selection** ⇒ ⇒ — and a selection that
+    // is not collapsed is the reader's ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if (!selection || selection.isCollapsed) return false;
+    var anchor = selection.anchorNode;
+    var row = event && event.target && event.target.closest ? event.target.closest('.otel-log') : null;
+    if (!row || !anchor) return false;
+    // **And it is in this row** ⇒ ⇒ — a selection somewhere else on the page
+    // must not stop the row from opening ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    return row.contains(anchor);
+  }
+
   /** **The details of one record** — the attributes, the trace and the span. */
   function otelLogDetails(log) {
     var facts = [];
-    facts.push({ name: t('otel.trace'), value: log.trace_id || '—' });
+    // **The trace is a way in** ⇒ ⇒ — it is the chain of one request ⇒ ⇒
+    // ⇒ — and clicking it shows the whole chain ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if (log.trace_id) {
+      facts.push({
+        name: t('otel.trace'),
+        button: el('button', {
+          type: 'button',
+          class: 'otel-trace-link num',
+          text: log.trace_id,
+          title: t('otel.followTrace'),
+          onclick: function (event) {
+            event.stopPropagation();
+            otelFollowTrace(log.trace_id);
+          }
+        })
+      });
+    } else {
+      facts.push({ name: t('otel.trace'), value: '—' });
+    }
     facts.push({ name: t('otel.span'), value: log.span_id || '—' });
     facts.push({ name: t('otel.observed'), value: otelStamp(log.observed_timestamp) || '—' });
     if (log.severity_number !== null && log.severity_number !== undefined) {
@@ -6136,11 +6211,11 @@
     if (log.resource_id) facts.push({ name: 'resource_id', value: log.resource_id });
 
     var attributes = otelAttributes(log.attributes);
-    return el('div', { class: 'otel-log-detail' }, [
+    var detail = el('div', { class: 'otel-log-detail' }, [
       el('div', { class: 'otel-detail-grid' }, facts.map(function (fact) {
         return el('div', { class: 'otel-detail-row' }, [
           el('span', { class: 'otel-detail-name', text: fact.name }),
-          el('span', { class: 'otel-detail-value num', text: fact.value })
+          fact.button || el('span', { class: 'otel-detail-value num', text: fact.value })
         ]);
       })),
       attributes ? el('p', { class: 'otel-detail-attributes' }, [
@@ -6148,6 +6223,22 @@
         el('span', { text: attributes })
       ]) : null
     ]);
+    // **The details do not close themselves** ⇒ ⇒ — the reader is in here
+    // ⇒ ⇒ ⇒ — copying a value, following a trace ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    detail.addEventListener('click', function (event) { event.stopPropagation(); });
+    return detail;
+  }
+
+  /**
+   * **The name of the service a record is from** ⇒ ⇒ — the pod's resource
+   * ⇒ ⇒ ⇒ — and the service is the name the pods share ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+   * ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelServiceName(resourceId) {
+    if (!resourceId) return '';
+    var meta = otelResourceNames()[resourceId];
+    return (meta && meta.name) || '';
   }
 
   /** **Open one record, or close it.** */
@@ -6325,6 +6416,66 @@
     state.otelSearch = saved.search || '';
     state.otelSeverities = (saved.severities || []).slice();
     state.otelMetric = saved.metric || '';
+  }
+
+  /**
+   * **The trace that is on screen** ⇒ ⇒ — its id, how many records, the
+   * services it crossed, how long it took and how it ended ⇒ ⇒ ⇒.
+   *
+   * ⇒ ⇒ **The chain is the answer** ⇒ ⇒ — a reader who follows a trace
+   * wants to know where the request went and what it cost ⇒ ⇒ ⇒ ⇒ ⇒
+   * **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelTraceHeader() {
+    var holder = document.getElementById('sumimi-otel-trace');
+    if (!holder) return;
+    clear(holder);
+    if (!state.otelTrace) return;
+
+    var logs = (state.otel && state.otel.logs) || [];
+    var services = [];
+    var first = null;
+    var last = null;
+    var worst = 0;
+    logs.forEach(function (log) {
+      var name = otelServiceName(log.resource_id);
+      if (name && services.indexOf(name) < 0) services.push(name);
+      var at = otelMs(log.timestamp);
+      if (isFinite(at)) {
+        if (first === null || at < first) first = at;
+        if (last === null || at > last) last = at;
+      }
+      var severity = Number(log.severity_number) || 0;
+      if (severity > worst) worst = severity;
+    });
+
+    var parts = [
+      el('span', { class: 'otel-trace-id num', text: state.otelTrace }),
+      el('span', { class: 'otel-trace-fact', text: otelFormat('otel.traceRecords', { n: num(logs.length) }) })
+    ];
+    if (services.length) {
+      parts.push(el('span', {
+        class: 'otel-trace-fact',
+        text: otelFormat('otel.traceServices', { n: num(services.length) }) + ' · ' + services.join(' → ')
+      }));
+    }
+    if (first !== null && last !== null && last > first) {
+      parts.push(el('span', { class: 'otel-trace-fact num', text: latency(last - first) }));
+    }
+    if (worst) {
+      parts.push(el('span', {
+        class: 'otel-trace-fact is-' + otelBand(worst),
+        text: otelFormat('otel.traceOutcome', { sev: t('otel.sev.' + otelBand(worst)) })
+      }));
+    }
+    parts.push(el('button', {
+      type: 'button',
+      class: 'btn btn-ghost btn-sm otel-trace-leave',
+      text: t('otel.leaveTrace'),
+      onclick: function () { otelFollowTrace(state.otelTrace); }
+    }));
+
+    holder.appendChild(el('div', { class: 'otel-trace-head' }, parts));
   }
 
   // --- the telemetry: the small helpers --------------------------------------
@@ -6687,6 +6838,18 @@
       });
   }
 
+  /**
+   * **Follow a trace** ⇒ ⇒ — the chain of one request ⇒ ⇒ ⇒ — and the list
+   * becomes that chain ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelFollowTrace(id) {
+    state.otelTrace = (state.otelTrace === id) ? '' : id;
+    writeHashState();
+    loadOtelLogs(true);
+    paintOtel();
+  }
+
   /** **Choose a severity** ⇒ ⇒ — the chips are the facets of the list. */
   function otelToggleSeverity(min) {
     var at = state.otelSeverities.indexOf(min);
@@ -6880,6 +7043,9 @@
     // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
     var ids = otelViewIds(otelCurrentView());
     if (ids.length) path += '&resource=' + encodeURIComponent(ids.join(','));
+    // **One trace** ⇒ ⇒ — the records of one request's chain ⇒ ⇒ ⇒ ⇒ ⇒
+    // **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if (state.otelTrace) path += '&trace=' + encodeURIComponent(state.otelTrace);
     if (state.otelSeverities.length) {
       // **The bands are four numbers wide** ⇒ ⇒ — and the chosen ones are
       // sent as the numbers they stand for ⇒ ⇒ ⇒ — because a range would
@@ -6902,6 +7068,10 @@
       var next = answer ? answer.next : null;
       state.otel.next = (next === null || next === undefined) ? null : next;
       paintOtelLogs();
+      // **The trace's own summary** ⇒ ⇒ — it is made of the records that
+      // just arrived ⇒ ⇒ ⇒ — so it is drawn with them ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+      // ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      otelTraceHeader();
     }).catch(function (error) {
       trace('✗ the logs: ' + errorMessage(error));
       if (reset) {
@@ -6909,6 +7079,7 @@
         state.otel.next = null;
       }
       paintOtelLogs();
+      otelTraceHeader();
     });
   }
 
