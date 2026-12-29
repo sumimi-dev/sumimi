@@ -737,7 +737,8 @@ impl Storage for Db {
         shards: &[crate::cold::Shard],
     ) -> Result<()> {
         let cold = self.cold().clone();
-        let end = day.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::days(1);
+        let start = day.and_hms_opt(0, 0, 0).unwrap();
+        let end = start + chrono::Duration::days(1);
         // **One lock for both** ⇒ ⇒ no report sees the day twice, and none
         // misses it.
         self.with_write(|conn| {
@@ -747,13 +748,25 @@ impl Storage for Db {
                 Some((org, tree)) if tree.starts_with(crate::cold::OTEL_SITE) => {
                     let alias = crate::db::org_alias(org);
                     for table in crate::cold::OTEL_TABLES {
+                        // **Only that day's rows go** ⇒ ⇒ — the days before it
+                        // are in their own shards ⇒ ⇒ (their rows left when
+                        // they were sealed) ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒**
+                        // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                        //
+                        // ⇒ ⇒ **A day that was not sealed keeps its rows** ⇒ ⇒
+                        // ⇒ ⇒ — and the retention takes them later ⇒ ⇒ ⇒ ⇒
+                        // **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
                         conn.execute(
                             &format!(
-                                "DELETE FROM {alias}.{name} WHERE {moment} < make_timestamp_ns(?)",
+                                "DELETE FROM {alias}.{name} WHERE {moment} >= make_timestamp_ns(?) \
+                                 AND {moment} < make_timestamp_ns(?)",
                                 name = table.table,
                                 moment = table.moment,
                             ),
-                            duckdb::params![crate::cold::nanos_of(end)],
+                            duckdb::params![
+                                crate::cold::nanos_of(start),
+                                crate::cold::nanos_of(end)
+                            ],
                         )?;
                     }
                 }
