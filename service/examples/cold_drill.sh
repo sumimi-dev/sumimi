@@ -39,7 +39,7 @@ for round in $(seq 1 "$ROUNDS"); do
     --url "http://127.0.0.1:$PORT" --user admin --password drill-pass \
     --signal all --encoding protobuf --concurrency 4 2>&1 | tee /tmp/cold-drill-sent.txt | tail -3)
 
-  # **让它安静一会儿** ⇒ ⇒ —— 封存的钟每十秒敲一次 ⇒ ⇒ ⇒.
+  # **让它安静一会儿** ⇒ ⇒ —— 让封存的钟敲几次 ⇒ ⇒ ⇒（剧本把间隔设成了 3 秒）⇒ ⇒ ⇒.
   sleep 45
 
   echo "--- the round $round: the tree ---"

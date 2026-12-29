@@ -765,7 +765,7 @@ impl Storage for Db {
                     if !shard.path.exists() {
                         continue;
                     }
-                    let gone = crate::cold::delete_rows_of(conn, &alias, table, &shard.path)?;
+                    let gone = crate::cold::delete_rows_of(conn, &alias, table, shard)?;
                     tracing::info!(
                         table = table.table,
                         rows = gone,

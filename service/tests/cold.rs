@@ -1416,3 +1416,121 @@ fn the_web_fold_does_not_eat_its_own_result() {
     let pageviews = db.summary(&query).unwrap().pageviews;
     assert_eq!(pageviews, 3, "no row is lost and none is twice");
 }
+
+/// **A shard that waits is not starved by the rows that come after it.**
+///
+/// ⇒ ⇒ **A day that is filled again has both** — a shard that waits (the
+/// round before it was interrupted) and rows that are new ⇒ ⇒ ⇒ — **and the
+/// waiting shard goes into the round anyway** ⇒ ⇒ ⇒ (it is published and its
+/// rows go) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **Before** ⇒ ⇒ — the waiting shard was only taken when the day had
+/// nothing new ⇒ ⇒ — so a day that kept being filled kept it waiting ⇒ ⇒
+/// — and the part was never folded ⇒ ⇒ ⇒.
+#[test]
+fn a_waiting_shard_is_not_starved() {
+    let directory = Temp::new("cold-waiting");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None, sumimi_service::db::NO_ORG).unwrap();
+    db.write_batch(&old_hits(&site.id)).unwrap();
+
+    // **The first round** — the shards are written and they wait.
+    let first = db.seal_cold(0).unwrap();
+    assert!(first.rows > 0, "the old rows should have been sealed");
+    assert!(
+        !db.cold().has_shards(&site.id),
+        "nothing is published until the backup has it"
+    );
+
+    // **The producer sends one of those days again** — the day is filled and
+    // the shard that waits.
+    let now = chrono::Utc::now().naive_utc();
+    let late = HitBuilder::new(&site.id, "session-late", "visitor-late")
+        .url("/late")
+        .at(now - chrono::Duration::days(3))
+        .build();
+    db.write_batch(&[late]).unwrap();
+
+    // **The second round** — the waiting shards come up again.
+    let second = db.seal_cold(0).unwrap();
+    assert_eq!(
+        second.shards.len(),
+        first.shards.len(),
+        "the waiting shards are picked up again — not written again"
+    );
+
+    // **Now they are published** — the waiting shard too.
+    //
+    // ⇒ ⇒ **Before** ⇒ ⇒ — a day that was filled again took the waiting
+    // shard out of the round ⇒ ⇒ — so nothing was published and the shard
+    // waited for ever ⇒ ⇒ ⇒.
+    db.finish_cold(&second.shards).unwrap();
+    assert!(
+        db.cold().has_shards(&site.id),
+        "the shards are published"
+    );
+
+    // ⇒ ⇒ **Nothing waits any more** ⇒ ⇒ — every waiting shard went into
+    // the round ⇒ ⇒ (the day that was filled again did not starve its
+    // shard) ⇒ ⇒ ⇒.
+    let waiting = |db: &Db| -> usize {
+        fn walk(root: &std::path::Path) -> Vec<String> {
+            let mut out = Vec::new();
+            let mut stack = vec![root.to_path_buf()];
+            while let Some(directory) = stack.pop() {
+                let Ok(entries) = std::fs::read_dir(&directory) else {
+                    continue;
+                };
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_dir() {
+                        stack.push(path);
+                    } else {
+                        out.push(path.display().to_string());
+                    }
+                }
+            }
+            out.sort();
+            out
+        }
+        // **The waiting room** ⇒ ⇒ — the shards that are written but not
+        // visible ⇒ ⇒ ⇒.
+        walk(&db.cold().site_dir(&site.id))
+            .iter()
+            .filter(|path| path.contains("/.pending/"))
+            .count()
+    };
+    assert_eq!(
+        waiting(&db),
+        0,
+        "no shard may wait — the day that was filled again did not starve it"
+    );
+
+    // **The row that came late is still hot** — it goes into a shard of its
+    // own in the next round.
+    let hot = |db: &Db| -> i64 {
+        db.with_read(|conn| {
+            let alias = sumimi_service::db::site_alias(&site.id);
+            conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.website_event"),
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(Into::into)
+        })
+        .unwrap()
+    };
+    assert_eq!(hot(&db), 1, "the late row is still in the hot file");
+
+    // **And the report counts every row.**
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(30));
+    let pageviews = db.summary(&query).unwrap().pageviews;
+    assert_eq!(pageviews, 11, "every row is still counted — none twice");
+
+    // **The third round** — the late row goes into a shard of its own.
+    let third = db.seal_cold(0).unwrap();
+    db.finish_cold(&third.shards).unwrap();
+    assert_eq!(hot(&db), 0, "the hot file is empty");
+    let pageviews = db.summary(&query).unwrap().pageviews;
+    assert_eq!(pageviews, 11, "every row is still counted — none twice");
+}
