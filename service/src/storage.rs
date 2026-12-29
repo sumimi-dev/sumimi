@@ -928,8 +928,7 @@ pub trait Storage: Send + Sync {
     /// are.
     fn finish_cold(
         &self,
-        _site: &str,
-        _day: chrono::NaiveDate,
+        _days: &[(String, chrono::NaiveDate)],
         _shards: &[crate::cold::Shard],
     ) -> Result<()> {
         Ok(())

@@ -68,6 +68,24 @@ use duckdb::Connection;
 
 
 /// The column list of a table — the same list its schema has.
+/// **The identity of a row** — a hash over all of its columns.
+///
+/// **A row is what it holds** ⇒ ⇒ — not its moment and its resource alone
+/// ⇒ ⇒ (two records can share those) ⇒ ⇒ ⇒ — so the delete that follows a
+/// shard names the rows the shard holds ⇒ ⇒ ⇒.
+///
+/// **The hash is the same on both sides** ⇒ ⇒ — the row in the table and the
+/// row in the shard are the same row ⇒ ⇒ ⇒.
+pub fn identity_of(table: &str, qualifier: &str) -> String {
+    let columns = columns_of(table);
+    let arguments = columns
+        .iter()
+        .map(|column| format!("{qualifier}.{}", column.name))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("hash({arguments})")
+}
+
 fn columns_of(table: &str) -> &'static [crate::schema::Column] {
     match table {
         "website_event" => crate::schema::EVENT,
@@ -598,11 +616,31 @@ impl Cold {
 
     /// The name of a shard: the table, the range it holds, the format.
     pub fn shard_name(table: &str, start: NaiveDateTime, end: NaiveDateTime) -> String {
-        format!(
-            "{table}.sumimi.{}.{}.parquet",
+        Self::shard_name_of(table, start, end, 0)
+    }
+
+    /// **The name of a shard, with its serial.**
+    ///
+    /// **A range can have more than one shard** ⇒ ⇒ — a day the producer
+    /// filled after the first one was archived ⇒ ⇒ ⇒ — and a part that was
+    /// merged twice ⇒ ⇒ ⇒ — so the name carries the serial ⇒ ⇒ and the
+    /// older shard is never overwritten ⇒ ⇒ ⇒.
+    pub fn shard_name_of(
+        table: &str,
+        start: NaiveDateTime,
+        end: NaiveDateTime,
+        serial: u32,
+    ) -> String {
+        let range = format!(
+            "{}.{}",
             start.and_utc().timestamp(),
             end.and_utc().timestamp()
-        )
+        );
+        if serial == 0 {
+            format!("{table}.sumimi.{range}.parquet")
+        } else {
+            format!("{table}.sumimi.{range}.{serial}.parquet")
+        }
     }
 
     /// Whether the site has any shard to read.
@@ -1247,11 +1285,64 @@ pub fn delete_shards_before(
 /// The name is `{table}.sumimi.{start}.{end}.parquet` ⇒ ⇒ the end is the
 /// second number.
 fn shard_end(name: &str) -> Option<i64> {
-    let stem = name.strip_suffix(".parquet")?;
-    let mut parts = stem.rsplit('.');
-    let end = parts.next()?.parse::<i64>().ok()?;
-    parts.next()?;
-    Some(end)
+    let numbers = numbers_of(name);
+    numbers.get(1).copied()
+}
+
+/// **The serial of a shard** — the number after the range, or none.
+///
+/// **The name is `{table}.sumimi.{start}.{end}[.{serial}]`** ⇒ ⇒ — so the
+/// serial is the third number ⇒ ⇒ and a shard without one is the first of
+/// its range ⇒ ⇒ ⇒.
+fn shard_serial(name: &str) -> u32 {
+    let numbers = numbers_of(name);
+    numbers.get(2).copied().unwrap_or(0) as u32
+}
+
+/// **The numbers of a shard's name** — in the order they stand in it.
+fn numbers_of(name: &str) -> Vec<i64> {
+    let Some(stem) = name.strip_suffix(".parquet") else {
+        return Vec::new();
+    };
+    stem.split('.')
+        .filter_map(|part| part.parse::<i64>().ok())
+        .collect()
+}
+
+/// **The next serial of a range** — how many shards that range has already.
+///
+/// **A day can have more than one shard** ⇒ ⇒ — the producer filled it after
+/// the first one was archived ⇒ ⇒ ⇒ — and a part that was merged twice has
+/// its merged shards ⇒ ⇒ ⇒ — so the next one takes the next serial ⇒ ⇒ and
+/// the older one is never overwritten ⇒ ⇒ ⇒.
+fn serial_of(
+    cold: &Cold,
+    key: &str,
+    part: NaiveDate,
+    table: &str,
+    start: NaiveDateTime,
+    end: NaiveDateTime,
+) -> u32 {
+    let prefix = format!(
+        "{}.sumimi.{}.{}.",
+        table,
+        start.and_utc().timestamp(),
+        end.and_utc().timestamp()
+    );
+    let mut largest = 0;
+    for directory in [cold.part_dir(key, part), cold.pending_dir(key, part)] {
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.starts_with(&prefix) {
+                continue;
+            }
+            largest = largest.max(shard_serial(&name));
+        }
+    }
+    largest + 1
 }
 
 /// One shard that was written.
@@ -1320,7 +1411,7 @@ pub fn seal_day(
 ) -> Result<Sealed> {
     let mut sealed = Sealed::default();
     for table in TABLES {
-        seal_table(conn, cold, site, table, day, instance, &mut sealed)?;
+        seal_table(conn, cold, site, table, day, 0, instance, &mut sealed)?;
     }
     Ok(sealed)
 }
@@ -1336,6 +1427,7 @@ fn seal_table(
     site: &str,
     table: &Sharded,
     day: NaiveDate,
+    serial: u32,
     instance: u128,
     sealed: &mut Sealed,
 ) -> Result<()> {
@@ -1419,10 +1511,10 @@ fn seal_table(
     // **The shard waits in the hidden directory** ⇒ ⇒ the glob the
     // reports read does not see it ⇒ ⇒ the day is still hot, and the
     // two do not count it twice.
-    let file = directory.join(Cold::shard_name(table.table, start, end));
+    let file = directory.join(Cold::shard_name_of(table.table, start, end, serial));
     let waiting = cold
         .pending_dir(site, part_start(day))
-        .join(Cold::shard_name(table.table, start, end));
+        .join(Cold::shard_name_of(table.table, start, end, serial));
     std::fs::create_dir_all(waiting.parent().unwrap())
         .with_context(|| format!("creating {}", waiting.parent().unwrap().display()))?;
     let temporary = waiting.with_file_name(format!(
@@ -1446,6 +1538,13 @@ fn seal_table(
         format!("moving the shard of {name} for {day} into the waiting room")
     })?;
 
+    tracing::info!(
+        table = name,
+        day = %day,
+        rows = count,
+        file = %waiting.display(),
+        "the day went into a shard"
+    );
     sealed.shards.push(Shard {
         site: site.to_string(),
         // **The file that is there now** — the waiting one.
@@ -1603,6 +1702,7 @@ pub fn publish(cold: &Cold, site: &str, shards: &[Shard]) -> Result<()> {
         }
         std::fs::rename(&shard.path, &file)
             .with_context(|| format!("publishing the shard {}", file.display()))?;
+        tracing::info!(file = %file.display(), "the shard is visible now");
         published = true;
     }
     if published {
@@ -1708,7 +1808,10 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
             .map(|f| format!("'{}'", f.to_string_lossy().replace('\'', "''")))
             .collect::<Vec<_>>()
             .join(", ");
-        let file = directory.join(Cold::shard_name(&table, start, end));
+        // **The output's name is not one of the inputs'** ⇒ ⇒ — a part that
+        // is merged twice must not eat its own result ⇒ ⇒ ⇒.
+        let serial = merged_serial(&files, &table, start, end);
+        let file = directory.join(Cold::shard_name_of(&table, start, end, serial));
         let temporary = directory.join(format!(
             "{}.tmp",
             file.file_name().unwrap().to_string_lossy()
@@ -1728,12 +1831,46 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
         .with_context(|| format!("merging the shards of {table} for the part of {part}"))?;
         std::fs::rename(&temporary, &file)
             .with_context(|| format!("moving the merged shard of {table} into place"))?;
+        let rows: i64 = conn
+            .query_row(&format!("SELECT count(*) FROM read_parquet([{list}])"), [], |row| {
+                row.get(0)
+            })
+            .unwrap_or(-1);
+        tracing::info!(table = %table, files = files.len(), rows, "the shards were folded");
+        // **Now the inputs go** — the output is not among them ⇒ ⇒ ⇒.
         for old in files {
+            if old == file {
+                continue;
+            }
             std::fs::remove_file(&old)?;
         }
         written.push(file);
     }
     Ok(written)
+}
+
+/// **The serial of a merged shard** — the one after the merged shards the
+/// part already has.
+///
+/// **The merged shards of a part share the part's range** ⇒ ⇒ — so the
+/// serial is the one of that range ⇒ ⇒ and the older merged shard is never
+/// overwritten ⇒ ⇒ ⇒.
+fn merged_serial(files: &[PathBuf], table: &str, start: NaiveDateTime, end: NaiveDateTime) -> u32 {
+    let prefix = format!(
+        "{}.sumimi.{}.{}.",
+        table,
+        start.and_utc().timestamp(),
+        end.and_utc().timestamp()
+    );
+    let mut largest = 0;
+    for file in files {
+        let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
+        if !name.starts_with(&prefix) {
+            continue;
+        }
+        largest = largest.max(shard_serial(&name));
+    }
+    largest + 1
 }
 
 /// **The table a shard's name belongs to** — what the shards of a directory
@@ -1946,6 +2083,7 @@ pub fn seal_due_uptime(
                 &UPTIME_TABLE,
                 day,
                 0,
+                0,
                 &mut sealed,
             )?;
             for shard in &sealed.shards {
@@ -2026,54 +2164,78 @@ pub fn seal_due_otel(
         let end = start + Duration::days(1);
         let part = part_start(day);
 
-        // **The three states of a day** — published, waiting, or not written
-        // yet.
+        // **The three states of a day** — waiting (a shard was written but
+        // the publication did not happen), filled (there are rows the shards
+        // do not have), or empty.
         let mut waiting = Vec::new();
         let mut missing = Vec::new();
         for (index, table) in OTEL_TABLES.iter().enumerate() {
+            let (Some(oldest), Some(newest)) = (oldest[index], newest[index]) else {
+                continue;
+            };
+            // **A day the table has no rows for is not sealed** — the clock
+            // says when it had data ⇒ ⇒ ⇒.
+            if day < oldest.date() || day > newest.date() {
+                continue;
+            }
             // **A day the clock is still inside is not closed** — the producer
             // may be sending rows for it right now, and the shard would hold
             // only the rows that had come when it was written.
-            let Some(newest) = newest[index] else {
-                continue;
-            };
             if day >= newest.date() {
                 continue;
             }
-            let published = cold
-                .part_dir(&key, part)
-                .join(Cold::shard_name(table.table, start, end));
-            if published.exists() {
-                continue;
-            }
-            let waiting_file = cold
-                .pending_dir(&key, part)
-                .join(Cold::shard_name(table.table, start, end));
-            if waiting_file.exists() {
-                // **Interrupted** — the shard was written but the upload or
-                // the publication did not happen, so it goes into the upload
-                // again and it is not written a second time.
+            // **A shard that is waiting** ⇒ ⇒ — the interrupted one ⇒ ⇒ ⇒ —
+            // it goes into the publication again and it is not written a
+            // second time ⇒ ⇒ ⇒.
+            if let Some(waiting_file) = waiting_shard(cold, &key, part, table.table, start, end) {
                 let rows = rows_of(conn, &waiting_file)?;
                 waiting.push(Shard {
                     site: key.clone(),
-                    path: waiting_file,
-                    relative: published
+                    // **It keeps its own name** ⇒ ⇒ — the serial is part of it
+                    // ⇒ ⇒ and another shard of the same range may already
+                    // have that name ⇒ ⇒ ⇒.
+                    relative: waiting_file
                         .strip_prefix(cold.site_dir(&key))
-                        .unwrap_or(&published)
+                        .unwrap_or(&waiting_file)
                         .to_path_buf(),
+                    path: waiting_file,
                     start,
                     end,
                     rows,
                 });
                 continue;
             }
+            // **The rows of that day that are still hot** ⇒ ⇒ — the ones the
+            // shards do not have yet ⇒ ⇒ ⇒.
+            //
+            // **A day that is already archived can still have rows** ⇒ ⇒ —
+            // the producer filled it after the first shard was written ⇒ ⇒
+            // — and those rows go into a shard of their own ⇒ ⇒ ⇒ — the
+            // older shard is never overwritten ⇒ ⇒ ⇒.
+            let count: i64 = conn.query_row(
+                &format!(
+                    "SELECT count(*) FROM {alias}.{name} WHERE {condition}",
+                    name = table.table,
+                    condition = day_condition(table),
+                ),
+                duckdb::params_from_iter(day_values(table, start, end)),
+                |row| row.get(0),
+            )?;
+            if count == 0 {
+                continue;
+            }
             missing.push(table);
         }
 
+        let mut worked = false;
         if !missing.is_empty() {
+            worked = true;
             let mut sealed = Sealed::default();
             for table in missing {
-                seal_table(conn, cold, &key, table, day, 0, &mut sealed)?;
+                // **The serial** ⇒ ⇒ — a day can have more than one shard ⇒
+                // ⇒ (the producer filled it after the first one) ⇒ ⇒ ⇒.
+                let serial = serial_of(cold, &key, part, table.table, start, end);
+                seal_table(conn, cold, &key, table, day, serial, 0, &mut sealed)?;
             }
             for shard in &sealed.shards {
                 // **Read it back.** A shard that was written but cannot be
@@ -2082,16 +2244,57 @@ pub fn seal_due_otel(
             }
             total.rows += sealed.rows;
             total.shards.extend(sealed.shards);
-        } else {
+        } else if !waiting.is_empty() {
+            worked = true;
             total.rows += waiting.iter().map(|shard| shard.rows).sum::<i64>();
             total.shards.extend(waiting);
         }
 
-        total.days.push((key.clone(), day));
+        // **The day is on the list when it has work** ⇒ ⇒ — a day with no
+        // shard has nothing to delete ⇒ ⇒ ⇒.
+        if worked {
+            total.days.push((key.clone(), day));
+        }
         day += Duration::days(1);
     }
     Ok(total)
 }
+
+/// **The shard of a range that is waiting** — the one whose publication did
+/// not happen.
+///
+/// **A range can have more than one waiting shard** ⇒ ⇒ — the producer filled
+/// the day twice and the first publication did not happen ⇒ ⇒ ⇒ — so the
+/// oldest one is the one that is taken ⇒ ⇒ ⇒.
+fn waiting_shard(
+    cold: &Cold,
+    key: &str,
+    part: NaiveDate,
+    table: &str,
+    start: NaiveDateTime,
+    end: NaiveDateTime,
+) -> Option<PathBuf> {
+    let directory = cold.pending_dir(key, part);
+    let prefix = format!(
+        "{}.sumimi.{}.{}.",
+        table,
+        start.and_utc().timestamp(),
+        end.and_utc().timestamp()
+    );
+    let mut names: Vec<String> = Vec::new();
+    let Ok(entries) = std::fs::read_dir(&directory) else {
+        return None;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with(&prefix) && name.ends_with(".parquet") {
+            names.push(name);
+        }
+    }
+    names.sort();
+    names.first().map(|name| directory.join(name))
+}
+
 
 /// Merge the parts that are complete into one shard each.
 ///

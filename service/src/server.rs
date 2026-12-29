@@ -734,9 +734,7 @@ pub async fn serve_with_geo(
                         let shards = sealed.shards.clone();
                         let retention = config_retention_days;
                         let deleted = tokio::task::spawn_blocking(move || {
-                            for (site, day) in &days {
-                                storage.finish_cold(site, *day, &shards)?;
-                            }
+                            storage.finish_cold(&days, &shards)?;
                             // **The retention rides along with the export.**
                             // Every export is a chance to delete what is out
                             // of the window ⇒ ⇒ ⇒ (no timer of its own ⇒ ⇒ ⇒

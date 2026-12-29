@@ -1085,9 +1085,7 @@ fn the_cold_tier_does_not_change_the_numbers(storage: &dyn Storage) {
     // **The cold tier's turn** — the days that are due become shards, and
     // the hot rows go once the shard has been read back.
     let sealed = storage.seal_cold(0).unwrap();
-    for (tree, day) in &sealed.days {
-        storage.finish_cold(tree, *day, &sealed.shards).unwrap();
-    }
+    storage.finish_cold(&sealed.days, &sealed.shards).unwrap();
 
     // **The numbers are the same** ⇒ ⇒ — the rows moved, the answers did not
     // ⇒ ⇒ ⇒.
