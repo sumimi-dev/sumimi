@@ -64,6 +64,17 @@ CREATE TABLE agent_event (
     thinking_tok   BIGINT,
     cwd            VARCHAR,
     git_branch     VARCHAR,
+    is_sidechain     BOOLEAN,
+    user_type        VARCHAR,
+    entrypoint       VARCHAR,
+    version          VARCHAR,
+    request_id       VARCHAR,
+    message_id       VARCHAR,
+    service_tier     VARCHAR,
+    stop_reason      VARCHAR,
+    is_api_error     BOOLEAN,
+    permission_mode  VARCHAR,
+    launched_by_block_id VARCHAR,
     -- **the block's own attributes**
     block_id       VARCHAR,
     tool_name      VARCHAR,
@@ -82,6 +93,10 @@ CREATE TABLE agent_event (
     is_error       BOOLEAN,
     ts_result      TIMESTAMP,
     duration_ms    BIGINT,
+    result_stderr    VARCHAR,
+    result_original  VARCHAR,
+    result_patch     VARCHAR,
+    result_interrupted BOOLEAN,
     attrs          VARCHAR
 );
 ";
@@ -108,7 +123,31 @@ fn main() -> Result<()> {
     // after the call that asked for it, so it cannot be written in the same
     // breath), the second writes the rows.
     let t0 = Instant::now();
-    let results = collect_results(&files)?;
+    let (results, launches, starts) = collect_results(&files)?;
+    // **Which call launched which sub-agent** — the prompt is the join: the
+    // parent's call carries it, and the sub-agent's first line is it.
+    let mut launched: HashMap<(String, String), String> = HashMap::new();
+    for ((session, agent_id), (prompt, ts, _)) in &starts {
+        let mut best: Option<(i64, String)> = None;
+        for (s2, ts2, key) in &launches {
+            if s2 != session || ts2 > ts {
+                continue;
+            }
+            let (p2, id2) = key.split_once('\u{1}').unwrap_or((key.as_str(), ""));
+            // **The sub-agent's first line is the prompt with a preamble in
+            // front of it** — so the prompt is *inside* it, not equal to it.
+            if p2.is_empty() || !prompt.contains(p2) {
+                continue;
+            }
+            if best.as_ref().map(|(bt, _)| *ts2 >= *bt).unwrap_or(true) {
+                best = Some((*ts2, id2.to_string()));
+            }
+        }
+        if let Some((_, id)) = best {
+            launched.insert((session.clone(), agent_id.clone()), id);
+        }
+    }
+    println!("  launches  {} sub-agents matched to a call", launched.len());
     println!("\n== the first pass");
     println!("  results   {}", results.len());
     println!("  time      {:.1}s", t0.elapsed().as_secs_f64());
@@ -119,7 +158,7 @@ fn main() -> Result<()> {
     conn.execute_batch(DDL)?;
 
     let t1 = Instant::now();
-    let (rows, text_bytes) = write_rows(&conn, &files, &results)?;
+    let (rows, text_bytes) = write_rows(&conn, &files, &results, &launched)?;
     println!("\n== the rows");
     println!("  rows      {rows}");
     println!("  text      {:.1} MB", text_bytes as f64 / 1e6);
@@ -189,56 +228,121 @@ fn main() -> Result<()> {
 }
 
 /// **A tool result, waiting for its call.**
-type Result_ = (i64, Option<String>, bool);
+type Result_ = (i64, Option<String>, bool, Option<String>, Option<String>, Option<String>, Option<bool>);
+
+/// **An agent call, and the prompt it was given.**
+type Launch = (String, i64, String);
 
 /// **The first pass** — every tool result, keyed by the session and the
-/// call's id.
-fn collect_results(files: &[PathBuf]) -> Result<HashMap<(String, String), Vec<Result_>>> {
+/// call's id; every agent call, with the prompt it was given; every
+/// sub-agent, with the prompt it started with.
+fn collect_results(
+    files: &[PathBuf],
+) -> Result<(
+    HashMap<(String, String), Vec<Result_>>,
+    Vec<Launch>,
+    HashMap<(String, String), Launch>,
+)> {
     let mut map: HashMap<(String, String), Vec<Result_>> = HashMap::new();
+    let mut launches: Vec<Launch> = Vec::new();
+    let mut starts: HashMap<(String, String), Launch> = HashMap::new();
     for path in files {
         let Ok(text) = fs::read_to_string(path) else { continue };
         for line in text.lines() {
             let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
-            if v.get("type").and_then(Value::as_str) != Some("user") {
-                continue;
-            }
+            let line_type = v.get("type").and_then(Value::as_str).unwrap_or_default();
             let session = v
                 .get("sessionId")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string();
-            let session = session.as_str();
+            let agent_id = v.get("agentId").and_then(Value::as_str).unwrap_or_default().to_string();
             let ts = v
                 .get("timestamp")
                 .and_then(Value::as_str)
                 .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
                 .map(|t| t.timestamp_millis())
                 .unwrap_or(0);
-            let content = v
-                .get("message")
-                .and_then(|m| m.get("content"))
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
-            for b in content {
-                if b.get("type").and_then(Value::as_str) != Some("tool_result") {
-                    continue;
+            let content = v.get("message").and_then(|m| m.get("content"));
+
+            if line_type == "user" {
+                // The tool results, keyed by the call they answer.
+                if let Some(blocks) = content.and_then(Value::as_array) {
+                    for b in blocks {
+                        if b.get("type").and_then(Value::as_str) != Some("tool_result") {
+                            continue;
+                        }
+                        let id = b
+                            .get("tool_use_id")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_string();
+                        let text = result_text(b.get("content"));
+                        let is_error = b.get("is_error").and_then(Value::as_bool).unwrap_or(false);
+                        // **The parts of the result that are not a copy of
+                        // what the table already holds.**
+                        let tur = v.get("toolUseResult");
+                        let stderr =
+                            tur.and_then(|t| t.get("stderr")).and_then(Value::as_str).map(str::to_string);
+                        let original =
+                            tur.and_then(|t| t.get("originalFile")).and_then(Value::as_str).map(str::to_string);
+                        let patch =
+                            tur.and_then(|t| t.get("structuredPatch")).and_then(Value::as_str).map(str::to_string);
+                        let interrupted = tur.and_then(|t| t.get("interrupted")).and_then(Value::as_bool);
+                        map.entry((session.clone(), id)).or_default().push((
+                            ts,
+                            text,
+                            is_error,
+                            stderr,
+                            original,
+                            patch,
+                            interrupted,
+                        ));
+                    }
                 }
-                let id = b
-                    .get("tool_use_id")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string();
-                let text = result_text(b.get("content"));
-                let is_error = b.get("is_error").and_then(Value::as_bool).unwrap_or(false);
-                map.entry((session.to_string(), id)).or_default().push((ts, text, is_error));
+                // **A sub-agent's first line** — the prompt it was given,
+                // with a preamble in front of it. It is the other half of
+                // the join with the call that launched it.
+                if !agent_id.is_empty() {
+                    if let Some(prompt) = content.and_then(Value::as_str) {
+                        starts.entry((session.clone(), agent_id.clone())).or_insert((
+                            prompt.to_string(),
+                            ts,
+                            agent_id.clone(),
+                        ));
+                    }
+                }
+            }
+
+            if line_type == "assistant" {
+                // **The calls that launched a sub-agent.**
+                if let Some(blocks) = content.and_then(Value::as_array) {
+                    for b in blocks {
+                        if b.get("type").and_then(Value::as_str) != Some("tool_use")
+                            || !matches!(
+                                b.get("name").and_then(Value::as_str),
+                                Some("Agent") | Some("Task")
+                            )
+                        {
+                            continue;
+                        }
+                        let prompt = b
+                            .get("input")
+                            .and_then(|i| i.get("prompt"))
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_string();
+                        let id = b.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+                        launches.push((session.clone(), ts, format!("{prompt}\u{1}{id}")));
+                    }
+                }
             }
         }
     }
     for list in map.values_mut() {
-        list.sort_by_key(|(ts, _, _)| *ts);
+        list.sort_by_key(|(ts, ..)| *ts);
     }
-    Ok(map)
+    Ok((map, launches, starts))
 }
 
 /// **The second pass** — every line, every block.
@@ -246,6 +350,7 @@ fn write_rows(
     conn: &Connection,
     files: &[PathBuf],
     results: &HashMap<(String, String), Vec<Result_>>,
+    launched: &HashMap<(String, String), String>,
 ) -> Result<(u64, u64)> {
     let mut app = conn.appender("agent_event")?;
     let mut rows = 0u64;
@@ -281,11 +386,21 @@ fn write_rows(
                     parent_msg_uuid: parent_msg_uuid.clone(),
                     kind: "meta".to_string(),
                     msg_type: Some(line_type.to_string()),
+                    is_sidechain: v.get("isSidechain").and_then(Value::as_bool),
+                    user_type: v.get("userType").and_then(Value::as_str).map(str::to_string),
+                    entrypoint: v.get("entrypoint").and_then(Value::as_str).map(str::to_string),
+                    version: v.get("version").and_then(Value::as_str).map(str::to_string),
+                    request_id: v.get("requestId").and_then(Value::as_str).map(str::to_string),
+                    permission_mode: v.get("permissionMode").and_then(Value::as_str).map(str::to_string),
+                    launched_by_block_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                     attrs: Some(attrs),
                     ..Default::default()
                 };
                 append(&mut app, &r)?;
                 rows += 1;
+                if rows % 1_000 == 0 {
+                    app.flush()?;
+                }
                 continue;
             }
 
@@ -312,6 +427,17 @@ fn write_rows(
                 parent_msg_uuid: parent_msg_uuid.clone(),
                 kind: "message".to_string(),
                 msg_type: Some(line_type.to_string()),
+                is_sidechain: v.get("isSidechain").and_then(Value::as_bool),
+                user_type: v.get("userType").and_then(Value::as_str).map(str::to_string),
+                entrypoint: v.get("entrypoint").and_then(Value::as_str).map(str::to_string),
+                version: v.get("version").and_then(Value::as_str).map(str::to_string),
+                request_id: v.get("requestId").and_then(Value::as_str).map(str::to_string),
+                permission_mode: v.get("permissionMode").and_then(Value::as_str).map(str::to_string),
+                message_id: msg.and_then(|m| m.get("id")).and_then(Value::as_str).map(str::to_string),
+                service_tier: msg.and_then(|m| m.get("service_tier")).and_then(Value::as_str).map(str::to_string),
+                stop_reason: msg.and_then(|m| m.get("stop_reason")).and_then(Value::as_str).map(str::to_string),
+                is_api_error: v.get("isApiErrorMessage").and_then(Value::as_bool),
+                launched_by_block_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                 role: msg.and_then(|m| m.get("role")).and_then(Value::as_str).map(str::to_string),
                 model: msg.and_then(|m| m.get("model")).and_then(Value::as_str).map(str::to_string),
                 ts: Some(ts),
@@ -334,10 +460,14 @@ fn write_rows(
                 thinking_tok: Some(thinking_tok),
                 cwd: cwd.clone(),
                 git_branch: git_branch.clone(),
+                attrs: rest_of_line(&v, msg),
                 ..Default::default()
             };
             append(&mut app, &r)?;
             rows += 1;
+            if rows % 1_000 == 0 {
+                app.flush()?;
+            }
 
             // ---- the blocks --------------------------------------------
             let content = msg.and_then(|m| m.get("content"));
@@ -398,25 +528,28 @@ fn write_rows(
                     (body.clone(), None)
                 };
                 // The call's result: the first one that comes after the call.
-                let (ts_result, t_result, err) = if kind == "tool_call" {
+                let (ts_result, t_result, err, stderr, original, patch, interrupted) = if kind == "tool_call" {
                     match results.get(&(session.clone(), block_id.to_string())) {
                         Some(list) => {
                             let call_ms = ts.and_utc().timestamp_millis();
-                            let at = list.iter().find(|(rts, _, _)| *rts >= call_ms).or_else(|| list.first());
+                            let at = list.iter().find(|(rts, ..)| *rts >= call_ms).or_else(|| list.first());
                             match at {
-                                Some((rts, rtext, rerr)) => (
-                                    chrono::DateTime::from_timestamp_millis(*rts)
-                                        .map(|t| t.naive_utc()),
+                                Some((rts, rtext, rerr, rerr_stderr, roriginal, rpatch, rinterrupted)) => (
+                                    chrono::DateTime::from_timestamp_millis(*rts).map(|t| t.naive_utc()),
                                     rtext.clone(),
                                     *rerr,
+                                    rerr_stderr.clone(),
+                                    roriginal.clone(),
+                                    rpatch.clone(),
+                                    *rinterrupted,
                                 ),
-                                None => (None, None, false),
+                                None => (None, None, false, None, None, None, None),
                             }
                         }
-                        None => (None, None, false),
+                        None => (None, None, false, None, None, None, None),
                     }
                 } else {
-                    (None, None, false)
+                    (None, None, false, None, None, None, None)
                 };
                 let duration_ms = match ts_result {
                     Some(r) => (r.and_utc().timestamp_millis() - ts.and_utc().timestamp_millis()).max(0),
@@ -433,6 +566,7 @@ fn write_rows(
                     parent_msg_uuid: parent_msg_uuid.clone(),
                     kind: kind.to_string(),
                     ord,
+                    launched_by_block_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                     msg_type: Some(line_type.to_string()),
                     block_id: Some(block_id.to_string()),
                     tool_name: Some(tool_name.to_string()),
@@ -451,10 +585,17 @@ fn write_rows(
                     is_error: Some(err),
                     ts_result,
                     duration_ms: Some(duration_ms),
+                    result_stderr: stderr,
+                    result_original: original,
+                    result_patch: patch,
+                    result_interrupted: interrupted,
                     ..Default::default()
                 };
                 append(&mut app, &r)?;
                 rows += 1;
+                if rows % 1_000 == 0 {
+                    app.flush()?;
+                }
             }
         }
     }
@@ -485,6 +626,17 @@ struct Row {
     thinking_tok: Option<i64>,
     cwd: Option<String>,
     git_branch: Option<String>,
+    is_sidechain: Option<bool>,
+    user_type: Option<String>,
+    entrypoint: Option<String>,
+    version: Option<String>,
+    request_id: Option<String>,
+    message_id: Option<String>,
+    service_tier: Option<String>,
+    stop_reason: Option<String>,
+    is_api_error: Option<bool>,
+    permission_mode: Option<String>,
+    launched_by_block_id: Option<String>,
     block_id: Option<String>,
     tool_name: Option<String>,
     t_text: Option<String>,
@@ -502,6 +654,10 @@ struct Row {
     is_error: Option<bool>,
     ts_result: Option<chrono::NaiveDateTime>,
     duration_ms: Option<i64>,
+    result_stderr: Option<String>,
+    result_original: Option<String>,
+    result_patch: Option<String>,
+    result_interrupted: Option<bool>,
     attrs: Option<String>,
 }
 
@@ -512,10 +668,14 @@ fn append(app: &mut duckdb::Appender, r: &Row) -> Result<()> {
         r.session_id, r.agent_id, r.slug, r.msg_uuid, r.parent_msg_uuid, r.kind, r.ord,
         r.msg_type, r.role, r.model, r.ts,
         r.in_tok, r.out_tok, r.cache_read, r.cache_write, r.cache_5m, r.cache_1h, r.thinking_tok,
-        r.cwd, r.git_branch,
+        r.cwd, r.git_branch, r.is_sidechain, r.user_type, r.entrypoint, r.version,
+        r.request_id, r.message_id, r.service_tier, r.stop_reason, r.is_api_error, r.permission_mode,
+        r.launched_by_block_id,
         r.block_id, r.tool_name, r.t_text, r.t_thinking, r.t_result, r.in_cmd, r.cmd_prog, r.cmd_args,
         r.in_file, r.in_pattern, r.in_url, r.in_query, r.in_desc, r.in_extra,
-        r.is_error, r.ts_result, r.duration_ms, r.attrs,
+        r.is_error, r.ts_result, r.duration_ms,
+        r.result_stderr, r.result_original, r.result_patch, r.result_interrupted,
+        r.attrs,
     ])?;
     Ok(())
 }
@@ -562,6 +722,69 @@ fn transcripts(root: &Path) -> Result<Vec<PathBuf>> {
     }
     out.sort();
     Ok(out)
+}
+
+/// **The open column** — the keys of the line that no column took.
+///
+/// The columns are the closed set the questions are asked of; this is the
+/// open set: everything the transcript carries that is rare, nested, or
+/// only worth keeping in one piece.
+fn rest_of_line(v: &Value, msg: Option<&Value>) -> Option<String> {
+    let mut map = serde_json::Map::new();
+    if let Some(obj) = v.as_object() {
+        for (k, val) in obj {
+            if matches!(
+                k.as_str(),
+                "uuid" | "parentUuid" | "sessionId" | "agentId" | "slug" | "cwd"
+                | "gitBranch" | "timestamp" | "type" | "isSidechain" | "userType"
+                | "entrypoint" | "version" | "requestId" | "permissionMode" | "message"
+                | "toolUseResult"
+            ) {
+                continue;
+            }
+            map.insert(k.clone(), val.clone());
+        }
+    }
+    if let Some(m) = msg.and_then(|m| m.as_object()) {
+        let mut mm = serde_json::Map::new();
+        for (k, val) in m {
+            if matches!(
+                k.as_str(),
+                "content" | "role" | "model" | "id" | "service_tier" | "stop_reason" | "type"
+            ) {
+                continue;
+            }
+            if k == "usage" {
+                let mut um = serde_json::Map::new();
+                if let Some(u) = val.as_object() {
+                    for (k2, v2) in u {
+                        if matches!(
+                            k2.as_str(),
+                            "input_tokens" | "output_tokens" | "cache_read_input_tokens"
+                                | "cache_creation_input_tokens" | "cache_creation"
+                                | "output_tokens_details"
+                        ) {
+                            continue;
+                        }
+                        um.insert(k2.clone(), v2.clone());
+                    }
+                }
+                if !um.is_empty() {
+                    mm.insert("usage".to_string(), Value::Object(um));
+                }
+                continue;
+            }
+            mm.insert(k.clone(), val.clone());
+        }
+        if !mm.is_empty() {
+            map.insert("message".to_string(), Value::Object(mm));
+        }
+    }
+    if map.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&Value::Object(map)).unwrap_or_default())
+    }
 }
 
 /// **A tool result's content** — a string, or the text of the blocks.

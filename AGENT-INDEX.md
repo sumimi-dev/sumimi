@@ -57,49 +57,62 @@ readable name, the sub-agent's id — nothing is invented.
 ```sql
 CREATE TABLE agent_event (
     -- **identity**
-    session_id       VARCHAR,   -- the session the message belongs to
-    agent_id         VARCHAR,   -- the sub-agent that produced it (empty for the main conversation)
-    slug             VARCHAR,   -- the session's readable name
-    msg_uuid         VARCHAR,   -- the message's id
-    parent_msg_uuid  VARCHAR,   -- the message before it
+    session_id     VARCHAR,
+    agent_id       VARCHAR,
+    slug           VARCHAR,
+    msg_uuid       VARCHAR,
+    parent_msg_uuid VARCHAR,
     -- **what this row is**
-    kind             VARCHAR,   -- message | text | thinking | tool_call | meta
-    ord              SMALLINT,  -- the block's index inside its message
-
+    kind           VARCHAR,
+    ord            SMALLINT,
     -- **the message's own attributes** (on the message row)
-    msg_type         VARCHAR,   -- user | assistant | ...
-    role             VARCHAR,
-    model            VARCHAR,
-    ts               TIMESTAMP,
-    in_tok           BIGINT,
-    out_tok          BIGINT,
-    cache_read       BIGINT,
-    cache_write      BIGINT,
-    cache_5m         BIGINT,   -- the five-minute cache tier
-    cache_1h         BIGINT,   -- the one-hour cache tier (priced higher)
-    thinking_tok     BIGINT,   -- the thinking tokens (billed as output)
-    cwd              VARCHAR,   -- the working directory at the time
-    git_branch       VARCHAR,   -- the branch at the time
-
+    msg_type       VARCHAR,
+    role           VARCHAR,
+    model          VARCHAR,
+    ts             TIMESTAMP,
+    in_tok         BIGINT,
+    out_tok        BIGINT,
+    cache_read     BIGINT,
+    cache_write    BIGINT,
+    cache_5m       BIGINT,
+    cache_1h       BIGINT,
+    thinking_tok   BIGINT,
+    cwd            VARCHAR,
+    git_branch     VARCHAR,
+    is_sidechain     BOOLEAN,
+    user_type        VARCHAR,
+    entrypoint       VARCHAR,
+    version          VARCHAR,
+    request_id       VARCHAR,
+    message_id       VARCHAR,
+    service_tier     VARCHAR,
+    stop_reason      VARCHAR,
+    is_api_error     BOOLEAN,
+    permission_mode  VARCHAR,
+    launched_by_block_id VARCHAR,
     -- **the block's own attributes**
-    block_id         VARCHAR,   -- the tool call's id
-    tool_name        VARCHAR,   -- the tool the call asked for
-    t_text           VARCHAR,   -- the prose
-    t_thinking       VARCHAR,   -- the thinking
-    t_result         VARCHAR,   -- the tool's output
-    in_cmd           VARCHAR,   -- the command the call asked for
-    cmd_prog         VARCHAR,   -- its program (the part that repeats)
-    cmd_args         VARCHAR,   -- its arguments
-    in_file          VARCHAR,   -- the file it touched
-    in_pattern       VARCHAR,
-    in_url           VARCHAR,
-    in_query         VARCHAR,
-    in_desc          VARCHAR,
-    in_extra         VARCHAR,   -- the leftover keys of the tool's input, as JSON
-    is_error         BOOLEAN,
-    ts_result        TIMESTAMP, -- when the result came back
-    duration_ms      BIGINT,    -- how long the call took
-    attrs            VARCHAR    -- the open column: whatever did not fit
+    block_id       VARCHAR,
+    tool_name      VARCHAR,
+    t_text         VARCHAR,
+    t_thinking     VARCHAR,
+    t_result       VARCHAR,
+    in_cmd         VARCHAR,
+    cmd_prog       VARCHAR,
+    cmd_args       VARCHAR,
+    in_file        VARCHAR,
+    in_pattern     VARCHAR,
+    in_url         VARCHAR,
+    in_query       VARCHAR,
+    in_desc        VARCHAR,
+    in_extra       VARCHAR,
+    is_error       BOOLEAN,
+    ts_result      TIMESTAMP,
+    duration_ms    BIGINT,
+    result_stderr    VARCHAR,
+    result_original  VARCHAR,
+    result_patch     VARCHAR,
+    result_interrupted BOOLEAN,
+    attrs          VARCHAR
 );
 ```
 
@@ -178,7 +191,21 @@ The transcripts are the only source.
 | `in_extra` | the tool input's other keys, as JSON | the leftovers |
 | `is_error` | the tool result's `is_error` | whether the call failed |
 | `ts_result`, `duration_ms` | the result's timestamp | when the answer came back |
-| `attrs` | the whole line | the open column |
+| `is_sidechain` | `isSidechain` | the message is a side chain (a sub-agent's turn) |
+| `user_type`, `entrypoint`, `version`, `request_id`, `permission_mode` | the line | how the message came in |
+| `message_id`, `service_tier`, `stop_reason`, `is_api_error` | the message | the price and the outcome |
+| `result_stderr`, `result_original`, `result_patch`, `result_interrupted` | the parts of `toolUseResult` that are **not** a copy of something else | the result's own facts |
+| `launched_by_block_id` | the call that launched the sub-agent | the sub-agent's tree hangs off the call |
+| `attrs` | the line's remaining keys | the open column |
+
+**What the open column holds, and what it does not.** The columns are the
+closed set the questions are asked of; `attrs` is the open set — the rare
+keys, the nested ones, the ones only worth keeping in one piece. A field
+that is *not* in `attrs` is either in a column, or a **repeat**: the
+transcript copies itself in several places (a tool's output appears both in
+the result block and in `toolUseResult`; the old and new strings of an edit
+appear both in the tool's input and in the result), and the table keeps one
+copy of each and says which column it is in.
 
 ---
 
@@ -347,7 +374,30 @@ ORDER BY ts DESC
 LIMIT 100;
 ```
 
-### 5.11 The cold tier beside the hot one
+### 5.11 The sub-agents, and the calls that launched them
+
+```sql
+-- what each sub-agent did, and the call that started it
+SELECT a.tool_name AS launched_by_tool, a.ts AS launched_at,
+       a.block_id AS launched_by, b.kind, b.tool_name, b.ts, b.t_text
+FROM agent_event b
+JOIN agent_event a ON b.launched_by_block_id = a.block_id
+WHERE b.agent_id = $AGENT
+ORDER BY b.ts
+LIMIT 200;
+```
+
+### 5.12 The calls that errored
+
+```sql
+SELECT tool_name, ts, duration_ms, in_desc, substr(t_result, 1, 300) AS output
+FROM agent_event
+WHERE kind = 'tool_call' AND is_error
+ORDER BY ts DESC
+LIMIT 50;
+```
+
+### 5.13 The cold tier beside the hot one
 
 ```sql
 -- the hot rows and the sealed ones, read as one
@@ -378,9 +428,16 @@ FROM (
 
 | the shape | rows | size |
 |---|---|---|
-| **the wide table, as parquet** | **901,447** | **109.1 MB (18.7x of the raw)** |
-| the same rows as one json stream, through xz | | 87.5 MB |
+| **the wide table, as parquet** | **902,604** | **117.6 MB (17.4x of the raw)** |
+| the same rows as one json stream, through xz | | 87.5 MB (measured on the earlier shape) |
 | the raw jsonl through xz | | 232 MB |
+
+**The rows and the bytes are both measured.** The eight and a half
+megabytes between this table and the one before it are the columns that
+were missing: the message's own attributes (`message_id` 2.0 MB), the
+flags that say how a message came in, and the open column (6.5 MB before,
+10.5 MB now) — the last one because the rare keys now live there instead
+of nowhere.
 
 **The two compression numbers are not the same measurement.** The json
 stream spells out the identity columns on every row (1.80 GB of it), and
@@ -391,24 +448,25 @@ product stores, and it is queryable, which the blob is not.
 
 | `kind` | rows |
 |---|---|
-| `message` | 480,314 |
-| `tool_call` | 169,511 |
-| `meta` | 110,836 |
-| `thinking` | 85,781 |
-| `text` | 55,005 |
+| `message` | 480,953 |
+| `tool_call` | 169,749 |
+| `meta` | 110,953 |
+| `thinking` | 85,904 |
+| `text` | 55,045 |
 
 **Where the bytes are** (parquet, per column):
 
 | the column | bytes |
 |---|---|
-| `t_thinking` | 33.6 MB |
+| `t_thinking` | 33.7 MB |
 | `t_result` | 16.9 MB |
+| `attrs` | 10.5 MB |
 | `in_cmd` / `cmd_args` | 7.8 MB each |
 | `msg_uuid` | 6.9 MB |
 | `t_text` | 6.7 MB |
 | `parent_msg_uuid` | 6.7 MB |
-| `attrs` | 6.5 MB |
 | `in_extra` | 6.2 MB |
+| `message_id` | 2.0 MB |
 | everything else | under 4 MB |
 
 Four decisions come out of those numbers:
@@ -428,8 +486,13 @@ Four decisions come out of those numbers:
 level 1. Level 22 with four-million-row row groups is 48% smaller on the
 same rows, and the cold tier's own writer does not set it yet.
 
+**Nothing from the transcripts is dropped.** Every field of every line is
+either in a column, or in the open column, or a repeat of something the
+table already holds — which was checked line by line over a sample of the
+corpus, not assumed.
+
 **The queries**: the filters and the aggregates in §5 run in one to
-seventeen milliseconds on the whole 901 thousand rows.
+seventeen milliseconds on the whole 902 thousand rows.
 
 ---
 
