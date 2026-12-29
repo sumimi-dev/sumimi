@@ -96,7 +96,11 @@ li {{ display: flex; align-items: baseline; gap: 12px; padding: 10px 0;
 
 /// **One monitor on the page.**
 fn row(target: &UptimeTarget, state: &TargetState, availability: &Availability) -> String {
-    let percent = if availability.checks == 0 {
+    let percent = if availability.checks == 0
+        // **Nothing could be said** — every check was one we could not make —
+        // is not zero per cent, it is nothing said yet.
+        || (availability.unknown > 0 && availability.unknown == availability.checks)
+    {
         "—".to_string()
     } else {
         format!("{:.2}%", availability.percent)

@@ -144,7 +144,7 @@
     'uptime.hours': { en: 'hours', zh: '小时', ja: '時間', es: 'horas' },
     'uptime.minutes': { en: 'minutes', zh: '分钟', ja: '分', es: 'minutos' },
     'uptime.average': { en: 'average', zh: '平均', ja: '平均', es: 'media' },
-    'uptime.offline': { en: 'times we were offline', zh: '次我们自己离线', ja: '回オフライン', es: 'veces sin red' },
+    'uptime.offline': { en: 'we could not say', zh: '次我们答不出来', ja: '回回答できなかった', es: 'no pudimos decirlo' },
     'uptime.checkNow': { en: 'Check now', zh: '现在检查一次', ja: '今すぐ確認', es: 'Comprobar ahora' },
     'uptime.pause': { en: 'Pause', zh: '暂停', ja: '一時停止', es: 'Pausar' },
     'uptime.resume': { en: 'Resume', zh: '恢复', ja: '再開', es: 'Reanudar' },
@@ -5653,6 +5653,9 @@
    */
   function uptimePercent(availability) {
     if (!availability || !availability.checks) return '—';
+    // **Nothing could be said** — every check was one we could not make —
+    // is not zero per cent, it is nothing said yet.
+    if (availability.unknown && availability.unknown === availability.checks) return '—';
     if (typeof availability.percent !== 'number') return '—';
     return availability.percent.toFixed(2) + '%';
   }
