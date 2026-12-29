@@ -98,6 +98,7 @@ CREATE TABLE agent_event (
     tool_name      VARCHAR,
     t_text         VARCHAR,
     t_thinking     VARCHAR,
+    t_thinking_sig VARCHAR,
     t_result       VARCHAR,
     in_cmd         VARCHAR,
     cmd_prog       VARCHAR,
@@ -287,7 +288,10 @@ fn collect_results(
                 // The tool results, keyed by the call they answer.
                 if let Some(blocks) = content.and_then(Value::as_array) {
                     for b in blocks {
-                        if b.get("type").and_then(Value::as_str) != Some("tool_result") {
+                        if !matches!(
+                            b.get("type").and_then(Value::as_str),
+                            Some("tool_result") | Some("mcp_tool_result")
+                        ) {
                             continue;
                         }
                         let id = b
@@ -512,8 +516,25 @@ fn write_rows(
                         match bt {
                             "text" => ("text", "", "", b.get("text").and_then(Value::as_str).map(str::to_string), None, false),
                             "thinking" | "redacted_thinking" => ("thinking", "", "", b.get("thinking").and_then(Value::as_str).map(str::to_string), None, false),
-                            "tool_use" => ("tool_call", b.get("id").and_then(Value::as_str).unwrap_or(""), b.get("name").and_then(Value::as_str).unwrap_or(""), None, b.get("input").cloned(), false),
-                            "tool_result" => continue,   // it belongs to the call
+                            "tool_use" | "mcp_tool_use" => {
+                                // **The mcp call is a call.** It carries the same
+                                // shape as a tool call, plus the server it went to.
+                                let mut input = b.get("input").cloned().unwrap_or(Value::Null);
+                                if let Some(sn) = b.get("server_name").and_then(Value::as_str) {
+                                    if let Some(o) = input.as_object_mut() {
+                                        o.insert("server_name".to_string(), Value::String(sn.to_string()));
+                                    }
+                                }
+                                (
+                                    "tool_call",
+                                    b.get("id").and_then(Value::as_str).unwrap_or(""),
+                                    b.get("name").and_then(Value::as_str).unwrap_or(""),
+                                    None,
+                                    Some(input),
+                                    false,
+                                )
+                            }
+                            "tool_result" | "mcp_tool_result" => continue,   // it belongs to the call
                             _ => continue,
                         }
                     }
@@ -553,6 +574,15 @@ fn write_rows(
                     (None, body.clone())
                 } else {
                     (body.clone(), None)
+                };
+                // **The thinking's signature** — the encrypted blob the model
+                // asks to be sent back verbatim. It is not readable, but it is
+                // a fact about the block, and dropping it would be the one
+                // place the table loses something it could have kept.
+                let t_thinking_sig = if kind == "thinking" {
+                    b.get("signature").and_then(Value::as_str).map(str::to_string)
+                } else {
+                    None
                 };
                 // The call's result: the first one that comes after the call.
                 let (ts_result, t_result, err, stderr, original, patch, interrupted) = if kind == "tool_call" {
@@ -601,6 +631,7 @@ fn write_rows(
                     tool_name: Some(tool_name.to_string()),
                     t_text,
                     t_thinking,
+                    t_thinking_sig,
                     t_result,
                     in_cmd: cmd,
                     cmd_prog,
@@ -673,6 +704,7 @@ struct Row {
     tool_name: Option<String>,
     t_text: Option<String>,
     t_thinking: Option<String>,
+    t_thinking_sig: Option<String>,
     t_result: Option<String>,
     in_cmd: Option<String>,
     cmd_prog: Option<String>,
@@ -709,7 +741,7 @@ fn append(app: &mut duckdb::Appender, r: &Row) -> Result<()> {
         r.cwd, r.git_branch, r.is_sidechain, r.user_type, r.entrypoint,
         r.request_id, r.response_id, r.service_tier, r.stop_reason, r.is_api_error,
         r.permission_mode,
-        r.call_id, r.tool_name, r.t_text, r.t_thinking, r.t_result,
+        r.call_id, r.tool_name, r.t_text, r.t_thinking, r.t_thinking_sig, r.t_result,
         r.in_cmd, r.cmd_prog, r.cmd_args, r.in_file, r.in_pattern, r.in_url, r.in_query,
         r.in_desc, r.in_extra,
         r.is_error, r.ts_result, r.duration_ms,

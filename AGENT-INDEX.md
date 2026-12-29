@@ -12,8 +12,9 @@ question asked later against the wrong columns cannot be answered at all.
 **How to read it.** §1 says what a row is. §2 gives the DDL. §3 says where
 every column comes from. §4 is the trees. §5 is the scenarios with the SQL
 that answers them. §6 is why the shape is this shape, with the numbers. §7
-is how to change it. §8 is the four agents the table has to hold, and §9 is
-the OpenTelemetry correspondence.
+is how to change it. §8 is the four agents the table has to hold, §9 is
+the OpenTelemetry correspondence, and §10 is how each of the other three
+agents becomes rows.
 
 ---
 
@@ -110,6 +111,7 @@ CREATE TABLE agent_event (
     tool_name      VARCHAR,
     t_text         VARCHAR,
     t_thinking     VARCHAR,
+    t_thinking_sig VARCHAR,
     t_result       VARCHAR,
     in_cmd         VARCHAR,
     cmd_prog       VARCHAR,
@@ -213,6 +215,7 @@ The transcripts are the only source.
 | `call_id` | `tool_use.id` | the call's id |
 | `tool_name` | `tool_use.name` | the tool |
 | `t_text`, `t_thinking` | the blocks' `text` / `thinking` | the words |
+| `t_thinking_sig` | the thinking block's `signature` | the encrypted blob the model asks to be sent back verbatim — unreadable, but a fact about the block |
 | `t_result` | the tool result's `content` | the tool's answer |
 | `in_cmd`, `cmd_prog`, `cmd_args` | the tool input's `command` | the command, its program, its arguments |
 | `in_file`, `in_pattern`, `in_url`, `in_query`, `in_desc` | the tool input's keys | the tool's target |
@@ -471,7 +474,7 @@ FROM (
 
 | the shape | rows | size |
 |---|---|---|
-| **the wide table, as parquet** | **905,601** | **118.1 MB (17.4x of the raw)** |
+| **the wide table, as parquet** | **906,201** | **120.2 MB (17.1x of the raw)** |
 | the same rows as one json stream, through xz | | 87.5 MB (measured on the earlier shape) |
 | the raw jsonl through xz | | 232 MB |
 
@@ -479,7 +482,7 @@ FROM (
 megabytes between this table and the one before it are the columns that
 were missing: the message's own attributes (`response_id` 2.0 MB), the
 flags that say how a message came in, and the open column (6.5 MB before,
-10.5 MB now) — the last one because the rare keys now live there instead
+10.6 MB now) — the last one because the rare keys now live there instead
 of nowhere.
 
 **Naming the producer was nearly free.** Adding `producer`,
@@ -487,6 +490,11 @@ of nowhere.
 Claude Code's names into source-neutral ones, moved the file from 117.6 MB
 to 118.1 MB — half a megabyte on 905 thousand rows. The three new columns
 are short and they repeat; the renames cost nothing at all.
+
+**Keeping the thinking's signature cost 1.9 MB.** It is 86,305 blocks of
+an encrypted blob the model asks to be sent back verbatim, and it is
+unreadable — but it is a fact about the block, and a megabyte and a half
+is cheaper than a hole in the rule that nothing is dropped.
 
 **The two compression numbers are not the same measurement.** The json
 stream spells out the identity columns on every row (1.80 GB of it), and
@@ -497,27 +505,30 @@ product stores, and it is queryable, which the blob is not.
 
 | `kind` | rows |
 |---|---|
-| `message` | 482,643 |
-| `tool_call` | 170,372 |
-| `meta` | 110,949 |
-| `thinking` | 86,269 |
-| `text` | 55,122 |
+| `message` | 482,955 |
+| `tool_call` | 170,492 |
+| `meta` | 111,037 |
+| `thinking` | 86,334 |
+| `text` | 55,137 |
 | `compaction` | 246 |
 
 **Where the bytes are** (parquet, per column):
 
 | the column | bytes |
 |---|---|
-| `t_thinking` | 33.8 MB |
+| `t_thinking` | 33.9 MB |
 | `t_result` | 17.1 MB |
-| `attrs` | 10.5 MB |
+| `attrs` | 10.6 MB |
 | `in_cmd` / `cmd_args` | 7.8 MB each |
 | `src_id` | 6.9 MB |
 | `t_text` | 6.8 MB |
 | `src_parent_id` | 6.7 MB |
 | `in_extra` | 6.2 MB |
 | `response_id` | 2.0 MB |
+| `t_thinking_sig` | 1.9 MB |
 | `call_id` | 1.8 MB |
+| `ts` | 1.7 MB |
+| `result_original` | 1.5 MB |
 | everything else | under 4 MB |
 
 Four decisions come out of those numbers:
@@ -540,14 +551,17 @@ same rows, and the cold tier's own writer does not set it yet.
 **Nothing from the transcripts is dropped.** Every field of every line is
 either in a column, or in the open column, or a repeat of something the
 table already holds — which was checked line by line over a sample of the
-corpus, not assumed.
+corpus, not assumed. Two holes were found that way and closed: the
+`mcp_tool_use` and `mcp_tool_result` blocks were being skipped (four lines
+in the whole corpus), and the thinking block's `signature` was being
+dropped (86,305 blocks).
 
 **The queries**: the filters and the aggregates in §5 run in one to
-fifteen milliseconds on the whole 905 thousand rows.
+fifteen milliseconds on the whole 906 thousand rows.
 
-**The run**: the first pass (the tool results and the launches) takes 3.2
-seconds, the second (every line, every block) 20.6, and writing the parquet
-261. 521 sub-agents were matched to the call that launched them.
+**The run**: the first pass (the tool results and the launches) takes 3.1
+seconds, the second (every line, every block) 21.0, and writing the parquet
+258. 521 sub-agents were matched to the call that launched them.
 
 ---
 
@@ -717,3 +731,187 @@ rather than reading transcripts; it never emits `gen_ai.tool.call.id`; and
 it still emits the event names the current registry has dropped
 (`gen_ai.user.message`, `gen_ai.assistant.message`, `gen_ai.choice`). It is
 a good reference for the shape of the spans and a poor one for the names.
+
+### 9.1 The registry, attribute by attribute
+
+**The registry has 96 attributes.** This is what the table does with each
+of them.
+
+| | how many | which |
+|---|---|---|
+| **a column of ours** | 18 | `agent.id` · `agent.version` · `conversation.id` · `provider.name` · `request.model` · `request.service_tier` · `response.id` · `response.model` · `response.service_tier` · `response.finish_reasons` · `tool.call.id` · `tool.call.name` · `tool.call.result` · `usage.input_tokens` · `usage.output_tokens` · `usage.cache_read.input_tokens` · `usage.cache_write.input_tokens` · `usage.reasoning.output_tokens` |
+| **derived when exporting** | 12 | `operation.name` · `agent.invocation.root` · `tool.call.arguments` · `tool.type` · `conversation.compacted` · `input.messages` · `output.messages` · `main_agent.id` · `main_agent.name` · `main_agent.description` · `transfer.mode` · `transfer.target.name` |
+| **in the open column** | 8 | `agent.name` (Claude names the sub-agent in `attributionAgent`) · `agent.description` · `request.reasoning.level` (Pi has it) · `system_instructions` (Codex has it) · the four `skill.*` |
+| **not provided** | 58 | see below |
+
+**The 58 are not an omission; they are two different things.**
+
+**Thirteen are the caller's settings** — `request.temperature`,
+`request.top_p`, `request.top_k`, `request.max_tokens`, `request.seed`,
+`request.stop_sequences`, `request.stream`, `request.frequency_penalty`,
+`request.presence_penalty`, `request.choice.count`,
+`request.encoding_formats`, `request.previous_response.id`,
+`request.stream_cursor`. **A local transcript does not record them**: they
+live inside the agent's SDK call, not in the file it writes. Measured over
+20,000 lines of real transcripts, the message object carries exactly
+`role`, `content`, `id`, `type`, `model`, `stop_reason`, `stop_sequence`,
+`usage` and `service_tier` — and the usage object carries exactly the token
+counts plus `cache_creation`, `server_tool_use`, `service_tier`,
+`inference_geo`, `iterations` and `speed`. There is no temperature anywhere
+in it. An index of what happened cannot answer a question about a setting
+it was never told.
+
+**Nine are the tokens split by modality** — `usage.text.*`,
+`usage.audio.*`, `usage.image.*`, and with them `token.modality`. The
+transcripts count one total; they do not say how much of it was text.
+
+**Five are the tool's own vocabulary** — `tool.definitions`,
+`tool.description` and the three `_ref` attributes. The definitions live
+in the request the agent sent, not in the transcript; the `_ref` attributes
+point at external storage, which an index that keeps the values does not
+need.
+
+**Four are the prompt template** — `prompt.name`, `prompt.version`,
+`prompt.variables` — a transcript records the prompt as it was written, not
+the template it came from.
+
+**Seven are the agent's memory** — `memory.query.text`, `memory.record.*`,
+`memory.records`, `memory.store.id`. A local agent's memory is a file it
+reads; that read is in the transcript as an ordinary tool call.
+
+**Five are retrieval** — `retrieval.documents`, `retrieval.query.text`,
+`retrieval.top_k`. Same reason: the retrieval is a tool call, and the tool
+call is in the table.
+
+**Four are evaluation** — `evaluation.name`, `evaluation.score.value`,
+`evaluation.score.label`, `evaluation.explanation`. We do not evaluate; a
+user can write their own score into the open column.
+
+**Three are the response's bookkeeping** — `response.cached`,
+`response.status`, `response.time_to_first_chunk` — none of which a local
+transcript records.
+
+**The rest** — `data_source.id`, `embeddings.dimension.count`,
+`output.type`, `realtime_session.id`, and the `_ref` siblings of
+`input.messages`, `output.messages` and `system_instructions` — are about
+serving a model to somebody else, which is not what this table is.
+
+**So the honest accounting is**: of the 96 attributes the standard defines,
+**30 are ours or derivable from ours, and 58 are things a local transcript
+never recorded.** A column that is always null is worse than no column —
+it looks like an answer and is not one.
+
+---
+
+## 10. How the other agents become rows
+
+**Each agent gets an adapter, and the adapters agree on what a row is.** The
+row is the same in all four: an identity, a kind, and a payload. What
+differs is where each piece of the source lives, and the adapter's whole
+job is to answer three questions for every line it reads: *which row is
+this?* · *what kind is it?* · *which of the columns does it fill?*
+
+The rules below are the shape the adapters have to implement. They are
+written against the sources' own code, not against a sample.
+
+### 10.1 Codex CLI
+
+**Source**: `~/.codex/sessions/YYYY/MM/DD/rollout-<ISO>-<session-uuid>.jsonl`.
+One JSON object per line: `{timestamp, type, payload}`.
+
+| the line | the row |
+|---|---|
+| `session_meta` | a `meta` row. Its `cwd`, `cli_version` and `model_provider` are also written onto every row of that session — `cwd`, `producer_version`, `provider` |
+| `turn_context` | a `meta` row. **This is where the model lives** — the model is written on the message rows that follow it, because the model can change between turns and the messages do not change |
+| `response_item` / `message` | a `message` row; each content item (`input_text`, `output_text`) becomes a `text` row |
+| `response_item` / `reasoning` | a `thinking` row per summary item |
+| `response_item` / `function_call` | a `tool_call` row: `call_id` from the payload's `call_id`, `tool_name` from `name`, the arguments from the JSON **string** in `arguments` |
+| `response_item` / `function_call_output` | the answer to that call — folded into the `tool_call` row with the same `call_id`, which is the same two-pass shape Claude needs |
+| `response_item` / `local_shell_call`, `custom_tool_call`, `web_search_call` | `tool_call` rows as well |
+| `event_msg` / `token_count` | **the tokens**: `last_token_usage` goes on the assistant message row of that turn; `total_token_usage` is the session's running total, which is a `meta` row of its own |
+| `event_msg` / `user_message`, `agent_message`, `agent_reasoning` | **repeats** of the `response_item` stream. The same words, stored twice by Codex. Not stored twice here |
+| `event_msg` / `exec_command_begin`, `exec_command_end`, `patch_apply_*`, `task_started` | repeats of the items, or interface events — `meta` rows |
+
+**Codex's three rules.**
+
+1. **The two streams are not merged.** The content comes from `response_item`;
+   the tokens come from `event_msg.token_count`. Taking the text from both
+   would double every sentence.
+2. **There is no tree.** `src_parent_id` is null and the order of the rows
+   is their time. Nothing is invented to stand in for a parent.
+3. **The items have no id.** `src_id` is null; the only id in a Codex
+   rollout is the tool call's `call_id`, which is the join key that folds
+   a call and its result together.
+
+### 10.2 Pi
+
+**Source**: `~/.pi/agent/sessions/--<cwd-encoded>--/<ISO>_<sessionId>.jsonl`.
+The first line is the session header; after that, one entry per line.
+
+| the entry | the row |
+|---|---|
+| header (`type: session`) | a `meta` row; `cwd` on every row of the session, `producer_version` from `version` |
+| `type: message`, role `user` / `assistant` / `system` | a `message` row. `src_id` is the entry's `id`, `src_parent_id` its `parentId` |
+| the assistant's `content[]` of type `text` | a `text` row |
+| the assistant's `content[]` of type `thinking` | a `thinking` row |
+| the assistant's `content[]` of type `toolCall` | a `tool_call` row: `call_id` from the block's `id`, the arguments from `arguments` |
+| a message with role `toolResult` | **the answer to a call** — folded into the `tool_call` row with the same `toolCallId`. `isError` becomes `is_error`, `durationMs` becomes `duration_ms` |
+| `type: compaction` | a `compaction` row |
+| `type: model_change`, `usage`, `branch_summary`, `context_edit`, `label`, `session_info`, `custom` | `meta` rows |
+
+**Pi's three rules.**
+
+1. **The tool result is a message of its own.** The call is inside the
+   assistant's content, the result is the next entry — so the merge happens
+   across entries, by `toolCallId`.
+2. **The tree is real.** `src_parent_id` is the entry's parent, and **one
+   file can hold several trees** — several entries with no parent.
+3. **The tokens are where they are in Claude's.** The assistant message
+   carries `usage` (`input`, `output`, `cacheRead`, `cacheWrite`,
+   `reasoning`, and the cost), so the usage lands on the message row.
+
+### 10.3 OpenCode
+
+**Source**: `~/.local/share/opencode/opencode.db` — SQLite, read-only. Three
+tables carry the conversation: `session_v2`, `session_message`,
+`session_part`.
+
+| the table | the row |
+|---|---|
+| `session_v2` | a `meta` row. `directory` becomes `cwd`, `version` becomes `producer_version`, `tokens_*` are the session's total (a `meta` row of its own), and `parent_id` becomes `parent_session_id` on every row of that session |
+| `session_message` | a `message` row: `id` becomes `src_id`, `type` the role, `seq` the order, `data.tokens` the usage, `data.modelID` the model |
+| `session_part` of type `text` | a `text` row |
+| `session_part` of type `reasoning` | a `thinking` row |
+| `session_part` of type `tool` | a `tool_call` row: `call_id` from the part's `call_id`, `tool_name` from `data.name`, the arguments from `data.state.input`, **the result from `data.state.content`**, the failure from `data.state.status`, and `data.state.time` becomes `ts_result` and `duration_ms` |
+| `session_part` of type `step-start` / `step-finish` | `meta` rows |
+
+**OpenCode's three rules.**
+
+1. **The call and its result are already one part.** There is no second
+   pass for the result, and no chance of a result being matched to the
+   wrong call.
+2. **The tree is at the session level.** A sub-agent is a **session row**
+   whose `parent_id` is the session that made it, which is why the table
+   carries `parent_session_id` and not only a message edge. The call that
+   launched it is found by the same rule as Claude's: the child session's
+   first message contains the prompt the parent's call was given.
+3. **The messages are linear.** In v2 the message rows carry `seq` and no
+   parent, so `src_parent_id` is null. (v1 put `parentID` on the message,
+   and it is filled there.)
+
+**Version drift is part of the job.** OpenCode's store has been three
+shapes: JSON files under `storage/` (v0), the same SQLite file with the
+tables `session` / `message` / `part` (v1), and the v2 tables above. The
+adapter reads the schema it finds and fills the same columns either way.
+
+### 10.4 The one thing all four have to do
+
+**The call and its result live in different places in three of the four
+agents**, so the fold has to be found by an id that both sides carry: the
+tool call's id. Claude Code has it in the block, Codex in `call_id`,
+OpenCode in the part's `call_id`, Pi in the block's `id` and the result's
+`toolCallId`. **That id is the one join key the four agents agree on**, and
+it is why the table has a column for it (`call_id`) and why the launch edge
+(`parent_call_id`) can point at it.
+
+
