@@ -547,6 +547,10 @@ pub const OTEL_RESOURCE: &[Column] = &[
     // tables the resource's well-known attributes are in (see [`OTEL_HOST`]
     // and its friends).
     Column::new("kind", Kind::Text),
+    // **What the exporter dropped** ⇒ ⇒ — the attributes of the resource
+    // that did not make it ⇒ ⇒ ⇒ — and it is the only sign that the
+    // resource is not whole ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("dropped_attributes_count", Kind::Int),
     // The schema url the resource came with.
     Column::new("schema_url", Kind::Text),
     Column::new("attrs_string", Kind::Map(MapValue::Text)),
@@ -698,6 +702,10 @@ pub const OTEL_METRIC: &[Column] = &[
     // recorded ⇒ ⇒ ⇒ — and a point without a value says nothing about its
     // own absence ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
     Column::new("flags", Kind::Small),
+    // **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒ — and
+    // they are **the one link between a metric and a trace** ⇒ ⇒ ⇒ ⇒ ⇒
+    // **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("exemplars", Kind::Text),
     // The point's own attributes — the three maps, as everywhere else.
     Column::new("attrs_string", Kind::Map(MapValue::Text)),
     Column::new("attrs_number", Kind::Map(MapValue::Real)),
@@ -741,6 +749,13 @@ pub const OTEL_LOG: &[Column] = &[
     Column::new("attrs_string", Kind::Map(MapValue::Text)),
     Column::new("attrs_number", Kind::Map(MapValue::Real)),
     Column::new("attrs_date", Kind::Map(MapValue::Time)),
+    // **The event's name** ⇒ ⇒ — the standard gives a record one ⇒ ⇒ (it is
+    // what the record is *about*, beside its body) ⇒ ⇒ ⇒ — and it is not the
+    // same thing as the body ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("event_name", Kind::Text),
+    // **What the exporter dropped** ⇒ ⇒ — and it is the only sign that the
+    // data is not whole ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("dropped_attributes_count", Kind::Int),
     // **The bones** — the state the record is about, and the two it came from
     // and went to.  **The skin** — what a person says about it.
     Column::new("state", Kind::Text),

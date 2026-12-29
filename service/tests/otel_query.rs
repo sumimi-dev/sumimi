@@ -52,6 +52,9 @@ fn logs_request(groups: &[(&'static str, Vec<Record>)]) -> ExportLogsRequest {
                         "severityNumber": severity,
                         "severityText": text,
                         "body": {"stringValue": body},
+                        "eventName": "checkout.finished",
+                        "droppedAttributesCount": 2,
+                        "traceId": "00000000000000000000000000000001",
                     })
                 })
                 .collect();
@@ -60,7 +63,8 @@ fn logs_request(groups: &[(&'static str, Vec<Record>)]) -> ExportLogsRequest {
                     "attributes": [
                         {"key": "service.name", "value": {"stringValue": service}},
                         {"key": "host.name", "value": {"stringValue": "node-3"}},
-                    ]
+                    ],
+                    "droppedAttributesCount": 3
                 },
                 "scopeLogs": [{"scope": {"name": "sumimi"}, "logRecords": records}],
             })
@@ -95,7 +99,8 @@ fn metrics_request(groups: &[(&'static str, Vec<Point>)]) -> ExportMetricsReques
                     "attributes": [
                         {"key": "service.name", "value": {"stringValue": service}},
                         {"key": "host.name", "value": {"stringValue": "node-3"}},
-                    ]
+                    ],
+                    "droppedAttributesCount": 3
                 },
                 "scopeMetrics": [{
                     "scope": {"name": "sumimi"},
@@ -119,7 +124,8 @@ fn histogram_request(service: &'static str, at: i64, count: u64, sum: f64, min: 
                 "attributes": [
                     {"key": "service.name", "value": {"stringValue": service}},
                     {"key": "host.name", "value": {"stringValue": "node-3"}},
-                ]
+                ],
+                "droppedAttributesCount": 3
             },
             "scopeMetrics": [{
                 "scope": {"name": "sumimi"},
@@ -150,7 +156,8 @@ fn facts_request(service: &'static str, at: i64) -> ExportMetricsRequest {
                 "attributes": [
                     {"key": "service.name", "value": {"stringValue": service}},
                     {"key": "host.name", "value": {"stringValue": "node-3"}},
-                ]
+                ],
+                "droppedAttributesCount": 3
             },
             "scopeMetrics": [{
                 "scope": {"name": "sumimi"},
@@ -170,6 +177,15 @@ fn facts_request(service: &'static str, at: i64) -> ExportMetricsRequest {
                                 "max": 4.0,
                                 "bucketCounts": ["1", "2", "1"],
                                 "explicitBounds": [5, 10],
+                                "exemplars": [{
+                                    "filteredAttributes": [
+                                        {"key": "http.route", "value": {"stringValue": "/checkout"}}
+                                    ],
+                                    "timeUnixNano": at.to_string(),
+                                    "asDouble": 4.0,
+                                    "spanId": "0000000000000001",
+                                    "traceId": "00000000000000000000000000000001",
+                                }],
                             }],
                         },
                     },
@@ -801,6 +817,55 @@ fn the_metric_keeps_its_facts(storage: &dyn Storage) {
     assert_eq!(metric.quantiles.get("0.99"), Some(&4.0), "the ninety-ninth");
 }
 
+/// **The exemplars, the event's name and the dropped counts are kept** ⇒ ⇒ —
+/// the link between a metric and a trace, and the signs that the data is not
+/// whole ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn the_exemplars_and_the_counts_are_kept(storage: &dyn Storage) {
+    let metrics = storage
+        .otel_metrics(org(), Some("checkout.server.duration"), 10)
+        .unwrap();
+    assert_eq!(metrics.len(), 1, "one point");
+    let exemplars = metrics[0].exemplars.as_deref().unwrap_or("[]");
+    assert!(
+        exemplars.contains("00000000000000000000000000000001"),
+        "the exemplar names its trace: {exemplars}"
+    );
+    assert!(
+        exemplars.contains("/checkout"),
+        "the exemplar keeps its attributes: {exemplars}"
+    );
+
+    let logs = storage.otel_log_page(&{
+        let mut query = window(T0, T0 + 10 * MINUTE);
+        query.trace_id = Some("00000000000000000000000000000001".to_string());
+        query
+    }).unwrap();
+    assert!(!logs.is_empty(), "the record is there");
+    assert_eq!(
+        logs[0].event_name.as_deref(),
+        Some("checkout.finished"),
+        "the event's name"
+    );
+    assert_eq!(logs[0].dropped_attributes_count, Some(2), "the dropped count");
+
+    let resources = storage.otel_resources(org()).unwrap();
+    let resource = resources
+        .iter()
+        .find(|one| {
+            one.attributes
+                .string
+                .get("service.name")
+                .map(String::as_str)
+                == Some("checkout")
+        })
+        .expect("the checkout resource");
+    assert_eq!(
+        resource.dropped_attributes_count,
+        Some(3),
+        "the resource's dropped count"
+    );
+}
+
 /// **The spans are the chain** — the trace's spans, the earliest first.
 ///
 /// ⇒ ⇒ **A span is a fact of its own** ⇒ ⇒ — it has a name, a kind, a parent
@@ -882,6 +947,7 @@ fn check(storage: &dyn Storage) {
     the_histogram_says_what_it_holds(storage);
     the_metric_names(storage);
     the_metric_keeps_its_facts(storage);
+    the_exemplars_and_the_counts_are_kept(storage);
     the_spans_are_the_spans(storage);
 }
 

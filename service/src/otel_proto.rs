@@ -262,10 +262,11 @@ fn resource(bytes: &[u8]) -> Result<Resource> {
                     out.attributes.push(key_value(body)?);
                 }
             }
-            // **The resource has no schema url** ⇒ ⇒ — the standard keeps it
-            // on the group ⇒ ⇒ ⇒ — and its second field is the count of the
-            // attributes the exporter dropped ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+            // **The count of the attributes the exporter dropped** ⇒ ⇒ — the
+            // resource's second field ⇒ ⇒ ⇒ — and it is the only sign that
+            // the resource is not whole ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
             // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            2 if wire == 0 => out.dropped_attributes_count = Some(reader.varint()? as u32),
             _ => reader.skip(wire)?,
         }
     }
@@ -390,9 +391,12 @@ fn log_record(bytes: &[u8]) -> Result<crate::otel::LogRecord> {
                     out.attributes.push(key_value(body)?);
                 }
             }
+            7 if wire == 0 => out.dropped_attributes_count = Some(reader.varint()? as u32),
             8 if wire == 5 => out.flags = Some(reader.fixed32()?),
             9 if wire == 2 => out.trace_id = Some(hex(reader.length_delimited()?)),
             10 if wire == 2 => out.span_id = Some(hex(reader.length_delimited()?)),
+            // **The event's name** ⇒ ⇒ — what the record is about ⇒ ⇒ ⇒.
+            12 if wire == 2 => out.event_name = Some(reader.string()?),
             _ => reader.skip(wire)?,
         }
     }
@@ -571,6 +575,12 @@ fn number_point(bytes: &[u8]) -> Result<crate::otel::NumberPoint> {
                     out.attributes.push(key_value(body)?);
                 }
             }
+            // **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒.
+            5 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.exemplars.push(exemplar(body)?);
+                }
+            }
             _ => reader.skip(wire)?,
         }
     }
@@ -617,6 +627,12 @@ fn histogram_point(bytes: &[u8]) -> Result<crate::otel::HistogramPoint> {
             // presence in the standard ⇒ ⇒ (so a zero is on the wire) ⇒ ⇒ ⇒.
             11 if wire == 1 => out.min = Some(f64::from_bits(reader.fixed64()?)),
             12 if wire == 1 => out.max = Some(f64::from_bits(reader.fixed64()?)),
+            // **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒.
+            8 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.exemplars.push(exemplar(body)?);
+                }
+            }
             9 => {
                 if let Some(body) = body(&mut reader, wire)? {
                     out.attributes.push(key_value(body)?);
@@ -675,6 +691,12 @@ fn exponential_histogram_point(bytes: &[u8]) -> Result<crate::otel::ExponentialH
             // presence in the standard ⇒ ⇒ ⇒.
             12 if wire == 1 => out.min = Some(f64::from_bits(reader.fixed64()?)),
             13 if wire == 1 => out.max = Some(f64::from_bits(reader.fixed64()?)),
+            // **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒.
+            11 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.exemplars.push(exemplar(body)?);
+                }
+            }
             // **The buckets** ⇒ ⇒ — the positive ones and the negative ones
             // ⇒ ⇒ — and they are the same shape as the JSON's ⇒ ⇒ ⇒.
             8 => {
@@ -724,6 +746,32 @@ fn buckets(bytes: &[u8]) -> Result<crate::otel::Buckets> {
             1 if wire == 0 => out.offset = Some(zigzag(reader.varint()?)),
             2 if wire == 2 => {
                 out.bucket_counts.extend(packed_varints(reader.length_delimited()?)?)
+            }
+            _ => reader.skip(wire)?,
+        }
+    }
+    Ok(out)
+}
+
+/// **One exemplar** ⇒ ⇒ — the trace a metric point stands for ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The ids are hex** ⇒ ⇒ — the same spelling our columns use ⇒ ⇒ ⇒ —
+/// and the value keeps its number ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn exemplar(bytes: &[u8]) -> Result<crate::otel::Exemplar> {
+    let mut out = crate::otel::Exemplar::default();
+    let mut reader = reader(bytes);
+    while !reader.done() {
+        let (number, wire) = reader.field()?;
+        match number {
+            2 if wire == 1 => out.time_unix_nano = Some(reader.fixed64()?.to_string()),
+            3 if wire == 1 => out.as_double = Some(f64::from_bits(reader.fixed64()?)),
+            4 if wire == 2 => out.span_id = Some(hex(reader.length_delimited()?)),
+            5 if wire == 2 => out.trace_id = Some(hex(reader.length_delimited()?)),
+            6 if wire == 1 => out.as_int = Some(reader.fixed64()? as i64),
+            7 => {
+                if let Some(body) = body(&mut reader, wire)? {
+                    out.filtered_attributes.push(key_value(body)?);
+                }
             }
             _ => reader.skip(wire)?,
         }

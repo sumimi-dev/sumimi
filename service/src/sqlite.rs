@@ -2369,12 +2369,13 @@ fn write_otel(
             let tx = conn.transaction()?;
             for resource in resources {
                 tx.execute(
-                    &format!("INSERT INTO {alias}.otel_resource (resource_id, org_id, kind, schema_url, attrs_string, attrs_number, attrs_date)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                    &format!("INSERT INTO {alias}.otel_resource (resource_id, org_id, kind, schema_url, attrs_string, attrs_number, attrs_date, dropped_attributes_count)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                      ON CONFLICT (resource_id) DO UPDATE SET
                         org_id = excluded.org_id, kind = excluded.kind,
                         schema_url = excluded.schema_url, attrs_string = excluded.attrs_string,
-                        attrs_number = excluded.attrs_number, attrs_date = excluded.attrs_date"),
+                        attrs_number = excluded.attrs_number, attrs_date = excluded.attrs_date,
+                        dropped_attributes_count = excluded.dropped_attributes_count"),
                     params![
                         resource.resource_id,
                         org_id,
@@ -2383,6 +2384,7 @@ fn write_otel(
                         serde_json::to_string(&crate::otel::map_json(&resource.attributes.string))?,
                         serde_json::to_string(&crate::otel::number_json(&resource.attributes.number))?,
                         serde_json::to_string(&crate::otel::map_json(&resource.attributes.date))?,
+                        resource.dropped_attributes_count,
                     ],
                 )?;
             }
@@ -2390,8 +2392,9 @@ fn write_otel(
                 tx.execute(
                     &format!("INSERT INTO {alias}.otel_log (resource_id, org_id, scope_name, scope_version, timestamp,
                             observed_timestamp, severity_number, severity_text, body, trace_id, span_id,
-                            flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)"),
+                            flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment,
+                            event_name, dropped_attributes_count)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)"),
                     params![
                         log.resource_id,
                         org_id,
@@ -2412,6 +2415,8 @@ fn write_otel(
                         log.state_from,
                         log.state_to,
                         log.comment,
+                        log.event_name,
+                        log.dropped_attributes_count,
                     ],
                 )?;
             }
@@ -2420,9 +2425,9 @@ fn write_otel(
                     &format!("INSERT INTO {alias}.otel_metric (resource_id, org_id, scope_name, scope_version, name, kind,
                             timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts,
                             attrs_string, attrs_number, attrs_date, description, aggregation_temporality,
-                            start_timestamp, scale, zero_count, negative_buckets, quantiles, flags)
+                            start_timestamp, scale, zero_count, negative_buckets, quantiles, flags, exemplars)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-                             ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)"),
+                             ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)"),
                     params![
                         metric.resource_id,
                         org_id,
@@ -2450,6 +2455,7 @@ fn write_otel(
                         serde_json::to_string(&crate::otel::number_json(&metric.negative_buckets))?,
                         serde_json::to_string(&crate::otel::number_json(&metric.quantiles))?,
                         metric.flags,
+                        metric.exemplars,
                     ],
                 )?;
             }
@@ -2499,7 +2505,8 @@ fn write_otel(
             let mut stmt = conn.prepare(&format!(
                 "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp,
                         severity_number, severity_text, body, trace_id, span_id, flags,
-                        attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment
+                        attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment,
+                        event_name, dropped_attributes_count
                  FROM {alias}.otel_log ORDER BY timestamp DESC LIMIT ?"
             ))?;
             let mut rows = stmt.query(params![limit])?;
@@ -2527,7 +2534,7 @@ fn write_otel(
                                 unit, is_monotonic, count, sum, min, max, bucket_counts,
                                 attrs_string, attrs_number, attrs_date, description,
                                 aggregation_temporality, start_timestamp, scale, zero_count,
-                                negative_buckets, quantiles, flags
+                                negative_buckets, quantiles, flags, exemplars
                          FROM {alias}.otel_metric WHERE name = ?1 ORDER BY timestamp DESC LIMIT ?2"
                     ),
                     Some(name.to_string()),
@@ -2538,7 +2545,7 @@ fn write_otel(
                                 unit, is_monotonic, count, sum, min, max, bucket_counts,
                                 attrs_string, attrs_number, attrs_date, description,
                                 aggregation_temporality, start_timestamp, scale, zero_count,
-                                negative_buckets, quantiles, flags
+                                negative_buckets, quantiles, flags, exemplars
                          FROM {alias}.otel_metric ORDER BY timestamp DESC LIMIT ?1"
                     ),
                     None,
@@ -2561,7 +2568,8 @@ fn write_otel(
         let alias = self.attach_org(org_id)?;
         self.with(|conn| {
             let mut stmt = conn.prepare(&format!(
-                "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date
+                "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date,
+                        dropped_attributes_count
                  FROM {alias}.otel_resource ORDER BY resource_id"
             ))?;
             let mut rows = stmt.query([])?;

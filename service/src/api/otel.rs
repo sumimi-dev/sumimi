@@ -462,6 +462,170 @@ pub async fn read_logs(
     Ok(Json(serde_json::json!({ "logs": logs, "next": next })))
 }
 
+// --------------------------------------------------------------------------------------
+// The other transport
+// --------------------------------------------------------------------------------------
+
+/// **The gRPC framing** ⇒ ⇒ — a five-byte header and then the message ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The header says whether the message is compressed** ⇒ ⇒ (and the
+/// length, in four bytes, big-endian) ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn framed(message: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(message.len() + 5);
+    out.push(0);
+    out.extend_from_slice(&(message.len() as u32).to_be_bytes());
+    out.extend_from_slice(message);
+    out
+}
+
+/// **The message inside the framing** ⇒ ⇒ — and the framing's own words ⇒ ⇒ ⇒.
+fn unframed(body: &[u8]) -> anyhow::Result<&[u8]> {
+    if body.len() < 5 {
+        anyhow::bail!("the frame is too short");
+    }
+    if body[0] != 0 {
+        anyhow::bail!("the compressed frame is not taken");
+    }
+    let length = u32::from_be_bytes([body[1], body[2], body[3], body[4]]) as usize;
+    if body.len() < 5 + length {
+        anyhow::bail!("the frame says more than it has");
+    }
+    Ok(&body[5..5 + length])
+}
+
+/// **The answer of a gRPC call** ⇒ ⇒ — the message in its frame, and the
+/// status in the trailers ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The trailers are where the status lives** ⇒ ⇒ — the body is the
+/// message and the headers are the content type ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn grpc_answer(status: &str, message: &[u8]) -> axum::response::Response {
+    use axum::body::Body;
+    use http_body::Frame;
+    let mut trailers = axum::http::HeaderMap::new();
+    trailers.insert(
+        "grpc-status",
+        axum::http::HeaderValue::from_str(status)
+            .unwrap_or(axum::http::HeaderValue::from_static("13")),
+    );
+    let stream = futures_util::stream::iter(vec![
+        Ok::<_, std::convert::Infallible>(Frame::data(axum::body::Bytes::from(
+            framed(message),
+        ))),
+        Ok(Frame::trailers(trailers)),
+    ]);
+    let mut response = axum::response::Response::new(Body::new(
+        http_body_util::StreamBody::new(stream),
+    ));
+    response.headers_mut().insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static("application/grpc"),
+    );
+    response
+}
+
+/// **The answer of a call that failed** ⇒ ⇒ — the status in the trailers ⇒ ⇒
+/// ⇒ — and the message says why ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn grpc_failed(status: &str, why: &str) -> axum::response::Response {
+    let mut trailers = axum::http::HeaderMap::new();
+    trailers.insert(
+        "grpc-status",
+        axum::http::HeaderValue::from_str(status)
+            .unwrap_or(axum::http::HeaderValue::from_static("13")),
+    );
+    if let Ok(message) = axum::http::HeaderValue::from_str(why) {
+        trailers.insert("grpc-message", message);
+    }
+    use axum::body::Body;
+    use http_body::Frame;
+    let stream = futures_util::stream::iter(vec![Ok::<_, std::convert::Infallible>(
+        Frame::trailers(trailers),
+    )]);
+    let mut response = axum::response::Response::new(Body::new(
+        http_body_util::StreamBody::new(stream),
+    ));
+    response.headers_mut().insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static("application/grpc"),
+    );
+    response
+}
+
+/// **The gRPC receiver of the logs** ⇒ ⇒ — the collector's other transport ⇒
+/// ⇒ (the standard defines it) ⇒ ⇒ ⇒ — and the body is the same protobuf as
+/// the HTTP one ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+pub async fn grpc_logs(
+    State(state): State<AppState>,
+    user: AuthUser,
+    body: axum::body::Bytes,
+) -> axum::response::Response {
+    let org = match org_of(&state, &user) {
+        Ok(org) => org,
+        Err(_) => return grpc_failed("16", "the call is not allowed"),
+    };
+    let message = match unframed(&body) {
+        Ok(message) => message,
+        Err(error) => return grpc_failed("3", &error.to_string()),
+    };
+    let (resources, logs) = match crate::otel_proto::logs_of_protobuf(message) {
+        Ok(rows) => rows,
+        Err(error) => return grpc_failed("3", &error.to_string()),
+    };
+    match state.storage.write_otel(&org, &resources, &logs, &[], &[]) {
+        Ok(()) => grpc_answer("0", &[]),
+        Err(error) => grpc_failed("13", &error.to_string()),
+    }
+}
+
+/// **The gRPC receiver of the metrics** ⇒ ⇒ — the same, for the metrics ⇒ ⇒
+/// ⇒.
+pub async fn grpc_metrics(
+    State(state): State<AppState>,
+    user: AuthUser,
+    body: axum::body::Bytes,
+) -> axum::response::Response {
+    let org = match org_of(&state, &user) {
+        Ok(org) => org,
+        Err(_) => return grpc_failed("16", "the call is not allowed"),
+    };
+    let message = match unframed(&body) {
+        Ok(message) => message,
+        Err(error) => return grpc_failed("3", &error.to_string()),
+    };
+    let (resources, metrics) = match crate::otel_proto::metrics_of_protobuf(message) {
+        Ok(rows) => rows,
+        Err(error) => return grpc_failed("3", &error.to_string()),
+    };
+    match state.storage.write_otel(&org, &resources, &[], &metrics, &[]) {
+        Ok(()) => grpc_answer("0", &[]),
+        Err(error) => grpc_failed("13", &error.to_string()),
+    }
+}
+
+/// **The gRPC receiver of the traces** ⇒ ⇒ — the same, for the spans ⇒ ⇒ ⇒.
+pub async fn grpc_traces(
+    State(state): State<AppState>,
+    user: AuthUser,
+    body: axum::body::Bytes,
+) -> axum::response::Response {
+    let org = match org_of(&state, &user) {
+        Ok(org) => org,
+        Err(_) => return grpc_failed("16", "the call is not allowed"),
+    };
+    let message = match unframed(&body) {
+        Ok(message) => message,
+        Err(error) => return grpc_failed("3", &error.to_string()),
+    };
+    let (resources, spans) = match crate::otel_proto::spans_of_protobuf(message) {
+        Ok(rows) => rows,
+        Err(error) => return grpc_failed("3", &error.to_string()),
+    };
+    match state.storage.write_otel(&org, &resources, &[], &[], &spans) {
+        Ok(()) => grpc_answer("0", &[]),
+        Err(error) => grpc_failed("13", &error.to_string()),
+    }
+}
+
 /// `GET /api/otel/extent` — **where the telemetry is** — the first moment and
 /// the last.
 ///

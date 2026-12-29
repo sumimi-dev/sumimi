@@ -902,7 +902,8 @@ pub fn otel_log_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let sql = format!(
         "SELECT resource_id, scope_name, scope_version, {at} AS timestamp, {observed} AS observed_timestamp,
                 severity_number, severity_text, body, trace_id, span_id, flags,
-                attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment
+                attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment,
+                event_name, dropped_attributes_count
          FROM {table} WHERE {where_clause}
          ORDER BY {at} DESC
          LIMIT {limit}",

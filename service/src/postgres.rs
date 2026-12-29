@@ -1885,12 +1885,13 @@ impl Storage for PostgresBackend {
             let tx = client.transaction().await?;
             for resource in resources {
                 tx.execute(
-                    "INSERT INTO otel_resource (resource_id, org_id, kind, schema_url, attrs_string, attrs_number, attrs_date)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7)
+                    "INSERT INTO otel_resource (resource_id, org_id, kind, schema_url, attrs_string, attrs_number, attrs_date, dropped_attributes_count)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                      ON CONFLICT (resource_id) DO UPDATE SET
                         org_id = excluded.org_id, kind = excluded.kind,
                         schema_url = excluded.schema_url, attrs_string = excluded.attrs_string,
-                        attrs_number = excluded.attrs_number, attrs_date = excluded.attrs_date",
+                        attrs_number = excluded.attrs_number, attrs_date = excluded.attrs_date,
+                        dropped_attributes_count = excluded.dropped_attributes_count",
                     &[
                         &resource.resource_id,
                         &org_id,
@@ -1899,6 +1900,7 @@ impl Storage for PostgresBackend {
                         &crate::otel::map_json(&resource.attributes.string),
                         &crate::otel::number_json(&resource.attributes.number),
                         &crate::otel::map_json(&resource.attributes.date),
+                        &resource.dropped_attributes_count,
                     ],
                 )
                 .await?;
@@ -1951,8 +1953,9 @@ impl Storage for PostgresBackend {
                 tx.execute(
                     "INSERT INTO otel_log (resource_id, org_id, scope_name, scope_version, timestamp,
                             observed_timestamp, severity_number, severity_text, body, trace_id, span_id,
-                            flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
+                            flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment,
+                            event_name, dropped_attributes_count)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
                     &[
                         &log.resource_id,
                         &org_id,
@@ -1973,6 +1976,8 @@ impl Storage for PostgresBackend {
                         &log.state_from,
                         &log.state_to,
                         &log.comment,
+                        &log.event_name,
+                        &log.dropped_attributes_count,
                     ],
                 )
                 .await?;
@@ -1982,9 +1987,9 @@ impl Storage for PostgresBackend {
                     "INSERT INTO otel_metric (resource_id, org_id, scope_name, scope_version, name, kind,
                             timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts,
                             attrs_string, attrs_number, attrs_date, description, aggregation_temporality,
-                            start_timestamp, scale, zero_count, negative_buckets, quantiles, flags)
+                            start_timestamp, scale, zero_count, negative_buckets, quantiles, flags, exemplars)
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-                             $19, $20, $21, $22, $23, $24, $25, $26)",
+                             $19, $20, $21, $22, $23, $24, $25, $26, $27)",
                     &[
                         &metric.resource_id,
                         &org_id,
@@ -2015,6 +2020,7 @@ impl Storage for PostgresBackend {
                         &crate::otel::number_json(&metric.negative_buckets),
                         &crate::otel::number_json(&metric.quantiles),
                         &metric.flags.map(|flags| flags as i32),
+                        &metric.exemplars,
                     ],
                 )
                 .await?;
@@ -2097,7 +2103,7 @@ impl Storage for PostgresBackend {
                                     unit, is_monotonic, count, sum, min, max, bucket_counts,
                                     attrs_string, attrs_number, attrs_date, description,
                                     aggregation_temporality, start_timestamp, scale, zero_count,
-                                    negative_buckets, quantiles, flags
+                                    negative_buckets, quantiles, flags, exemplars
                              FROM otel_metric WHERE org_id = $1 AND name = $2 ORDER BY timestamp DESC LIMIT $3",
                             &[&org_id, &name, &limit],
                         )
@@ -2110,7 +2116,7 @@ impl Storage for PostgresBackend {
                                     unit, is_monotonic, count, sum, min, max, bucket_counts,
                                     attrs_string, attrs_number, attrs_date, description,
                                     aggregation_temporality, start_timestamp, scale, zero_count,
-                                    negative_buckets, quantiles, flags
+                                    negative_buckets, quantiles, flags, exemplars
                              FROM otel_metric WHERE org_id = $1 ORDER BY timestamp DESC LIMIT $2",
                             &[&org_id, &limit],
                         )
@@ -2301,7 +2307,8 @@ impl Storage for PostgresBackend {
         self.with(|client| async move {
             let rows = client
                 .query(
-                    "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date
+                    "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date,
+                            dropped_attributes_count
                      FROM otel_resource WHERE org_id = $1 ORDER BY resource_id",
                     &[&org_id],
                 )
@@ -2884,6 +2891,8 @@ fn otel_log_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelLog> {
         state_from: row.text("state_from")?,
         state_to: row.text("state_to")?,
         comment: row.text("comment")?,
+        event_name: row.text("event_name")?,
+        dropped_attributes_count: row.int("dropped_attributes_count")?,
     })
 }
 
@@ -2922,6 +2931,7 @@ fn otel_metric_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelMetric
             .into_iter()
             .collect(),
         flags: row.int("flags")?,
+        exemplars: row.text("exemplars")?,
         attributes: crate::otel::Attributes {
             string: row.map_text("attrs_string")?.unwrap_or_default().into_iter().collect(),
             number: row.map_number("attrs_number")?.unwrap_or_default().into_iter().collect(),
@@ -2943,6 +2953,7 @@ fn otel_resource_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelReso
         resource_id: row.text("resource_id")?.unwrap_or_default(),
         kind: row.text("kind")?.unwrap_or_default(),
         schema_url: row.text("schema_url")?,
+        dropped_attributes_count: row.int("dropped_attributes_count")?,
         attributes: crate::otel::Attributes {
             string: row.map_text("attrs_string")?.unwrap_or_default().into_iter().collect(),
             number: row.map_number("attrs_number")?.unwrap_or_default().into_iter().collect(),

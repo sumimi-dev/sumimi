@@ -1476,6 +1476,7 @@ fn write_otel(
                     "attrs_string": crate::otel::map_json(&resource.attributes.string),
                     "attrs_number": crate::otel::number_json(&resource.attributes.number),
                     "attrs_date": crate::otel::map_json(&resource.attributes.date),
+                    "dropped_attributes_count": resource.dropped_attributes_count,
                 })
                 .to_string(),
             );
@@ -1505,6 +1506,8 @@ fn write_otel(
                     "state_from": log.state_from,
                     "state_to": log.state_to,
                     "comment": log.comment,
+                    "event_name": log.event_name,
+                    "dropped_attributes_count": log.dropped_attributes_count,
                 })
                 .to_string(),
             );
@@ -1541,6 +1544,7 @@ fn write_otel(
                     "negative_buckets": crate::otel::number_json(&metric.negative_buckets),
                     "quantiles": crate::otel::number_json(&metric.quantiles),
                     "flags": metric.flags,
+                    "exemplars": metric.exemplars,
                 })
                 .to_string(),
             );
@@ -1588,7 +1592,8 @@ fn write_otel(
                     toUnixTimestamp64Nano(timestamp) AS timestamp, \
                     toUnixTimestamp64Nano(observed_timestamp) AS observed_timestamp, \
                     severity_number, severity_text, body, trace_id, span_id, flags, \
-                    attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment \
+                    attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment, \
+                    event_name, dropped_attributes_count \
              FROM otel_log WHERE org_id = {org} ORDER BY timestamp DESC LIMIT {limit}",
             org = quote(org_id),
             limit = limit,
@@ -1615,7 +1620,7 @@ fn write_otel(
                         attrs_string, attrs_number, attrs_date, description, \
                         aggregation_temporality, \
                         toUnixTimestamp64Nano(start_timestamp) AS start_timestamp, \
-                        scale, zero_count, negative_buckets, quantiles, flags \
+                        scale, zero_count, negative_buckets, quantiles, flags, exemplars \
                  FROM otel_metric WHERE org_id = {org} AND name = {name} \
                  ORDER BY timestamp DESC LIMIT {limit}",
                 org = quote(org_id),
@@ -1776,7 +1781,8 @@ fn write_otel(
 
     fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
         let rows = self.rows(&format!(
-            "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date \
+            "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date, \
+             dropped_attributes_count \
              FROM otel_resource WHERE org_id = {org} ORDER BY resource_id",
             org = quote(org_id),
         ))?;

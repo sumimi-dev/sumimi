@@ -30,15 +30,16 @@ pub fn write_otel(
     let alias = crate::db::org_alias(org_id);
     for resource in resources {
         conn.execute(
-            &format!("INSERT INTO {alias}.otel_resource (resource_id, org_id, kind, schema_url, attrs_string, attrs_number, attrs_date)
-             VALUES (?, ?, ?, ?, ?, ?, ?)
+            &format!("INSERT INTO {alias}.otel_resource (resource_id, org_id, kind, schema_url, attrs_string, attrs_number, attrs_date, dropped_attributes_count)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (resource_id) DO UPDATE SET
                 org_id = excluded.org_id,
                 kind = excluded.kind,
                 schema_url = excluded.schema_url,
                 attrs_string = excluded.attrs_string,
                 attrs_number = excluded.attrs_number,
-                attrs_date = excluded.attrs_date"),
+                attrs_date = excluded.attrs_date,
+                dropped_attributes_count = excluded.dropped_attributes_count"),
             duckdb::params![
                 resource.resource_id,
                 org_id,
@@ -47,6 +48,7 @@ pub fn write_otel(
                 map_of_text(&resource.attributes.string),
                 map_of_number(&resource.attributes.number),
                 map_of_text(&resource.attributes.date),
+                resource.dropped_attributes_count,
             ],
         )?;
         // **The well-known attributes go into the tables of the kinds they
@@ -115,8 +117,9 @@ pub fn write_otel(
         conn.execute(
             &format!("INSERT INTO {alias}.otel_log (resource_id, org_id, scope_name, scope_version, timestamp, \
                 observed_timestamp, severity_number, severity_text, body, trace_id, span_id, \
-                flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment)
-             VALUES (?, ?, ?, ?, make_timestamp_ns(?), make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                flags, attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment,
+                event_name, dropped_attributes_count)
+             VALUES (?, ?, ?, ?, make_timestamp_ns(?), make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
             duckdb::params![
                 log.resource_id,
                 org_id,
@@ -137,6 +140,8 @@ pub fn write_otel(
                 log.state_from,
                 log.state_to,
                 log.comment,
+                log.event_name,
+                log.dropped_attributes_count,
             ],
         )?;
     }
@@ -146,8 +151,8 @@ pub fn write_otel(
             &format!("INSERT INTO {alias}.otel_metric (resource_id, org_id, scope_name, scope_version, name, kind, \
                 timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts, \
                 attrs_string, attrs_number, attrs_date, description, aggregation_temporality, \
-                start_timestamp, scale, zero_count, negative_buckets, quantiles, flags)
-             VALUES (?, ?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?)"),
+                start_timestamp, scale, zero_count, negative_buckets, quantiles, flags, exemplars)
+             VALUES (?, ?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?, ?)"),
             duckdb::params![
                 metric.resource_id,
                 org_id,
@@ -175,6 +180,7 @@ pub fn write_otel(
                 map_of_number(&metric.negative_buckets),
                 map_of_number(&metric.quantiles),
                 metric.flags,
+                metric.exemplars,
             ],
         )?;
     }
@@ -241,7 +247,8 @@ pub fn otel_logs(conn: &Connection, org_id: &str, limit: i64) -> Result<Vec<Otel
     let mut stmt = conn.prepare(&format!(
         "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp, \
             severity_number, severity_text, body, trace_id, span_id, flags, \
-            attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment \
+            attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment, \
+            event_name, dropped_attributes_count \
          FROM {alias}.otel_log ORDER BY timestamp DESC LIMIT ?"
     ))?;
     let mut rows = stmt.query([limit])?;
@@ -276,6 +283,8 @@ fn log_of(row: &duckdb::Row<'_>) -> Result<OtelLog> {
         state_from: row.get(15)?,
         state_to: row.get(16)?,
         comment: row.get(17)?,
+        event_name: row.get(18)?,
+        dropped_attributes_count: row.get(19)?,
     })
 }
 
@@ -485,7 +494,7 @@ pub fn otel_metrics(
                    unit, is_monotonic, count, sum, min, max, bucket_counts, \
                    attrs_string, attrs_number, attrs_date, description, \
                    aggregation_temporality, start_timestamp, scale, zero_count, \
-                   negative_buckets, quantiles, flags";
+                   negative_buckets, quantiles, flags, exemplars";
     let mut out = Vec::new();
     match name {
         Some(name) => {
@@ -536,6 +545,7 @@ fn metric_of(row: &duckdb::Row<'_>) -> Result<OtelMetric> {
         negative_buckets: map_of_number_read(row.get(22)?),
         quantiles: map_of_number_read(row.get(23)?),
         flags: row.get(24)?,
+        exemplars: row.get(25)?,
         attributes: Attributes {
             string: map_of_text_read(row.get(14)?),
             number: map_of_number_read(row.get(15)?),
@@ -548,7 +558,8 @@ fn metric_of(row: &duckdb::Row<'_>) -> Result<OtelMetric> {
 pub fn otel_resources(conn: &Connection, org_id: &str) -> Result<Vec<OtelResource>> {
     let alias = crate::db::org_alias(org_id);
     let mut stmt = conn.prepare(&format!(
-        "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date \
+        "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date, \
+         dropped_attributes_count \
          FROM {alias}.otel_resource ORDER BY resource_id"
     ))?;
     let mut rows = stmt.query([])?;
@@ -558,6 +569,7 @@ pub fn otel_resources(conn: &Connection, org_id: &str) -> Result<Vec<OtelResourc
             resource_id: row.get(0)?,
             kind: row.get(1)?,
             schema_url: row.get(2)?,
+            dropped_attributes_count: row.get(6)?,
             attributes: Attributes {
                 string: map_of_text_read(row.get(3)?),
                 number: map_of_number_read(row.get(4)?),

@@ -66,6 +66,9 @@ pub struct Resource {
     #[serde(default)]
     pub attributes: Vec<KeyValue>,
     pub schema_url: Option<String>,
+    /// **What the exporter dropped** ⇒ ⇒ — the attributes of the resource
+    /// that did not make it ⇒ ⇒ ⇒.
+    pub dropped_attributes_count: Option<u32>,
 }
 
 /// **The scope** — the instrumentation that made the record.
@@ -128,6 +131,11 @@ pub struct LogRecord {
     pub trace_id: Option<String>,
     pub span_id: Option<String>,
     pub flags: Option<u32>,
+    /// **The event's name** ⇒ ⇒ — what the record is about, beside its body
+    /// ⇒ ⇒ ⇒.
+    pub event_name: Option<String>,
+    /// **What the exporter dropped** ⇒ ⇒ ⇒.
+    pub dropped_attributes_count: Option<u32>,
 }
 
 /// **The OTLP metrics request** — the JSON encoding of the protobuf.
@@ -206,6 +214,9 @@ pub struct NumberPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    /// **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub exemplars: Vec<Exemplar>,
     /// **The point's flags** ⇒ ⇒ — the first bit says the value was not
     /// recorded ⇒ ⇒ ⇒.
     pub flags: Option<u32>,
@@ -283,6 +294,9 @@ pub struct HistogramPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    /// **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub exemplars: Vec<Exemplar>,
     /// **The point's flags** ⇒ ⇒ — the first bit says the value was not
     /// recorded ⇒ ⇒ ⇒.
     pub flags: Option<u32>,
@@ -315,6 +329,9 @@ pub struct ExponentialHistogramPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    /// **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub exemplars: Vec<Exemplar>,
     /// **The point's flags** ⇒ ⇒ — the first bit says the value was not
     /// recorded ⇒ ⇒ ⇒.
     pub flags: Option<u32>,
@@ -368,6 +385,23 @@ pub struct SummaryPoint {
     pub sum: Option<f64>,
     #[serde(default)]
     pub quantile_values: Vec<QuantileValue>,
+}
+
+/// **An exemplar** ⇒ ⇒ — the trace a metric point stands for ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **It is the one link between a metric and a trace** ⇒ ⇒ ⇒ — the point
+/// says "this number came from that request" ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+#[derive(Debug, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Exemplar {
+    #[serde(default)]
+    pub filtered_attributes: Vec<KeyValue>,
+    pub time_unix_nano: Option<String>,
+    pub as_double: Option<f64>,
+    pub as_int: Option<i64>,
+    pub span_id: Option<String>,
+    pub trace_id: Option<String>,
 }
 
 /// One quantile of a summary.
@@ -697,6 +731,8 @@ pub fn log_from_value(row: &serde_json::Value) -> Result<OtelLog> {
         trace_id: optional_text(row, "trace_id"),
         span_id: optional_text(row, "span_id"),
         flags: row.get("flags").and_then(|value| value.as_i64()),
+        event_name: optional_text(row, "event_name"),
+        dropped_attributes_count: row.get("dropped_attributes_count").and_then(|value| value.as_i64()),
         attributes: Attributes {
             string: text_of(&json_in_text(
                 row.get("attrs_string").unwrap_or(&serde_json::Value::Null),
@@ -783,6 +819,7 @@ pub fn metric_from_value(row: &serde_json::Value) -> Result<OtelMetric> {
             row.get("quantiles").unwrap_or(&serde_json::Value::Null),
         )),
         flags: row.get("flags").and_then(|value| value.as_i64()),
+        exemplars: optional_text(row, "exemplars"),
         attributes: Attributes {
             string: text_of(&json_in_text(
                 row.get("attrs_string").unwrap_or(&serde_json::Value::Null),
@@ -801,6 +838,7 @@ pub fn resource_from_value(row: &serde_json::Value) -> Result<OtelResource> {
         resource_id: text(row, "resource_id"),
         kind: text(row, "kind"),
         schema_url: optional_text(row, "schema_url"),
+        dropped_attributes_count: row.get("dropped_attributes_count").and_then(|value| value.as_i64()),
         attributes: Attributes {
             string: text_of(&json_in_text(
                 row.get("attrs_string").unwrap_or(&serde_json::Value::Null),
@@ -829,6 +867,8 @@ fn optional_text(row: &serde_json::Value, name: &str) -> Option<String> {
 pub struct OtelResource {
     /// The identity of the resource — the hash of its attributes.
     pub resource_id: String,
+    /// **What the exporter dropped** ⇒ ⇒ ⇒.
+    pub dropped_attributes_count: Option<i64>,
     /// The kind — `host` · `container` · `cloud` · `process` · `service` ·
     /// `agent` · `other`.
     pub kind: String,
@@ -883,6 +923,10 @@ pub struct OtelLog {
     pub trace_id: Option<String>,
     pub span_id: Option<String>,
     pub flags: Option<i64>,
+    /// **The event's name** ⇒ ⇒ — what the record is about ⇒ ⇒ ⇒.
+    pub event_name: Option<String>,
+    /// **What the exporter dropped** ⇒ ⇒ ⇒.
+    pub dropped_attributes_count: Option<i64>,
     pub attributes: Attributes,
     /// **The bones** — the state the record is about, and the two it came
     /// from and went to.
@@ -949,6 +993,9 @@ pub struct OtelMetric {
     pub quantiles: BTreeMap<String, f64>,
     /// **The point's flags** ⇒ ⇒ ⇒.
     pub flags: Option<i64>,
+    /// **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒ — as
+    /// they came, as JSON ⇒ ⇒ ⇒.
+    pub exemplars: Option<String>,
     pub attributes: Attributes,
 }
 
@@ -1431,6 +1478,9 @@ fn resource_of(resource: Option<&Resource>, schema_url: Option<&str>) -> OtelRes
     }
     OtelResource {
         resource_id: resource_id(&attributes, schema_url.as_deref()),
+        dropped_attributes_count: resource
+            .and_then(|resource| resource.dropped_attributes_count)
+            .map(|count| count as i64),
         kind: kind.to_string(),
         schema_url,
         attributes,
@@ -1471,6 +1521,8 @@ fn log_of(resource: &OtelResource, scope: Option<&Scope>, record: &LogRecord) ->
         trace_id: id_of(&record.trace_id),
         span_id: id_of(&record.span_id),
         flags: record.flags.map(|flags| flags as i64),
+        event_name: record.event_name.clone(),
+        dropped_attributes_count: record.dropped_attributes_count.map(|count| count as i64),
         attributes,
         state,
         state_from,
@@ -1509,6 +1561,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
             negative_buckets: point.negative_buckets,
             quantiles: point.quantiles,
             flags: point.flags,
+            exemplars: exemplars_json(&point.exemplars),
             attributes,
         });
     };
@@ -1523,6 +1576,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                     value: point.as_double.or(point.as_int.map(|value| value as f64)),
                     start_timestamp: nanos(&point.start_time_unix_nano),
                     flags: point.flags.map(|flags| flags as i64),
+                    exemplars: point.exemplars.clone(),
                     ..Point::default()
                 },
             );
@@ -1540,6 +1594,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                     start_timestamp: nanos(&point.start_time_unix_nano),
                     aggregation_temporality: temporality_of(sum.aggregation_temporality),
                     flags: point.flags.map(|flags| flags as i64),
+                    exemplars: point.exemplars.clone(),
                     ..Point::default()
                 },
             );
@@ -1569,6 +1624,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                     start_timestamp: nanos(&point.start_time_unix_nano),
                     aggregation_temporality: temporality_of(histogram.aggregation_temporality),
                     flags: point.flags.map(|flags| flags as i64),
+                    exemplars: point.exemplars.clone(),
                     ..Point::default()
                 },
             );
@@ -1606,6 +1662,7 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                     zero_count: point.zero_count.map(|count| count as i64),
                     negative_buckets: negative,
                     flags: point.flags.map(|flags| flags as i64),
+                    exemplars: point.exemplars.clone(),
                     ..Point::default()
                 },
             );
@@ -1642,6 +1699,30 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
     out
 }
 
+/// **The exemplars of a point** ⇒ ⇒ — as JSON, the way they came ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The trace and the span are hex** ⇒ ⇒ — the same spelling our
+/// columns use ⇒ ⇒ ⇒ — and the value keeps its number ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn exemplars_json(exemplars: &[Exemplar]) -> Option<String> {
+    if exemplars.is_empty() {
+        return None;
+    }
+    let list: Vec<serde_json::Value> = exemplars
+        .iter()
+        .map(|exemplar| {
+            serde_json::json!({
+                "trace_id": exemplar.trace_id,
+                "span_id": exemplar.span_id,
+                "time_unix_nano": exemplar.time_unix_nano,
+                "value": exemplar.as_double.or(exemplar.as_int.map(|value| value as f64)),
+                "filtered_attributes": attributes_json(&Attributes::of(&exemplar.filtered_attributes)),
+            })
+        })
+        .collect();
+    serde_json::to_string(&list).ok()
+}
+
 /// **The temporality of an aggregation** ⇒ ⇒ — OTel's own numbers: `0`
 /// unset · `1` delta · `2` cumulative ⇒ ⇒ ⇒.
 fn temporality_of(temporality: Option<i32>) -> Option<String> {
@@ -1676,6 +1757,8 @@ struct Point {
     quantiles: BTreeMap<String, f64>,
     /// **The point's flags** ⇒ ⇒ ⇒.
     flags: Option<i64>,
+    /// **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒.
+    exemplars: Vec<Exemplar>,
 }
 
 // --------------------------------------------------------------------------------------

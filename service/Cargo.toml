@@ -55,6 +55,14 @@ duckdb.workspace = true
 # crate is already in the tree ⇒ ⇒ (the hub's client uses it) ⇒ ⇒ ⇒ ⇒ ⇒
 # **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 flate2.workspace = true
+# **The frames of a body** ⇒ ⇒ — the trailers of a gRPC answer ride on one ⇒
+# ⇒ ⇒ — and the crate is already in the tree ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒**
+# ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+http-body = "1"
+# **The stream of frames** ⇒ ⇒ — the body of a gRPC answer, with its
+# trailers on the last frame ⇒ ⇒ ⇒ — and the crate is already in the tree ⇒
+# ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+http-body-util = "0.1"
 
 # The alternative data engine. SQLite is bundled (compiled in), so the release is
 # still one self-contained file — it grows by about 1.2 MB.

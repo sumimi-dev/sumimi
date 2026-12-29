@@ -2970,6 +2970,7 @@ dependencies = [
  "duckdbx",
  "flate2",
  "futures-util",
+ "http-body",
  "http-body-util",
  "jsonwebtoken",
  "maxminddb",

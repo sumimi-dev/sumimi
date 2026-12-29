@@ -598,6 +598,21 @@ pub fn router(state: AppState) -> Router {
                     crate::limits::admit,
                 )),
         )
+        // **The collector's other transport** ⇒ ⇒ — the standard defines
+        // gRPC as well ⇒ ⇒ ⇒ — and the body is the same protobuf ⇒ ⇒ ⇒ ⇒
+        // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        .route(
+            "/opentelemetry.proto.collector.logs.v1.LogsService/Export",
+            post(otel::grpc_logs),
+        )
+        .route(
+            "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export",
+            post(otel::grpc_metrics),
+        )
+        .route(
+            "/opentelemetry.proto.collector.trace.v1.TraceService/Export",
+            post(otel::grpc_traces),
+        )
         .route("/api/otel/logs", get(otel::read_logs))
         .route("/api/otel/metrics", get(otel::read_metrics))
         .route("/api/otel/resources", get(otel::read_resources))
