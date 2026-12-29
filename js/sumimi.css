@@ -3730,6 +3730,19 @@ p {
   color: var(--accent);
 }
 
+/* **The question before a monitor is taken away.** */
+.btn.is-danger {
+  border-color: var(--neg);
+  color: var(--neg);
+}
+
+.uptime-stop-ask {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
 /* **The rules** — folded away until they are wanted. */
 .uptime-advanced {
   flex-basis: 100%;
@@ -4008,6 +4021,17 @@ p {
   margin: 0;
   color: var(--text-faint);
   font-size: var(--fs-micro);
+}
+
+/* **What the server said** — the form does not fail silently. */
+.uptime-add-message {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: var(--fs-micro);
+}
+
+.uptime-add-message.is-error {
+  color: var(--neg);
 }
 
 .uptime-list {

@@ -166,6 +166,13 @@
     'uptime.filter.all': { en: 'all', zh: '全部', ja: 'すべて', es: 'todos' },
     'uptime.filter.tag': { en: 'tag', zh: '标签', ja: 'タグ', es: 'etiqueta' },
     'uptime.type': { en: 'kind', zh: '类型', ja: '種類', es: 'tipo' },
+    'uptime.workspaces': { en: 'workspaces', zh: '工作区', ja: 'ワークスペース', es: 'espacios de trabajo' },
+    'uptime.statusPage': { en: 'Status page', zh: '状态页', ja: 'ステータスページ', es: 'Página de estado' },
+    'uptime.statusPageHint': { en: 'The page the outside sees', zh: '对外的那一页', ja: '外から見えるページ', es: 'La página que ve el exterior' },
+    'uptime.stop': { en: 'Stop watching', zh: '不看了', ja: '監視を止める', es: 'Dejar de vigilar' },
+    'uptime.stopAsk': { en: 'Stop watching it? Its history stays on disk, but the page will not show it any more.', zh: '不看了吗？历史还在盘上，但页面不再显示它。', ja: '監視を止めますか？履歴は disk に残りますが、ページには出ません。', es: '¿Dejar de vigilarlo? Su historial sigue en el disco, pero la página ya no lo mostrará.' },
+    'uptime.stopYes': { en: 'Stop watching', zh: '不看了', ja: '監視を止める', es: 'Dejar de vigilar' },
+    'uptime.stopNo': { en: 'Keep watching', zh: '继续看着', ja: '監視を続ける', es: 'Seguir vigilando' },
     'uptime.every': { en: 'every', zh: '每', ja: '毎', es: 'cada' },
     'uptime.seconds': { en: 'seconds', zh: '秒', ja: '秒', es: 'segundos' },
     'uptime.instanceInterval': { en: 'the instance\u2019s interval', zh: '跟实例一样', ja: 'インスタンスと同じ', es: 'el intervalo de la instancia' },
@@ -895,6 +902,10 @@
     uptimeTargets: [],
     /** The kinds of monitor the server can really ask. */
     uptimeKinds: [],
+    /** **The workspaces** — the uptime is managed per workspace. */
+    workspaces: [],
+    /** **The workspace on screen** — the one whose monitors are shown. */
+    uptimeOrgId: null,
     /**
      * Whether the instance's debug mode is on.
      *
@@ -1460,7 +1471,9 @@
     return fetch(API_URL + path, {
       method: opts.method || 'GET',
       headers: headers,
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      body: opts.body === undefined
+        ? undefined
+        : (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body)),
       credentials: 'omit',
       mode: 'cors'
     }).then(function (response) {
@@ -2605,32 +2618,79 @@
       ]);
     });
 
-    var side = el('aside', { class: 'side' }, [
-      el('div', { class: 'side-scroll' }, [
-        el('div', { class: 'side-list' }, [
-          navLink(t('shell.wall'), 'wall'),
-          navLink(t('uptime.title'), 'uptime'),
-          navLink(t('otel.title'), 'otel'),
-          navLink(t('org.title'), 'org'),
-          navLink(t('shell.health'), 'status'),
-          navLink(t('shell.settings'), 'settings'),
-          // **The instance's settings are the instance's** ⇒ ⇒ ⇒ (they are
-          // what every website inherits ⇒ ⇒ ⇒ — so they are not the
-          // overview's own settings ⇒ ⇒ ⇒, and they stand on their own in
-          // the list ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **A website's settings are its own**
-          // ⇒ ⇒ ⇒ (they stand by the website's name ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
-          // **The debug mode is a switch, and a switch is not a page** ⇒ ⇒
-          // (it was in this list ⇒ ⇒ — and it was marked as the page you are
-          // on ⇒ ⇒ — so the bar said "you are here" on every screen ⇒ ⇒)
-          // ⇒ ⇒. **It lives on the settings page** ⇒ ⇒.
-        ]),
-        el('div', { class: 'side-list side-sites' }, [
-          el('p', { class: 'side-title' }, [
-            el('span', { text: t('shell.websites') }),
-            el('span', { class: 'side-count', text: String(state.websites.length) })
-          ])
-        ].concat(sideSites))
+    // **The uptime has its own bar on the left** — it is a page of its own,
+    // and it is not about the websites: no website list, and none of the
+    // pages that belong to the website world.
+    var uptimeSideLists = [
+      el('div', { class: 'side-list' }, [
+        navLink(t('uptime.title'), 'uptime'),
+        // **The status page** — the outside's answer, and it opens in its
+        // own window because it is a page of its own.
+        el('a', {
+          class: 'side-link',
+          href: '/status',
+          target: '_blank',
+          rel: 'noreferrer',
+          title: t('uptime.statusPageHint')
+        }, [icon('wall'), el('span', { text: t('uptime.statusPage') })])
       ]),
+      // **The workspaces** — the design is per workspace, so the page shows
+      // one of them at a time.
+      el('div', { class: 'side-list side-sites' }, [
+        el('p', { class: 'side-title' }, [
+          el('span', { text: t('uptime.workspaces') }),
+          el('span', { class: 'side-count', text: String((state.workspaces || []).length) })
+        ])
+      ].concat((state.workspaces || []).map(function (workspace) {
+        var count = (state.uptimeTargets || []).filter(function (target) {
+          return target.orgId === workspace.id;
+        }).length;
+        return el('button', {
+          type: 'button',
+          class: 'side-site' + (state.uptimeOrgId === workspace.id ? ' is-active' : ''),
+          title: workspace.name || workspace.id,
+          onclick: function () {
+            state.uptimeOrgId = workspace.id;
+            renderShell();
+            paintUptime(uptimeTargets());
+          }
+        }, [
+          el('span', { class: 'side-site-text' }, [
+            el('span', { class: 'side-site-name', text: workspace.name || workspace.id }),
+            el('span', { class: 'side-site-domain', text: num(count) + ' ' + t('uptime.monitors') })
+          ])
+        ]);
+      })))
+    ];
+
+    var websiteSideLists = [
+      el('div', { class: 'side-list' }, [
+        navLink(t('shell.wall'), 'wall'),
+        navLink(t('uptime.title'), 'uptime'),
+        navLink(t('otel.title'), 'otel'),
+        navLink(t('org.title'), 'org'),
+        navLink(t('shell.health'), 'status'),
+        navLink(t('shell.settings'), 'settings'),
+        // **The instance's settings are the instance's** ⇒ ⇒ ⇒ (they are
+        // what every website inherits ⇒ ⇒ ⇒ — so they are not the
+        // overview's own settings ⇒ ⇒ ⇒, and they stand on their own in
+        // the list ⇒ ⇒ ⇒) ⇒ ⇒ ⇒. **A website's settings are its own**
+        // ⇒ ⇒ ⇒ (they stand by the website's name ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+        // **The debug mode is a switch, and a switch is not a page** ⇒ ⇒
+        // (it was in this list ⇒ ⇒ — and it was marked as the page you are
+        // on ⇒ ⇒ — so the bar said "you are here" on every screen ⇒ ⇒)
+        // ⇒ ⇒. **It lives on the settings page** ⇒ ⇒.
+      ]),
+      el('div', { class: 'side-list side-sites' }, [
+        el('p', { class: 'side-title' }, [
+          el('span', { text: t('shell.websites') }),
+          el('span', { class: 'side-count', text: String(state.websites.length) })
+        ])
+      ].concat(sideSites))
+    ];
+
+    var side = el('aside', { class: 'side' }, [
+      el('div', { class: 'side-scroll' }, state.view === 'uptime' ? uptimeSideLists : websiteSideLists),
       el('div', { class: 'side-foot' }, [
         // **The report button** ⇒ ⇒ — it is there only when something went
         // wrong ⇒ ⇒, and it disappears once it has been used ⇒ ⇒.
@@ -5233,8 +5293,37 @@
     writeHashState();
     syncTitle();
     renderUptime();
+    loadWorkspaces();
     loadUptime();
     scheduleRefresh();
+  }
+
+  /**
+   * **The workspaces** — the uptime is managed per workspace, so the page
+   * shows one of them at a time.
+   */
+  function loadWorkspaces() {
+    return request('/api/teams').then(function (result) {
+      state.workspaces = result || [];
+      if (!state.uptimeOrgId && state.workspaces.length) {
+        state.uptimeOrgId = state.workspaces[0].id;
+      }
+      renderShell();
+    }).catch(function () {
+      state.workspaces = [];
+    });
+  }
+
+  /**
+   * **The monitors of the workspace on screen** — the uptime's own list, and
+   * not the websites'.
+   */
+  function uptimeTargets() {
+    var targets = state.uptimeTargets || [];
+    if (!state.uptimeOrgId) return targets;
+    return targets.filter(function (target) {
+      return !target.orgId || target.orgId === state.uptimeOrgId;
+    });
   }
 
   /** The uptime page — the list, and the way to add one. */
@@ -5255,7 +5344,7 @@
     // **The way to add one.**
     inner.appendChild(uptimeAddForm());
     inner.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-list' }));
-    paintUptime(state.uptimeTargets || []);
+    paintUptime(uptimeTargets());
   }
 
   /**
@@ -5364,7 +5453,7 @@
         text: kind === 'all' ? t('uptime.filter.all') : t('uptime.' + kind),
         onclick: function () {
           state.uptimeFilter = kind;
-          paintUptime(state.uptimeTargets || []);
+          paintUptime(uptimeTargets());
         }
       });
     });
@@ -5373,7 +5462,7 @@
           class: 'uptime-filter-tag',
           onchange: function (event) {
             state.uptimeTag = event.target.value || '';
-            paintUptime(state.uptimeTargets || []);
+            paintUptime(uptimeTargets());
           }
         }, [el('option', { value: '', text: t('uptime.filter.all') })].concat(
           names.map(function (tag) {
@@ -5514,6 +5603,13 @@
    * page ⇒ ⇒ ⇒ — and the uptime is not about websites ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
    */
   function uptimeAddForm() {
+    // **What the server said** — a line under the form, and it is empty
+    // until something goes wrong.
+    var message = el('p', { class: 'uptime-add-message' });
+    var say = function (text) {
+      message.textContent = text || '';
+      message.className = text ? 'uptime-add-message is-error' : 'uptime-add-message';
+    };
     var name = el('input', { type: 'text', class: 'field-input', placeholder: t('uptime.addName') });
     // **The address is not always a URL** — a host and a port are not one, so
     // the field takes text.
@@ -5561,14 +5657,14 @@
           .filter(function (tag) { return !!tag; });
         request('/api/uptime/targets', {
           method: 'POST',
-          body: JSON.stringify({
+          body: {
             name: name.value.trim() || value,
             url: value,
             monitorType: kind.value,
             intervalSecs: Number(interval.value || 0),
             rules: rules,
             tags: list
-          })
+          }
         }).then(function () {
           name.value = '';
           url.value = '';
@@ -5576,13 +5672,19 @@
           codes.value = '';
           keyword.value = '';
           tags.value = '';
+          say('');
           loadUptime();
-        }).catch(function () {});
+        }).catch(function (error) {
+          // **The failure is said out loud** — a form that does nothing is
+          // the worst kind of broken.
+          say(errorMessage(error));
+        });
       }
     }, [
       el('div', { class: 'uptime-add-fields' }, [name, url, kind, interval]),
       advanced,
       el('button', { type: 'submit', class: 'btn btn-primary', text: t('uptime.add') }),
+      message,
       el('p', { class: 'uptime-add-hint', text: t('uptime.everyMinute') })
     ]);
   }
@@ -5594,6 +5696,37 @@
    * tags it is filed under ⇒ ⇒.
    */
   /**
+   * **Stop watching it?** — the question, in the card's own row.
+   *
+   * **A monitor is not a button** — one click takes it away, and its history
+   * stops being reachable from the page. So it asks first.
+   */
+  function askToStop(target) {
+    var row = document.querySelector('.uptime-row[data-target="' + target.id + '"]');
+    if (!row) return;
+    var tools = row.querySelector('.uptime-row-tools');
+    if (!tools) return;
+    clear(tools);
+    tools.appendChild(el('p', { class: 'uptime-stop-ask', text: t('uptime.stopAsk') }));
+    tools.appendChild(el('button', {
+      type: 'button',
+      class: 'btn btn-sm is-danger',
+      onclick: function () {
+        request('/api/uptime/targets/' + target.id, { method: 'DELETE' })
+          .then(function () { loadUptime(); })
+          .catch(function (error) {
+            trace('✗ the uptime: ' + errorMessage(error));
+          });
+      }
+    }, [t('uptime.stopYes')]));
+    tools.appendChild(el('button', {
+      type: 'button',
+      class: 'btn btn-sm',
+      onclick: function () { paintUptime(uptimeTargets()); }
+    }, [t('uptime.stopNo')]));
+  }
+
+  /**
    * **Change one monitor** — the pause, the window, the knobs.
    *
    * The server keeps the rules and the control in one text, and it merges
@@ -5602,9 +5735,11 @@
   function uptimeChange(target, change) {
     request('/api/uptime/targets/' + target.id, {
       method: 'PATCH',
-      body: JSON.stringify(change)
+      body: change
     }).then(function () { loadUptime(); })
-      .catch(function () {});
+      .catch(function (error) {
+        trace('✗ the uptime: ' + errorMessage(error));
+      });
   }
 
   /**
@@ -5713,7 +5848,10 @@
         // **The kinds the server can ask** — the page's list comes from here.
         state.uptimeKinds = (answer && answer.kinds) || [];
         uptimeKindInto();
-        paintUptime(state.uptimeTargets);
+        // **The workspaces carry the counts** — the bar on the left says how
+        // many monitors each one has.
+        renderShell();
+        paintUptime(uptimeTargets());
       })
       .catch(function (error) {
         trace('✗ the uptime: ' + ((error && error.stack) || errorMessage(error)));
@@ -5863,7 +6001,7 @@
     }
     if (availability.unknown) facts.push(num(availability.unknown) + ' ' + t('uptime.offline'));
 
-    return el('section', { class: 'uptime-row' }, [
+    return el('section', { class: 'uptime-row', 'data-target': target.id }, [
       el('div', { class: 'uptime-row-head' }, [
         el('div', { class: 'uptime-row-name' }, [
           // **The name, and the address beside it** ⇒ ⇒ (the address is
@@ -5930,16 +6068,14 @@
               .catch(function () {});
           }
         }, [t('uptime.checkNow')]),
+        // **Stopping it asks first** — a monitor is not a button, and its
+        // history is data the page will not show any more once it is gone.
         el('button', {
           type: 'button',
           class: 'btn btn-sm',
-          title: t('uptime.remove'),
-          onclick: function () {
-            request('/api/uptime/targets/' + target.id, { method: 'DELETE' })
-              .then(function () { loadUptime(); })
-              .catch(function () {});
-          }
-        }, ['×'])
+          title: t('uptime.stop'),
+          onclick: function () { askToStop(target); }
+        }, [t('uptime.stop')])
       ])
     ]);
   }
