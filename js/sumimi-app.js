@@ -6855,8 +6855,13 @@
         bucket = buckets[start] = { start: start, count: 0, up: 0, down: 0, unknown: 0 };
         order.push(bucket);
       }
+      // **A pending row is not a verdict** — it is a try of a round that has
+      // not answered yet, so it says nothing about the day.
+      if (check.status === 2) return;
       bucket.count += 1;
-      if (check.networkOk === false) bucket.unknown += 1;
+      // **A row we could not read** — our network was down, or we have no
+      // probe for that kind of monitor — is not the site being down.
+      if (check.networkOk === false || check.status === 4) bucket.unknown += 1;
       else if (check.status === 1) bucket.up += 1;
       else bucket.down += 1;
     });

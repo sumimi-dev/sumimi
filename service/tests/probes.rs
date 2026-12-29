@@ -142,3 +142,36 @@ fn a_kuma_port_monitor_is_asked_over_tcp() {
     let verdict = checker(reference).check_kind("port", &format!("127.0.0.1:{port}"), &Default::default());
     assert!(verdict.is_up(), "the port is open: {verdict:?}");
 }
+
+/// **The target's own timeout** — Kuma's `timeout` — is the one that is used.
+/// It was stored and never read, so every monitor was asked with the
+/// instance's.
+#[test]
+fn the_targets_own_timeout_is_the_one_that_is_used() {
+    let target = |timeout_secs: i64| sumimi_service::uptime::UptimeTarget {
+        id: "t1".to_string(),
+        name: "The server".to_string(),
+        url: "https://a.example/".to_string(),
+        created_at: chrono::Utc::now().naive_utc(),
+        org_id: ORG.to_string(),
+        monitor_type: "http".to_string(),
+        interval_secs: 60,
+        timeout_secs,
+        max_retries: 0,
+        retry_interval_secs: 0,
+        rules: String::new(),
+        tags: String::new(),
+    };
+
+    let instance = Duration::from_secs(10);
+    assert_eq!(
+        sumimi_service::uptime::timeout_of(&target(3), instance),
+        Duration::from_secs(3),
+        "the monitor's own timeout wins"
+    );
+    assert_eq!(
+        sumimi_service::uptime::timeout_of(&target(0), instance),
+        instance,
+        "and the instance's is used when the monitor does not say"
+    );
+}

@@ -953,6 +953,9 @@ async fn check_the_websites(
         // **The rules are the target's own** — what counts as up is the
         // monitor's business, not the instance's.
         let rules = crate::uptime::Rules::of(&target);
+        // **And so is the timeout** — Kuma's `timeout` — the instance's when
+        // the monitor does not say.
+        let timeout = crate::uptime::timeout_of(&target, timeout);
         for (url, kind) in urls {
             let checker = crate::uptime::Checker::with_timeout(timeout);
             let ask = crate::uptime::UptimeAsk {

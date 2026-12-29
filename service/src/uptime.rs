@@ -215,9 +215,8 @@ pub struct UptimeTarget {
     pub org_id: String,
     /// **The kind of monitor** — Kuma's word for it: `http`, `tcp`, `ping`, …
     ///
-    /// **Only `http` is asked today** ⇒ ⇒ — but the kind is written down
-    /// ⇒ ⇒, so the history says what was asked ⇒ ⇒ and a probe that arrives
-    /// later has its place to sit in ⇒ ⇒.
+    /// **The kind decides the probe** — see [`probe_for`] — and the history
+    /// says what was asked ⇒ ⇒.
     #[serde(default)]
     pub monitor_type: String,
     /// **How often it is asked** — Kuma's `interval`, in seconds.
@@ -581,6 +580,19 @@ fn details_of(err: &ureq::Error) -> Option<String> {
         }
     }
     Some(serde_json::Value::Object(document).to_string())
+}
+
+/// **How long one attempt may take** — the target's own timeout, or the
+/// instance's when the monitor does not say.
+///
+/// **The target's timeout is Kuma's `timeout`** — it was stored and never
+/// used, so every monitor was asked with the instance's.
+pub fn timeout_of(target: &UptimeTarget, instance_timeout: Duration) -> Duration {
+    if target.timeout_secs > 0 {
+        Duration::from_secs(target.timeout_secs as u64)
+    } else {
+        instance_timeout
+    }
 }
 
 /// **What one check needs** — the target, the address, the rules and the kind.

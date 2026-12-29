@@ -866,8 +866,9 @@ pub async fn check_uptime(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let target = may_see_target(&state, &user, &id)?;
 
-    let checker = crate::uptime::Checker::with_timeout(std::time::Duration::from_secs(
-        state.config.uptime_timeout_secs.clamp(1, 60),
+    let checker = crate::uptime::Checker::with_timeout(crate::uptime::timeout_of(
+        &target,
+        std::time::Duration::from_secs(state.config.uptime_timeout_secs.clamp(1, 60)),
     ));
 
     // The check is a blocking HTTP call: it happens on a thread that is allowed

@@ -228,6 +228,34 @@ Deno.test("a bucket in which we were offline is not a bucket in which the site w
   assertEquals(buckets[1].state, "unknown", "and a day with no checks says nothing either");
 });
 
+Deno.test("a pending row is not a day in which the site was down", () => {
+  const start = Date.UTC(2026, 10, 1, 0, 0, 0);
+  const end = Date.UTC(2026, 10, 4, 0, 0, 0);
+  const buckets = uptimeBuckets([
+    // A round that tried twice and then answered: the tries are pending.
+    { at: "2026-11-01T01:00:00", status: 2, networkOk: null },
+    { at: "2026-11-01T01:00:05", status: 2, networkOk: null },
+    { at: "2026-11-01T01:00:10", status: 1, networkOk: null },
+  ], { start, end });
+
+  assertEquals(buckets[0].state, "up", "the round answered, so the day was up");
+  assertEquals(buckets[0].count, 1, "only the verdict is a check");
+  assertEquals(buckets[0].down, 0, "and nothing was down");
+});
+
+Deno.test("a day we could not read is not a day in which the site was down", () => {
+  const start = Date.UTC(2026, 10, 1, 0, 0, 0);
+  const end = Date.UTC(2026, 10, 4, 0, 0, 0);
+  const buckets = uptimeBuckets([
+    // A kind of monitor we have no probe for: we cannot say anything.
+    { at: "2026-11-01T01:00:00", status: 4, networkOk: null },
+  ], { start, end });
+
+  assertEquals(buckets[0].state, "unknown", "we could not ask, so it says nothing");
+  assertEquals(buckets[0].unknown, 1);
+  assertEquals(buckets[0].down, 0, "and nothing was down");
+});
+
 Deno.test("the axis is a round number", () => {
   // **The axis is a number a reader can read** — the top is round, and the
   // step divides it.
