@@ -795,17 +795,16 @@ a good reference for the shape of the spans and a poor one for the names.
 
 ### 9.1 The registry, attribute by attribute
 
-**The registry has 96 attributes.** This is what the table does with each
-of them.
+**The registry has 96 attributes.** Counted against the actual columns:
 
 | | how many | which |
 |---|---|---|
-| **a column of ours** | 18 | `agent.id` · `agent.version` · `conversation.id` · `provider.name` · `request.model` · `request.service_tier` · `response.id` · `response.model` · `response.service_tier` · `response.finish_reasons` · `tool.call.id` · `tool.call.name` · `tool.call.result` · `usage.input_tokens` · `usage.output_tokens` · `usage.cache_read.input_tokens` · `usage.cache_write.input_tokens` · `usage.reasoning.output_tokens` |
-| **derived when exporting** | 12 | `operation.name` · `agent.invocation.root` · `tool.call.arguments` · `tool.type` · `conversation.compacted` · `input.messages` · `output.messages` · `main_agent.id` · `main_agent.name` · `main_agent.description` · `transfer.mode` · `transfer.target.name` |
-| **in the open column** | 8 | `agent.name` (Claude names the sub-agent in `attributionAgent`) · `agent.description` · `request.reasoning.level` (Pi has it) · `system_instructions` (Codex has it) · the four `skill.*` |
-| **not provided** | 58 | see below |
+| **a column of ours** | **16** | `agent.id` · `agent.version` · `conversation.id` · `provider.name` · `request.model` · `response.finish_reasons` · `response.id` · `response.service_tier` · `tool.call.id` · `tool.call.name` · `tool.call.result` · `usage.input_tokens` · `usage.output_tokens` · `usage.cache_read.input_tokens` · `usage.cache_write.input_tokens` · `usage.reasoning.output_tokens` |
+| **derived when exporting** | **12** | `operation.name` · `agent.invocation.root` · `tool.call.arguments` · `tool.type` · `conversation.compacted` · `input.messages` · `output.messages` · `main_agent.id` · `main_agent.name` · `main_agent.description` · `transfer.mode` · `transfer.target.name` |
+| **in the open column** | **8** | `agent.name` (Claude names the sub-agent in `attributionAgent`) · `agent.description` · `request.reasoning.level` (Pi has it) · `system_instructions` (Codex has it) · the four `skill.*` |
+| **not provided** | **60** | see below |
 
-**The 58 are not an omission; they are two different things.**
+**The 60 are four different things, and none of them is an omission.**
 
 **Thirteen are the caller's settings** — `request.temperature`,
 `request.top_p`, `request.top_k`, `request.max_tokens`, `request.seed`,
@@ -818,23 +817,18 @@ live inside the agent's SDK call, not in the file it writes. Measured over
 `role`, `content`, `id`, `type`, `model`, `stop_reason`, `stop_sequence`,
 `usage` and `service_tier` — and the usage object carries exactly the token
 counts plus `cache_creation`, `server_tool_use`, `service_tier`,
-`inference_geo`, `iterations` and `speed`. There is no temperature anywhere
-in it. An index of what happened cannot answer a question about a setting
-it was never told.
+`inference_geo`, `iterations` and `speed`. **There is no temperature
+anywhere in it.** An index of what happened cannot answer a question about
+a setting it was never told.
 
-**Nine are the tokens split by modality** — `usage.text.*`,
+**Twelve are the tokens split by modality** — `usage.text.*`,
 `usage.audio.*`, `usage.image.*`, and with them `token.modality`. The
 transcripts count one total; they do not say how much of it was text.
 
-**Five are the tool's own vocabulary** — `tool.definitions`,
-`tool.description` and the three `_ref` attributes. The definitions live
-in the request the agent sent, not in the transcript; the `_ref` attributes
-point at external storage, which an index that keeps the values does not
-need.
-
-**Four are the prompt template** — `prompt.name`, `prompt.version`,
-`prompt.variables` — a transcript records the prompt as it was written, not
-the template it came from.
+**Nine are the tool's own vocabulary** — `tool.definitions`,
+`tool.description` and the `_ref` attributes. The definitions live in the
+request the agent sent, not in the transcript; the `_ref` attributes point
+at external storage, which an index that keeps the values does not need.
 
 **Seven are the agent's memory** — `memory.query.text`, `memory.record.*`,
 `memory.records`, `memory.store.id`. A local agent's memory is a file it
@@ -843,6 +837,10 @@ reads; that read is in the transcript as an ordinary tool call.
 **Five are retrieval** — `retrieval.documents`, `retrieval.query.text`,
 `retrieval.top_k`. Same reason: the retrieval is a tool call, and the tool
 call is in the table.
+
+**Four are the prompt template** — `prompt.name`, `prompt.version`,
+`prompt.variables` — a transcript records the prompt as it was written, not
+the template it came from.
 
 **Four are evaluation** — `evaluation.name`, `evaluation.score.value`,
 `evaluation.score.label`, `evaluation.explanation`. We do not evaluate; a
@@ -858,11 +856,9 @@ transcript records.
 serving a model to somebody else, which is not what this table is.
 
 **So the honest accounting is**: of the 96 attributes the standard defines,
-**30 are ours or derivable from ours, and 58 are things a local transcript
+**36 are ours or derivable from ours, and 60 are things a local transcript
 never recorded.** A column that is always null is worse than no column —
 it looks like an answer and is not one.
-
----
 
 ## 10. How the other agents become rows
 
