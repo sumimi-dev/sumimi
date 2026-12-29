@@ -236,6 +236,43 @@ fn group_by_of(query: &OtelReadQuery) -> Result<Option<String>, ApiError> {
     }
 }
 
+/// **The encoding of a body** ⇒ ⇒ — the standard's own two ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The content type says which** ⇒ ⇒ — `application/x-protobuf` is the
+/// protobuf encoding ⇒ ⇒ (the collector's default) ⇒ ⇒ ⇒ — and JSON is the
+/// other one ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn is_protobuf(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.to_ascii_lowercase().contains("protobuf"))
+        .unwrap_or(false)
+}
+
+/// **The answer to an export** ⇒ ⇒ — the standard's own `partialSuccess` ⇒ ⇒
+/// ⇒ — and **the encoding is the request's** ⇒ ⇒ (a collector asked in
+/// protobuf wants its answer in protobuf) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The protobuf answer is empty** ⇒ ⇒ — the message has one field, and
+/// nothing was rejected ⇒ ⇒ ⇒ — so it is zero bytes ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn answer(protobuf: bool) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    if protobuf {
+        (
+            [(
+                axum::http::header::CONTENT_TYPE,
+                "application/x-protobuf",
+            )],
+            axum::body::Body::empty(),
+        )
+            .into_response()
+    } else {
+        Json(serde_json::json!({ "partialSuccess": {} })).into_response()
+    }
+}
+
 /// `POST /v1/logs` — **the OTLP logs receiver**.
 ///
 /// **The answer is the standard's** — an empty object with a `partialSuccess`
@@ -244,36 +281,53 @@ fn group_by_of(query: &OtelReadQuery) -> Result<Option<String>, ApiError> {
 pub async fn logs(
     State(state): State<AppState>,
     user: AuthUser,
+    headers: axum::http::HeaderMap,
     body: axum::body::Bytes,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<axum::response::Response, ApiError> {
     let org = org_of(&state, &user)?;
-    let request: crate::otel::ExportLogsRequest = serde_json::from_slice(&body)
-        .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not JSON: {error}")))?;
-    let (resources, logs) = crate::otel::logs_of(&request)
-        .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?;
+    let protobuf = is_protobuf(&headers);
+    // **The two encodings are the same rows** ⇒ ⇒ — the protobuf one is
+    // decoded here ⇒ ⇒ ⇒ and the JSON one there ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let (resources, logs) = if is_protobuf(&headers) {
+        crate::otel_proto::logs_of_protobuf(&body)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?
+    } else {
+        let request: crate::otel::ExportLogsRequest = serde_json::from_slice(&body)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not JSON: {error}")))?;
+        crate::otel::logs_of(&request)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?
+    };
     state
         .storage
         .write_otel(&org, &resources, &logs, &[], &[])
         .map_err(|error| ApiError::Internal(error.to_string()))?;
-    Ok(Json(serde_json::json!({ "partialSuccess": {} })))
+    Ok(answer(protobuf))
 }
 
 /// `POST /v1/metrics` — **the OTLP metrics receiver**.
 pub async fn metrics(
     State(state): State<AppState>,
     user: AuthUser,
+    headers: axum::http::HeaderMap,
     body: axum::body::Bytes,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<axum::response::Response, ApiError> {
     let org = org_of(&state, &user)?;
-    let request: crate::otel::ExportMetricsRequest = serde_json::from_slice(&body)
-        .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not JSON: {error}")))?;
-    let (resources, metrics) = crate::otel::metrics_of(&request)
-        .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?;
+    let protobuf = is_protobuf(&headers);
+    let (resources, metrics) = if protobuf {
+        crate::otel_proto::metrics_of_protobuf(&body)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?
+    } else {
+        let request: crate::otel::ExportMetricsRequest = serde_json::from_slice(&body)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not JSON: {error}")))?;
+        crate::otel::metrics_of(&request)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?
+    };
     state
         .storage
         .write_otel(&org, &resources, &[], &metrics, &[])
         .map_err(|error| ApiError::Internal(error.to_string()))?;
-    Ok(Json(serde_json::json!({ "partialSuccess": {} })))
+    Ok(answer(protobuf))
 }
 
 /// `POST /v1/traces` — **the OTLP traces receiver**.
@@ -284,18 +338,25 @@ pub async fn metrics(
 pub async fn traces(
     State(state): State<AppState>,
     user: AuthUser,
+    headers: axum::http::HeaderMap,
     body: axum::body::Bytes,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<axum::response::Response, ApiError> {
     let org = org_of(&state, &user)?;
-    let request: crate::otel::ExportTracesRequest = serde_json::from_slice(&body)
-        .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not JSON: {error}")))?;
-    let (resources, spans) = crate::otel::spans_of(&request)
-        .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?;
+    let protobuf = is_protobuf(&headers);
+    let (resources, spans) = if protobuf {
+        crate::otel_proto::spans_of_protobuf(&body)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?
+    } else {
+        let request: crate::otel::ExportTracesRequest = serde_json::from_slice(&body)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not JSON: {error}")))?;
+        crate::otel::spans_of(&request)
+            .map_err(|error| ApiError::BadRequest(format!("the OTLP payload is not right: {error}")))?
+    };
     state
         .storage
         .write_otel(&org, &resources, &[], &[], &spans)
         .map_err(|error| ApiError::Internal(error.to_string()))?;
-    Ok(Json(serde_json::json!({ "partialSuccess": {} })))
+    Ok(answer(protobuf))
 }
 
 /// `GET /api/otel/spans` — **the spans of one trace** — the chain, the

@@ -28,6 +28,7 @@ pub mod migrate;
 pub mod models;
 pub mod otel;
 pub mod otel_db;
+pub mod otel_proto;
 pub mod pool;
 pub mod postgres;
 pub mod props;
