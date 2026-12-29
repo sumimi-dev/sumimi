@@ -4,8 +4,7 @@
 actually did, and the three things you want to ask it: *what did it cost*,
 *was it any good*, and *what happened last month*.
 
-**It is one table, three more, one file, and two things that are not
-tables.** The big one — `agent_event`, one row per message, block, tool
+**It is one table and four more.** The big one — `agent_event`, one row per message, block, tool
 call and metadata line of every transcript Claude Code, Codex, OpenCode and
 Pi wrote — is designed in [AGENT-INDEX.md](./AGENT-INDEX.md). This document
 is the product around it: the other tables, the ingestion, the compression,
@@ -48,11 +47,11 @@ price table, a file-version table, and a rubric table.
 
 ## 2. The tables
 
-**Four tables, one file, and two things that are not tables.** The point of
-this section is to be honest about which is which: what has to be
-*collected* (because the source will be deleted), what can be *computed*
-(so it must not be a table), and what belongs to the *collector* rather
-than to the archive.
+**Four tables, and three things that are not tables.** The point of this
+section is to be honest about which is which: what has to be *collected*
+(because the source will be deleted), what can be *computed* (so it must
+not be a table), and what belongs to the *collector* rather than to the
+archive.
 
 | | what it is | collected or computed | size on this machine |
 |---|---|---|---|
@@ -61,7 +60,6 @@ than to the archive.
 | `agent_session` | one row per session: machine, user, repo, branch, endpoint, dates | **collected** | ~1,500 rows |
 | `model_price` | the prices, with their date and their source | **collected** (from outside) | a few hundred rows |
 | `agent_eval` | the rubrics | **authored** | a handful |
-| the manifest | the shards' hashes | **written at seal time** | one file |
 | the cost daily | the cost rollup | **computed** — one query, 5 ms | not a table |
 | the eval results | the scores | **computed** — re-runnable | a table only if you want the history |
 | the read cursor | where the collector stopped | **the collector's own state** | control plane, not the archive |
@@ -228,22 +226,7 @@ results is worth having when you want to compare *the score as it was
 given* with *the score as it is computed now* — which is a history of
 judgements, and is a real thing to want.
 
-### 2.6 The manifest — a file, not a table
-
-```json
-{
-  "shards": [
-    { "path": "shard-0001.parquet", "rows": 911792, "bytes": 121435465,
-      "sha256": "4f2c…", "schema_version": 3, "written_at": "…" }
-  ],
-  "head": "77be…"
-}
-```
-
-**One hash per shard, chained, and the head signed and committed to Git.**
-§7 measures what the finer alternative costs.
-
-### 2.7 What is not a table
+### 2.6 What is not a table
 
 - **A manifest of transcripts.** Every line becomes a row; there is nothing
   to account for, and the manifest would be as big as the table it audits.
@@ -257,7 +240,7 @@ judgements, and is a real thing to want.
 - **The read cursor.** That is the collector's bookkeeping, so it lives in
   the control plane (the instance's own SQLite), not in the archive.
 
-### 2.8 How volatile is all this?
+### 2.7 How volatile is all this?
 
 | | the schema | the rows |
 |---|---|---|
@@ -266,13 +249,12 @@ judgements, and is a real thing to want.
 | `agent_session` | the same rule | one row per session, written once |
 | `model_price` | stable | **the volatile one** — the upstream table changes daily, so rows are versioned by date and never overwritten |
 | `agent_eval` | stable | changes when you edit a rubric — which is the point |
-| the manifest | stable | rewritten when a shard is sealed |
 
 **So the schemas are stable and the data is append-only.** The one thing
 that genuinely moves is the price table, and it moves by *adding rows*,
 which is what makes an old cost reproducible.
 
-### 2.9 What is this for, if not enterprise compliance?
+### 2.8 What is this for, if not enterprise compliance?
 
 **This is the operator's ledger.** The transcripts never leave the machine
 — they hold unredacted prompts, thinking, and code — and that is the point:
@@ -283,10 +265,17 @@ already versioned and signed by someone else's tool.
 What this store adds on top of git is the part git does not have: **what
 the agent did between the commits** — the commands it ran, the files it
 read, the ones it edited, the tokens it burned, and the ideas it had on
-the way. The tamper-evidence is what makes the ledger *attestable*: a
-signed manifest says "these bytes, on this machine, on this day". Hand
-that to someone and it is evidence; it is not a compliance system, and it
-does not pretend to be one.
+the way.
+
+**And there is no tamper-evidence machinery here.** Hash chains, signed
+manifests, per-row hashes — none of it. The requirement is "know what
+happened and what it cost", and that is answered by the columns. The
+audit tools that do build chains (agit, akmon, Ithilien) keep their own
+append-only log as the artifact of record, which is a different product
+from a local index of someone else's transcripts. If someone later asks
+"how do I prove this file was not changed", the honest answer then is
+"copy the shard somewhere else, or put it in git" — a decision worth
+making when it is asked, not a mechanism to build in advance.
 
 ## 3. Ingestion
 
@@ -392,7 +381,8 @@ disagree, that disagreement is itself a finding.
 | which model is expensive here? | `ORDER BY cost DESC` over the daily rollup |
 | what ran, when, and who was it? | `agent_event` ⋈ `agent_session` |
 | what did the agent change on disk? | `agent_file_version` where `source='agent'` |
-| did anything change after the fact? | verify the manifest chain; compare the shard's sha256 |
+| which sessions had a failure, and where? | `agent_event` where `is_error`, by session |
+| which files did a session change? | `agent_file_version` where `source='agent'` and the session's time window |
 | which tokens had no price? | `WHERE priced = false` — the number is missing, and that is the report |
 
 ### 4.2 The cost of the corpus, measured
@@ -418,20 +408,23 @@ LiteLLM's table with the best available alias:
 
 ### 4.3 The audit story
 
-The three existing audit tools all do the same thing: a hash chain over
-append-only records, a signature over the head, and a verifier. Copy that
-shape. Change one thing: **the chain is over shards, not rows** (§7
-measures why).
+**"Audit" here means traceability, not tamper-evidence.** The question is
+"what ran, what did it cost, what did it change, and can I show it" — and
+every one of those is a query over the tables:
 
-```
-shard-0001.parquet  sha256 = 4f2c…    prev = (genesis)
-shard-0002.parquet  sha256 = a91d…    prev = 4f2c…
-manifest.json       sha256 = 77be…    prev = a91d…   ← signed (Ed25519), committed to Git
-```
+| the question | where the answer is |
+|---|---|
+| what ran, when, in which session, on which machine | `agent_event` ⋈ `agent_session` |
+| what did it cost | the message rows' usage × `model_price` |
+| which commands did it run | the `tool_call` rows |
+| which files did it change | `agent_file_version` |
+| which files did it *say* it changed | the `tool_call` rows' inputs — and the two disagreeing is itself a finding |
 
-**Git is the notary.** The manifest is small enough to commit, and Git's
-history is the external timestamp the chain lacks. That was the earlier
-decision, and the measurement below confirms it is also the cheap one.
+**There is no hash chain, no signature and no manifest.** That was my
+invention, not a requirement: the requirement is to know what happened,
+and columns answer that. The tools that build chains keep their own
+append-only log as the artifact of record — a different product from a
+local index of someone else's transcripts.
 
 ### 4.4 What the money tools do that we copy
 
@@ -609,24 +602,27 @@ insertion order against 121.94 MB sorted by session (+0.4%). The insertion
 order is already session-adjacent, because the collector reads each file
 in order. So: do not sort the events; do sort the file versions.
 
-### 7.2 Tamper-evidence is where the bytes go
+### 7.2 What a hash chain would have cost (measured, then dropped)
 
-| what is added | size | what it proves | what it does not prove |
-|---|---|---|---|
-| the event table, as it is | 121.4 MB | — | — |
-| **+ one 32-char hash per row** (the row's own content) | **136.0 MB (+14.6 MB)** | this row was not edited | that no row was reordered or removed |
-| **+ two hash columns per row** (a chain: this row's hash plus the previous row's) | **150.7 MB (+29.2 MB)** | this row was not edited, **and** the order and the count are intact | which shard changed, without re-reading it |
-| **one hash per shard + a manifest** | **+64 bytes a shard** | the shard's bytes are unchanged since it was sealed; the manifest's order and count are intact | which row changed inside it |
+The idea was a per-row hash chain, so that a later edit to the archive
+would be detectable. Measured on this machine, on the same 911,792 rows:
 
-**The three answers to "what was tampered with", at three prices.** The
-per-row chain is the finest — it names the row — and it costs a quarter of
-the store, because the hashes are random and do not compress. The per-shard
-hash says "this archive is as it was on the day we sealed it", which is
-what a signed manifest in Git already lets anyone check, for free.
+| what is added | size | what it proves |
+|---|---|---|
+| the event table, as it is | 121.4 MB | — |
+| **+ one 32-char hash per row** | 136.0 MB (+14.6 MB) | this row was not edited |
+| **+ two hash columns per row** (a chain) | 150.7 MB (+29.2 MB) | this row was not edited, and the order and count are intact |
+| **one hash per session** | 20.7 KB (661 sessions) | this run was not edited |
+| **one hash per shard** | 64 bytes a shard | this shard was not edited |
 
-**So the chain is over shards** (the earlier decision, now measured), and
-the per-row chain is the option to open only if someone needs to name the
-row.
+**The numbers are why the question was worth measuring — and then the
+requirement turned out not to exist, so all of it is dropped.** The
+hashes are random and do not compress, so a per-row chain would have cost
+a quarter of the store to answer a question nobody asked.
+
+What stays is the cheap part that comes free with the format: **Parquet's
+own page checksums catch corruption and truncation**, and the writer's
+row counts catch a shard that was never finished.
 
 ### 7.3 The tiering
 
@@ -671,7 +667,7 @@ The sumimi front end is one framework-free `js/sumimi-app.js` served from
 | **Today** | runs, cost, tokens, failures, by agent and model |
 | **Sessions** | the list, the filters, the tree, the sub-agents |
 | **Cost** | by day, project, model, agent; the price table; the unpriced |
-| **Audit** | what ran, what changed, the manifest, the verification |
+| **Audit** | what ran, what it cost, what it changed |
 | **Eval** | the rubrics, the scores, the comparison between cohorts |
 | **Files** | a file's versions across every agent |
 | **Search** | everything, with the Chinese path |
@@ -699,7 +695,7 @@ accompanies this document; the short form:
 | project | what it does | what we take | what we do not |
 |---|---|---|---|
 | **ccusage** | reads 20 agents' logs, adds up tokens against LiteLLM's table | the price resolver's layers (exact → alias → fuzzy → unpriced), the price schedule, the block window | fetching prices from a moving branch; no price provenance; re-reading everything every run |
-| **agit / akmon / Ithilien** | append-only hash-chained, signed session logs | the chain shape, the head hash for truncation detection, redaction before ingest | the per-row chain (§7.2 measures why we use shards) |
+| **agit / akmon / Ithilien** | append-only hash-chained, signed session logs | **nothing** — their problem is a log that is the artifact of record; ours is an index of someone else's transcripts. Worth remembering as a shape, not a feature to build |
 | **atuin** | shell history, now with agent hooks | **the tool boundary** — record commands as they run, not after | — |
 | **claude-usage** | SQLite with a `processed_files` table | the incremental cursor (§3.2) | — |
 | **agentsview / claude-view / Wake / omnilogue** | browse and search sessions | the file-history diff; the CJK bigram side-index; the retention warning; "left behind"; strip-images | uncompressed SQLite copies; re-parsing per query |
@@ -712,8 +708,8 @@ accompanies this document; the short form:
    separate copies.
 2. No price provenance: nothing records which price table produced a cost.
 3. No "who": no tool records the machine, the user, the repo, the branch.
-4. No file-change evidence: no tool makes "what did the agent change"
-   a verifiable artifact.
+4. No file-change history: no tool makes "what did the agent change, in
+   which version" a first-class thing you can query across agents.
 
 ---
 
@@ -726,11 +722,10 @@ accompanies this document; the short form:
 | 3 | `agent_session` + `model_price` + the cost query + the cost page | the first pillar. The session row comes first because it carries the **provider** — without it the price lookup is a guess |
 | 4 | `agent_file_version` (the two stores that exist) | the history layer nobody has |
 | 5 | the artifact rows (`kind='artifact'`) | intent, for evaluation |
-| 6 | the manifest + the signer | the audit pillar, at shard granularity |
-| 7 | `agent_eval` + the SQL scorers | the evaluation pillar, without shipping code |
-| 8 | the export to OTel spans | the interop, and the way scores leave |
-| 9 | the console pages | the surface, once the data answers |
-| 10 | the MCP tools | the agent-facing surface |
+| 6 | `agent_eval` + the SQL scorers | the evaluation pillar, without shipping code |
+| 7 | the export to OTel spans | the interop, and the way scores leave |
+| 8 | the console pages | the surface, once the data answers |
+| 9 | the MCP tools | the agent-facing surface |
 
 **What is deliberately not in this list:** a vector store (the search is
 lexical, and a vector index costs more than it earns on a local corpus),
@@ -749,5 +744,5 @@ private), and a diff store (§7.4).
 | the file-history table | 20,424 versions · 296.3 MB raw → **7.6 MB (39.1x)** when ordered |
 | the cost of the corpus | **$5,349.04** for 26 days at list prices (~$6,170 a month) |
 | the price table | 7,940 model keys, 6.8 MB, updated daily — most of our models have no bare-name entry |
-| the row-hash chain | **+29.2 MB (+24%)** — which is why the chain is over shards |
+| a per-row hash chain would have cost | **+29.2 MB (+24%)** — measured, then dropped: there was no requirement for it |
 | the four agents | one table, four producers, one set of questions |
