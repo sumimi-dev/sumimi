@@ -281,6 +281,10 @@ impl PostgresBackend {
         self.with(|client| async move {
             let mut client = client;
             client.batch_execute(&schema_ddl()).await?;
+            // **The columns the telemetry tables do not have** ⇒ ⇒ — a
+            // database of an older shape ⇒ ⇒ ⇒ — and they are added, so the
+            // rows stay ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            sync_telemetry_columns(&mut client).await?;
             migrate(&mut client).await?;
             // The view comes **after** the migration: it reads the columns by
             // their new names, so it can only be made once they are there.
@@ -593,6 +597,35 @@ const TABLES: &[(&str, &[crate::schema::Column])] = &[
 ];
 
 /// The schema every PostgreSQL database needs.
+/// **The columns the telemetry tables do not have** ⇒ ⇒ — and they are
+/// added, so the rows of an older database stay ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+async fn sync_telemetry_columns(client: &mut tokio_postgres::Client) -> Result<()> {
+    for (table, columns) in TABLES {
+        if !table.starts_with("otel_") {
+            continue;
+        }
+        let existing: Vec<String> = client
+            .query(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = $1",
+                &[&table],
+            )
+            .await?
+            .iter()
+            .map(|row| row.get(0))
+            .collect();
+        for column in crate::schema::missing_columns(&existing, columns) {
+            let declaration = crate::schema::column_ddl(column, &Pg);
+            client
+                .batch_execute(&format!(
+                    "ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {declaration}"
+                ))
+                .await?;
+        }
+    }
+    Ok(())
+}
+
 fn schema_ddl() -> String {
     let mut ddl = String::new();
     for (table, columns) in TABLES {
@@ -1948,8 +1981,10 @@ impl Storage for PostgresBackend {
                 tx.execute(
                     "INSERT INTO otel_metric (resource_id, org_id, scope_name, scope_version, name, kind,
                             timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts,
-                            attrs_string, attrs_number, attrs_date)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
+                            attrs_string, attrs_number, attrs_date, description, aggregation_temporality,
+                            start_timestamp, scale, zero_count, negative_buckets, quantiles, flags)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+                             $19, $20, $21, $22, $23, $24, $25, $26)",
                     &[
                         &metric.resource_id,
                         &org_id,
@@ -1969,6 +2004,17 @@ impl Storage for PostgresBackend {
                         &crate::otel::map_json(&metric.attributes.string),
                         &crate::otel::number_json(&metric.attributes.number),
                         &crate::otel::map_json(&metric.attributes.date),
+                        &metric.description,
+                        &metric.aggregation_temporality,
+                        &metric.start_timestamp,
+                        // **The small numbers are the width the column has**
+                        // ⇒ ⇒ — the driver wants the width, not the width of
+                        // Rust's own integer ⇒ ⇒ ⇒.
+                        &metric.scale.map(|scale| scale as i32),
+                        &metric.zero_count,
+                        &crate::otel::number_json(&metric.negative_buckets),
+                        &crate::otel::number_json(&metric.quantiles),
+                        &metric.flags.map(|flags| flags as i32),
                     ],
                 )
                 .await?;
@@ -2049,7 +2095,9 @@ impl Storage for PostgresBackend {
                         .query(
                             "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value,
                                     unit, is_monotonic, count, sum, min, max, bucket_counts,
-                                    attrs_string, attrs_number, attrs_date
+                                    attrs_string, attrs_number, attrs_date, description,
+                                    aggregation_temporality, start_timestamp, scale, zero_count,
+                                    negative_buckets, quantiles, flags
                              FROM otel_metric WHERE org_id = $1 AND name = $2 ORDER BY timestamp DESC LIMIT $3",
                             &[&org_id, &name, &limit],
                         )
@@ -2060,7 +2108,9 @@ impl Storage for PostgresBackend {
                         .query(
                             "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value,
                                     unit, is_monotonic, count, sum, min, max, bucket_counts,
-                                    attrs_string, attrs_number, attrs_date
+                                    attrs_string, attrs_number, attrs_date, description,
+                                    aggregation_temporality, start_timestamp, scale, zero_count,
+                                    negative_buckets, quantiles, flags
                              FROM otel_metric WHERE org_id = $1 ORDER BY timestamp DESC LIMIT $2",
                             &[&org_id, &limit],
                         )
@@ -2856,6 +2906,22 @@ fn otel_metric_from(row: &tokio_postgres::Row) -> Result<crate::otel::OtelMetric
         min: row.float("min")?,
         max: row.float("max")?,
         buckets: row.map_number("bucket_counts")?.unwrap_or_default().into_iter().collect(),
+        description: row.text("description")?,
+        aggregation_temporality: row.text("aggregation_temporality")?,
+        start_timestamp: row.int("start_timestamp")?,
+        scale: row.int("scale")?,
+        zero_count: row.int("zero_count")?,
+        negative_buckets: row
+            .map_number("negative_buckets")?
+            .unwrap_or_default()
+            .into_iter()
+            .collect(),
+        quantiles: row
+            .map_number("quantiles")?
+            .unwrap_or_default()
+            .into_iter()
+            .collect(),
+        flags: row.int("flags")?,
         attributes: crate::otel::Attributes {
             string: row.map_text("attrs_string")?.unwrap_or_default().into_iter().collect(),
             number: row.map_number("attrs_number")?.unwrap_or_default().into_iter().collect(),

@@ -1372,7 +1372,30 @@ fn init_org_schema(conn: &Connection, alias: &str) -> Result<()> {
         ddl.push('\n');
     }
     conn.execute_batch(&ddl)?;
+    // **The columns the file does not have** ⇒ ⇒ — a file of an older shape
+    // ⇒ ⇒ ⇒ — and they are added, so the rows stay ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    for (table, columns) in crate::db::ORG_TABLES {
+        let existing = org_table_columns(conn, alias, table)?;
+        for column in crate::schema::missing_columns(&existing, columns) {
+            conn.execute(
+                &crate::schema::add_column(&format!("{alias}.{table}"), column, &Sqlite),
+                [],
+            )?;
+        }
+    }
     Ok(())
+}
+
+/// **The columns a table has** ⇒ ⇒ — SQLite's own answer ⇒ ⇒ ⇒.
+fn org_table_columns(conn: &Connection, alias: &str, table: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(&format!("PRAGMA {alias}.table_info({table})"))?;
+    let mut rows = stmt.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(row.get(1)?);
+    }
+    Ok(out)
 }
 
 /// **The file of an org** — the data that belongs to the org and not to one
@@ -2396,8 +2419,10 @@ fn write_otel(
                 tx.execute(
                     &format!("INSERT INTO {alias}.otel_metric (resource_id, org_id, scope_name, scope_version, name, kind,
                             timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts,
-                            attrs_string, attrs_number, attrs_date)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"),
+                            attrs_string, attrs_number, attrs_date, description, aggregation_temporality,
+                            start_timestamp, scale, zero_count, negative_buckets, quantiles, flags)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+                             ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)"),
                     params![
                         metric.resource_id,
                         org_id,
@@ -2417,6 +2442,14 @@ fn write_otel(
                         serde_json::to_string(&crate::otel::map_json(&metric.attributes.string))?,
                         serde_json::to_string(&crate::otel::number_json(&metric.attributes.number))?,
                         serde_json::to_string(&crate::otel::map_json(&metric.attributes.date))?,
+                        metric.description,
+                        metric.aggregation_temporality,
+                        metric.start_timestamp,
+                        metric.scale,
+                        metric.zero_count,
+                        serde_json::to_string(&crate::otel::number_json(&metric.negative_buckets))?,
+                        serde_json::to_string(&crate::otel::number_json(&metric.quantiles))?,
+                        metric.flags,
                     ],
                 )?;
             }
@@ -2492,7 +2525,9 @@ fn write_otel(
                     format!(
                         "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value,
                                 unit, is_monotonic, count, sum, min, max, bucket_counts,
-                                attrs_string, attrs_number, attrs_date
+                                attrs_string, attrs_number, attrs_date, description,
+                                aggregation_temporality, start_timestamp, scale, zero_count,
+                                negative_buckets, quantiles, flags
                          FROM {alias}.otel_metric WHERE name = ?1 ORDER BY timestamp DESC LIMIT ?2"
                     ),
                     Some(name.to_string()),
@@ -2501,7 +2536,9 @@ fn write_otel(
                     format!(
                         "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value,
                                 unit, is_monotonic, count, sum, min, max, bucket_counts,
-                                attrs_string, attrs_number, attrs_date
+                                attrs_string, attrs_number, attrs_date, description,
+                                aggregation_temporality, start_timestamp, scale, zero_count,
+                                negative_buckets, quantiles, flags
                          FROM {alias}.otel_metric ORDER BY timestamp DESC LIMIT ?1"
                     ),
                     None,

@@ -140,6 +140,75 @@ fn histogram_request(service: &'static str, at: i64, count: u64, sum: f64, min: 
     .unwrap()
 }
 
+/// **The payload of the facts a metric carries besides its numbers** ⇒ ⇒ — the
+/// description, the temporality, the window, the scale, the quantiles ⇒ ⇒
+/// ⇒.
+fn facts_request(service: &'static str, at: i64) -> ExportMetricsRequest {
+    serde_json::from_value(serde_json::json!({
+        "resourceMetrics": [{
+            "resource": {
+                "attributes": [
+                    {"key": "service.name", "value": {"stringValue": service}},
+                    {"key": "host.name", "value": {"stringValue": "node-3"}},
+                ]
+            },
+            "scopeMetrics": [{
+                "scope": {"name": "sumimi"},
+                "metrics": [
+                    {
+                        "name": "checkout.server.duration",
+                        "description": "The time the server took.",
+                        "unit": "ms",
+                        "histogram": {
+                            "aggregationTemporality": 2,
+                            "dataPoints": [{
+                                "timeUnixNano": at.to_string(),
+                                "startTimeUnixNano": (at - 60_000_000_000).to_string(),
+                                "count": "4",
+                                "sum": 12.5,
+                                "min": 1.0,
+                                "max": 4.0,
+                                "bucketCounts": ["1", "2", "1"],
+                                "explicitBounds": [5, 10],
+                            }],
+                        },
+                    },
+                    {
+                        "name": "rpc.server.duration",
+                        "unit": "ms",
+                        "exponentialHistogram": {
+                            "aggregationTemporality": 1,
+                            "dataPoints": [{
+                                "timeUnixNano": at.to_string(),
+                                "count": "3",
+                                "sum": 9.0,
+                                "scale": 3,
+                                "zeroCount": "1",
+                                "positive": {"offset": -2, "bucketCounts": ["1", "1"]},
+                                "negative": {"offset": 0, "bucketCounts": []},
+                            }],
+                        },
+                    },
+                    {
+                        "name": "http.server.request.duration",
+                        "unit": "ms",
+                        "summary": {"dataPoints": [{
+                            "timeUnixNano": at.to_string(),
+                            "count": "4",
+                            "sum": 12.5,
+                            "quantileValues": [
+                                {"quantile": 0.5, "value": 2.0},
+                                {"quantile": 0.99, "value": 4.0},
+                            ],
+                        }]},
+                    },
+                ],
+            }],
+        }]
+    }))
+    .unwrap()
+}
+
 /// **The traces payload** — the resources, and the spans of each.
 ///
 /// ⇒ ⇒ **The ids are hex on the wire** ⇒ ⇒ — the JSON encoding of a span's
@@ -669,10 +738,67 @@ fn the_metric_names(storage: &dyn Storage) {
         names,
         vec![
             ("http.server.duration".to_string(), 4, 2),
+            ("checkout.server.duration".to_string(), 1, 1),
+            ("http.server.request.duration".to_string(), 1, 1),
             ("http.server.size".to_string(), 1, 1),
+            ("rpc.server.duration".to_string(), 1, 1),
         ],
-        "the two metrics of the window"
+        "the five metrics of the window"
     );
+}
+
+/// **The metric keeps the facts besides its numbers** ⇒ ⇒ — the
+/// description, the temporality, the window, the scale, the zeroes and the
+/// quantiles ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **These are the fields the standard defines** ⇒ ⇒ — and a metric
+/// without them is a number with no meaning ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn the_metric_keeps_its_facts(storage: &dyn Storage) {
+    let metrics = storage
+        .otel_metrics(org(), Some("checkout.server.duration"), 10)
+        .unwrap();
+    assert_eq!(metrics.len(), 1, "one point");
+    let metric = &metrics[0];
+    assert_eq!(
+        metric.description.as_deref(),
+        Some("The time the server took."),
+        "the description"
+    );
+    assert_eq!(
+        metric.aggregation_temporality.as_deref(),
+        Some("cumulative"),
+        "the temporality"
+    );
+    assert_eq!(
+        metric.start_timestamp,
+        Some(T0 + 5_000_000_000 - 60_000_000_000),
+        "the window"
+    );
+    assert_eq!(metric.count, Some(4), "the count");
+    assert_eq!(metric.min, Some(1.0), "the smallest");
+    assert_eq!(metric.max, Some(4.0), "the largest");
+
+    let metrics = storage
+        .otel_metrics(org(), Some("rpc.server.duration"), 10)
+        .unwrap();
+    assert_eq!(metrics.len(), 1, "one point");
+    let metric = &metrics[0];
+    assert_eq!(metric.kind, "exponential_histogram");
+    assert_eq!(metric.aggregation_temporality.as_deref(), Some("delta"));
+    assert_eq!(metric.scale, Some(3), "the scale");
+    assert_eq!(metric.zero_count, Some(1), "the zeroes");
+    assert_eq!(metric.buckets.get("0"), Some(&1.0), "the first bucket");
+    assert_eq!(metric.buckets.get("1"), Some(&1.0), "the second bucket");
+
+    let metrics = storage
+        .otel_metrics(org(), Some("http.server.request.duration"), 10)
+        .unwrap();
+    assert_eq!(metrics.len(), 1, "one point");
+    let metric = &metrics[0];
+    assert_eq!(metric.kind, "summary");
+    assert_eq!(metric.quantiles.get("0.5"), Some(&2.0), "the median");
+    assert_eq!(metric.quantiles.get("0.99"), Some(&4.0), "the ninety-ninth");
 }
 
 /// **The spans are the chain** — the trace's spans, the earliest first.
@@ -737,6 +863,10 @@ fn fill(storage: &dyn Storage) {
     let request = traces_request(&spans());
     let (resources, spans) = otel::spans_of(&request).unwrap();
     storage.write_otel(org(), &resources, &[], &[], &spans).unwrap();
+
+    let request = facts_request("checkout", T0 + 5_000_000_000);
+    let (resources, metrics) = otel::metrics_of(&request).unwrap();
+    storage.write_otel(org(), &resources, &[], &metrics, &[]).unwrap();
 }
 
 /// **Run every check against one backend.**
@@ -751,6 +881,7 @@ fn check(storage: &dyn Storage) {
     the_series_is_the_series(storage);
     the_histogram_says_what_it_holds(storage);
     the_metric_names(storage);
+    the_metric_keeps_its_facts(storage);
     the_spans_are_the_spans(storage);
 }
 

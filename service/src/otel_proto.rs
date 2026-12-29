@@ -139,6 +139,14 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// **A signed number in the zig-zag form** ⇒ ⇒ — the standard's own way of
+/// saying a small signed number in few bytes ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn zigzag(value: u64) -> i32 {
+    let value = value as u32;
+    ((value >> 1) as i32) ^ -((value & 1) as i32)
+}
+
 /// **The bytes of a message** ⇒ ⇒ — and the reader over them ⇒ ⇒ ⇒.
 fn reader(bytes: &[u8]) -> Reader<'_> {
     Reader::new(bytes)
@@ -581,6 +589,8 @@ fn histogram(bytes: &[u8]) -> Result<crate::otel::Histogram> {
                     out.data_points.push(histogram_point(body)?);
                 }
             }
+            // **The temporality** ⇒ ⇒ — the standard's own numbers ⇒ ⇒ ⇒.
+            2 if wire == 0 => out.aggregation_temporality = Some(reader.varint()? as i32),
             _ => reader.skip(wire)?,
         }
     }
@@ -636,6 +646,8 @@ fn exponential_histogram(bytes: &[u8]) -> Result<crate::otel::ExponentialHistogr
                     out.data_points.push(exponential_histogram_point(body)?);
                 }
             }
+            // **The temporality** ⇒ ⇒ — the standard's own numbers ⇒ ⇒ ⇒.
+            2 if wire == 0 => out.aggregation_temporality = Some(reader.varint()? as i32),
             _ => reader.skip(wire)?,
         }
     }
@@ -654,7 +666,10 @@ fn exponential_histogram_point(bytes: &[u8]) -> Result<crate::otel::ExponentialH
             3 if wire == 1 => out.time_unix_nano = Some(reader.fixed64()?.to_string()),
             4 if wire == 1 => out.count = Some(reader.fixed64()?),
             5 if wire == 1 => out.sum = Some(f64::from_bits(reader.fixed64()?)),
-            6 if wire == 0 => out.scale = Some(reader.varint()? as i32),
+            // **The scale is a signed number in the zig-zag form** ⇒ ⇒ —
+            // the standard's own way of saying a small number in few bytes
+            // ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            6 if wire == 0 => out.scale = Some(zigzag(reader.varint()?)),
             7 if wire == 1 => out.zero_count = Some(reader.fixed64()?),
             // **The smallest and the largest** ⇒ ⇒ — they have their own
             // presence in the standard ⇒ ⇒ ⇒.
@@ -706,10 +721,7 @@ fn buckets(bytes: &[u8]) -> Result<crate::otel::Buckets> {
     while !reader.done() {
         let (number, wire) = reader.field()?;
         match number {
-            1 if wire == 0 => {
-                let value = reader.varint()? as u32;
-                out.offset = Some(((value >> 1) as i32) ^ -((value & 1) as i32));
-            }
+            1 if wire == 0 => out.offset = Some(zigzag(reader.varint()?)),
             2 if wire == 2 => {
                 out.bucket_counts.extend(packed_varints(reader.length_delimited()?)?)
             }
@@ -783,6 +795,15 @@ fn quantile_value(bytes: &[u8]) -> Result<crate::otel::QuantileValue> {
             2 if wire == 1 => out.value = Some(f64::from_bits(reader.fixed64()?)),
             _ => reader.skip(wire)?,
         }
+    }
+    // **The two numbers proto3 leaves out when they are zero** ⇒ ⇒ — and a
+    // quantile's value of zero is a value ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    if out.quantile.is_none() {
+        out.quantile = Some(0.0);
+    }
+    if out.value.is_none() {
+        out.value = Some(0.0);
     }
     Ok(out)
 }

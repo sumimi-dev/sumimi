@@ -297,6 +297,25 @@ pub fn table_ddl(table: &str, columns: &[Column], types: &dyn Types) -> String {
     )
 }
 
+/// **The columns a table does not have yet** ⇒ ⇒ — the ones the list names
+/// and the table does not ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **A file of an older shape keeps its rows** ⇒ ⇒ — the columns are
+/// added to it ⇒ ⇒ (nothing is thrown away) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+pub fn missing_columns<'a>(existing: &[String], columns: &'a [Column]) -> Vec<&'a Column> {
+    columns
+        .iter()
+        .filter(|column| !existing.iter().any(|name| name == column.name))
+        .collect()
+}
+
+/// **The statement that adds a column** ⇒ ⇒ — the engine's own spelling ⇒
+/// ⇒ ⇒.
+pub fn add_column(table: &str, column: &Column, types: &dyn Types) -> String {
+    format!("ALTER TABLE {table} ADD COLUMN {}", column_ddl(column, types))
+}
+
 /// The names of the columns, in order.
 pub fn names(columns: &[Column]) -> Vec<&'static str> {
     columns.iter().map(|column| column.name).collect()
@@ -651,6 +670,34 @@ pub const OTEL_METRIC: &[Column] = &[
     // it.  The key is the bound as text: the bounds are not round numbers and
     // a map's key is text.
     Column::new("bucket_counts", Kind::Map(MapValue::Real)),
+    // **The metric's own description** ⇒ ⇒ — the standard gives every
+    // metric one ⇒ ⇒ ⇒ — and it says what the number is for ⇒ ⇒ ⇒.
+    Column::new("description", Kind::Text),
+    // **The temporality** ⇒ ⇒ — `delta` or `cumulative` ⇒ ⇒ ⇒ — and without
+    // it a delta point and a cumulative point look the same ⇒ ⇒ ⇒ ⇒ ⇒
+    // **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("aggregation_temporality", Kind::Text),
+    // **The point's window** ⇒ ⇒ — when the interval it counts began ⇒ ⇒
+    // ⇒ — and it is what says whether a gap is a gap or a reset ⇒ ⇒ ⇒.
+    Column::new("start_timestamp", Kind::TimeNano),
+    // **The exponential histogram's scale** ⇒ ⇒ — its buckets are powers
+    // of it ⇒ ⇒ ⇒ — and without it the bucket boundaries cannot be made ⇒
+    // ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("scale", Kind::Small),
+    // **The zeroes** ⇒ ⇒ — the values that fell into the bucket around zero
+    // ⇒ ⇒ ⇒ — and they are not in the buckets ⇒ ⇒ ⇒.
+    Column::new("zero_count", Kind::Int),
+    // **The negative buckets** ⇒ ⇒ — the positive ones are in the map with
+    // the others ⇒ ⇒ ⇒ — and the negative ones have their own ⇒ ⇒ ⇒.
+    Column::new("negative_buckets", Kind::Map(MapValue::Real)),
+    // **The summary's quantiles** ⇒ ⇒ — where they are and what they are
+    // ⇒ ⇒ ⇒ — and a summary without them is two numbers ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒
+    // ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("quantiles", Kind::Map(MapValue::Real)),
+    // **The point's flags** ⇒ ⇒ — the first bit says the value was not
+    // recorded ⇒ ⇒ ⇒ — and a point without a value says nothing about its
+    // own absence ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("flags", Kind::Small),
     // The point's own attributes — the three maps, as everywhere else.
     Column::new("attrs_string", Kind::Map(MapValue::Text)),
     Column::new("attrs_number", Kind::Map(MapValue::Real)),

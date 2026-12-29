@@ -206,6 +206,9 @@ pub struct NumberPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    /// **The point's flags** ⇒ ⇒ — the first bit says the value was not
+    /// recorded ⇒ ⇒ ⇒.
+    pub flags: Option<u32>,
     pub as_double: Option<f64>,
     /// **The 64-bit integer** — a string on the wire ⇒ ⇒ (see
     /// [`AnyValue::int_value`]) ⇒ ⇒ ⇒.
@@ -280,6 +283,9 @@ pub struct HistogramPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    /// **The point's flags** ⇒ ⇒ — the first bit says the value was not
+    /// recorded ⇒ ⇒ ⇒.
+    pub flags: Option<u32>,
     #[serde(default, deserialize_with = "uint64")]
     pub count: Option<u64>,
     pub sum: Option<f64>,
@@ -309,6 +315,9 @@ pub struct ExponentialHistogramPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    /// **The point's flags** ⇒ ⇒ — the first bit says the value was not
+    /// recorded ⇒ ⇒ ⇒.
+    pub flags: Option<u32>,
     #[serde(default, deserialize_with = "uint64")]
     pub count: Option<u64>,
     pub sum: Option<f64>,
@@ -328,7 +337,10 @@ pub struct ExponentialHistogramPoint {
 #[serde(rename_all = "camelCase")]
 pub struct Buckets {
     pub offset: Option<i32>,
-    #[serde(default)]
+    /// **The counts are whole numbers** ⇒ ⇒ — and the JSON encoding writes
+    /// them as text ⇒ ⇒ (the protobuf's own habit) ⇒ ⇒ ⇒ — so both are
+    /// read ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    #[serde(default, deserialize_with = "uint64s")]
     pub bucket_counts: Vec<u64>,
 }
 
@@ -348,6 +360,9 @@ pub struct SummaryPoint {
     pub attributes: Vec<KeyValue>,
     pub time_unix_nano: Option<String>,
     pub start_time_unix_nano: Option<String>,
+    /// **The point's flags** ⇒ ⇒ — the first bit says the value was not
+    /// recorded ⇒ ⇒ ⇒.
+    pub flags: Option<u32>,
     #[serde(default, deserialize_with = "uint64")]
     pub count: Option<u64>,
     pub sum: Option<f64>,
@@ -756,6 +771,18 @@ pub fn metric_from_value(row: &serde_json::Value) -> Result<OtelMetric> {
         buckets: numbers_of(&json_in_text(
             row.get("bucket_counts").unwrap_or(&serde_json::Value::Null),
         )),
+        description: optional_text(row, "description"),
+        aggregation_temporality: optional_text(row, "aggregation_temporality"),
+        start_timestamp: row.get("start_timestamp").and_then(|value| value.as_i64()),
+        scale: row.get("scale").and_then(|value| value.as_i64()),
+        zero_count: row.get("zero_count").and_then(|value| value.as_i64()),
+        negative_buckets: numbers_of(&json_in_text(
+            row.get("negative_buckets").unwrap_or(&serde_json::Value::Null),
+        )),
+        quantiles: numbers_of(&json_in_text(
+            row.get("quantiles").unwrap_or(&serde_json::Value::Null),
+        )),
+        flags: row.get("flags").and_then(|value| value.as_i64()),
         attributes: Attributes {
             string: text_of(&json_in_text(
                 row.get("attrs_string").unwrap_or(&serde_json::Value::Null),
@@ -905,6 +932,23 @@ pub struct OtelMetric {
     pub max: Option<f64>,
     /// The histogram's buckets — the bound and how many values fell in it.
     pub buckets: BTreeMap<String, f64>,
+    /// **The metric's own description** ⇒ ⇒ — what the number is for ⇒ ⇒ ⇒.
+    pub description: Option<String>,
+    /// **The temporality** ⇒ ⇒ — `delta` or `cumulative` ⇒ ⇒ ⇒.
+    pub aggregation_temporality: Option<String>,
+    /// **The window the point counts** ⇒ ⇒ — when it began ⇒ ⇒ ⇒.
+    #[serde(serialize_with = "optional_nanos_as_text")]
+    pub start_timestamp: Option<i64>,
+    /// **The exponential histogram's scale** ⇒ ⇒ ⇒.
+    pub scale: Option<i64>,
+    /// **The zeroes** ⇒ ⇒ ⇒.
+    pub zero_count: Option<i64>,
+    /// **The negative buckets** ⇒ ⇒ ⇒.
+    pub negative_buckets: BTreeMap<String, f64>,
+    /// **The summary's quantiles** ⇒ ⇒ ⇒.
+    pub quantiles: BTreeMap<String, f64>,
+    /// **The point's flags** ⇒ ⇒ ⇒.
+    pub flags: Option<i64>,
     pub attributes: Attributes,
 }
 
@@ -1457,6 +1501,14 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
             min: point.min,
             max: point.max,
             buckets: point.buckets,
+            description: metric.description.clone(),
+            aggregation_temporality: point.aggregation_temporality,
+            start_timestamp: point.start_timestamp,
+            scale: point.scale,
+            zero_count: point.zero_count,
+            negative_buckets: point.negative_buckets,
+            quantiles: point.quantiles,
+            flags: point.flags,
             attributes,
         });
     };
@@ -1469,6 +1521,8 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                 point_attributes(scope, &point.attributes),
                 Point {
                     value: point.as_double.or(point.as_int.map(|value| value as f64)),
+                    start_timestamp: nanos(&point.start_time_unix_nano),
+                    flags: point.flags.map(|flags| flags as i64),
                     ..Point::default()
                 },
             );
@@ -1483,6 +1537,9 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                 Point {
                     value: point.as_double.or(point.as_int.map(|value| value as f64)),
                     is_monotonic: sum.is_monotonic,
+                    start_timestamp: nanos(&point.start_time_unix_nano),
+                    aggregation_temporality: temporality_of(sum.aggregation_temporality),
+                    flags: point.flags.map(|flags| flags as i64),
                     ..Point::default()
                 },
             );
@@ -1509,6 +1566,9 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                     min: point.min,
                     max: point.max,
                     buckets,
+                    start_timestamp: nanos(&point.start_time_unix_nano),
+                    aggregation_temporality: temporality_of(histogram.aggregation_temporality),
+                    flags: point.flags.map(|flags| flags as i64),
                     ..Point::default()
                 },
             );
@@ -1522,6 +1582,14 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                     buckets.insert(index.to_string(), *count as f64);
                 }
             }
+            // **The negative buckets have their own map** ⇒ ⇒ — the positive
+            // ones are with the other buckets ⇒ ⇒ ⇒.
+            let mut negative = BTreeMap::new();
+            if let Some(negative_buckets) = &point.negative {
+                for (index, count) in negative_buckets.bucket_counts.iter().enumerate() {
+                    negative.insert(index.to_string(), *count as f64);
+                }
+            }
             push(
                 "exponential_histogram",
                 point.time_unix_nano.clone(),
@@ -1532,6 +1600,12 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                     min: point.min,
                     max: point.max,
                     buckets,
+                    start_timestamp: nanos(&point.start_time_unix_nano),
+                    aggregation_temporality: temporality_of(histogram.aggregation_temporality),
+                    scale: point.scale.map(|scale| scale as i64),
+                    zero_count: point.zero_count.map(|count| count as i64),
+                    negative_buckets: negative,
+                    flags: point.flags.map(|flags| flags as i64),
                     ..Point::default()
                 },
             );
@@ -1546,12 +1620,36 @@ fn metric_of(resource: &OtelResource, scope: Option<&Scope>, metric: &Metric) ->
                 Point {
                     count: point.count.map(|count| count as i64),
                     sum: point.sum,
+                    // **The quantiles** ⇒ ⇒ — where they are and what they
+                    // are ⇒ ⇒ ⇒ — and without them a summary is two numbers
+                    // ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                    quantiles: point
+                        .quantile_values
+                        .iter()
+                        .filter_map(|quantile| {
+                            let at = quantile.quantile?;
+                            let value = quantile.value?;
+                            Some((at.to_string(), value))
+                        })
+                        .collect(),
+                    start_timestamp: nanos(&point.start_time_unix_nano),
+                    flags: point.flags.map(|flags| flags as i64),
                     ..Point::default()
                 },
             );
         }
     }
     out
+}
+
+/// **The temporality of an aggregation** ⇒ ⇒ — OTel's own numbers: `0`
+/// unset · `1` delta · `2` cumulative ⇒ ⇒ ⇒.
+fn temporality_of(temporality: Option<i32>) -> Option<String> {
+    match temporality {
+        Some(1) => Some("delta".to_string()),
+        Some(2) => Some("cumulative".to_string()),
+        _ => None,
+    }
 }
 
 /// **The point of a metric** — the fields the kinds share.
@@ -1564,6 +1662,20 @@ struct Point {
     min: Option<f64>,
     max: Option<f64>,
     buckets: BTreeMap<String, f64>,
+    /// **The window the point counts** ⇒ ⇒ — when it began ⇒ ⇒ ⇒.
+    start_timestamp: Option<i64>,
+    /// **The temporality** ⇒ ⇒ — `delta` or `cumulative` ⇒ ⇒ ⇒.
+    aggregation_temporality: Option<String>,
+    /// **The exponential histogram's scale** ⇒ ⇒ ⇒.
+    scale: Option<i64>,
+    /// **The zeroes** ⇒ ⇒ ⇒.
+    zero_count: Option<i64>,
+    /// **The negative buckets** ⇒ ⇒ ⇒.
+    negative_buckets: BTreeMap<String, f64>,
+    /// **The summary's quantiles** ⇒ ⇒ ⇒.
+    quantiles: BTreeMap<String, f64>,
+    /// **The point's flags** ⇒ ⇒ ⇒.
+    flags: Option<i64>,
 }
 
 // --------------------------------------------------------------------------------------

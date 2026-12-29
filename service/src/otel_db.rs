@@ -145,8 +145,9 @@ pub fn write_otel(
         conn.execute(
             &format!("INSERT INTO {alias}.otel_metric (resource_id, org_id, scope_name, scope_version, name, kind, \
                 timestamp, value, unit, is_monotonic, count, sum, min, max, bucket_counts, \
-                attrs_string, attrs_number, attrs_date)
-             VALUES (?, ?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                attrs_string, attrs_number, attrs_date, description, aggregation_temporality, \
+                start_timestamp, scale, zero_count, negative_buckets, quantiles, flags)
+             VALUES (?, ?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, make_timestamp_ns(?), ?, ?, ?, ?, ?)"),
             duckdb::params![
                 metric.resource_id,
                 org_id,
@@ -166,6 +167,14 @@ pub fn write_otel(
                 map_of_text(&metric.attributes.string),
                 map_of_number(&metric.attributes.number),
                 map_of_text(&metric.attributes.date),
+                metric.description,
+                metric.aggregation_temporality,
+                metric.start_timestamp,
+                metric.scale,
+                metric.zero_count,
+                map_of_number(&metric.negative_buckets),
+                map_of_number(&metric.quantiles),
+                metric.flags,
             ],
         )?;
     }
@@ -474,7 +483,9 @@ pub fn otel_metrics(
     let alias = crate::db::org_alias(org_id);
     let columns = "resource_id, scope_name, scope_version, name, kind, timestamp, value, \
                    unit, is_monotonic, count, sum, min, max, bucket_counts, \
-                   attrs_string, attrs_number, attrs_date";
+                   attrs_string, attrs_number, attrs_date, description, \
+                   aggregation_temporality, start_timestamp, scale, zero_count, \
+                   negative_buckets, quantiles, flags";
     let mut out = Vec::new();
     match name {
         Some(name) => {
@@ -517,6 +528,14 @@ fn metric_of(row: &duckdb::Row<'_>) -> Result<OtelMetric> {
         min: row.get(11)?,
         max: row.get(12)?,
         buckets: map_of_number_read(row.get(13)?),
+        description: row.get(17)?,
+        aggregation_temporality: row.get(18)?,
+        start_timestamp: row.get(19)?,
+        scale: row.get(20)?,
+        zero_count: row.get(21)?,
+        negative_buckets: map_of_number_read(row.get(22)?),
+        quantiles: map_of_number_read(row.get(23)?),
+        flags: row.get(24)?,
         attributes: Attributes {
             string: map_of_text_read(row.get(14)?),
             number: map_of_number_read(row.get(15)?),

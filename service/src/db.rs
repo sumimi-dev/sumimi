@@ -664,9 +664,33 @@ pub fn attach_org(conn: &Connection, path: &Path, org_id: &str) -> Result<String
     if !read_only {
         for (table, columns) in ORG_TABLES {
             create_table(conn, Some(&alias), table, columns)?;
+            // **The columns the file does not have** ⇒ ⇒ — a file of an
+            // older shape ⇒ ⇒ ⇒ — and they are added, so the rows stay ⇒ ⇒
+            // ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            let existing = table_columns(conn, &alias, table)?;
+            for column in crate::schema::missing_columns(&existing, columns) {
+                conn.execute(
+                    &crate::schema::add_column(&format!("{alias}.{table}"), column, &Duck),
+                    [],
+                )?;
+            }
         }
     }
     Ok(alias)
+}
+
+/// **The columns a table has** ⇒ ⇒ — the engine's own answer ⇒ ⇒ ⇒.
+fn table_columns(conn: &Connection, alias: &str, table: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT column_name FROM information_schema.columns \
+         WHERE table_name = ? AND table_catalog = ?",
+    )?;
+    let mut rows = stmt.query([table, alias])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(row.get(0)?);
+    }
+    Ok(out)
 }
 
 /// **The uptime's checks move into the orgs' files** — the v19 layout had

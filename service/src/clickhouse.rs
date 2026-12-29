@@ -459,6 +459,39 @@ pub fn ddl() -> Vec<String> {
     ]
 }
 
+/// **The columns the telemetry tables do not have** ⇒ ⇒ — and they are
+/// added, so the rows of an older database stay ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn sync_telemetry_columns(backend: &ClickHouseBackend, database: &str) -> Result<()> {
+    let tables: Vec<(&str, &[crate::schema::Column])> = vec![
+        ("otel_resource", crate::schema::OTEL_RESOURCE),
+        ("otel_host", crate::schema::OTEL_HOST),
+        ("otel_container", crate::schema::OTEL_CONTAINER),
+        ("otel_cloud", crate::schema::OTEL_CLOUD),
+        ("otel_process", crate::schema::OTEL_PROCESS),
+        ("otel_service", crate::schema::OTEL_SERVICE),
+        ("otel_metric", crate::schema::OTEL_METRIC),
+        ("otel_log", crate::schema::OTEL_LOG),
+        ("otel_span", crate::schema::OTEL_SPAN),
+    ];
+    for (table, columns) in tables {
+        let rows = backend.rows(&format!(
+            "SELECT name FROM system.columns WHERE database = '{database}' AND table = '{table}'"
+        ))?;
+        let existing: Vec<String> = rows
+            .iter()
+            .filter_map(|row| row.get("name").and_then(|value| value.as_str().map(String::from)))
+            .collect();
+        for column in crate::schema::missing_columns(&existing, columns) {
+            let declaration = crate::schema::column_ddl(column, &Ch);
+            backend.execute(&format!(
+                "ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {declaration}"
+            ))?;
+        }
+    }
+    Ok(())
+}
+
 /// A ClickHouse backend.
 pub struct ClickHouseBackend {
     /// The HTTP interface, without a trailing slash.
@@ -509,6 +542,10 @@ impl ClickHouseBackend {
         for statement in ddl() {
             backend.execute(&statement)?;
         }
+        // **The columns the telemetry tables do not have** ⇒ ⇒ — a database
+        // of an older shape ⇒ ⇒ ⇒ — and they are added, so the rows stay ⇒
+        // ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        sync_telemetry_columns(&backend, database)?;
 
         let instance = instance_half(instance_dir)?;
         let backend = ClickHouseBackend {
@@ -1496,6 +1533,14 @@ fn write_otel(
                     "attrs_string": crate::otel::map_json(&metric.attributes.string),
                     "attrs_number": crate::otel::number_json(&metric.attributes.number),
                     "attrs_date": crate::otel::map_json(&metric.attributes.date),
+                    "description": metric.description,
+                    "aggregation_temporality": metric.aggregation_temporality,
+                    "start_timestamp": metric.start_timestamp.map(moment_of),
+                    "scale": metric.scale,
+                    "zero_count": metric.zero_count,
+                    "negative_buckets": crate::otel::number_json(&metric.negative_buckets),
+                    "quantiles": crate::otel::number_json(&metric.quantiles),
+                    "flags": metric.flags,
                 })
                 .to_string(),
             );
@@ -1567,7 +1612,10 @@ fn write_otel(
                 "SELECT resource_id, scope_name, scope_version, name, kind, \
                         toUnixTimestamp64Nano(timestamp) AS timestamp, value, \
                         unit, is_monotonic, count, sum, min, max, bucket_counts, \
-                        attrs_string, attrs_number, attrs_date \
+                        attrs_string, attrs_number, attrs_date, description, \
+                        aggregation_temporality, \
+                        toUnixTimestamp64Nano(start_timestamp) AS start_timestamp, \
+                        scale, zero_count, negative_buckets, quantiles, flags \
                  FROM otel_metric WHERE org_id = {org} AND name = {name} \
                  ORDER BY timestamp DESC LIMIT {limit}",
                 org = quote(org_id),
@@ -1578,7 +1626,10 @@ fn write_otel(
                 "SELECT resource_id, scope_name, scope_version, name, kind, \
                         toUnixTimestamp64Nano(timestamp) AS timestamp, value, \
                         unit, is_monotonic, count, sum, min, max, bucket_counts, \
-                        attrs_string, attrs_number, attrs_date \
+                        attrs_string, attrs_number, attrs_date, description, \
+                        aggregation_temporality, \
+                        toUnixTimestamp64Nano(start_timestamp) AS start_timestamp, \
+                        scale, zero_count, negative_buckets, quantiles, flags \
                  FROM otel_metric WHERE org_id = {org} ORDER BY timestamp DESC LIMIT {limit}",
                 org = quote(org_id),
                 limit = limit,
