@@ -55,7 +55,7 @@ archive.
 
 | | what it is | collected or computed | size on this machine |
 |---|---|---|---|
-| `agent_event` | the runs: every message, block, call, artifact and metadata line | **collected** | 911,792 rows · 121.4 MB |
+| `agent_event` | the runs: every message, block, call, artifact and metadata line | **collected** | 658,796 rows · 119.3 MB |
 | `agent_file_version` | a file's versions | **collected** (the source is pruned) | 20,424 rows · 7.6 MB compressed |
 | `model_price` | the prices, with their date and their source | **collected** (from outside) | a few hundred rows |
 | `agent_eval` | the rubrics | **authored** | a handful |
@@ -65,17 +65,36 @@ archive.
 
 ### 2.1 `agent_event` — the big one
 
-Designed in AGENT-INDEX.md §2. Measured on this machine: **911,792 rows,
-121.4 MB of Parquet (17.0x of 2.05 GB of raw JSONL)**, queries 1–15 ms.
+Designed in AGENT-INDEX.md §2. Measured on this machine: **658,796 rows,
+119.3 MB of Parquet (17.3x of 2.05 GB of raw JSONL)**, queries 1–15 ms.
 
 It holds four producers' rows side by side:
 
 | producer | build | rows |
 |---|---|---|
-| `claude_code` | 2.1.138 | 911,470 |
+| `claude_code` | 2.1.138 | 658,474 |
 | `codex` | 0.180.0 | 149 |
 | `opencode` | 1.19.6 | 100 |
 | `pi` | 0.73.1 | 73 |
+
+**Claude Code copies the parent's lines into every sub-agent's file.** On
+this machine one message was copied **eight** times, and the naive
+collector counted its tokens eight times: **716 million input tokens and
+155 million output tokens were counted twice**. The collector now skips a
+line whose `(session, uuid)` it has already read, so **a message is one
+row**. The interesting part is what that did to the two axes:
+
+| | before | after |
+|---|---|---|
+| rows | 911,792 | 658,796 |
+| bytes | 121.4 MB | 119.3 MB |
+| the cost of the corpus | $5,349 | **$3,288** |
+
+**The bytes barely moved (-1.7%) while the cost fell 39%.** The copies
+were the same text repeated, and zstd compresses repetition almost for
+free — so the duplication was nearly free in bytes and expensive in
+arithmetic. **Compression and correctness are different axes**, and a
+number can be wrong without looking wrong on disk.
 
 **The artifacts live here too**, as rows of `kind = 'artifact'` — the
 agent's task list, its todos, its plan, the prompt history. They are
@@ -140,7 +159,7 @@ constant for a session.
 
 **They go on the rows**, the way every observability platform does it
 (Datadog puts `env`, `service` and `tags` on every span). Measured on
-this machine's 911,792 rows:
+this machine's 658,796 rows:
 
 | the column | its bytes |
 |---|---|
@@ -249,7 +268,7 @@ judgements, and is a real thing to want.
 
 | | the schema | the rows |
 |---|---|---|
-| `agent_event` | append-only columns; a new question gets a new column, never a changed one | append-only; 911,792 rows today |
+| `agent_event` | append-only columns; a new question gets a new column, never a changed one | append-only; 658,796 rows today |
 | `agent_file_version` | the same rule | append-only; the source is pruned, so this is the survivor |
 | `model_price` | stable | **the volatile one** — the upstream table changes daily, so rows are versioned by date and never overwritten |
 | `agent_eval` | stable | changes when you edit a rubric — which is the point |
@@ -396,14 +415,14 @@ LiteLLM's table with the best available alias:
 
 | model | the price used | input | output | cache read | total |
 |---|---|---|---|---|---|
-| `MiniMax-M3` | `minimax/MiniMax-M3` | $383.99 | $267.84 | $4,108.72 | **$4,760.55** |
-| `MiniMax-M3.1-Flash` | `minimax/MiniMax-M3.1-Flash` | $45.09 | $25.52 | $210.88 | **$281.49** |
-| `glm-5` | `zai/glm-5` | $28.51 | $25.48 | $178.23 | **$232.23** |
-| `MiniMax-M4` | *no canonical entry* | $25.80 | $11.25 | $37.67 | **$74.72** |
+| `MiniMax-M3` | `minimax/MiniMax-M3` | $236.82 | $137.76 | $2,341.55 | **$2,716.12** |
+| `MiniMax-M3.1-Flash` | `minimax/MiniMax-M3.1-Flash` | $44.55 | $24.93 | $199.11 | **$268.59** |
+| `glm-5` | `zai/glm-5` | $28.51 | $25.48 | $178.16 | **$232.14** |
+| `MiniMax-M4` | *no canonical entry* | $25.00 | $10.39 | $35.53 | **$70.92** |
 | `GLM-4.5-Air` | `zai/glm-4.5-air` | $0.04 | $0.02 | $0.00 | **$0.06** |
-| | | | | | **$5,349.04** |
+| | | | | | **$3,287.82** |
 
-**About $6,170 a month at list prices.** Two things that number says:
+**About $3,790 a month at list prices.** Two things that number says:
 
 - **Cache reads are 97.8% of the tokens and 84.9% of the money.** A cost
   view that does not break out the cache tiers is useless.
@@ -578,14 +597,34 @@ versions.
 
 | the knob | the effect |
 |---|---|
-| Parquet instead of JSONL or SQLite | 2.05 GB → **121.3 MB (17.0x)** |
+| Parquet instead of JSONL or SQLite | 2.05 GB → **119.3 MB (17.3x)** |
 | `COMPRESSION_LEVEL 22` instead of the default 1 | **48% smaller** than level 1 on the same rows |
 | `ROW_GROUP_SIZE 4000000` | with the level above |
 | `PARQUET_VERSION 'v2'` | with the level above |
 | **ordering** | see below — the one that is free |
 | **no content-addressing** | measured worse, twice |
 
-### 7.1 Ordering beats deduplication
+### 7.1 Where the compression actually comes from
+
+**Not from splitting the tool arguments into columns.** Measured on the
+same rows, the two shapes side by side:
+
+| the shape | rows | bytes |
+|---|---|---|
+| **the platform shape**: one row per model call, the payload one JSON blob | 340,121 | **100.3 MB** |
+| **our shape**: one row per block, the payload split into typed columns | 578,494 | **115.6 MB** |
+
+**So the split costs 15% and buys the predicates**: `WHERE in_file = $PATH`
+instead of pulling the value out of JSON, and per-column statistics for
+the filters. The 17x itself is **Parquet + zstd 22** — the platforms get
+that too, from ClickHouse (`input/output CODEC(ZSTD(3))` in Langfuse) and
+from their event stores.
+
+**It is a real choice, not a necessity.** Smaller means the platform
+shape; queryable means the split. The three pillars are all questions, so
+the split's 15% buys what the product is for.
+
+### 7.2 Ordering beats deduplication
 
 The file-history table is the case where it matters, and the result is
 clear:
@@ -606,10 +645,10 @@ insertion order against 121.94 MB sorted by session (+0.4%). The insertion
 order is already session-adjacent, because the collector reads each file
 in order. So: do not sort the events; do sort the file versions.
 
-### 7.2 What a hash chain would have cost (measured, then dropped)
+### 7.3 What a hash chain would have cost (measured, then dropped)
 
 The idea was a per-row hash chain, so that a later edit to the archive
-would be detectable. Measured on this machine, on the same 911,792 rows:
+would be detectable. Measured on this machine, on the same 658,796 rows:
 
 | what is added | size | what it proves |
 |---|---|---|
@@ -628,7 +667,7 @@ What stays is the cheap part that comes free with the format: **Parquet's
 own page checksums catch corruption and truncation**, and the writer's
 row counts catch a shard that was never finished.
 
-### 7.3 The tiering
+### 7.4 The tiering
 
 Hot and cold, split by **whether the row has text** — measured on the
 transcripts: structure 32.5 MB (62.2x) and text 62.1 MB. The hot tier is
@@ -640,7 +679,7 @@ two COPY statements use `COMPRESSION ZSTD` only, which is level 1. Adding
 is a three-line change that is worth **48%** on every cold shard. That is
 the first thing to fix in the product code.
 
-### 7.4 What we refuse to do
+### 7.5 What we refuse to do
 
 - **No diff storage.** zstd plus ordering already compresses the
   differences; a diff column would be a second representation to keep
@@ -773,13 +812,15 @@ private), and a diff store (§7.4).
 | | measured on this machine |
 |---|---|
 | the corpus | 630 Claude Code transcripts + 5 Pi + 5 OpenCode + 4 Codex rollouts, 2.05 GB of JSONL |
-| the event table | **911,792 rows · 121.3 MB of Parquet (17.0x)** |
+| the event table | **658,796 rows · 119.3 MB of Parquet (17.3x)** |
+| the same rows, platform-shaped | 340,121 rows · **100.3 MB** — the split costs 15% and buys the predicates |
+| the copies Claude Code makes | one message copied **8×** ⇒ **716M input tokens counted twice** ⇒ deduped ⇒ the cost fell 39% while the bytes fell 1.7% |
 | queries | 1–15 ms |
 | the file-history table | 20,424 versions · 296.3 MB raw → **7.6 MB (39.1x)** when ordered |
-| the cost of the corpus | **$5,349.04** for 26 days at list prices (~$6,170 a month) |
+| the cost of the corpus | **$3,287.82** for 26 days at list prices (~$3,790 a month) |
 | the price table | 7,940 model keys, 6.8 MB, updated daily — most of our models have no bare-name entry |
 | a per-row hash chain would have cost | **+29.2 MB (+24%)** — measured, then dropped: there was no requirement for it |
 | the four agents | one table, four producers, one set of questions |
 | **a year of this machine's usage** | **1.71 GB** of events (against 28.8 GB of raw JSONL) + 91 MB of file versions + 4.6 MB of session facts |
-| the session facts as columns | **0.33 MB** on 911,792 rows — five dictionary-encoded strings |
+| the session facts as columns | **0.33 MB** on 658,796 rows — five dictionary-encoded strings |
 | what the platforms store | a wide row with a JSON payload, the cost frozen onto the record, the rubric as data — and none of them tracks the files an agent changed |

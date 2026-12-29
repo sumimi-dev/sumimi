@@ -48,7 +48,7 @@
 use anyhow::Result;
 use duckdb::{params, Connection};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -484,11 +484,27 @@ fn write_rows(
     let mut app = conn.appender("agent_event")?;
     let mut rows = 0u64;
     let mut text_bytes = 0u64;
+    // **Claude Code copies the parent's lines into every sub-agent's file.**
+    // The same message therefore arrives once per sub-agent — on this
+    // machine, one message was copied eight times, and its tokens were
+    // counted eight times. A message is one row: the first copy wins
+    // (the parent's own file is read first), and the copies are skipped.
+    let mut seen: HashSet<(String, String)> = HashSet::new();
     for path in files {
         let Ok(text) = fs::read_to_string(path) else { continue };
         for line in text.lines() {
             let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
             let Some(line_type) = v.get("type").and_then(Value::as_str) else { continue };
+            let uuid = v.get("uuid").and_then(Value::as_str).unwrap_or_default();
+            if !uuid.is_empty() {
+                let session = v
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                if !seen.insert((session.to_string(), uuid.to_string())) {
+                    continue;
+                }
+            }
             let session = v.get("sessionId").and_then(Value::as_str).unwrap_or_default().to_string();
             let agent_id = v.get("agentId").and_then(Value::as_str).unwrap_or_default().to_string();
             let slug = v.get("slug").and_then(Value::as_str).unwrap_or_default().to_string();
