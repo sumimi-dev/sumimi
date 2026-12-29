@@ -1534,3 +1534,113 @@ fn a_waiting_shard_is_not_starved() {
     let pageviews = db.summary(&query).unwrap().pageviews;
     assert_eq!(pageviews, 11, "every row is still counted — none twice");
 }
+
+/// **The web's cold tier holds a history.**
+///
+/// ⇒ ⇒ **The rows are counted** ⇒ ⇒ — the ones in the hot file and the ones
+/// in the shards ⇒ ⇒ ⇒ — **and they are the ones that were written** ⇒ ⇒
+/// ⇒ — and the report says the same ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **This is the web's gate** ⇒ ⇒ — the drill covers the telemetry (the
+/// shell one sends the OTel data) ⇒ ⇒ ⇒ — and the web's rows can only be
+/// old through the seed or a direct write ⇒ ⇒ ⇒ (the collect endpoint
+/// stamps the server's clock ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+#[test]
+fn the_web_cold_tier_holds_a_history() {
+    let directory = Temp::new("cold-web-history");
+    let db = Db::open(&directory.0.join("data.duckdb"), "256MB").unwrap();
+    let site = db.create_website("Example", None, 0, None, sumimi_service::db::NO_ORG).unwrap();
+
+    // **Thirty days of traffic** ⇒ ⇒ — six thousand rows ⇒ ⇒ ⇒.
+    let now = chrono::Utc::now().naive_utc();
+    let mut hits = Vec::new();
+    for day in 0..30i64 {
+        for index in 0..200 {
+            hits.push(
+                HitBuilder::new(&site.id, &format!("session-{day}-{index}"), "visitor")
+                    .url(if index % 3 == 0 { "/a" } else { "/b" })
+                    .at(now - chrono::Duration::days(3 + day % 20))
+                    .build(),
+            );
+        }
+    }
+    db.write_batch(&hits).unwrap();
+    let written = hits.len();
+
+    let hot = |db: &Db| -> i64 {
+        db.with_read(|conn| {
+            let alias = sumimi_service::db::site_alias(&site.id);
+            conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.website_event"),
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(Into::into)
+        })
+        .unwrap()
+    };
+    let shards = |db: &Db| -> i64 {
+        db.with_read(|conn| {
+            let mut count = 0;
+            let mut parts: Vec<std::path::PathBuf> =
+                vec![db.cold().site_dir(&site.id)];
+            while let Some(directory) = parts.pop() {
+                let Ok(entries) = std::fs::read_dir(&directory) else {
+                    continue;
+                };
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_dir() {
+                        parts.push(path);
+                        continue;
+                    }
+                    if path.extension().and_then(|e| e.to_str()) != Some("parquet") {
+                        continue;
+                    }
+                    let file = path.to_string_lossy().replace('\'', "''");
+                    let rows: i64 = conn
+                        .query_row(
+                            &format!("SELECT count(*) FROM read_parquet('{file}')"),
+                            [],
+                            |row| row.get(0),
+                        )
+                        .unwrap_or(0);
+                    count += rows;
+                }
+            }
+            Ok(count)
+        })
+        .unwrap()
+    };
+
+    // **The seal and the delete** ⇒ ⇒ — what the server's job does ⇒ ⇒ ⇒.
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+
+    // **Every row is somewhere** ⇒ ⇒ — the hot file or a shard ⇒ ⇒ ⇒.
+    assert_eq!(
+        hot(&db) + shards(&db),
+        written as i64,
+        "every row that was written is still there"
+    );
+
+    // **The hot file is empty** ⇒ ⇒ — the days that were due left it ⇒ ⇒ ⇒.
+    assert_eq!(hot(&db), 0, "the hot file is empty");
+
+    // **And the report counts them all** ⇒ ⇒ — the shards and the hot file
+    // are one table ⇒ ⇒ ⇒.
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(60));
+    let pageviews = db.summary(&query).unwrap().pageviews;
+    assert_eq!(pageviews, written as i64, "the report counts every row");
+
+    // **The fold** ⇒ ⇒ — the weeks become one file each ⇒ ⇒ ⇒ — and the rows
+    // are still there ⇒ ⇒ ⇒.
+    db.merge_cold(0).unwrap();
+    assert_eq!(
+        hot(&db) + shards(&db),
+        written as i64,
+        "the fold did not eat a row"
+    );
+    let pageviews = db.summary(&query).unwrap().pageviews;
+    assert_eq!(pageviews, written as i64, "the report still counts every row");
+}
