@@ -1013,6 +1013,50 @@ async fn the_endpoints_answer() {
         T0.to_string()
     );
 
+
+    // --- a body that comes gzipped ---
+    //
+    // ⇒ ⇒ **The standard says a server must take gzip** ⇒ ⇒ — and a
+    // collector with a big batch sends it that way ⇒ ⇒ ⇒ — so the same
+    // payload, compressed, has to land the same rows ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let payload = serde_json::json!({
+        "resourceLogs": [{
+            "resource": {"attributes": [
+                {"key": "service.name", "value": {"stringValue": "gzip-check"}}
+            ]},
+            "scopeLogs": [{"scope": {"name": "sumimi"}, "logRecords": [
+                {
+                    "timeUnixNano": T0.to_string(),
+                    "severityNumber": 9,
+                    "severityText": "INFO",
+                    "body": {"stringValue": "a gzipped record"}
+                }
+            ]}],
+        }]
+    });
+    let payload = serde_json::to_vec(&payload).unwrap();
+    let mut gzipped = Vec::new();
+    {
+        use std::io::Write;
+        let mut encoder = flate2::write::GzEncoder::new(&mut gzipped, flate2::Compression::default());
+        encoder.write_all(&payload).unwrap();
+        encoder.finish().unwrap();
+    }
+    let request = Request::builder()
+        .method("POST")
+        .uri("/v1/logs")
+        .header("authorization", format!("Bearer {token}"))
+        .header("content-type", "application/json")
+        .header("content-encoding", "gzip")
+        .body(Body::from(gzipped))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK, "the gzipped body is taken");
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert!(answer["partialSuccess"].is_object(), "the answer is the standard's");
+
     // --- the extent ---
     let request = Request::builder()
         .uri("/api/otel/extent")

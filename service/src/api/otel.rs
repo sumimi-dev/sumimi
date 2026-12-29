@@ -273,6 +273,46 @@ fn answer(protobuf: bool) -> axum::response::Response {
     }
 }
 
+/// **The body, unpacked** ⇒ ⇒ — the standard says a server must take gzip ⇒
+/// ⇒ (and a collector with a big batch sends it that way) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The size that counts is the size after unpacking** ⇒ ⇒ — a small
+/// body can unpack into a large one ⇒ ⇒ ⇒ — so the limit applies to what
+/// comes out ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn body_of(
+    headers: &axum::http::HeaderMap,
+    body: axum::body::Bytes,
+    limit: usize,
+) -> Result<axum::body::Bytes, ApiError> {
+    use std::io::Read;
+    let gzipped = headers
+        .get(axum::http::header::CONTENT_ENCODING)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| {
+            value
+                .to_ascii_lowercase()
+                .split(',')
+                .any(|part| part.trim() == "gzip")
+        })
+        .unwrap_or(false);
+    if !gzipped {
+        return Ok(body);
+    }
+    let mut out = Vec::new();
+    let mut decoder = flate2::read::GzDecoder::new(&body[..]);
+    decoder
+        .by_ref()
+        .take(limit as u64 + 1)
+        .read_to_end(&mut out)
+        .map_err(|error| ApiError::BadRequest(format!("the body is not gzip: {error}")))?;
+    if out.len() > limit {
+        return Err(ApiError::BadRequest(
+            "the body is too large once it is unpacked".into(),
+        ));
+    }
+    Ok(axum::body::Bytes::from(out))
+}
+
 /// `POST /v1/logs` — **the OTLP logs receiver**.
 ///
 /// **The answer is the standard's** — an empty object with a `partialSuccess`
@@ -285,6 +325,7 @@ pub async fn logs(
     body: axum::body::Bytes,
 ) -> Result<axum::response::Response, ApiError> {
     let org = org_of(&state, &user)?;
+    let body = body_of(&headers, body, state.config.max_body_bytes)?;
     let protobuf = is_protobuf(&headers);
     // **The two encodings are the same rows** ⇒ ⇒ — the protobuf one is
     // decoded here ⇒ ⇒ ⇒ and the JSON one there ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
@@ -313,6 +354,7 @@ pub async fn metrics(
     body: axum::body::Bytes,
 ) -> Result<axum::response::Response, ApiError> {
     let org = org_of(&state, &user)?;
+    let body = body_of(&headers, body, state.config.max_body_bytes)?;
     let protobuf = is_protobuf(&headers);
     let (resources, metrics) = if protobuf {
         crate::otel_proto::metrics_of_protobuf(&body)
@@ -342,6 +384,7 @@ pub async fn traces(
     body: axum::body::Bytes,
 ) -> Result<axum::response::Response, ApiError> {
     let org = org_of(&state, &user)?;
+    let body = body_of(&headers, body, state.config.max_body_bytes)?;
     let protobuf = is_protobuf(&headers);
     let (resources, spans) = if protobuf {
         crate::otel_proto::spans_of_protobuf(&body)

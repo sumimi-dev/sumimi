@@ -12,6 +12,10 @@ repository = "https://github.com/sumimi-dev/sumimi"
 [workspace.dependencies]
 anyhow = "1"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+# **The gzip of a body** ⇒ ⇒ — the crate is already in the tree ⇒ ⇒ (the
+# tower's compression layer pulls it in) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+# ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+flate2 = "1"
 chrono = { version = "0.4", features = ["serde", "clock"] }
 clap = { version = "4", features = ["derive", "env"] }
 serde = { version = "1", features = ["derive"] }

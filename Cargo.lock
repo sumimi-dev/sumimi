@@ -2968,6 +2968,7 @@ dependencies = [
  "clap",
  "deadpool-postgres",
  "duckdbx",
+ "flate2",
  "futures-util",
  "http-body-util",
  "jsonwebtoken",

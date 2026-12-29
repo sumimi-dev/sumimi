@@ -50,6 +50,11 @@ axum.workspace = true
 chrono.workspace = true
 clap.workspace = true
 duckdb.workspace = true
+# **The gzip of a body** ⇒ ⇒ — the standard says a server must take it ⇒ ⇒
+# (and a collector with a big batch will send it that way) ⇒ ⇒ ⇒ — and the
+# crate is already in the tree ⇒ ⇒ (the hub's client uses it) ⇒ ⇒ ⇒ ⇒ ⇒
+# **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+flate2.workspace = true
 
 # The alternative data engine. SQLite is bundled (compiled in), so the release is
 # still one self-contained file — it grows by about 1.2 MB.
@@ -136,4 +141,6 @@ tokio-stream = { version = "0.1", features = ["net"], optional = true }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+# **The gzip of a body** ⇒ ⇒ — the tests compress a body to send it ⇒ ⇒ ⇒.
+flate2.workspace = true
 http-body-util = "0.1"
