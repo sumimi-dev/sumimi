@@ -201,7 +201,7 @@ fn main() -> Result<()> {
                 .filter_map(|f| fs::metadata(f).ok().map(|m| m.len()))
                 .sum();
             println!("== the source");
-            println!("  producers claude_code, pi, opencode");
+            println!("  producers claude_code, pi, opencode, codex");
             let t0 = Instant::now();
             let (results, launches, starts) = collect_results(&files)?;
             let mut launched: HashMap<(String, String), String> = HashMap::new();
@@ -235,7 +235,23 @@ fn main() -> Result<()> {
             let (r2, t2) = write_pi(&conn, &pi_files)?;
             let oc_db = PathBuf::from(&home).join(".local/share/opencode/opencode.db");
             let (r3, t3) = write_opencode(&conn, &oc_db)?;
-            (r1 + r2 + r3, t1 + t2 + t3, raw_bytes)
+            let codex_root = PathBuf::from(&home).join(".codex/sessions");
+            let codex_files = transcripts(&codex_root)?;
+            let (r4, t4) = write_codex(&conn, &codex_files)?;
+            (r1 + r2 + r3 + r4, t1 + t2 + t3 + t4, raw_bytes)
+        }
+        "codex" => {
+            let files = transcripts(&root)?;
+            let raw_bytes: u64 = files
+                .iter()
+                .filter_map(|f| fs::metadata(f).ok().map(|m| m.len()))
+                .sum();
+            println!("== the source");
+            println!("  producer  codex");
+            println!("  files     {}", files.len());
+            println!("  bytes     {raw_bytes} ({:.2} MB)", raw_bytes as f64 / 1e6);
+            let (r, t) = write_codex(&conn, &files)?;
+            (r, t, raw_bytes)
         }
         "pi" => {
             let files = transcripts(&root)?;
@@ -752,6 +768,450 @@ fn write_rows(
     }
     app.flush()?;
     Ok((rows, text_bytes))
+}
+
+/// **Codex's rollouts** — JSONL, one object per line, each with a `type`
+/// and a `payload`.
+///
+/// Four rules, all read off real rollouts:
+///
+/// 1. **The content comes from `response_item`, the tokens from
+///    `token_usage_record`** — the `event_msg` stream repeats the same
+///    items, so taking the words from both would store every sentence
+///    twice.
+/// 2. **The assistant message's id *is* the response id**, and the token
+///    record carries that id ⇒ the usage attaches to the message row with
+///    no guessing at all.
+/// 3. **There is no tree.** The items have ids but no parent; the order is
+///    the order of the file.
+/// 4. **The call and its result are two items** joined by `call_id`.
+fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
+    let mut app = conn.appender("agent_event")?;
+    let mut rows = 0u64;
+    let mut text_bytes = 0u64;
+
+    // **The first pass** — the results and the usage.
+    let mut results: HashMap<(String, String), Result_> = HashMap::new();
+    let mut usage: HashMap<(String, String), (i64, i64, i64, i64, i64)> = HashMap::new();
+    for path in files {
+        let Ok(text) = fs::read_to_string(path) else { continue };
+        let mut session = String::new();
+        for line in text.lines() {
+            let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+            let t = v.get("type").and_then(Value::as_str).unwrap_or("");
+            let p = v.get("payload").unwrap_or(&Value::Null);
+            if t == "session_meta" {
+                session = p
+                    .get("id")
+                    .or_else(|| p.get("session_id"))
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                continue;
+            }
+            let ts = v
+                .get("timestamp")
+                .and_then(Value::as_str)
+                .and_then(ts_of)
+                .unwrap_or(0);
+            if t == "response_item" {
+                let pt = p.get("type").and_then(Value::as_str).unwrap_or("");
+                if pt == "function_call_output" {
+                    let call_id =
+                        p.get("call_id").and_then(Value::as_str).unwrap_or_default().to_string();
+                    let out = p.get("output").and_then(Value::as_str).map(str::to_string);
+                    // **Codex does not say whether the call failed** — the
+                    // shell's exit code is in the text.
+                    let failed = out
+                        .as_deref()
+                        .and_then(|o| {
+                            o.split("Process exited with code ")
+                                .nth(1)
+                                .and_then(|r| r.split_whitespace().next())
+                                .and_then(|c| c.parse::<i64>().ok())
+                        })
+                        .map(|code| code != 0)
+                        .unwrap_or(false);
+                    results.insert(
+                        (session.clone(), call_id),
+                        (ts, out, failed, None, None, None, None),
+                    );
+                }
+            }
+            if t == "token_usage_record" {
+                let response_id = p
+                    .get("response_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                let u = p.get("usage");
+                let g = |k: &str| u.and_then(|u| u.get(k)).and_then(Value::as_i64).unwrap_or(0);
+                usage.insert(
+                    (session.clone(), response_id),
+                    (
+                        g("input_tokens"),
+                        g("output_tokens"),
+                        g("cached_input_tokens"),
+                        g("cache_write_input_tokens"),
+                        g("reasoning_output_tokens"),
+                    ),
+                );
+            }
+        }
+    }
+
+    // **The second pass** — every line.
+    for path in files {
+        let Ok(text) = fs::read_to_string(path) else { continue };
+        let mut session = String::new();
+        let mut cwd: Option<String> = None;
+        let mut producer_version: Option<String> = None;
+        let mut provider: Option<String> = None;
+        let mut model: Option<String> = None;
+        for line in text.lines() {
+            let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+            let t = v.get("type").and_then(Value::as_str).unwrap_or("").to_string();
+            let p = v.get("payload").unwrap_or(&Value::Null);
+            let ts = v
+                .get("timestamp")
+                .and_then(Value::as_str)
+                .and_then(ts_of)
+                .map(|t| {
+                    chrono::DateTime::from_timestamp_millis(t)
+                        .map(|d| d.naive_utc())
+                        .unwrap_or_default()
+                });
+
+            match t.as_str() {
+                "session_meta" => {
+                    session = p
+                        .get("id")
+                        .or_else(|| p.get("session_id"))
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string();
+                    cwd = p.get("cwd").and_then(Value::as_str).map(str::to_string);
+                    producer_version =
+                        p.get("cli_version").and_then(Value::as_str).map(str::to_string);
+                    provider = p.get("model_provider").and_then(Value::as_str).map(str::to_string);
+                    let r = Row {
+                        producer: "codex".to_string(),
+                        producer_version: producer_version.clone(),
+                        provider: provider.clone(),
+                        session_id: session.clone(),
+                        kind: "meta".to_string(),
+                        msg_type: Some("session_meta".to_string()),
+                        cwd: cwd.clone(),
+                        ts,
+                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
+                        ..Default::default()
+                    };
+                    append(&mut app, &r)?;
+                    rows += 1;
+                }
+                "turn_context" => {
+                    // **The model lives here** — the messages do not carry it.
+                    if let Some(m) = p.get("model").and_then(Value::as_str) {
+                        model = Some(m.to_string());
+                    }
+                    if let Some(c) = p.get("cwd").and_then(Value::as_str) {
+                        cwd = Some(c.to_string());
+                    }
+                    let r = Row {
+                        producer: "codex".to_string(),
+                        producer_version: producer_version.clone(),
+                        provider: provider.clone(),
+                        session_id: session.clone(),
+                        kind: "meta".to_string(),
+                        msg_type: Some("turn_context".to_string()),
+                        model: model.clone(),
+                        cwd: cwd.clone(),
+                        ts,
+                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
+                        ..Default::default()
+                    };
+                    append(&mut app, &r)?;
+                    rows += 1;
+                }
+                "response_item" => {
+                    let pt = p.get("type").and_then(Value::as_str).unwrap_or("").to_string();
+                    match pt.as_str() {
+                        "message" => {
+                            let src_id =
+                                p.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+                            let role = p.get("role").and_then(Value::as_str).unwrap_or("").to_string();
+                            // **The message's id is the response id with a
+                            // suffix** (`<response_id>_msg_1`), so the usage
+                            // is found by the part before the first `_`.
+                            let u = usage
+                                .get(&(session.clone(), src_id.clone()))
+                                .or_else(|| {
+                                    let head = src_id.split('_').next().unwrap_or("");
+                                    usage.get(&(session.clone(), head.to_string()))
+                                })
+                                .copied();
+                            let r = Row {
+                                producer: "codex".to_string(),
+                                producer_version: producer_version.clone(),
+                                provider: provider.clone(),
+                                session_id: session.clone(),
+                                src_id: src_id.clone(),
+                                kind: "message".to_string(),
+                                msg_type: Some("message".to_string()),
+                                role: Some(role.clone()),
+                                model: model.clone(),
+                                response_id: Some(src_id.clone()),
+                                ts,
+                                usage_input_tokens: u.map(|x| x.0),
+                                usage_output_tokens: u.map(|x| x.1),
+                                usage_cache_read_input_tokens: u.map(|x| x.2),
+                                usage_cache_write_input_tokens: u.map(|x| x.3),
+                                usage_reasoning_output_tokens: u.map(|x| x.4),
+                                cwd: cwd.clone(),
+                                ..Default::default()
+                            };
+                            append(&mut app, &r)?;
+                            rows += 1;
+                            // **The words** — one row per content item.
+                            let items: Vec<Value> = match p.get("content") {
+                                Some(Value::Array(a)) => a.clone(),
+                                Some(Value::String(x)) => vec![Value::String(x.clone())],
+                                _ => vec![],
+                            };
+                            for (ord, b) in items.iter().enumerate() {
+                                let text = match b {
+                                    Value::String(x) => Some(x.clone()),
+                                    Value::Object(_) => {
+                                        b.get("text").and_then(Value::as_str).map(str::to_string)
+                                    }
+                                    _ => None,
+                                };
+                                let Some(text) = text else { continue };
+                                text_bytes += text.len() as u64;
+                                let r = Row {
+                                    producer: "codex".to_string(),
+                                    producer_version: producer_version.clone(),
+                                    provider: provider.clone(),
+                                    session_id: session.clone(),
+                                    src_id: src_id.clone(),
+                                    kind: "text".to_string(),
+                                    ord: ord as i16,
+                                    msg_type: Some("message".to_string()),
+                                    role: Some(role.clone()),
+                                    t_text: Some(text),
+                                    model: model.clone(),
+                                    ts,
+                                    cwd: cwd.clone(),
+                                    ..Default::default()
+                                };
+                                append(&mut app, &r)?;
+                                rows += 1;
+                            }
+                        }
+                        "reasoning" => {
+                            let src_id =
+                                p.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+                            let items: Vec<Value> = match p.get("content") {
+                                Some(Value::Array(a)) => a.clone(),
+                                _ => vec![],
+                            };
+                            for (ord, b) in items.iter().enumerate() {
+                                let Some(text) = b.get("text").and_then(Value::as_str) else {
+                                    continue;
+                                };
+                                text_bytes += text.len() as u64;
+                                let r = Row {
+                                    producer: "codex".to_string(),
+                                    producer_version: producer_version.clone(),
+                                    provider: provider.clone(),
+                                    session_id: session.clone(),
+                                    src_id: src_id.clone(),
+                                    kind: "thinking".to_string(),
+                                    ord: ord as i16,
+                                    msg_type: Some("reasoning".to_string()),
+                                    t_thinking: Some(text.to_string()),
+                                    model: model.clone(),
+                                    ts,
+                                    cwd: cwd.clone(),
+                                    ..Default::default()
+                                };
+                                append(&mut app, &r)?;
+                                rows += 1;
+                            }
+                        }
+                        "function_call" => {
+                            let call_id =
+                                p.get("call_id").and_then(Value::as_str).unwrap_or_default().to_string();
+                            let name = p.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+                            // **The arguments are a JSON string.**
+                            let args = p
+                                .get("arguments")
+                                .and_then(Value::as_str)
+                                .and_then(|a| serde_json::from_str::<Value>(a).ok());
+                            let (cmd, file, pattern, url, desc) = codex_args(args.as_ref());
+                            let in_extra = codex_extra(args.as_ref());
+                            let (cmd_prog, cmd_args) = split_command(cmd.as_deref());
+                            let (ts_result, t_result, err) =
+                                match results.get(&(session.clone(), call_id.clone())) {
+                                    Some((rts, rtext, rerr, ..)) => (
+                                        chrono::DateTime::from_timestamp_millis(*rts)
+                                            .map(|x| x.naive_utc()),
+                                        rtext.clone(),
+                                        *rerr,
+                                    ),
+                                    None => (None, None, false),
+                                };
+                            text_bytes += t_result.as_ref().map(|t| t.len()).unwrap_or(0) as u64;
+                            let r = Row {
+                                producer: "codex".to_string(),
+                                producer_version: producer_version.clone(),
+                                provider: provider.clone(),
+                                session_id: session.clone(),
+                                kind: "tool_call".to_string(),
+                                msg_type: Some("function_call".to_string()),
+                                call_id: Some(call_id.clone()),
+                                tool_name: Some(name.clone()),
+                                t_result,
+                                in_cmd: cmd,
+                                cmd_prog,
+                                cmd_args,
+                                in_file: file,
+                                in_pattern: pattern,
+                                in_url: url,
+                                in_desc: desc,
+                                in_extra,
+                                is_error: Some(err),
+                                ts_result,
+                                model: model.clone(),
+                                ts,
+                                cwd: cwd.clone(),
+                                ..Default::default()
+                            };
+                            append(&mut app, &r)?;
+                            rows += 1;
+                        }
+                        // **The result is already folded into the call.**
+                        "function_call_output" => {}
+                        _ => {
+                            let r = Row {
+                                producer: "codex".to_string(),
+                                producer_version: producer_version.clone(),
+                                provider: provider.clone(),
+                                session_id: session.clone(),
+                                kind: "meta".to_string(),
+                                msg_type: Some(pt.clone()),
+                                model: model.clone(),
+                                ts,
+                                cwd: cwd.clone(),
+                                attrs: Some(serde_json::to_string(p).unwrap_or_default()),
+                                ..Default::default()
+                            };
+                            append(&mut app, &r)?;
+                            rows += 1;
+                        }
+                    }
+                }
+                "token_usage_record" => {
+                    // **The tokens are on the message row** — they are found
+                    // by the response id, which is the message's own id.
+                }
+                "world_state" => {
+                    let r = Row {
+                        producer: "codex".to_string(),
+                        producer_version: producer_version.clone(),
+                        provider: provider.clone(),
+                        session_id: session.clone(),
+                        kind: "meta".to_string(),
+                        msg_type: Some("world_state".to_string()),
+                        model: model.clone(),
+                        ts,
+                        cwd: cwd.clone(),
+                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
+                        ..Default::default()
+                    };
+                    append(&mut app, &r)?;
+                    rows += 1;
+                }
+                "event_msg" => {
+                    let et = p.get("type").and_then(Value::as_str).unwrap_or("");
+                    // **The event stream repeats the items** — the tokens are
+                    // in `token_usage_record`, and the words are in
+                    // `response_item`. Only the turns' own facts are kept.
+                    if matches!(et, "token_count" | "item_completed" | "task_complete") {
+                        continue;
+                    }
+                    let r = Row {
+                        producer: "codex".to_string(),
+                        producer_version: producer_version.clone(),
+                        provider: provider.clone(),
+                        session_id: session.clone(),
+                        kind: "meta".to_string(),
+                        msg_type: Some(et.to_string()),
+                        model: model.clone(),
+                        ts,
+                        cwd: cwd.clone(),
+                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
+                        ..Default::default()
+                    };
+                    append(&mut app, &r)?;
+                    rows += 1;
+                }
+                _ => {
+                    let r = Row {
+                        producer: "codex".to_string(),
+                        producer_version: producer_version.clone(),
+                        provider: provider.clone(),
+                        session_id: session.clone(),
+                        kind: "meta".to_string(),
+                        msg_type: Some(t.clone()),
+                        model: model.clone(),
+                        ts,
+                        cwd: cwd.clone(),
+                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
+                        ..Default::default()
+                    };
+                    append(&mut app, &r)?;
+                    rows += 1;
+                }
+            }
+            if rows % 1_000 == 0 {
+                app.flush()?;
+            }
+        }
+    }
+    app.flush()?;
+    Ok((rows, text_bytes))
+}
+
+/// **Codex's tool arguments** — its shell tool calls the command `cmd` and
+/// gives the directory as `workdir`.
+fn codex_args(
+    args: Option<&Value>,
+) -> (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) {
+    let Some(o) = args.and_then(|e| e.as_object()) else {
+        return (None, None, None, None, None);
+    };
+    (
+        o.get("cmd").and_then(Value::as_str).map(str::to_string),
+        None,
+        o.get("pattern").and_then(Value::as_str).map(str::to_string),
+        o.get("url").and_then(Value::as_str).map(str::to_string),
+        o.get("description").and_then(Value::as_str).map(str::to_string),
+    )
+}
+
+/// **The rest of Codex's tool arguments** — `workdir` and the rest.
+fn codex_extra(args: Option<&Value>) -> Option<String> {
+    let Some(o) = args.and_then(|e| e.as_object()) else { return None };
+    let mut rest = o.clone();
+    for k in ["cmd", "pattern", "url", "description"] {
+        rest.remove(k);
+    }
+    if rest.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&Value::Object(rest)).unwrap_or_default())
+    }
 }
 
 /// **The rows by producer.**

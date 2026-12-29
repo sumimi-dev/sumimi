@@ -135,11 +135,11 @@ CREATE TABLE agent_event (
 
 **The identity columns are source-neutral on purpose.** The four agents do
 not agree on what an id is: Claude Code uses a uuid per message, Pi an
-8-hex id per entry, OpenCode a `msg_…` id, and Codex gives its items no id
-at all. So there is one `src_id` and one `src_parent_id`, holding whatever
-the source called it, and the *pair* `(producer, src_id)` is what identifies
-a row. Nothing is renamed into a shape the source did not use, and nothing
-is dropped for not having one.
+8-hex id per entry, OpenCode a `msg_…` id, and Codex a `msg_…` for its
+messages and a uuid for its tool calls. So there is one `src_id` and one
+`src_parent_id`, holding whatever the source called it, and the *pair*
+`(producer, src_id)` is what identifies a row. Nothing is renamed into a
+shape the source did not use, and nothing is dropped for not having one.
 
 **The paths stay as they were recorded.** The tool inputs carry absolute
 paths, the file snapshots carry project-relative ones, and they are not
@@ -608,14 +608,14 @@ anything.
 | | Claude Code | Codex CLI | OpenCode | Pi |
 |---|---|---|---|---|
 | **where it lives** | `~/.claude/projects/**/*.jsonl` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | `~/.local/share/opencode/opencode.db` (sqlite) | `~/.pi/agent/sessions/--<cwd>--/*.jsonl` |
-| **one line is** | a message with blocks | `timestamp` + `type` + `payload`, four types | a table row | an entry |
+| **one line is** | a message with blocks | `timestamp` + `type` + `payload`, six types | a table row | an entry |
 | **the tree is** | the message's parent | **there is none** | the **session's** parent; the messages are linear (`seq`) | the entry's parent; one file can hold several trees |
 | **a tool call's id** | `tool_use.id` | `call_id` | `part.call_id` | `toolCall.id` |
 | **the result lives** | in another block of the user's turn | in another item | in the same part (`state`) | in another message (`role: toolResult`) |
-| **the tokens live** | `message.usage` | `event_msg.token_count` | `message.data.tokens` | `message.usage` |
+| **the tokens live** | `message.usage` | `token_usage_record.usage` (the `event_msg` copy repeats it) | `message.data.tokens` | `message.usage` |
 | **the model name lives** | on the message | on `turn_context` | on the session and on the message | on the message |
 | **a sub-agent is** | rows in the same session, marked with `agentId` | — | **another session row** | another session |
-| **the ids** | uuid | uuid for the session, none for the items | `ses_…` / `msg_…` | eight hex characters |
+| **the ids** | uuid | uuid for the session; the items have ids but **no parent** | `ses_…` / `msg_…` | eight hex characters |
 
 **Three rules come out of that table.**
 
@@ -817,31 +817,48 @@ written against the sources' own code, not against a sample.
 ### 10.1 Codex CLI
 
 **Source**: `~/.codex/sessions/YYYY/MM/DD/rollout-<ISO>-<session-uuid>.jsonl`.
-One JSON object per line: `{timestamp, type, payload}`.
+One object per line: `{timestamp, type, payload}`.
 
-| the line | the row |
+**This one was read off real rollouts** — codex-cli 0.180.0 was installed and
+driven against a live endpoint.
+
+The line types are six:
+
+| the line | what it holds |
 |---|---|
-| `session_meta` | a `meta` row. Its `cwd`, `cli_version` and `model_provider` are also written onto every row of that session — `cwd`, `producer_version`, `provider` |
-| `turn_context` | a `meta` row. **This is where the model lives** — the model is written on the message rows that follow it, because the model can change between turns and the messages do not change |
-| `response_item` / `message` | a `message` row; each content item (`input_text`, `output_text`) becomes a `text` row |
-| `response_item` / `reasoning` | a `thinking` row per summary item |
-| `response_item` / `function_call` | a `tool_call` row: `call_id` from the payload's `call_id`, `tool_name` from `name`, the arguments from the JSON **string** in `arguments` |
-| `response_item` / `function_call_output` | the answer to that call — folded into the `tool_call` row with the same `call_id`, which is the same two-pass shape Claude needs |
-| `response_item` / `local_shell_call`, `custom_tool_call`, `web_search_call` | `tool_call` rows as well |
-| `event_msg` / `token_count` | **the tokens**: `last_token_usage` goes on the assistant message row of that turn; `total_token_usage` is the session's running total, which is a `meta` row of its own |
-| `event_msg` / `user_message`, `agent_message`, `agent_reasoning` | **repeats** of the `response_item` stream. The same words, stored twice by Codex. Not stored twice here |
-| `event_msg` / `exec_command_begin`, `exec_command_end`, `patch_apply_*`, `task_started` | repeats of the items, or interface events — `meta` rows |
+| `session_meta` | the session's id, `cwd`, `cli_version`, `model_provider`, and the base instructions |
+| `turn_context` | **the model**, the approval policy, the sandbox policy, the cwd — per turn |
+| `response_item` | the items the model saw: `message`, `reasoning`, `function_call`, `function_call_output` |
+| `token_usage_record` | **the tokens of one model response**, with that response's id |
+| `event_msg` | what the interface showed: `task_started`, `thread_settings_applied`, `item_completed`, `token_count`, `task_complete` |
+| `world_state` | the environment's state (skills, collaboration mode, permissions) |
 
-**Codex's three rules.**
+| the item | the row |
+|---|---|
+| `response_item` / `message` | a `message` row: `id` becomes `src_id`, `role` the role, each content item a `text` row |
+| `response_item` / `reasoning` | a `thinking` row per `reasoning_text` item |
+| `response_item` / `function_call` | a `tool_call` row: `call_id` from the payload's `call_id`, `tool_name` from `name`, the arguments from the **JSON string** in `arguments` |
+| `response_item` / `function_call_output` | the answer to that call — folded into the `tool_call` row with the same `call_id` |
+| `token_usage_record` | the usage of one model response — **onto the message row whose id is that response id** |
 
-1. **The two streams are not merged.** The content comes from `response_item`;
-   the tokens come from `event_msg.token_count`. Taking the text from both
-   would double every sentence.
-2. **There is no tree.** `src_parent_id` is null and the order of the rows
-   is their time. Nothing is invented to stand in for a parent.
-3. **The items have no id.** `src_id` is null; the only id in a Codex
-   rollout is the tool call's `call_id`, which is the join key that folds
-   a call and its result together.
+**Codex's four rules.**
+
+1. **The content comes from `response_item`, the tokens from
+   `token_usage_record`.** The `event_msg` stream repeats the same items —
+   `item_completed` carries the item again, `token_count` carries the usage
+   again, `task_complete` carries the last assistant message again. Taking
+   the words from both would store every sentence twice.
+2. **The tokens attach with no guessing.** The assistant message's id is
+   the response id **with a suffix** (`<response_id>_msg_1`), and the token
+   record carries the response id ⇒ the usage is found by the part of the
+   message id before the first `_`.
+3. **There is no tree.** The items have ids but no parent; the order is the
+   order of the file. `src_parent_id` is null.
+4. **The call and its result are two items**, joined by `call_id`.
+
+**One thing Codex does not say**: whether a call failed. The shell's exit
+code is in the output text (`Process exited with code 1`), so `is_error` is
+read out of the text — the only inference the table makes anywhere.
 
 ### 10.2 Pi
 
@@ -930,24 +947,25 @@ OpenCode in the part's `callID`, Pi in the block's `id` and the result's
 it is why the table has a column for it (`call_id`) and why the launch edge
 (`parent_call_id`) can point at it.
 
-### 10.5 The three in one table
+### 10.5 The four in one table
 
 **They were installed, driven against a live endpoint, and their rows went
 into the same table.**
 
-| | claude_code | pi | opencode |
-|---|---|---|---|
-| the build | 2.1.138 | 0.73.1 | 1.19.6 |
-| rows | 909,570 | 26 | 26 |
-| `message` | 484,956 | 8 | 8 |
-| `tool_call` | 171,243 | 3 | 2 |
-| `text` | 55,213 | 6 | 5 |
-| `meta` | 111,153 | 9 | 11 |
-| tokens in / out / cache read | 1,646,619,714 / 278,191,905 / 84,264,972,528 | 1,881 / 199 / 6,094 | 18,594 / 100 / 24,004 |
+| | claude_code | pi | opencode | codex |
+|---|---|---|---|---|
+| the build | 2.1.138 | 0.73.1 | 1.19.6 | 0.180.0 |
+| rows | 910,978 | 43 | 42 | 69 |
+| `message` | 485,764 | 13 | 12 | 14 |
+| `tool_call` | 171,542 | 7 | 4 | 10 |
+| `text` | 55,242 | 9 | 8 | 18 |
+| `thinking` | 86,940 | 2 | 0 | 11 |
+| `meta` | 111,244 | 12 | 18 | 16 |
+| tokens in / out / cache read | 1,651,280,936 / 278,449,569 / 84,406,460,824 | 4,037 / 552 / 12,882 | 27,357 / 206 / 47,410 | 43,186 / 732 / 36,736 |
 
-**pi and opencode have few rows because their sessions are few** — three
-sessions and one task each, not because the adapter drops anything: every
-entry of every file became a row, and every tool call carries its result.
+**pi, opencode and codex have few rows because their sessions are few** —
+a task or two each, not because the adapter drops anything: every entry of
+every file became a row, and every tool call carries its result.
 
 **The same two questions, one table, no filter:**
 
@@ -977,9 +995,9 @@ cargo run --release --example agent_index_exp -p sumimi-service -- \
     all ~/.claude/projects /tmp/agent-all
 ```
 
-`all` reads the three sources on this machine — Claude Code's projects
-directory, `~/.pi/agent/sessions`, and
-`~/.local/share/opencode/opencode.db` — and writes them into one table.
-`claude`, `pi` and `opencode` read one of them each.
+`all` reads the four sources on this machine — Claude Code's projects
+directory, `~/.pi/agent/sessions`, `~/.local/share/opencode/opencode.db`
+and `~/.codex/sessions` — and writes them into one table. `claude`, `pi`,
+`opencode` and `codex` read one of them each.
 
 
