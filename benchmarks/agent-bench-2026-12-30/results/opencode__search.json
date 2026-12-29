@@ -1,0 +1,9 @@
+{
+  "agent": "opencode",
+  "task": "search",
+  "passed": true,
+  "seconds": 73.6,
+  "exit": 0,
+  "stdout_tail": "I'll search the current directory for TODO lines and write them to todos.txt.\nFound the task workspace (`runs/opencode/search` \u2014 where setup.sh created the files). Writing the results:\nDone. `todos.txt` written in the task workspace (`runs/opencode/search/`):\n\n```\nnotes.txt:2:# TODO: fix the thing\nother.txt:1:# TODO: another\n```\n\nFormat is `file:line:content`, and `tasks/search/check.sh` passes. Note the only other `TODO` strings under that directory live in opencode's own runtime data (`data/`, `config/.../node_modules`), which I excluded as agent infrastructure rather than task content.\n",
+  "stderr_tail": "dules ===\n./other.txt:1:# TODO: another\n./notes.txt:2:# TODO: fix the thing\n\u001b[0m\n\u001b[0m$ \u001b[0mcd /private/tmp/bench/runs/opencode/search && export LC_ALL=C && grep -n 'TODO' notes.txt other.txt > todos.txt && cat todos.txt && echo \"--- line count: $(wc -l < todos.txt)\"\nnotes.txt:2:# TODO: fix the thing\nother.txt:1:# TODO: another\n--- line count:        2\n\u001b[0m\n\u001b[0m$ \u001b[0mcd /private/tmp/bench/runs/opencode/search && sh /private/tmp/bench/tasks/search/check.sh && echo \"CHECK PASSED\"\nCHECK PASSED\n\u001b[0m\n"
+}

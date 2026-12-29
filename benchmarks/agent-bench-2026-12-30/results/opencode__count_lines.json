@@ -1,0 +1,9 @@
+{
+  "agent": "opencode",
+  "task": "count_lines",
+  "passed": true,
+  "seconds": 30.7,
+  "exit": 0,
+  "stdout_tail": "I'll check the file and write the answer.\nNo `data.txt` here \u2014 let me find it.\n`data.txt` has **100** lines. Written to `runs/opencode/count_lines/answer.txt`; the task's `check.sh` passes.\n",
+  "stderr_tail": "er exists\"'\ntotal 8\ndrwxr-xr-x@ 5 l  wheel  160 12\u6708 30 05:29 .\ndrwxr-xr-x@ 8 l  wheel  256 12\u6708 30 05:29 ..\ndrwxr-xr-x@ 3 l  wheel   96 12\u6708 30 05:29 config\ndrwxr-xr-x@ 3 l  wheel   96 12\u6708 30 05:29 data\n-rw-r--r--@ 1 l  wheel  292 12\u6708 30 05:29 data.txt\n     100 data.txt\n\u001b[0m\n\u001b[0m\u2190 \u001b[0mWrite answer.txt\nWrote file successfully.\n\u001b[0m\n\u001b[0m$ \u001b[0mcd /private/tmp/bench/runs/opencode/count_lines && sh /private/tmp/bench/tasks/count_lines/check.sh && echo \"CHECK PASS\" && cat answer.txt\nCHECK PASS\n100\n\u001b[0m\n"
+}

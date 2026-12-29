@@ -1,0 +1,8 @@
+{
+  "agent": "pi",
+  "task": "refactor",
+  "passed": true,
+  "seconds": 18.0,
+  "exit": 0,
+  "stderr_tail": ""
+}

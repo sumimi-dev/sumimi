@@ -1,0 +1,9 @@
+{
+  "agent": "codex",
+  "task": "count_lines",
+  "passed": true,
+  "seconds": 17.7,
+  "exit": 0,
+  "stdout_tail": "`data.txt` has **100** lines, and that number is now written to `answer.txt`.\n",
+  "stderr_tail": "/bench/runs/codex/count_lines\n succeeded in 0ms:\n00000000: 0a39 350a 3936 0a39 370a 3938 0a39 390a  .95.96.97.98.99.\n00000010: 3130 300a                                100.\n---\n100\n---\n100\n\ncodex\nAll checks agree: 100 lines (file ends with a trailing newline).\nexec\n/bin/zsh -lc \"printf '100\\\\n' > answer.txt && cat answer.txt\" in /private/tmp/bench/runs/codex/count_lines\n succeeded in 0ms:\n100\n\ncodex\n`data.txt` has **100** lines, and that number is now written to `answer.txt`.\ntokens used\n13,229\n"
+}

@@ -1,0 +1,9 @@
+{
+  "agent": "opencode",
+  "task": "json_sum",
+  "passed": true,
+  "seconds": 99.1,
+  "exit": 0,
+  "stdout_tail": "I'll read the data.json file first.\nDone \u2014 `result.json` contains `6` (sum of `{\"a\":1,\"b\":2,\"c\":3}`).\n\nNote: `data.json` was missing from the working dir (the task's `setup.sh` is empty), so I read it from `tasks/json_sum/data.json` and copied it into the run work dir; `result.json` was written to both `/private/tmp/bench` and `/private/tmp/bench/runs/opencode/json_sum` (the dir the checker runs in) \u2014 both pass `check.sh`.\n",
+  "stderr_tail": "/tmp/bench/runs/opencode/json_sum/data.json && bash /private/tmp/bench/tasks/json_sum/check.sh && echo \"CHECK PASS (run dir)\"; bash /private/tmp/bench/tasks/json_sum/check.sh && echo \"CHECK PASS (cwd)\"; ls -l /private/tmp/bench/result.json /private/tmp/bench/runs/opencode/json_sum/result.json\nCHECK PASS (run dir)\nCHECK PASS (cwd)\n-rw-r--r--@ 1 l  wheel  1 12\u6708 30 05:31 /private/tmp/bench/result.json\n-rw-r--r--@ 1 l  wheel  1 12\u6708 30 05:31 /private/tmp/bench/runs/opencode/json_sum/result.json\n\u001b[0m\n"
+}

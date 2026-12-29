@@ -1,0 +1,9 @@
+{
+  "agent": "codex",
+  "task": "bugfix_test",
+  "passed": true,
+  "seconds": 12.4,
+  "exit": 0,
+  "stdout_tail": "Fixed and verified.\n\n**The bug:** `calc.py:2` \u2014 `add()` was implemented as `a - b`, so `add(1, 2)` returned `-1` instead of `3`.\n\n**The fix:** One-character operator change in `calc.py:2` (`a - b` \u2192 `a + b`).\n\n**Test output:**\n```\n$ python3 test_calc.py .\nOK\n```\nExit code `0` (previously failed with `AssertionError: add is broken`).\n",
+  "stderr_tail": "gain:\nexec\n/bin/zsh -lc 'python3 test_calc.py . ; echo \"exit=$?\"' in /private/tmp/bench/runs/codex/bugfix_test\n succeeded in 0ms:\nOK\nexit=0\n\ncodex\nFixed and verified.\n\n**The bug:** `calc.py:2` \u2014 `add()` was implemented as `a - b`, so `add(1, 2)` returned `-1` instead of `3`.\n\n**The fix:** One-character operator change in `calc.py:2` (`a - b` \u2192 `a + b`).\n\n**Test output:**\n```\n$ python3 test_calc.py .\nOK\n```\nExit code `0` (previously failed with `AssertionError: add is broken`).\ntokens used\n3,903\n"
+}

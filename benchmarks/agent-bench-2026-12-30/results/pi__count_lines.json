@@ -1,0 +1,8 @@
+{
+  "agent": "pi",
+  "task": "count_lines",
+  "passed": true,
+  "seconds": 21.2,
+  "exit": 0,
+  "stderr_tail": ""
+}

@@ -1,0 +1,1 @@
+Read data.json and write a file named result.json whose content is the sum of the values (a single number, no quotes).

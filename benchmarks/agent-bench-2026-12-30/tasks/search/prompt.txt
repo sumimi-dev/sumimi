@@ -1,0 +1,1 @@
+Search the current directory for lines containing TODO. Write every matching line (with its file name) into a file named todos.txt, one per line.
