@@ -1,0 +1,24 @@
+{
+ "session_id": null,
+ "prompt_ids": [
+  "f8eff6fa-e62f-4652-a4e9-bd33e7a46b45",
+  "2db8d00d-e881-4ed2-900e-c10ed6ec295d",
+  "fa12c07a-09d2-4bd8-8f6c-2709cfc9ff31",
+  "65deddb8-3f0b-46bd-9266-2ec44c5d5eca",
+  "eaa012dd-c7b8-46fd-9e5e-51639d2eff37",
+  "074f16d5-b94f-440e-8761-52175f8a368a",
+  "5fa57428-b15e-49b4-9e9f-fe15cac8da13",
+  "86935718-7bf1-43b0-8f28-d9b7d4c74b49",
+  "bc13dd6e-606b-4fc2-a7bb-2bfc5a8281ba",
+  "caf52af4-905d-406d-9962-c28b85c19d71",
+  "c7b653b7-84c6-4c5c-98d3-fea1d078cc97",
+  "8f2c0ee8-9f35-4d4d-9eef-13320a04149d",
+  "f17943e7-ee5f-475a-ba37-01ce4d70c9f1",
+  "55643c13-c672-4e73-8557-f91c613980d9",
+  "9b520429-24e1-43d7-a4b4-250f7f0f5e4d",
+  "58afa775-c4da-4434-9b33-eb3dac1c4c02"
+ ],
+ "tool_results": 20,
+ "blocked_results": 1,
+ "replies": 24
+}

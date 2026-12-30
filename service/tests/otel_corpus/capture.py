@@ -159,7 +159,7 @@ def env_common():
     return env
 
 
-def run_claude(prompt, env, outdir, redact=False):
+def run_claude(prompt, env, outdir, redact=False, plain=False):
     e = env_common()
     e.update({
         "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
@@ -167,13 +167,17 @@ def run_claude(prompt, env, outdir, redact=False):
         "OTEL_METRICS_EXPORTER": "otlp",
         "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
         "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:%d" % PORT,
-        # the beta path emits JSON, and it is the only path that carries the
-        # turn tree and the tool definitions
-        "ENABLE_BETA_TRACING_DETAILED": "1",
-        "BETA_TRACING_ENDPOINT": "http://127.0.0.1:%d" % PORT,
         # one switch decides whether any content leaves the process
         "OTEL_LOG_USER_PROMPTS": "0" if redact else "1",
     })
+    if not plain:
+        # the beta path emits JSON, and it is the only path that carries the
+        # turn tree and the tool definitions — but it also takes over the
+        # global logger provider, so the default exporter stops sending
+        e.update({
+            "ENABLE_BETA_TRACING_DETAILED": "1",
+            "BETA_TRACING_ENDPOINT": "http://127.0.0.1:%d" % PORT,
+        })
     p = subprocess.run(
         ["claude", "-p", prompt, "--model", "MiniMax-M3.1-Flash"],
         env=e, cwd=LAB, capture_output=True, text=True, timeout=300)
@@ -270,6 +274,8 @@ def main():
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--redact", action="store_true",
                     help="also run every scenario with the producers' content switches off")
+    ap.add_argument("--plain", action="store_true",
+                    help="also run Claude Code on its default telemetry path (no beta tracing)")
     args = ap.parse_args()
 
     if args.list:
@@ -285,12 +291,15 @@ def main():
     # "redacted" is the same run with the producers' content switches off:
     # what a user gets who never opts in.
     modes = ["normal", "redacted"] if args.redact else ["normal"]
+    if args.plain:
+        modes.append("plain")
 
     for mode in modes:
         for scenario in scenarios:
             spec = SCENARIOS[scenario]
             for agent in agents:
-                label = scenario if mode == "normal" else scenario + "_redacted"
+                label = {"normal": scenario, "redacted": scenario + "_redacted",
+                         "plain": scenario + "_plain"}[mode]
                 dest = os.path.join(args.out, "%s__%s" % (agent, label))
                 shutil.rmtree(dest, ignore_errors=True)
                 os.makedirs(dest)
@@ -298,8 +307,10 @@ def main():
                 rx.start()
                 time.sleep(0.4)
                 try:
-                    rc, out, err = RUNNERS[agent](spec["prompt"], os.environ, dest,
-                                                  redact=(mode == "redacted"))
+                    kwargs = {"redact": (mode == "redacted")}
+                    if mode == "plain":
+                        kwargs["plain"] = True
+                    rc, out, err = RUNNERS[agent](spec["prompt"], os.environ, dest, **kwargs)
                 finally:
                     time.sleep(3.0)  # let the batch processors flush
                     rx.sock.close()

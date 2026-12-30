@@ -208,6 +208,35 @@ def check_claude(rows, raw, redacted, spec, srcs, facts):
     return out
 
 
+def check_plain_claude(rows, opaque, raw, spec):
+    """Claude Code on its default telemetry path.
+
+    That path sends protobuf, so the checks work on the printable strings
+    of the payload: which events are in it, and which are not.
+    """
+    out = []
+    def ck(name, ok, detail=""):
+        out.append((name, bool(ok), detail))
+    text = "\n".join(s for o in opaque for s in o.get("strings", []))
+    ck("默认路径：有 user_prompt 事件", "claude_code.user_prompt" in text)
+    ck("默认路径：有 api_request 事件", "claude_code.api_request" in text)
+    ck("默认路径：有 tool_decision 与 tool_result 事件（只有大小）",
+       "claude_code.tool_decision" in text and "claude_code.tool_result" in text
+       and "tool_result_size_bytes" in text and "tool_input_size_bytes" in text)
+    ck("默认路径：没有工具定义事件（没有 tool_hash）", "tool_hash" not in text)
+    ck("默认路径：没有 system_prompt 事件", "claude_code.system_prompt" not in text)
+    ck("默认路径：没有 turn 树",
+       "claude_code.interaction" not in text and "claude_code.llm_request" not in text)
+    ck("默认路径：prompt 原文在载荷里（开关开着）",
+       spec["prompt"][:12].encode("utf-8") in raw)
+    ck("默认路径：工具结果内容不在载荷里",
+       not [f for f in spec["files"].values()
+            if f.strip().splitlines()[0][:12].encode("utf-8") in raw])
+    ck("默认路径：只有日志与指标，没有 trace",
+       not [r for r in rows if r["signal"] == "trace"])
+    return out
+
+
 def check_codex(rows, raw, redacted, spec, srcs, facts):
     out = []
     def ck(name, ok, detail=""):
@@ -277,6 +306,8 @@ def run_checks(scenario, rows, opaque, spec, srcs, raw, facts):
     agent, _, label = scenario.partition("__")
     redacted = label.endswith("_redacted")
     if agent == "claude":
+        if label.endswith("_plain"):
+            return check_plain_claude(rows, opaque, raw, spec)
         return check_claude(rows, raw, redacted, spec, srcs, facts)
     if agent == "codex":
         return check_codex(rows, raw, redacted, spec, srcs, facts)
@@ -303,7 +334,10 @@ def main():
         opaque_path = os.path.join(args.normalized, scenario + ".opaque.json")
         opaque = json.load(open(opaque_path)) if os.path.exists(opaque_path) else []
         label = scenario.split("__")[1]
-        base = label[:-len("_redacted")] if label.endswith("_redacted") else label
+        base = label
+        for suffix in ("_redacted", "_plain"):
+            if base.endswith(suffix):
+                base = base[:-len(suffix)]
         spec = specs.get(base, {"prompt": "", "files": {}})
         dest = os.path.join(args.corpus, scenario)
         norm_dest = os.path.join(args.normalized, scenario)

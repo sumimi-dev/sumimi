@@ -60,6 +60,15 @@
     ]
   },
   {
+    "scenario": "claude__multi_step_plain",
+    "rows": 0,
+    "logs": 0,
+    "traces": 0,
+    "metrics": 0,
+    "opaque": 3,
+    "events": []
+  },
+  {
     "scenario": "claude__multi_step_redacted",
     "rows": 39,
     "logs": 30,
@@ -115,6 +124,15 @@
       "tool_result",
       "user_prompt"
     ]
+  },
+  {
+    "scenario": "claude__read_file_plain",
+    "rows": 0,
+    "logs": 0,
+    "traces": 0,
+    "metrics": 0,
+    "opaque": 4,
+    "events": []
   },
   {
     "scenario": "claude__read_file_redacted",
