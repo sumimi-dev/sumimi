@@ -6594,3 +6594,61 @@ p {
 .otel-saved-forget {
   font-family: inherit;
 }
+
+/* --- the telemetry on a phone -----------------------------------------------
+   **The two columns are one** ⇒ ⇒ — the services lie across the top ⇒ ⇒ ⇒
+   — and the panel takes the whole width ⇒ ⇒ ⇒. **A phone is 390 pixels
+   wide** ⇒ ⇒ — and the narrow column is 264 of them ⇒ ⇒ ⇒ — so the panel
+   was left with a hundred pixels ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+@media (max-width: 760px) {
+  .wall.is-otel {
+    overflow-y: auto;
+  }
+
+  .wall.is-otel .page-body {
+    overflow: visible;
+  }
+
+  .wall.is-otel .page-body-inner {
+    display: block;
+  }
+
+  .otel-main {
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 10px;
+  }
+
+  .otel-side {
+    width: auto;
+    max-height: none;
+    padding-right: 0;
+    padding-bottom: 10px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* **The services are a row that slides** ⇒ ⇒ — a card wants a wide box
+     ⇒ ⇒ ⇒ — and on a phone there is one row of them ⇒ ⇒ ⇒. */
+  .otel-services {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .otel-svc {
+    width: 210px;
+    flex: none;
+  }
+
+  .otel-col {
+    min-height: 60vh;
+  }
+
+  /* **The panel is the whole width** ⇒ ⇒ — it slides over the list ⇒ ⇒ ⇒,
+     and a third of a phone is not a panel ⇒ ⇒ ⇒. */
+  .otel-panel {
+    width: 100%;
+  }
+}

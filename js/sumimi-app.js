@@ -67,7 +67,15 @@
     bucketStart: bucketStart,
     bucketSpan: bucketSpan,
     niceScale: niceScale,
-    niceStep: niceStep
+    niceStep: niceStep,
+    // **The telemetry's own arithmetic** ⇒ ⇒ — the reader's clock ⇒ ⇒ ⇒, the
+    // tail's fold ⇒ ⇒ ⇒, and what a saved search says ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    otelTimezoneOffset: otelTimezoneOffset,
+    otelStamp: otelStamp,
+    otelMs: otelMs,
+    otelLogKey: otelLogKey,
+    otelTailFold: otelTailFold,
+    otelSavedParts: otelSavedParts
   };
 
   if (typeof document === 'undefined') return;
@@ -6539,7 +6547,7 @@
     logs.forEach(function (row) { if (otelLogKey(row) === detail.key) log = row; });
     if (!log) return el('div', { class: 'otel-panel-empty', text: t('otel.noLogs') });
     var facts = [];
-    facts.push({ name: t('otel.time'), value: otelStamp(log.timestamp) });
+    facts.push({ name: t('otel.time'), value: otelStampHere(log.timestamp) });
     if (log.severity_text) facts.push({ name: t('otel.severity'), value: log.severity_text });
     if (log.event_name) facts.push({ name: t('otel.eventName'), value: log.event_name });
     if (log.trace_id) facts.push({ name: t('otel.trace'), value: log.trace_id });
@@ -6617,7 +6625,7 @@
         { name: t('otel.span'), value: span.span_id || '—' },
         { name: t('otel.parent'), value: span.parent_span_id || '—' },
         { name: t('otel.kind'), value: span.kind || '—' },
-        { name: t('otel.time'), value: otelStamp(span.start_timestamp) },
+        { name: t('otel.time'), value: otelStampHere(span.start_timestamp) },
         { name: t('otel.duration'), value: otelSpanLength(span) },
         { name: t('otel.status'), value: span.status_message || String(span.status_code || '—') }
       ];
@@ -7210,7 +7218,7 @@
         }
       }
     }, [
-      state.otelColumns.time ? el('span', { class: 'otel-log-time num', text: otelStamp(log.timestamp) }) : null,
+      state.otelColumns.time ? el('span', { class: 'otel-log-time num', text: otelStampHere(log.timestamp) }) : null,
       state.otelColumns.severity ? el('span', { class: 'otel-sev-chip is-' + band + ' is-static' }, [
         el('span', { class: 'otel-sev-chip-name', text: log.severity_text || t('otel.sev.' + band) })
       ]) : null,
@@ -7279,7 +7287,7 @@
       facts.push({ name: t('otel.trace'), value: '—' });
     }
     facts.push({ name: t('otel.span'), value: log.span_id || '—' });
-    facts.push({ name: t('otel.observed'), value: otelStamp(log.observed_timestamp) || '—' });
+    facts.push({ name: t('otel.observed'), value: otelStampHere(log.observed_timestamp) || '—' });
     if (log.severity_number !== null && log.severity_number !== undefined) {
       facts.push({ name: 'severity_number', value: String(log.severity_number) });
     }
@@ -8103,21 +8111,34 @@
    * **A saved search, taken back** ⇒ ⇒ — the words and the conditions and
    * ⇒ ⇒ ⇒ the facet ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
    */
-  function otelApplySaved(row) {
-    var parts = String(row.query || '').split('&');
-    state.otelSearch = '';
-    state.otelFilter = '';
-    state.otelFullText = '';
-    parts.forEach(function (part) {
+  /**
+   * **What a saved search says** ⇒ ⇒ — the parts of the page it puts back ⇒
+   * ⇒ ⇒.
+   *
+   * **The query is a text** ⇒ ⇒ — the same text the address carries ⇒ ⇒ ⇒
+   * — and what it says is read out of it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelSavedParts(query) {
+    var parts = { search: '', filter: '', fullText: '', attribute: '' };
+    String(query || '').split('&').forEach(function (part) {
       var at = part.indexOf('=');
       if (at < 0) return;
       var name = part.slice(0, at);
       var value = decodeURIComponent(part.slice(at + 1));
-      if (name === 'q') state.otelSearch = value;
-      else if (name === 'filter') state.otelFilter = value;
-      else if (name === 'ft') state.otelFullText = value;
-      else if (name === 'attr') state.otelFacet.attribute = value;
+      if (name === 'q') parts.search = value;
+      else if (name === 'filter') parts.filter = value;
+      else if (name === 'ft') parts.fullText = value;
+      else if (name === 'attr') parts.attribute = value;
     });
+    return parts;
+  }
+
+  function otelApplySaved(row) {
+    var parts = otelSavedParts(row.query);
+    state.otelSearch = parts.search;
+    state.otelFilter = parts.filter;
+    state.otelFullText = parts.fullText;
+    if (parts.attribute) state.otelFacet.attribute = parts.attribute;
     writeHashState();
     // **The boxes say it too** ⇒ ⇒ — the filter row is built when the page
     // ⇒ ⇒ ⇒ is drawn ⇒ ⇒ ⇒ — and the reader must see what was applied ⇒ ⇒
@@ -8183,23 +8204,12 @@
       var rows = (answer && answer.logs) || [];
       if (!rows.length) return;
       var seen = state.otelTailSeen || (state.otelTailSeen = {});
-      var fresh = [];
-      var newest = Number(state.otelTailSince || 0);
-      rows.forEach(function (row) {
-        var key = otelLogKey(row);
-        if (seen[key]) return;
-        seen[key] = true;
-        fresh.push(row);
-        // **The moment of the row is nanoseconds** ⇒ ⇒ — the cursor is
-        // milliseconds ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-        var moment = Math.floor(Number(row.timestamp || 0) / 1000000);
-        if (moment > newest) newest = moment;
-      });
+      var folded = otelTailFold(seen, rows, state.otelTailSince);
       // **The cursor is the newest moment we have seen** ⇒ ⇒ — so the next
       // ⇒ ⇒ ⇒ pull asks only for what came after it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-      if (newest) state.otelTailSince = newest;
-      if (!fresh.length) return;
-      state.otel.logs = fresh.concat(state.otel.logs || []);
+      if (folded.since) state.otelTailSince = folded.since;
+      if (!folded.fresh.length) return;
+      state.otel.logs = folded.fresh.concat(state.otel.logs || []);
       paintOtelLogs();
     }).catch(function (error) {
       trace('✗ the tail: ' + errorMessage(error));
@@ -8207,16 +8217,47 @@
   }
 
   /**
-   * **How far the zone is off** ⇒ ⇒ — in minutes ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   * **The tail's fold** ⇒ ⇒ — the rows that are not on the list yet ⇒ ⇒ ⇒
+   * — and the cursor that goes with them ⇒ ⇒ ⇒.
+   *
+   * **The seen set is told** ⇒ ⇒ — and so is the cursor ⇒ ⇒ ⇒ — so the fold
+   * can be tested without a page and without a clock ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
    */
-  function otelTimezoneOffset() {
-    var mode = state.otelTimezone || 'utc';
+  function otelTailFold(seen, rows, since) {
+    var fresh = [];
+    var newest = Number(since || 0);
+    (rows || []).forEach(function (row) {
+      var key = otelLogKey(row);
+      if (seen[key]) return;
+      seen[key] = true;
+      fresh.push(row);
+      // **The moment of the row is nanoseconds** ⇒ ⇒ — the cursor is
+      // milliseconds ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      var moment = Math.floor(Number(row.timestamp || 0) / 1000000);
+      if (moment > newest) newest = moment;
+    });
+    return { fresh: fresh, since: newest };
+  }
+
+  /**
+   * **How far the zone is off** ⇒ ⇒ — in minutes ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   *
+   * **The mode is an argument** ⇒ ⇒ — and not the reader's own state ⇒ ⇒ ⇒
+   * — so the arithmetic can be tested without a page ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelTimezoneOffset(mode) {
     if (mode === 'local') return -new Date().getTimezoneOffset();
     if (mode === 'utc') return 0;
     return Number(mode) || 0;
   }
 
-  function otelStamp(nanos) {
+  /**
+   * **The moment, written out** ⇒ ⇒ — in the reader's own hours ⇒ ⇒ ⇒.
+   *
+   * **The offset is an argument** ⇒ ⇒ — so the same moment can be read in
+   * two zones and compared ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelStamp(nanos, offsetMinutes) {
     // **The nanoseconds come as text** ⇒ ⇒ — they do not fit in a browser's
     // number ⇒ ⇒ ⇒ — and the text says the second and the fraction apart
     // ⇒ ⇒ ⇒ ⇒.
@@ -8226,9 +8267,14 @@
     var fraction = text.length > 9 ? text.slice(text.length - 9) : text;
     while (fraction.length < 9) fraction = '0' + fraction;
     // **The zone the reader chose** ⇒ ⇒ — the times are his ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-    var offset = otelTimezoneOffset() * 60;
+    var offset = (Number(offsetMinutes) || 0) * 60;
     var iso = new Date((Number(seconds) + offset) * 1000).toISOString();
     return iso.slice(0, 19).replace('T', ' ') + '.' + fraction;
+  }
+
+  /** **The moment, in the reader's own hours** — the reader's zone, his hour. */
+  function otelStampHere(nanos) {
+    return otelStamp(nanos, otelTimezoneOffset(state.otelTimezone));
   }
 
   /**
