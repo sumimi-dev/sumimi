@@ -56,6 +56,19 @@ fn spans() -> Vec<(&'static str, Vec<Span>)> {
 
 /// **The traces payload** — the resources, and the spans of each.
 fn traces_request(groups: &[(&'static str, Vec<Span>)]) -> ExportTracesRequest {
+    traces_request_with_environment(groups, true)
+}
+
+/// **The traces payload** — the resources, and the spans of each — and the
+/// resources that say which environment they are in, or not.
+///
+/// **Not every resource has an environment** ⇒ ⇒ — the attribute is the
+/// producer's, and a producer may not have one ⇒ ⇒ ⇒ — so the query has to
+/// answer for the ones that do not ⇒ ⇒ ⇒.
+fn traces_request_with_environment(
+    groups: &[(&'static str, Vec<Span>)],
+    with_environment: bool,
+) -> ExportTracesRequest {
     let groups: Vec<serde_json::Value> = groups
         .iter()
         .map(|(service, spans)| {
@@ -74,12 +87,19 @@ fn traces_request(groups: &[(&'static str, Vec<Span>)]) -> ExportTracesRequest {
                     })
                 })
                 .collect();
+            let mut attributes = vec![serde_json::json!({
+                "key": "service.name",
+                "value": {"stringValue": service},
+            })];
+            if with_environment {
+                attributes.push(serde_json::json!({
+                    "key": "deployment.environment",
+                    "value": {"stringValue": "production"},
+                }));
+            }
             serde_json::json!({
                 "resource": {
-                    "attributes": [
-                        {"key": "service.name", "value": {"stringValue": service}},
-                        {"key": "deployment.environment", "value": {"stringValue": "production"}},
-                    ]
+                    "attributes": attributes,
                 },
                 "scopeSpans": [{"scope": {"name": "sumimi"}, "spans": spans}],
             })
@@ -127,6 +147,36 @@ fn the_chains_are_the_chains(storage: &dyn Storage) {
     let chains = storage.otel_traces(&query).unwrap();
     assert_eq!(chains.len(), 1, "the one chain of that service");
     assert_eq!(chains[0].service, "basket");
+}
+
+/// **A resource without an environment** — the chains are still the chains.
+///
+/// **Not every producer says which environment it is in** ⇒ ⇒ — the
+/// attribute is the producer's ⇒ ⇒ ⇒ — so the query has to answer for the
+/// ones that do not ⇒ ⇒ ⇒ — and the answer is the empty text ⇒ ⇒ ⇒ (the
+/// same as the other engines say) ⇒ ⇒ ⇒.
+fn a_chain_without_an_environment_is_still_a_chain(storage: &dyn Storage) {
+    let request = traces_request_with_environment(&spans(), false);
+    let (resources, spans) = otel::spans_of(&request).unwrap();
+    storage
+        .write_otel(org(), &resources, &[], &[], &spans, &[])
+        .unwrap();
+
+    let query = sumimi_service::otel::OtelQuery::new(
+        org(),
+        T0 - SECOND,
+        T0 + 10 * SECOND,
+        60_000_000_000,
+    );
+    let chains = storage.otel_traces(&query).unwrap();
+    assert_eq!(chains.len(), 2, "the two chains");
+    let chain = chains
+        .iter()
+        .find(|chain| chain.trace_id == "00000000000000000000000000000001")
+        .expect("the chain of the checkout");
+    assert_eq!(chain.service, "checkout", "the cluster's service");
+    assert_eq!(chain.environment, "", "and no environment at all");
+    assert_eq!(chain.spans, 2, "the two spans");
 }
 
 /// **The org the tests write into** — and it is the one the queries ask for.
@@ -198,6 +248,59 @@ fn clickhouse_finds_the_chains() {
     )
     .unwrap();
     the_chains_are_the_chains(&backend);
+}
+
+/// **DuckDB finds the chains of a resource without an environment.**
+#[test]
+fn duckdb_finds_the_chains_without_an_environment() {
+    let dir = temp_dir("duckdb-noenv");
+    let db = sumimi_service::pool::Db::open(&dir.join("sumimi.duckdb"), "256MB").unwrap();
+    a_chain_without_an_environment_is_still_a_chain(&db);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **SQLite finds the chains of a resource without an environment.**
+#[test]
+fn sqlite_finds_the_chains_without_an_environment() {
+    let dir = temp_dir("sqlite-noenv");
+    let backend = sumimi_service::sqlite::SqliteBackend::open(&dir.join("sumimi.sqlite")).unwrap();
+    a_chain_without_an_environment_is_still_a_chain(&backend);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **PostgreSQL finds them too** — when the server is there.
+#[test]
+fn postgres_finds_the_chains_without_an_environment() {
+    let Ok(url) = std::env::var("SUMIMI_TEST_PG") else {
+        eprintln!("skipped: SUMIMI_TEST_PG is not set");
+        return;
+    };
+    let backend = sumimi_service::postgres::PostgresBackend::connect(&url).unwrap();
+    a_chain_without_an_environment_is_still_a_chain(&backend);
+}
+
+/// **ClickHouse finds them too** — when the server is there.
+#[test]
+fn clickhouse_finds_the_chains_without_an_environment() {
+    let Ok(url) = std::env::var("SUMIMI_TEST_CLICKHOUSE") else {
+        eprintln!("skipped: SUMIMI_TEST_CLICKHOUSE is not set");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!(
+        "sumimi-otel-traces-ch-noenv-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let backend = sumimi_service::clickhouse::ClickHouseBackend::connect(
+        &url,
+        "sumimi_otel_traces",
+        &dir,
+        None,
+        None,
+    )
+    .unwrap();
+    a_chain_without_an_environment_is_still_a_chain(&backend);
 }
 
 /// **The endpoint finds the chains** — and the cluster narrows them.

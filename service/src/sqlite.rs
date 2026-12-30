@@ -1683,10 +1683,14 @@ fn otel_traces(
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
         out.push(crate::otel::OtelTrace {
-            trace_id: row.get(0)?,
-            service: row.get(1)?,
-            environment: row.get(2)?,
-            name: row.get(3)?,
+            // **The texts may be nothing** ⇒ ⇒ — a resource without the
+            // environment has no environment ⇒ ⇒ ⇒ — and SQLite refuses to
+            // read a null into a text ⇒ ⇒ ⇒ — so the answer is the empty
+            // text ⇒ ⇒ ⇒ (the same as the other engines say).
+            trace_id: row.get::<usize, Option<String>>(0)?.unwrap_or_default(),
+            service: row.get::<usize, Option<String>>(1)?.unwrap_or_default(),
+            environment: row.get::<usize, Option<String>>(2)?.unwrap_or_default(),
+            name: row.get::<usize, Option<String>>(3)?.unwrap_or_default(),
             started: row.get(4)?,
             ended: row.get(5)?,
             spans: row.get(6)?,

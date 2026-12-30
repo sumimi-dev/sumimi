@@ -622,7 +622,15 @@ pub fn otel_traces(
 /// leave a column with no type at all ⇒ ⇒ ⇒ — when every row's value is
 /// nothing ⇒ ⇒ ⇒ — and then the answer is the empty text ⇒ ⇒ ⇒.
 fn text_of(row: &duckdb::Row, index: usize) -> Result<String> {
-    Ok(match row.get::<usize, duckdb::types::Value>(index)? {
+    // **A column with no type at all** ⇒ ⇒ — the reader is told "the column
+    // is of the type Null" ⇒ ⇒ ⇒ — and it refuses to answer ⇒ ⇒ ⇒ — so the
+    // answer is the empty text ⇒ ⇒ ⇒.
+    let value = match row.get::<usize, duckdb::types::Value>(index) {
+        Ok(value) => value,
+        Err(duckdb::Error::InvalidColumnType(..)) => return Ok(String::new()),
+        Err(error) => return Err(error.into()),
+    };
+    Ok(match value {
         duckdb::types::Value::Text(text) => text,
         duckdb::types::Value::Null => String::new(),
         duckdb::types::Value::Int(number) => number.to_string(),
