@@ -893,6 +893,12 @@ pub trait Storage: Send + Sync {
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
+    /// **The traces of a window** — the chains, and what is known about each.
+    fn otel_traces(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelTrace>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
     /// **The checks of one target, newest first.**
     ///
     /// `since` is a moment in **seconds** since the epoch, and `limit` caps

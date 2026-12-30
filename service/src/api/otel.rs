@@ -113,6 +113,11 @@ pub struct OtelReadQuery {
     pub compare_start_at: Option<i64>,
     /// The end of that window, in milliseconds since the epoch.
     pub compare_end_at: Option<i64>,
+    /// **The cluster's service** — the name of the entity the reader is
+    /// looking at.
+    pub service: Option<String>,
+    /// **The cluster's environment** — the name of the environment.
+    pub environment: Option<String>,
     /// **The signal the facet is about** — `logs`, `spans`, `metrics` or
     /// `profiles`.
     pub signal: Option<String>,
@@ -1031,6 +1036,41 @@ fn attribute_of(name: Option<&str>) -> Result<String, ApiError> {
         ));
     }
     Ok(name.to_string())
+}
+
+/// `GET /api/otel/traces` — **the chains of a window**, and what is known
+/// about each.
+///
+/// ⇒ ⇒ **The reader does not have to know the trace's id** ⇒ ⇒ — that is the
+/// whole point of the search ⇒ ⇒ ⇒ — so the answer is the list of the chains
+/// with their names, their services and how many of them failed ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The cluster narrows it** ⇒ ⇒ — the service and the environment the
+/// reader is looking at ⇒ ⇒ ⇒.
+pub async fn read_traces(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<OtelReadQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let window = Window::of(&query)?;
+    let mut request = query_of(&org, &window, &query)?;
+    request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    request.cluster_service = query
+        .service
+        .as_deref()
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty());
+    request.cluster_environment = query
+        .environment
+        .as_deref()
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty());
+    let traces = state
+        .storage
+        .otel_traces(&request)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({ "traces": traces })))
 }
 
 /// `GET /api/otel/metrics` — **the metric points**, the newest first.

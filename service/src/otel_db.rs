@@ -10,6 +10,7 @@ use duckdb::Connection;
 use crate::otel::{
     Attributes, OtelBucket, OtelFacet, OtelLog, OtelMetric, OtelMetricName, OtelOverview, OtelQuery,
     OtelResource, OtelResourceBucket, OtelResourceCount, OtelSeriesRow, OtelSeverityCount,
+    OtelTrace,
 };
 use crate::query::Dialect;
 
@@ -583,6 +584,31 @@ pub fn otel_facet(
         out.push(OtelFacet {
             value: crate::otel::facet_value(signal, &attribute, &value),
             records: row.get(1)?,
+        });
+    }
+    Ok(out)
+}
+
+/// **The traces of a window** — the chains, and what is known about each.
+pub fn otel_traces(
+    conn: &Connection,
+    query: &OtelQuery,
+    dialect: &dyn Dialect,
+) -> Result<Vec<OtelTrace>> {
+    let statement = crate::query::otel_traces(query, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(OtelTrace {
+            trace_id: row.get(0)?,
+            service: row.get(1)?,
+            environment: row.get(2)?,
+            name: row.get(3)?,
+            started: row.get(4)?,
+            ended: row.get(5)?,
+            spans: row.get(6)?,
+            errors: row.get(7)?,
         });
     }
     Ok(out)

@@ -1072,6 +1072,76 @@ pub fn otel_facet(
     Statement::of(sql, filters.values().to_vec())
 }
 
+/// **The traces of a window** — the chains, and what is known about each.
+///
+/// ⇒ ⇒ **The reader does not have to know the trace's id** ⇒ ⇒ — that is the
+/// whole point of the search ⇒ ⇒ ⇒ — so the answer is a list of the chains
+/// with their names, their services and how many of them failed ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The cluster is the service and the environment** ⇒ ⇒ — the entity
+/// the trace belongs to ⇒ ⇒ ⇒ — and the resource's table is joined in for
+/// them ⇒ ⇒ ⇒ — because they are the resource's attributes ⇒ ⇒ ⇒.
+pub fn otel_traces(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_span");
+    let resource = dialect.otel_table(&query.org_id, "otel_resource");
+    let mut filters = OtelFilters::window_at(query, &table.qualifier, "start_timestamp", dialect);
+    // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
+    filters.conditions(&query.conditions, &table.qualifier, dialect);
+
+    // **The cluster's names** ⇒ ⇒ — the record's own, or the resource's ⇒
+    // ⇒ ⇒.
+    let cluster = |name: &str| -> String {
+        format!(
+            "COALESCE({}, {})",
+            dialect.attr_text(&format!("{}.attrs_string", table.qualifier), name),
+            dialect.attr_text("r.attrs_string", name),
+        )
+    };
+    let service = cluster("service.name");
+    let environment = cluster("deployment.environment");
+    // **The cluster narrows the search** ⇒ ⇒ — the service and the
+    // environment the reader is looking at ⇒ ⇒ ⇒.
+    if let Some(name) = query.cluster_service.as_ref().filter(|n| !n.is_empty()) {
+        filters.push_text(&service, name, dialect);
+    }
+    if let Some(name) = query
+        .cluster_environment
+        .as_ref()
+        .filter(|n| !n.is_empty())
+    {
+        filters.push_text(&environment, name, dialect);
+    }
+
+    let sql = format!(
+        "SELECT trace_id,
+                {service} AS service,
+                {environment} AS environment,
+                COALESCE(MIN(CASE WHEN {parent} IS NULL THEN name END), MIN(name)) AS name,
+                MIN({start}) AS started,
+                MAX({end}) AS ended,
+                COUNT(*) AS spans,
+                COUNT(CASE WHEN status_code = {error} THEN 1 END) AS errors
+         FROM {source} LEFT JOIN {resource} AS r \
+              ON r.resource_id = {qualifier}.resource_id AND r.org_id = {qualifier}.org_id
+         WHERE {where_clause}
+         GROUP BY trace_id, service, environment
+         ORDER BY started DESC
+         LIMIT {limit}",
+        service = service,
+        environment = environment,
+        parent = format!("{}.parent_span_id", table.qualifier),
+        start = dialect.epoch_ns(&table.qualifier, "start_timestamp"),
+        end = dialect.epoch_ns(&table.qualifier, "end_timestamp"),
+        error = crate::otel::ERROR_STATUS,
+        source = table.source,
+        resource = resource.source,
+        qualifier = table.qualifier,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
 /// **The page of log records** — the newest first.
 ///
 /// ⇒ ⇒ **The moments are counted in the statement** ⇒ ⇒ — the nanoseconds

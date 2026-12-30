@@ -1669,6 +1669,33 @@ fn otel_facet(
     Ok(out)
 }
 
+/// **The traces of a window** — the chains, and what is known about each.
+fn otel_traces(
+    conn: &Connection,
+    query: &crate::otel::OtelQuery,
+    dialect: &SqliteDialect,
+) -> Result<Vec<crate::otel::OtelTrace>> {
+    let statement = crate::query::otel_traces(query, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(params.as_slice())?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(crate::otel::OtelTrace {
+            trace_id: row.get(0)?,
+            service: row.get(1)?,
+            environment: row.get(2)?,
+            name: row.get(3)?,
+            started: row.get(4)?,
+            ended: row.get(5)?,
+            spans: row.get(6)?,
+            errors: row.get(7)?,
+        });
+    }
+    Ok(out)
+}
+
 fn otel_metric_names(
     conn: &Connection,
     query: &crate::otel::OtelQuery,
@@ -2764,6 +2791,13 @@ fn write_otel(
         self.attach_org(&query.org_id)?;
         let dialect = self.dialect();
         self.with(|conn| otel_facet(conn, query, &dialect))
+    }
+
+    /// **The traces of a window** — the chains, and what is known about each.
+    fn otel_traces(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelTrace>> {
+        self.attach_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with(|conn| otel_traces(conn, query, &dialect))
     }
 
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {

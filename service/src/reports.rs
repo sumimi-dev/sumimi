@@ -672,6 +672,13 @@ impl Storage for Db {
         self.with_read(|conn| crate::otel_db::otel_facet(conn, query, &dialect))
     }
 
+    /// **The traces of a window** — the chains, and what is known about each.
+    fn otel_traces(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelTrace>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_traces(conn, query, &dialect))
+    }
+
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {
         // **The orgs' files are attached first** ⇒ ⇒ — the checks go into the
         // org's file ⇒ ⇒ ⇒.

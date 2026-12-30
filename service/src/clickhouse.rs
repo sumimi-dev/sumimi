@@ -1886,6 +1886,27 @@ fn write_otel(
         Ok(out)
     }
 
+    /// **The traces of a window** — the chains, and what is known about each.
+    fn otel_traces(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelTrace>> {
+        use crate::row::Row as _;
+        let rows = self.query(&crate::query::otel_traces(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let row = ChRow(row);
+            out.push(crate::otel::OtelTrace {
+                trace_id: row.text("trace_id")?.unwrap_or_default(),
+                service: row.text("service")?.unwrap_or_default(),
+                environment: row.text("environment")?.unwrap_or_default(),
+                name: row.text("name")?.unwrap_or_default(),
+                started: row.int("started")?.unwrap_or(0),
+                ended: row.int("ended")?.unwrap_or(0),
+                spans: row.int("spans")?.unwrap_or(0),
+                errors: row.int("errors")?.unwrap_or(0),
+            });
+        }
+        Ok(out)
+    }
+
     fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
         let rows = self.rows(&format!(
             "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date, \

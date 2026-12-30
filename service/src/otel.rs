@@ -2322,6 +2322,11 @@ struct Point {
 /// dashboard counts.
 pub const ERROR_SEVERITY: i32 = 17;
 
+/// **The status of a span that failed** ⇒ ⇒ — OTel's own number for it ⇒ ⇒
+/// ⇒ — and it is not the same number as the severity ⇒ ⇒ ⇒ — a span's
+/// status says whether the request failed, not how loud it was ⇒ ⇒ ⇒.
+pub const ERROR_STATUS: i64 = 2;
+
 /// **A question about the telemetry** — the window, the filters, and the shape
 /// of the answer.
 ///
@@ -2385,6 +2390,12 @@ pub struct OtelQuery {
     /// **The attribute the facet groups by** — and it has to be one the white
     /// list has.
     pub facet_attribute: Option<String>,
+    /// **The cluster's service** — the name of the entity the trace belongs
+    /// to.
+    pub cluster_service: Option<String>,
+    /// **The cluster's environment** — the name of the environment the trace
+    /// was taken in.
+    pub cluster_environment: Option<String>,
 }
 
 impl OtelQuery {
@@ -2411,6 +2422,8 @@ impl OtelQuery {
             conditions: Vec::new(),
             facet_signal: None,
             facet_attribute: None,
+            cluster_service: None,
+            cluster_environment: None,
         }
     }
 }
@@ -2422,6 +2435,33 @@ pub struct OtelFacet {
     pub value: String,
     /// How many records carry it.
     pub records: i64,
+}
+
+/// **One trace** — the chain of one request, and what is known about it.
+///
+/// ⇒ ⇒ **The trace's own name** ⇒ ⇒ — the root span's name ⇒ ⇒ ⇒ — and the
+/// service it belongs to ⇒ ⇒ ⇒ — because a reader who does not know the
+/// trace's id needs something to recognise it by ⇒ ⇒ ⇒.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelTrace {
+    /// The trace's id — the hex of OTel's sixteen bytes.
+    pub trace_id: String,
+    /// **The cluster's service** — the name the resource carries.
+    pub service: String,
+    /// **The cluster's environment** — the name the resource carries.
+    pub environment: String,
+    /// The root span's name.
+    pub name: String,
+    /// When the chain began — nanoseconds.
+    #[serde(serialize_with = "nanos_as_text")]
+    pub started: i64,
+    /// When the chain ended — nanoseconds.
+    #[serde(serialize_with = "nanos_as_text")]
+    pub ended: i64,
+    /// How many spans the chain has.
+    pub spans: i64,
+    /// How many of them failed.
+    pub errors: i64,
 }
 
 /// **A window of the comparison** — the two moments.
