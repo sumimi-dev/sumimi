@@ -5391,3 +5391,116 @@ p {
   outline: 1px solid var(--neg);
   outline-offset: 1px;
 }
+
+/* **The tree of the attributes** ⇒ ⇒ — the groups and their leaves ⇒ ⇒ —
+   ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-facet-tree {
+  max-height: 190px;
+  overflow: auto;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.otel-facet-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 0;
+}
+.otel-facet-group-name {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+  min-width: 52px;
+}
+.otel-facet-leaf {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 1px 6px;
+}
+.otel-facet-leaf.is-on {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.otel-facet-search {
+  max-width: 200px;
+}
+
+/* **The columns of the list** ⇒ ⇒ — the ones that are shown ⇒ ⇒ ⇒. */
+.otel-columns-menu {
+  position: relative;
+}
+.otel-columns-menu summary {
+  list-style: none;
+  cursor: pointer;
+}
+.otel-columns-box {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  min-width: 140px;
+  padding: 6px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.otel-column-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.otel-denoise.is-on {
+  color: var(--text);
+}
+
+/* **The palette** ⇒ ⇒ — the commands ⇒ ⇒ — over the page ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-palette {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+.otel-palette-box {
+  width: min(520px, 92vw);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 10px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.otel-palette-list {
+  max-height: 46vh;
+  overflow: auto;
+  margin-top: 8px;
+}
+.otel-palette-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 5px 8px;
+}
+.otel-palette-item:hover {
+  background: var(--surface-3);
+}

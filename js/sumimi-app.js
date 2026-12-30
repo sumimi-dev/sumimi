@@ -155,6 +155,13 @@
     'otel.fullTextBuiltAt': { en: 'the index was built at', zh: '索引建于', ja: '索引の作成時刻', es: 'el índice se creó el' },
     'otel.filterPlaceholder': { en: 'the conditions: http.status_code >= 500', zh: '条件：http.status_code >= 500', ja: '条件: http.status_code >= 500', es: 'las condiciones: http.status_code >= 500' },
     'otel.facet': { en: 'the values of', zh: '取值', ja: '値', es: 'los valores de' },
+    'otel.hiddenRows': { en: '{n} rows said the same thing again', zh: '{n} 行重复了同一句话', ja: '{n} 行が同じことを言いました', es: '{n} filas dijeron lo mismo' },
+    'otel.palette': { en: 'the commands', zh: '命令', ja: 'コマンド', es: 'los comandos' },
+    'otel.columns': { en: 'columns', zh: '列', ja: '列', es: 'columnas' },
+    'otel.columnsHint': { en: 'choose what the list shows', zh: '选择列表显示的列', ja: '表示する列を選ぶ', es: 'elige las columnas' },
+    'otel.denoise': { en: 'denoise', zh: '去重', ja: '重複を除く', es: 'sin ruido' },
+    'otel.denoiseHint': { en: 'hide the rows that say the same thing again', zh: '隐藏重复的行', ja: '同じ行を隠す', es: 'oculta las filas repetidas' },
+    'otel.facetSearch': { en: 'the attributes', zh: '属性名', ja: '属性名', es: 'los atributos' },
     'otel.facetEmpty': { en: 'Nothing to group by here', zh: '这里没有可分组的值', ja: 'ここでグループできる値がありません', es: 'Nada que agrupar aquí' },
     'otel.facetUse': { en: 'Filter by this value', zh: '按这个值筛选', ja: 'この値でフィルタ', es: 'Filtrar por este valor' },
     'otel.compare': { en: 'the change', zh: '变化', ja: '変化', es: 'el cambio' },
@@ -1019,6 +1026,19 @@
     /** **The facet** ⇒ ⇒ — the values of one attribute, and their counts ⇒
      * ⇒ ⇒ — and the comparison with the window before ⇒ ⇒ ⇒. */
     otelFacet: { attribute: 'http.route', values: [], attributes: [] },
+    /** **The columns the list shows** ⇒ ⇒ — and the ones that are hidden ⇒
+     * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelColumns: { time: true, severity: true, service: true, body: true },
+    /** **The rows that say the same thing again** ⇒ ⇒ — hidden ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelDenoise: false,
+    /** **The keys are wired once** ⇒ ⇒ — the page is drawn again and again ⇒
+     * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelKeysWired: false,
+    /** **The row the reader is on** ⇒ ⇒ — the keys move it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelSelected: 0,
+    /** **The reader's own search of the attributes** ⇒ ⇒ — the tree is long ⇒
+     * ⇒ ⇒ and they know the one they want ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelFacetSearch: '',
     otelCompare: null,
     /** **The chains of the window** ⇒ ⇒ — the trace search ⇒ ⇒ ⇒. */
     otelTraces: [],
@@ -1950,6 +1970,21 @@
     // ⇒ ⇒ ⇒ — and two of them in one address would take the last one ⇒ ⇒
     // ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
     if (params.sel) state.otelView = params.sel;
+    if (params.ft) state.otelFullText = params.ft;
+    if (params.attr) state.otelFacet.attribute = params.attr;
+    if (params.attrs) state.otelFacetSearch = params.attrs;
+    if (params.denoise) state.otelDenoise = params.denoise === '1';
+    if (params.notime) state.otelColumns.time = false;
+    if (params.nosvc) state.otelColumns.service = false;
+    if (params.window) {
+      var bounds = params.window.split(',');
+      var from = Number(bounds[0]);
+      var to = Number(bounds[1]);
+      if (isFinite(from) && isFinite(to) && to > from) {
+        state.otel.window = { start: from, end: to };
+        state.otel.windowRange = null;
+      }
+    }
     if (params.sev) {
       state.otelSeverities = params.sev.split(',').map(function (value) {
         return parseInt(value, 10);
@@ -2038,6 +2073,19 @@
       }
       if (state.otelSearch) parts.push('q=' + encodeURIComponent(state.otelSearch));
       if (state.otelFilter) parts.push('filter=' + encodeURIComponent(state.otelFilter));
+      if (state.otelFullText) parts.push('ft=' + encodeURIComponent(state.otelFullText));
+      if (state.otelFacet && state.otelFacet.attribute) {
+        parts.push('attr=' + encodeURIComponent(state.otelFacet.attribute));
+      }
+      if (state.otelFacetSearch) parts.push('attrs=' + encodeURIComponent(state.otelFacetSearch));
+      if (state.otelDenoise) parts.push('denoise=1');
+      if (state.otelColumns && !state.otelColumns.time) parts.push('notime=1');
+      if (state.otelColumns && !state.otelColumns.service) parts.push('nosvc=1');
+      // **The window the reader chose** ⇒ ⇒ — a bucket they clicked ⇒ ⇒ —
+      // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      if (state.otel.window && state.otel.windowRange === null) {
+        parts.push('window=' + state.otel.window.start + ',' + state.otel.window.end);
+      }
       if (state.otelTrace) parts.push('trace=' + encodeURIComponent(state.otelTrace));
       if (state.otelMetric) parts.push('metric=' + encodeURIComponent(state.otelMetric));
       if (state.otelPanel === 'metrics') parts.push('panel=metrics');
@@ -5694,16 +5742,18 @@
    * by ⇒ ⇒ ⇒.
    */
   function otelFacetPanel() {
-    var picker = el('select', {
-      class: 'field-input otel-facet-attribute',
-      id: 'sumimi-otel-facet-attribute',
-      'aria-label': t('otel.facet')
+    // **The search of the tree** ⇒ ⇒ — the attributes are many ⇒ ⇒ ⇒ and
+    // ⇒ ⇒ the reader knows the one they want ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var search = el('input', {
+      type: 'search',
+      class: 'field-input otel-facet-search',
+      id: 'sumimi-otel-facet-search',
+      placeholder: t('otel.facetSearch'),
+      'aria-label': t('otel.facetSearch')
     });
-    picker.addEventListener('change', function () {
-      state.otelFacet.attribute = picker.value;
-      state.otelCompare = null;
-      writeHashState();
-      loadOtelFacet();
+    search.addEventListener('input', function () {
+      state.otelFacetSearch = search.value;
+      paintOtelFacet();
     });
 
     var compare = el('button', {
@@ -5716,11 +5766,195 @@
     return el('div', { class: 'otel-facet', id: 'sumimi-otel-facet' }, [
       el('div', { class: 'otel-facet-head' }, [
         el('span', { class: 'otel-filter-label', text: t('otel.facet') }),
-        picker,
+        search,
         compare
       ]),
+      el('div', { class: 'otel-facet-tree', id: 'sumimi-otel-facet-tree' }),
       el('div', { class: 'otel-facet-values', id: 'sumimi-otel-facet-values' })
     ]);
+  }
+
+  /**
+   * **One column on or off** ⇒ ⇒ — and the list is drawn again ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelColumn(name, on) {
+    state.otelColumns[name] = on;
+    writeHashState();
+    paintOtelLogs();
+  }
+
+  /**
+   * **The keys** ⇒ ⇒ — the ones that move the reader around ⇒ ⇒ — and the
+   * ⇒ ⇒ command palette ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   *
+   * ⇒ ⇒ **The reader who is typing is left alone** ⇒ ⇒ — the keys are for
+   * ⇒ ⇒ the page, not for the box ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelKeys() {
+    document.addEventListener('keydown', function (event) {
+      var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
+      var typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+      // **The palette** ⇒ ⇒ — ⌘K ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      if ((event.metaKey || event.ctrlKey) && (event.key === 'k' || event.key === 'K')) {
+        event.preventDefault();
+        otelPalette();
+        return;
+      }
+      if (typing) return;
+      if (event.key === '/') {
+        event.preventDefault();
+        var box = document.getElementById('sumimi-otel-fulltext');
+        if (box) box.focus();
+        return;
+      }
+      if (event.key === 'd') {
+        event.preventDefault();
+        var summary = document.querySelector('.range-menu summary');
+        if (summary) summary.click();
+        return;
+      }
+      if (event.key === 'j' || event.key === 'k') {
+        event.preventDefault();
+        otelMove(event.key === 'j' ? 1 : -1);
+      }
+    });
+  }
+
+  /**
+   * **The selection moves** ⇒ ⇒ — the rows of the list ⇒ ⇒ — and the one it
+   * ⇒ ⇒ lands on opens its panel ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelMove(step) {
+    var rows = document.querySelectorAll('.otel-log');
+    if (!rows.length) return;
+    var index = state.otelSelected || 0;
+    index = Math.max(0, Math.min(rows.length - 1, index + step));
+    state.otelSelected = index;
+    var row = rows[index];
+    if (!row) return;
+    row.scrollIntoView({ block: 'nearest' });
+    var key = row.getAttribute('data-key');
+    if (key) {
+      state.otelDetail = { kind: 'log', key: key };
+      paintOtelPanel();
+    }
+  }
+
+  /**
+   * **The palette** ⇒ ⇒ — the things the reader can do ⇒ ⇒ — typed into ⇒
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelPalette() {
+    var old = document.getElementById('sumimi-otel-palette');
+    if (old) { old.remove(); return; }
+    var actions = [];
+    ['logs', 'metrics', 'traces'].forEach(function (name) {
+      actions.push({ label: t('otel.tab' + name.charAt(0).toUpperCase() + name.slice(1)), run: function () { otelSetPanel(name); } });
+    });
+    actions.push({
+      label: t('otel.fullTextPlaceholder'),
+      run: function () {
+        var box = document.getElementById('sumimi-otel-fulltext');
+        if (box) box.focus();
+      }
+    });
+    (state.otelFacet.attributes || []).forEach(function (name) {
+      actions.push({
+        label: name,
+        run: function () {
+          state.otelFacet.attribute = name;
+          state.otelCompare = null;
+          writeHashState();
+          loadOtelFacet();
+        }
+      });
+    });
+
+    var list = el('div', { class: 'otel-palette-list' });
+    var box = el('input', {
+      type: 'search',
+      class: 'field-input otel-palette-input',
+      id: 'sumimi-otel-palette-input',
+      placeholder: t('otel.palette'),
+      'aria-label': t('otel.palette')
+    });
+    var draw = function (text) {
+      clear(list);
+      var wanted = (text || '').trim().toLowerCase();
+      actions.filter(function (action) {
+        return !wanted || action.label.toLowerCase().indexOf(wanted) >= 0;
+      }).slice(0, 12).forEach(function (action) {
+        list.appendChild(el('button', {
+          type: 'button',
+          class: 'otel-palette-item',
+          text: action.label,
+          onclick: function () {
+            host.remove();
+            action.run();
+          }
+        }));
+      });
+    };
+    box.addEventListener('input', function () { draw(box.value); });
+    var host = el('div', { class: 'otel-palette', id: 'sumimi-otel-palette' }, [
+      el('div', { class: 'otel-palette-box' }, [box, list])
+    ]);
+    host.addEventListener('click', function (event) {
+      if (event.target === host) host.remove();
+    });
+    document.body.appendChild(host);
+    draw('');
+    box.focus();
+  }
+
+  /**
+   * **The tree of the attributes** ⇒ ⇒ — the ones that carry values ⇒ ⇒ —
+   * grouped by their prefix ⇒ ⇒ ⇒ — and the one that is chosen is open ⇒
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function paintOtelFacetTree() {
+    var host = document.getElementById('sumimi-otel-facet-tree');
+    if (!host) return;
+    clear(host);
+    var attributes = (state.otelFacet.attributes || []).slice();
+    var wanted = (state.otelFacetSearch || '').trim().toLowerCase();
+    if (wanted) {
+      attributes = attributes.filter(function (name) {
+        return name.toLowerCase().indexOf(wanted) >= 0;
+      });
+    }
+    if (!attributes.length) {
+      host.appendChild(el('div', { class: 'otel-facet-empty', text: t('otel.facetEmpty') }));
+      return;
+    }
+    // **The prefixes are the groups** ⇒ ⇒ — `http.route` belongs to `http` ⇒
+    // ⇒ ⇒ — and the tree is the groups and their leaves ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var groups = {};
+    attributes.forEach(function (name) {
+      var dot = name.indexOf('.');
+      var group = dot > 0 ? name.slice(0, dot) : '·';
+      if (!groups[group]) groups[group] = [];
+      groups[group].push(name);
+    });
+    Object.keys(groups).sort().forEach(function (group) {
+      var box = el('div', { class: 'otel-facet-group' });
+      box.appendChild(el('span', { class: 'otel-facet-group-name', text: group }));
+      groups[group].sort().forEach(function (name) {
+        var on = name === state.otelFacet.attribute;
+        box.appendChild(el('button', {
+          type: 'button',
+          class: 'otel-facet-leaf' + (on ? ' is-on' : ''),
+          text: name,
+          onclick: function () {
+            state.otelFacet.attribute = name;
+            state.otelCompare = null;
+            writeHashState();
+            loadOtelFacet();
+          }
+        }));
+      });
+      host.appendChild(box);
+    });
   }
 
   function otelTabs() {
@@ -5850,6 +6084,60 @@
       }, 400);
     });
 
+    // **The columns** ⇒ ⇒ — what the list shows ⇒ ⇒ — and the noise that is
+    // ⇒ ⇒ hidden ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var columns = el('details', { class: 'otel-columns-menu' }, [
+      el('summary', { class: 'btn btn-ghost btn-sm otel-columns', title: t('otel.columnsHint') }, [
+        el('span', { text: t('otel.columns') })
+      ]),
+      el('div', { class: 'otel-columns-box' }, [
+        el('label', { class: 'otel-column-option' }, [
+          el('input', {
+            type: 'checkbox',
+            checked: state.otelColumns.time ? 'checked' : null,
+            onchange: function (event) { otelColumn('time', event.target.checked); }
+          }),
+          el('span', { text: t('otel.time') })
+        ]),
+        el('label', { class: 'otel-column-option' }, [
+          el('input', {
+            type: 'checkbox',
+            checked: state.otelColumns.severity ? 'checked' : null,
+            onchange: function (event) { otelColumn('severity', event.target.checked); }
+          }),
+          el('span', { text: t('otel.severity') })
+        ]),
+        el('label', { class: 'otel-column-option' }, [
+          el('input', {
+            type: 'checkbox',
+            checked: state.otelColumns.service ? 'checked' : null,
+            onchange: function (event) { otelColumn('service', event.target.checked); }
+          }),
+          el('span', { text: t('otel.service') })
+        ]),
+        el('label', { class: 'otel-column-option' }, [
+          el('input', {
+            type: 'checkbox',
+            checked: state.otelColumns.body ? 'checked' : null,
+            onchange: function (event) { otelColumn('body', event.target.checked); }
+          }),
+          el('span', { text: 'body' })
+        ])
+      ])
+    ]);
+    var denoise = el('button', {
+      type: 'button',
+      class: 'btn btn-ghost btn-sm otel-denoise' + (state.otelDenoise ? ' is-on' : ''),
+      text: t('otel.denoise'),
+      title: t('otel.denoiseHint'),
+      onclick: function () {
+        state.otelDenoise = !state.otelDenoise;
+        writeHashState();
+        paintOtelLogs();
+        paintOtelFilters();
+      }
+    });
+
     var clear = el('button', {
       type: 'button',
       class: 'btn btn-ghost btn-sm otel-clear',
@@ -5868,12 +6156,17 @@
       el('div', { class: 'otel-filter-group' }, [search]),
       el('div', { class: 'otel-filter-group' }, [filter]),
       el('div', { class: 'otel-filter-group' }, [fullText]),
+      el('div', { class: 'otel-filter-group' }, [columns, denoise]),
       clear
     ]);
   }
 
   /** Draw everything the page shows — **the data is already in the state.** */
   function paintOtel() {
+    if (!state.otelKeysWired) {
+      state.otelKeysWired = true;
+      otelKeys();
+    }
     paintOtelPanel();
     paintOtelTiles();
     paintOtelShape();
@@ -5894,17 +6187,7 @@
    * ⇒ ⇒ ⇒ — and the biggest rise is first ⇒ ⇒ ⇒.
    */
   function paintOtelFacet() {
-    var picker = document.getElementById('sumimi-otel-facet-attribute');
-    if (picker) {
-      var attributes = state.otelFacet.attributes || [];
-      if (picker.options.length !== attributes.length) {
-        clear(picker);
-        attributes.forEach(function (name) {
-          picker.appendChild(el('option', { value: name, text: name }));
-        });
-      }
-      picker.value = state.otelFacet.attribute;
-    }
+    paintOtelFacetTree();
     var host = document.getElementById('sumimi-otel-facet-values');
     if (!host) return;
     clear(host);
@@ -6380,11 +6663,15 @@
     var max = axis.buckets.reduce(function (top, bucket) { return Math.max(top, bucket.logs); }, 0);
     var bars = el('div', { class: 'otel-shape-bars' }, axis.buckets.map(function (bucket) {
       var height = max ? Math.max(2, Math.round((bucket.logs / max) * 100)) : 2;
-      return el('span', {
+      return el('button', {
+        type: 'button',
         class: 'otel-shape-bar' + otelBucketKind(bucket),
         style: 'height:' + height + '%',
         title: otelMoment(bucket.at) + ' — ' + num(bucket.logs) + ' ' + t('otel.logCount') +
-          (bucket.errors ? ' · ' + num(bucket.errors) + ' ' + t('otel.errorCount') : '')
+          (bucket.errors ? ' · ' + num(bucket.errors) + ' ' + t('otel.errorCount') : ''),
+        // **A bucket is a window of its own** ⇒ ⇒ — clicking it says what
+        // ⇒ ⇒ the reader wants to see ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        onclick: function () { otelSetWindow(bucket.at, bucket.at + otelBucketMs(window)); }
       });
     }));
     holder.appendChild(bars);
@@ -6614,6 +6901,12 @@
     if (total > logs.length && foot) {
       var narrowed = state.otelSeverities.length || state.otelSearch ||
         (state.otelView && state.otelView !== '*');
+      if (hidden) {
+        foot.appendChild(el('p', {
+          class: 'otel-hint',
+          text: otelFormat('otel.hiddenRows', { n: num(hidden) })
+        }));
+      }
       foot.appendChild(el('p', {
         class: 'otel-hint',
         text: otelFormat(narrowed ? 'otel.showingFiltered' : 'otel.showing', {
@@ -6624,7 +6917,21 @@
     }
 
     var list = el('div', { class: 'otel-log-list' });
-    logs.forEach(function (log) { list.appendChild(otelLogRow(log)); });
+    // **The rows that say the same thing again** ⇒ ⇒ — hidden when the noise
+    // ⇒ ⇒ is off ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var shown = logs;
+    var hidden = 0;
+    if (state.otelDenoise) {
+      var last = null;
+      shown = [];
+      logs.forEach(function (log) {
+        var body = log.body || '';
+        if (body && body === last) { hidden += 1; return; }
+        last = body;
+        shown.push(log);
+      });
+    }
+    shown.forEach(function (log) { list.appendChild(otelLogRow(log)); });
     holder.appendChild(list);
     // **The reader stays where they are** ⇒ ⇒ — the list is drawn again ⇒ ⇒
     // (a row that opens, a poll, the next page) ⇒ ⇒ — and the place is kept
@@ -6665,6 +6972,7 @@
 
     var row = el('div', {
       class: 'otel-log' + (open ? ' is-open' : ''),
+      'data-key': key,
       role: 'button',
       tabindex: '0',
       'aria-expanded': open ? 'true' : 'false',
@@ -6682,12 +6990,12 @@
         }
       }
     }, [
-      el('span', { class: 'otel-log-time num', text: otelStamp(log.timestamp) }),
-      el('span', { class: 'otel-sev-chip is-' + band + ' is-static' }, [
+      state.otelColumns.time ? el('span', { class: 'otel-log-time num', text: otelStamp(log.timestamp) }) : null,
+      state.otelColumns.severity ? el('span', { class: 'otel-sev-chip is-' + band + ' is-static' }, [
         el('span', { class: 'otel-sev-chip-name', text: log.severity_text || t('otel.sev.' + band) })
-      ]),
-      service ? el('span', { class: 'otel-log-service', text: service }) : null,
-      el('span', { class: 'otel-log-body', text: log.body || '' }),
+      ]) : null,
+      (state.otelColumns.service && service) ? el('span', { class: 'otel-log-service', text: service }) : null,
+      state.otelColumns.body ? el('span', { class: 'otel-log-body', text: log.body || '' }) : null,
       bones.length ? el('span', { class: 'otel-bones' }, bones) : null,
       // **The chevron opens it** ⇒ ⇒ — the row itself is text to select
       // ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
@@ -7671,6 +7979,20 @@
    * empty one is ⇒ ⇒ ⇒ — and the reader can go back with the range picker ⇒
    * ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
    */
+  /**
+   * **The window the reader chose** ⇒ ⇒ — the bucket they clicked ⇒ ⇒ — and
+   * ⇒ ⇒ the page is drawn again for it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelSetWindow(start, end) {
+    var from = Number(start);
+    var to = Number(end);
+    if (!isFinite(from) || !isFinite(to) || to <= from) return;
+    state.otel.window = { start: from, end: to };
+    state.otel.windowRange = null;
+    writeHashState();
+    loadOtel();
+  }
+
   function otelAskExtent() {
     if (state.otel.window) return null;
     return request('/api/otel/extent').then(function (answer) {
