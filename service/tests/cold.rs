@@ -1644,3 +1644,419 @@ fn the_web_cold_tier_holds_a_history() {
     let pageviews = db.summary(&query).unwrap().pageviews;
     assert_eq!(pageviews, written as i64, "the report still counts every row");
 }
+
+/// **The rows of a site — the two books.**
+///
+/// ⇒ ⇒ **The hot file and the shards** ⇒ ⇒ — the rows that are somewhere
+/// ⇒ ⇒ ⇒ — so the sum of the two is the number of rows that exist ⇒ ⇒ ⇒.
+fn books_site(db: &Db, site: &str) -> (i64, i64) {
+    let hot = db
+        .with_read(|conn| {
+            let alias = sumimi_service::db::site_alias(site);
+            conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.website_event"),
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(Into::into)
+        })
+        .unwrap();
+    let shards = db
+        .with_read(|conn| {
+            let mut count = 0;
+            let mut parts: Vec<std::path::PathBuf> = vec![db.cold().site_dir(site)];
+            while let Some(directory) = parts.pop() {
+                let Ok(entries) = std::fs::read_dir(&directory) else {
+                    continue;
+                };
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_dir() {
+                        parts.push(path);
+                        continue;
+                    }
+                    if path.extension().and_then(|e| e.to_str()) != Some("parquet") {
+                        continue;
+                    }
+                    let file = path.to_string_lossy().replace('\'', "''");
+                    let rows: i64 = conn
+                        .query_row(
+                            &format!("SELECT count(*) FROM read_parquet('{file}')"),
+                            [],
+                            |row| row.get(0),
+                        )
+                        .unwrap_or(0);
+                    count += rows;
+                }
+            }
+            Ok(count)
+        })
+        .unwrap();
+    (hot, shards)
+}
+
+/// **The rows of the telemetry — the two books.**
+fn books_otel(db: &Db, org: &str) -> (i64, i64) {
+    let hot = db
+        .with_read(|conn| {
+            let alias = sumimi_service::db::org_alias(org);
+            let mut count = 0;
+            for table in ["otel_log", "otel_metric", "otel_span", "otel_profile"] {
+                let rows: i64 = conn
+                    .query_row(
+                        &format!("SELECT count(*) FROM {alias}.{table}"),
+                        [],
+                        |row| row.get(0),
+                    )
+                    .unwrap_or(0);
+                count += rows;
+            }
+            Ok(count)
+        })
+        .unwrap();
+    let shards = db
+        .with_read(|conn| {
+            let mut count = 0;
+            let mut parts: Vec<std::path::PathBuf> = vec![db.cold().otel_dir(org)];
+            while let Some(directory) = parts.pop() {
+                let Ok(entries) = std::fs::read_dir(&directory) else {
+                    continue;
+                };
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_dir() {
+                        parts.push(path);
+                        continue;
+                    }
+                    if path.extension().and_then(|e| e.to_str()) != Some("parquet") {
+                        continue;
+                    }
+                    let file = path.to_string_lossy().replace('\'', "''");
+                    let rows: i64 = conn
+                        .query_row(
+                            &format!("SELECT count(*) FROM read_parquet('{file}')"),
+                            [],
+                            |row| row.get(0),
+                        )
+                        .unwrap_or(0);
+                    count += rows;
+                }
+            }
+            Ok(count)
+        })
+        .unwrap();
+    (hot, shards)
+}
+
+/// **A crash between the delete and the publication is repaired.**
+///
+/// ⇒ ⇒ **The rows are gone and the shard waits** ⇒ ⇒ — that is the window a
+/// crash can leave ⇒ ⇒ ⇒ — **and the next round must publish it** ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **Before** ⇒ ⇒ — the day has no rows left ⇒ ⇒ ⇒ — so the seal never
+/// came to it again ⇒ ⇒ ⇒ — and the shard waited for ever ⇒ ⇒ ⇒.
+#[test]
+fn a_crash_between_the_delete_and_the_publication_is_repaired() {
+    let directory = Temp::new("cold-crash");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None, sumimi_service::db::NO_ORG).unwrap();
+    db.write_batch(&old_hits(&site.id)).unwrap();
+
+    // **The round** — the shard is written, the rows go, it is published.
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(30));
+    assert_eq!(db.summary(&query).unwrap().pageviews, 10, "the rows are there");
+
+    // **The crash** — the shard goes back to the waiting room, but its rows
+    // are already gone from the hot file.
+    for shard in &sealed.shards {
+        let published = db.cold().site_dir(&site.id).join(&shard.relative);
+        let part = sumimi_service::cold::part_start(shard.start.date());
+        let waiting = db
+            .cold()
+            .pending_dir(&site.id, part)
+            .join(published.file_name().unwrap());
+        std::fs::rename(&published, &waiting).unwrap();
+    }
+
+    // **The rows are not visible** — they are in the waiting room ⇒ ⇒ ⇒.
+    assert_eq!(
+        db.summary(&query).unwrap().pageviews,
+        0,
+        "the rows are in the waiting room — they are not visible"
+    );
+    assert_eq!(
+        books_site(&db, &site.id),
+        (0, 10),
+        "and they are in the waiting room — on the disk, but not visible"
+    );
+
+    // **The next round** — the day is looked at even though it has no rows.
+    let second = db.seal_cold(0).unwrap();
+    assert!(
+        !second.shards.is_empty(),
+        "the waiting shard is picked up again"
+    );
+    db.finish_cold(&second.shards).unwrap();
+
+    // **And the rows are back** — none lost ⇒ ⇒ ⇒.
+    assert_eq!(db.summary(&query).unwrap().pageviews, 10, "the rows are back");
+    let (hot, shards) = books_site(&db, &site.id);
+    assert_eq!(hot + shards, 10, "every row is somewhere");
+}
+
+/// **No row is lost across many rounds.**
+///
+/// ⇒ ⇒ **The red line** ⇒ ⇒ — the rows that were written are the rows that
+/// exist ⇒ ⇒ ⇒ — **and they are counted once** ⇒ ⇒ ⇒ — and the report says
+/// the same number after every round ⇒ ⇒ ⇒.
+#[test]
+fn no_row_is_lost_across_many_rounds() {
+    let directory = Temp::new("cold-soak");
+    let db = Db::open(&directory.0.join("data.duckdb"), "256MB").unwrap();
+    let site = db.create_website("Example", None, 0, None, sumimi_service::db::NO_ORG).unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let query = ReportQuery::new(&site.id, TimeRange::last_days(60));
+    let mut written = 0i64;
+    let mut before = 0i64;
+
+    for round in 0..12i64 {
+        // **The round's rows** — over ten days, some of them still open.
+        let mut hits = Vec::new();
+        for index in 0..40 {
+            let day = (round + index % 10) % 8;
+            hits.push(
+                HitBuilder::new(
+                    &site.id,
+                    &format!("session-{round}-{index}"),
+                    &format!("visitor-{}", index % 5),
+                )
+                .url(if index % 2 == 0 { "/a" } else { "/b" })
+                .at(now - chrono::Duration::days(day))
+                .build(),
+            );
+        }
+        db.write_batch(&hits).unwrap();
+        written += hits.len() as i64;
+
+        // **The report before the round** — the rows are in the hot file ⇒ ⇒
+        // ⇒.
+        before = db.summary(&query).unwrap().pageviews as i64;
+
+        // **The round** — the seal and the delete.
+        let sealed = db.seal_cold(0).unwrap();
+        db.finish_cold(&sealed.shards).unwrap();
+
+        // **The books** — the rows that were written are the rows that exist.
+        let (hot, shards) = books_site(&db, &site.id);
+        assert_eq!(
+            hot + shards,
+            written,
+            "round {round}: every row that was written is somewhere"
+        );
+        // ⇒ ⇒ **The report does not move** ⇒ ⇒ — the rows went from the hot
+        // file into the shards ⇒ ⇒ ⇒ — and they are counted once ⇒ ⇒ ⇒.
+        assert_eq!(
+            db.summary(&query).unwrap().pageviews as i64,
+            before,
+            "round {round}: the report says the same after the round"
+        );
+    }
+
+    // **The fold** — and the rows are still there.
+    db.merge_cold(0).unwrap();
+    let (hot, shards) = books_site(&db, &site.id);
+    assert_eq!(hot + shards, written, "the fold did not eat a row");
+    let after = db.summary(&query).unwrap().pageviews as i64;
+    assert_eq!(after, before, "the report still says the same");
+}
+
+/// **The same for the telemetry.**
+#[test]
+fn no_telemetry_row_is_lost_across_many_rounds() {
+    let directory = Temp::new("cold-soak-otel");
+    let db = Db::open(&directory.0.join("data.duckdb"), "256MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let mut written = 0i64;
+
+    for round in 0..8i64 {
+        // **The round's rows** — over six days, some of them still open.
+        let mut resources = Vec::new();
+        let mut logs = Vec::new();
+        let mut metrics = Vec::new();
+        let mut spans = Vec::new();
+        for index in 0..20 {
+            let at = (now - chrono::Duration::days((round + index % 6) % 5))
+                .and_utc()
+                .timestamp()
+                * 1_000_000_000
+                + index * 1_000_000;
+            let (one_resource, mut one, mut point, mut span) = telemetry(at);
+            one[0].body = Some(format!("round {round} record {index}"));
+            point[0].value = Some(index as f64);
+            span[0].name = format!("round {round}");
+            resources.extend(one_resource);
+            logs.extend(one);
+            metrics.extend(point);
+            spans.extend(span);
+        }
+        db.write_otel(ORG, &resources, &logs, &metrics, &spans, &[]).unwrap();
+        written += (logs.len() + metrics.len() + spans.len()) as i64;
+
+        // **The round** — the seal and the delete.
+        let sealed = db.seal_cold(0).unwrap();
+        db.finish_cold(&sealed.shards).unwrap();
+
+        // **The books** — the rows that were written are the rows that exist.
+        let (hot, shards) = books_otel(&db, ORG);
+        assert_eq!(
+            hot + shards,
+            written,
+            "round {round}: every row that was written is somewhere"
+        );
+    }
+
+    // **The fold** — and the rows are still there.
+    db.merge_cold(0).unwrap();
+    let (hot, shards) = books_otel(&db, ORG);
+    assert_eq!(hot + shards, written, "the fold did not eat a row");
+}
+
+/// **The revenue goes into a shard and comes back.**
+///
+/// ⇒ ⇒ **The revenue has its own table** ⇒ ⇒ — and its own key ⇒ ⇒ ⇒ — so
+/// the delete that follows its shard is a different one ⇒ ⇒ ⇒.
+#[test]
+fn the_revenue_goes_into_a_shard_and_comes_back() {
+    let directory = Temp::new("cold-revenue");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None, sumimi_service::db::NO_ORG).unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let records: Vec<sumimi_service::models::Revenue> = (0..10)
+        .map(|index| sumimi_service::models::Revenue {
+            website_id: site.id.clone(),
+            visit_id: None,
+            event_id: None,
+            event_name: Some("order".to_string()),
+            currency: "USD".to_string(),
+            revenue: 10.0 + index as f64,
+            created_at: now - chrono::Duration::days(3 + index % 3),
+        })
+        .collect();
+    db.write_revenue(&records).unwrap();
+
+    let hot = |db: &Db| -> i64 {
+        db.with_read(|conn| {
+            let alias = sumimi_service::db::site_alias(&site.id);
+            conn.query_row(
+                &format!("SELECT count(*) FROM {alias}.revenue"),
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(Into::into)
+        })
+        .unwrap()
+    };
+
+    // **The round** — the revenue goes into its own shard.
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+    assert_eq!(hot(&db), 0, "the revenue left the hot file");
+
+    // **The shards hold it** — all ten records.
+    let shards: i64 = db
+        .with_read(|conn| {
+            let glob = db
+                .cold()
+                .site_dir(&site.id)
+                .join("part=*")
+                .join("revenue.sumimi.*.parquet")
+                .to_string_lossy()
+                .replace('\'', "''");
+            Ok(conn
+                .query_row(
+                    &format!("SELECT count(*) FROM read_parquet('{glob}')"),
+                    [],
+                    |row| row.get::<_, i64>(0),
+                )
+                .unwrap_or(0))
+        })
+        .unwrap();
+    assert_eq!(shards, 10, "the shards hold every record");
+}
+
+/// **The profiles go into a shard and come back.**
+///
+/// ⇒ ⇒ **The fourth signal has its own table** ⇒ ⇒ — and the cold tier
+/// takes it like the other three ⇒ ⇒ ⇒.
+#[test]
+fn the_profiles_go_into_a_shard_and_come_back() {
+    let directory = Temp::new("cold-profiles");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let at = (now - chrono::Duration::days(3)).and_utc().timestamp() * 1_000_000_000;
+    let resource = sumimi_service::otel::OtelResource {
+        resource_id: "res-1".to_string(),
+        kind: "service".to_string(),
+        ..Default::default()
+    };
+    let profile = sumimi_service::otel::OtelProfile {
+        resource_id: "res-1".to_string(),
+        scope_name: Some("sumimi".to_string()),
+        profile_id: "00112233445566778899aabbccddeeff".to_string(),
+        start_timestamp: at,
+        duration_nanos: Some(1_000_000),
+        ..Default::default()
+    };
+    db.write_otel(
+        ORG,
+        &[resource],
+        &[],
+        &[],
+        &[],
+        &[profile],
+    )
+    .unwrap();
+
+    // **The round** — the profile goes into a shard.
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+
+    // **The hot file is empty** — and the shard holds it.
+    let (hot, shards) = books_otel(&db, ORG);
+    assert_eq!(hot, 0, "the profile left the hot file");
+    assert_eq!(shards, 1, "the shard holds the profile");
+}
+
+/// **A round without new rows changes nothing.**
+///
+/// ⇒ ⇒ **The seal is idempotent** ⇒ ⇒ — a day that is archived and has no
+/// rows any more is not archived again ⇒ ⇒ ⇒ — and no second shard is
+/// written ⇒ ⇒ ⇒.
+#[test]
+fn a_round_without_new_rows_changes_nothing() {
+    let directory = Temp::new("cold-idempotent");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let site = db.create_website("Example", None, 0, None, sumimi_service::db::NO_ORG).unwrap();
+    db.write_batch(&old_hits(&site.id)).unwrap();
+
+    // **The first round** — the days go into their shards.
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+    let (hot, shards) = books_site(&db, &site.id);
+    assert_eq!(hot + shards, 10, "every row is somewhere");
+
+    // **The second round** — nothing is due, so nothing is written.
+    let second = db.seal_cold(0).unwrap();
+    assert_eq!(second.shards.len(), 0, "no day is due any more");
+    assert_eq!(second.rows, 0, "and no row is sealed");
+
+    // **And the rows are where they were** — not twice.
+    let (hot, shards) = books_site(&db, &site.id);
+    assert_eq!(hot + shards, 10, "every row is still somewhere — once");
+}

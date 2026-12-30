@@ -1534,7 +1534,20 @@ pub fn seal_tree(
         // clock of the day they belong to) ⇒ ⇒ ⇒ — so a day cannot be
         // closed by "the newest row is not in it" ⇒ ⇒ ⇒ (a quiet table would
         // never close its last day) ⇒ ⇒ ⇒.
-        for day in days_with_rows(conn, alias, table)? {
+        // ⇒ ⇒ **The days that have a shard waiting** ⇒ ⇒ — even when they
+        // have no rows left in the hot file ⇒ ⇒ ⇒ (a crash between the
+        // delete and the publication leaves exactly that) ⇒ ⇒ ⇒ — **and
+        // nothing would look at that day again** ⇒ ⇒ ⇒ (it has no rows ⇒ ⇒
+        // ⇒) ⇒ ⇒ ⇒ — so the shard would wait for ever ⇒ ⇒ ⇒.
+        let mut days = days_with_rows(conn, alias, table)?;
+        for day in waiting_days(cold, key) {
+            if !days.contains(&day) {
+                days.push(day);
+            }
+        }
+        days.sort();
+
+        for day in days {
             if day > last {
                 continue;
             }
@@ -1624,6 +1637,48 @@ pub fn seal_tree(
     crate::db::remember_counter(conn, crate::db::VISIT_ID_COUNTER, total.visit_counter)?;
 
     Ok(total)
+}
+
+/// **The days that have a shard waiting** — the days the seal must look at
+/// even when they have no rows left.
+///
+/// ⇒ ⇒ **A crash between the delete and the publication** ⇒ ⇒ — the rows
+/// are gone from the hot file and the shard is in the waiting room ⇒ ⇒ ⇒ —
+/// **and the day has no rows any more** ⇒ ⇒ ⇒ — so the seal would never
+/// come to it again ⇒ ⇒ ⇒ — and the shard would wait for ever ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The names say which day they hold** ⇒ ⇒ — the range is in the name
+/// ⇒ ⇒ ⇒ — so the day is read off the file ⇒ ⇒ ⇒.
+fn waiting_days(cold: &Cold, key: &str) -> Vec<NaiveDate> {
+    let mut days: Vec<NaiveDate> = Vec::new();
+    let Ok(parts) = std::fs::read_dir(cold.site_dir(key)) else {
+        return days;
+    };
+    for part in parts.flatten() {
+        let directory = part.path();
+        if !directory.is_dir() {
+            continue;
+        }
+        let Ok(files) = std::fs::read_dir(directory.join(PENDING)) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let name = file.file_name().to_string_lossy().to_string();
+            let numbers = numbers_of(&name);
+            if numbers.len() < 2 {
+                continue;
+            }
+            // ⇒ ⇒ **The start is in seconds** ⇒ ⇒ — so the day is the epoch's
+            // day ⇒ ⇒ ⇒.
+            let day = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap()
+                + Duration::days(numbers[0].div_euclid(86_400));
+            if !days.contains(&day) {
+                days.push(day);
+            }
+        }
+    }
+    days.sort();
+    days
 }
 
 /// **The days a table still has rows for** — the days the seal looks at.

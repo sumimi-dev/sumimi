@@ -5,6 +5,7 @@
 # ⇒ ⇒ **每一轮都对两笔账** ⇒ ⇒ ⇒ —— 产品读到的（走 API）与实例里的（热表 + 分片）⇒ ⇒ ⇒ ⇒.
 #
 # 用法：ROUNDS=3 PORT=3140 bash service/examples/cold_drill.sh
+#       CRASH=1 ROUNDS=3 PORT=3140 bash service/examples/cold_drill.sh   # 每轮杀一次服务器
 set -u
 
 ROOT=/Users/l/.x-repo/github.com/sumimi-dev/sumimi@feat~otel
@@ -13,21 +14,32 @@ DUDB=${DUDB:-$HOME/.local/bin/dudb}
 PORT=${PORT:-3110}
 ROUNDS=${ROUNDS:-3}
 DATASET=${DATASET:-/tmp/otel-cold}
+# **The crash** ⇒ ⇒ — kill the server in the middle of the round ⇒ ⇒ (the
+# rows that are on the disk must be there when it comes back) ⇒ ⇒ ⇒.
+CRASH=${CRASH:-0}
 FAILED=0
 
 echo "=== the dataset ==="
 ls "$DATASET"/*.pb 2>/dev/null | wc -l | xargs echo "the files:"
 
-for round in $(seq 1 "$ROUNDS"); do
-  DIR=/tmp/cold-drill-$round
-  rm -rf "$DIR"
+# **The instance** ⇒ ⇒ — a new one every round ⇒ ⇒ ⇒ (the old one's files
+# must not answer for the new one) ⇒ ⇒ ⇒.
+start_instance() {
+  local dir=$1
   SUMIMI_APP_URL=/app SUMIMI_JS_DIR=$ROOT/js SUMIMI_ADMIN_PASSWORD=drill-pass \
   SUMIMI_ADMIN_USER=admin SUMIMI_RETENTION_DAYS=90 SUMIMI_COLD_GRACE_DAYS=1 \
   SUMIMI_COLD_INTERVAL_SECS=3 SUMIMI_COLD_MERGE_INTERVAL_SECS=3 \
-    "$ROOT/target/release/sumimi" serve --port $PORT --dir "$DIR" \
-    > "/tmp/cold-drill-$round.log" 2>&1 &
+    "$ROOT/target/release/sumimi" serve --port $PORT --dir "$dir" \
+    >> "/tmp/cold-drill.log" 2>&1 &
   PID=$!
   sleep 6
+}
+
+for round in $(seq 1 "$ROUNDS"); do
+  DIR=/tmp/cold-drill-$round
+  rm -rf "$DIR"
+  : > /tmp/cold-drill.log
+  start_instance "$DIR"
 
   TOKEN=$(curl -s -X POST "http://127.0.0.1:$PORT/api/login" \
     -H 'content-type: application/json' \
@@ -40,6 +52,22 @@ for round in $(seq 1 "$ROUNDS"); do
     --signal all --encoding protobuf --concurrency 4 2>&1 | tee /tmp/cold-drill-sent.txt | tail -3)
 
   # **让它安静一会儿** ⇒ ⇒ —— 让封存的钟敲几次 ⇒ ⇒ ⇒（剧本把间隔设成了 3 秒）⇒ ⇒ ⇒.
+  sleep 12
+
+  # ⇒ ⇒ **The crash** ⇒ ⇒ — the server is killed where it stands ⇒ ⇒ (the
+  # rows that are on the disk have to be there when it comes back) ⇒ ⇒ ⇒.
+  if [ "$CRASH" = "1" ]; then
+    echo "--- the round $round: the crash ---"
+    kill -9 $PID 2>/dev/null
+    wait $PID 2>/dev/null
+    sleep 2
+    start_instance "$DIR"
+    TOKEN=$(curl -s -X POST "http://127.0.0.1:$PORT/api/login" \
+      -H 'content-type: application/json' \
+      -d '{"username":"admin","password":"drill-pass"}' |
+      python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))")
+  fi
+
   sleep 45
 
   echo "--- the round $round: the tree ---"
