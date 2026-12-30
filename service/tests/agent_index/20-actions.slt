@@ -28,6 +28,7 @@ LIMIT 50;
 ----
 Bash	"2026-12-01T10:00:05.000000Z"	"2026-12-01T10:00:06.000000Z"	1000
 Edit	"2026-12-01T10:00:05.000000Z"	"2026-12-01T10:00:07.000000Z"	2000
+Bash	"2026-12-01T10:00:05.000000Z"	"2026-12-01T10:00:07.000000Z"	10
 Agent	"2026-12-01T10:00:09.000000Z"	null	null
 write	"2026-12-01T10:02:01.000000Z"	"2026-12-01T10:02:01.500000Z"	500
 Bash	"2026-12-02T10:00:00.000000Z"	"2026-12-02T10:00:01.000000Z"	1000
@@ -44,7 +45,7 @@ LIMIT 50;
 
 ----
 claude_code	message	6	2
-claude_code	tool_call	4	2
+claude_code	tool_call	5	2
 claude_code	meta	2	1
 claude_code	compaction	1	1
 claude_code	text	1	1
@@ -72,7 +73,7 @@ conv-2	s-other	"2026-12-02T10:00:00.000000Z"	"2026-12-02T10:00:00.000000Z"	1	1	0
 conv-pi	s-pi	"2026-12-01T10:03:00.000000Z"	"2026-12-01T10:03:00.000000Z"	1	0	0
 conv-oc	s-oc	"2026-12-01T10:02:00.000000Z"	"2026-12-01T10:02:01.000000Z"	1	1	0
 conv-cx	s-cx	"2026-12-01T10:01:00.000000Z"	"2026-12-01T10:01:00.000000Z"	1	0	0
-conv-1	s-main	"2026-12-01T10:00:00.000000Z"	"2026-12-01T10:00:10.000000Z"	5	3	1
+conv-1	s-main	"2026-12-01T10:00:00.000000Z"	"2026-12-01T10:00:10.000000Z"	5	4	1
 
 
 # ---- A3. Which producers, and how are they different?
@@ -90,7 +91,7 @@ GROUP BY 1
 ORDER BY 2 DESC, 1;
 
 ----
-claude_code	15	2	6	4	1	1	0
+claude_code	16	2	6	5	1	1	0
 opencode	2	1	1	1	0	0	0
 codex	1	1	1	0	0	0	0
 pi	1	1	1	0	0	0	0
@@ -117,11 +118,9 @@ pi	MiniMax-M3	anthropic	1	20	4
 
 
 # ---- B1. Read one session, in order
-query TTTITTTTI
+query TTTITTI
 SELECT tool_name, kind, agent_id, ord, ts,
-       substr(t_text, 1, 200)     AS text,
-       substr(t_thinking, 1, 200) AS thinking,
-       substr(t_result, 1, 200)   AS result,
+       substr(body, 1, 400) AS body,
        usage_output_tokens
 FROM agent_event
 WHERE session_id = 's-main'
@@ -129,28 +128,27 @@ ORDER BY ts, ord, kind, src_id
 LIMIT 500;
 
 ----
-null	message	null	0	"2026-12-01T10:00:00.000000Z"	null	null	null	50
-	text	null	0	"2026-12-01T10:00:00.000000Z"	hello there	null	null	null
-null	message	null	0	"2026-12-01T10:00:05.000000Z"	null	null	null	80
-	thinking	null	0	"2026-12-01T10:00:05.000000Z"	null	let me check the files	null	null
-Bash	tool_call	null	1	"2026-12-01T10:00:05.000000Z"	null	null	a.txt b.txt	null
-Edit	tool_call	null	2	"2026-12-01T10:00:05.000000Z"	null	null	error: no such file	null
-null	message	null	0	"2026-12-01T10:00:08.000000Z"	null	null	null	60
-null	message	null	0	"2026-12-01T10:00:09.000000Z"	null	null	null	90
-Agent	tool_call	null	0	"2026-12-01T10:00:09.000000Z"	null	null	null	null
-null	message	agent-1	0	"2026-12-01T10:00:10.000000Z"	null	null	null	5
-null	compaction	null	0	null	null	null	null	null
-null	meta	null	0	null	null	null	null	null
-null	meta	null	0	null	null	null	null	null
+null	message	null	0	"2026-12-01T10:00:00.000000Z"	null	50
+	text	null	0	"2026-12-01T10:00:00.000000Z"	hello there	null
+null	message	null	0	"2026-12-01T10:00:05.000000Z"	null	80
+	thinking	null	0	"2026-12-01T10:00:05.000000Z"	let me check the files	null
+Bash	tool_call	null	1	"2026-12-01T10:00:05.000000Z"	a.txt b.txt	null
+Edit	tool_call	null	2	"2026-12-01T10:00:05.000000Z"	error: no such file	null
+Bash	tool_call	null	3	"2026-12-01T10:00:05.000000Z"	The user doesn't want to proceed with this tool use.	null
+null	message	null	0	"2026-12-01T10:00:08.000000Z"	null	60
+null	message	null	0	"2026-12-01T10:00:09.000000Z"	null	90
+Agent	tool_call	null	0	"2026-12-01T10:00:09.000000Z"		null
+null	message	agent-1	0	"2026-12-01T10:00:10.000000Z"	null	5
+null	compaction	null	0	null	null	null
+null	meta	null	0	null	null	null
+null	meta	null	0	null	null	null
 
 
 # ---- B2. Read one turn — the message and its blocks
-query TITTIIIIIII
+query TITTIIIII
 -- claude_code and pi: the blocks carry the message's own src_id
 SELECT kind, ord, tool_name, call_id,
-       length(t_text)     AS text_len,
-       length(t_thinking) AS thinking_len,
-       length(t_result)   AS result_len,
+       length(body) AS body_len,
        usage_input_tokens, usage_output_tokens,
        usage_cache_read_input_tokens, usage_cache_write_input_tokens
 FROM agent_event
@@ -159,20 +157,19 @@ ORDER BY ord, kind
 LIMIT 50;
 
 ----
-message	0	null	null	null	null	null	200	80	2000	500
-thinking	0		null	null	22	null	null	null	null	null
-tool_call	1	Bash	call_1	null	null	11	null	null	null	null
-tool_call	2	Edit	call_2	null	null	19	null	null	null	null
+message	0	null	null	null	200	80	2000	500
+thinking	0		null	25	null	null	null	null
+tool_call	1	Bash	call_1	14	null	null	null	null
+tool_call	2	Edit	call_2	22	null	null	null	null
+tool_call	3	Bash	call_4	55	null	null	null	null
 
 
 # ---- B2. Read one turn — the message and its blocks
-query TITTTTIII
+query TITTTTI
 -- opencode keeps the block's own id in src_id and the message's id in
 -- src_parent_id, so both are tried
 SELECT kind, ord, tool_name, call_id, src_id, src_parent_id,
-       length(t_text)     AS text_len,
-       length(t_thinking) AS thinking_len,
-       length(t_result)   AS result_len
+       length(body) AS body_len
 FROM agent_event
 WHERE session_id = 's-main'
   AND ('a1' = src_id OR 'a1' = src_parent_id)
@@ -180,11 +177,12 @@ ORDER BY ord
 LIMIT 50;
 
 ----
-message	0	null	null	a1	u1	null	null	null
-message	0	null	null	u2	a1	null	null	null
-thinking	0		null	a1	u1	null	22	null
-tool_call	1	Bash	call_1	a1	u1	null	null	11
-tool_call	2	Edit	call_2	a1	u1	null	null	19
+message	0	null	null	a1	u1	null
+message	0	null	null	u2	a1	null
+thinking	0		null	a1	u1	25
+tool_call	1	Bash	call_1	a1	u1	14
+tool_call	2	Edit	call_2	a1	u1	22
+tool_call	3	Bash	call_4	a1	u1	55
 
 
 # ---- B2. Read one turn — the message and its blocks
@@ -201,13 +199,14 @@ LIMIT 50;
 thinking	0		null	"2026-12-01T10:00:05.000000Z"
 tool_call	1	Bash	call_1	"2026-12-01T10:00:05.000000Z"
 tool_call	2	Edit	call_2	"2026-12-01T10:00:05.000000Z"
+tool_call	3	Bash	call_4	"2026-12-01T10:00:05.000000Z"
 
 
 # ---- B3. Read one tool call, with its result
-query TTITTTTTTTTTT
-SELECT tool_name, ts, duration_ms, is_error,
-       in_cmd, cmd_prog, cmd_args, in_file, in_desc, in_extra,
-       substr(t_result, 1, 2000) AS result,
+query TTITTTTTTTT
+SELECT tool_name, ts, duration_ms, status,
+       in_cmd, cmd_prog, in_file, in_desc,
+       substr(body, 1, 2000) AS body,
        substr(result_stderr, 1, 500) AS stderr,
        result_patch
 FROM agent_event
@@ -215,7 +214,7 @@ WHERE kind = 'tool_call' AND call_id = 'call_2'
 LIMIT 5;
 
 ----
-Edit	"2026-12-01T10:00:05.000000Z"	2000	true	null	null	null	/repo/a.txt	fix it	null	error: no such file	no such file	null
+Edit	"2026-12-01T10:00:05.000000Z"	2000	failed	null	null	/repo/a.txt	fix it	error: no such file	no such file	null
 
 
 # ---- B4. What was the model carrying, turn by turn?
@@ -332,11 +331,12 @@ pi	MiniMax-M3	20	null	null	null
 
 
 # ---- C4. Which tools fail?
-query TIIR
+query TIIIR
 SELECT tool_name,
        count(*) AS calls,
-       count(*) FILTER (WHERE is_error) AS failed,
-       round(100.0 * count(*) FILTER (WHERE is_error) / count(*), 1) AS failed_pct
+       count(*) FILTER (WHERE status = 'failed') AS failed,
+       count(*) FILTER (WHERE status = 'blocked_by_user') AS refused,
+       round(100.0 * count(*) FILTER (WHERE status = 'failed') / count(*), 1) AS failed_pct
 FROM agent_event
 WHERE kind = 'tool_call'
 GROUP BY 1
@@ -344,10 +344,10 @@ ORDER BY failed_pct DESC, tool_name
 LIMIT 50;
 
 ----
-Edit	1	1	100.0
-Bash	2	1	50.0
-Agent	1	0	0.0
-write	1	0	0.0
+Edit	1	1	0	100.0
+Bash	3	1	1	33.3
+Agent	1	0	0	0.0
+write	1	0	0	0.0
 
 
 # ---- C5. How long do the calls take?
@@ -365,23 +365,23 @@ LIMIT 50;
 
 ----
 Edit	1	2000.0	2000.0	2000
-Bash	2	1000.0	1000.0	1000
+Bash	3	1000.0	1000.0	1000
 write	1	500.0	500.0	500
 
 
 # ---- C6. What failed, and what did the failure say?
 query TTITTTT
 SELECT ts, tool_name, duration_ms, in_cmd, in_file,
-       substr(t_result, 1, 500) AS result,
+       substr(body, 1, 500) AS body,
        substr(result_stderr, 1, 300) AS stderr
 FROM agent_event
-WHERE kind = 'tool_call' AND is_error
+WHERE kind = 'tool_call' AND status = 'failed'
 ORDER BY ts, call_id
 LIMIT 100;
 
 ----
-"2026-12-01T10:00:05.000000Z"	Edit	2000	null	/repo/a.txt	error: no such file	no such file
-"2026-12-02T10:00:00.000000Z"	Bash	1000	echo hi	null	boom	null
+"2026-12-01T10:00:05.000000Z"	Edit	2000	null	/repo/a.txt	error: no such file	no such file
+"2026-12-02T10:00:00.000000Z"	Bash	1000	echo hi	null	boom	null
 
 
 # ---- C7. Which turns ended badly?
@@ -419,7 +419,7 @@ LIMIT 500;
 
 ----
 "2026-12-01T10:00:00.000000Z"	user	MiniMax-M3	50	1	0
-"2026-12-01T10:00:05.000000Z"	assistant	MiniMax-M3	80	3	1
+"2026-12-01T10:00:05.000000Z"	assistant	MiniMax-M3	80	4	1
 "2026-12-01T10:00:08.000000Z"	user	MiniMax-M3	60	0	1
 "2026-12-01T10:00:09.000000Z"	assistant	MiniMax-M3	90	1	1
 "2026-12-01T10:00:10.000000Z"	assistant	MiniMax-M3	5	0	0
@@ -430,7 +430,7 @@ query TTTTTTTT
 SELECT a.tool_name AS launched_by_tool, a.ts AS launched_at,
        a.call_id AS launched_by_call, a.in_desc,
        b.kind, b.tool_name, b.ts,
-       substr(b.t_text, 1, 200) AS text
+       substr(b.body, 1, 200) AS body
 FROM agent_event b
 JOIN agent_event a ON b.parent_call_id = a.call_id
 WHERE b.agent_id = 'agent-1'
@@ -443,7 +443,7 @@ Agent	"2026-12-01T10:00:09.000000Z"	call_3	do the thing	message	null	"2026-12-01
 
 # ---- D2. What did a sub-agent do, and which call launched it?
 query TTTT
-SELECT kind, tool_name, ts, substr(t_text, 1, 300) AS text
+SELECT kind, tool_name, ts, substr(body, 1, 300) AS body
 FROM agent_event
 WHERE agent_id = 'agent-1'
 ORDER BY ts
@@ -498,7 +498,7 @@ src/a.txt	1	2026-12-01T10:00:07.000Z
 query TIIIIR
 WITH cohort AS (
   SELECT CASE WHEN slug = 'conv-1' THEN 'A' ELSE 'B' END AS arm,
-         session_id, kind, tool_name, is_error, duration_ms, ts,
+         session_id, kind, tool_name, status, duration_ms, ts,
          usage_input_tokens, usage_output_tokens
   FROM agent_event
   WHERE kind IN ('message', 'tool_call')
@@ -508,14 +508,14 @@ SELECT arm,
        count(DISTINCT session_id) AS sessions,
        sum(usage_output_tokens) AS output_tokens,
        count(*) FILTER (WHERE kind='tool_call') AS calls,
-       count(*) FILTER (WHERE is_error) AS failures,
+       count(*) FILTER (WHERE status = 'failed') AS failures,
        quantile_cont(duration_ms, 0.5) AS p50_ms
 FROM cohort
 GROUP BY 1
 ORDER BY 1;
 
 ----
-A	1	285	3	1	1500.0
+A	1	285	4	1	1000.0
 B	1	55	1	1	1000.0
 
 
@@ -524,8 +524,8 @@ query TTIIR
 SELECT CASE WHEN ts < TIMESTAMP '2026-12-02 00:00:00' THEN 'before' ELSE 'after' END AS arm,
        tool_name,
        count(*) AS calls,
-       count(*) FILTER (WHERE is_error) AS failed,
-       round(100.0 * count(*) FILTER (WHERE is_error)/count(*), 1) AS failed_pct
+       count(*) FILTER (WHERE status = 'failed') AS failed,
+       round(100.0 * count(*) FILTER (WHERE status = 'failed')/count(*), 1) AS failed_pct
 FROM agent_event
 WHERE kind = 'tool_call' AND ts BETWEEN TIMESTAMP '2026-12-01 10:00:00' AND TIMESTAMP '2026-12-01 10:00:06'
 GROUP BY 1, 2
@@ -533,7 +533,7 @@ ORDER BY 2, 1
 LIMIT 100;
 
 ----
-before	Bash	1	0	0.0
+before	Bash	2	0	0.0
 before	Edit	1	1	100.0
 
 
@@ -575,7 +575,7 @@ s-other	null	55	"0 months 0 days 0 nanos"	0
 s-oc	null	null	"0 months 0 days 0 nanos"	1
 s-other	MiniMax-M3	null	"0 months 0 days 0 nanos"	1
 s-oc	MiniMax-M3	10	"0 months 0 days 0 nanos"	0
-s-main	null	null	"0 months 0 days 4000000000 nanos"	3
+s-main	null	null	"0 months 0 days 4000000000 nanos"	4
 s-cx	gpt-5-codex	200	"0 months 0 days 0 nanos"	0
 
 
@@ -613,6 +613,7 @@ LIMIT 1000;
 "2026-12-01T10:00:05.000000Z"	claude_code	s-main	null	message	null	null	null
 "2026-12-01T10:00:05.000000Z"	claude_code	s-main	null	tool_call	Bash	ls -la	null
 "2026-12-01T10:00:05.000000Z"	claude_code	s-main	null	tool_call	Edit	null	/repo/a.txt
+"2026-12-01T10:00:05.000000Z"	claude_code	s-main	null	tool_call	Bash	null	null
 
 
 # ---- G2. One person's day
@@ -635,7 +636,7 @@ LIMIT 60;
 # ---- G3. What left the machine?
 query TTTTTTT
 SELECT ts, session_id, tool_name, in_url, in_query, in_desc,
-       substr(t_result, 1, 300) AS result
+       substr(body, 1, 300) AS body
 FROM agent_event
 WHERE kind = 'tool_call'
   AND (in_url <> '' OR in_query <> '' OR in_cmd LIKE '%curl%' OR in_cmd LIKE '%wget%')
@@ -648,16 +649,14 @@ LIMIT 200;
 # ---- H1. Substring search
 query TTTT
 SELECT kind, session_id, ts,
-       substr(coalesce(t_text, t_thinking, t_result), 1, 200) AS hit
+       substr(body, 1, 200) AS hit
 FROM agent_event
-WHERE t_text LIKE '%' || 'hello' || '%'
-   OR t_thinking LIKE '%' || 'hello' || '%'
-   OR t_result LIKE '%' || 'hello' || '%'
+WHERE body LIKE '%' || 'hello' || '%'
 ORDER BY ts DESC, kind, src_id
 LIMIT 50;
 
 ----
-text	s-main	"2026-12-01T10:00:00.000000Z"	hello there
+text	s-main	"2026-12-01T10:00:00.000000Z"	hello there
 
 
 # ---- I1. The compaction boundaries
@@ -680,7 +679,7 @@ SELECT ts,
          WHEN 'message' THEN role
          ELSE kind
        END AS speaker,
-       coalesce(t_text, t_thinking, t_result) AS body,
+       body,
        tool_name,
        duration_ms
 FROM agent_event
@@ -690,14 +689,15 @@ LIMIT 2000;
 
 ----
 "2026-12-01T10:00:00.000000Z"	user	null	null	null
-"2026-12-01T10:00:00.000000Z"	text	hello there		null
+"2026-12-01T10:00:00.000000Z"	text	hello there		null
 "2026-12-01T10:00:05.000000Z"	assistant	null	null	null
-"2026-12-01T10:00:05.000000Z"	thinking	let me check the files		null
-"2026-12-01T10:00:05.000000Z"	tool_call	a.txt b.txt	Bash	1000
-"2026-12-01T10:00:05.000000Z"	tool_call	error: no such file	Edit	2000
+"2026-12-01T10:00:05.000000Z"	thinking	let me check the files		null
+"2026-12-01T10:00:05.000000Z"	tool_call	a.txt b.txt	Bash	1000
+"2026-12-01T10:00:05.000000Z"	tool_call	error: no such file	Edit	2000
+"2026-12-01T10:00:05.000000Z"	tool_call	The user doesn't want to proceed with this tool use.	Bash	10
 "2026-12-01T10:00:08.000000Z"	user	null	null	null
 "2026-12-01T10:00:09.000000Z"	assistant	null	null	null
-"2026-12-01T10:00:09.000000Z"	tool_call	null	Agent	null
+"2026-12-01T10:00:09.000000Z"	tool_call		Agent	null
 "2026-12-01T10:00:10.000000Z"	assistant	null	null	null
 null	compaction	null	null	null
 null	meta	null	null	null
@@ -706,8 +706,8 @@ null	meta	null	null	null
 
 # ---- The morning after
 query TTTTTTT
-SELECT ts, slug, session_id, tool_name, in_cmd, is_error,
-       substr(t_result, 1, 300) AS result
+SELECT ts, slug, session_id, tool_name, in_cmd, status,
+       substr(body, 1, 300) AS body
 FROM agent_event
 WHERE kind = 'tool_call'
   AND ts >= TIMESTAMP '2026-12-01 00:00:00' AND ts < TIMESTAMP '2026-12-01 00:00:00' + INTERVAL 1 DAY
@@ -755,16 +755,16 @@ WITH last_edit AS (
   WHERE kind = 'tool_call' AND in_file = '/repo/a.txt'
     AND tool_name IN ('Edit', 'Write', 'edit', 'write')
 )
-SELECT ts, tool_name, in_cmd, is_error
+SELECT ts, tool_name, in_cmd, status
 FROM agent_event
 WHERE kind = 'tool_call' AND ts > (SELECT ts FROM last_edit)
 ORDER BY ts, call_id
 LIMIT 50;
 
 ----
-"2026-12-01T10:00:09.000000Z"	Agent	null	false
-"2026-12-01T10:02:01.000000Z"	write	null	false
-"2026-12-02T10:00:00.000000Z"	Bash	echo hi	true
+"2026-12-01T10:00:09.000000Z"	Agent	null	ok
+"2026-12-01T10:02:01.000000Z"	write	null	ok
+"2026-12-02T10:00:00.000000Z"	Bash	echo hi	failed
 
 
 # ---- The incident
@@ -772,7 +772,7 @@ query TTTT
 WITH c AS (SELECT session_id, ts FROM agent_event
            WHERE kind = 'tool_call' AND call_id = 'call_2')
 SELECT (SELECT ts FROM c) AS call_ts, u.ts AS the_user_said_at, u.role,
-       substr(u.t_text, 1, 300) AS the_user_said
+       substr(u.body, 1, 300) AS the_user_said
 FROM agent_event u, c
 WHERE u.kind = 'message' AND u.session_id = c.session_id
   AND u.role = 'user' AND u.ts <= c.ts
@@ -785,7 +785,7 @@ LIMIT 1;
 
 # ---- The incident
 query TTTTTT
-SELECT ts, slug, session_id, cwd, in_cmd, is_error
+SELECT ts, slug, session_id, cwd, in_cmd, status
 FROM agent_event
 WHERE kind = 'tool_call' AND in_cmd LIKE '%rm %'
   AND cwd LIKE '%prod%'
@@ -798,11 +798,9 @@ LIMIT 50;
 # ---- The incident
 query TTTT
 SELECT ts, session_id, kind,
-       substr(coalesce(t_text, t_thinking, t_result), 1, 200) AS hit
+       substr(body, 1, 200) AS hit
 FROM agent_event
-WHERE t_text LIKE '%sk-%'
-   OR t_thinking LIKE '%sk-%'
-   OR t_result LIKE '%sk-%'
+WHERE body LIKE '%sk-%'
 ORDER BY ts DESC, src_id
 LIMIT 50;
 
@@ -831,7 +829,7 @@ ORDER BY span_s DESC, session_id
 LIMIT 20;
 
 ----
-conv-1	s-main	10.0	3
+conv-1	s-main	10.0	4
 conv-oc	s-oc	1.0	1
 conv-cx	s-cx	0.0	0
 conv-2	s-other	0.0	1

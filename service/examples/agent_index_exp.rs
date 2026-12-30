@@ -74,7 +74,21 @@ CREATE TABLE agent_event (
     parent_call_id VARCHAR,
     -- **what this row is**
     kind           VARCHAR,
+    -- **the row's class** — the kind, refined into one vocabulary the four
+    -- producers share: prompt / message / text / thinking / tool /
+    -- compaction / meta.
+    type           VARCHAR,
+    -- **how it ended** — five states and no more: ok / failed /
+    -- blocked_by_user / interrupted.
+    status         VARCHAR,
     ord            SMALLINT,
+    -- **the turn this row belongs to** — the last user input before it.
+    -- A turn is a unit the producers themselves use (Claude Code's
+    -- `interaction`, Codex's turn), so it is a unit we can share.
+    turn_id        VARCHAR,
+    -- **the prompt this row answers** — the transcript's own `promptId`.
+    -- It is the one id the producers also publish (`prompt.id`).
+    prompt_id      VARCHAR,
     -- **the message's own attributes** (on the message row)
     msg_type       VARCHAR,
     role           VARCHAR,
@@ -101,20 +115,20 @@ CREATE TABLE agent_event (
     -- **the block's own attributes**
     call_id        VARCHAR,
     tool_name      VARCHAR,
-    t_text         VARCHAR,
-    t_thinking     VARCHAR,
+    -- **the payload — one column.** What was said, what was thought, what
+    -- was asked, what came back: four segments, always four, so the column
+    -- stays one kind of thing. (Measured: a column whose shape varies with
+    -- the row's kind compresses worse than four fixed columns, because the
+    -- compressor sees less of itself.)
+    body           VARCHAR,
     t_thinking_sig VARCHAR,
-    t_result       VARCHAR,
     in_cmd         VARCHAR,
     cmd_prog       VARCHAR,
-    cmd_args       VARCHAR,
     in_file        VARCHAR,
     in_pattern     VARCHAR,
     in_url         VARCHAR,
     in_query       VARCHAR,
     in_desc        VARCHAR,
-    in_extra       VARCHAR,
-    is_error       BOOLEAN,
     ts_result      TIMESTAMP,
     duration_ms    BIGINT,
     result_stderr    VARCHAR,
@@ -124,6 +138,67 @@ CREATE TABLE agent_event (
     attrs          VARCHAR
 );
 ";
+
+/// **The separator between the payload's segments** — a control character,
+/// so it cannot occur in the text it separates.
+const SEGMENT: char = '\u{1f}';
+
+/// **The row's payload — one column, four segments, always four.**
+///
+/// The segments are: what was said, what was thought, what was asked, what
+/// came back. The count never changes, so the column is one kind of thing.
+fn body_of(
+    text: Option<&str>,
+    thinking: Option<&str>,
+    extra: Option<&str>,
+    result: Option<&str>,
+) -> String {
+    format!(
+        "{}{}{}{}{}{}{}",
+        text.unwrap_or(""),
+        SEGMENT,
+        thinking.unwrap_or(""),
+        SEGMENT,
+        extra.unwrap_or(""),
+        SEGMENT,
+        result.unwrap_or("")
+    )
+}
+
+/// **What this row is** — the kind, refined into one vocabulary.
+fn type_of(kind: &str, role: Option<&str>) -> String {
+    match kind {
+        "message" => match role {
+            Some("user") => "prompt",
+            _ => "message",
+        },
+        "text" => "text",
+        "thinking" => "thinking",
+        "tool_call" => "tool",
+        "compaction" => "compaction",
+        _ => "meta",
+    }
+    .to_string()
+}
+
+/// **How it ended** — five states and no more.
+///
+/// The two that matter are the ones a boolean cannot tell apart: a call
+/// the user refused is not a call that failed.
+fn status_of(is_error: bool, interrupted: bool, result: Option<&str>) -> String {
+    if let Some(r) = result {
+        if r.starts_with("The user doesn't want to proceed") || r.contains("requires approval") {
+            return "blocked_by_user".to_string();
+        }
+    }
+    if interrupted {
+        return "interrupted".to_string();
+    }
+    if is_error {
+        return "failed".to_string();
+    }
+    "ok".to_string()
+}
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
@@ -579,6 +654,8 @@ fn write_rows(
     // counted eight times. A message is one row: the first copy wins
     // (the parent's own file is read first), and the copies are skipped.
     let mut seen: HashSet<(String, String)> = HashSet::new();
+    // **The turn each session is in** — the last user input before it.
+    let mut turn_anchor: HashMap<String, String> = HashMap::new();
     for path in files {
         let Ok(text) = fs::read_to_string(path) else { continue };
         for line in text.lines() {
@@ -626,6 +703,7 @@ fn write_rows(
                     src_parent_id: src_parent_id.clone(),
                     parent_call_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                     kind: kind.to_string(),
+                    turn_id: turn_anchor.get(&session).cloned(),
                     msg_type: Some(line_type.to_string()),
                     is_sidechain: v.get("isSidechain").and_then(Value::as_bool),
                     user_type: v.get("userType").and_then(Value::as_str).map(str::to_string),
@@ -644,6 +722,14 @@ fn write_rows(
             }
 
             // ---- the message row ----------------------------------------
+            // **A line that only carries a tool's answer is not a message.**
+            // Claude Code hands the result back as a user line; the result
+            // itself is already on the call row. Keeping both would keep the
+            // same fact twice — 128,927 rows of nothing but ids and a
+            // timestamp.
+            if line_type == "user" && carries_tool_result(&v) {
+                continue;
+            }
             let msg = v.get("message");
             let usage = msg.and_then(|m| m.get("usage"));
             let g = |k: &str| {
@@ -658,6 +744,14 @@ fn write_rows(
                 .and_then(|d| d.get("thinking_tokens"))
                 .and_then(Value::as_i64)
                 .unwrap_or(0);
+            let role = msg.and_then(|m| m.get("role")).and_then(Value::as_str).map(str::to_string);
+            // **A turn starts at a user input.** The producers count their
+            // turns the same way — Claude Code's `interaction` span, Codex's
+            // turn — and we measured both boundaries against the transcripts
+            // and they agree.
+            if role.as_deref() == Some("user") {
+                turn_anchor.insert(session.clone(), src_id.clone());
+            }
             let r = Row {
                 producer: PRODUCER.to_string(),
                 producer_version: v.get("version").and_then(Value::as_str).map(str::to_string),
@@ -668,6 +762,8 @@ fn write_rows(
                 src_parent_id: src_parent_id.clone(),
                 parent_call_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                 kind: "message".to_string(),
+                turn_id: turn_anchor.get(&session).cloned(),
+                prompt_id: v.get("promptId").and_then(Value::as_str).map(str::to_string),
                 msg_type: Some(line_type.to_string()),
                 is_sidechain: v.get("isSidechain").and_then(Value::as_bool),
                 user_type: v.get("userType").and_then(Value::as_str).map(str::to_string),
@@ -684,7 +780,7 @@ fn write_rows(
                     .map(str::to_string),
                 stop_reason: msg.and_then(|m| m.get("stop_reason")).and_then(Value::as_str).map(str::to_string),
                 is_api_error: v.get("isApiErrorMessage").and_then(Value::as_bool),
-                role: msg.and_then(|m| m.get("role")).and_then(Value::as_str).map(str::to_string),
+                role,
                 model: msg.and_then(|m| m.get("model")).and_then(Value::as_str).map(str::to_string),
                 ts: Some(ts),
                 usage_input_tokens: Some(g("input_tokens")),
@@ -781,14 +877,13 @@ fn write_rows(
                     }
                     _ => None,
                 };
-                let (cmd_prog, cmd_args) = match cmd.as_deref() {
-                    Some(c) => {
-                        let mut parts = c.splitn(2, char::is_whitespace);
-                        let prog = parts.next().unwrap_or_default().to_string();
-                        let args = parts.next().unwrap_or_default().trim().to_string();
-                        (Some(prog), if args.is_empty() { None } else { Some(args) })
-                    }
-                    None => (None, None),
+                // **The program's name** — the head of the command line.
+                // The arguments are not a column of their own: they are
+                // already inside `in_cmd`, and a second copy cost eight
+                // megabytes for nothing.
+                let cmd_prog = match cmd.as_deref() {
+                    Some(c) => Some(c.split_whitespace().next().unwrap_or_default().to_string()),
+                    None => None,
                 };
                 let (t_text, t_thinking) = if kind == "thinking" {
                     (None, body.clone())
@@ -845,6 +940,7 @@ fn write_rows(
                     src_parent_id: src_parent_id.clone(),
                     parent_call_id: launched.get(&(session.clone(), agent_id.clone())).cloned(),
                     kind: kind.to_string(),
+                    turn_id: turn_anchor.get(&session).cloned(),
                     ord,
                     msg_type: Some(line_type.to_string()),
                     call_id: Some(block_id.to_string()),
@@ -855,7 +951,6 @@ fn write_rows(
                     t_result,
                     in_cmd: cmd,
                     cmd_prog,
-                    cmd_args,
                     in_file: file,
                     in_pattern: pattern,
                     in_url: url,
@@ -1178,7 +1273,7 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                                 .and_then(|a| serde_json::from_str::<Value>(a).ok());
                             let (cmd, file, pattern, url, desc) = codex_args(args.as_ref());
                             let in_extra = codex_extra(args.as_ref());
-                            let (cmd_prog, cmd_args) = split_command(cmd.as_deref());
+                            let cmd_prog = split_command(cmd.as_deref());
                             let (ts_result, t_result, err) =
                                 match results.get(&(session.clone(), call_id.clone())) {
                                     Some((rts, rtext, rerr, ..)) => (
@@ -1202,7 +1297,6 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                                 t_result,
                                 in_cmd: cmd,
                                 cmd_prog,
-                                cmd_args,
                                 in_file: file,
                                 in_pattern: pattern,
                                 in_url: url,
@@ -1565,7 +1659,7 @@ fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                 };
                 let (cmd, file, pattern, url, desc) = pi_args(extra.as_ref());
                 let in_extra = pi_extra(extra.as_ref());
-                let (cmd_prog, cmd_args) = split_command(cmd.as_deref());
+                let cmd_prog = split_command(cmd.as_deref());
                 let (t_text, t_thinking) = if bkind == "thinking" {
                     (None, body.clone())
                 } else {
@@ -1606,7 +1700,6 @@ fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     t_result,
                     in_cmd: cmd,
                     cmd_prog,
-                    cmd_args,
                     in_file: file,
                     in_pattern: pattern,
                     in_url: url,
@@ -1899,7 +1992,7 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                     let input = state.and_then(|s| s.get("input")).cloned();
                     let (cmd, file, pattern, url, desc) = opencode_args(input.as_ref());
                     let in_extra = opencode_extra(input.as_ref());
-                    let (cmd_prog, cmd_args) = split_command(cmd.as_deref());
+                    let cmd_prog = split_command(cmd.as_deref());
                     let output = state
                         .and_then(|s| s.get("output"))
                         .map(|o| match o {
@@ -1931,7 +2024,6 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                         t_result: output,
                         in_cmd: cmd,
                         cmd_prog,
-                        cmd_args,
                         in_file: file,
                         in_pattern: pattern,
                         in_url: url,
@@ -2009,12 +2101,23 @@ fn opencode_extra(input: Option<&Value>) -> Option<String> {
 }
 
 /// **A command, split into its program and its arguments.**
-fn split_command(cmd: Option<&str>) -> (Option<String>, Option<String>) {
-    let Some(c) = cmd else { return (None, None) };
-    let mut parts = c.splitn(2, char::is_whitespace);
-    let prog = parts.next().unwrap_or_default().to_string();
-    let args = parts.next().unwrap_or_default().trim().to_string();
-    (Some(prog), if args.is_empty() { None } else { Some(args) })
+fn split_command(cmd: Option<&str>) -> Option<String> {
+    let c = cmd?;
+    Some(c.split_whitespace().next().unwrap_or_default().to_string())
+}
+
+/// **Does this line only carry a tool's answer?**
+///
+/// Claude Code hands a tool's result back as a *user* line. The result
+/// itself is already on the call row — the row that says what was called
+/// and what came back — so the line that carries it says nothing else.
+/// It is the same fact twice, and the table keeps it once.
+fn carries_tool_result(v: &Value) -> bool {
+    let Some(msg) = v.get("message") else { return false };
+    let Some(Value::Array(items)) = msg.get("content") else { return false };
+    items.iter().any(|c| {
+        c.get("type").and_then(Value::as_str) == Some("tool_result")
+    })
 }
 
 /// **A timestamp, in milliseconds.**
@@ -2039,6 +2142,10 @@ struct Row {
     parent_call_id: Option<String>,
     kind: String,
     ord: i16,
+    /// **The turn this row belongs to** — the last user input before it.
+    turn_id: Option<String>,
+    /// **The prompt this row answers** — the transcript's own `promptId`.
+    prompt_id: Option<String>,
     msg_type: Option<String>,
     role: Option<String>,
     model: Option<String>,
@@ -2063,13 +2170,15 @@ struct Row {
     permission_mode: Option<String>,
     call_id: Option<String>,
     tool_name: Option<String>,
+    /// **The payload, carried in four parts** — what was said, what was
+    /// thought, what was asked, what came back. The table has one column
+    /// for all four; the parts are joined there, in `append`.
     t_text: Option<String>,
     t_thinking: Option<String>,
     t_thinking_sig: Option<String>,
     t_result: Option<String>,
     in_cmd: Option<String>,
     cmd_prog: Option<String>,
-    cmd_args: Option<String>,
     in_file: Option<String>,
     in_pattern: Option<String>,
     in_url: Option<String>,
@@ -2093,7 +2202,14 @@ fn append(app: &mut duckdb::Appender, r: &Row) -> Result<()> {
         r.producer, r.producer_version, r.provider,
         r.session_id, r.agent_id, r.slug, r.src_id, r.src_parent_id,
         r.parent_session_id, r.parent_call_id,
-        r.kind, r.ord,
+        r.kind,
+        type_of(&r.kind, r.role.as_deref()),
+        status_of(
+            r.is_error.unwrap_or(false),
+            r.result_interrupted.unwrap_or(false),
+            r.t_result.as_deref(),
+        ),
+        r.ord, r.turn_id, r.prompt_id,
         r.msg_type, r.role, r.model, r.ts,
         r.usage_input_tokens, r.usage_output_tokens,
         r.usage_cache_read_input_tokens, r.usage_cache_write_input_tokens,
@@ -2102,10 +2218,17 @@ fn append(app: &mut duckdb::Appender, r: &Row) -> Result<()> {
         r.cwd, r.git_branch, r.is_sidechain, r.user_type, r.entrypoint,
         r.request_id, r.response_id, r.service_tier, r.stop_reason, r.is_api_error,
         r.permission_mode,
-        r.call_id, r.tool_name, r.t_text, r.t_thinking, r.t_thinking_sig, r.t_result,
-        r.in_cmd, r.cmd_prog, r.cmd_args, r.in_file, r.in_pattern, r.in_url, r.in_query,
-        r.in_desc, r.in_extra,
-        r.is_error, r.ts_result, r.duration_ms,
+        r.call_id, r.tool_name,
+        body_of(
+            r.t_text.as_deref(),
+            r.t_thinking.as_deref(),
+            r.in_extra.as_deref(),
+            r.t_result.as_deref(),
+        ),
+        r.t_thinking_sig,
+        r.in_cmd, r.cmd_prog, r.in_file, r.in_pattern, r.in_url, r.in_query,
+        r.in_desc,
+        r.ts_result, r.duration_ms,
         r.result_stderr, r.result_original, r.result_patch, r.result_interrupted,
         r.attrs,
     ])?;
@@ -2128,11 +2251,13 @@ fn questions() -> Vec<(&'static str, &'static str)> {
     vec![
         ("the sessions, newest first", "SELECT slug, count(*) FROM agent_event WHERE kind='message' GROUP BY 1 ORDER BY 1 DESC LIMIT 1"),
         ("the cost of one session", "SELECT model, sum(usage_output_tokens), sum(usage_cache_read_input_tokens) FROM agent_event WHERE kind='message' AND session_id=(SELECT session_id FROM agent_event WHERE kind='message' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1) GROUP BY 1"),
-        ("the calls that failed", "SELECT tool_name, count(*) FROM agent_event WHERE kind='tool_call' AND is_error GROUP BY 1 ORDER BY 2 DESC LIMIT 1"),
+        ("the calls that failed", "SELECT tool_name, count(*) FROM agent_event WHERE type='tool' AND status='failed' GROUP BY 1 ORDER BY 2 DESC LIMIT 1"),
+        ("the calls the user refused", "SELECT tool_name, count(*) FROM agent_event WHERE status='blocked_by_user' GROUP BY 1 ORDER BY 2 DESC LIMIT 1"),
         ("the slowest calls", "SELECT tool_name, duration_ms FROM agent_event WHERE kind='tool_call' ORDER BY duration_ms DESC LIMIT 1"),
         ("who touched a file", "SELECT tool_name, count(*) FROM agent_event WHERE in_file IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 1"),
-        ("a search through the text", "SELECT count(*) FROM agent_event WHERE t_text LIKE '%DuckDB%' OR t_thinking LIKE '%DuckDB%'"),
-        ("the thinking, by session", "SELECT slug, sum(length(t_thinking)) FROM agent_event WHERE kind='thinking' GROUP BY 1 ORDER BY 2 DESC LIMIT 1"),
+        ("a search through the text", "SELECT count(*) FROM agent_event WHERE body LIKE '%DuckDB%'"),
+        ("the thinking, by session", "SELECT slug, sum(length(body)) FROM agent_event WHERE type='thinking' GROUP BY 1 ORDER BY 2 DESC LIMIT 1"),
+        ("the turns", "SELECT count(DISTINCT turn_id) FROM agent_event WHERE turn_id <> ''"),
         ("the sub-agents", "SELECT count(DISTINCT agent_id) FROM agent_event WHERE agent_id <> ''"),
         ("what each agent did", "SELECT producer, kind, count(*) FROM agent_event GROUP BY 1, 2 ORDER BY 1, 3 DESC"),
         ("the tokens, per agent", "SELECT producer, sum(usage_input_tokens), sum(usage_output_tokens), sum(usage_cache_read_input_tokens) FROM agent_event WHERE kind = 'message' GROUP BY 1 ORDER BY 1"),
@@ -2172,7 +2297,7 @@ fn rest_of_line(v: &Value, msg: Option<&Value>) -> Option<String> {
                 "uuid" | "parentUuid" | "sessionId" | "agentId" | "slug" | "cwd"
                 | "gitBranch" | "timestamp" | "type" | "isSidechain" | "userType"
                 | "entrypoint" | "version" | "requestId" | "permissionMode" | "message"
-                | "toolUseResult"
+                | "toolUseResult" | "promptId"
             ) {
                 continue;
             }

@@ -89,19 +89,57 @@ for.
 
 **What an agent may rely on, without reading the collector's source.**
 
-### 1.1 Six kinds of row
+### 1.1 Six kinds of row, and the two that say which
 
 One table. The transcripts are JSONL — a line per message, a message
 carrying a list of blocks — and the index takes both apart.
 
-| `kind` | one row is | it carries |
-|---|---|---|
-| `message` | one message | its id, role, model, moment, **its tokens** |
-| `text` | one block of prose | the words |
-| `thinking` | one block of thinking | the model's thinking |
-| `tool_call` | one tool call | **the call and its result together** |
-| `compaction` | one compaction boundary | the payload in the open column |
-| `meta` | one metadata line | the title, the permission mode, the last prompt |
+| `kind` | `type` | one row is | it carries |
+|---|---|---|---|
+| `message` | `prompt` / `message` | one message | its id, role, model, moment, **its tokens** |
+| `text` | `text` | one block of prose | the words |
+| `thinking` | `thinking` | one block of thinking | the model's thinking |
+| `tool_call` | `tool` | one tool call | **the call and its result together** |
+| `compaction` | `compaction` | one compaction boundary | the payload in the open column |
+| `meta` | `meta` | one metadata line | the title, the permission mode, the last prompt |
+
+**`type` is the kind, refined into one vocabulary the four producers
+share.** `kind` says what the source called it; `type` says what it is.
+`status` says how it ended — `ok`, `failed`, `blocked_by_user`,
+`interrupted` — and **a call the user refused is not a call that
+failed** (that distinction used to be a boolean, and it was wrong:
+17 refusals were counted as failures).
+
+**`turn_id` says which turn the row belongs to** — the last user input
+before it. The producers count their turns the same way (Claude Code's
+`interaction`, Codex's turn), and we measured their boundaries against
+the transcripts: they agree.
+
+**`prompt_id` is the prompt's own id** — the transcript's `promptId`,
+which is the same id the producers publish (`prompt.id`), so a row of
+ours can be joined with a row of theirs.
+
+### 1.1b The payload — one column
+
+**Everything a row has to say, in one column, `body`.** Four segments,
+always four, separated by a control character:
+
+```
+what was said │ what was thought │ what was asked │ what came back
+```
+
+⇒ ⇒ **Why one column and not four.** The compressor works per column, so
+a column that holds a request and its answer lets the second half be
+matched against the first. Measured on the real corpus: the tool rows'
+input and output in one column are **10.3% smaller** than in two. (And
+measured the other way: a column whose *shape* varies with the row's
+kind — two segments here, one there — compresses **worse** than four
+fixed columns, which is why the count never changes.)
+
+⇒ ⇒ **The cost**: a question about the words is now a `LIKE` over a
+column that holds more than the words. The columns that answer
+questions without reading the payload are still columns — `tool_name`,
+`in_file`, `in_cmd`, `status`, `usage_*`, `ts`.
 
 ### 1.2 The seven invariants
 
@@ -110,8 +148,8 @@ carrying a list of blocks — and the index takes both apart.
    over `kind='message'` counts each turn exactly once.
 2. **The result belongs to the call.** A tool's output is not the user's
    words; it is the tool's answer. It is folded into the call row, so
-   `is_error`, `duration_ms` and `t_result` are column predicates on one
-   row per call.
+   `status`, `duration_ms` and `body` are column predicates on one row
+   per call.
 3. **A message is one row.** Claude Code copies the parent's lines into
    every sub-agent's file — one message arrived eight times on this
    machine, and its tokens were counted eight times. The copies are
@@ -397,10 +435,10 @@ columns most likely to be compared (cost, duration, failures) are
 exactly the ones that differ.
 
 The uniform ones, the safe ones: `ts` · `cwd` · `git_branch` · `kind` ·
-`role` · `tool_name` · `is_error` · `t_text` · `t_thinking` ·
-`t_result` · `in_file` · `in_cmd` · `usage_*` (on the message rows) ·
-`src_id` (as the source's own name) · `session_id` · `slug` (where it
-exists).
+`type` · `status` · `role` · `tool_name` · `body` · `in_file` ·
+`in_cmd` · `usage_*` (on the message rows) · `src_id` (as the source's
+own name) · `session_id` · `slug` (where it exists) · `turn_id` (where
+the producer says where a turn starts).
 
 ---
 
@@ -487,9 +525,7 @@ that is how a wrong price gets charged.
 
 ```sql
 SELECT tool_name, kind, agent_id, ord, ts,
-       substr(t_text, 1, 200)     AS text,
-       substr(t_thinking, 1, 200) AS thinking,
-       substr(t_result, 1, 200)   AS result,
+       substr(body, 1, 400) AS body,
        usage_output_tokens
 FROM agent_event
 WHERE session_id = $SESSION_ID
@@ -505,9 +541,7 @@ For the conversation alone, add `AND agent_id = ''`.
 ```sql
 -- claude_code and pi: the blocks carry the message's own src_id
 SELECT kind, ord, tool_name, call_id,
-       length(t_text)     AS text_len,
-       length(t_thinking) AS thinking_len,
-       length(t_result)   AS result_len,
+       length(body) AS body_len,
        usage_input_tokens, usage_output_tokens,
        usage_cache_read_input_tokens, usage_cache_write_input_tokens
 FROM agent_event
@@ -527,9 +561,7 @@ is the single most useful join in the table, and it covers 96,367 of the
 -- opencode keeps the block's own id in src_id and the message's id in
 -- src_parent_id, so both are tried
 SELECT kind, ord, tool_name, call_id, src_id, src_parent_id,
-       length(t_text)     AS text_len,
-       length(t_thinking) AS thinking_len,
-       length(t_result)   AS result_len
+       length(body) AS body_len
 FROM agent_event
 WHERE session_id = $SESSION_ID
   AND ($SRC_ID = src_id OR $SRC_ID = src_parent_id)
@@ -556,9 +588,9 @@ forms.)
 #### B3. Read one tool call, with its result
 
 ```sql
-SELECT tool_name, ts, duration_ms, is_error,
-       in_cmd, cmd_prog, cmd_args, in_file, in_desc, in_extra,
-       substr(t_result, 1, 2000) AS result,
+SELECT tool_name, ts, duration_ms, status,
+       in_cmd, cmd_prog, in_file, in_desc,
+       substr(body, 1, 2000) AS body,
        substr(result_stderr, 1, 500) AS stderr,
        result_patch
 FROM agent_event
@@ -567,9 +599,10 @@ LIMIT 5;
 ```
 
 *works.* The input is split into columns (`in_cmd`, `cmd_prog`,
-`cmd_args`, `in_file`, `in_pattern`, `in_url`, `in_query`, `in_desc`,
-`in_extra`) so the *questions* are column predicates, not string
-matching. `in_extra` holds whatever was left over.
+`in_file`, `in_pattern`, `in_url`, `in_query`, `in_desc`) so the
+*questions* are column predicates, not string matching. Whatever the
+input was that has no column of its own is in the payload's third
+segment — the request, in the same column as the answer.
 
 #### B4. What was the model carrying, turn by turn?
 
@@ -684,8 +717,9 @@ output tokens differ by 1.3x.
 ```sql
 SELECT tool_name,
        count(*) AS calls,
-       count(*) FILTER (WHERE is_error) AS failed,
-       round(100.0 * count(*) FILTER (WHERE is_error) / count(*), 1) AS failed_pct
+       count(*) FILTER (WHERE status = 'failed') AS failed,
+       count(*) FILTER (WHERE status = 'blocked_by_user') AS refused,
+       round(100.0 * count(*) FILTER (WHERE status = 'failed') / count(*), 1) AS failed_pct
 FROM agent_event
 WHERE kind = 'tool_call'
 GROUP BY 1
@@ -693,7 +727,7 @@ ORDER BY failed_pct DESC, tool_name
 LIMIT 50;
 ```
 
-*works.* `kind='tool_call'` is not optional: `is_error` is `false` (not
+*works.* `kind='tool_call'` is not optional: `status` is `ok` (not
 NULL) on the text and thinking rows, so without it the denominator
 becomes every row in the table (§4, trap 2).
 
@@ -720,16 +754,16 @@ second.
 
 ```sql
 SELECT ts, tool_name, duration_ms, in_cmd, in_file,
-       substr(t_result, 1, 500) AS result,
+       substr(body, 1, 500) AS body,
        substr(result_stderr, 1, 300) AS stderr
 FROM agent_event
-WHERE kind = 'tool_call' AND is_error
+WHERE kind = 'tool_call' AND status = 'failed'
 ORDER BY ts, call_id
 LIMIT 100;
 ```
 
-*works.* The failure taxonomy is the tool's own words, in `t_result` or
-`result_stderr`.
+*works.* The failure taxonomy is the tool's own words, in the payload's
+fourth segment or in `result_stderr`.
 
 #### C7. Which turns ended badly?
 
@@ -776,7 +810,7 @@ live in the same `session_id`.
 SELECT a.tool_name AS launched_by_tool, a.ts AS launched_at,
        a.call_id AS launched_by_call, a.in_desc,
        b.kind, b.tool_name, b.ts,
-       substr(b.t_text, 1, 200) AS text
+       substr(b.body, 1, 200) AS body
 FROM agent_event b
 JOIN agent_event a ON b.parent_call_id = a.call_id
 WHERE b.agent_id = $AGENT_ID
@@ -792,7 +826,7 @@ the attach is a whole-file property, so it holds as the corpus grows.)
 For the sub-agent's own rows, without the join:
 
 ```sql
-SELECT kind, tool_name, ts, substr(t_text, 1, 300) AS text
+SELECT kind, tool_name, ts, substr(body, 1, 300) AS body
 FROM agent_event
 WHERE agent_id = $AGENT_ID
 ORDER BY ts
@@ -849,7 +883,7 @@ query is a scan.
 ```sql
 WITH cohort AS (
   SELECT CASE WHEN slug = $SLUG_A THEN 'A' ELSE 'B' END AS arm,
-         session_id, kind, tool_name, is_error, duration_ms, ts,
+         session_id, kind, tool_name, status, duration_ms, ts,
          usage_input_tokens, usage_output_tokens
   FROM agent_event
   WHERE kind IN ('message', 'tool_call')
@@ -859,7 +893,7 @@ SELECT arm,
        count(DISTINCT session_id) AS sessions,
        sum(usage_output_tokens) AS output_tokens,
        count(*) FILTER (WHERE kind='tool_call') AS calls,
-       count(*) FILTER (WHERE is_error) AS failures,
+       count(*) FILTER (WHERE status = 'failed') AS failures,
        quantile_cont(duration_ms, 0.5) AS p50_ms
 FROM cohort
 GROUP BY 1
@@ -876,8 +910,8 @@ by construction.
 SELECT CASE WHEN ts < $CUTOFF THEN 'before' ELSE 'after' END AS arm,
        tool_name,
        count(*) AS calls,
-       count(*) FILTER (WHERE is_error) AS failed,
-       round(100.0 * count(*) FILTER (WHERE is_error)/count(*), 1) AS failed_pct
+       count(*) FILTER (WHERE status = 'failed') AS failed,
+       round(100.0 * count(*) FILTER (WHERE status = 'failed')/count(*), 1) AS failed_pct
 FROM agent_event
 WHERE kind = 'tool_call' AND ts BETWEEN $FROM AND $TO
 GROUP BY 1, 2
@@ -985,7 +1019,7 @@ does not need one: the transcripts do not carry a stable user id either).
 
 ```sql
 SELECT ts, session_id, tool_name, in_url, in_query, in_desc,
-       substr(t_result, 1, 300) AS result
+       substr(body, 1, 300) AS body
 FROM agent_event
 WHERE kind = 'tool_call'
   AND (in_url <> '' OR in_query <> '' OR in_cmd LIKE '%curl%' OR in_cmd LIKE '%wget%')
@@ -994,8 +1028,8 @@ LIMIT 200;
 ```
 
 *partial.* The table records the URL the tool was given — but **the
-table also holds the payloads that went out and came back**, in `t_text`,
-`t_thinking` and `t_result`. 415 rows carry `in_query` and 257 carry
+table also holds the payloads that went out and came back**, in one
+column, `body`. 415 rows carry `in_query` and 257 carry
 `in_url`, so the *egress* question is answerable; the *secrets* question
 is not, because the answer to "what was in the payload" is "everything
 is still on disk, in the clear". That is a design gap, not a query gap
@@ -1007,11 +1041,9 @@ is still on disk, in the clear". That is a design gap, not a query gap
 
 ```sql
 SELECT kind, session_id, ts,
-       substr(coalesce(t_text, t_thinking, t_result), 1, 200) AS hit
+       substr(body, 1, 200) AS hit
 FROM agent_event
-WHERE t_text LIKE '%' || $Q || '%'
-   OR t_thinking LIKE '%' || $Q || '%'
-   OR t_result LIKE '%' || $Q || '%'
+WHERE body LIKE '%' || $Q || '%'
 ORDER BY ts DESC, kind, src_id
 LIMIT 50;
 ```
@@ -1060,7 +1092,7 @@ SELECT ts,
          WHEN 'message' THEN role
          ELSE kind
        END AS speaker,
-       coalesce(t_text, t_thinking, t_result) AS body,
+       body,
        tool_name,
        duration_ms
 FROM agent_event
@@ -1160,8 +1192,8 @@ situation is what decides which of them a given agent will be asked.
 **"Yesterday's agent — did it break the tests?"**
 
 ```sql
-SELECT ts, slug, session_id, tool_name, in_cmd, is_error,
-       substr(t_result, 1, 300) AS result
+SELECT ts, slug, session_id, tool_name, in_cmd, status,
+       substr(body, 1, 300) AS body
 FROM agent_event
 WHERE kind = 'tool_call'
   AND ts >= $DAY AND ts < $DAY + INTERVAL 1 DAY
@@ -1236,7 +1268,7 @@ WITH last_edit AS (
   WHERE kind = 'tool_call' AND in_file = $FILE_PATH
     AND tool_name IN ('Edit', 'Write', 'edit', 'write')
 )
-SELECT ts, tool_name, in_cmd, is_error
+SELECT ts, tool_name, in_cmd, status
 FROM agent_event
 WHERE kind = 'tool_call' AND ts > (SELECT ts FROM last_edit)
 ORDER BY ts, call_id
@@ -1275,7 +1307,7 @@ the agent, which is exactly why it is worth a query.
 WITH c AS (SELECT session_id, ts FROM agent_event
            WHERE kind = 'tool_call' AND call_id = $CALL_ID)
 SELECT (SELECT ts FROM c) AS call_ts, u.ts AS the_user_said_at, u.role,
-       substr(u.t_text, 1, 300) AS the_user_said
+       substr(u.body, 1, 300) AS the_user_said
 FROM agent_event u, c
 WHERE u.kind = 'message' AND u.session_id = c.session_id
   AND u.role = 'user' AND u.ts <= c.ts
@@ -1290,7 +1322,7 @@ the user *meant* it — the table has the words, not the intent.
 **"Did anyone run rm in the production directory?"**
 
 ```sql
-SELECT ts, slug, session_id, cwd, in_cmd, is_error
+SELECT ts, slug, session_id, cwd, in_cmd, status
 FROM agent_event
 WHERE kind = 'tool_call' AND in_cmd LIKE '%rm %'
   AND cwd LIKE '%prod%'
@@ -1305,11 +1337,9 @@ is a predicate on `cwd`.
 
 ```sql
 SELECT ts, session_id, kind,
-       substr(coalesce(t_text, t_thinking, t_result), 1, 200) AS hit
+       substr(body, 1, 200) AS hit
 FROM agent_event
-WHERE t_text LIKE '%sk-%'
-   OR t_thinking LIKE '%sk-%'
-   OR t_result LIKE '%sk-%'
+WHERE body LIKE '%sk-%'
 ORDER BY ts DESC, src_id
 LIMIT 50;
 ```
@@ -1407,7 +1437,7 @@ SELECT sum(b.usage_output_tokens) FROM agent_event m
 SELECT sum(usage_output_tokens) FROM agent_event WHERE kind = 'message';
 ```
 
-**2. `is_error` without `kind = 'tool_call'`.** `is_error` is `false` on
+**2. `status` without `kind = 'tool_call'`.** `status` is `ok` on
 the text and thinking rows (54,790 + 41,526 of them), not NULL. The
 denominator becomes every row in the table.
 
@@ -1445,10 +1475,10 @@ on it returns nothing today.
 **10. The search is a scan.** `LIKE '%x%'` over 664,047 rows cannot use
 an index. It is 5–9 ms today and it is the query that will hurt first.
 
-**11. A rejection is not a failure.** `t_result` on a rejected tool call
+**11. A rejection is not a failure.** `body` on a rejected tool call
 holds the rejection text — the agent's own refusal, or the permission
-layer's. `is_error` is the flag; the text is the evidence, not the
-verdict.
+layer's. `status` is the verdict (`failed` / `blocked_by_user`); the
+text is the evidence.
 
 **12. A zero is not a NULL.** The `usage_*` columns are `0` on the rows
 without usage, and NULL on 31 message rows. `count(usage_output_tokens)`
@@ -1529,7 +1559,7 @@ def reproduce_failure(db, call_id, context_turns=3):
     """
     call = one(db, """
         SELECT session_id, src_id, tool_name, in_cmd, in_file, in_desc,
-               t_result, result_stderr, duration_ms, ts
+               body, result_stderr, duration_ms, ts
         FROM agent_event
         WHERE kind = 'tool_call' AND call_id = ?
     """, [call_id])
@@ -1541,7 +1571,7 @@ def reproduce_failure(db, call_id, context_turns=3):
     turn = one(db, """
         SELECT ts, role, model, usage_input_tokens,
                usage_cache_read_input_tokens,
-               substr(t_text, 1, 2000) AS said
+               substr(body, 1, 2000) AS said
         FROM agent_event
         WHERE kind = 'message' AND session_id = ?
           AND (src_id = ? OR src_parent_id = ?)
@@ -1551,7 +1581,7 @@ def reproduce_failure(db, call_id, context_turns=3):
 
     # **the turns before it** -- the message tree
     before = query(db, """
-        SELECT ts, role, model, substr(t_text, 1, 1000) AS said
+        SELECT ts, role, model, substr(body, 1, 1000) AS said
         FROM agent_event
         WHERE kind = 'message' AND session_id = ?
           AND ts < ?
@@ -1561,7 +1591,7 @@ def reproduce_failure(db, call_id, context_turns=3):
 
     # **the model's own words about the failure**, if it said anything
     reaction = query(db, """
-        SELECT ts, substr(t_text, 1, 2000) AS said
+        SELECT ts, substr(body, 1, 2000) AS said
         FROM agent_event
         WHERE session_id = ? AND ts > ? AND kind = 'text'
         ORDER BY ts
@@ -1584,7 +1614,7 @@ def session_tree(db, session_id):
     rows = query(db, """
         SELECT src_id, src_parent_id, agent_id, parent_call_id,
                kind, ord, tool_name, ts,
-               substr(coalesce(t_text, t_result, t_thinking), 1, 300) AS body
+               substr(body, 1, 300) AS body
         FROM agent_event
         WHERE session_id = ?
         ORDER BY ts, ord
@@ -1625,7 +1655,7 @@ def compare_cohorts(db, arm_a, arm_b, since, until):
                count(*) FILTER (WHERE kind = 'message') AS turns,
                sum(usage_output_tokens) AS output_tokens,
                count(*) FILTER (WHERE kind = 'tool_call') AS calls,
-               count(*) FILTER (WHERE is_error) AS failures,
+               count(*) FILTER (WHERE status = 'failed') AS failures,
                quantile_cont(duration_ms, 0.5) AS p50_ms
         FROM agent_event
         WHERE kind IN ('message', 'tool_call')
@@ -1654,13 +1684,13 @@ def daily_report(db, day):
     failures = query(db, """
         SELECT tool_name, count(*) AS failed
         FROM agent_event
-        WHERE kind = 'tool_call' AND is_error
+        WHERE kind = 'tool_call' AND status = 'failed'
           AND ts >= ? AND ts < ?
         GROUP BY 1 ORDER BY 2 DESC
     """, [day, day + timedelta(days=1)])
 
     slowest = query(db, """
-        SELECT tool_name, duration_ms, ts, substr(t_result, 1, 300) AS out
+        SELECT tool_name, duration_ms, ts, substr(body, 1, 300) AS out
         FROM agent_event
         WHERE kind = 'tool_call' AND ts >= ? AND ts < ?
         ORDER BY duration_ms DESC LIMIT 10
@@ -1682,10 +1712,10 @@ def export_otel(db, session_id):
     """
     rows = query(db, """
         SELECT src_id, src_parent_id, kind, ts, ts_result, duration_ms,
-               model, provider, tool_name, call_id, is_error,
+               model, provider, tool_name, call_id, status,
                usage_input_tokens, usage_output_tokens,
                usage_cache_read_input_tokens, usage_cache_write_input_tokens,
-               t_text, t_thinking, t_result
+               body
         FROM agent_event
         WHERE session_id = ?
         ORDER BY ts, ord
@@ -1718,7 +1748,7 @@ def export_otel(db, session_id):
                 "attributes": {
                     "gen_ai.tool.name": r.tool_name,
                     "gen_ai.tool.call.id": r.call_id,
-                    "error.type": "tool_error" if r.is_error else None,
+                    "error.type": "tool_error" if r.status = 'failed' else None,
                 },
             })
     return spans
@@ -1846,8 +1876,11 @@ file" a join instead of a JSON expansion.
 
 ### 7.6 `prompt_id` — the prompt, by identity
 
-**The gap.** Tech evolution's "did the prompt change?" has no answer. The
-prose is in `t_text`, and prose is not a key.
+**The gap.** Tech evolution's "did the prompt change?" has no answer.
+The prose is in `body`, and prose is not a key. **The prompt's own id
+is now a column** — `prompt_id`, the transcript's `promptId`, which is
+the same id the producers publish (`prompt.id`) — but the *system*
+prompt still has only its prose.
 
 **The piece.** A content hash of the system prompt, on the message row,
 so a change is a change of value rather than a change of wording.
@@ -1881,14 +1914,15 @@ returns nothing — a silent empty result is worse than a missing column.
 
 ### 7.9 The rejected-call marker
 
-**The gap.** C4 ("which tools fail?") mixes two different things: a call
-that **failed** and a call that was **refused** — by the permission
-layer, or by the agent's own judgement. Both are `is_error`, and a
-failure rate that counts refusals is not a failure rate.
+**The gap.** C4 ("which tools fail?") used to mix two different things:
+a call that **failed** and a call that was **refused** — by the
+permission layer, or by the agent's own judgement. Both were `is_error`,
+and a failure rate that counts refusals is not a failure rate.
 
-**The piece.** One more column on the call row: the refusal, marked
-apart from the failure. The evidence is already there — the rejection
-text is in `t_result` — so this is a distinction, not an invention.
+**The piece.** **Done, and it is a column now**: `status` says `ok`,
+`failed`, `blocked_by_user` or `interrupted`. The evidence is the
+rejection text in the payload, and the rule that reads it is written
+down in the collector.
 
 **Why now.** Every number in C4 and C6 is currently a mixture, and the
 mixture hides the thing an operator most wants to see.
@@ -1975,8 +2009,9 @@ scripts/agent-index-tests.sh --corpus /path/agent.duckdb  # and the real corpus
 **The fixture is not a random sample — it is the shapes that break
 queries.** It carries every property this document warns about, on
 purpose: the tokens on the message row only, the result folded into the
-call, `tool_name` the empty string on the text rows, `is_error` false
-rather than null there, the metadata rows with no timestamp and one
+call, `tool_name` the empty string on the text rows, `status` `ok`
+rather than null there, a call the user refused marked apart from a
+call that failed, the metadata rows with no timestamp and one
 with no `src_id`, a call row carrying the message's `src_id`, an
 OpenCode call carrying the part's own id instead, a Codex turn that
 only called tools with no assistant message, a sub-agent hanging off
@@ -2010,8 +2045,8 @@ speaker instead of the message's role; and five of the queries had an
   provenance.
 - **Do not count tokens over a join.** The tokens are on the message
   row.
-- **Do not treat `is_error` as a tool predicate.** It is `false` on
-  every text and thinking row.
+- **Do not treat `status` as a tool predicate.** It is `ok` on every
+  text and thinking row, so filter on `kind = 'tool_call'` too.
 - **Do not report an unpriced model as free.** A missing price is a gap
   in the price table.
 - **Do not read the raw transcripts and count them yourself.** Claude
