@@ -48,16 +48,26 @@ fn collector_ddl() -> String {
     normalize(&COLLECTOR[from..end])
 }
 
-/// The DDL out of the test schema.
-fn test_ddl() -> String {
+/// The DDL of one table, out of the test schema.
+fn test_ddl(table: &str) -> String {
+    let needle = format!("CREATE TABLE {table}");
     let start = SCHEMA
-        .find("CREATE TABLE agent_event")
-        .expect("the test schema creates the table");
-    let from = start + "CREATE TABLE agent_event".len();
-    let end = SCHEMA[from..]
-        .find(";")
-        .expect("the statement ends") + from;
+        .find(&needle)
+        .unwrap_or_else(|| panic!("the test schema creates {table}"));
+    let from = start + needle.len();
+    let end = SCHEMA[from..].find(';').expect("the statement ends") + from;
     normalize(&SCHEMA[start..end])
+}
+
+/// The DDL of one table, out of the collector.
+fn collector_table(table: &str) -> String {
+    let needle = format!("CREATE TABLE {table}");
+    let start = COLLECTOR
+        .find(&needle)
+        .unwrap_or_else(|| panic!("the collector declares {table}"));
+    let from = start + needle.len();
+    let end = COLLECTOR[from..].find(';').expect("the statement ends") + from;
+    normalize(&COLLECTOR[start..end])
 }
 
 /// The column names of a DDL, in order.
@@ -77,12 +87,14 @@ fn columns(ddl: &str) -> Vec<String> {
 
 #[test]
 fn the_test_schema_is_the_collectors_schema() {
-    assert_eq!(
-        collector_ddl(),
-        test_ddl(),
-        "the agent index's schema and the test schema have drifted apart — \
-         the collector's DDL is the one that counts"
-    );
+    for table in ["agent_event", "agent_session_fact", "agent_file_version"] {
+        assert_eq!(
+            collector_table(table),
+            test_ddl(table),
+            "the agent index's schema and the test schema have drifted apart — \
+             the collector's DDL is the one that counts ({table})"
+        );
+    }
 }
 
 #[test]

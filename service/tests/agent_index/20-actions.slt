@@ -46,7 +46,6 @@ LIMIT 50;
 ----
 claude_code	message	6	2
 claude_code	tool_call	5	2
-claude_code	meta	2	1
 claude_code	compaction	1	1
 claude_code	text	1	1
 claude_code	thinking	1	1
@@ -91,7 +90,7 @@ GROUP BY 1
 ORDER BY 2 DESC, 1;
 
 ----
-claude_code	16	2	6	5	1	1	0
+claude_code	14	2	6	5	1	1	0
 opencode	2	1	1	1	0	0	0
 codex	1	1	1	0	0	0	0
 pi	1	1	1	0	0	0	0
@@ -140,8 +139,6 @@ null	message	null	0	"2026-12-01T10:00:09.000000Z"	null	90
 Agent	tool_call	null	0	"2026-12-01T10:00:09.000000Z"		null
 null	message	agent-1	0	"2026-12-01T10:00:10.000000Z"	null	5
 null	compaction	null	0	null	null	null
-null	meta	null	0	null	null	null
-null	meta	null	0	null	null	null
 
 
 # ---- B2. Read one turn — the message and its blocks
@@ -242,23 +239,21 @@ LIMIT 500;
 query TTI
 SELECT producer, msg_type, count(*) AS rows
 FROM agent_event
-WHERE kind IN ('meta', 'compaction')
+WHERE kind IN ('compaction')
 GROUP BY 1, 2
 ORDER BY 3 DESC, 1, 2
 LIMIT 50;
 
 ----
-claude_code	ai-title	1
 claude_code	compact_boundary	1
-claude_code	file-history-snapshot	1
 
 
 # ---- B5. The open column — the residue each producer leaves
 query TT
-SELECT json_extract_string(attrs, '$.type') AS type,
-       json_extract_string(attrs, '$.error.error.message') AS error
-FROM agent_event
-WHERE kind = 'meta' AND attrs LIKE '%"error"%'
+SELECT fact,
+       json_extract_string(value, '$.error.error.message') AS error
+FROM agent_session_fact
+WHERE value LIKE '%"error"%'
 LIMIT 20;
 
 ----
@@ -479,19 +474,14 @@ conv-1	s-main	"2026-12-01T10:00:05.000000Z"	Edit	/repo/a.txt
 
 
 # ---- D4. The file's own history
-query TTT
-SELECT j.key AS path,
-       json_extract_string(j.value, '$.version')    AS version,
-       json_extract_string(j.value, '$.backupTime') AS at
-FROM (SELECT attrs FROM agent_event
-      WHERE kind = 'meta' AND msg_type = 'file-history-snapshot'
-        AND attrs LIKE '%"backupFileName"%') e,
-     json_each(json_extract(e.attrs, '$.snapshot.trackedFileBackups')) j
-ORDER BY 1, 2
+query TITT
+SELECT file_path, version, backup_file_name, ts
+FROM agent_file_version
+ORDER BY file_path, version
 LIMIT 100;
 
 ----
-src/a.txt	1	2026-12-01T10:00:07.000Z
+src/a.txt	1	null	"2026-12-01T10:00:07.000000Z"
 
 
 # ---- E1. Two cohorts
@@ -700,8 +690,6 @@ LIMIT 2000;
 "2026-12-01T10:00:09.000000Z"	tool_call		Agent	null
 "2026-12-01T10:00:10.000000Z"	assistant	null	null	null
 null	compaction	null	null	null
-null	meta	null	null	null
-null	meta	null	null	null
 
 
 # ---- The morning after

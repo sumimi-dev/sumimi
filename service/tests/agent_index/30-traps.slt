@@ -26,7 +26,7 @@ SELECT round(100.0 * count(*) FILTER (WHERE status = 'failed') / count(*), 1) AS
 FROM agent_event;
 
 ----
-10.0
+11.1
 
 query I
 SELECT count(*) AS wrong
@@ -60,14 +60,14 @@ FROM agent_event WHERE kind IN ('message','tool_call')
 query I
 SELECT count(*) AS wrong
 FROM agent_event a JOIN agent_event b ON b.src_id = a.src_id
-WHERE a.kind = 'meta';
+WHERE a.kind = 'compaction';
 
 ----
-2
+1
 
 query I
-SELECT count(*) AS meta_rows_without_an_id
-FROM agent_event WHERE kind = 'meta' AND src_id = '';
+SELECT count(*) AS file_versions
+FROM agent_file_version;
 
 ----
 1
@@ -77,7 +77,7 @@ SELECT count(*) AS rows_without_a_provider
 FROM agent_event WHERE producer = 'claude_code' AND provider IS NULL;
 
 ----
-16
+14
 
 query I
 SELECT count(*) AS absolute

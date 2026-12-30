@@ -21,7 +21,7 @@ this document a requirements document as well — **its state**:
 | **partial** | it runs, but the answer is bounded by a gap named in the same block |
 | **needs** | the design exists, the piece is not built; §7 says which one |
 
-**Every SQL here was run against the real corpus** — 552,023 rows, 142
+**Every SQL here was run against the real corpus** — 450,644 events, 142
 sessions, 37 conversations, 534 sub-agents, four producers, 2026-05-05 to
 2026-12-29 — with the product's own DuckDB (`dudb`). The timings quoted
 are from those runs. A query in this document that has not been run does
@@ -119,6 +119,18 @@ the transcripts: they agree.
 which is the same id the producers publish (`prompt.id`), so a row of
 ours can be joined with a row of theirs.
 
+### 1.1a The three tables
+
+| 表 | 一行是 | 装什么 |
+|---|---|---|
+| `agent_event` | 一步发生的事 | 消息 · 散文 · 思考 · 一次调用 · 压缩边界 |
+| `agent_session_fact` | 一条关于**会话**的事实 | 标题 · 权限模式 · 最后一次输入 · 附上的技能 · 队列 |
+| `agent_file_version` | 一个文件的一个版本 | 路径 · 版本 · 备份的名字 · 时刻 |
+
+⇒ ⇒ **一件关于会话的事不是一步发生的事。** 标题、权限模式、附上的技能 —— 这些说的是"这场会话是什么样"，不是"它做了什么" ⇒ ⇒ 它们有自己的表，于是"会话叫什么名字"是一列的谓词，不必去开放列里翻 JSON。
+
+⇒ ⇒ **文件版本也是。** 转录里存的是指针（备份的名字、时刻、版本号），内容在 agent 自己的备份仓里 ⇒ ⇒ 一行一个版本，查询就是一次扫描 —— 以前是把那个 JSON 展开成 851,883 行，要 5–7 秒。
+
 ### 1.1b The payload — one column
 
 **Everything a row has to say, in one column, `body`.** Four segments,
@@ -195,11 +207,12 @@ questions without reading the payload are still columns — `tool_name`,
 
 | | |
 |---|---|
-| rows | 552,023 (`message` 224,769 · `tool_call` 126,490 · `meta` 102,015 · `thinking` 56,353 · `text` 42,254 · `compaction` 142) |
+| rows | **450,644** events (`message` 225,066 · `tool_call` 126,652 · `thinking` 56,448 · `text` 42,294 · `compaction` 142) |
+| beside it | **94,178** session facts (`agent_session_fact`) · **867,438** file versions (`agent_file_version`, 3,328 distinct paths) |
 | producers | `claude_code` 664,957 · `opencode` 506 · `codex` 364 · `pi` 202 |
 | sessions | 142 · conversations (`slug`) 37 · sub-agents (`agent_id`) 534 |
 | span | 2026-05-05 → 2026-12-29 |
-| size | **105.1 MB** of Parquet (20.3x of the raw) |
+| size | **96.0 MB** of Parquet for the events, **6.1 MB** for the session facts, **0.7 MB** for the file versions — **102.8 MB** in all (20.8x of the raw) |
 
 ### 1.4 The names — `src_id`, `message_id`, `response_id`
 
@@ -627,7 +640,7 @@ is the uncached remainder; the cache columns are the rest.
 ```sql
 SELECT producer, msg_type, count(*) AS rows
 FROM agent_event
-WHERE kind IN ('meta', 'compaction')
+WHERE kind IN ('compaction')
 GROUP BY 1, 2
 ORDER BY 3 DESC, 1, 2
 LIMIT 50;
@@ -636,17 +649,17 @@ LIMIT 50;
 *works.* And to read one:
 
 ```sql
-SELECT json_extract_string(attrs, '$.type') AS type,
-       json_extract_string(attrs, '$.error.error.message') AS error
-FROM agent_event
-WHERE kind = 'meta' AND attrs LIKE '%"error"%'
+SELECT fact,
+       json_extract_string(value, '$.error.error.message') AS error
+FROM agent_session_fact
+WHERE value LIKE '%"error"%'
 LIMIT 20;
 ```
 
-*works.* The open column is JSON. `attrs` is where anything the four
-agents do not agree on goes — the title, the permission mode, the last
-prompt, the compaction payload, the error. **Read it with the JSON
-functions, not with `LIKE`.**
+*works.* **The session's own facts have their own table** — the title,
+the permission mode, the last prompt, the skills that were attached. The
+open column is JSON. **Read it with the JSON functions, not with
+`LIKE`.**
 
 ### C — Measure: what did it cost, and how long did it take?
 
@@ -858,23 +871,17 @@ LIMIT 200;
 #### D4. The file's own history
 
 ```sql
-SELECT j.key AS path,
-       json_extract_string(j.value, '$.version')    AS version,
-       json_extract_string(j.value, '$.backupTime') AS at
-FROM (SELECT attrs FROM agent_event
-      WHERE kind = 'meta' AND msg_type = 'file-history-snapshot'
-        AND attrs LIKE '%"backupFileName"%') e,
-     json_each(json_extract(e.attrs, '$.snapshot.trackedFileBackups')) j
-ORDER BY 1, 2
+SELECT file_path, version, backup_file_name, ts
+FROM agent_file_version
+ORDER BY file_path, version
 LIMIT 100;
 ```
 
-*partial, and slow.* It works — 3,276 distinct paths, 7,744 non-empty
-snapshots — but it costs **5–7 s** and expands to **851,883 rows** for
-those 3,276 files, because each snapshot carries the whole map again.
-That expansion is exactly the argument for `agent_file_version` being a
-table of its own (§7): as a table it is one row per version, and the
-query is a scan.
+*works, and it is a scan.* **The files the agent touched have their own
+table** — one row per version, with the path, the version, the backup's
+name and the moment. Before, this was the open column's JSON expanded
+row by row: it cost **5–7 s** and expanded to **851,883 rows** for
+3,276 files, because each snapshot line carried the whole map again.
 
 ### E — Compare: this against that
 
@@ -1101,10 +1108,12 @@ ORDER BY ts, ord, kind, src_id
 LIMIT 2000;
 ```
 
-*works.* `coalesce` over the three text columns is the transcript. The
-ordering is by `ts` then `ord` — and `ts` is NULL on the `meta` rows, so
-those sort last (a deliberate side effect of the sort, but do not rely
-on it: filter them out).
+*works.* The payload's segments are the transcript. The ordering is by
+`ts` then `ord` — and `ts` is NULL on the compaction rows, so those sort
+last (a deliberate side effect of the sort, but do not rely on it:
+filter them out). **The session's own facts are not in this table at
+all** — they are in `agent_session_fact`, and the files it touched are in
+`agent_file_version`.
 
 #### I3. The cold tier beside the hot one
 
@@ -1445,11 +1454,16 @@ denominator becomes every row in the table.
 is the **empty string**, not NULL. `tool_name <> ''` is the honest
 predicate, and `kind = 'tool_call'` is the better one.
 
-**4. `meta` rows have no timestamp.** 101,715 of 102,015 rows have `ts` is
+**4. The session's facts have no timestamp.** The metadata lines carry no
+moment of their own — a session's title and permission mode are facts
+about the session, not steps in it, so they live in
+`agent_session_fact` and `agent_file_version` rather than in the event
+table.
 NULL. A time filter silently drops the metadata — the titles, the
 permission modes, the last prompts, the file snapshots.
 
-**5. `meta` rows have no `src_id` for most of them.** 81,007 rows carry
+**5. A session fact has no `src_id`.** The facts are named by
+`(producer, session_id, fact)`
 an empty `src_id`. Joining metadata on `src_id` pairs unrelated lines.
 Identify them by `session_id` + `msg_type` instead.
 
@@ -1472,7 +1486,7 @@ price table, with its provenance.
 designed and not written. A "sub-agent's own session" query that relies
 on it returns nothing today.
 
-**10. The search is a scan.** `LIKE '%x%'` over 552,023 rows cannot use
+**10. The search is a scan.** `LIKE '%x%'` over 450,644 rows cannot use
 an index. It is 5–9 ms today and it is the query that will hurt first.
 
 **11. A rejection is not a failure.** `body` on a rejected tool call
@@ -1903,7 +1917,7 @@ the corpus is exactly what the collector managed to read.
 
 ### 7.8 The session edge (`parent_session_id`)
 
-**The gap.** `parent_session_id` is empty for all 552,023 rows. OpenCode
+**The gap.** `parent_session_id` is empty for all 450,644 rows. OpenCode
 gives a sub-agent its own session and hangs it under the parent session;
 that edge is designed and not written.
 

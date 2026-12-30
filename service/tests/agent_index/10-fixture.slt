@@ -57,11 +57,18 @@ VALUES
   ('claude_code', '2.1.138', 's-other', 'conv-2', 'v1', '', 'message', 'prompt', 'ok', 0, 'user', 'user', NULL, '2026-12-02 10:00:00', 'v1', 150, 55, '/other', 'main', NULL, NULL, NULL, chr(31) || chr(31) || chr(31), NULL, NULL),
   ('claude_code', '2.1.138', 's-other', 'conv-2', 'v1', '', 'tool_call', 'tool', 'failed', 0, 'assistant', NULL, 'MiniMax-M3', '2026-12-02 10:00:00', 'v1', NULL, NULL, '/other', 'main', 'call_v1', 'Bash', 'echo hi', chr(31) || chr(31) || chr(31) || 'boom', '2026-12-02 10:00:01', 1000);
 
+# **A metadata line is not an event.** The session's own facts and the
+# files it touched have their own tables.
 statement ok
-INSERT INTO agent_event (producer, producer_version, session_id, slug, src_id, kind, type, status, ord, msg_type, ts, turn_id, attrs)
+INSERT INTO agent_session_fact (producer, producer_version, session_id, agent_id, slug, fact, ts, value)
 VALUES
-  ('claude_code', '2.1.138', 's-main', 'conv-1', '', 'meta', 'meta', 'ok', 0, 'ai-title', NULL, 'u1', '{"type":"ai-title","title":"the title"}'),
-  ('claude_code', '2.1.138', 's-main', 'conv-1', 's-main', 'meta', 'meta', 'ok', 0, 'file-history-snapshot', NULL, 'u1', '{"type":"file-history-snapshot","snapshot":{"trackedFileBackups":{"src/a.txt":{"backupFileName":null,"backupTime":"2026-12-01T10:00:07.000Z","version":1}}}}');
+  ('claude_code', '2.1.138', 's-main', '', 'conv-1', 'ai-title', NULL, '{"type":"ai-title","title":"the title"}'),
+  ('claude_code', '2.1.138', 's-main', '', 'conv-1', 'permission-mode', NULL, '{"type":"permission-mode","permissionMode":"default"}');
+
+statement ok
+INSERT INTO agent_file_version (producer, session_id, file_path, version, backup_file_name, ts)
+VALUES
+  ('claude_code', 's-main', 'src/a.txt', 1, NULL, '2026-12-01 10:00:07');
 
 statement ok
 INSERT INTO agent_event (producer, producer_version, session_id, slug, src_id, kind, type, status, ord, msg_type, ts, turn_id, attrs)

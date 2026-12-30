@@ -137,6 +137,37 @@ CREATE TABLE agent_event (
     result_interrupted BOOLEAN,
     attrs          VARCHAR
 );
+
+-- **The session's own facts** -- the title it was given, the permission
+-- mode it ran under, the prompt that was last typed into it, the skills
+-- that were attached to it. These are facts about a *session*, not about
+-- a step in one, so they do not belong in the event table.
+CREATE TABLE agent_session_fact (
+    producer         VARCHAR,
+    producer_version VARCHAR,
+    session_id       VARCHAR,
+    agent_id         VARCHAR,
+    slug             VARCHAR,
+    -- **what kind of fact** -- title / permission_mode / last_prompt /
+    -- attachment / queue_operation / agent_name / pr_link / ...
+    fact             VARCHAR,
+    ts               TIMESTAMP,
+    value            VARCHAR
+);
+
+-- **The files the agent touched, and what they looked like afterwards.**
+-- The transcript carries the pointer (the backup's name, its time, the
+-- version); the content lives in the agent's own backup store.
+CREATE TABLE agent_file_version (
+    producer         VARCHAR,
+    session_id       VARCHAR,
+    -- **the path, as it was recorded** -- relative, because that is what
+    -- the file snapshot says
+    file_path        VARCHAR,
+    version          INTEGER,
+    backup_file_name VARCHAR,
+    ts               TIMESTAMP
+);
 ";
 
 /// **The separator between the payload's segments** — a control character,
@@ -441,20 +472,43 @@ fn main() -> Result<()> {
         }
     };
     println!("\n== the rows");
-    println!("  rows      {rows}");
+    println!("  events    {rows}");
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT (SELECT count(*) FROM agent_session_fact),
+                (SELECT count(*) FROM agent_file_version)",
+    ) {
+        if let Some(row) = stmt.query([])?.next()? {
+            let facts: i64 = row.get(0)?;
+            let versions: i64 = row.get(1)?;
+            println!("  session   {facts} facts   {versions} file versions");
+        }
+    }
     println!("  text      {:.1} MB", text_bytes as f64 / 1e6);
     println!("  time      {:.1}s", t1.elapsed().as_secs_f64());
 
     // The parquet, and the same rows as json for xz.
     let options = "FORMAT PARQUET, COMPRESSION zstd, COMPRESSION_LEVEL 22, ROW_GROUP_SIZE 4000000, PARQUET_VERSION 'v2'";
-    let pq = out.join("agent.parquet");
-    let _ = fs::remove_file(&pq);
     let t2 = Instant::now();
-    conn.execute_batch(&format!(
-        "COPY (SELECT * FROM agent_event) TO '{}' ({options})",
-        pq.display()
-    ))?;
-    let pq_size = fs::metadata(&pq)?.len();
+    // **Three tables, three files.** The events, the session's own facts,
+    // and the files it touched — each on its own, because a Parquet file
+    // holds one table.
+    let mut total = 0u64;
+    for (table, file) in [
+        ("agent_event", "agent.parquet"),
+        ("agent_session_fact", "agent_session_fact.parquet"),
+        ("agent_file_version", "agent_file_version.parquet"),
+    ] {
+        let pq = out.join(file);
+        let _ = fs::remove_file(&pq);
+        conn.execute_batch(&format!(
+            "COPY (SELECT * FROM {table}) TO '{}' ({options})",
+            pq.display()
+        ))?;
+        let size = fs::metadata(&pq)?.len();
+        total += size;
+        println!("  {table:<20} {:.1} MB", size as f64 / 1e6);
+    }
+    let pq_size = total;
     println!("\n== the parquet");
     println!(
         "  size      {:.1} MB   ({:.2}x of the raw)   {:.0}s",
@@ -478,7 +532,7 @@ fn main() -> Result<()> {
         "SELECT path_in_schema, sum(total_compressed_size) AS bytes
          FROM parquet_metadata(?) WHERE path_in_schema IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 14",
     ) {
-        let mut rows = stmt.query([pq.to_string_lossy().to_string()])?;
+        let mut rows = stmt.query([out.join("agent.parquet").to_string_lossy().to_string()])?;
         while let Some(row) = rows.next()? {
             let name: String = row.get(0)?;
             let bytes: i64 = row.get(1)?;
@@ -646,6 +700,8 @@ fn write_rows(
     launched: &HashMap<(String, String), String>,
 ) -> Result<(u64, u64)> {
     let mut app = conn.appender("agent_event")?;
+    let mut app_session = conn.appender("agent_session_fact")?;
+    let mut app_version = conn.appender("agent_file_version")?;
     let mut rows = 0u64;
     let mut text_bytes = 0u64;
     // **Claude Code copies the parent's lines into every sub-agent's file.**
@@ -693,6 +749,27 @@ fn write_rows(
                     Some("compact_boundary") => "compaction",
                     _ => "meta",
                 };
+                if kind == "meta" {
+                    // **A line about the session is a session's own fact; a
+                    // line about a file's backup is a file's version.**
+                    // Neither is a step in the work, so neither is an event.
+                    let _ = route_meta(
+                        &mut app_session,
+                        &mut app_version,
+                        PRODUCER,
+                        v.get("version").and_then(Value::as_str).map(str::to_string),
+                        &session,
+                        &agent_id,
+                        &slug,
+                        line_type,
+                        Some(ts),
+                        &attrs,
+                    )?;
+                    if rows % 1_000 == 0 {
+                        app.flush()?;
+                    }
+                    continue;
+                }
                 let r = Row {
                     producer: PRODUCER.to_string(),
                     producer_version: v.get("version").and_then(Value::as_str).map(str::to_string),
@@ -1001,6 +1078,8 @@ fn write_rows(
 /// 4. **The call and its result are two items** joined by `call_id`.
 fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
     let mut app = conn.appender("agent_event")?;
+    let mut app_session = conn.appender("agent_session_fact")?;
+    let mut app_version = conn.appender("agent_file_version")?;
     let mut rows = 0u64;
     let mut text_bytes = 0u64;
 
@@ -1111,20 +1190,15 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     producer_version =
                         p.get("cli_version").and_then(Value::as_str).map(str::to_string);
                     provider = p.get("model_provider").and_then(Value::as_str).map(str::to_string);
-                    let r = Row {
-                        producer: "codex".to_string(),
-                        producer_version: producer_version.clone(),
-                        provider: provider.clone(),
-                        session_id: session.clone(),
-                        kind: "meta".to_string(),
-                        msg_type: Some("session_meta".to_string()),
-                        cwd: cwd.clone(),
+                    let _ = route_meta(
+                        &mut app_session, &mut app_version,
+                        "codex",
+                        producer_version.clone(),
+                        &session, "", "",
+                        "session_meta",
                         ts,
-                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
-                        ..Default::default()
-                    };
-                    append(&mut app, &r)?;
-                    rows += 1;
+                        &serde_json::to_string(p).unwrap_or_default(),
+                    )?;
                 }
                 "turn_context" => {
                     // **The model lives here** — the messages do not carry it.
@@ -1134,21 +1208,15 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     if let Some(c) = p.get("cwd").and_then(Value::as_str) {
                         cwd = Some(c.to_string());
                     }
-                    let r = Row {
-                        producer: "codex".to_string(),
-                        producer_version: producer_version.clone(),
-                        provider: provider.clone(),
-                        session_id: session.clone(),
-                        kind: "meta".to_string(),
-                        msg_type: Some("turn_context".to_string()),
-                        model: model.clone(),
-                        cwd: cwd.clone(),
+                    let _ = route_meta(
+                        &mut app_session, &mut app_version,
+                        "codex",
+                        producer_version.clone(),
+                        &session, "", "",
+                        "turn_context",
                         ts,
-                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
-                        ..Default::default()
-                    };
-                    append(&mut app, &r)?;
-                    rows += 1;
+                        &serde_json::to_string(p).unwrap_or_default(),
+                    )?;
                 }
                 "response_item" => {
                     let pt = p.get("type").and_then(Value::as_str).unwrap_or("").to_string();
@@ -1315,21 +1383,15 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                         // **The result is already folded into the call.**
                         "function_call_output" => {}
                         _ => {
-                            let r = Row {
-                                producer: "codex".to_string(),
-                                producer_version: producer_version.clone(),
-                                provider: provider.clone(),
-                                session_id: session.clone(),
-                                kind: "meta".to_string(),
-                                msg_type: Some(pt.clone()),
-                                model: model.clone(),
+                            rows += route_meta(
+                                &mut app_session, &mut app_version,
+                                "codex",
+                                producer_version.clone(),
+                                &session, "", "",
+                                "meta",
                                 ts,
-                                cwd: cwd.clone(),
-                                attrs: Some(serde_json::to_string(p).unwrap_or_default()),
-                                ..Default::default()
-                            };
-                            append(&mut app, &r)?;
-                            rows += 1;
+                                &serde_json::to_string(p).unwrap_or_default(),
+                            )?;
                         }
                     }
                 }
@@ -1373,21 +1435,15 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     }
                 }
                 "world_state" => {
-                    let r = Row {
-                        producer: "codex".to_string(),
-                        producer_version: producer_version.clone(),
-                        provider: provider.clone(),
-                        session_id: session.clone(),
-                        kind: "meta".to_string(),
-                        msg_type: Some("world_state".to_string()),
-                        model: model.clone(),
+                    let _ = route_meta(
+                        &mut app_session, &mut app_version,
+                        "codex",
+                        producer_version.clone(),
+                        &session, "", "",
+                        "world_state",
                         ts,
-                        cwd: cwd.clone(),
-                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
-                        ..Default::default()
-                    };
-                    append(&mut app, &r)?;
-                    rows += 1;
+                        &serde_json::to_string(p).unwrap_or_default(),
+                    )?;
                 }
                 "event_msg" => {
                     let et = p.get("type").and_then(Value::as_str).unwrap_or("");
@@ -1397,38 +1453,26 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     if matches!(et, "token_count" | "item_completed" | "task_complete") {
                         continue;
                     }
-                    let r = Row {
-                        producer: "codex".to_string(),
-                        producer_version: producer_version.clone(),
-                        provider: provider.clone(),
-                        session_id: session.clone(),
-                        kind: "meta".to_string(),
-                        msg_type: Some(et.to_string()),
-                        model: model.clone(),
+                    let _ = route_meta(
+                        &mut app_session, &mut app_version,
+                        "codex",
+                        producer_version.clone(),
+                        &session, "", "",
+                        et,
                         ts,
-                        cwd: cwd.clone(),
-                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
-                        ..Default::default()
-                    };
-                    append(&mut app, &r)?;
-                    rows += 1;
+                        &serde_json::to_string(p).unwrap_or_default(),
+                    )?;
                 }
                 _ => {
-                    let r = Row {
-                        producer: "codex".to_string(),
-                        producer_version: producer_version.clone(),
-                        provider: provider.clone(),
-                        session_id: session.clone(),
-                        kind: "meta".to_string(),
-                        msg_type: Some(t.clone()),
-                        model: model.clone(),
+                    let _ = route_meta(
+                        &mut app_session, &mut app_version,
+                        "codex",
+                        producer_version.clone(),
+                        &session, "", "",
+                        "meta",
                         ts,
-                        cwd: cwd.clone(),
-                        attrs: Some(serde_json::to_string(p).unwrap_or_default()),
-                        ..Default::default()
-                    };
-                    append(&mut app, &r)?;
-                    rows += 1;
+                        &serde_json::to_string(p).unwrap_or_default(),
+                    )?;
                 }
             }
             if rows % 1_000 == 0 {
@@ -1491,6 +1535,8 @@ fn producers(conn: &Connection) -> Result<Vec<(String, i64)>> {
 /// message, exactly where Claude Code puts them.
 fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
     let mut app = conn.appender("agent_event")?;
+    let mut app_session = conn.appender("agent_session_fact")?;
+    let mut app_version = conn.appender("agent_file_version")?;
     let mut rows = 0u64;
     let mut text_bytes = 0u64;
 
@@ -1530,21 +1576,15 @@ fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
         let session = header.id.clone();
 
         // **The header itself** — the session's own facts.
-        let r = Row {
-            producer: "pi".to_string(),
-                        session_id: session.clone(),
-            slug: header.slug.clone().unwrap_or_default(),
-            kind: "meta".to_string(),
-            msg_type: Some("session".to_string()),
-            cwd: Some(header.cwd.clone()),
-            // **The header's `version` is the session *format* version**, not
-            // pi's build — so it stays in the open column and the build
-            // column stays empty rather than being invented.
-            attrs: Some(serde_json::to_string(&header.raw).unwrap_or_default()),
-            ..Default::default()
-        };
-        append(&mut app, &r)?;
-        rows += 1;
+        rows += route_meta(
+            &mut app_session, &mut app_version,
+            "pi",
+            None,
+            &session, "", "",
+            "session",
+            None,
+            &serde_json::to_string(&header.raw).unwrap_or_default(),
+        )?;
 
         for line in lines {
             let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
@@ -1824,6 +1864,8 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
     use rusqlite::{Connection as Sqlite, OpenFlags};
     let sql = Sqlite::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let mut app = conn.appender("agent_event")?;
+    let mut app_session = conn.appender("agent_session_fact")?;
+    let mut app_version = conn.appender("agent_file_version")?;
     let mut rows = 0u64;
     let mut text_bytes = 0u64;
 
@@ -2044,23 +2086,15 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                     rows += 1;
                 }
                 _ => {
-                    let r = Row {
-                        producer: "opencode".to_string(),
-                        producer_version: ver.clone(),
-                        session_id: session.clone(),
-                        src_id: id.clone(),
-                        src_parent_id: message_id.clone(),
-                        parent_session_id: parent.clone(),
-                        kind: "meta".to_string(),
-                        ord: ord as i16,
-                        msg_type: Some(ptype.clone()),
-                        cwd: dir.clone(),
+                    let _ = route_meta(
+                        &mut app_session, &mut app_version,
+                        "opencode",
+                        ver.clone(),
+                        &session, "", "",
+                        "meta",
                         ts,
-                        attrs: Some(data.clone()),
-                        ..Default::default()
-                    };
-                    append(&mut app, &r)?;
-                    rows += 1;
+                        &data.clone(),
+                    )?;
                 }
             }
             if rows % 1_000 == 0 {
@@ -2128,6 +2162,28 @@ fn ts_of(s: &str) -> Option<i64> {
 }
 
 /// **One row** — every field of it, so the append has one place to count.
+/// **A session's own fact** — one row of `agent_session_fact`.
+struct SessionFact {
+    producer: String,
+    producer_version: Option<String>,
+    session_id: String,
+    agent_id: String,
+    slug: String,
+    fact: String,
+    ts: Option<chrono::NaiveDateTime>,
+    value: Option<String>,
+}
+
+/// **A file's version** — one row of `agent_file_version`.
+struct FileVersion {
+    producer: String,
+    session_id: String,
+    file_path: String,
+    version: Option<i32>,
+    backup_file_name: Option<String>,
+    ts: Option<chrono::NaiveDateTime>,
+}
+
 #[derive(Default)]
 struct Row {
     producer: String,
@@ -2231,6 +2287,108 @@ fn append(app: &mut duckdb::Appender, r: &Row) -> Result<()> {
         r.ts_result, r.duration_ms,
         r.result_stderr, r.result_original, r.result_patch, r.result_interrupted,
         r.attrs,
+    ])?;
+    Ok(())
+}
+
+/// **Where a metadata line belongs.**
+///
+/// A line that says something about the *session* — the title it was
+/// given, the permission mode it ran under, the skills attached to it —
+/// is a session's own fact. A line that points at a file's backup is a
+/// file's version. Neither is a step in the work, so neither is an event:
+/// they go to their own tables, and the event table keeps only what
+/// happened.
+fn meta_to_facts(
+    producer: &str,
+    producer_version: Option<String>,
+    session_id: &str,
+    agent_id: &str,
+    slug: &str,
+    fact: &str,
+    ts: Option<chrono::NaiveDateTime>,
+    attrs: &str,
+) -> (Vec<SessionFact>, Vec<FileVersion>) {
+    let mut facts = Vec::new();
+    let mut versions = Vec::new();
+    // **The file snapshots are a list of files, not a payload.**
+    let parsed: Option<Value> = serde_json::from_str(attrs).ok();
+    let backups = parsed
+        .as_ref()
+        .and_then(|v| v.get("snapshot"))
+        .and_then(|s| s.get("trackedFileBackups"))
+        .and_then(|b| b.as_object());
+    if let Some(backups) = backups {
+        for (path, info) in backups {
+            versions.push(FileVersion {
+                producer: producer.to_string(),
+                session_id: session_id.to_string(),
+                file_path: path.clone(),
+                version: info.get("version").and_then(Value::as_i64).map(|v| v as i32),
+                backup_file_name: info
+                    .get("backupFileName")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                ts: info
+                    .get("backupTime")
+                    .and_then(Value::as_str)
+                    .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+                    .map(|t| t.with_timezone(&chrono::Utc).naive_utc())
+                    .or(ts),
+            });
+        }
+        return (facts, versions);
+    }
+    facts.push(SessionFact {
+        producer: producer.to_string(),
+        producer_version,
+        session_id: session_id.to_string(),
+        agent_id: agent_id.to_string(),
+        slug: slug.to_string(),
+        fact: fact.to_string(),
+        ts,
+        value: Some(attrs.to_string()),
+    });
+    (facts, versions)
+}
+
+/// **A metadata line, to the table it belongs in.**
+fn route_meta(
+    app_session: &mut duckdb::Appender,
+    app_version: &mut duckdb::Appender,
+    producer: &str,
+    producer_version: Option<String>,
+    session_id: &str,
+    agent_id: &str,
+    slug: &str,
+    fact: &str,
+    ts: Option<chrono::NaiveDateTime>,
+    payload: &str,
+) -> Result<u64> {
+    let (facts, versions) = meta_to_facts(
+        producer, producer_version, session_id, agent_id, slug, fact, ts, payload,
+    );
+    for f in &facts {
+        append_session(app_session, f)?;
+    }
+    for v in &versions {
+        append_version(app_version, v)?;
+    }
+    Ok((facts.len() + versions.len()) as u64)
+}
+
+/// **A session fact meets its table.**
+fn append_session(app: &mut duckdb::Appender, f: &SessionFact) -> Result<()> {
+    app.append_row(params![
+        f.producer, f.producer_version, f.session_id, f.agent_id, f.slug, f.fact, f.ts, f.value,
+    ])?;
+    Ok(())
+}
+
+/// **A file version meets its table.**
+fn append_version(app: &mut duckdb::Appender, v: &FileVersion) -> Result<()> {
+    app.append_row(params![
+        v.producer, v.session_id, v.file_path, v.version, v.backup_file_name, v.ts,
     ])?;
     Ok(())
 }

@@ -68,4 +68,22 @@ CREATE TABLE agent_event (
     result_interrupted BOOLEAN,
     attrs          VARCHAR
 );
+CREATE TABLE agent_session_fact (
+    producer         VARCHAR,
+    producer_version VARCHAR,
+    session_id       VARCHAR,
+    agent_id         VARCHAR,
+    slug             VARCHAR,
+    fact             VARCHAR,
+    ts               TIMESTAMP,
+    value            VARCHAR
+);
+CREATE TABLE agent_file_version (
+    producer         VARCHAR,
+    session_id       VARCHAR,
+    file_path        VARCHAR,
+    version          INTEGER,
+    backup_file_name VARCHAR,
+    ts               TIMESTAMP
+);
 ;
