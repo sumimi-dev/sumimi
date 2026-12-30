@@ -17,6 +17,8 @@ Deno.env.set("TZ", "UTC");
 // **The file is imported for what it does** — the dashboard hands its pure
 // part to the window, and the test reads it from there.
 await import("../../js/sumimi-app.js");
+// **The uptime is a file of its own** — and it hands out its own pure part.
+await import("../../js/sumimi-uptime.js");
 
 const core = (globalThis as unknown as {
   SUMIMI_CORE: Record<string, (...args: unknown[]) => unknown>;
@@ -39,7 +41,42 @@ const fillBuckets = core.fillBuckets as (
   series: { date: string; value: number }[],
   window: { start: number; end: number; everything?: boolean },
 ) => { date: string; name: string; value: number }[];
-const uptimeBuckets = core.uptimeBuckets as (
+// **The uptime file is mounted** — the app does it in the browser, and the
+// test does it here, with the same kit (the pure part of the app, and
+// nothing else).
+const uptimeModule = (globalThis as unknown as {
+  SumimiUptime: { mount: (kit: Record<string, unknown>) => void };
+  SUMIMI_UPTIME_CORE: Record<string, (...args: unknown[]) => unknown>;
+}).SumimiUptime;
+
+uptimeModule.mount({
+  el: () => ({}),
+  t: (key: string) => key,
+  request: () => Promise.resolve({}),
+  state: {},
+  trace: () => {},
+  num: core.num,
+  latency: () => "",
+  clear: () => {},
+  writeHashState: () => {},
+  renderShell: () => {},
+  syncTitle: () => {},
+  scheduleRefresh: () => {},
+  rangeWindow: () => ({ start: 0, end: 0 }),
+  granularityFor: core.granularityFor,
+  bucketStart: core.bucketStart,
+  nextBucket: core.nextBucket,
+  momentLabel: core.bucketText,
+  errorMessage: (error: unknown) => String(error),
+  getWallRoot: () => null,
+  ready: () => {}
+});
+
+const uptimeCore = (globalThis as unknown as {
+  SUMIMI_UPTIME_CORE: Record<string, (...args: unknown[]) => unknown>;
+}).SUMIMI_UPTIME_CORE;
+
+const uptimeBuckets = uptimeCore.uptimeBuckets as (
   checks: { at: string; status: number; networkOk?: boolean | null }[],
   window: { start: number; end: number },
 ) => { start: number; count: number; up: number; down: number; unknown: number; state: string }[];

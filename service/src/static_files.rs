@@ -28,6 +28,8 @@ const APP_SHELL: &str = r#"<!doctype html>
 <div id="app"><noscript>Sumimi needs JavaScript for the dashboard. The API works without it.</noscript></div>
 <script src="/sumimi.js" data-website-id="{self}" defer></script>
 <script src="{base}/sumimi-icons.js?v={ver}" defer></script>
+<!-- **The uptime is a file of its own** — the app mounts it at boot. -->
+<script src="{base}/sumimi-uptime.js?v={ver}" defer></script>
 <script src="{base}/sumimi-app.js?v={ver}" defer></script>
 </body>
 </html>
@@ -77,7 +79,13 @@ pub async fn index(State(state): State<AppState>) -> Response {
 /// and the URL changes when the file does ⇒ ⇒ ⇒.
 fn asset_version(js_dir: &std::path::Path) -> u64 {
     let mut newest = 0u64;
-    for name in ["sumimi-app.js", "sumimi.css", "sumimi-icons.js", "sumimi-map.js"] {
+    for name in [
+        "sumimi-app.js",
+        "sumimi-uptime.js",
+        "sumimi.css",
+        "sumimi-icons.js",
+        "sumimi-map.js",
+    ] {
         let path = js_dir.join(name);
         let Ok(meta) = std::fs::metadata(&path) else {
             continue;
