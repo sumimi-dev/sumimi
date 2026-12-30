@@ -63,6 +63,29 @@ if [ "$1" = "--corpus" ]; then
                ON m.producer = c.producer AND m.session_id = c.session_id
               AND m.src_id = c.src_id AND m.kind = 'message'
         WHERE c.kind = 'tool_call' ORDER BY called_at DESC LIMIT 5;"
+
+    # **The row's identity.** The document says a row is named by
+    # `(producer, src_id, kind, ord)` -- and that this holds for the rows
+    # that have a source id. So it is checked here, against the corpus:
+    # a collision is a row that two rows would claim.
+    echo
+    echo "==> the row's identity"
+    dudb --db "$corpus" sql -- "
+        SELECT producer,
+               count(*) AS rows,
+               count(*) FILTER (WHERE src_id = '') AS without_an_id,
+               count(DISTINCT (producer, src_id, kind, ord)) AS distinct_keys
+        FROM agent_event GROUP BY 1 ORDER BY 2 DESC;"
+    collisions="$(dudb --db "$corpus" sql --format csv -- "
+        SELECT count(*) FROM (
+          SELECT producer, src_id, kind, ord FROM agent_event
+          WHERE src_id <> '' GROUP BY 1, 2, 3, 4 HAVING count(*) > 1);" \
+        | sed -n '2p' | tr -d '[:space:]')"
+    if [ "$collisions" != "0" ]; then
+        echo "FAIL: $collisions rows with a source id still collide on (producer, src_id, kind, ord)"
+        exit 1
+    fi
+    echo "  the rows that have a source id do not collide"
 fi
 
 echo

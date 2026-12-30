@@ -126,9 +126,12 @@ carrying a list of blocks — and the index takes both apart.
 6. **Every row says which agent wrote it.** `producer` names the agent
    (`claude_code`, `codex`, `opencode`, `pi`), `producer_version` the
    build, `provider` the model provider *if the source said so*.
-7. **A row's identity is `(producer, src_id)`.** The four agents do not
-   agree on what an id is, so there is one `src_id` holding whatever the
-   source called it, and the pair identifies the row.
+7. **A row's identity is `(producer, src_id, kind, ord)` — and only
+   when `src_id` is not empty.** The four agents do not agree on what an
+   id is, so there is one `src_id` holding whatever the source called
+   it. §1.6 has the measured counts, because the naive version of this
+   claim (`(producer, src_id)`) is wrong: it is not unique, and 79,235
+   rows have no source id at all.
 8. **How a block finds its message is producer-specific.** Measured on
    this corpus:
 
@@ -313,6 +316,91 @@ idle overnight, and the gap between the assistant's message and the
 answer includes all of it. **Never rank calls across producers by
 `duration_ms`**, and read Claude Code's number as "how long until the
 answer came back", not "how long the tool took".
+
+### 1.6 What a row is, per producer
+
+**The table is producer-neutral in its vocabulary, not in its
+semantics.** The same column names, the same six kinds, one table — and
+**a row means a different thing in each of the four agents.** This is
+the table's central property, and it is the thing to hold on to when
+reading any query below.
+
+#### The grain — what one row is
+
+| producer | one row is | the call row's `src_id` is |
+|---|---|---|
+| `claude_code` | **one block of a message** (or the message itself) | **the message's id** — several rows share it |
+| `pi` | **one entry** (a message, a tool call, a tool result) | that entry's id |
+| `opencode` | **one part of a message** | **the part's own id** (`prt_…`); the message's id is in `src_parent_id` |
+| `codex` | **one item of a rollout** | **empty** — the id is in `call_id` |
+
+So the same `kind = 'tool_call'` is four different things: a block of a
+message, an entry, a part, and an item. **The kind vocabulary is
+shared; the grain is not.**
+
+#### The identity — which key names one row
+
+| key | distinct | rows | collisions |
+|---|---|---|---|
+| `(producer, src_id)` | 366,016 | 666,029 | **300,013** |
+| `(producer, src_id, kind, ord)` | 586,801 | 666,029 | **79,228** |
+
+**Both are wrong on their own.** The first is not unique — in Claude
+Code and Pi the message row and its blocks share one `src_id`. The
+second is unique **except for the rows with an empty `src_id`**, and
+those are:
+
+| producer | rows with no source id | what they are |
+|---|---|---|
+| `claude_code` | 79,085 (11.9%) | the metadata lines (`ai-title`, `file-history-snapshot`, …) |
+| `codex` | 128 (35.2%) | 68 tool calls (the id is in `call_id`) · 52 metadata · 8 messages and texts |
+| `pi` | 11 (5.4%) | the metadata lines |
+| `opencode` | 11 (2.2%) | the metadata lines |
+
+**So: a row is named by `(producer, src_id, kind, ord)`, and 79,235
+rows (11.9%) have no source id to name it with.** Those rows are the
+metadata — the title, the permission mode, the last prompt, the file
+snapshot — and they are reachable by `(producer, session_id, msg_type)`
+instead.
+
+Excluding the rows with no id, one id names:
+
+| producer | rows | ids | rows per id |
+|---|---|---|---|
+| `opencode` | 495 | 495 | **1.00** — every part has its own id |
+| `claude_code` | 585,872 | 365,284 | 1.60 — the message and its blocks |
+| `codex` | 236 | 147 | 1.61 |
+| `pi` | 191 | 86 | 2.22 |
+
+#### The columns — what each producer fills in
+
+**Most columns are uniform in name and not in content.** The ones that
+bite:
+
+| column | `claude_code` | `pi` | `opencode` | `codex` |
+|---|---|---|---|---|
+| `duration_ms` | the **round trip** | the round trip | **the tool's own** | **NULL** |
+| `model` on a call row | **NULL** | the model | the model | the model |
+| `provider` | **NULL** (the source does not say) | the provider | the provider | the provider |
+| `slug` | the conversation's name | NULL | the session's name | NULL |
+| `agent_id`, `parent_call_id` | the sub-agent and its launch | NULL | NULL | NULL |
+| `parent_session_id` | NULL | NULL | **NULL — designed, not written** | NULL |
+| `cwd` | the working copy | the working copy | the working copy | the working copy |
+| `ts` | the moment | the moment | the moment | the moment |
+
+#### The rule that follows
+
+**Either filter by producer, or use the columns whose meaning is
+uniform.** A query that compares the four agents without saying
+`WHERE producer = ...` is comparing four different things — and the
+columns most likely to be compared (cost, duration, failures) are
+exactly the ones that differ.
+
+The uniform ones, the safe ones: `ts` · `cwd` · `git_branch` · `kind` ·
+`role` · `tool_name` · `is_error` · `t_text` · `t_thinking` ·
+`t_result` · `in_file` · `in_cmd` · `usage_*` (on the message rows) ·
+`src_id` (as the source's own name) · `session_id` · `slug` (where it
+exists).
 
 ---
 
