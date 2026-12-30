@@ -138,7 +138,9 @@ Deno.test("the uptime page says whether the servers answer", async () => {
     // **The two servers, and the ungrouped** — the targets that are in no
     // group are a group of their own.
     assertEquals(targets.targets.length, 3, "the two servers and the ungrouped group");
-    await instance.api(`/api/uptime/targets/${targets.targets[0].id}/check`, { method: "POST" });
+    // **The one we check** — the list is not in the order we made them.
+    const mine = targets.targets.find((target) => target.name === "The instance");
+    await instance.api(`/api/uptime/targets/${mine!.id}/check`, { method: "POST" });
 
     await browser.goto(`${instance.url}/?cb=${Date.now()}#view=uptime`);
     await browser.waitForLog(/load the uptime/);
@@ -196,6 +198,11 @@ Deno.test("the uptime page says whether the servers answer", async () => {
     assertEquals(lines.hasAdd, true, "the page has its own way to add one");
 
     // **And the events are on the right** — the changes, with the reason.
+    // (They arrive on their own request, so the table is waited for.)
+    await browser.waitFor(
+      `document.querySelectorAll('.uptime-events-table tbody tr').length > 0`,
+      10000,
+    );
     const events = await browser.eval<{
       rows: number;
       names: string[];

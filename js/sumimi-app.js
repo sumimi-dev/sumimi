@@ -938,8 +938,6 @@
     uptimeTargets: [],
     /** The kinds of monitor the server can really ask. */
     uptimeKinds: [],
-    /** **The view on screen** — `*` is the global (everything). */
-    uptimeView: '*',
     /** **The target whose own page is open** — `/uptime/<id>`. */
     uptimeTargetId: '',
     /** **The form to add one** — open or not. */
@@ -952,9 +950,6 @@
     uptimeSearch: '',
     /** **The global's numbers** — the server's. */
     uptimeGlobal: null,
-    /** **Each view's own filters** — the state and the tag belong to the
-     * view the reader was on. */
-    uptimeViewStates: {},
     /** **The targets that hold other targets** — the groups of the tree. */
     uptimeGroups: [],
     /**
@@ -1865,8 +1860,10 @@
 
     if (params.site) state.openSiteId = params.site;
     if (params.org) state.orgId = params.org;
-    if (params.sel) state.uptimeView = params.sel;
     if (params.view) state.view = params.view;
+    // **The uptime's own keys** — its file owns them (the filters, the search,
+    // the fold).
+    if (uptime.readHash) uptime.readHash(params);
     if (state.view === 'tv') state.tv = true;
 
     // **The window in the URL belongs to whoever is on screen**: the site's,
@@ -1923,9 +1920,6 @@
     if (state.openSiteId) parts.push('site=' + encodeURIComponent(state.openSiteId));
     if (state.orgId) parts.push('org=' + encodeURIComponent(state.orgId));
     // **The view on screen** — the uptime's own (the global is the default).
-    if (state.view === 'uptime' && state.uptimeView && state.uptimeView !== '*') {
-      parts.push('sel=' + encodeURIComponent(state.uptimeView));
-    }
     if (state.tvRotate) parts.push('rotate=' + state.tvRotate);
     if (state.range === 'custom' && state.custom) {
       parts.push('range=custom');
@@ -1936,6 +1930,8 @@
       if (state.offset) parts.push('offset=' + state.offset);
     }
     if (state.cols) parts.push('cols=' + state.cols);
+    // **The uptime's own keys** — its file owns them.
+    if (uptime.hashKeys) parts = parts.concat(uptime.hashKeys());
 
     FILTER_DEFS.forEach(function (def) {
       var value = state.filters[def.key];
@@ -8553,11 +8549,11 @@
       state.view = 'uptime';
     }
     // **A monitor has its own page** — `/uptime/<id>` (Kuma's shape: the bar
-    // on the left stays, the right becomes that monitor).
-    var targetInPath = /\/uptime\/([^/]+)\/?$/.exec(window.location.pathname);
-    if (!hashView && targetInPath) {
+    // on the left stays, the right becomes that monitor). The uptime's file
+    // reads the path.
+    if (!hashView && /\/uptime\//.test(window.location.pathname || '')) {
       state.view = 'uptime';
-      state.uptimeTargetId = decodeURIComponent(targetInPath[1]);
+      if (uptime.readPath) uptime.readPath();
     }
     startClock();
 
