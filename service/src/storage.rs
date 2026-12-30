@@ -976,6 +976,16 @@ pub trait Storage: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// **Rebuild every index** — the parts' and the orgs' hot ones ⇒ ⇒ —
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **It is a rebuild** ⇒ ⇒ — the index is derived from the data ⇒
+    /// ⇒ ⇒ ⇒ — and it is what a restore does after it brings the shards
+    /// ⇒ ⇒ ⇒ back ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn reindex(&self) -> Result<()> {
+        Ok(())
+    }
+
     /// **Rebuild the orgs' hot indexes** — the search over the rows that are
     /// not sealed yet ⇒ ⇒ — and it is a rebuild ⇒ ⇒ (the index is derived)
     /// ⇒ ⇒ ⇒.

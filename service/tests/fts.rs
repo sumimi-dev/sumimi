@@ -401,3 +401,75 @@ impl Drop for WriterGuard {
         self.0.shutdown();
     }
 }
+
+/// **The restore brings the shards back** — and the manifest says which files
+/// are there ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The index does not come back** ⇒ ⇒ — it is derived ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+#[test]
+fn the_restore_brings_the_shards_back() {
+    use object_store::path::Path as ObjectPath;
+    use object_store::{ObjectStore, PutPayload};
+    use std::sync::Arc;
+
+    let directory = Temp::new("fts-restore");
+    let cold = directory.0.join("cold");
+    std::fs::create_dir_all(&cold).unwrap();
+
+    // **The bucket** ⇒ ⇒ — an address only a test can hold ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let store: Arc<dyn ObjectStore> = Arc::new(object_store::memory::InMemory::new());
+    let target = sumimi_service::backup::Target {
+        bucket: "b".to_string(),
+        prefix: "p".to_string(),
+        endpoint: None,
+        region: None,
+        access_key_id: "k".to_string(),
+        secret_access_key: "s".to_string(),
+    };
+
+    // **Two shards and the manifest** ⇒ ⇒ — the list of them ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let shards = ["part=2026-11-02/otel_log.sumimi.1.2.parquet", "part=2026-11-09/otel_log.sumimi.3.4.parquet"];
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        for relative in shards {
+            let key = target.key_of("shop", std::path::Path::new(relative));
+            store
+                .put(
+                    &ObjectPath::from(key.as_str()),
+                    PutPayload::from(format!("the bytes of {relative}")),
+                )
+                .await
+                .unwrap();
+        }
+        let manifest = sumimi_service::backup::manifest_key(&target, "shop");
+        store
+            .put(
+                &ObjectPath::from(manifest.as_str()),
+                PutPayload::from(serde_json::to_vec(&shards).unwrap()),
+            )
+            .await
+            .unwrap();
+    });
+
+    // **The restore** ⇒ ⇒ — the files come back into the cold tree ⇒ ⇒ ⇒ ⇒.
+    let restored = runtime
+        .block_on(sumimi_service::backup::restore_site(
+            &store, &target, "shop", &cold,
+        ))
+        .unwrap();
+    assert_eq!(restored.files, 2, "both shards came back");
+    assert!(restored.bytes > 0, "and they carry bytes");
+
+    for relative in shards {
+        let path = cold.join("shop").join(relative);
+        assert!(path.is_file(), "the shard is there: {}", path.display());
+    }
+    // **The index is not in the backup** ⇒ ⇒ — it is rebuilt ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    assert!(
+        !cold.join("shop").join("part=2026-11-02").join("fts").exists(),
+        "the index does not come back"
+    );
+}

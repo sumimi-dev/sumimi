@@ -737,6 +737,44 @@ impl Storage for Db {
         })
     }
 
+    /// **Rebuild every index** — the parts' and the orgs' hot ones.
+    fn reindex(&self) -> Result<()> {
+        // **The parts' indexes** ⇒ ⇒ — one per part ⇒ ⇒ — and the ones
+        // ⇒ ⇒ beside the shards ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        let cold = self.cold().clone();
+        for org in self.attached_orgs() {
+            let tree = cold.otel_dir(&org);
+            let Ok(entries) = std::fs::read_dir(&tree) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if !path.is_dir() {
+                    continue;
+                }
+                let built = self.with_read(|conn| {
+                    crate::fts::rebuild_part(conn, &path)
+                });
+                match built {
+                    Ok(Some(built)) => tracing::info!(
+                        part = %path.display(),
+                        rows = built.rows,
+                        bytes = built.bytes,
+                        "the part's index was built"
+                    ),
+                    Ok(None) => {}
+                    Err(error) => tracing::warn!(
+                        part = %path.display(),
+                        error = %error,
+                        "the part's index could not be built"
+                    ),
+                }
+            }
+        }
+        // **The hot indexes** ⇒ ⇒ — the rows that are not sealed yet ⇒ ⇒ ⇒.
+        self.reindex_hot()
+    }
+
     /// **Rebuild the orgs' hot indexes** — the search over the rows that are
     /// not sealed yet.
     ///
