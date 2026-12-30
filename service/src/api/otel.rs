@@ -104,6 +104,12 @@ pub struct OtelReadQuery {
     /// **The attribute the series are grouped by** — `http.route` and the
     /// like.
     pub group_by: Option<String>,
+    /// **The signal the facet is about** — `logs`, `spans`, `metrics` or
+    /// `profiles`.
+    pub signal: Option<String>,
+    /// **The attribute the facet groups by** — and it has to be one the
+    /// white list has.
+    pub attribute: Option<String>,
     /// **The reader's own conditions** — `http.status_code >= 500 and
     /// http.route = /checkout`.
     ///
@@ -111,6 +117,20 @@ pub struct OtelReadQuery {
     /// `key op value` ⇒ ⇒ ⇒ — and it is read once ⇒ ⇒ ⇒ (see
     /// [`crate::otel_filter`]) ⇒ ⇒ ⇒.
     pub filter: Option<String>,
+}
+
+/// **The signal the caller asked for** — the logs unless they say otherwise.
+fn signal_of(name: Option<&str>) -> Result<crate::otel_filter::Signal, ApiError> {
+    use crate::otel_filter::Signal;
+    match name.map(|name| name.trim().to_lowercase()).as_deref() {
+        None | Some("") | Some("logs") => Ok(Signal::Logs),
+        Some("spans") | Some("traces") => Ok(Signal::Traces),
+        Some("metrics") => Ok(Signal::Metrics),
+        Some("profiles") => Ok(Signal::Profiles),
+        Some(other) => Err(ApiError::BadRequest(format!(
+            "`{other}` is not a signal"
+        ))),
+    }
 }
 
 /// **The severities the caller asked for** — OTel's own numbers.
@@ -865,6 +885,55 @@ pub async fn metric_names(
         .otel_metric_names(&request)
         .map_err(|error| ApiError::Internal(error.to_string()))?;
     Ok(Json(serde_json::json!({ "names": names })))
+}
+
+/// `GET /api/otel/facet` — **the values of an attribute**, and how many
+/// records carry each one.
+///
+/// ⇒ ⇒ **Only the white list may be grouped by** ⇒ ⇒ — and the list says
+/// which map the value is in ⇒ ⇒ ⇒ (see [`crate::otel_filter`]) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The reader's own conditions narrow it too** ⇒ ⇒ — the facet is
+/// asked the same question as the page of records ⇒ ⇒ ⇒.
+pub async fn facet(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<OtelReadQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let window = Window::of(&query)?;
+    let mut request = query_of(&org, &window, &query)?;
+    let signal = signal_of(query.signal.as_deref())?;
+    let attribute = query
+        .attribute
+        .as_deref()
+        .map(|name| name.trim())
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| ApiError::BadRequest("the facet needs an attribute".into()))?;
+    // **The white list is the fence** ⇒ ⇒ — and the name is checked before it
+    // goes into the statement as a literal ⇒ ⇒ ⇒.
+    if !crate::otel::is_attribute_key(attribute) {
+        return Err(ApiError::BadRequest(
+            "the attribute's name is not a name".into(),
+        ));
+    }
+    if !crate::otel_filter::is_whitelisted(signal, attribute) {
+        return Err(ApiError::BadRequest(format!(
+            "`{attribute}` is not one of the attributes that may be grouped by"
+        )));
+    }
+    request.facet_signal = Some(signal);
+    request.facet_attribute = Some(attribute.to_string());
+    request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    let values = state
+        .storage
+        .otel_facet(&request)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({
+        "signal": signal.name(),
+        "attribute": attribute,
+        "values": values,
+    })))
 }
 
 /// `GET /api/otel/metrics` — **the metric points**, the newest first.

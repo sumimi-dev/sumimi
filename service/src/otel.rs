@@ -2379,6 +2379,12 @@ pub struct OtelQuery {
     /// the page of records and the counts of the facet are asked the same
     /// question ⇒ ⇒ ⇒.
     pub conditions: Vec<crate::otel_filter::Condition>,
+    /// **The signal the facet is about** — the logs, the spans, the metrics
+    /// or the profiles.
+    pub facet_signal: Option<crate::otel_filter::Signal>,
+    /// **The attribute the facet groups by** — and it has to be one the white
+    /// list has.
+    pub facet_attribute: Option<String>,
 }
 
 impl OtelQuery {
@@ -2403,7 +2409,46 @@ impl OtelQuery {
             limit: 100,
             before_nanos: None,
             conditions: Vec::new(),
+            facet_signal: None,
+            facet_attribute: None,
         }
+    }
+}
+
+/// **One value of a facet** — the value, and how many records carry it.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelFacet {
+    /// The value of the attribute.
+    pub value: String,
+    /// How many records carry it.
+    pub records: i64,
+}
+
+/// **The number as text** — the same on every engine.
+///
+/// ⇒ ⇒ **The engines spell a number differently** ⇒ ⇒ — DuckDB says `500.0`
+/// and ClickHouse says `500` ⇒ ⇒ ⇒ — so the number is made whole again here
+/// ⇒ ⇒ ⇒ — and the facet's answer is the same everywhere ⇒ ⇒ ⇒.
+pub fn number_text(value: &str) -> String {
+    match value.parse::<f64>() {
+        Ok(number) if number.fract() == 0.0 && number.abs() < 1e15 => {
+            format!("{}", number as i64)
+        }
+        Ok(number) => format!("{number}"),
+        Err(_) => value.to_string(),
+    }
+}
+
+/// **The value of a facet** — the text as it is, or the number made whole
+/// again.
+pub fn facet_value(
+    signal: crate::otel_filter::Signal,
+    attribute: &str,
+    value: &str,
+) -> String {
+    match crate::otel_filter::map_of(signal, attribute) {
+        Some("attrs_number") => number_text(value),
+        _ => value.to_string(),
     }
 }
 

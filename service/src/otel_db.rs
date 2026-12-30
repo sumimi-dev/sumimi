@@ -8,7 +8,7 @@ use anyhow::Result;
 use duckdb::Connection;
 
 use crate::otel::{
-    Attributes, OtelBucket, OtelLog, OtelMetric, OtelMetricName, OtelOverview, OtelQuery,
+    Attributes, OtelBucket, OtelFacet, OtelLog, OtelMetric, OtelMetricName, OtelOverview, OtelQuery,
     OtelResource, OtelResourceBucket, OtelResourceCount, OtelSeriesRow, OtelSeverityCount,
 };
 use crate::query::Dialect;
@@ -558,6 +558,31 @@ pub fn otel_metric_names(
             unit: row.get(2)?,
             points: row.get(3)?,
             resources: row.get(4)?,
+        });
+    }
+    Ok(out)
+}
+
+/// **The facet of an attribute** — the values, and how many records carry
+/// each one.
+pub fn otel_facet(
+    conn: &Connection,
+    query: &OtelQuery,
+    dialect: &dyn Dialect,
+) -> Result<Vec<OtelFacet>> {
+    let signal = query
+        .facet_signal
+        .unwrap_or(crate::otel_filter::Signal::Logs);
+    let attribute = query.facet_attribute.clone().unwrap_or_default();
+    let statement = crate::query::otel_facet(query, signal, &attribute, dialect);
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        let value: String = row.get(0)?;
+        out.push(OtelFacet {
+            value: crate::otel::facet_value(signal, &attribute, &value),
+            records: row.get(1)?,
         });
     }
     Ok(out)

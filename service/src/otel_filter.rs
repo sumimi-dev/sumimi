@@ -38,7 +38,20 @@ pub enum Signal {
     Profiles,
 }
 
-/// **The attributes that may be grouped by** — a list per signal.
+impl Signal {
+    /// **The name the reader calls it by** — the API's own word.
+    pub fn name(self) -> &'static str {
+        match self {
+            Signal::Logs => "logs",
+            Signal::Traces => "spans",
+            Signal::Metrics => "metrics",
+            Signal::Profiles => "profiles",
+        }
+    }
+}
+
+/// **The attributes that may be grouped by** — a list per signal, and the
+/// map each one is in.
 ///
 /// ⇒ ⇒ **The facet is only over these** ⇒ ⇒ — Loki has fifteen labels and
 /// no more ⇒ ⇒ ⇒ — and the discipline is the point ⇒ ⇒ ⇒.
@@ -52,20 +65,36 @@ pub enum Signal {
 /// what the old conventions say and `http.request.method` is what the new
 /// ones say ⇒ ⇒ ⇒ — and the reader should not have to know which one the
 /// producer used ⇒ ⇒ ⇒.
-pub const HTTP: &[&str] = &[
+///
+/// ⇒ ⇒ **The map is part of the name** ⇒ ⇒ — the facet groups by the value
+/// of the attribute ⇒ ⇒ ⇒ — and the value is in the text map or the number
+/// map ⇒ ⇒ ⇒ — and the list says which ⇒ ⇒ ⇒.
+pub struct Whitelist {
+    /// The attributes whose values are texts.
+    pub text: Vec<&'static str>,
+    /// The attributes whose values are numbers.
+    pub number: Vec<&'static str>,
+}
+
+/// **The HTTP attributes** — the ones the web's own traces carry.
+pub const HTTP_TEXT: &[&str] = &[
     "http.method",
     "http.request.method",
     "http.route",
-    "http.status_code",
-    "http.response.status_code",
     "http.scheme",
     "http.host",
     "http.target",
     "url.path",
     "url.full",
     "server.address",
-    "server.port",
     "network.protocol.version",
+];
+
+/// **The HTTP attributes that are numbers** — the status and the port.
+pub const HTTP_NUMBER: &[&str] = &[
+    "http.status_code",
+    "http.response.status_code",
+    "server.port",
 ];
 
 /// **The Kubernetes attributes** — the pod, the namespace, the node.
@@ -81,7 +110,7 @@ pub const K8S: &[&str] = &[
 ];
 
 /// **The service and the machine** — who the record is about.
-pub const SERVICE: &[&str] = &[
+pub const SERVICE_TEXT: &[&str] = &[
     "service.name",
     "service.namespace",
     "service.instance.id",
@@ -91,9 +120,11 @@ pub const SERVICE: &[&str] = &[
     "host.name",
     "host.id",
     "os.type",
-    "process.pid",
     "process.runtime.name",
 ];
+
+/// **The service and the machine that are numbers** — the process's id.
+pub const SERVICE_NUMBER: &[&str] = &["process.pid"];
 
 /// **The general ones** — the ones every signal has.
 pub const GENERAL: &[&str] = &[
@@ -112,46 +143,68 @@ pub const GENERAL: &[&str] = &[
 ];
 
 /// **The list of one signal** — the attributes that may be grouped by.
-pub fn whitelist(signal: Signal) -> Vec<&'static str> {
-    let mut out: Vec<&'static str> = Vec::with_capacity(HTTP.len() + K8S.len() + SERVICE.len() + GENERAL.len());
-    out.extend_from_slice(HTTP);
-    out.extend_from_slice(K8S);
-    out.extend_from_slice(SERVICE);
+pub fn whitelist(signal: Signal) -> Whitelist {
+    let mut text: Vec<&'static str> = Vec::new();
+    let mut number: Vec<&'static str> = Vec::new();
+    text.extend_from_slice(HTTP_TEXT);
+    number.extend_from_slice(HTTP_NUMBER);
+    text.extend_from_slice(K8S);
+    text.extend_from_slice(SERVICE_TEXT);
+    number.extend_from_slice(SERVICE_NUMBER);
     match signal {
         // **The logs have the event's own name** ⇒ ⇒ — it is the standard's
         // only clue about how the events are grouped ⇒ ⇒ ⇒.
         Signal::Logs => {
-            out.extend_from_slice(GENERAL);
-            out.push("event.name");
+            text.extend_from_slice(GENERAL);
+            text.push("event.name");
         }
         // **The spans have the span's own kind** ⇒ ⇒ — and the rpc's
         // service ⇒ ⇒ ⇒.
         Signal::Traces => {
-            out.extend_from_slice(GENERAL);
-            out.push("span.kind");
-            out.push("span.name");
+            text.extend_from_slice(GENERAL);
+            text.push("span.kind");
+            text.push("span.name");
         }
         // **The metrics have the metric's own name** ⇒ ⇒ — and the server
         // that answered ⇒ ⇒ ⇒.
         Signal::Metrics => {
-            out.extend_from_slice(GENERAL);
-            out.push("metric.name");
-            out.push("http.flavor");
+            text.extend_from_slice(GENERAL);
+            text.push("metric.name");
+            text.push("http.flavor");
         }
         // **The profiles have the process's own kind** ⇒ ⇒.
         Signal::Profiles => {
-            out.push("profile.type");
-            out.push("process.executable.name");
+            text.push("profile.type");
+            text.push("process.executable.name");
         }
     }
-    out.sort_unstable();
-    out.dedup();
-    out
+    text.sort_unstable();
+    text.dedup();
+    number.sort_unstable();
+    number.dedup();
+    Whitelist { text, number }
 }
 
 /// **Is this attribute one that may be grouped by?**
 pub fn is_whitelisted(signal: Signal, key: &str) -> bool {
-    whitelist(signal).contains(&key)
+    let list = whitelist(signal);
+    list.text.contains(&key) || list.number.contains(&key)
+}
+
+/// **Which map is this attribute's value in?**
+///
+/// ⇒ ⇒ **The list says** ⇒ ⇒ — a text attribute is in the text map and a
+/// number in the number map ⇒ ⇒ ⇒ — and nothing else is in the list ⇒ ⇒
+/// ⇒.
+pub fn map_of(signal: Signal, key: &str) -> Option<&'static str> {
+    let list = whitelist(signal);
+    if list.text.contains(&key) {
+        Some("attrs_string")
+    } else if list.number.contains(&key) {
+        Some("attrs_number")
+    } else {
+        None
+    }
 }
 
 // ------------------------------------------------------------- the filter --
@@ -216,6 +269,9 @@ pub enum Condition {
     Number {
         /// The attribute's name.
         key: String,
+        /// **The column the value is read from** — the map of the table the
+        /// condition is about.
+        column: String,
         /// The operator.
         op: NumberOp,
         /// The number.
@@ -225,6 +281,9 @@ pub enum Condition {
     Text {
         /// The attribute's name.
         key: String,
+        /// **The column the value is read from** — the map of the table the
+        /// condition is about.
+        column: String,
         /// The operator.
         op: TextOp,
         /// The text.
@@ -238,6 +297,36 @@ impl Condition {
         match self {
             Condition::Number { key, .. } => key,
             Condition::Text { key, .. } => key,
+        }
+    }
+
+    /// **The same condition, over another table's map** ⇒ ⇒ — the column is
+    /// named with its table ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The facet joins the resource's table** ⇒ ⇒ — and both have the
+    /// maps ⇒ ⇒ ⇒ — so the condition has to say which one it means ⇒ ⇒ ⇒.
+    pub fn with_column(&self, column: &str) -> Condition {
+        match self {
+            Condition::Number { key, op, value, .. } => Condition::Number {
+                key: key.clone(),
+                column: column.to_string(),
+                op: *op,
+                value: *value,
+            },
+            Condition::Text { key, op, value, .. } => Condition::Text {
+                key: key.clone(),
+                column: column.to_string(),
+                op: *op,
+                value: value.clone(),
+            },
+        }
+    }
+
+    /// **The column of this kind** — the text map or the number map.
+    pub fn column(&self) -> &str {
+        match self {
+            Condition::Number { column, .. } => column,
+            Condition::Text { column, .. } => column,
         }
     }
 }
@@ -306,6 +395,7 @@ fn build(key: &str, spelling: &str, value: Value) -> Result<Condition, String> {
             };
             Ok(Condition::Number {
                 key: key.to_string(),
+                column: "attrs_number".to_string(),
                 op,
                 value: number,
             })
@@ -322,6 +412,7 @@ fn build(key: &str, spelling: &str, value: Value) -> Result<Condition, String> {
             };
             Ok(Condition::Text {
                 key: key.to_string(),
+                column: "attrs_string".to_string(),
                 op,
                 value: text,
             })
@@ -450,19 +541,29 @@ pub fn clause(
 /// **One condition, as the engine reads it.**
 fn one(condition: &Condition, dialect: &dyn Dialect, values: &mut Vec<Param>) -> String {
     match condition {
-        Condition::Number { key, op, value } => {
+        Condition::Number {
+            key,
+            column,
+            op,
+            value,
+        } => {
             let placeholder = dialect.placeholder(values.len() + 1);
             values.push(Param::Float(*value));
-            let expr = dialect.attr_number("attrs_number", key);
+            let expr = dialect.attr_number(column, key);
             format!("{expr} {} {placeholder}", op.spelling())
         }
-        Condition::Text { key, op, value } => {
+        Condition::Text {
+            key,
+            column,
+            op,
+            value,
+        } => {
             let placeholder = dialect.placeholder(values.len() + 1);
             values.push(Param::Text(value.clone()));
             match op {
-                TextOp::Contains => dialect.attr_contains("attrs_string", key, &placeholder),
+                TextOp::Contains => dialect.attr_contains(column, key, &placeholder),
                 TextOp::Eq | TextOp::Ne => {
-                    let expr = dialect.attr_text("attrs_string", key);
+                    let expr = dialect.attr_text(column, key);
                     format!("{expr} {} {placeholder}", op.spelling())
                 }
             }
@@ -479,10 +580,10 @@ mod tests {
         conditions
             .iter()
             .map(|condition| match condition {
-                Condition::Number { key, op, value } => {
+                Condition::Number { key, op, value, .. } => {
                     (key.clone(), op.spelling().to_string(), value.to_string())
                 }
-                Condition::Text { key, op, value } => {
+                Condition::Text { key, op, value, .. } => {
                     (key.clone(), op.spelling().to_string(), value.clone())
                 }
             })
@@ -587,10 +688,10 @@ mod tests {
     #[test]
     fn the_whitelist_has_both_spellings_of_a_name() {
         let logs = whitelist(Signal::Logs);
-        assert!(logs.contains(&"http.method"));
-        assert!(logs.contains(&"http.request.method"));
-        assert!(logs.contains(&"k8s.pod.name"));
-        assert!(logs.contains(&"service.name"));
+        assert!(logs.text.contains(&"http.method"));
+        assert!(logs.text.contains(&"http.request.method"));
+        assert!(logs.text.contains(&"k8s.pod.name"));
+        assert!(logs.text.contains(&"service.name"));
         assert!(is_whitelisted(Signal::Logs, "service.name"));
         assert!(!is_whitelisted(Signal::Logs, "my.own.thing"));
     }
@@ -599,8 +700,18 @@ mod tests {
     fn the_whitelist_of_a_signal_is_its_own() {
         let logs = whitelist(Signal::Logs);
         let metrics = whitelist(Signal::Metrics);
-        assert!(logs.contains(&"event.name"));
-        assert!(!metrics.contains(&"event.name"));
-        assert!(metrics.contains(&"metric.name"));
+        assert!(logs.text.contains(&"event.name"));
+        assert!(!metrics.text.contains(&"event.name"));
+        assert!(metrics.text.contains(&"metric.name"));
+    }
+
+    #[test]
+    fn the_list_says_which_map_the_value_is_in() {
+        assert_eq!(map_of(Signal::Logs, "http.route"), Some("attrs_string"));
+        assert_eq!(
+            map_of(Signal::Logs, "http.status_code"),
+            Some("attrs_number")
+        );
+        assert_eq!(map_of(Signal::Logs, "my.own.thing"), None);
     }
 }

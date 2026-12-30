@@ -498,6 +498,13 @@ impl crate::query::Dialect for PgDialect {
     fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
         format!("strpos(lower({column} ->> '{key}'), {placeholder}) > 0")
     }
+
+    /// **PostgreSQL spells a number as text** ⇒ ⇒ — and it says `500` where
+    /// DuckDB says `500.0` ⇒ ⇒ ⇒ — so the number is made whole again in one
+    /// place ⇒ ⇒ ⇒ (see [`crate::otel::number_text`]) ⇒ ⇒ ⇒.
+    fn as_text(&self, expr: &str) -> String {
+        format!("CAST({expr} AS TEXT)")
+    }
 }
 
 /// A row of PostgreSQL, read by the name of its column.
@@ -2370,6 +2377,33 @@ impl Storage for PostgresBackend {
                     unit: row.text("unit")?,
                     points: row.int("points")?.unwrap_or(0),
                     resources: row.int("resources")?.unwrap_or(0),
+                });
+            }
+            Ok(out)
+        })
+    }
+
+    /// **The facet of an attribute** — the values, and how many records carry
+    /// each one.
+    fn otel_facet(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelFacet>> {
+        use crate::row::Row as _;
+        let signal = query
+            .facet_signal
+            .unwrap_or(crate::otel_filter::Signal::Logs);
+        let attribute = query.facet_attribute.clone().unwrap_or_default();
+        self.with(|client| async move {
+            let statement = crate::query::otel_facet(query, signal, &attribute, &PgDialect);
+            let bound = values(&statement);
+            let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
+                bound.iter().map(|v| v.as_ref()).collect();
+            let rows = client.query(statement.sql.as_str(), &params).await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in &rows {
+                let row = PgRow(row);
+                let value: String = row.text("value")?.unwrap_or_default();
+                out.push(crate::otel::OtelFacet {
+                    value: crate::otel::facet_value(signal, &attribute, &value),
+                    records: row.int("records")?.unwrap_or(0),
                 });
             }
             Ok(out)

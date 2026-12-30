@@ -195,6 +195,11 @@ pub trait Dialect {
     /// value and wants the rows that have it ⇒ ⇒ ⇒.
     fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String;
 
+    /// **The value as text** ⇒ ⇒ — the facet groups by the value of an
+    /// attribute ⇒ ⇒ ⇒ — and a number has to be spelled to be a group ⇒ ⇒
+    /// ⇒.
+    fn as_text(&self, expr: &str) -> String;
+
     /// **The condition that says the column has the text in it.**
     ///
     /// **It is a search, not a pattern** ⇒ ⇒ — the reader types a part of a
@@ -781,12 +786,17 @@ impl OtelFilters {
             clauses: Vec::new(),
             values: Vec::new(),
         };
-        filters.push_text("org_id", &query.org_id, dialect);
         // **The column is named with its table** ⇒ ⇒ — the log page's own
         // list has an alias called `timestamp` ⇒ ⇒ (the moment in
         // nanoseconds) ⇒ ⇒ ⇒ — and ClickHouse reads that alias in the
         // conditions ⇒ ⇒ ⇒ — so the condition names the whole column ⇒ ⇒
         // ⇒.
+        //
+        // ⇒ ⇒ **The org is named with its table too** ⇒ ⇒ — the facet joins
+        // the resource's table ⇒ ⇒ ⇒ — and two tables have an org and a
+        // resource ⇒ ⇒ ⇒ — so the condition has to say which one it means
+        // ⇒ ⇒ ⇒.
+        filters.push_text(&format!("{qualifier}.org_id"), &query.org_id, dialect);
         let at = format!("{qualifier}.{column}");
         filters.push_time(&at, ">=", query.start_nanos, dialect);
         filters.push_time(&at, "<", query.end_nanos, dialect);
@@ -798,7 +808,7 @@ impl OtelFilters {
                 .map(|index| dialect.placeholder(filters.values.len() + index + 1))
                 .collect();
             filters.clauses.push(format!(
-                "resource_id IN ({})",
+                "{qualifier}.resource_id IN ({})",
                 placeholders.join(", ")
             ));
             for resource in &query.resource_ids {
@@ -819,7 +829,7 @@ impl OtelFilters {
             filters.push_text("trace_id", trace, dialect);
         }
         // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
-        filters.conditions(&query.conditions, dialect);
+        filters.conditions(&query.conditions, qualifier, dialect);
         filters
     }
 
@@ -859,7 +869,7 @@ impl OtelFilters {
             filters.push_time(&at, "<", before, dialect);
         }
         // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
-        filters.conditions(&query.conditions, dialect);
+        filters.conditions(&query.conditions, qualifier, dialect);
         filters
     }
 
@@ -869,14 +879,27 @@ impl OtelFilters {
     /// ⇒ ⇒ **The values are bound** ⇒ ⇒ — the key is the only thing that
     /// goes into the statement as a literal ⇒ ⇒ ⇒ — and it was checked
     /// before it got there ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The columns are named with their table** ⇒ ⇒ — the facet joins
+    /// the resource's table ⇒ ⇒ ⇒ — and both have the maps ⇒ ⇒ ⇒ — so the
+    /// condition says which one it means ⇒ ⇒ ⇒.
     pub fn conditions(
         &mut self,
         conditions: &[crate::otel_filter::Condition],
+        qualifier: &str,
         dialect: &dyn Dialect,
     ) {
-        if let Some(clause) =
-            crate::otel_filter::clause(conditions, dialect, &mut self.values)
-        {
+        let mut named: Vec<crate::otel_filter::Condition> = Vec::with_capacity(conditions.len());
+        for condition in conditions {
+            let column = match condition {
+                crate::otel_filter::Condition::Number { .. } => {
+                    format!("{qualifier}.attrs_number")
+                }
+                crate::otel_filter::Condition::Text { .. } => format!("{qualifier}.attrs_string"),
+            };
+            named.push(condition.with_column(&column));
+        }
+        if let Some(clause) = crate::otel_filter::clause(&named, dialect, &mut self.values) {
             self.clauses.push(clause);
         }
     }
@@ -974,6 +997,77 @@ pub fn otel_overview_severity(query: &OtelQuery, dialect: &dyn Dialect) -> State
          ORDER BY logs DESC, severity_number ASC",
         source = table.source,
         where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The facet of an attribute** — the values, and how many records carry
+/// each one.
+///
+/// ⇒ ⇒ **Only the white list may be grouped by** ⇒ ⇒ — and the list says
+/// which map the value is in ⇒ ⇒ ⇒ (see [`crate::otel_filter::map_of`]) ⇒
+/// ⇒ ⇒.
+///
+/// ⇒ ⇒ **The records without the attribute are not a group** ⇒ ⇒ — they
+/// have no value to group by ⇒ ⇒ ⇒ — and saying so would put a row in the
+/// answer that says nothing ⇒ ⇒ ⇒.
+pub fn otel_facet(
+    query: &OtelQuery,
+    signal: crate::otel_filter::Signal,
+    attribute: &str,
+    dialect: &dyn Dialect,
+) -> Statement {
+    use crate::otel_filter::Signal;
+    let (name, moment) = match signal {
+        Signal::Logs => ("otel_log", "timestamp"),
+        Signal::Traces => ("otel_span", "start_timestamp"),
+        Signal::Metrics => ("otel_metric", "timestamp"),
+        Signal::Profiles => ("otel_profile", "start_timestamp"),
+    };
+    let table = dialect.otel_table(&query.org_id, name);
+    let mut filters = OtelFilters::window_at(query, &table.qualifier, moment, dialect);
+    // **The reader's own conditions** ⇒ ⇒ — the facet is asked the same
+    // question as the page of records ⇒ ⇒ ⇒.
+    filters.conditions(&query.conditions, &table.qualifier, dialect);
+    // **The value of the attribute** ⇒ ⇒ — in the map the white list says ⇒
+    // ⇒ ⇒.
+    //
+    // ⇒ ⇒ **And the resource's own table is joined in** ⇒ ⇒ — the service's
+    // name and the pod's name are the resource's attributes ⇒ ⇒ ⇒ — and not
+    // the record's ⇒ ⇒ ⇒ — so the value is the record's own, or the
+    // resource's ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **The join is a left one** ⇒ ⇒ — a record whose resource is not
+    // there is still a record ⇒ ⇒ ⇒ — and the count would be wrong if it
+    // were dropped ⇒ ⇒ ⇒.
+    let record_map = format!("{}.attrs_string", table.qualifier);
+    let resource_map = "r.attrs_string";
+    let value = match crate::otel_filter::map_of(signal, attribute) {
+        Some("attrs_number") => dialect.as_text(&format!(
+            "COALESCE({}, {})",
+            dialect.attr_number(&format!("{}.attrs_number", table.qualifier), attribute),
+            dialect.attr_number("r.attrs_number", attribute),
+        )),
+        _ => format!(
+            "COALESCE({}, {})",
+            dialect.attr_text(&record_map, attribute),
+            dialect.attr_text(resource_map, attribute),
+        ),
+    };
+    let resource = dialect.otel_table(&query.org_id, "otel_resource");
+    let sql = format!(
+        "SELECT {value} AS value, COUNT(*) AS records
+         FROM {source} LEFT JOIN {resource} AS r \
+              ON r.resource_id = {qualifier}.resource_id AND r.org_id = {qualifier}.org_id
+         WHERE {where_clause} AND {value} IS NOT NULL
+         GROUP BY value
+         ORDER BY records DESC, value ASC
+         LIMIT {limit}",
+        source = table.source,
+        resource = resource.source,
+        qualifier = table.qualifier,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
     );
     Statement::of(sql, filters.values().to_vec())
 }
@@ -1215,6 +1309,9 @@ mod tests {
         }
         fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
             format!("strpos(lower({column} ->> '{key}'), {placeholder}) > 0")
+        }
+        fn as_text(&self, expr: &str) -> String {
+            format!("CAST({expr} AS TEXT)")
         }
         fn contains_text(&self, column: &str, placeholder: &str) -> String {
             format!("strpos(lower({column}), {placeholder}) > 0")

@@ -883,6 +883,16 @@ pub trait Storage: Send + Sync {
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
+    /// **The facet of an attribute** — the values, and how many records carry
+    /// each one.
+    ///
+    /// ⇒ ⇒ **Only the white list may be grouped by** ⇒ ⇒ — and the query
+    /// says which signal and which attribute ⇒ ⇒ ⇒.
+    fn otel_facet(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelFacet>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
     /// **The checks of one target, newest first.**
     ///
     /// `since` is a moment in **seconds** since the epoch, and `limit` caps

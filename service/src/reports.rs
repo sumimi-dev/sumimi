@@ -252,6 +252,13 @@ impl Dialect for Duck {
     fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
         format!("contains(lower({column}['{key}']), {placeholder})")
     }
+
+    /// **DuckDB spells a number as text** ⇒ ⇒ — and it says `500.0` where
+    /// ClickHouse says `500` ⇒ ⇒ ⇒ — so the number is made whole again in
+    /// one place ⇒ ⇒ ⇒ (see [`crate::otel::number_text`]) ⇒ ⇒ ⇒.
+    fn as_text(&self, expr: &str) -> String {
+        format!("CAST({expr} AS VARCHAR)")
+    }
 }
 
 /// A row of DuckDB, read by the name of its column.
@@ -655,6 +662,14 @@ impl Storage for Db {
         self.ensure_org(&query.org_id)?;
         let dialect = self.dialect();
         self.with_read(|conn| crate::otel_db::otel_metric_names(conn, query, &dialect))
+    }
+
+    /// **The facet of an attribute** — the values, and how many records carry
+    /// each one.
+    fn otel_facet(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelFacet>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_facet(conn, query, &dialect))
     }
 
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {

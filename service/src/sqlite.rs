@@ -349,6 +349,13 @@ impl Dialect for SqliteDialect {
     fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
         format!("instr(lower(json_extract({column}, '$.\"{key}\"')), {placeholder}) > 0")
     }
+
+    /// **SQLite spells a number as text** ⇒ ⇒ — and it says `500.0` where
+    /// ClickHouse says `500` ⇒ ⇒ ⇒ — so the number is made whole again in
+    /// one place ⇒ ⇒ ⇒ (see [`crate::otel::number_text`]) ⇒ ⇒ ⇒.
+    fn as_text(&self, expr: &str) -> String {
+        format!("CAST({expr} AS TEXT)")
+    }
 }
 
 /// A row of SQLite, read by the name of its column.
@@ -1635,6 +1642,33 @@ fn otel_series(
 }
 
 /// **The names of the metrics** — over the window.
+/// **The facet of an attribute** — the values, and how many records carry
+/// each one.
+fn otel_facet(
+    conn: &Connection,
+    query: &crate::otel::OtelQuery,
+    dialect: &SqliteDialect,
+) -> Result<Vec<crate::otel::OtelFacet>> {
+    let signal = query
+        .facet_signal
+        .unwrap_or(crate::otel_filter::Signal::Logs);
+    let attribute = query.facet_attribute.clone().unwrap_or_default();
+    let statement = crate::query::otel_facet(query, signal, &attribute, dialect);
+    let bound = values(&statement);
+    let params: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|v| v.as_ref()).collect();
+    let mut stmt = conn.prepare(&statement.sql)?;
+    let mut rows = stmt.query(params.as_slice())?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        let value: String = row.get(0)?;
+        out.push(crate::otel::OtelFacet {
+            value: crate::otel::facet_value(signal, &attribute, &value),
+            records: row.get(1)?,
+        });
+    }
+    Ok(out)
+}
+
 fn otel_metric_names(
     conn: &Connection,
     query: &crate::otel::OtelQuery,
@@ -2722,6 +2756,14 @@ fn write_otel(
         self.attach_org(&query.org_id)?;
         let dialect = self.dialect();
         self.with(|conn| otel_metric_names(conn, query, &dialect))
+    }
+
+    /// **The facet of an attribute** — the values, and how many records carry
+    /// each one.
+    fn otel_facet(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelFacet>> {
+        self.attach_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with(|conn| otel_facet(conn, query, &dialect))
     }
 
     fn update_website(&self, id: &str, patch: &WebsitePatch) -> Result<Website> {
