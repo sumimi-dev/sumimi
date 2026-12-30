@@ -690,7 +690,13 @@ impl Storage for Db {
         let tree = cold.otel_dir(org);
         // **The indexes of the parts** ⇒ ⇒ — one per part ⇒ ⇒ — and the
         // parts that have none are not searched ⇒ ⇒ ⇒.
-        let parts = crate::fts::parts_of(&tree);
+        let mut parts = crate::fts::parts_of(&tree);
+        // **The hot index** ⇒ ⇒ — the rows that are not sealed yet ⇒ ⇒ — and
+        // ⇒ ⇒ it comes first ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        let hot = crate::db::org_fts_root(self.path(), org).join(crate::fts::HOT);
+        if hot.is_dir() {
+            parts.insert(0, (crate::fts::HOT.to_string(), hot));
+        }
         if parts.is_empty() {
             return Ok(Vec::new());
         }
@@ -698,17 +704,27 @@ impl Storage for Db {
             let hits = crate::fts::search(&parts, query, limit)?;
             let mut out = Vec::new();
             for hit in hits {
-                // **The body comes from the shard** ⇒ ⇒ — the index says
-                // which row ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-                let part_dir = tree.join(&hit.part);
-                let body = crate::fts::bodies(conn, &part_dir, &hit.file, &[hit.row])?
-                    .into_iter()
-                    .next()
-                    .and_then(|(_, body)| body);
+                // **The body** ⇒ ⇒ — the hot index keeps it ⇒ ⇒ — and the
+                // ⇒ ⇒ part's index does not ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                let body = match hit.body.clone() {
+                    Some(body) => Some(body),
+                    None => {
+                        // **The body comes from the shard** ⇒ ⇒ — the index
+                        // ⇒ ⇒ says which row ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                        let part_dir = tree.join(&hit.part);
+                        let kind = hit.kind.clone().unwrap_or_default();
+                        crate::fts::bodies(conn, &part_dir, &hit.file, &[hit.row], &kind)?
+                            .into_iter()
+                            .next()
+                            .and_then(|(_, body)| body)
+                    }
+                };
                 out.push(crate::otel::OtelSearchHit {
                     score: hit.score,
                     moment: hit.moment,
                     severity: hit.severity,
+                    status: hit.status,
+                    kind: hit.kind,
                     route: hit.route,
                     resource_id: hit.resource,
                     trace_id: hit.trace,
@@ -719,6 +735,33 @@ impl Storage for Db {
             }
             Ok(out)
         })
+    }
+
+    /// **Rebuild the orgs' hot indexes** — the search over the rows that are
+    /// not sealed yet.
+    ///
+    /// ⇒ ⇒ **It is a rebuild** ⇒ ⇒ — the index is derived ⇒ ⇒ ⇒ — and it is
+    /// ⇒ ⇒ built outside the write lock ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn reindex_hot(&self) -> Result<()> {
+        let orgs = self.attached_orgs();
+        for org in orgs {
+            self.ensure_org(&org)?;
+            let alias = crate::db::org_alias(&org);
+            let out = crate::db::org_fts_root(self.path(), &org).join(crate::fts::HOT);
+            let built = self.with_read(|conn| {
+                crate::fts::build_hot(conn, &alias, &out)
+            });
+            match built {
+                Ok(built) => tracing::info!(
+                    org = %org,
+                    rows = built.rows,
+                    bytes = built.bytes,
+                    "the hot index was built"
+                ),
+                Err(error) => tracing::warn!(org = %org, error = %error, "the hot index could not be built"),
+            }
+        }
+        Ok(())
     }
 
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {

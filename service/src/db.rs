@@ -589,6 +589,14 @@ pub fn org_path(path: &Path, org_id: &str, extension: &str) -> PathBuf {
         .join(format!("org.{extension}"))
 }
 
+/// **The org's hot index** — the search that reads its unsealed rows ⇒ ⇒ —
+/// it is in the org's folder ⇒ ⇒ ⇒ (an org's data is one directory) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **It is not a part** ⇒ ⇒ — the hot rows have no shard yet ⇒ ⇒ ⇒ ⇒.
+pub fn org_fts_root(path: &Path, org_id: &str) -> PathBuf {
+    org_dir(path, org_id).join("data").join("fts").join("v1")
+}
+
 /// The alias an org's file is attached under.
 ///
 /// **It has to be a valid identifier** ⇒ ⇒ — the org's id is a uuid, and a

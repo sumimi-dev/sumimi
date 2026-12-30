@@ -807,6 +807,31 @@ pub async fn serve_with_geo(
         });
     }
 
+    // The hot index: the search over the rows that are not sealed yet.
+    if config.fts_interval_secs > 0 {
+        let state = state.clone();
+        let interval = std::time::Duration::from_secs(config.fts_interval_secs);
+        tokio::spawn(async move {
+            // **The index is rebuilt** ⇒ ⇒ — it is derived from the rows ⇒
+            // ⇒ ⇒ — and this is how often ⇒ ⇒ ⇒.
+            let mut ticker = tokio::time::interval(interval);
+            loop {
+                ticker.tick().await;
+                let storage = state.storage.clone();
+                let built = tokio::task::spawn_blocking(move || storage.reindex_hot()).await;
+                match built {
+                    Ok(Ok(())) => {}
+                    Ok(Err(error)) => {
+                        tracing::warn!(%error, "the hot index could not be rebuilt")
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "the hot index's rebuild did not finish")
+                    }
+                }
+            }
+        });
+    }
+
     // The uptime checker: every website, every few minutes.
     if config.uptime_interval_secs > 0 {
         let state = state.clone();

@@ -976,6 +976,13 @@ pub trait Storage: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// **Rebuild the orgs' hot indexes** — the search over the rows that are
+    /// not sealed yet ⇒ ⇒ — and it is a rebuild ⇒ ⇒ (the index is derived)
+    /// ⇒ ⇒ ⇒.
+    fn reindex_hot(&self) -> Result<()> {
+        Ok(())
+    }
+
     /// Delete everything older than a moment. Used by the archival job once the cold
     /// tier holds the data.
     ///

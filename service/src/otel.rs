@@ -2737,6 +2737,10 @@ pub struct OtelSearchHit {
     pub moment: i64,
     /// **How bad it is.**
     pub severity: Option<i64>,
+    /// **The span's status** — its own column.
+    pub status: Option<i64>,
+    /// **What it is** — a log or a span.
+    pub kind: Option<String>,
     /// **The route it went to.**
     pub route: Option<String>,
     /// **The resource it is about.**

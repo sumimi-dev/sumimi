@@ -149,6 +149,10 @@
     'otel.filterService': { en: 'the service', zh: '服务', ja: 'サービス', es: 'el servicio' },
     'otel.filterAll': { en: 'all the services', zh: '全部服务', ja: 'すべてのサービス', es: 'todos los servicios' },
     'otel.searchPlaceholder': { en: 'search the bodies', zh: '搜索正文', ja: '本文を検索', es: 'buscar en los cuerpos' },
+    'otel.fullTextPlaceholder': { en: 'full text: the words of the archive', zh: '全文：搜索归档里的字句', ja: '全文：アーカイブの語を検索', es: 'texto completo: las palabras del archivo' },
+    'otel.fullTextTitle': { en: 'the full-text hits', zh: '全文命中的行', ja: '全文検索のヒット', es: 'los aciertos del texto completo' },
+    'otel.fullTextEmpty': { en: 'nothing holds those words', zh: '没有行写着这些字', ja: 'その語を持つ行はありません', es: 'ninguna fila tiene esas palabras' },
+    'otel.fullTextBuiltAt': { en: 'the index was built at', zh: '索引建于', ja: '索引の作成時刻', es: 'el índice se creó el' },
     'otel.filterPlaceholder': { en: 'the conditions: http.status_code >= 500', zh: '条件：http.status_code >= 500', ja: '条件: http.status_code >= 500', es: 'las condiciones: http.status_code >= 500' },
     'otel.facet': { en: 'the values of', zh: '取值', ja: '値', es: 'los valores de' },
     'otel.facetEmpty': { en: 'Nothing to group by here', zh: '这里没有可分组的值', ja: 'ここでグループできる値がありません', es: 'Nada que agrupar aquí' },
@@ -985,6 +989,8 @@
     otelSeverities: [],
     /** The text the reader searches the bodies for. */
     otelSearch: '',
+    otelFullText: '',
+    otelHits: null,
     /** **The reader's own conditions** ⇒ ⇒ — the filter's own language ⇒ ⇒
      * ⇒ — `http.status_code >= 500 and http.route = /checkout` ⇒ ⇒ ⇒. */
     otelFilter: '',
@@ -5552,6 +5558,7 @@
 
   /** **The search's own timer** ⇒ ⇒ — the list waits before it asks again. */
   var otelSearchTimer = null;
+  var otelFullTextTimer = null;
   var otelFilterTimer = null;
 
   /**
@@ -5617,6 +5624,9 @@
     // **The logs** — the newest of them, and the cursor to the next page.
     var logPane = el('div', { class: 'otel-pane', id: 'sumimi-otel-pane-logs' });
     logPane.appendChild(otelFilters());
+    // **The full text's hits** ⇒ ⇒ — the rows the words found ⇒ ⇒ — and the
+    // ⇒ ⇒ moment the index that found them was built ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    logPane.appendChild(el('div', { class: 'otel-hits', id: 'sumimi-otel-hits' }));
     // **The facet** ⇒ ⇒ — the values of one attribute, and their counts ⇒ ⇒
     // ⇒ — and the comparison with the window before ⇒ ⇒ ⇒.
     logPane.appendChild(otelFacetPanel());
@@ -5773,6 +5783,24 @@
       }, 350);
     });
 
+    // **The full text** ⇒ ⇒ — the words of the rows, wherever they are ⇒ ⇒
+    // ⇒ — and it is the index that answers it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var fullText = el('input', {
+      type: 'search',
+      class: 'field-input otel-search',
+      id: 'sumimi-otel-fulltext',
+      value: state.otelFullText,
+      placeholder: t('otel.fullTextPlaceholder'),
+      'aria-label': t('otel.fullTextPlaceholder')
+    });
+    fullText.addEventListener('input', function () {
+      state.otelFullText = fullText.value;
+      if (otelFullTextTimer) window.clearTimeout(otelFullTextTimer);
+      otelFullTextTimer = window.setTimeout(function () {
+        loadOtelFullText();
+      }, 400);
+    });
+
     // **The reader's own conditions** ⇒ ⇒ — the filter's own language ⇒ ⇒
     // ⇒ — and it is the same box the search is in ⇒ ⇒ ⇒ (one place to say
     // what the reader wants) ⇒ ⇒ ⇒.
@@ -5811,6 +5839,7 @@
       ]),
       el('div', { class: 'otel-filter-group' }, [search]),
       el('div', { class: 'otel-filter-group' }, [filter]),
+      el('div', { class: 'otel-filter-group' }, [fullText]),
       clear
     ]);
   }
@@ -5874,6 +5903,66 @@
           class: 'otel-facet-change is-' + (change > 0 ? 'up' : (change < 0 ? 'down' : 'flat')),
           text: (change > 0 ? '+' : '') + String(change)
         }));
+      }
+      host.appendChild(row);
+    });
+  }
+
+  /**
+   * **The full text** ⇒ ⇒ — the words of the rows ⇒ ⇒ — and the index
+   * answers ⇒ ⇒ ⇒ — it is the index that knows the words ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function loadOtelFullText() {
+    var words = (state.otelFullText || '').trim();
+    if (!words) {
+      state.otelHits = null;
+      paintOtelHits();
+      return Promise.resolve();
+    }
+    var path = '/api/otel/search?q=' + encodeURIComponent(words) + '&limit=50';
+    return request(path).then(function (answer) {
+      state.otelHits = (answer && answer.hits) || [];
+      paintOtelHits();
+    }).catch(function (error) {
+      trace('✗ the full text: ' + errorMessage(error));
+      state.otelHits = [];
+      paintOtelHits();
+    });
+  }
+
+  /**
+   * **The hits** ⇒ ⇒ — the rows the words found ⇒ ⇒ — and the moment the
+   * index that found them was built ⇒ ⇒ (the index is a snapshot ⇒ ⇒ ⇒).
+   */
+  function paintOtelHits() {
+    var host = document.getElementById('sumimi-otel-hits');
+    if (!host) return;
+    clear(host);
+    if (!state.otelHits) return;
+    var hits = state.otelHits;
+    if (!hits.length) {
+      host.appendChild(el('div', { class: 'otel-facet-empty', text: t('otel.fullTextEmpty') }));
+      return;
+    }
+    var built = hits[0].built_at;
+    host.appendChild(el('div', { class: 'otel-hits-title' }, [
+      el('span', { text: t('otel.fullTextTitle') }),
+      built ? el('span', {
+        class: 'otel-hits-built',
+        text: t('otel.fullTextBuiltAt') + ' ' + new Date(built * 1000).toLocaleString()
+      }) : null
+    ]));
+    hits.forEach(function (hit) {
+      var row = el('div', { class: 'otel-hit-row' });
+      if (hit.kind === 'otel_span') {
+        row.appendChild(el('span', { class: 'otel-hit-kind', text: 'span' }));
+      }
+      if (hit.severity) {
+        row.appendChild(el('span', { class: 'otel-hit-sev', text: String(hit.severity) }));
+      }
+      row.appendChild(el('span', { class: 'otel-hit-body', text: hit.body || '' }));
+      if (hit.trace_id) {
+        row.appendChild(el('span', { class: 'otel-hit-trace', text: hit.trace_id }));
       }
       host.appendChild(row);
     });

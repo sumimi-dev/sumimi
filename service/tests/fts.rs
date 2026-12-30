@@ -260,6 +260,104 @@ async fn the_endpoint_answers_the_search() {
     writer.shutdown();
 }
 
+/// **The Chinese words are searched** — the logs of our users are in Chinese.
+#[test]
+fn the_chinese_words_are_searched() {
+    let directory = Temp::new("fts-chinese");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let fresh = (now - chrono::Duration::hours(2)).and_utc().timestamp() * 1_000_000_000;
+    let (resources, logs) = a_record(fresh, "订单创建失败：payment gateway timeout");
+    db.write_otel(ORG, &resources, &logs, &[], &[], &[]).unwrap();
+    db.reindex_hot().unwrap();
+
+    // **The Chinese words** ⇒ ⇒ — the words of the sentence ⇒ ⇒ ⇒.
+    let hits = db.otel_search(ORG, "订单", 10).unwrap();
+    assert_eq!(hits.len(), 1, "the Chinese words should be found");
+    assert_eq!(
+        hits[0].body.as_deref(),
+        Some("订单创建失败：payment gateway timeout"),
+        "and the body comes back"
+    );
+
+    // **And the English ones in the same sentence** ⇒ ⇒ — a mixed log is the
+    // ⇒ ⇒ normal case ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let hits = db.otel_search(ORG, "payment", 10).unwrap();
+    assert_eq!(hits.len(), 1, "the English words should be found too");
+}
+
+/// **The hot rows are searched too** — the ones that are not sealed yet.
+///
+/// ⇒ ⇒ **The hot index keeps the body** ⇒ ⇒ — there is no shard to fetch it
+/// ⇒ ⇒ from ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+#[test]
+fn the_hot_rows_are_searched() {
+    let directory = Temp::new("fts-hot");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    // **A fresh record** ⇒ ⇒ — two hours old ⇒ ⇒ — so it is not sealed ⇒ ⇒ ⇒.
+    let now = chrono::Utc::now().naive_utc();
+    let fresh = (now - chrono::Duration::hours(2)).and_utc().timestamp() * 1_000_000_000;
+    let (resources, logs) = a_record(fresh, "the payment gateway timed out");
+    db.write_otel(ORG, &resources, &logs, &[], &[], &[]).unwrap();
+
+    // **Before the rebuild** ⇒ ⇒ — the index is not there ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    assert!(
+        db.otel_search(ORG, "gateway", 10).unwrap().is_empty(),
+        "there is no index yet"
+    );
+
+    // **The rebuild** ⇒ ⇒ — the hot index is built from the rows ⇒ ⇒ ⇒.
+    db.reindex_hot().unwrap();
+
+    let hits = db.otel_search(ORG, "gateway", 10).unwrap();
+    assert_eq!(hits.len(), 1, "the fresh record should be found");
+    assert_eq!(
+        hits[0].body.as_deref(),
+        Some("the payment gateway timed out"),
+        "the hot index keeps the body"
+    );
+    assert_eq!(hits[0].kind.as_deref(), Some("otel_log"), "it is a log");
+}
+
+/// **A span is searched too** — by its name.
+#[test]
+fn the_spans_are_searched() {
+    let directory = Temp::new("fts-span");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let old = (now - chrono::Duration::days(9)).and_utc().timestamp() * 1_000_000_000;
+    let resources = vec![sumimi_service::otel::OtelResource {
+        resource_id: "res-1".to_string(),
+        kind: "service".to_string(),
+        ..Default::default()
+    }];
+    let span = sumimi_service::otel::OtelSpan {
+        resource_id: "res-1".to_string(),
+        scope_name: Some("sumimi".to_string()),
+        trace_id: "5b8efff798038103d269b633813fc60c".to_string(),
+        span_id: "eee19b7ec3c1b174".to_string(),
+        name: "POST /checkout".to_string(),
+        kind: "server".to_string(),
+        start_timestamp: old,
+        end_timestamp: Some(old + 50_000_000),
+        status_code: Some(2),
+        ..Default::default()
+    };
+    db.write_otel(ORG, &resources, &[], &[], &[span], &[]).unwrap();
+
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+    db.merge_cold(0).unwrap();
+
+    let hits = db.otel_search(ORG, "checkout", 10).unwrap();
+    assert_eq!(hits.len(), 1, "the span should be found");
+    assert_eq!(hits[0].kind.as_deref(), Some("otel_span"), "it is a span");
+    assert_eq!(hits[0].status, Some(2), "and it failed");
+}
+
 /// **The writer stops when the guard is dropped** ⇒ ⇒ — and the guard is
 /// dropped when the test ends, or when it fails ⇒ ⇒ ⇒.
 struct WriterGuard(sumimi_service::writer::Writer);

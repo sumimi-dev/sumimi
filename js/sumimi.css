@@ -5205,3 +5205,61 @@ p {
   color: var(--neg);
   font-weight: 600;
 }
+
+/* **The full text's hits** ⇒ ⇒ — the rows the words found ⇒ ⇒ — and the
+   ⇒ ⇒ moment the index that found them was built ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-hits {
+  display: none;
+}
+.otel-hits:not(:empty) {
+  display: block;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 0;
+  max-height: 30vh;
+  overflow: auto;
+}
+.otel-hits-title {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 0 12px 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.otel-hits-built {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.otel-hit-row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.otel-hit-kind {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--blue);
+  border: 1px solid var(--blue);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+.otel-hit-sev {
+  font-size: 11px;
+  color: var(--text-muted);
+  min-width: 18px;
+}
+.otel-hit-body {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.otel-hit-trace {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}

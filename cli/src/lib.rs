@@ -320,6 +320,16 @@ enum Command {
         #[command(subcommand)]
         command: MigrateCommand,
     },
+    /// **Rebuild the search indexes** — the ones beside the shards and the hot
+    /// ones.
+    ///
+    /// ⇒ ⇒ **The index is derived** ⇒ ⇒ — it is built from the data ⇒ ⇒ ⇒ —
+    /// ⇒ ⇒ so it is rebuilt after the data moves (a migration, a restore) or
+    /// ⇒ ⇒ after the search library changes its shape ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The server must not be running** ⇒ ⇒ — the engine takes the
+    /// ⇒ ⇒ file's lock ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Reindex,
 }
 
 /// The migration commands.
@@ -626,6 +636,7 @@ pub fn run() -> Result<()> {
         Command::Ping => cmd_ping(&cli),
         Command::Import { dir, instance } => cmd_import(&cli, dir, instance),
         Command::Migrate { command } => cmd_migrate(&cli, command),
+        Command::Reindex => cmd_reindex(&cli),
         Command::Service { command } => match command {
             ServiceCommand::Start(args) => {
                 service::start(&cli.dir, cli.db.as_deref(), &cli.backend, args)
@@ -1688,6 +1699,55 @@ fn import_into(cli: &Cli, directory: &Path, instance: &Path) -> Result<()> {
 }
 
 /// **Bring another system's data into this instance.**
+/// **Rebuild the search indexes** — the parts' and the hot ones.
+fn cmd_reindex(cli: &Cli) -> Result<()> {
+    let paths = sumimi_service::config::Paths::new(
+        Some(cli.dir.clone()),
+        cli.db.clone(),
+        "duckdb",
+    );
+    paths.prepare()?;
+    let orgs = instance_orgs(&paths)?;
+    let db = sumimi_service::pool::Db::open_with(
+        &paths.data,
+        "4GB",
+        "32MB",
+        "2GB",
+        0,
+        &orgs,
+    )
+    .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
+
+    // **The parts' indexes** ⇒ ⇒ — the ones beside the shards ⇒ ⇒ ⇒.
+    let mut parts = 0usize;
+    let mut rows = 0u64;
+    for org in db.attached_orgs() {
+        let tree = db.cold().otel_dir(&org);
+        let Ok(entries) = std::fs::read_dir(&tree) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let built = db.with_read(|conn| {
+                sumimi_service::fts::rebuild_part(conn, &path)
+            })?;
+            if let Some(built) = built {
+                parts += 1;
+                rows += built.rows;
+            }
+        }
+    }
+    println!("the parts' indexes were rebuilt: {parts} parts, {rows} rows");
+
+    // **The hot indexes** ⇒ ⇒ — the rows that are not sealed yet ⇒ ⇒ ⇒.
+    db.reindex_hot()?;
+    println!("the hot indexes were rebuilt");
+    Ok(())
+}
+
 fn cmd_migrate(cli: &Cli, command: &MigrateCommand) -> Result<()> {
     // **The instance** — the data file and the cold tier beside it.
     let paths = sumimi_service::config::Paths::new(
