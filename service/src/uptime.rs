@@ -1175,6 +1175,9 @@ pub struct Availability {
     pub percent: f64,
     /// How many checks could not say anything (we were offline).
     pub unknown: usize,
+    /// How many checks were under a maintenance window (we were told not to
+    /// judge them).
+    pub maintenance: usize,
     /// The average latency of the checks that answered, in milliseconds.
     pub average_latency_ms: Option<u64>,
 }
@@ -1241,6 +1244,9 @@ impl TargetState {
             let address = check.url.clone().unwrap_or_default();
             if check.is_up() {
                 up.push(address);
+            } else if check.status == STATUS_MAINTENANCE {
+                // **A window is not a failure** — we were told not to judge
+                // it, and it is not down either.
             } else if check.status == STATUS_UNKNOWN || check.network_ok == Some(false) {
                 // **We cannot say it is down** — our own network was down, or
                 // we have no probe for this kind of monitor.
@@ -1254,10 +1260,15 @@ impl TargetState {
             "down"
         } else if !unknown.is_empty() {
             "unknown"
-        } else if up.is_empty() {
-            "none"
-        } else {
+        } else if !up.is_empty() {
             "up"
+        } else if latest
+            .iter()
+            .any(|check| check.status == STATUS_MAINTENANCE)
+        {
+            "maintenance"
+        } else {
+            "none"
         };
 
         let last_check = checks.iter().map(|check| check.at.and_utc().timestamp()).max();
@@ -1287,28 +1298,19 @@ fn now_seconds() -> i64 {
 }
 
 impl Availability {
-    /// Work it out from the checks.
+    /// Work it out from the checks, **by the count** — for the callers that
+    /// do not know a window.
+    ///
+    /// **Only the verdicts count** — the tries before the last one of a
+    /// round are pending, and a pending row is not a verdict.
     pub fn of(checks: &[UptimeCheck]) -> Availability {
-        // **Only the verdicts count** — the tries before the last one of a
-        // round are pending, and a pending row is not a verdict. (Counting
-        // them made a target that retried twice and then answered read as a
-        // third of the time up.)
         let verdicts: Vec<&UptimeCheck> = checks.iter().filter(|check| check.is_final).collect();
         let total = verdicts.len();
-        // **What we could not say** — our own network was down, or we have no
-        // probe for this kind of monitor.
         let unknown = verdicts
             .iter()
             .filter(|check| check.status == STATUS_UNKNOWN || check.network_ok == Some(false))
             .count();
-        let answered: Vec<&UptimeCheck> = verdicts
-            .iter()
-            .filter(|check| check.is_up())
-            .copied()
-            .collect();
-        let up = answered.len();
-        // **A maintenance window is not a failure either** — we were told not
-        // to judge it.
+        let up = verdicts.iter().filter(|check| check.is_up()).count();
         let maintenance = verdicts
             .iter()
             .filter(|check| check.status == STATUS_MAINTENANCE)
@@ -1319,22 +1321,115 @@ impl Availability {
         } else {
             (up as f64 / counted as f64) * 100.0
         };
-        let average_latency_ms = if answered.is_empty() {
-            None
-        } else {
-            let sum: u64 = answered.iter().filter_map(|check| check.latency_ms).sum();
-            Some(sum / answered.len() as u64)
+        let average_latency_ms = {
+            let latencies: Vec<u64> = verdicts
+                .iter()
+                .filter(|check| check.is_up())
+                .filter_map(|check| check.latency_ms)
+                .collect();
+            if latencies.is_empty() {
+                None
+            } else {
+                Some(latencies.iter().sum::<u64>() / latencies.len() as u64)
+            }
+        };
+        Availability {
+            checks: total,
+            up,
+            percent: (percent * 100.0).round() / 100.0,
+            unknown,
+            maintenance,
+            average_latency_ms,
+        }
+    }
+
+    /// Work it out from the checks — **by the time, not by the count**
+    /// (Kuma's rule).
+    ///
+    /// **A beat lasts until the next one** ⇒ ⇒ — so a check that stuck for
+    /// five minutes weighs five minutes ⇒ ⇒, and one that answered in a
+    /// second weighs a second ⇒ ⇒. Counting the rows would say they are the
+    /// same ⇒ ⇒.
+    ///
+    /// **A maintenance window counts as up** ⇒ ⇒ (Kuma's rule ⇒ ⇒ — we were
+    /// told not to judge it ⇒ ⇒) ⇒ ⇒.
+    pub fn over(checks: &[UptimeCheck], window: Option<(i64, i64)>) -> Availability {
+        let mut ordered: Vec<&UptimeCheck> = checks.iter().collect();
+        ordered.sort_by_key(|check| check.at);
+
+        // **How long each beat lasted** — until the next one, and the last
+        // one until the window's end.
+        let mut up_time = 0i64;
+        let mut judged = 0i64;
+        let mut unknown = 0usize;
+        let mut up = 0usize;
+        let mut maintenance = 0usize;
+        let mut checks_count = 0usize;
+
+        for (index, check) in ordered.iter().enumerate() {
+            if !check.is_final {
+                continue;
+            }
+            let start = check.at.and_utc().timestamp();
+            let end = ordered
+                .get(index + 1)
+                .map(|next| next.at.and_utc().timestamp())
+                .or_else(|| window.map(|(_, end)| end))
+                .unwrap_or(start);
+            let span = (end - start).max(0);
+            checks_count += 1;
+            match check.status {
+                STATUS_UP => {
+                    up += 1;
+                    up_time += span;
+                    judged += span;
+                }
+                STATUS_MAINTENANCE => {
+                    maintenance += 1;
+                    // **A window is not a failure** — it counts as up.
+                    up_time += span;
+                    judged += span;
+                }
+                STATUS_DOWN => {
+                    judged += span;
+                }
+                _ => {
+                    // **What we could not say** — our own network was down, or
+                    // we have no probe for this kind of monitor.
+                    unknown += 1;
+                }
+            }
+        }
+
+        let total = checks_count;
+        // **There is no time to weigh** — one beat, or beats with no length
+        // between them (a monitor that was just added) ⇒ ⇒ — so the count
+        // says it instead ⇒ ⇒.
+        if judged <= 0 {
+            return Availability::of(checks);
+        }
+        let percent = (up_time as f64 / judged as f64) * 100.0;
+        let average_latency_ms = {
+            let latencies: Vec<u64> = ordered
+                .iter()
+                .filter(|check| check.is_final && check.is_up())
+                .filter_map(|check| check.latency_ms)
+                .collect();
+            if latencies.is_empty() {
+                None
+            } else {
+                Some(latencies.iter().sum::<u64>() / latencies.len() as u64)
+            }
         };
 
         Availability {
             checks: total,
             up,
-            // **Two decimals** ⇒ ⇒ (Kuma's rule ⇒ ⇒ — a month with one bad
-            // minute is 99.988% ⇒ ⇒, and one decimal would say 100.0% ⇒ ⇒
-            // which is a lie ⇒ ⇒) ⇒ ⇒.
             percent: (percent * 100.0).round() / 100.0,
             unknown,
+            maintenance,
             average_latency_ms,
         }
     }
+
 }

@@ -476,7 +476,7 @@
   }
 
   function uptimeTiles(targets) {
-    var counts = { up: 0, down: 0, unknown: 0, none: 0, paused: 0 };
+    var counts = { up: 0, down: 0, unknown: 0, none: 0, paused: 0, maintenance: 0 };
     targets.forEach(function (target) {
       var kind = uptimeKind(target);
       counts[kind] = (counts[kind] || 0) + 1;
@@ -512,6 +512,15 @@
     var kind = server.state || 'none';
     if (kind !== 'none' && server.current === false) kind = 'unknown';
     return kind;
+  }
+
+  /** **The word of a state** — the five the headline counts. */
+  function uptimeKindWord(kind) {
+    if (kind === 'up') return t('uptime.up');
+    if (kind === 'down') return t('uptime.down');
+    if (kind === 'maintenance') return t('uptime.maintenance');
+    if (kind === 'unknown') return t('uptime.unknown');
+    return t('uptime.none');
   }
 
   /**

@@ -91,6 +91,34 @@ fn a_target_we_could_not_ask_is_unknown() {
     assert!(state.down.is_empty(), "and none is said to be down");
 }
 
+/// **The availability is weighted by time** (Kuma's rule) — a check that
+/// stuck for five minutes weighs five minutes, and one that answered in a
+/// second weighs a second.
+#[test]
+fn the_availability_is_weighted_by_time() {
+    use sumimi_service::uptime::Availability;
+
+    let at = chrono::Utc::now().naive_utc();
+    let rows = vec![
+        check(STATUS_UP, at - chrono::Duration::seconds(500)),
+        check(STATUS_UP, at - chrono::Duration::seconds(200)),
+        check(STATUS_DOWN, at - chrono::Duration::seconds(100)),
+    ];
+    // **The window** — the last beat lasts until its end.
+    let window = Some((
+        (at - chrono::Duration::seconds(500)).and_utc().timestamp(),
+        at.and_utc().timestamp(),
+    ));
+    let availability = Availability::over(&rows, window);
+    // **Four hundred seconds up** (the two up beats), **a hundred down** (the
+    // last one) — so four fifths, not the two thirds the count would say.
+    assert_eq!(
+        availability.percent, 80.0,
+        "the long up weighs more than the short down"
+    );
+    assert_eq!(availability.checks, 3);
+}
+
 /// **A group is the worst of its children** (Kuma's rule).
 #[test]
 fn a_group_is_the_worst_of_its_children() {

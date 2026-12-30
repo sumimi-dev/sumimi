@@ -921,7 +921,7 @@ pub async fn uptime_targets(
             &checks_of,
             state.config.uptime_interval_secs,
         );
-        let availability = crate::uptime::Availability::of(&checks);
+        let availability = crate::uptime::Availability::over(&checks, window_of(&query));
         let mut value = target_value(target);
         if let Some(object) = value.as_object_mut() {
             object.insert("availability".into(), serde_json::to_value(&availability).unwrap_or_default());
@@ -1298,8 +1298,16 @@ pub async fn uptime_target(
         } else {
             serde_json::json!(latencies.iter().sum::<i64>() / latencies.len() as i64)
         },
-        "uptime24h": crate::uptime::Availability::of(&day_checks).percent,
-        "uptime30d": crate::uptime::Availability::of(&month_checks).percent,
+        "uptime24h": crate::uptime::Availability::over(
+            &day_checks,
+            Some((day, now.and_utc().timestamp())),
+        )
+        .percent,
+        "uptime30d": crate::uptime::Availability::over(
+            &month_checks,
+            Some((month, now.and_utc().timestamp())),
+        )
+        .percent,
         "checks24h": day_checks.len(),
         "checks30d": month_checks.len(),
     });
@@ -1308,7 +1316,7 @@ pub async fn uptime_target(
         "target": target,
         // **The level's checks** — a group's are its children's.
         "checks": level_checks,
-        "availability": crate::uptime::Availability::of(&level_checks),
+        "availability": crate::uptime::Availability::over(&level_checks, window_of(&query)),
         // **The incidents** — derived from the checks, not stored.
         "incidents": crate::uptime::incidents_of(&level_checks),
         // **The row of numbers** — this one, the average of the day, the
@@ -1316,6 +1324,13 @@ pub async fn uptime_target(
         "stats": stats,
         "endpoints": state.instance.uptime_endpoints(&id)?,
     })))
+}
+
+/// **The window** — in seconds, when the reader asked for one.
+fn window_of(query: &UptimeQuery) -> Option<(i64, i64)> {
+    let start = query.start_at? / 1000;
+    let end = query.end_at? / 1000;
+    Some((start, end))
 }
 
 /// **The checks of a level** — a group's are its children's together (a
