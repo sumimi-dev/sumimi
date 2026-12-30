@@ -1151,6 +1151,8 @@ pub fn uptime_kuma(
             retry_interval_secs: monitor.retry_interval_secs,
             rules: serde_json::to_string(&rules).unwrap_or_default(),
             tags: serde_json::to_string(&monitor.tags).unwrap_or_default(),
+            // **Kuma has no groups in its export** — the tree is ours.
+            parent_id: String::new(),
         };
         // **The target is registered in the control plane** — the watched
         // servers live there, beside the accounts (see `crate::instance`).

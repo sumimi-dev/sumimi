@@ -163,6 +163,7 @@ fn the_targets_own_timeout_is_the_one_that_is_used() {
         retry_interval_secs: 0,
         rules: String::new(),
         tags: String::new(),
+        parent_id: String::new(),
     };
 
     let instance = Duration::from_secs(10);

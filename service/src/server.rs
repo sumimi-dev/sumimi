@@ -895,6 +895,11 @@ async fn check_the_websites(
     let mut checks: Vec<crate::uptime::UptimeCheck> = Vec::new();
     for target in targets {
         let id = target.id.clone();
+        // **A group is not watched** — it holds other targets, and its state
+        // is the worst of theirs (Kuma's rule).
+        if crate::uptime::is_group(&target) {
+            continue;
+        }
 
         // **The target's own rhythm** — Kuma's `interval` ⇒ ⇒ — and the
         // instance's interval when the target says nothing ⇒ ⇒.

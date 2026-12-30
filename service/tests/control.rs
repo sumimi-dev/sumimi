@@ -646,6 +646,94 @@ async fn a_monitor_can_be_paused_and_put_under_a_window() {
     );
 }
 
+/// **A group holds other targets** — and it is the worst of them (Kuma's
+/// rule).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_group_holds_other_targets() {
+    let (app, _db, _writer, _guard) = app("uptime-group").await;
+
+    // **A group** — it has no address: it is not watched, it holds others.
+    let (status, added) = call(
+        &app,
+        "POST",
+        "/api/uptime/targets",
+        Some(r#"{"name": "The shop", "monitorType": "group"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "a group needs no address");
+    let group = added["target"]["id"].as_str().unwrap().to_string();
+    assert_eq!(added["target"]["monitorType"], "group");
+
+    // **A target under it.**
+    let body = format!(
+        r#"{{"name": "The API", "url": "http://127.0.0.1:1/", "parentId": "{group}"}}"#
+    );
+    let (status, added) = call(&app, "POST", "/api/uptime/targets", Some(&body)).await;
+    assert_eq!(status, StatusCode::OK, "the target goes under the group");
+    let child = added["target"]["id"].as_str().unwrap().to_string();
+    assert_eq!(added["target"]["parentId"], group, "and it says so");
+
+    // **The list says the tree.**
+    let (status, list) = call(&app, "GET", "/api/uptime/targets", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let targets = list["targets"].as_array().unwrap();
+    let group_row = targets
+        .iter()
+        .find(|target| target["id"] == group.as_str())
+        .expect("the group is in the list");
+    assert_eq!(
+        group_row["children"].as_array().unwrap().len(),
+        1,
+        "the group holds the target"
+    );
+    // **Before the child is checked** the group has nothing to say.
+    assert_eq!(group_row["state"]["state"], "none", "nothing was checked yet");
+
+    // **The child is checked** — the address does not answer, so it is down.
+    let (status, _) = call(
+        &app,
+        "POST",
+        &format!("/api/uptime/targets/{child}/check"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "the child is checked");
+
+    // **And the group's state is the worst of its children.**
+    let (status, list) = call(&app, "GET", "/api/uptime/targets", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let group_row = list["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|target| target["id"] == group.as_str())
+        .expect("the group is in the list");
+    assert_eq!(group_row["state"]["state"], "down", "the group is down");
+
+    // **A group cannot go under its own child.**
+    let (status, _) = call(
+        &app,
+        "PATCH",
+        &format!("/api/uptime/targets/{group}"),
+        Some(&format!(r#"{{"parentId": "{child}"}}"#)),
+    )
+    .await;
+    assert!(
+        status == StatusCode::BAD_REQUEST || status == StatusCode::NOT_FOUND,
+        "the tree has no cycles in it: {status}"
+    );
+
+    // **And a target cannot go under a group that is not there.**
+    let (status, _) = call(
+        &app,
+        "POST",
+        "/api/uptime/targets",
+        Some(r#"{"name": "Lost", "url": "http://127.0.0.1:1/", "parentId": "no-such-group"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "there is no such group");
+}
+
 /// The watched addresses of a server can be managed.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_watched_endpoints_can_be_managed() {

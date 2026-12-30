@@ -250,6 +250,13 @@ pub struct UptimeTarget {
     /// **They are the groups a reader filters by** ⇒ ⇒ — Kuma's tags ⇒ ⇒.
     #[serde(default)]
     pub tags: String,
+    /// **The group it belongs to** — empty when it belongs to none.
+    ///
+    /// **The tree** ⇒ ⇒ (a target that holds other targets ⇒ ⇒ — its state
+    /// is the worst of theirs ⇒ ⇒) ⇒ ⇒. Kuma's column is `parent` ⇒ ⇒;
+    /// ours says what it is ⇒ ⇒.
+    #[serde(default)]
+    pub parent_id: String,
 }
 
 /// **What counts as up** — the rules of one monitor.
@@ -648,6 +655,39 @@ pub fn incidents_of(checks: &[UptimeCheck]) -> Vec<Incident> {
         }
     }
     incidents
+}
+
+/// **The kind of a target that holds other targets** — a group.
+///
+/// **It is not watched** ⇒ ⇒ — it has no address of its own ⇒ ⇒ — and its
+/// state is the worst of its children's ⇒ ⇒ (Kuma's rule ⇒ ⇒).
+pub const GROUP: &str = "group";
+
+/// **Is this target a group?**
+pub fn is_group(target: &UptimeTarget) -> bool {
+    target.monitor_type.trim().eq_ignore_ascii_case(GROUP)
+}
+
+/// **The state of a group** — the worst of its children (Kuma's rule).
+///
+/// **Down beats unknown beats up** ⇒ ⇒ — and a group with no children is
+/// "none" ⇒ ⇒ (not "up": nothing was watched ⇒ ⇒).
+pub fn group_state(children: &[String]) -> String {
+    let mut worst = "up".to_string();
+    let mut any = false;
+    for child in children {
+        any = true;
+        worst = match (worst.as_str(), child.as_str()) {
+            ("down", _) | (_, "down") => "down".to_string(),
+            ("unknown", _) | (_, "unknown") => "unknown".to_string(),
+            ("none", _) | (_, "none") => "none".to_string(),
+            _ => "up".to_string(),
+        };
+    }
+    if !any {
+        return "none".to_string();
+    }
+    worst
 }
 
 /// **A window in which the monitor is not judged.**

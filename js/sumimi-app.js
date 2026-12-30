@@ -131,7 +131,6 @@
     'uptime.everyMinute': { en: 'It is asked once a minute.', zh: '每分钟问一次。', ja: '1分に1回確認します。', es: 'Se pregunta una vez por minuto.' },
     'uptime.empty': { en: 'Nothing is watched yet', zh: '还没有监控任何地址', ja: 'まだ何も監視していません', es: 'Todavía no se vigila nada' },
     'uptime.emptyHint': { en: 'Add the address of a server above, and the panel will ask it every minute.', zh: '在上面加一个机器的地址，面板每分钟问它一次。', ja: '上にサーバーのアドレスを追加すると、1分ごとに確認します。', es: 'Añade arriba la dirección de un servidor y el panel lo preguntará cada minuto.' },
-    'uptime.remove': { en: 'Stop watching', zh: '不看了', ja: '監視を止める', es: 'Dejar de vigilar' },
     'uptime.state': { en: 'Right now', zh: '现在', ja: 'いま', es: 'Ahora' },
     'uptime.up': { en: 'up', zh: '正常', ja: '稼働中', es: 'activo' },
     'uptime.down': { en: 'down', zh: '倒了', ja: '停止', es: 'caído' },
@@ -166,13 +165,18 @@
     'uptime.filter.all': { en: 'all', zh: '全部', ja: 'すべて', es: 'todos' },
     'uptime.filter.tag': { en: 'tag', zh: '标签', ja: 'タグ', es: 'etiqueta' },
     'uptime.type': { en: 'kind', zh: '类型', ja: '種類', es: 'tipo' },
+    'uptime.fold': { en: 'Fold it away', zh: '折起来', ja: '折りたたむ', es: 'Plegarlo' },
+    'uptime.unfold': { en: 'Open it', zh: '展开', ja: '開く', es: 'Abrirlo' },
+    'uptime.group': { en: 'Group', zh: '组', ja: 'グループ', es: 'Grupo' },
+    'uptime.inGroup': { en: 'Put it under', zh: '放进', ja: '入れる', es: 'Ponerlo en' },
+    'uptime.noGroup': { en: 'Not in a group', zh: '不放在任何组里', ja: 'どのグループにも入らない', es: 'Fuera de todo grupo' },
     'uptime.workspaces': { en: 'workspaces', zh: '工作区', ja: 'ワークスペース', es: 'espacios de trabajo' },
     'uptime.statusPage': { en: 'Status page', zh: '状态页', ja: 'ステータスページ', es: 'Página de estado' },
     'uptime.statusPageHint': { en: 'The page the outside sees', zh: '对外的那一页', ja: '外から見えるページ', es: 'La página que ve el exterior' },
-    'uptime.stop': { en: 'Stop watching', zh: '不看了', ja: '監視を止める', es: 'Dejar de vigilar' },
-    'uptime.stopAsk': { en: 'Stop watching it? Its history stays on disk, but the page will not show it any more.', zh: '不看了吗？历史还在盘上，但页面不再显示它。', ja: '監視を止めますか？履歴は disk に残りますが、ページには出ません。', es: '¿Dejar de vigilarlo? Su historial sigue en el disco, pero la página ya no lo mostrará.' },
-    'uptime.stopYes': { en: 'Stop watching', zh: '不看了', ja: '監視を止める', es: 'Dejar de vigilar' },
-    'uptime.stopNo': { en: 'Keep watching', zh: '继续看着', ja: '監視を続ける', es: 'Seguir vigilando' },
+    'uptime.remove': { en: 'Delete', zh: '删除', ja: '削除', es: 'Eliminar' },
+    'uptime.removeAsk': { en: 'Delete it? It will not be watched any more. Its history stays on the disk, but the page will not show it.', zh: '删除吗？它不再被看着。历史还在盘上，但页面不再显示它。', ja: '削除しますか？監視されなくなります。履歴は disk に残りますが、ページには出ません。', es: '¿Eliminarlo? Dejará de vigilarse. Su historial sigue en el disco, pero la página ya no lo mostrará.' },
+    'uptime.removeYes': { en: 'Delete it', zh: '删除', ja: '削除する', es: 'Eliminarlo' },
+    'uptime.removeNo': { en: 'Keep it', zh: '留着', ja: '残す', es: 'Conservarlo' },
     'uptime.every': { en: 'every', zh: '每', ja: '毎', es: 'cada' },
     'uptime.seconds': { en: 'seconds', zh: '秒', ja: '秒', es: 'segundos' },
     'uptime.instanceInterval': { en: 'the instance\u2019s interval', zh: '跟实例一样', ja: 'インスタンスと同じ', es: 'el intervalo de la instancia' },
@@ -902,10 +906,10 @@
     uptimeTargets: [],
     /** The kinds of monitor the server can really ask. */
     uptimeKinds: [],
-    /** **The workspaces** — the uptime is managed per workspace. */
-    workspaces: [],
-    /** **The workspace on screen** — the one whose monitors are shown. */
-    uptimeOrgId: null,
+    /** **The groups that are folded away** — the reader's own choice. */
+    uptimeCollapsed: {},
+    /** **The targets that hold other targets** — the groups of the tree. */
+    uptimeGroups: [],
     /**
      * Whether the instance's debug mode is on.
      *
@@ -2634,33 +2638,14 @@
           title: t('uptime.statusPageHint')
         }, [icon('wall'), el('span', { text: t('uptime.statusPage') })])
       ]),
-      // **The workspaces** — the design is per workspace, so the page shows
-      // one of them at a time.
+      // **The groups** — the targets that hold other targets. They are in
+      // the page itself (a tree), not here.
       el('div', { class: 'side-list side-sites' }, [
         el('p', { class: 'side-title' }, [
-          el('span', { text: t('uptime.workspaces') }),
-          el('span', { class: 'side-count', text: String((state.workspaces || []).length) })
+          el('span', { text: t('uptime.targets') }),
+          el('span', { class: 'side-count', text: String((state.uptimeTargets || []).length) })
         ])
-      ].concat((state.workspaces || []).map(function (workspace) {
-        var count = (state.uptimeTargets || []).filter(function (target) {
-          return target.orgId === workspace.id;
-        }).length;
-        return el('button', {
-          type: 'button',
-          class: 'side-site' + (state.uptimeOrgId === workspace.id ? ' is-active' : ''),
-          title: workspace.name || workspace.id,
-          onclick: function () {
-            state.uptimeOrgId = workspace.id;
-            renderShell();
-            paintUptime(uptimeTargets());
-          }
-        }, [
-          el('span', { class: 'side-site-text' }, [
-            el('span', { class: 'side-site-name', text: workspace.name || workspace.id }),
-            el('span', { class: 'side-site-domain', text: num(count) + ' ' + t('uptime.monitors') })
-          ])
-        ]);
-      })))
+      ])
     ];
 
     var websiteSideLists = [
@@ -5293,37 +5278,17 @@
     writeHashState();
     syncTitle();
     renderUptime();
-    loadWorkspaces();
     loadUptime();
     scheduleRefresh();
   }
 
   /**
-   * **The workspaces** — the uptime is managed per workspace, so the page
-   * shows one of them at a time.
-   */
-  function loadWorkspaces() {
-    return request('/api/teams').then(function (result) {
-      state.workspaces = result || [];
-      if (!state.uptimeOrgId && state.workspaces.length) {
-        state.uptimeOrgId = state.workspaces[0].id;
-      }
-      renderShell();
-    }).catch(function () {
-      state.workspaces = [];
-    });
-  }
-
-  /**
-   * **The monitors of the workspace on screen** — the uptime's own list, and
-   * not the websites'.
+   * **The targets** — what we observe. The uptime is about them, and about
+   * nothing else: the workspace that will group them with the website logs
+   * and the agent is a later thing.
    */
   function uptimeTargets() {
-    var targets = state.uptimeTargets || [];
-    if (!state.uptimeOrgId) return targets;
-    return targets.filter(function (target) {
-      return !target.orgId || target.orgId === state.uptimeOrgId;
-    });
+    return state.uptimeTargets || [];
   }
 
   /** The uptime page — the list, and the way to add one. */
@@ -5615,6 +5580,11 @@
     // the field takes text.
     var url = el('input', { type: 'text', class: 'field-input', placeholder: t('uptime.addUrl') });
     var kind = el('select', { class: 'field-input', id: 'sumimi-uptime-kind' }, uptimeKindOptions());
+    // **A group holds other targets** — it is not watched itself, so it has
+    // no address.
+    kind.appendChild(el('option', { value: 'group', text: t('uptime.group') }));
+    // **The group to go under** — the ones that hold other targets.
+    var group = el('select', { class: 'field-input' }, uptimeGroupOptions());
     var interval = el('input', {
       type: 'number',
       min: '0',
@@ -5646,7 +5616,8 @@
       onsubmit: function (event) {
         event.preventDefault();
         var value = url.value.trim();
-        if (!value) return;
+        var isGroup = kind.value === 'group';
+        if (!value && !isGroup) return;
         var rules = {};
         if (codes.value.trim()) rules.acceptedStatuscodes = codes.value.trim();
         if (keyword.value.trim()) rules.keyword = keyword.value.trim();
@@ -5658,12 +5629,13 @@
         request('/api/uptime/targets', {
           method: 'POST',
           body: {
-            name: name.value.trim() || value,
+            name: name.value.trim() || value || t('uptime.group'),
             url: value,
             monitorType: kind.value,
             intervalSecs: Number(interval.value || 0),
             rules: rules,
-            tags: list
+            tags: list,
+            parentId: group.value
           }
         }).then(function () {
           name.value = '';
@@ -5681,7 +5653,7 @@
         });
       }
     }, [
-      el('div', { class: 'uptime-add-fields' }, [name, url, kind, interval]),
+      el('div', { class: 'uptime-add-fields' }, [name, url, kind, group, interval]),
       advanced,
       el('button', { type: 'submit', class: 'btn btn-primary', text: t('uptime.add') }),
       message,
@@ -5707,7 +5679,7 @@
     var tools = row.querySelector('.uptime-row-tools');
     if (!tools) return;
     clear(tools);
-    tools.appendChild(el('p', { class: 'uptime-stop-ask', text: t('uptime.stopAsk') }));
+    tools.appendChild(el('p', { class: 'uptime-stop-ask', text: t('uptime.removeAsk') }));
     tools.appendChild(el('button', {
       type: 'button',
       class: 'btn btn-sm is-danger',
@@ -5718,12 +5690,12 @@
             trace('✗ the uptime: ' + errorMessage(error));
           });
       }
-    }, [t('uptime.stopYes')]));
+    }, [t('uptime.removeYes')]));
     tools.appendChild(el('button', {
       type: 'button',
       class: 'btn btn-sm',
       onclick: function () { paintUptime(uptimeTargets()); }
-    }, [t('uptime.stopNo')]));
+    }, [t('uptime.removeNo')]));
   }
 
   /**
@@ -5882,11 +5854,55 @@
       ]));
       return;
     }
-    shown.forEach(function (target) {
-      list.appendChild(uptimeRow(target));
+    uptimeTree(shown).forEach(function (entry) {
+      list.appendChild(uptimeRow(entry.target, entry.depth, entry.collapsed));
     });
     // **The counts** — the whole, not the filter's share.
     uptimeTiles(targets);
+  }
+
+  /**
+   * **The groups a target can go under** — the ones that hold other targets.
+   */
+  function uptimeGroupOptions() {
+    var groups = (state.uptimeTargets || []).filter(function (target) {
+      return target.monitorType === 'group';
+    });
+    var out = [el('option', { value: '', text: t('uptime.noGroup') })];
+    groups.forEach(function (group) {
+      out.push(el('option', { value: group.id, text: group.name || group.id }));
+    });
+    return out;
+  }
+
+  /**
+   * **The targets as a tree** — a target that holds other targets, and the
+   * targets under it (Kuma's shape).
+   *
+   * **A group is folded away, and it remembers** — the fold is the reader's,
+   * and it stays when the page is redrawn.
+   */
+  function uptimeTree(targets) {
+    var childrenOf = {};
+    var roots = [];
+    targets.forEach(function (target) {
+      var parent = target.parentId || '';
+      if (parent && targets.some(function (other) { return other.id === parent; })) {
+        (childrenOf[parent] = childrenOf[parent] || []).push(target);
+      } else {
+        roots.push(target);
+      }
+    });
+    var out = [];
+    var walk = function (target, depth) {
+      var children = childrenOf[target.id] || [];
+      var collapsed = !!state.uptimeCollapsed[target.id];
+      out.push({ target: target, depth: depth, collapsed: collapsed });
+      if (collapsed) return;
+      children.forEach(function (child) { walk(child, depth + 1); });
+    };
+    roots.forEach(function (target) { walk(target, 0); });
+    return out;
   }
 
   /**
@@ -5962,7 +5978,8 @@
   }
 
   /** One server: what it is, and how it is. */
-  function uptimeRow(target) {
+  function uptimeRow(target, depth, collapsed) {
+    depth = depth || 0;
     var checks = (target.checks || []).slice().sort(function (a, b) {
       return (uptimeAt(a) || 0) - (uptimeAt(b) || 0);
     });
@@ -6001,9 +6018,29 @@
     }
     if (availability.unknown) facts.push(num(availability.unknown) + ' ' + t('uptime.offline'));
 
-    return el('section', { class: 'uptime-row', 'data-target': target.id }, [
+    // **The fold** — a group that holds other targets can be folded away.
+    var children = target.children || [];
+    var fold = children.length
+      ? el('button', {
+        type: 'button',
+        class: 'uptime-fold' + (collapsed ? ' is-folded' : ''),
+        title: collapsed ? t('uptime.unfold') : t('uptime.fold'),
+        'aria-label': collapsed ? t('uptime.unfold') : t('uptime.fold'),
+        onclick: function () {
+          state.uptimeCollapsed[target.id] = !state.uptimeCollapsed[target.id];
+          paintUptime(uptimeTargets());
+        }
+      }, [collapsed ? '▸' : '▾'])
+      : null;
+
+    return el('section', {
+      class: 'uptime-row' + (depth ? ' is-nested' : ''),
+      'data-target': target.id,
+      style: depth ? 'margin-left:' + (depth * 20) + 'px' : ''
+    }, [
       el('div', { class: 'uptime-row-head' }, [
         el('div', { class: 'uptime-row-name' }, [
+          fold,
           // **The name, and the address beside it** ⇒ ⇒ (the address is
           // what is being watched ⇒ ⇒ — but it is a line of small text ⇒ ⇒,
           // not a second title ⇒ ⇒) ⇒ ⇒.
@@ -6039,6 +6076,19 @@
       // derived from the checks, not stored.
       uptimeIncidents(target),
       el('div', { class: 'uptime-row-tools' }, [
+        // **Where it sits in the tree** — the group it is under.
+        el('select', {
+          class: 'select select-sm',
+          title: t('uptime.inGroup'),
+          'aria-label': t('uptime.inGroup'),
+          onchange: function () {
+            uptimeChange(target, { parentId: this.value });
+          }
+        }, uptimeGroupOptions().map(function (option) {
+          option.value = target.parentId === option.value ? option.value : option.value;
+          option.selected = target.parentId === option.value;
+          return option;
+        })),
         // **The pause** — the monitor is not asked. It is not a failure and
         // not a deletion: the history stays.
         el('button', {
@@ -6068,14 +6118,15 @@
               .catch(function () {});
           }
         }, [t('uptime.checkNow')]),
-        // **Stopping it asks first** — a monitor is not a button, and its
+        // **Deleting it asks first** — a target is not a button, and its
         // history is data the page will not show any more once it is gone.
+        // The everyday action is the pause, one button away.
         el('button', {
           type: 'button',
           class: 'btn btn-sm',
-          title: t('uptime.stop'),
+          title: t('uptime.remove'),
           onclick: function () { askToStop(target); }
-        }, [t('uptime.stop')])
+        }, [t('uptime.remove')])
       ])
     ]);
   }

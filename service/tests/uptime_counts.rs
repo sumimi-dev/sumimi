@@ -91,6 +91,34 @@ fn a_target_we_could_not_ask_is_unknown() {
     assert!(state.down.is_empty(), "and none is said to be down");
 }
 
+/// **A group is the worst of its children** (Kuma's rule).
+#[test]
+fn a_group_is_the_worst_of_its_children() {
+    use sumimi_service::uptime::group_state;
+
+    assert_eq!(group_state(&[]), "none", "a group with no children says nothing");
+    assert_eq!(
+        group_state(&["up".to_string(), "up".to_string()]),
+        "up",
+        "all of them up"
+    );
+    assert_eq!(
+        group_state(&["up".to_string(), "down".to_string()]),
+        "down",
+        "one down is enough"
+    );
+    assert_eq!(
+        group_state(&["up".to_string(), "unknown".to_string()]),
+        "unknown",
+        "and one we cannot say is not up"
+    );
+    assert_eq!(
+        group_state(&["down".to_string(), "unknown".to_string()]),
+        "down",
+        "down beats what we cannot say"
+    );
+}
+
 /// **A down answer is a down address** — the ordinary case still works.
 #[test]
 fn a_down_answer_is_a_down_address() {

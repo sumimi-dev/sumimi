@@ -678,6 +678,10 @@ pub struct TargetRequest {
     #[serde(default)]
     pub name: Option<String>,
     /// The address that is asked.
+    ///
+    /// **A group has none** — it holds other targets, and it is not watched
+    /// itself.
+    #[serde(default)]
     pub url: String,
     /// **The org the target belongs to** — the caller's, when it is not
     /// named.
@@ -705,6 +709,10 @@ pub struct TargetRequest {
     /// **The tags** — the groups a reader filters by.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
+    /// **The group it belongs to** — the tree: a target that holds other
+    /// targets.
+    #[serde(default)]
+    pub parent_id: Option<String>,
 }
 
 /// The window of an uptime question.
@@ -720,6 +728,82 @@ pub struct UptimeQuery {
     /// How many checks to return.
     #[serde(default)]
     pub limit: Option<i64>,
+}
+
+/// **The state of a target, and the checks behind it**.
+///
+/// **A group is the worst of its children** (Kuma's rule) — and its history
+/// is theirs together: a group is not watched, so it has no checks of its own.
+fn uptime_state_of(
+    target: &crate::uptime::UptimeTarget,
+    children_of: &std::collections::HashMap<String, Vec<&crate::uptime::UptimeTarget>>,
+    checks_of: &std::collections::HashMap<String, Vec<crate::uptime::UptimeCheck>>,
+    interval_secs: u64,
+) -> (crate::uptime::TargetState, Vec<crate::uptime::UptimeCheck>) {
+    let children = children_of.get(&target.id).map(|list| list.as_slice()).unwrap_or(&[]);
+    if children.is_empty() {
+        let checks = checks_of.get(&target.id).cloned().unwrap_or_default();
+        let state = crate::uptime::TargetState::of(&checks, interval_secs);
+        return (state, checks);
+    }
+
+    // **The children** — their states, and their checks together.
+    let mut states = Vec::new();
+    let mut checks = Vec::new();
+    for child in children {
+        let (state, child_checks) = uptime_state_of(child, children_of, checks_of, interval_secs);
+        states.push(state.state);
+        checks.extend(child_checks);
+    }
+    let worst = crate::uptime::group_state(&states);
+    let mut state = crate::uptime::TargetState::of(&checks, interval_secs);
+    state.state = worst;
+    state.down.clear();
+    state.unknown.clear();
+    state.up.clear();
+    (state, checks)
+}
+
+/// **The group a target may be put under** — it must exist, and it must not
+/// be the target itself or one of its own descendants (the tree has no
+/// cycles in it — Kuma's rule).
+fn check_parent(
+    targets: &[crate::uptime::UptimeTarget],
+    id: &str,
+    parent_id: &str,
+) -> Result<String, ApiError> {
+    let parent_id = parent_id.trim();
+    if parent_id.is_empty() {
+        return Ok(String::new());
+    }
+    if !id.is_empty() && parent_id == id {
+        return Err(ApiError::BadRequest(
+            "a target cannot be put under itself".into(),
+        ));
+    }
+    if !targets.iter().any(|target| target.id == parent_id) {
+        return Err(ApiError::NotFound("there is no such group".into()));
+    }
+    // **The descendants of the target** — the parent may not be one of them.
+    // (A target that does not exist yet has none.)
+    let mut descendants = Vec::new();
+    if !id.is_empty() {
+        let mut frontier = vec![id.to_string()];
+        while let Some(current) = frontier.pop() {
+            for target in targets.iter().filter(|target| target.parent_id == current) {
+                if !descendants.contains(&target.id) {
+                    descendants.push(target.id.clone());
+                    frontier.push(target.id.clone());
+                }
+            }
+        }
+    }
+    if descendants.iter().any(|child| child == parent_id) {
+        return Err(ApiError::BadRequest(
+            "a group cannot go under its own child".into(),
+        ));
+    }
+    Ok(parent_id.to_string())
 }
 
 /// **The target as the page sees it** — the knobs of the monitor, and what it
@@ -754,35 +838,72 @@ pub async fn uptime_targets(
     Query(query): Query<UptimeQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let orgs = state.caller_orgs(&user.username)?;
-    let targets = state.instance.uptime_targets()?;
-    let mut out = Vec::new();
-    for target in targets {
-        // **A target belongs to an org** ⇒ ⇒ and the caller sees the orgs
-        // they are a member of ⇒ ⇒ ⇒.
-        if !orgs.contains(&target.org_id) {
+    let targets: Vec<crate::uptime::UptimeTarget> = state
+        .instance
+        .uptime_targets()?
+        .into_iter()
+        .filter(|target| orgs.contains(&target.org_id))
+        .collect();
+
+    // **The children of each target** — the tree.
+    let mut children_of: std::collections::HashMap<String, Vec<&crate::uptime::UptimeTarget>> =
+        std::collections::HashMap::new();
+    for target in &targets {
+        if target.parent_id.is_empty() {
             continue;
         }
+        children_of
+            .entry(target.parent_id.clone())
+            .or_default()
+            .push(target);
+    }
+
+    // **The checks of each target** — a group's are its children's together.
+    let mut checks_of: std::collections::HashMap<String, Vec<crate::uptime::UptimeCheck>> =
+        std::collections::HashMap::new();
+    for target in &targets {
         let checks = checks_in_window(&state, &target.id, &target.org_id, &query)?;
+        checks_of.insert(target.id.clone(), checks);
+    }
+
+    let mut out = Vec::new();
+    for target in &targets {
+        let (state, checks) = uptime_state_of(
+            target,
+            &children_of,
+            &checks_of,
+            state.config.uptime_interval_secs,
+        );
         let availability = crate::uptime::Availability::of(&checks);
-        let mut value = target_value(&target);
+        let mut value = target_value(target);
         if let Some(object) = value.as_object_mut() {
             object.insert("availability".into(), serde_json::to_value(&availability).unwrap_or_default());
             // **The state of the server** ⇒ ⇒ (the worst of its addresses ⇒ ⇒ —
-            // and which ones are down ⇒ ⇒) ⇒ ⇒.
-            object.insert(
-                "state".into(),
-                serde_json::to_value(crate::uptime::TargetState::of(
-                    &checks,
-                    state.config.uptime_interval_secs,
-                ))
-                .unwrap_or_default(),
-            );
+            // and which ones are down ⇒ ⇒) ⇒ ⇒. **A group is the worst of its
+            // children** ⇒ ⇒ (Kuma's rule ⇒ ⇒).
+            object.insert("state".into(), serde_json::to_value(state).unwrap_or_default());
             object.insert("lastCheck".into(), checks.last().cloned().map(|check| serde_json::to_value(check).unwrap_or_default()).unwrap_or(serde_json::Value::Null));
             object.insert("checks".into(), serde_json::to_value(&checks).unwrap_or_default());
             // **The incidents** — derived from the checks, not stored.
             object.insert(
                 "incidents".into(),
                 serde_json::to_value(crate::uptime::incidents_of(&checks)).unwrap_or_default(),
+            );
+            // **The children** — the tree, as the page draws it.
+            object.insert(
+                "children".into(),
+                serde_json::to_value(
+                    children_of
+                        .get(&target.id)
+                        .map(|children| {
+                            children
+                                .iter()
+                                .map(|child| serde_json::json!({ "id": child.id, "name": child.name }))
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default(),
+                )
+                .unwrap_or_default(),
             );
         }
         out.push(value);
@@ -802,7 +923,15 @@ pub async fn add_uptime_target(
     Json(request): Json<TargetRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let url = request.url.trim().to_string();
-    if url.is_empty() {
+    let kind = request
+        .monitor_type
+        .as_deref()
+        .map(|kind| kind.trim().to_lowercase())
+        .filter(|kind| !kind.is_empty())
+        .unwrap_or_else(|| "http".to_string());
+    // **A group has no address** — it holds other targets, and it is not
+    // watched itself.
+    if url.is_empty() && kind != crate::uptime::GROUP {
         return Err(ApiError::BadRequest("the target needs a URL".into()));
     }
     let name = request
@@ -825,14 +954,16 @@ pub async fn add_uptime_target(
             }
         },
     };
+    // **The group it goes under** — it must exist, and the tree must not
+    // have a cycle in it (Kuma's rule).
+    let parent_id = {
+        let targets = state.instance.uptime_targets()?;
+        check_parent(&targets, "", request.parent_id.as_deref().unwrap_or_default())?
+    };
+
     let target = crate::uptime::UptimeTarget {
         id: uuid::Uuid::new_v4().to_string(),
-        monitor_type: request
-            .monitor_type
-            .as_deref()
-            .map(|kind| kind.trim().to_lowercase())
-            .filter(|kind| !kind.is_empty())
-            .unwrap_or_else(|| "http".to_string()),
+        monitor_type: kind,
         interval_secs: request.interval_secs.unwrap_or(0).max(0),
         timeout_secs: request.timeout_secs.unwrap_or(0).max(0),
         max_retries: request.max_retries.unwrap_or(0).max(0),
@@ -845,6 +976,8 @@ pub async fn add_uptime_target(
             .map(|rules| rules.to_string())
             .unwrap_or_default(),
         tags: serde_json::to_string(&request.tags.unwrap_or_default()).unwrap_or_default(),
+        // **The group it belongs to** — the tree.
+        parent_id,
         name,
         url,
         created_at: chrono::Utc::now().naive_utc(),
@@ -886,6 +1019,10 @@ pub struct TargetUpdate {
     /// What counts as up — the rules, as one JSON object.
     #[serde(default)]
     pub rules: Option<serde_json::Value>,
+    /// **The group it belongs to** — the tree: a target that holds other
+    /// targets.
+    #[serde(default)]
+    pub parent_id: Option<String>,
     /// The tags — the groups a reader filters by.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
@@ -939,6 +1076,10 @@ pub async fn update_uptime_target(
     }
     if let Some(tags) = request.tags {
         target.tags = serde_json::to_string(&tags).unwrap_or_default();
+    }
+    if request.parent_id.is_some() {
+        let targets = state.instance.uptime_targets()?;
+        target.parent_id = check_parent(&targets, &target.id, request.parent_id.as_deref().unwrap_or_default())?;
     }
 
     // **The rules and the control live in one text** — the knobs the client

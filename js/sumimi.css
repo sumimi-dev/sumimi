@@ -401,6 +401,12 @@ p {
 }
 
 .field-input:focus,
+/* **The small select** — the one in a card's row of tools. */
+.select.select-sm {
+  padding: 2px 6px;
+  font-size: var(--fs-micro);
+}
+
 .select:focus {
   border-color: var(--blue-line);
   outline: none;
@@ -3716,6 +3722,16 @@ p {
 
 .uptime-badge.is-tag {
   border-style: dashed;
+}
+
+/* **The fold of a group** — the tree's own hinge. */
+.uptime-fold {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: var(--fs-micro);
+  padding: 0 4px 0 0;
 }
 
 /* **What the monitor does about itself** — paused, or under a window. */

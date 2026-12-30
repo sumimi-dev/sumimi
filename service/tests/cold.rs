@@ -666,8 +666,14 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
     let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
 
     // **Ten days of checks** —— enough for a whole part to be complete.
+    //
+    // **Ten days, not forty hours** ⇒ ⇒ (the part is folded only when it
+    // holds more than one shard ⇒ ⇒ — and forty hours of checks land in two
+    // parts with one shard each ⇒ ⇒, so the fold never happened ⇒ ⇒ — and
+    // the test passed or failed depending on the hour of the day it ran at
+    // ⇒ ⇒) ⇒ ⇒.
     let now = chrono::Utc::now().naive_utc();
-    let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..40)
+    let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..240)
         .map(|index| sumimi_service::uptime::UptimeCheck {
             status: sumimi_service::uptime::STATUS_UP,
             http_code: Some(200),
@@ -715,6 +721,6 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
 
     // **The panel reads the same rows** —— the fold did not change anything.
     let since = (now - chrono::Duration::days(30)).and_utc().timestamp();
-    let after = db.uptime_checks(ORG, "target-a", since, 100).unwrap();
-    assert_eq!(after.len(), 40, "the forty checks should still be there");
+    let after = db.uptime_checks(ORG, "target-a", since, 1_000).unwrap();
+    assert_eq!(after.len(), 240, "the checks should still be there");
 }

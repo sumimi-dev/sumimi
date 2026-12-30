@@ -426,7 +426,10 @@ CREATE TABLE IF NOT EXISTS uptime_target (
     retry_interval_secs INTEGER NOT NULL DEFAULT 0,
     -- **The rules** — what counts as up — and **the tags**, as JSON.
     rules               TEXT NOT NULL DEFAULT '',
-    tags                TEXT NOT NULL DEFAULT ''
+    tags                TEXT NOT NULL DEFAULT '',
+    -- **The group it belongs to** — empty means it belongs to none. The
+    -- tree: a target that holds other targets.
+    parent_id           TEXT NOT NULL DEFAULT ''
 );
 
 -- The extra addresses of a server: the health check, the login page, the API.
@@ -484,6 +487,7 @@ CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
             ("retry_interval_secs", "INTEGER NOT NULL DEFAULT 0"),
             ("rules", "TEXT NOT NULL DEFAULT ''"),
             ("tags", "TEXT NOT NULL DEFAULT ''"),
+            ("parent_id", "TEXT NOT NULL DEFAULT ''"),
         ] {
             if !columns.iter().any(|existing| existing == name) {
                 conn.execute(
@@ -1279,7 +1283,7 @@ impl SqliteInstance {
         self.with_connection(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, name, url, created_at, org_id, monitor_type, interval_secs, \
-                 timeout_secs, max_retries, retry_interval_secs, rules, tags \
+                 timeout_secs, max_retries, retry_interval_secs, rules, tags, parent_id \
                  FROM uptime_target ORDER BY created_at, id",
             )?;
             let mut rows = stmt.query([])?;
@@ -1298,6 +1302,7 @@ impl SqliteInstance {
                     retry_interval_secs: row.get(9)?,
                     rules: row.get(10)?,
                     tags: row.get(11)?,
+                    parent_id: row.get(12)?,
                 });
             }
             Ok(out)
@@ -1323,11 +1328,11 @@ impl SqliteInstance {
         self.with_connection(|conn| {
             conn.execute(
                 "INSERT INTO uptime_target (id, name, url, created_at, org_id, monitor_type, \
-                 interval_secs, timeout_secs, max_retries, retry_interval_secs, rules, tags) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) \
+                 interval_secs, timeout_secs, max_retries, retry_interval_secs, rules, tags, \
+                 parent_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) \
                  ON CONFLICT (id) DO UPDATE SET name = ?2, url = ?3, org_id = ?5, \
                  monitor_type = ?6, interval_secs = ?7, timeout_secs = ?8, max_retries = ?9, \
-                 retry_interval_secs = ?10, rules = ?11, tags = ?12",
+                 retry_interval_secs = ?10, rules = ?11, tags = ?12, parent_id = ?13",
                 params![
                     target.id,
                     target.name,
@@ -1341,6 +1346,7 @@ impl SqliteInstance {
                     target.retry_interval_secs,
                     target.rules,
                     target.tags,
+                    target.parent_id,
                 ],
             )?;
             Ok(())
