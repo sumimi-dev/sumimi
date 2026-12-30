@@ -170,6 +170,10 @@
     'uptime.viewAll': { en: 'All', zh: '全部', ja: 'すべて', es: 'Todo' },
     'uptime.views': { en: 'Views', zh: '视图', ja: 'ビュー', es: 'Vistas' },
     'uptime.ungrouped': { en: 'Ungrouped', zh: '未分组', ja: '未分類', es: 'Sin grupo' },
+    'uptime.name': { en: 'Name', zh: '名字', ja: '名前', es: 'Nombre' },
+    'uptime.noEvents': { en: 'Nothing has changed.', zh: '还没有什么变化。', ja: 'まだ変化はありません。', es: 'Todavía no ha cambiado nada.' },
+    'uptime.paused': { en: 'Paused', zh: '暂停', ja: '一時停止', es: 'En pausa' },
+    'uptime.search': { en: 'Search', zh: '搜索', ja: '検索', es: 'Buscar' },
     'uptime.settings': { en: 'Settings', zh: '设置', ja: '設定', es: 'Ajustes' },
     'uptime.save': { en: 'Save', zh: '保存', ja: '保存', es: 'Guardar' },
     'uptime.back': { en: 'Back to the list', zh: '回到列表', ja: '一覧へ戻る', es: 'Volver a la lista' },
@@ -938,6 +942,14 @@
     uptimeView: '*',
     /** **The target whose own page is open** — `/uptime/<id>`. */
     uptimeTargetId: '',
+    /** **The form to add one** — open or not. */
+    uptimeAddOpen: false,
+    /** **The changes** — the table on the right. */
+    uptimeEvents: [],
+    /** **The groups that are folded away** — the reader's own choice. */
+    uptimeCollapsed: {},
+    /** **The search in the list.** */
+    uptimeSearch: '',
     /** **The global's numbers** — the server's. */
     uptimeGlobal: null,
     /** **Each view's own filters** — the state and the tag belong to the

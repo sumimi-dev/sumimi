@@ -1255,6 +1255,54 @@ pub async fn uptime_target(
     })))
 }
 
+/// `GET /api/uptime/events` — **the changes**, across every target.
+///
+/// **The important beats** (Kuma's rule): a change down, and the change back
+/// up. The beats in between are not events.
+pub async fn uptime_events(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<UptimeQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let orgs = state.caller_orgs(&user.username)?;
+    let targets = state.instance.uptime_targets()?;
+    let limit = query.limit.unwrap_or(25).clamp(1, 500) as usize;
+
+    let mut events: Vec<crate::uptime::Event> = Vec::new();
+    for target in targets {
+        if !orgs.contains(&target.org_id) {
+            continue;
+        }
+        let checks = checks_in_window(&state, &target.id, &target.org_id, &query)?;
+        events.extend(crate::uptime::events_of(&checks));
+    }
+    // **The newest first** — a reader wants the last thing that happened.
+    events.sort_by_key(|event| std::cmp::Reverse(event.at));
+    events.truncate(limit);
+
+    // **The names** — the table says which target it was.
+    let names: std::collections::HashMap<String, String> = state
+        .instance
+        .uptime_targets()?
+        .into_iter()
+        .map(|target| (target.id, target.name))
+        .collect();
+    let rows: Vec<serde_json::Value> = events
+        .iter()
+        .map(|event| {
+            serde_json::json!({
+                "targetId": event.target_id,
+                "name": names.get(&event.target_id).cloned().unwrap_or_default(),
+                "status": event.status,
+                "at": event.at,
+                "message": event.message,
+            })
+        })
+        .collect();
+
+    Ok(Json(serde_json::json!({ "events": rows })))
+}
+
 /// `POST /api/uptime/targets/{id}/check` — ask the server now, and record it.
 pub async fn check_uptime(
     State(state): State<AppState>,

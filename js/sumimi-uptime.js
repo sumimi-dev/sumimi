@@ -83,10 +83,10 @@
     var inner = el('div', { class: 'page-body-inner' });
     body.appendChild(inner);
 
-    // **The head** — what is watched, and how it is now.
+    // **The head** — the five numbers (Kuma's headline).
     inner.appendChild(uptimeHead());
 
-    // **The column** — the target's own page, or the level with its members.
+    // **The column** — the target's own page, or the whole picture.
     var col = el('section', { class: 'uptime-col' });
     var target = state.uptimeTargetId ? uptimeTargetById(state.uptimeTargetId) : null;
     if (target) {
@@ -94,18 +94,67 @@
       // checks, and what can be done to it (Kuma's monitor page).
       col.appendChild(uptimeTargetPage(target));
     } else {
-      // **The shape of this level** — its own number and its own bar. Every
-      // level has one: the global's, and each summary's.
+      // **The shape of the whole** — its number and its bar.
       col.appendChild(el('div', { class: 'uptime-shape', id: 'sumimi-uptime-shape' }));
-      // **The filter** — the state, and the tag (the view's own).
-      col.appendChild(uptimeFilters());
-      // **The way to add one.**
-      col.appendChild(uptimeAddForm());
-      col.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-list' }));
+      // **The events** — the changes, across everything (Kuma's table).
+      col.appendChild(el('div', { class: 'uptime-events', id: 'sumimi-uptime-events' }));
+      col.appendChild(el('div', { class: 'uptime-add-holder', id: 'sumimi-uptime-add' }));
     }
     inner.appendChild(col);
 
     paintUptime();
+    loadUptimeEvents();
+  }
+
+  /**
+   * **The events** — the changes, across every target.
+   *
+   * **Kuma's table**: the name, the state, the moment, and what happened.
+   */
+  function loadUptimeEvents() {
+    var window = rangeWindow();
+    return request('/api/uptime/events?startAt=' + window.start + '&endAt=' + window.end + '&limit=50')
+      .then(function (answer) {
+        state.uptimeEvents = (answer && answer.events) || [];
+        paintUptimeEvents();
+      })
+      .catch(function () {
+        state.uptimeEvents = [];
+        paintUptimeEvents();
+      });
+  }
+
+  /** **The table of the changes.** */
+  function paintUptimeEvents() {
+    var holder = document.getElementById('sumimi-uptime-events');
+    if (!holder) return;
+    clear(holder);
+    var events = state.uptimeEvents || [];
+    var rows = events.map(function (event) {
+      var kind = event.status === 1 ? 'up' : event.status === 4 ? 'unknown' : event.status === 2 ? 'pending' : 'down';
+      return el('tr', {}, [
+        el('td', {}, [el('a', {
+          class: 'uptime-event-name',
+          href: '/uptime/' + encodeURIComponent(event.targetId),
+          text: event.name || event.targetId
+        })]),
+        el('td', { class: 'uptime-event-state is-' + kind, text: uptimeStateWord(event.status) }),
+        el('td', { class: 'uptime-event-at', text: event.at ? String(event.at).replace('T', ' ').slice(0, 19) : '' }),
+        el('td', { class: 'uptime-event-message', text: event.message || '' })
+      ]);
+    });
+    holder.appendChild(el('h3', { class: 'card-title', text: t('uptime.events') }));
+    holder.appendChild(rows.length
+      ? el('table', { class: 'uptime-events-table' }, [
+        el('thead', {}, [el('tr', {}, [
+          el('th', { text: t('uptime.name') }),
+          el('th', { text: t('uptime.state') }),
+          el('th', { text: t('uptime.when') }),
+          el('th', { text: t('uptime.message') })
+        ])]),
+        el('tbody', {}, rows)
+      ])
+      : el('p', { class: 'empty-hint', text: t('uptime.noEvents') }));
   }
 
   function uptimeTargetPage(target) {
@@ -327,16 +376,20 @@
   }
 
   function uptimeTiles(targets) {
-    var counts = { up: 0, down: 0, unknown: 0, none: 0 };
+    var counts = { up: 0, down: 0, unknown: 0, none: 0, paused: 0 };
     targets.forEach(function (target) {
       var kind = uptimeKind(target);
       counts[kind] = (counts[kind] || 0) + 1;
+      if (uptimeIsPaused(target)) counts.paused += 1;
     });
+    // **The five numbers** — Kuma's headline (up · down · maintenance ·
+    // unknown · paused).
     var tiles = [
-      { label: t('uptime.monitors'), value: num(targets.length), kind: '' },
       { label: t('uptime.up'), value: num(counts.up || 0), kind: 'is-up' },
       { label: t('uptime.down'), value: num(counts.down || 0), kind: 'is-down' },
-      { label: t('uptime.unknown'), value: num(counts.unknown || 0), kind: 'is-unknown' }
+      { label: t('uptime.maintenance'), value: num(counts.maintenance || 0), kind: 'is-maintenance' },
+      { label: t('uptime.unknown'), value: num(counts.unknown || 0), kind: 'is-unknown' },
+      { label: t('uptime.paused'), value: num(counts.paused || 0), kind: 'is-paused' }
     ];
     var holder = document.getElementById('sumimi-uptime-tiles');
     if (!holder) return;
@@ -349,11 +402,47 @@
     });
   }
 
+  /** **Is the monitor paused?** — the knob in its own rules. */
+  function uptimeIsPaused(target) {
+    return !!(uptimeRulesOf(target) || {}).paused;
+  }
+
   function uptimeKind(target) {
     var server = target.state || {};
     var kind = server.state || 'none';
     if (kind !== 'none' && server.current === false) kind = 'unknown';
     return kind;
+  }
+
+  /**
+   * **The search** — the name, or a tag (Kuma's search box).
+   */
+  function uptimeSearch() {
+    var input = el('input', {
+      type: 'search',
+      class: 'field-input uptime-search',
+      placeholder: t('uptime.search'),
+      value: state.uptimeSearch || '',
+      oninput: function (event) {
+        state.uptimeSearch = event.target.value || '';
+        paintUptimeViews();
+      }
+    });
+    return el('div', { class: 'uptime-search-holder' }, [input]);
+  }
+
+  /**
+   * **Does the monitor match the search?** — its name, its address, or one of
+   * its tags.
+   */
+  function uptimeMatchesSearch(target) {
+    var text = (state.uptimeSearch || '').trim().toLowerCase();
+    if (!text) return true;
+    if ((target.name || '').toLowerCase().indexOf(text) >= 0) return true;
+    if ((target.url || '').toLowerCase().indexOf(text) >= 0) return true;
+    return uptimeTags(target).some(function (tag) {
+      return tag.toLowerCase().indexOf(text) >= 0;
+    });
   }
 
   function uptimeFilters() {
@@ -412,6 +501,25 @@
     } catch (error) {
       return [];
     }
+  }
+
+  /**
+   * **The way to add one** — a button, and the form when it is pressed
+   * (Kuma's "+ Add monitor").
+   */
+  function uptimeAddHolder() {
+    var open = !!state.uptimeAddOpen;
+    var button = el('button', {
+      type: 'button',
+      class: 'btn btn-primary',
+      text: t('uptime.add'),
+      onclick: function () {
+        state.uptimeAddOpen = !state.uptimeAddOpen;
+        paintUptime();
+      }
+    });
+    if (!open) return button;
+    return el('div', { class: 'uptime-add' }, [button, uptimeAddForm()]);
   }
 
   function uptimeAddForm() {
@@ -651,6 +759,8 @@
   function paintUptime() {
     paintUptimeViews();
     paintUptimeShape();
+    paintUptimeEvents();
+    uptimeTiles(uptimeTargets());
 
     var list = document.getElementById('sumimi-uptime-list');
     if (!list) return;
@@ -725,6 +835,13 @@
       el('p', { class: 'uptime-shape-label', text: t('uptime.availability') })
     ]));
     holder.appendChild(uptimeBar(checks, barWindow));
+    // **The caption** — the window and the percentage (the bar says what it
+    // holds; the caption says how much of it).
+    holder.appendChild(el('p', { class: 'uptime-bar-caption' }, [
+      el('span', { text: uptimeWindowLabel(barWindow) }),
+      el('span', { text: ' · ' }),
+      el('span', { class: 'uptime-bar-caption-percent', text: percent })
+    ]));
     if (facts.length) {
       holder.appendChild(el('p', { class: 'uptime-facts', text: facts.join(' · ') }));
     }
@@ -734,27 +851,20 @@
     var holder = document.getElementById('sumimi-uptime-views');
     if (!holder) return;
     clear(holder);
-    var rows = uptimeViewRows();
     var counter = document.getElementById('sumimi-uptime-view-count');
     if (counter) {
-      counter.textContent = t('uptime.views');
+      counter.textContent = t('uptime.monitors');
     }
-    rows.forEach(function (row) {
-      var selected = (state.uptimeView || '*') === row.id;
-      var members = row.members || [];
-      var up = members.filter(function (target) { return uptimeKind(target) === 'up'; }).length;
-      var down = members.filter(function (target) { return uptimeKind(target) === 'down'; }).length;
-      holder.appendChild(el('button', {
-        type: 'button',
-        class: 'uptime-view' + (selected ? ' is-active' : ''),
-        title: row.name,
-        onclick: function () { uptimeGo(row.id); }
-      }, [
-        el('span', { class: 'uptime-view-name', text: row.name }),
-        el('span', { class: 'uptime-view-facts', text: row.id === '*'
-          ? num(members.length) + ' ' + t('uptime.monitors')
-          : num(up) + ' / ' + num(down) })
-      ]));
+    // **The way to add one** — a button at the top of the list (Kuma's).
+    holder.appendChild(uptimeAddHolder());
+    // **The filters** — the state, and the tag (Kuma has them above the
+    // list), and the search.
+    holder.appendChild(uptimeSearch());
+    holder.appendChild(uptimeFilters());
+    // **The list** — one line per monitor.
+    uptimeTree().forEach(function (entry) {
+      if (!uptimeMatchesSearch(entry.target)) return;
+      holder.appendChild(uptimeViewLine(entry));
     });
   }
 
@@ -784,19 +894,89 @@
     return out;
   }
 
-  function uptimeViewRows() {
+  /**
+   * **The monitors as a tree** — the roots, and the groups folded under
+   * their parents (Kuma's shape: one line per monitor, the children under
+   * the group).
+   */
+  function uptimeTree() {
     var targets = uptimeTargets();
-    var rows = [{ id: '*', name: t('uptime.viewAll'), members: uptimeViewMembers('*') }];
+    var childrenOf = {};
+    var roots = [];
     targets.forEach(function (target) {
-      if (!(target.children || []).length) return;
-      rows.push({
-        id: target.id,
-        name: target.id === 'ungrouped' ? t('uptime.ungrouped') : (target.name || target.id),
-        target: target,
-        members: uptimeViewMembers(target.id)
-      });
+      var parent = target.parentId || '';
+      if (target.id === 'ungrouped') return;
+      if (parent && targets.some(function (other) { return other.id === parent; })) {
+        (childrenOf[parent] = childrenOf[parent] || []).push(target);
+      } else {
+        roots.push(target);
+      }
     });
-    return rows;
+    var out = [];
+    var walk = function (target, depth) {
+      var children = childrenOf[target.id] || [];
+      var collapsed = !!state.uptimeCollapsed[target.id];
+      out.push({ target: target, depth: depth, collapsed: collapsed, children: children.length });
+      if (collapsed) return;
+      children.forEach(function (child) { walk(child, depth + 1); });
+    };
+    roots.forEach(function (target) { walk(target, 0); });
+    return out;
+  }
+
+  /**
+   * **One line of the list** — the percentage first, then the fold, then the
+   * name, the tags, and a strip of the last day (Kuma's row).
+   */
+  function uptimeViewLine(entry) {
+    var target = entry.target;
+    var kind = uptimeKind(target);
+    var availability = target.availability || {};
+    var fold = entry.children
+      ? el('button', {
+        type: 'button',
+        class: 'uptime-fold' + (entry.collapsed ? ' is-folded' : ''),
+        title: entry.collapsed ? t('uptime.unfold') : t('uptime.fold'),
+        onclick: function () {
+          state.uptimeCollapsed[target.id] = !state.uptimeCollapsed[target.id];
+          paintUptimeViews();
+        }
+      }, [entry.collapsed ? '▸' : '▾'])
+      : null;
+    var tags = uptimeTags(target).map(function (tag) {
+      return el('span', { class: 'uptime-view-tag', text: tag });
+    });
+    return el('div', {
+      class: 'uptime-view' + (entry.depth ? ' is-nested' : ''),
+      style: entry.depth ? 'margin-left:' + (entry.depth * 16) + 'px' : ''
+    }, [
+      el('span', { class: 'uptime-view-pill is-' + kind, text: uptimePercent(availability) }),
+      fold,
+      el('a', {
+        class: 'uptime-view-name',
+        href: '/uptime/' + encodeURIComponent(target.id),
+        title: target.url || '',
+        text: target.id === 'ungrouped' ? t('uptime.ungrouped') : (target.name || target.url || target.id)
+      }),
+      el('span', { class: 'uptime-view-tags' }, tags),
+      uptimeStrip(target)
+    ]);
+  }
+
+  /**
+   * **The strip of the last day** — one cell per hour, coloured by the state
+   * (Kuma's heartbeat bar, small).
+   */
+  function uptimeStrip(target) {
+    var now = Date.now();
+    var buckets = uptimeBuckets(target.checks || [], {
+      start: now - 24 * 3600000,
+      end: now
+    });
+    var cells = buckets.slice(-24).map(function (bucket) {
+      return el('span', { class: 'uptime-strip-cell is-' + bucket.state });
+    });
+    return el('span', { class: 'uptime-strip' }, cells);
   }
 
   function uptimeViewMembers(viewId) {

@@ -3848,21 +3848,156 @@ p {
 }
 
 /* **One view** — the global first, then the summaries. */
+/* **The search** — above the list. */
+.uptime-search-holder {
+  margin-bottom: 6px;
+}
+
+.uptime-search {
+  width: 100%;
+  padding: 5px 8px;
+  font-size: var(--fs-micro);
+}
+
+/* **One monitor in the list** — Kuma's row: the percentage first, then the
+   fold, the name, the tags, and a strip of the last day. */
 .uptime-view {
   display: flex;
   width: 100%;
   flex: none;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
   border-radius: var(--radius);
   color: var(--text);
   font: inherit;
-  text-align: left;
+}
+
+.uptime-view:hover {
+  background: var(--surface-2);
+}
+
+/* **The percentage, first** — it is the number the reader came for. */
+.uptime-view-pill {
+  flex: none;
+  min-width: 46px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  text-align: center;
+}
+
+.uptime-view-pill.is-up { color: var(--pos); }
+.uptime-view-pill.is-down { color: var(--neg); }
+.uptime-view-pill.is-unknown { color: var(--text-faint); }
+.uptime-view-pill.is-pending { color: var(--accent); }
+
+/* **The fold** — the group's hinge. */
+.uptime-fold {
+  flex: none;
+  border: none;
+  background: none;
+  color: var(--text-muted);
   cursor: pointer;
+  font-size: var(--fs-micro);
+  padding: 0;
+}
+
+.uptime-view-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-label);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uptime-view-name:hover {
+  color: var(--accent);
+}
+
+.uptime-view-tags {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.uptime-view-tag {
+  padding: 1px 6px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+/* **The strip of the last day** — one cell per hour. */
+.uptime-strip {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.uptime-strip-cell {
+  width: 3px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--surface-3);
+}
+
+.uptime-strip-cell.is-up { background: var(--pos); }
+.uptime-strip-cell.is-down { background: var(--neg); }
+.uptime-strip-cell.is-unknown { background: var(--text-faint); }
+.uptime-strip-cell.is-pending { background: var(--accent); }
+
+/* **The table of the changes** — name, state, moment, what happened. */
+.uptime-events-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-micro);
+}
+
+.uptime-events-table th {
+  text-align: left;
+  padding: 6px 8px;
+  color: var(--text-muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+
+.uptime-events-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.uptime-event-name {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.uptime-event-name:hover {
+  color: var(--accent);
+}
+
+.uptime-event-state.is-up { color: var(--pos); }
+.uptime-event-state.is-down { color: var(--neg); }
+.uptime-event-state.is-unknown { color: var(--text-faint); }
+.uptime-event-state.is-pending { color: var(--accent); }
+
+.uptime-event-at {
+  font-family: var(--mono);
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.uptime-event-message {
+  font-family: var(--mono);
+  color: var(--text-muted);
 }
 
 .uptime-view:hover {

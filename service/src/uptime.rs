@@ -696,6 +696,54 @@ pub fn group_state(children: &[String]) -> String {
     worst
 }
 
+/// **One event** — a change of state, with the reason (Kuma's "important
+/// beat": a change down, or a change back up).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Event {
+    /// The target it happened to.
+    pub target_id: String,
+    /// The state at that moment.
+    pub status: i16,
+    /// When it happened.
+    pub at: NaiveDateTime,
+    /// What went wrong (when something did).
+    pub message: Option<String>,
+}
+
+/// **The events of a set of checks** — the changes, not every beat.
+///
+/// **Only the changes count** (Kuma's rule): a down and the up that ended it
+/// are two events, and the beats in between are not.
+pub fn events_of(checks: &[UptimeCheck]) -> Vec<Event> {
+    let mut ordered: Vec<&UptimeCheck> = checks.iter().collect();
+    ordered.sort_by_key(|check| check.at);
+
+    let mut events = Vec::new();
+    let mut previous: Option<i16> = None;
+    for check in ordered {
+        if !check.is_final || check.status == STATUS_PENDING {
+            continue;
+        }
+        let changed = match previous {
+            // **The first beat is an event** (Kuma's rule) — the reader wants
+            // to see when the monitoring started.
+            None => true,
+            Some(previous) => previous != check.status && check.status != STATUS_UNKNOWN,
+        };
+        if changed {
+            events.push(Event {
+                target_id: check.target_id.clone(),
+                status: check.status,
+                at: check.at,
+                message: check.error.clone(),
+            });
+        }
+        previous = Some(check.status);
+    }
+    events
+}
+
 /// **A window in which the monitor is not judged.**
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

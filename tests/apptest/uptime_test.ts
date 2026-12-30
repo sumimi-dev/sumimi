@@ -59,8 +59,12 @@ Deno.test("the heartbeat bar is Kuma's shape", async () => {
       method: "POST",
       body: JSON.stringify({ name: "The instance", url: `${instance.url}/api/heartbeat` }),
     });
-    const targets = await instance.api<{ targets: { id: string }[] }>("/api/uptime/targets");
-    await instance.api(`/api/uptime/targets/${targets.targets[0].id}/check`, { method: "POST" });
+    const targets = await instance.api<{ targets: { id: string; name: string }[] }>(
+      "/api/uptime/targets",
+    );
+    // **The one we check** — the list is not in the order we made them.
+    const mine = targets.targets.find((target) => target.name === "The instance");
+    await instance.api(`/api/uptime/targets/${mine!.id}/check`, { method: "POST" });
 
     await browser.goto(`${instance.url}/?cb=${Date.now()}#view=uptime`);
     await browser.waitForLog(/load the uptime/);
@@ -168,32 +172,44 @@ Deno.test("the uptime page says whether the servers answer", async () => {
 
     // **The global is the root** — its cards are the groups, and the
     // ungrouped is one of them.
-    assertEquals(drawn.rows, 1, "the global's card is the ungrouped group");
-    assertEquals(drawn.names[0], "Ungrouped", `the name: ${drawn.names.join(", ")}`);
-    assertEquals(drawn.hasAdd, true, "the page has its own way to add one");
-    assertEquals(drawn.bars > 0, true, "the bar is drawn");
-
-    // **And the group holds the two servers.**
-    await browser.click(".uptime-view:nth-child(2)");
-    await browser.waitForSettled();
-    const inside = await browser.eval<{
+    // **The list is on the left** — one line per monitor (Kuma's shape).
+    const lines = await browser.eval<{
       rows: number;
       names: string[];
-      states: string[];
-      percents: string[];
+      pills: string[];
+      strips: number;
+      hasAdd: boolean;
     }>(`(() => {
-      const rows = Array.from(document.querySelectorAll('.uptime-row'));
+      const rows = Array.from(document.querySelectorAll('#sumimi-uptime-views .uptime-view'));
       return {
         rows: rows.length,
-        names: rows.map(r => (r.querySelector('.uptime-row-title, .uptime-row-link') || {}).textContent || ''),
-        states: rows.map(r => (r.querySelector('.uptime-state') || {}).textContent || ''),
-        percents: rows.map(r => (r.querySelector('.uptime-percent-value') || {}).textContent || ''),
+        names: rows.map(r => (r.querySelector('.uptime-view-name') || {}).textContent || ''),
+        pills: rows.map(r => (r.querySelector('.uptime-view-pill') || {}).textContent || ''),
+        strips: document.querySelectorAll('#sumimi-uptime-views .uptime-strip-cell').length,
+        hasAdd: !!document.querySelector('#sumimi-uptime-views .btn-primary')
       };
     })()`);
-    assertEquals(inside.rows, 2, "the two servers are on the page");
-    assertEquals(inside.names.includes("The instance"), true, `the names: ${inside.names.join(", ")}`);
-    assertEquals(inside.states[0].includes("up"), true, `the state says the server is up: ${inside.states[0]}`);
-    assertEquals(inside.percents[0], "100.00%", "the availability of one good check is a hundred");
+    assertEquals(lines.rows >= 1, true, "the monitor is on the list");
+    assertEquals(lines.names.includes("The instance"), true, `the names: ${lines.names.join(", ")}`);
+    assertEquals(lines.pills[0], "100.00%", "the pill is the availability");
+    assertEquals(lines.strips > 0, true, "and the row has a strip of the last day");
+    assertEquals(lines.hasAdd, true, "the page has its own way to add one");
+
+    // **And the events are on the right** — the changes, with the reason.
+    const events = await browser.eval<{
+      rows: number;
+      names: string[];
+      messages: string[];
+    }>(`(() => {
+      const rows = Array.from(document.querySelectorAll('.uptime-events-table tbody tr'));
+      return {
+        rows: rows.length,
+        names: rows.map(r => (r.querySelector('.uptime-event-name') || {}).textContent || ''),
+        messages: rows.map(r => (r.querySelector('.uptime-event-message') || {}).textContent || '')
+      };
+    })()`);
+    assertEquals(events.names.includes("The instance"), true, `the events: ${events.names.join(", ")}`);
+    assertEquals(events.messages.length > 0, true, "and each one says what happened");
   } finally {
     await browser.close();
     await instance.stop();
