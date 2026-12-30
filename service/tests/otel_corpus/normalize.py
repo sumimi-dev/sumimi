@@ -120,15 +120,21 @@ def rows_from_payload(payload, source_file):
 
 def opaque_payload(path):
     """A payload we cannot parse (protobuf). Keep the bytes so the checks
-    that ask 'what is NOT in there' still work."""
+    that ask 'what is NOT in there' still work.
+
+    The printable runs are not enough on their own: a protobuf payload
+    holds UTF-8 text, and an ASCII scan drops anything that is not ASCII.
+    So the whole blob, decoded, goes in as well.
+    """
     with open(path, "rb") as f:
         blob = f.read()
-    strings = re.findall(rb"[ -~]{4,}", blob)
+    strings = [s.decode("latin1") for s in re.findall(rb"[ -~]{4,}", blob)]
+    strings.append(blob.decode("utf-8", errors="ignore"))
     return {
         "signal": "opaque",
         "source": os.path.basename(path),
         "bytes": len(blob),
-        "strings": [s.decode("latin1") for s in strings],
+        "strings": strings,
     }
 
 

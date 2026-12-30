@@ -3,24 +3,32 @@
   "signal": "opaque",
   "source": "001_v1_traces.bin",
   "bytes": 2,
-  "strings": []
+  "strings": [
+   "\r\n"
+  ]
  },
  {
   "signal": "opaque",
   "source": "003_v1_traces.bin",
   "bytes": 2,
-  "strings": []
+  "strings": [
+   "\r\n"
+  ]
  },
  {
   "signal": "opaque",
   "source": "005_v1_traces.bin",
   "bytes": 2,
-  "strings": []
+  "strings": [
+   "\r\n"
+  ]
  },
  {
   "signal": "opaque",
   "source": "008_v1_traces.bin",
   "bytes": 2,
-  "strings": []
+  "strings": [
+   "\r\n"
+  ]
  }
 ]
