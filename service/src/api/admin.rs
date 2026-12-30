@@ -890,6 +890,29 @@ pub async fn uptime_targets(
         crate::uptime::group_state(&states)
     };
 
+    // **The ungrouped** — the targets that are in no group are a group of
+    // their own (the page's first entry under the global, beside the groups
+    // the reader made).
+    let loose: Vec<&crate::uptime::UptimeTarget> = targets
+        .iter()
+        .filter(|target| target.parent_id.is_empty())
+        .collect();
+    let ungrouped = crate::uptime::UptimeTarget {
+        id: "ungrouped".to_string(),
+        name: "Ungrouped".to_string(),
+        url: String::new(),
+        created_at: chrono::Utc::now().naive_utc(),
+        org_id: String::new(),
+        monitor_type: crate::uptime::GROUP.to_string(),
+        interval_secs: 0,
+        timeout_secs: 0,
+        max_retries: 0,
+        retry_interval_secs: 0,
+        rules: String::new(),
+        tags: String::new(),
+        parent_id: String::new(),
+    };
+
     let mut out = Vec::new();
     for target in &targets {
         let (state, checks) = uptime_state_of(
@@ -929,6 +952,53 @@ pub async fn uptime_targets(
                 )
                 .unwrap_or_default(),
             );
+        }
+        out.push(value);
+    }
+
+    // **And the ungrouped** — the same shape as any other group, so the page
+    // does not have to know about it.
+    if !loose.is_empty() {
+        let mut checks: Vec<crate::uptime::UptimeCheck> = Vec::new();
+        let mut states: Vec<String> = Vec::new();
+        for target in &loose {
+            let (state, target_checks) =
+                uptime_state_of(target, &children_of, &checks_of, state.config.uptime_interval_secs);
+            states.push(state.state);
+            checks.extend(target_checks);
+        }
+        let mut value = target_value(&ungrouped);
+        if let Some(object) = value.as_object_mut() {
+            object.insert("state".into(), serde_json::json!({
+                "state": crate::uptime::group_state(&states),
+                "down": Vec::<String>::new(),
+                "unknown": Vec::<String>::new(),
+                "up": Vec::<String>::new(),
+                "lastCheck": serde_json::Value::Null,
+                "current": true,
+            }));
+            object.insert(
+                "availability".into(),
+                serde_json::to_value(crate::uptime::Availability::of(&checks)).unwrap_or_default(),
+            );
+            object.insert("checks".into(), serde_json::to_value(&checks).unwrap_or_default());
+            object.insert(
+                "incidents".into(),
+                serde_json::to_value(crate::uptime::incidents_of(&checks)).unwrap_or_default(),
+            );
+            object.insert(
+                "children".into(),
+                serde_json::to_value(
+                    loose
+                        .iter()
+                        .map(|child| serde_json::json!({ "id": child.id, "name": child.name }))
+                        .collect::<Vec<_>>(),
+                )
+                .unwrap_or_default(),
+            );
+            // **It is not a row in the control plane** — it is what the page
+            // makes of the targets that are in no group.
+            object.insert("synthetic".into(), serde_json::json!(true));
         }
         out.push(value);
     }

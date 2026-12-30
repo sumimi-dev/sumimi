@@ -170,6 +170,7 @@
     'uptime.group': { en: 'Group', zh: '组', ja: 'グループ', es: 'Grupo' },
     'uptime.viewAll': { en: 'All', zh: '全部', ja: 'すべて', es: 'Todo' },
     'uptime.views': { en: 'Views', zh: '视图', ja: 'ビュー', es: 'Vistas' },
+    'uptime.ungrouped': { en: 'Ungrouped', zh: '未分组', ja: '未分類', es: 'Sin grupo' },
     'uptime.intoGroup': { en: 'Go into it', zh: '进到它里面', ja: '中に入る', es: 'Entrar en él' },
     'uptime.inGroup': { en: 'Put it under', zh: '放进', ja: '入れる', es: 'Ponerlo en' },
     'uptime.noGroup': { en: 'Not in a group', zh: '不放在任何组里', ja: 'どのグループにも入らない', es: 'Fuera de todo grupo' },
@@ -5602,10 +5603,12 @@
       message.textContent = text || '';
       message.className = text ? 'uptime-add-message is-error' : 'uptime-add-message';
     };
-    var name = el('input', { type: 'text', class: 'field-input', placeholder: t('uptime.addName') });
+    // **The browser must not fill this in by itself** — a monitor that was
+    // made by accident is a target that is checked from then on.
+    var name = el('input', { type: 'text', class: 'field-input', autocomplete: 'off', placeholder: t('uptime.addName') });
     // **The address is not always a URL** — a host and a port are not one, so
     // the field takes text.
-    var url = el('input', { type: 'text', class: 'field-input', placeholder: t('uptime.addUrl') });
+    var url = el('input', { type: 'text', class: 'field-input', autocomplete: 'off', placeholder: t('uptime.addUrl') });
     var kind = el('select', { class: 'field-input', id: 'sumimi-uptime-kind' }, uptimeKindOptions());
     // **A group holds other targets** — it is not watched itself, so it has
     // no address.
@@ -6029,7 +6032,12 @@
     var rows = [{ id: '*', name: t('uptime.viewAll'), members: uptimeViewMembers('*') }];
     targets.forEach(function (target) {
       if (!(target.children || []).length) return;
-      rows.push({ id: target.id, name: target.name, target: target, members: uptimeViewMembers(target.id) });
+      rows.push({
+        id: target.id,
+        name: target.id === 'ungrouped' ? t('uptime.ungrouped') : (target.name || target.id),
+        target: target,
+        members: uptimeViewMembers(target.id)
+      });
     });
     return rows;
   }
@@ -6043,7 +6051,15 @@
   function uptimeViewMembers(viewId) {
     var targets = uptimeTargets();
     if (!viewId || viewId === '*') {
-      return targets;
+      // **The global holds the groups** — the summaries, and the ungrouped
+      // (the targets that are in no group are a group of their own).
+      return targets.filter(function (target) { return (target.children || []).length; });
+    }
+    if (viewId === 'ungrouped') {
+      // **The ungrouped is not one of its own members.**
+      return targets.filter(function (target) {
+        return !target.parentId && target.id !== 'ungrouped';
+      });
     }
     return targets.filter(function (target) { return target.parentId === viewId; });
   }

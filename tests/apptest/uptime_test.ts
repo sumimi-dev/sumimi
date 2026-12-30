@@ -131,7 +131,9 @@ Deno.test("the uptime page says whether the servers answer", async () => {
     const targets = await instance.api<{ targets: { id: string; name: string; url: string }[] }>(
       "/api/uptime/targets",
     );
-    assertEquals(targets.targets.length, 2, "the two servers that were added");
+    // **The two servers, and the ungrouped** — the targets that are in no
+    // group are a group of their own.
+    assertEquals(targets.targets.length, 3, "the two servers and the ungrouped group");
     await instance.api(`/api/uptime/targets/${targets.targets[0].id}/check`, { method: "POST" });
 
     await browser.goto(`${instance.url}/?cb=${Date.now()}#view=uptime`);
@@ -156,7 +158,7 @@ Deno.test("the uptime page says whether the servers answer", async () => {
       const rows = Array.from(document.querySelectorAll('.uptime-row'));
       return {
         rows: rows.length,
-        names: rows.map(r => (r.querySelector('.uptime-row-title') || {}).textContent || ''),
+        names: rows.map(r => (r.querySelector('.uptime-row-title, .uptime-row-link') || {}).textContent || ''),
         states: rows.map(r => (r.querySelector('.uptime-state') || {}).textContent || ''),
         percents: rows.map(r => (r.querySelector('.uptime-percent-value') || {}).textContent || ''),
         bars: document.querySelectorAll('.uptime-bar-cell').length,
@@ -164,12 +166,34 @@ Deno.test("the uptime page says whether the servers answer", async () => {
       };
     })()`);
 
-    assertEquals(drawn.rows, 2, "the two servers are on the page");
-    assertEquals(drawn.names.includes("The instance"), true, `the names: ${drawn.names.join(", ")}`);
+    // **The global is the root** — its cards are the groups, and the
+    // ungrouped is one of them.
+    assertEquals(drawn.rows, 1, "the global's card is the ungrouped group");
+    assertEquals(drawn.names[0], "Ungrouped", `the name: ${drawn.names.join(", ")}`);
     assertEquals(drawn.hasAdd, true, "the page has its own way to add one");
     assertEquals(drawn.bars > 0, true, "the bar is drawn");
-    assertEquals(drawn.states[0].includes("up"), true, `the state says the server is up: ${drawn.states[0]}`);
-    assertEquals(drawn.percents[0], "100.00%", "the availability of one good check is a hundred");
+
+    // **And the group holds the two servers.**
+    await browser.click(".uptime-view:nth-child(2)");
+    await browser.waitForSettled();
+    const inside = await browser.eval<{
+      rows: number;
+      names: string[];
+      states: string[];
+      percents: string[];
+    }>(`(() => {
+      const rows = Array.from(document.querySelectorAll('.uptime-row'));
+      return {
+        rows: rows.length,
+        names: rows.map(r => (r.querySelector('.uptime-row-title, .uptime-row-link') || {}).textContent || ''),
+        states: rows.map(r => (r.querySelector('.uptime-state') || {}).textContent || ''),
+        percents: rows.map(r => (r.querySelector('.uptime-percent-value') || {}).textContent || ''),
+      };
+    })()`);
+    assertEquals(inside.rows, 2, "the two servers are on the page");
+    assertEquals(inside.names.includes("The instance"), true, `the names: ${inside.names.join(", ")}`);
+    assertEquals(inside.states[0].includes("up"), true, `the state says the server is up: ${inside.states[0]}`);
+    assertEquals(inside.percents[0], "100.00%", "the availability of one good check is a hundred");
   } finally {
     await browser.close();
     await instance.stop();

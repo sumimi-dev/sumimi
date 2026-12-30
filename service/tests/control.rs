@@ -461,9 +461,21 @@ async fn an_uptime_check_is_recorded() {
     let (status, list) = call(&app, "GET", "/api/uptime/targets", None).await;
     assert_eq!(status, StatusCode::OK);
     let targets = list["targets"].as_array().unwrap();
-    assert_eq!(targets.len(), 1);
+    // **The target, and the ungrouped** — the targets that are in no group
+    // are a group of their own.
+    assert_eq!(targets.len(), 2, "the target and the ungrouped group");
     assert_eq!(targets[0]["name"], "Example");
     assert_eq!(targets[0]["availability"]["checks"], 1);
+    let ungrouped = targets
+        .iter()
+        .find(|target| target["synthetic"] == true)
+        .expect("the ungrouped is in the list");
+    assert_eq!(ungrouped["name"], "Ungrouped");
+    assert_eq!(
+        ungrouped["children"].as_array().unwrap().len(),
+        1,
+        "and it holds the target"
+    );
 }
 
 /// **The uptime has its own address** — a reader who opens it, or reloads
