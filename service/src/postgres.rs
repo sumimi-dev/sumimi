@@ -471,10 +471,32 @@ impl crate::query::Dialect for PgDialect {
         format!("{column} ->> '{key}'")
     }
 
+    /// **The value of a key that is not there is NULL** ⇒ ⇒ — PostgreSQL says
+    /// so itself ⇒ ⇒ ⇒.
+    fn attr_text(&self, column: &str, key: &str) -> String {
+        format!("{column} ->> '{key}'")
+    }
+
+    /// **The number in a document** ⇒ ⇒ — and the value has to be a number
+    /// before it is read as one ⇒ ⇒ ⇒ — because PostgreSQL raises on a text
+    /// that is not a number ⇒ ⇒ ⇒ — and a text is not zero ⇒ ⇒ ⇒.
+    fn attr_number(&self, column: &str, key: &str) -> String {
+        format!(
+            "CASE WHEN jsonb_typeof({column} -> '{key}') = 'number' \
+             THEN ({column} -> '{key}')::double precision END"
+        )
+    }
+
     /// **PostgreSQL's `strpos`** ⇒ ⇒ — it says where the text is in the
     /// string ⇒ ⇒ ⇒.
     fn contains_text(&self, column: &str, placeholder: &str) -> String {
         format!("strpos(lower({column}), {placeholder}) > 0")
+    }
+
+    /// **The search is in the document** ⇒ ⇒ — and a key that is not there
+    /// is NULL ⇒ ⇒ ⇒ — which the condition does not match ⇒ ⇒ ⇒.
+    fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
+        format!("strpos(lower({column} ->> '{key}'), {placeholder}) > 0")
     }
 }
 

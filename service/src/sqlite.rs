@@ -322,10 +322,32 @@ impl Dialect for SqliteDialect {
         format!("json_extract({column}, '$.\"{key}\"')")
     }
 
+    /// **A key that is not there is NULL** ⇒ ⇒ — SQLite says so itself ⇒ ⇒
+    /// ⇒.
+    fn attr_text(&self, column: &str, key: &str) -> String {
+        format!("json_extract({column}, '$.\"{key}\"')")
+    }
+
+    /// **The number in a document** ⇒ ⇒ — and the value has to be a number
+    /// before it is read as one ⇒ ⇒ ⇒ — because a text is not a number ⇒ ⇒
+    /// ⇒ — and a text is not zero either ⇒ ⇒ ⇒.
+    fn attr_number(&self, column: &str, key: &str) -> String {
+        format!(
+            "CASE WHEN json_type({column}, '$.\"{key}\"') IN ('integer', 'real') \
+             THEN CAST(json_extract({column}, '$.\"{key}\"') AS REAL) END"
+        )
+    }
+
     /// **SQLite's `instr`** ⇒ ⇒ — it says where the text is in the string ⇒
     /// ⇒ ⇒.
     fn contains_text(&self, column: &str, placeholder: &str) -> String {
         format!("instr(lower({column}), {placeholder}) > 0")
+    }
+
+    /// **The search is in the document** ⇒ ⇒ — and a key that is not there
+    /// is NULL ⇒ ⇒ ⇒ — which the condition does not match ⇒ ⇒ ⇒.
+    fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
+        format!("instr(lower(json_extract({column}, '$.\"{key}\"')), {placeholder}) > 0")
     }
 }
 

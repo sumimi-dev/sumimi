@@ -229,10 +229,28 @@ impl Dialect for Duck {
         format!("{column}['{key}']")
     }
 
+    /// **A key that is not there is NULL** ⇒ ⇒ — DuckDB says so itself ⇒ ⇒
+    /// ⇒ — so the text is the text of the map ⇒ ⇒ ⇒.
+    fn attr_text(&self, column: &str, key: &str) -> String {
+        format!("{column}['{key}']")
+    }
+
+    /// **The number map is a map of numbers** ⇒ ⇒ — so the value is a number
+    /// already ⇒ ⇒ ⇒ — and a key that is not there is NULL ⇒ ⇒ ⇒.
+    fn attr_number(&self, column: &str, key: &str) -> String {
+        format!("TRY_CAST({column}['{key}'] AS DOUBLE)")
+    }
+
     /// **DuckDB's `contains`** ⇒ ⇒ — it says the text is in the string ⇒ ⇒
     /// ⇒.
     fn contains_text(&self, column: &str, placeholder: &str) -> String {
         format!("contains(lower({column}), {placeholder})")
+    }
+
+    /// **The text of an attribute, searched in** ⇒ ⇒ — and a key that is not
+    /// there is NULL ⇒ ⇒ ⇒ — which the condition does not match ⇒ ⇒ ⇒.
+    fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
+        format!("contains(lower({column}['{key}']), {placeholder})")
     }
 }
 

@@ -104,6 +104,13 @@ pub struct OtelReadQuery {
     /// **The attribute the series are grouped by** — `http.route` and the
     /// like.
     pub group_by: Option<String>,
+    /// **The reader's own conditions** — `http.status_code >= 500 and
+    /// http.route = /checkout`.
+    ///
+    /// ⇒ ⇒ **It is the filter's own language** ⇒ ⇒ — a conjunction of
+    /// `key op value` ⇒ ⇒ ⇒ — and it is read once ⇒ ⇒ ⇒ (see
+    /// [`crate::otel_filter`]) ⇒ ⇒ ⇒.
+    pub filter: Option<String>,
 }
 
 /// **The severities the caller asked for** — OTel's own numbers.
@@ -194,7 +201,11 @@ fn now_ms() -> i64 {
 }
 
 /// **The question the storage is asked** — the window, and the filters.
-fn query_of(org: &str, window: &Window, query: &OtelReadQuery) -> crate::otel::OtelQuery {
+fn query_of(
+    org: &str,
+    window: &Window,
+    query: &OtelReadQuery,
+) -> Result<crate::otel::OtelQuery, ApiError> {
     let mut request = crate::otel::OtelQuery::new(
         org,
         window.start_nanos,
@@ -220,7 +231,17 @@ fn query_of(org: &str, window: &Window, query: &OtelReadQuery) -> crate::otel::O
     if let Some(trace) = query.trace.as_ref().filter(|t| !t.is_empty()) {
         request.trace_id = Some(trace.clone());
     }
-    request
+    // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **A filter that cannot be read is the reader's mistake** ⇒ ⇒ —
+    // not the server's ⇒ ⇒ ⇒ — so the answer says what is wrong with it ⇒
+    // ⇒ ⇒.
+    request.conditions = match query.filter.as_deref().filter(|f| !f.trim().is_empty()) {
+        Some(text) => crate::otel_filter::parse(text)
+            .map_err(|error| ApiError::BadRequest(format!("the filter: {error}")))?,
+        None => Vec::new(),
+    };
+    Ok(request)
 }
 
 /// **The attribute the series are grouped by** — the name, if it is one.
@@ -448,7 +469,7 @@ pub async fn read_spans(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let org = org_of(&state, &user)?;
     let window = Window::logs(&query)?;
-    let mut request = query_of(&org, &window, &query);
+    let mut request = query_of(&org, &window, &query)?;
     request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     request.trace_id = query
         .trace
@@ -476,7 +497,7 @@ pub async fn read_logs(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let org = org_of(&state, &user)?;
     let window = Window::logs(&query)?;
-    let mut request = query_of(&org, &window, &query);
+    let mut request = query_of(&org, &window, &query)?;
     request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     request.before_nanos = query.before;
     let logs = state
@@ -741,7 +762,7 @@ pub async fn overview(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let org = org_of(&state, &user)?;
     let window = Window::of(&query)?;
-    let request = query_of(&org, &window, &query);
+    let request = query_of(&org, &window, &query)?;
     let overview = state
         .storage
         .otel_overview(&request)
@@ -810,7 +831,7 @@ pub async fn series(
     };
     let group_by = group_by_of(&query)?;
     let window = Window::of(&query)?;
-    let mut request = query_of(&org, &window, &query);
+    let mut request = query_of(&org, &window, &query)?;
     request.metric_name = Some(name.clone());
     request.group_by = group_by.clone();
     let rows = state
@@ -838,7 +859,7 @@ pub async fn metric_names(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let org = org_of(&state, &user)?;
     let window = Window::of(&query)?;
-    let request = query_of(&org, &window, &query);
+    let request = query_of(&org, &window, &query)?;
     let names = state
         .storage
         .otel_metric_names(&request)
@@ -874,7 +895,7 @@ pub async fn read_profiles(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let org = org_of(&state, &user)?;
     let window = Window::logs(&query)?;
-    let mut request = query_of(&org, &window, &query);
+    let mut request = query_of(&org, &window, &query)?;
     request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let profiles = state
         .storage

@@ -210,10 +210,32 @@ impl Dialect for ChDialect {
         format!("{column}['{key}']")
     }
 
+    /// **A key that is not there is the empty text** ⇒ ⇒ — ClickHouse says
+    /// so, and that would make `!=` match every row that has no such
+    /// attribute ⇒ ⇒ ⇒ — so the key is asked for first ⇒ ⇒ ⇒.
+    fn attr_text(&self, column: &str, key: &str) -> String {
+        format!("if(mapContains({column}, '{key}'), {column}['{key}'], NULL)")
+    }
+
+    /// **The same for a number** ⇒ ⇒ — and a key that is not there is zero
+    /// in ClickHouse ⇒ ⇒ ⇒ — which would make every count wrong ⇒ ⇒ ⇒.
+    fn attr_number(&self, column: &str, key: &str) -> String {
+        format!("if(mapContains({column}, '{key}'), {column}['{key}'], NULL)")
+    }
+
     /// **ClickHouse's `position`** ⇒ ⇒ — it says where the text is in the
     /// string ⇒ ⇒ ⇒.
     fn contains_text(&self, column: &str, placeholder: &str) -> String {
         format!("position(lower({column}), {placeholder}) > 0")
+    }
+
+    /// **The search is inside the guard** ⇒ ⇒ — the text of a key that is
+    /// not there would be NULL ⇒ ⇒ ⇒ — and `position` wants a string ⇒ ⇒
+    /// ⇒ — so the whole condition is asked for inside it ⇒ ⇒ ⇒.
+    fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
+        format!(
+            "if(mapContains({column}, '{key}'), position(lower({column}['{key}']), {placeholder}) > 0, 0)"
+        )
     }
 }
 

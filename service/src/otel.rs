@@ -2373,6 +2373,12 @@ pub struct OtelQuery {
     /// nanosecond cannot be told apart ⇒ ⇒ ⇒ — and the page that follows
     /// starts after both of them ⇒ ⇒ ⇒.
     pub before_nanos: Option<i64>,
+    /// **The reader's own conditions** — the filter's words, read.
+    ///
+    /// ⇒ ⇒ **They are read once** ⇒ ⇒ — and they are kept here ⇒ ⇒ ⇒ — so
+    /// the page of records and the counts of the facet are asked the same
+    /// question ⇒ ⇒ ⇒.
+    pub conditions: Vec<crate::otel_filter::Condition>,
 }
 
 impl OtelQuery {
@@ -2396,6 +2402,7 @@ impl OtelQuery {
             group_by: None,
             limit: 100,
             before_nanos: None,
+            conditions: Vec::new(),
         }
     }
 }

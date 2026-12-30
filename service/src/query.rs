@@ -169,6 +169,32 @@ pub trait Dialect {
     /// [`crate::otel::is_attribute_key`]) ⇒ ⇒ ⇒.
     fn attr_value(&self, column: &str, key: &str) -> String;
 
+    /// **The text of one attribute** — NULL when the attribute is not there.
+    ///
+    /// **A missing attribute is not an empty text** ⇒ ⇒ — a row that has no
+    /// `http.route` is not a row whose route is the empty text ⇒ ⇒ ⇒ — so
+    /// the value is NULL ⇒ ⇒ ⇒ — and `!=` does not match it ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The engines do not agree on what a missing key is** ⇒ ⇒ —
+    /// DuckDB says NULL and ClickHouse says the empty string ⇒ ⇒ ⇒ — so
+    /// each engine is asked in its own way ⇒ ⇒ ⇒.
+    fn attr_text(&self, column: &str, key: &str) -> String;
+
+    /// **The number of one attribute** — NULL when the attribute is not there
+    /// or is not a number.
+    ///
+    /// ⇒ ⇒ **The number map is a map of numbers** ⇒ ⇒ — but the engines that
+    /// keep a map as a document have to be asked whether the value is a
+    /// number before it is compared as one ⇒ ⇒ ⇒ — and a text that is not a
+    /// number is not zero ⇒ ⇒ ⇒.
+    fn attr_number(&self, column: &str, key: &str) -> String;
+
+    /// **The condition that says the attribute has the text in it.**
+    ///
+    /// **It is a search, not a pattern** ⇒ ⇒ — the reader types a part of a
+    /// value and wants the rows that have it ⇒ ⇒ ⇒.
+    fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String;
+
     /// **The condition that says the column has the text in it.**
     ///
     /// **It is a search, not a pattern** ⇒ ⇒ — the reader types a part of a
@@ -792,6 +818,8 @@ impl OtelFilters {
         if let Some(trace) = query.trace_id.as_ref().filter(|t| !t.is_empty()) {
             filters.push_text("trace_id", trace, dialect);
         }
+        // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
+        filters.conditions(&query.conditions, dialect);
         filters
     }
 
@@ -830,7 +858,27 @@ impl OtelFilters {
             let at = format!("{qualifier}.timestamp");
             filters.push_time(&at, "<", before, dialect);
         }
+        // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
+        filters.conditions(&query.conditions, dialect);
         filters
+    }
+
+    /// **The reader's own conditions** — the filter's words, as the engine
+    /// reads them.
+    ///
+    /// ⇒ ⇒ **The values are bound** ⇒ ⇒ — the key is the only thing that
+    /// goes into the statement as a literal ⇒ ⇒ ⇒ — and it was checked
+    /// before it got there ⇒ ⇒ ⇒.
+    pub fn conditions(
+        &mut self,
+        conditions: &[crate::otel_filter::Condition],
+        dialect: &dyn Dialect,
+    ) {
+        if let Some(clause) =
+            crate::otel_filter::clause(conditions, dialect, &mut self.values)
+        {
+            self.clauses.push(clause);
+        }
     }
 
     /// Add a condition on a text.
@@ -1155,6 +1203,18 @@ mod tests {
         }
         fn attr_value(&self, column: &str, key: &str) -> String {
             format!("{column} ->> '{key}'")
+        }
+        fn attr_text(&self, column: &str, key: &str) -> String {
+            format!("{column} ->> '{key}'")
+        }
+        fn attr_number(&self, column: &str, key: &str) -> String {
+            format!(
+                "CASE WHEN jsonb_typeof({column} -> '{key}') = 'number' \
+                 THEN ({column} -> '{key}')::double precision END"
+            )
+        }
+        fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
+            format!("strpos(lower({column} ->> '{key}'), {placeholder}) > 0")
         }
         fn contains_text(&self, column: &str, placeholder: &str) -> String {
             format!("strpos(lower({column}), {placeholder}) > 0")
