@@ -166,8 +166,9 @@ carrying a list of blocks — and the index takes both apart.
 should it be called `message_id`?** No to both, and the reason is worth
 stating because the name looks wrong for two of the four agents.
 
-**What the standard defines.** OpenTelemetry's `gen-ai` registry has four
-ids, and only four:
+**What the standard defines.** The registry's 96 attributes hold **nine**
+whose name ends in `.id` — and only **four** of them name something this
+table holds:
 
 | our column | the standard's attribute |
 |---|---|
@@ -176,8 +177,12 @@ ids, and only four:
 | `call_id` | `gen_ai.tool.call.id` |
 | `response_id` | `gen_ai.response.id` |
 
-**There is no message id in the standard.** A message in `gen-ai` is a
-role and a list of parts (`gen_ai.output.messages`), and the parts are
+The other five are for things a local transcript never records:
+`main_agent.id` (derived when exporting), `request.previous_response.id`,
+`memory.store.id`, `data_source.id` and `realtime_session.id`.
+
+**And there is no message id among the nine.** A message in `gen-ai` is
+a role and a list of parts (`gen_ai.output.messages`), and the parts are
 not ided. So `src_id` is **ours**, and it is ours because the four
 agents disagree on what an id is:
 
@@ -195,18 +200,27 @@ one:
    id is the *part's*, and in Codex a call row has no id of its own at
    all. A column called `message_id` would promise something the data
    does not always have.
-2. **The API's message id already has a home.** In Claude Code the
-   Anthropic API returns a message id (`0774d5bc1970720d50abcd23db894482`),
-   and that is `response_id` — which the standard names
-   `gen_ai.response.id`. A second column called `message_id` would sit
-   next to it and mean a different thing. (The bench's OpenCode source
-   schema does have a `message_id` column; it is that source's name for
-   its own ids, and it became `src_id` like the rest.)
+2. **The API's message id already has a home.** The API that served
+   the model returns an id for the response — in Claude Code's
+   transcript that is `message.id`
+   (`077a1cb15af4700b476ba12b1ccd932c` on this machine, which is the
+   gateway's format, not Anthropic's), and it lands in `response_id` —
+   which the standard names `gen_ai.response.id`. A second column called
+   `message_id` would sit next to it and mean a different thing. (The
+   bench's OpenCode source schema does have a `message_id` column; it is
+   that source's name for its own ids, and it became `src_id` like the
+   rest.)
 
 **So `src_id` stays**, it means *the source's own id for the row's
 unit*, and `src_parent_id` means *the source's own parent pointer*.
 Both are listed in `AGENT-INDEX.md` §9 as "nothing in the standard" —
 which is exactly right, and the only two identity columns that are.
+
+**The difference that matters at the keyboard.** `src_id` finds the row
+back, in any of the four agents, because it is the id that agent used.
+`response_id` finds **the response** — the one turn the API served.
+They are not interchangeable, and a query that joins on the wrong one
+finds nothing.
 
 **And the parameters in this document are named after the columns.**
 `$SESSION_ID`, `$SRC_ID`, `$CALL_ID`, `$AGENT_ID`, `$SLUG` — a
