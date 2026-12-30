@@ -33,12 +33,15 @@ result too big to read), `subagent` (a sub-agent of its own).
 The facts, as measured:
 
 - **Claude Code's default telemetry** carries the user prompt (redacted
-  unless `OTEL_LOG_USER_PROMPTS=1`), the model's answers, the tool calls
-  with their inputs and outputs, and the turn tree
-  (`claude_code.interaction` → `claude_code.llm_request`).
+  unless `OTEL_LOG_USER_PROMPTS=1`), the usage and the cost of each API
+  request, and — for every tool call that ran — a decision and a result
+  event with the **sizes** of the input and the output. No trace, no
+  system prompt, no tool definitions, none of the model's own words.
 - **Claude Code's detailed path** adds the system prompt (text, hash and
-  length), the tool definitions, the tool decisions and the tool results
-  — the results as sizes, not as content. With
+  length), the tool definitions, the turn tree
+  (`claude_code.interaction` → `claude_code.llm_request`), the model's
+  output (`response.model_output`) and the new context (`new_context`,
+  which carries the tool results in full). With
   `OTEL_LOG_USER_PROMPTS=0` the `system_prompt` event disappears
   entirely and the content goes with it.
 - **Codex** sends the tool calls with their arguments and their output as
