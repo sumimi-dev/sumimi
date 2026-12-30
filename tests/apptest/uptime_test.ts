@@ -193,7 +193,9 @@ Deno.test("the uptime page says whether the servers answer", async () => {
     })()`);
     assertEquals(lines.rows >= 1, true, "the monitor is on the list");
     assertEquals(lines.names.includes("The instance"), true, `the names: ${lines.names.join(", ")}`);
-    assertEquals(lines.pills[0], "100.00%", "the pill is the availability");
+    // **The pill of that row** — the list is not in the order we made them.
+    const at = lines.names.indexOf("The instance");
+    assertEquals(lines.pills[at], "100.00%", "the pill is the availability");
     assertEquals(lines.strips > 0, true, "and the row has a strip of the last day");
     assertEquals(lines.hasAdd, true, "the page has its own way to add one");
 

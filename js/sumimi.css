@@ -3906,14 +3906,30 @@ p {
   padding: 0;
 }
 
+.uptime-view-text {
+  /** The name, and the tags under it** — the name takes what is left. */
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
 .uptime-view-name {
+  flex: none;
   min-width: 0;
   overflow: hidden;
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--text);
+  font: inherit;
   font-size: var(--fs-label);
+  text-align: left;
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .uptime-view-name:hover {
@@ -3924,6 +3940,12 @@ p {
   display: flex;
   flex: none;
   gap: 4px;
+  overflow: hidden;
+}
+
+.uptime-view-tag {
+  padding: 0 5px;
+  font-size: 10px;
 }
 
 .uptime-view-tag {
@@ -3938,12 +3960,12 @@ p {
 .uptime-strip {
   display: flex;
   flex: none;
-  gap: 2px;
+  gap: 1px;
   margin-left: auto;
 }
 
 .uptime-strip-cell {
-  width: 3px;
+  width: 2px;
   height: 12px;
   border-radius: 1px;
   background: var(--surface-3);
@@ -4078,6 +4100,45 @@ p {
   display: flex;
   flex-direction: column;
   gap: 22px;
+}
+
+/* **The row of numbers** — this one, the average, the two availabilities. */
+.uptime-stats {
+  display: flex;
+  gap: 26px;
+  padding: 4px 0 10px;
+}
+
+.uptime-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.uptime-stat-value {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.uptime-stat-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+/* **The chart of the response times.** */
+.uptime-chart {
+  height: 120px;
+  margin-bottom: 14px;
+  color: var(--accent);
+}
+
+.uptime-chart svg {
+  width: 100%;
+  height: 120px;
 }
 
 /* **The knobs** — every one the monitor has. */

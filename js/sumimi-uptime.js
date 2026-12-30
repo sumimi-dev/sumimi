@@ -67,6 +67,8 @@
     syncTitle();
     renderUptime();
     loadUptime();
+    // **A monitor's own page** — its data is not in the list.
+    if (state.uptimeTargetId) loadUptimeTarget(state.uptimeTargetId);
     scheduleRefresh();
   }
 
@@ -94,7 +96,7 @@
     if (target) {
       // **The monitor's own page** — its settings, its addresses, its recent
       // checks, and what can be done to it (Kuma's monitor page).
-      col.appendChild(uptimeTargetPage(target));
+      col.appendChild(el('div', { class: 'uptime-target-holder', id: 'sumimi-uptime-target' }));
     } else {
       // **The shape of the whole** — its number and its bar.
       col.appendChild(el('div', { class: 'uptime-shape', id: 'sumimi-uptime-shape' }));
@@ -102,9 +104,12 @@
       col.appendChild(el('div', { class: 'uptime-events', id: 'sumimi-uptime-events' }));
       col.appendChild(el('div', { class: 'uptime-add-holder', id: 'sumimi-uptime-add' }));
     }
+    // **The column is in the page before anything is drawn into it** — a
+    // painter that looks for its holder finds nothing otherwise.
     inner.appendChild(col);
 
     paintUptime();
+    if (target) paintUptimeTarget();
     loadUptimeEvents();
   }
 
@@ -160,6 +165,7 @@
   }
 
   function uptimeTargetPage(target) {
+
     var rules = uptimeRulesOf(target);
     var checks = (target.checks || []).slice().sort(function (a, b) {
       return (uptimeAt(b) || 0) - (uptimeAt(a) || 0);
@@ -289,6 +295,7 @@
       ])
       : el('p', { class: 'empty-hint', text: t('uptime.noChecks') });
 
+    var events = (state.uptimeTarget && state.uptimeTarget.incidents) || [];
     return el('div', { class: 'uptime-target' }, [
       el('div', { class: 'uptime-target-head' }, [
         el('h2', { class: 'uptime-target-title', text: target.name || target.url }),
@@ -302,11 +309,106 @@
         })
       ]),
       el('div', { class: 'uptime-target-body' }, [
+        // **The row of numbers** — this one, the average of the day, the
+        // availability of the day and of the month.
+        uptimeStats(),
+        // **The chart of the response times.**
+        uptimePingChart(checks),
         el('div', { class: 'uptime-target-settings' }, [form]),
         el('div', { class: 'uptime-target-checks' }, [
           el('h3', { class: 'card-title', text: t('uptime.recentChecks') }),
           table
         ])
+      ])
+    ]);
+  }
+
+  /**
+   * **Draw the monitor's page** — it is redrawn when its own data arrives.
+   */
+  function paintUptimeTarget() {
+    var holder = document.getElementById('sumimi-uptime-target');
+    if (!holder) return;
+    clear(holder);
+    var target = state.uptimeTargetId ? uptimeTargetById(state.uptimeTargetId) : null;
+    if (!target) return;
+    holder.appendChild(uptimeTargetPage(target));
+  }
+
+  /**
+   * **The target's own page's data** — the stats and the addresses.
+   */
+  function loadUptimeTarget(id) {
+    var window = rangeWindow();
+    return request('/api/uptime/targets/' + id + '?startAt=' + window.start + '&endAt=' + window.end)
+      .then(function (answer) {
+        state.uptimeTarget = answer || null;
+        paintUptimeTarget();
+      })
+      .catch(function () {
+        state.uptimeTarget = null;
+      });
+  }
+
+  /**
+   * **The row of numbers** — this one, the average of the day, the
+   * availability of the day and of the month (Kuma's stats).
+   */
+  function uptimeStats() {
+    var stats = (state.uptimeTarget && state.uptimeTarget.stats) || {};
+    var current = stats.current || {};
+    var cells = [
+      { label: t('uptime.statNow'), value: current.latencyMs === null || current.latencyMs === undefined
+        ? '—'
+        : latency(current.latencyMs) },
+      { label: t('uptime.statAverage'), value: stats.averageLatencyMs === null || stats.averageLatencyMs === undefined
+        ? '—'
+        : latency(stats.averageLatencyMs) },
+      { label: t('uptime.stat24h'), value: typeof stats.uptime24h === 'number'
+        ? stats.uptime24h.toFixed(2) + '%'
+        : '—' },
+      { label: t('uptime.stat30d'), value: typeof stats.uptime30d === 'number'
+        ? stats.uptime30d.toFixed(2) + '%'
+        : '—' }
+    ];
+    return el('div', { class: 'uptime-stats' }, cells.map(function (cell) {
+      return el('div', { class: 'uptime-stat' }, [
+        el('p', { class: 'uptime-stat-value', text: cell.value }),
+        el('p', { class: 'uptime-stat-label', text: cell.label })
+      ]);
+    }));
+  }
+
+  /**
+   * **The chart of the response times** — one point per check (Kuma's ping
+   * chart, open by default).
+   */
+  function uptimePingChart(checks) {
+    var points = checks
+      .map(function (check) {
+        return { at: uptimeAt(check), ms: check.latencyMs };
+      })
+      .filter(function (point) {
+        return point.at !== null && point.ms !== null && point.ms !== undefined;
+      });
+    if (points.length < 2) return null;
+    var width = 640;
+    var height = 120;
+    var highest = points.reduce(function (max, point) { return Math.max(max, point.ms); }, 1);
+    var step = width / Math.max(1, points.length - 1);
+    var line = points.map(function (point, index) {
+      var x = (index * step).toFixed(1);
+      var y = (height - 6 - (point.ms / highest) * (height - 12)).toFixed(1);
+      return x + ',' + y;
+    }).join(' ');
+    return el('div', { class: 'uptime-chart' }, [
+      el('svg', {
+        viewBox: '0 0 ' + width + ' ' + height,
+        preserveAspectRatio: 'none',
+        role: 'img',
+        'aria-label': t('uptime.chartLabel')
+      }, [
+        el('polyline', { points: line, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5' })
       ])
     ]);
   }
@@ -908,6 +1010,8 @@
     state.uptimeTargetId = id || '';
     window.history.pushState(null, '', id ? '/uptime/' + encodeURIComponent(id) : '/uptime');
     renderUptime();
+    // **The page's own data** — the stats and the addresses.
+    if (state.uptimeTargetId) loadUptimeTarget(state.uptimeTargetId);
   }
 
   /**
@@ -957,21 +1061,25 @@
    * name, the tags, and a strip of the last day (Kuma's row).
    */
   function uptimeViewLine(entry) {
-    var target = entry.target;
-    var kind = uptimeKind(target);
-    var availability = target.availability || {};
+    // **Not `target`** — inside a click handler `target` is the event, not the
+    // monitor (and the monitor's id went with it).
+    var monitor = entry.target;
+    var kind = uptimeKind(monitor);
+    var availability = monitor.availability || {};
+    var id = monitor.id;
     var fold = entry.children
       ? el('button', {
         type: 'button',
         class: 'uptime-fold' + (entry.collapsed ? ' is-folded' : ''),
         title: entry.collapsed ? t('uptime.unfold') : t('uptime.fold'),
         onclick: function () {
-          state.uptimeCollapsed[target.id] = !state.uptimeCollapsed[target.id];
+          state.uptimeCollapsed[id] = !state.uptimeCollapsed[id];
           paintUptimeViews();
         }
       }, [entry.collapsed ? '▸' : '▾'])
       : null;
-    var tags = uptimeTags(target).map(function (tag) {
+    // **At most two tags** — the row is narrow, and the name matters more.
+    var tags = uptimeTags(monitor).slice(0, 2).map(function (tag) {
       return el('span', { class: 'uptime-view-tag', text: tag });
     });
     return el('div', {
@@ -980,14 +1088,19 @@
     }, [
       el('span', { class: 'uptime-view-pill is-' + kind, text: uptimePercent(availability) }),
       fold,
-      el('button', {
-        type: 'button',
-        class: 'uptime-view-name',
-        title: target.url || '',
-        text: target.id === 'ungrouped' ? t('uptime.ungrouped') : (target.name || target.url || target.id)
-      }),
-      el('span', { class: 'uptime-view-tags' }, tags),
-      uptimeStrip(target)
+      // **The name, and the tags under it** — Kuma's row (the name is what
+      // the row is for, the tags are the small print).
+      el('div', { class: 'uptime-view-text' }, [
+        el('button', {
+          type: 'button',
+          class: 'uptime-view-name',
+          title: monitor.url || '',
+          text: monitor.id === 'ungrouped' ? t('uptime.ungrouped') : (monitor.name || monitor.url || monitor.id),
+          onclick: function () { uptimeOpenTarget(id); }
+        }),
+        el('span', { class: 'uptime-view-tags' }, tags)
+      ]),
+      uptimeStrip(monitor)
     ]);
   }
 

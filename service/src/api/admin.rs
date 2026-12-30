@@ -1245,14 +1245,107 @@ pub async fn uptime_target(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let target = may_see_target(&state, &user, &id)?;
     let checks = checks_in_window(&state, &target.id, &target.org_id, &query)?;
+
+    // **The tree** — a group holds other targets, and its own page shows
+    // theirs (a group is not watched itself).
+    let all = state.instance.uptime_targets()?;
+    let mut children_of: std::collections::HashMap<String, Vec<&crate::uptime::UptimeTarget>> =
+        std::collections::HashMap::new();
+    for other in &all {
+        if other.parent_id.is_empty() {
+            continue;
+        }
+        children_of
+            .entry(other.parent_id.clone())
+            .or_default()
+            .push(other);
+    }
+    let mut checks_of: std::collections::HashMap<String, Vec<crate::uptime::UptimeCheck>> =
+        std::collections::HashMap::new();
+    for other in &all {
+        let other_checks = checks_in_window(&state, &other.id, &other.org_id, &query)?;
+        checks_of.insert(other.id.clone(), other_checks);
+    }
+    let (_, level_checks) = uptime_state_of(
+        &target,
+        &children_of,
+        &checks_of,
+        state.config.uptime_interval_secs,
+    );
+
+    // **The row of numbers** — Kuma's stats: this one, the average of the
+    // day, the availability of the day and of the month.
+    let now = crate::db::now();
+    let day = (now - chrono::Duration::days(1)).and_utc().timestamp();
+    let month = (now - chrono::Duration::days(30)).and_utc().timestamp();
+    let day_checks = level_checks_since(&state, &target, &children_of, day);
+    let month_checks = level_checks_since(&state, &target, &children_of, month);
+    let latencies: Vec<i64> = day_checks
+        .iter()
+        .filter_map(|check| check.latency_ms.map(|ms| ms as i64))
+        .collect();
+    let stats = serde_json::json!({
+        // **The newest one** — the checks come back newest first.
+        "current": checks.first().map(|check| serde_json::json!({
+            "status": check.status,
+            "at": check.at,
+            "latencyMs": check.latency_ms,
+            "httpCode": check.http_code,
+            "message": check.error,
+        })),
+        "averageLatencyMs": if latencies.is_empty() {
+            serde_json::Value::Null
+        } else {
+            serde_json::json!(latencies.iter().sum::<i64>() / latencies.len() as i64)
+        },
+        "uptime24h": crate::uptime::Availability::of(&day_checks).percent,
+        "uptime30d": crate::uptime::Availability::of(&month_checks).percent,
+        "checks24h": day_checks.len(),
+        "checks30d": month_checks.len(),
+    });
+
     Ok(Json(serde_json::json!({
         "target": target,
-        "checks": checks,
-        "availability": crate::uptime::Availability::of(&checks),
+        // **The level's checks** — a group's are its children's.
+        "checks": level_checks,
+        "availability": crate::uptime::Availability::of(&level_checks),
         // **The incidents** — derived from the checks, not stored.
-        "incidents": crate::uptime::incidents_of(&checks),
+        "incidents": crate::uptime::incidents_of(&level_checks),
+        // **The row of numbers** — this one, the average of the day, the
+        // availability of the day and of the month.
+        "stats": stats,
         "endpoints": state.instance.uptime_endpoints(&id)?,
     })))
+}
+
+/// **The checks of a level** — a group's are its children's together (a
+/// group is not watched itself).
+fn level_checks_since(
+    state: &AppState,
+    target: &crate::uptime::UptimeTarget,
+    children_of: &std::collections::HashMap<String, Vec<&crate::uptime::UptimeTarget>>,
+    since: i64,
+) -> Vec<crate::uptime::UptimeCheck> {
+    let children = children_of
+        .get(&target.id)
+        .map(|list| list.as_slice())
+        .unwrap_or(&[]);
+    if children.is_empty() {
+        return state
+            .storage
+            .uptime_checks(&target.org_id, &target.id, since, 10_000)
+            .unwrap_or_default();
+    }
+    let mut all = Vec::new();
+    for child in children {
+        all.extend(
+            state
+                .storage
+                .uptime_checks(&child.org_id, &child.id, since, 10_000)
+                .unwrap_or_default(),
+        );
+    }
+    all
 }
 
 /// `GET /api/uptime/events` — **the changes**, across every target.

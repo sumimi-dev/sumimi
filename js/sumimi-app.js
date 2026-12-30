@@ -174,6 +174,11 @@
     'uptime.noEvents': { en: 'Nothing has changed.', zh: '还没有什么变化。', ja: 'まだ変化はありません。', es: 'Todavía no ha cambiado nada.' },
     'uptime.paused': { en: 'Paused', zh: '暂停', ja: '一時停止', es: 'En pausa' },
     'uptime.search': { en: 'Search', zh: '搜索', ja: '検索', es: 'Buscar' },
+    'uptime.statNow': { en: 'Response', zh: '这次的响应', ja: '応答', es: 'Respuesta' },
+    'uptime.statAverage': { en: 'Average (24h)', zh: '24 小时平均', ja: '24時間の平均', es: 'Media (24h)' },
+    'uptime.stat24h': { en: 'Uptime (24h)', zh: '24 小时可用率', ja: '稼働率 (24時間)', es: 'Disponibilidad (24h)' },
+    'uptime.stat30d': { en: 'Uptime (30d)', zh: '30 天可用率', ja: '稼働率 (30日)', es: 'Disponibilidad (30d)' },
+    'uptime.chartLabel': { en: 'The response times', zh: '响应时间', ja: '応答時間', es: 'Los tiempos de respuesta' },
     'uptime.settings': { en: 'Settings', zh: '设置', ja: '設定', es: 'Ajustes' },
     'uptime.save': { en: 'Save', zh: '保存', ja: '保存', es: 'Guardar' },
     'uptime.back': { en: 'Back to the list', zh: '回到列表', ja: '一覧へ戻る', es: 'Volver a la lista' },
@@ -944,6 +949,8 @@
     uptimeAddOpen: false,
     /** **The changes** — the table on the right. */
     uptimeEvents: [],
+    /** **The monitor's own page's data** — the stats and the addresses. */
+    uptimeTarget: null,
     /** **The groups that are folded away** — the reader's own choice. */
     uptimeCollapsed: {},
     /** **The search in the list.** */
