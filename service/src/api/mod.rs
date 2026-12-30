@@ -664,6 +664,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/otel/facet", get(otel::facet))
         .route("/api/otel/compare", get(otel::compare))
         .route("/api/otel/search", get(otel::search))
+        .route(
+            "/api/otel/saved-searches",
+            get(otel::read_saved_searches)
+                .post(otel::write_saved_search)
+                .delete(otel::delete_saved_search),
+        )
         // **The telemetry's dashboard** — the window, the counts and the
         // series ⇒ ⇒ ⇒.
         .route("/api/otel/overview", get(otel::overview))

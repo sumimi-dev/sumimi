@@ -6514,3 +6514,83 @@ p {
 .otel-palette-item:hover {
   background: var(--surface-3);
 }
+
+/* **The exemplars on the chart** ⇒ ⇒ — the traces the points stand for ⇒ ⇒
+   ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.chart-exemplar {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 1;
+  cursor: pointer;
+}
+.chart-exemplar:hover {
+  fill: var(--accent-fg);
+}
+
+/* **The chart's explorer** ⇒ ⇒ — the metric and the attribute the series
+   ⇒ ⇒ ⇒ are cut by ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-metric-explorer {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+.otel-group-by {
+  max-width: 220px;
+}
+.otel-tail.is-on {
+  color: var(--text);
+}
+
+/* **The searches the reader kept** ⇒ ⇒ — the favourites first ⇒ ⇒ ⇒ ⇒ ⇒
+   ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-saved {
+  display: none;
+}
+.otel-saved:not(:empty) {
+  display: block;
+  padding: 4px 0 8px;
+}
+.otel-saved-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 0;
+}
+.otel-saved-row.is-favorite .otel-saved-name {
+  color: var(--text);
+}
+.otel-saved-star,
+.otel-saved-forget {
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 3px;
+}
+.otel-saved-name {
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0;
+  text-align: left;
+}
+.otel-saved-name:hover {
+  color: var(--text);
+}
+.otel-saved-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.otel-saved-forget:hover {
+  color: var(--neg);
+}
+.otel-saved-name,
+.otel-saved-forget {
+  font-family: inherit;
+}

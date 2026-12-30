@@ -2632,6 +2632,10 @@ pub struct OtelSeriesPoint {
     pub sum: f64,
     /// **The smallest of them.**
     pub min: f64,
+    /// **The exemplars** ⇒ ⇒ — the traces the points stand for ⇒ ⇒ ⇒ — as
+    /// ⇒ ⇒ the JSON text they are kept in ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exemplars: Option<String>,
     /// **The largest of them.**
     pub max: f64,
 }
@@ -2652,6 +2656,9 @@ pub struct OtelSeriesRow {
     pub sum: f64,
     pub min: f64,
     pub max: f64,
+    /// **The exemplars of the bucket** ⇒ ⇒ — the traces the points stand for ⇒
+    /// ⇒ ⇒ — as the JSON text they are kept in ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    pub exemplars: Option<String>,
 }
 
 /// **One series** — a resource, and the value of the attribute.
@@ -2693,6 +2700,7 @@ pub fn fold_series(group_by: Option<&str>, rows: Vec<OtelSeriesRow>) -> Vec<Otel
             sum: row.sum,
             min: row.min,
             max: row.max,
+            exemplars: row.exemplars,
         });
     }
     order

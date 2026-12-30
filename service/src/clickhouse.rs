@@ -1838,6 +1838,7 @@ fn write_otel(
                 sum: row.float("total")?.unwrap_or(0.0),
                 min: row.float("smallest")?.unwrap_or(0.0),
                 max: row.float("largest")?.unwrap_or(0.0),
+                exemplars: row.text("exemplars")?,
             });
         }
         Ok(out)

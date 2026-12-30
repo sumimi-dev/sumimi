@@ -537,6 +537,7 @@ pub fn otel_series(
             sum: row.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
             min: row.get::<_, Option<f64>>(7)?.unwrap_or(0.0),
             max: row.get::<_, Option<f64>>(8)?.unwrap_or(0.0),
+            exemplars: row.get::<_, Option<String>>(9)?,
         });
     }
     Ok(out)
