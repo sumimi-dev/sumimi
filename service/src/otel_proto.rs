@@ -1472,3 +1472,63 @@ fn packed_doubles(bytes: &[u8]) -> Result<Vec<f64>> {
     }
     Ok(out)
 }
+
+/// **The Status of a failed call** — `google.rpc.Status`, in the protobuf
+/// encoding.
+///
+/// ⇒ ⇒ **The standard's own message** ⇒ ⇒ — a code and a message ⇒ ⇒ ⇒ —
+/// and it is written by hand ⇒ ⇒ ⇒ — like the rest of the protobuf here ⇒
+/// ⇒ ⇒.
+///
+/// ⇒ ⇒ **The code is a number** ⇒ ⇒ — the gRPC code ⇒ ⇒ ⇒ — and the message
+/// says what happened ⇒ ⇒ ⇒.
+pub fn status_of(code: i64, message: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    // **The code** ⇒ ⇒ — the first field, a whole number ⇒ ⇒ ⇒.
+    out.push(0x08);
+    write_varint(&mut out, code as u64);
+    // **The message** ⇒ ⇒ — the second field, a text ⇒ ⇒ ⇒.
+    out.push(0x12);
+    write_varint(&mut out, message.len() as u64);
+    out.extend_from_slice(message.as_bytes());
+    out
+}
+
+/// **A whole number, as the protobuf writes it** ⇒ ⇒ — seven bits a byte ⇒
+/// ⇒ ⇒, and the top bit says there is more ⇒ ⇒ ⇒.
+fn write_varint(out: &mut Vec<u8>, mut value: u64) {
+    loop {
+        let byte = (value & 0x7f) as u8;
+        value >>= 7;
+        if value == 0 {
+            out.push(byte);
+            break;
+        }
+        out.push(byte | 0x80);
+    }
+}
+
+/// **The answer of an export** — the standard's own `partialSuccess`, and
+/// the count of the records that were rejected.
+///
+/// ⇒ ⇒ **The count is a whole number** ⇒ ⇒ — and zero is not written ⇒ ⇒
+/// ⇒ — because it is the default ⇒ ⇒ ⇒ — so the message says only that it
+/// is there ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **A zero there means the request was fully accepted** ⇒ ⇒ — that is
+/// the standard's own reading of it ⇒ ⇒ ⇒.
+pub fn partial_success(rejected: i64) -> Vec<u8> {
+    let mut inner = Vec::new();
+    if rejected != 0 {
+        // **The count** ⇒ ⇒ — the first field of the message, a whole
+        // number ⇒ ⇒ ⇒.
+        inner.push(0x08);
+        write_varint(&mut inner, rejected as u64);
+    }
+    let mut out = Vec::new();
+    // **The message** ⇒ ⇒ — the first field of the answer ⇒ ⇒ ⇒.
+    out.push(0x0a);
+    write_varint(&mut out, inner.len() as u64);
+    out.extend_from_slice(&inner);
+    out
+}

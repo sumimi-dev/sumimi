@@ -313,6 +313,54 @@ fn is_protobuf(headers: &axum::http::HeaderMap) -> bool {
 /// ⇒ ⇒ **The protobuf answer is empty** ⇒ ⇒ — the message has one field, and
 /// nothing was rejected ⇒ ⇒ ⇒ — so it is zero bytes ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
 /// ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+/// **The gRPC code of an HTTP status** ⇒ ⇒ — the standard's own numbers ⇒
+/// ⇒ ⇒ — because the Status is the gRPC's message ⇒ ⇒ ⇒.
+fn grpc_code(status: axum::http::StatusCode) -> i64 {
+    match status {
+        axum::http::StatusCode::BAD_REQUEST => 3,
+        axum::http::StatusCode::UNAUTHORIZED => 16,
+        axum::http::StatusCode::FORBIDDEN => 7,
+        axum::http::StatusCode::NOT_FOUND => 5,
+        axum::http::StatusCode::CONFLICT => 6,
+        axum::http::StatusCode::PAYLOAD_TOO_LARGE => 8,
+        _ => 13,
+    }
+}
+
+/// **The answer of a receiver that failed** ⇒ ⇒ — the standard's own Status
+/// ⇒ ⇒ — and **the encoding is the request's** ⇒ ⇒ (a collector that asked
+/// in protobuf reads its answer in protobuf) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The body is the Status** ⇒ ⇒ — the code and the message ⇒ ⇒ ⇒ —
+/// and nothing else ⇒ ⇒ ⇒.
+fn failed(headers: &axum::http::HeaderMap, error: ApiError) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let status = error.status();
+    let code = grpc_code(status);
+    let message = error.message();
+    if is_protobuf(headers) {
+        (
+            status,
+            [(
+                axum::http::header::CONTENT_TYPE,
+                "application/x-protobuf",
+            )],
+            axum::body::Body::from(crate::otel_proto::status_of(code, &message)),
+        )
+            .into_response()
+    } else {
+        (
+            status,
+            [(
+                axum::http::header::CONTENT_TYPE,
+                "application/json",
+            )],
+            Json(serde_json::json!({ "code": code, "message": message })),
+        )
+            .into_response()
+    }
+}
+
 fn answer(protobuf: bool) -> axum::response::Response {
     use axum::response::IntoResponse;
     if protobuf {
@@ -321,7 +369,7 @@ fn answer(protobuf: bool) -> axum::response::Response {
                 axum::http::header::CONTENT_TYPE,
                 "application/x-protobuf",
             )],
-            axum::body::Body::empty(),
+            axum::body::Body::from(crate::otel_proto::partial_success(0)),
         )
             .into_response()
     } else {
@@ -362,9 +410,8 @@ fn body_of(
         .read_to_end(&mut out)
         .map_err(|error| ApiError::BadRequest(format!("the body is not gzip: {error}")))?;
     if out.len() > limit {
-        return Err(ApiError::BadRequest(
-            "the body is too large once it is unpacked".into(),
-        ));
+        // **The standard says 413** ⇒ ⇒ — the payload is too large ⇒ ⇒ ⇒.
+        return Err(ApiError::PayloadTooLarge);
     }
     Ok(axum::body::Bytes::from(out))
 }
@@ -376,6 +423,22 @@ fn body_of(
 /// is not worried ⇒ ⇒ ⇒.
 pub async fn logs(
     State(state): State<AppState>,
+    user: AuthUser,
+    headers: axum::http::HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<axum::response::Response, ApiError> {
+    // **The answer is the standard's, even when it is bad** ⇒ ⇒ — the
+    // Status, in the encoding the caller asked for ⇒ ⇒ ⇒.
+    match logs_inner(state, user, headers.clone(), body).await {
+        Ok(response) => Ok(response),
+        Err(error) => Ok(failed(&headers, error)),
+    }
+}
+
+/// **The receiver's own work** ⇒ ⇒ — and its failures become the answer's
+/// ⇒ ⇒ ⇒.
+async fn logs_inner(
+    state: AppState,
     user: AuthUser,
     headers: axum::http::HeaderMap,
     body: axum::body::Bytes,
@@ -405,6 +468,22 @@ pub async fn logs(
 /// `POST /v1/metrics` — **the OTLP metrics receiver**.
 pub async fn metrics(
     State(state): State<AppState>,
+    user: AuthUser,
+    headers: axum::http::HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<axum::response::Response, ApiError> {
+    // **The answer is the standard's, even when it is bad** ⇒ ⇒ — the
+    // Status, in the encoding the caller asked for ⇒ ⇒ ⇒.
+    match metrics_inner(state, user, headers.clone(), body).await {
+        Ok(response) => Ok(response),
+        Err(error) => Ok(failed(&headers, error)),
+    }
+}
+
+/// **The receiver's own work** ⇒ ⇒ — and its failures become the answer's
+/// ⇒ ⇒ ⇒.
+async fn metrics_inner(
+    state: AppState,
     user: AuthUser,
     headers: axum::http::HeaderMap,
     body: axum::body::Bytes,
@@ -439,6 +518,22 @@ pub async fn traces(
     headers: axum::http::HeaderMap,
     body: axum::body::Bytes,
 ) -> Result<axum::response::Response, ApiError> {
+    // **The answer is the standard's, even when it is bad** ⇒ ⇒ — the
+    // Status, in the encoding the caller asked for ⇒ ⇒ ⇒.
+    match traces_inner(state, user, headers.clone(), body).await {
+        Ok(response) => Ok(response),
+        Err(error) => Ok(failed(&headers, error)),
+    }
+}
+
+/// **The receiver's own work** ⇒ ⇒ — and its failures become the answer's
+/// ⇒ ⇒ ⇒.
+async fn traces_inner(
+    state: AppState,
+    user: AuthUser,
+    headers: axum::http::HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<axum::response::Response, ApiError> {
     let org = org_of(&state, &user)?;
     let body = body_of(&headers, body, state.config.max_body_bytes)?;
     let protobuf = is_protobuf(&headers);
@@ -465,6 +560,22 @@ pub async fn traces(
 /// `/v1development/profiles` ⇒ ⇒ ⇒.
 pub async fn profiles(
     State(state): State<AppState>,
+    user: AuthUser,
+    headers: axum::http::HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<axum::response::Response, ApiError> {
+    // **The answer is the standard's, even when it is bad** ⇒ ⇒ — the
+    // Status, in the encoding the caller asked for ⇒ ⇒ ⇒.
+    match profiles_inner(state, user, headers.clone(), body).await {
+        Ok(response) => Ok(response),
+        Err(error) => Ok(failed(&headers, error)),
+    }
+}
+
+/// **The receiver's own work** ⇒ ⇒ — and its failures become the answer's
+/// ⇒ ⇒ ⇒.
+async fn profiles_inner(
+    state: AppState,
     user: AuthUser,
     headers: axum::http::HeaderMap,
     body: axum::body::Bytes,
@@ -567,10 +678,20 @@ fn framed(message: &[u8]) -> Vec<u8> {
     out
 }
 
+/// **Why a frame was refused** ⇒ ⇒ — and the code that says it ⇒ ⇒ ⇒.
+enum Refused {
+    /// **The frame is not right** ⇒ ⇒ — the code is INVALID_ARGUMENT ⇒ ⇒
+    /// ⇒.
+    Frame(String),
+    /// **The message is too large** ⇒ ⇒ — the code is RESOURCE_EXHAUSTED ⇒
+    /// ⇒ ⇒ — and the standard says so ⇒ ⇒ ⇒.
+    TooLarge(String),
+}
+
 /// **The message inside the framing** ⇒ ⇒ — and the framing's own words ⇒ ⇒ ⇒.
-fn unframed(body: &[u8], limit: usize) -> anyhow::Result<Vec<u8>> {
+fn unframed(body: &[u8], limit: usize) -> Result<Vec<u8>, Refused> {
     if body.len() < 5 {
-        anyhow::bail!("the frame is too short");
+        return Err(Refused::Frame("the frame is too short".to_string()));
     }
     // **The flag says whether the message is compressed** ⇒ ⇒ — and gRPC
     // compresses with gzip ⇒ ⇒ (and the collector's gRPC exporter does it
@@ -578,7 +699,9 @@ fn unframed(body: &[u8], limit: usize) -> anyhow::Result<Vec<u8>> {
     let compressed = body[0] != 0;
     let length = u32::from_be_bytes([body[1], body[2], body[3], body[4]]) as usize;
     if body.len() < 5 + length {
-        anyhow::bail!("the frame says more than it has");
+        return Err(Refused::Frame(
+            "the frame says more than it has".to_string(),
+        ));
     }
     let message = &body[5..5 + length];
     if !compressed {
@@ -591,9 +714,12 @@ fn unframed(body: &[u8], limit: usize) -> anyhow::Result<Vec<u8>> {
     let mut out = Vec::new();
     flate2::read::GzDecoder::new(message)
         .take(limit as u64 + 1)
-        .read_to_end(&mut out)?;
+        .read_to_end(&mut out)
+        .map_err(|error| Refused::Frame(format!("the message is not gzip: {error}")))?;
     if out.len() > limit {
-        anyhow::bail!("the message is too large once it is unpacked");
+        return Err(Refused::TooLarge(
+            "the message is too large once it is unpacked".to_string(),
+        ));
     }
     Ok(out)
 }
@@ -670,14 +796,15 @@ pub async fn grpc_logs(
     };
     let message = match unframed(&body, state.config.max_body_bytes) {
         Ok(message) => message,
-        Err(error) => return grpc_failed("3", &error.to_string()),
+        Err(Refused::Frame(why)) => return grpc_failed("3", &why),
+        Err(Refused::TooLarge(why)) => return grpc_failed("8", &why),
     };
     let (resources, logs) = match crate::otel_proto::logs_of_protobuf(&message) {
         Ok(rows) => rows,
         Err(error) => return grpc_failed("3", &error.to_string()),
     };
     match state.storage.write_otel(&org, &resources, &logs, &[], &[], &[]) {
-        Ok(()) => grpc_answer("0", &[]),
+        Ok(()) => grpc_answer("0", &crate::otel_proto::partial_success(0)),
         Err(error) => grpc_failed("13", &error.to_string()),
     }
 }
@@ -695,14 +822,15 @@ pub async fn grpc_metrics(
     };
     let message = match unframed(&body, state.config.max_body_bytes) {
         Ok(message) => message,
-        Err(error) => return grpc_failed("3", &error.to_string()),
+        Err(Refused::Frame(why)) => return grpc_failed("3", &why),
+        Err(Refused::TooLarge(why)) => return grpc_failed("8", &why),
     };
     let (resources, metrics) = match crate::otel_proto::metrics_of_protobuf(&message) {
         Ok(rows) => rows,
         Err(error) => return grpc_failed("3", &error.to_string()),
     };
     match state.storage.write_otel(&org, &resources, &[], &metrics, &[], &[]) {
-        Ok(()) => grpc_answer("0", &[]),
+        Ok(()) => grpc_answer("0", &crate::otel_proto::partial_success(0)),
         Err(error) => grpc_failed("13", &error.to_string()),
     }
 }
@@ -719,14 +847,15 @@ pub async fn grpc_traces(
     };
     let message = match unframed(&body, state.config.max_body_bytes) {
         Ok(message) => message,
-        Err(error) => return grpc_failed("3", &error.to_string()),
+        Err(Refused::Frame(why)) => return grpc_failed("3", &why),
+        Err(Refused::TooLarge(why)) => return grpc_failed("8", &why),
     };
     let (resources, spans) = match crate::otel_proto::spans_of_protobuf(&message) {
         Ok(rows) => rows,
         Err(error) => return grpc_failed("3", &error.to_string()),
     };
     match state.storage.write_otel(&org, &resources, &[], &[], &spans, &[]) {
-        Ok(()) => grpc_answer("0", &[]),
+        Ok(()) => grpc_answer("0", &crate::otel_proto::partial_success(0)),
         Err(error) => grpc_failed("13", &error.to_string()),
     }
 }
@@ -744,7 +873,8 @@ pub async fn grpc_profiles(
     };
     let message = match unframed(&body, state.config.max_body_bytes) {
         Ok(message) => message,
-        Err(error) => return grpc_failed("3", &error.to_string()),
+        Err(Refused::Frame(why)) => return grpc_failed("3", &why),
+        Err(Refused::TooLarge(why)) => return grpc_failed("8", &why),
     };
     let (resources, profiles) = match crate::otel_proto::profiles_of_protobuf(&message) {
         Ok(rows) => rows,
@@ -754,7 +884,7 @@ pub async fn grpc_profiles(
         .storage
         .write_otel(&org, &resources, &[], &[], &[], &profiles)
     {
-        Ok(()) => grpc_answer("0", &[]),
+        Ok(()) => grpc_answer("0", &crate::otel_proto::partial_success(0)),
         Err(error) => grpc_failed("13", &error.to_string()),
     }
 }
