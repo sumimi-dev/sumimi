@@ -1372,6 +1372,85 @@ answer for those three is **unknown**, not a guess (§7.12).
 
 ---
 
+### K — The turn: the unit memory is made of
+
+#### K1. The turn view
+
+```sql
+SELECT producer, session_id, turn_id, span_s, calls, files
+FROM agent_turn
+ORDER BY calls DESC, turn_id
+LIMIT 20;
+```
+
+*works.* **A turn is a group of rows, not a row** — the transcripts say
+so (Claude Code's `interaction`, Codex's `turn_context.turn_id`), and one
+turn holds 1 to 586 calls on this corpus. So the turn row is **derived**,
+and it is a **view**: **zero bytes, never stale**.
+
+**What it carries.** The span · the calls · the messages · the failures ·
+the refusals · the tokens · **the files it touched** — an array, because
+one turn often changes many files (the heaviest one here touched 40).
+
+**Its identity is the source's.** `turn_id` is Claude Code's interaction,
+Codex's `turn_context.turn_id`, OpenCode's and Pi's user-message id —
+**none of them invented here**.
+
+**What it would cost as a table**: 5,059 rows, **0.31 MB** (0.23 MB
+without the file array). Measured, so the decision is easy later.
+
+#### K2. The turn behind a hit
+
+```sql
+SELECT t.turn_id, t.span_s, t.calls, t.files,
+       h.src_id, h.ts, h.snippet
+FROM agent_search($Q) h
+JOIN agent_turn t
+  ON t.producer = h.producer
+ AND t.session_id = h.session_id
+ AND t.turn_id = h.turn_id
+ORDER BY h.score DESC, t.calls DESC, h.src_id
+LIMIT 20;
+```
+
+*works.* **A hit is a row; the memory is the turn it belongs to.** The
+search finds the words, and the join says which turn said them, how long
+that turn ran, what it called, and which files it touched.
+
+#### K3. The turns that touched a file
+
+```sql
+SELECT producer, session_id, turn_id, calls, span_s, files
+FROM agent_turn
+WHERE list_contains(files, $FILE_PATH)
+ORDER BY calls DESC, turn_id
+LIMIT 20;
+```
+
+*works.* The file is in the turn's array, so the question "which turns
+worked on this file" is a scan of 5,059 rows, not of 452,241.
+
+#### K4. A day of turns
+
+```sql
+SELECT date_trunc('day', started_at) AS day,
+       count(*) AS turns,
+       sum(calls) AS calls,
+       sum(failed) AS failed,
+       sum(refused) AS refused,
+       sum(input_tokens) AS input_tokens,
+       sum(output_tokens) AS output_tokens
+FROM agent_turn
+GROUP BY 1
+ORDER BY 1 DESC
+LIMIT 30;
+```
+
+*works.* A day is a set of turns, and a turn carries its own cost — so
+the day is a sum over turns, not over 452,241 rows.
+
+---
+
 ## 3. The scenarios, by angle
 
 Six angles, the ones the product is judged on. Each row is a scenario
@@ -2259,6 +2338,7 @@ Measured on this corpus with the product's DuckDB.
 | **J1 (the function, two words)** | **830 ms** — a scan that lowercases the payload and scores the segments |
 | **J2 (one scope: calls)** | 330 ms · transcript 450 ms · outputs 290 ms |
 | **J3 (with a filter)** | 440 ms |
+| **K1 (the turn view)** | **17 ms** — 5,059 turns, computed on the spot |
 
 **Three rules.**
 
@@ -2299,6 +2379,7 @@ scripts/agent-index-tests.sh --corpus /path/agent.duckdb  # and the real corpus
 | `10-fixture.slt` | **nineteen rows** with the shapes of the real corpus |
 | `20-actions.slt` | **every query in this document**, with its answer |
 | `scripts/agent-memory.sql` | **the memory function** — installed into the fixture before the queries run |
+| `scripts/agent-turn.sql` | **the turn view** — a derived row per turn, installed the same way |
 | `30-traps.slt` | the wrong query and the right one, side by side |
 
 **The fixture is not a random sample — it is the shapes that break
@@ -2359,7 +2440,7 @@ The table is designed (`AGENT-INDEX.md`). The product around it is
 designed (`AGENT-CONSOLE.md`). This document is the list of things an
 agent can do with it, and the list of things it cannot do yet.
 
-**Fifty-three actions, twenty-three scenarios by angle, and twenty more
+**Fifty-seven actions, twenty-three scenarios by angle, and twenty more
 questions in the words people ask them — six angles, two of them
 (monitoring, operations) fully served today, and a third
 (effectiveness) served where the bench answers it.** The other three
@@ -2368,6 +2449,6 @@ designs that already exist; one of them (`agent_eval_result`) is a
 table the bench is already filling, on the side, in JSON files, where
 nothing can join to it.
 
-**And every query here is a test** — 61 of them, each with its answer
+**And every query here is a test** — 65 of them, each with its answer
 written down, and a build failure if the document and the tests stop
 agreeing.

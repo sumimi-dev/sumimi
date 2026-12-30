@@ -59,8 +59,9 @@ if [ ! -f "$db" ]; then
   exit 1
 fi
 
-# **the function** —— 幂等地装进这个库
+# **the function and the view** —— 幂等地装进这个库
 dudb --db "$db" sql -- "$(cat "$root/scripts/agent-memory.sql")" >/dev/null
+dudb --db "$db" sql -- "$(cat "$root/scripts/agent-turn.sql")" >/dev/null
 
 # **the call** —— 参数用 DuckDB 的具名参数（`name := value`）
 sql="SELECT * FROM agent_search(

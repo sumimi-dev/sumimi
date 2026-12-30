@@ -845,6 +845,66 @@ LIMIT 50;
 s-main	agent-1	a2	Agent	"2026-12-01T10:00:09.000000Z"	"2026-12-01T10:00:10.000000Z"
 
 
+# ---- K1. The turn view
+query TTTRIT
+SELECT producer, session_id, turn_id, span_s, calls, files
+FROM agent_turn
+ORDER BY calls DESC, turn_id
+LIMIT 20;
+
+----
+claude_code	s-main	u1	5.0	3	["/repo/a.txt"]
+claude_code	s-main	u2	2.0	1	null
+claude_code	s-other	v1	0.0	1	null
+
+
+# ---- K2. The turn behind a hit
+query TRITTTT
+SELECT t.turn_id, t.span_s, t.calls, t.files,
+       h.src_id, h.ts, h.snippet
+FROM agent_search('hello') h
+JOIN agent_turn t
+  ON t.producer = h.producer
+ AND t.session_id = h.session_id
+ AND t.turn_id = h.turn_id
+ORDER BY h.score DESC, t.calls DESC, h.src_id
+LIMIT 20;
+
+----
+u1	5.0	3	["/repo/a.txt"]	u1	"2026-12-01T10:00:00.000000Z"	hello there
+
+
+# ---- K3. The turns that touched a file
+query TTTIRT
+SELECT producer, session_id, turn_id, calls, span_s, files
+FROM agent_turn
+WHERE list_contains(files, '/repo/a.txt')
+ORDER BY calls DESC, turn_id
+LIMIT 20;
+
+----
+claude_code	s-main	u1	3	5.0	["/repo/a.txt"]
+
+
+# ---- K4. A day of turns
+query TIIIIII
+SELECT date_trunc('day', started_at) AS day,
+       count(*) AS turns,
+       sum(calls) AS calls,
+       sum(failed) AS failed,
+       sum(refused) AS refused,
+       sum(input_tokens) AS input_tokens,
+       sum(output_tokens) AS output_tokens
+FROM agent_turn
+GROUP BY 1
+ORDER BY 1 DESC
+LIMIT 30;
+
+----
+"2026-12-02T00:00:00.000000Z"	1	1	1	0	150	55
+"2026-12-01T00:00:00.000000Z"	2	4	1	1	1010	285
+
+
 # ---- The morning after
 query TTTTTTT
 SELECT ts, slug, session_id, tool_name, in_cmd, status,

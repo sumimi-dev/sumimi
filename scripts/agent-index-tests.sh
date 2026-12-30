@@ -42,6 +42,7 @@ echo "==> the memory function"
 # **The function is installed into the fixture**, so the queries that call
 # it (§J) can run against it too.
 dudb --db "$db" sql -- "$(cat "$root/scripts/agent-memory.sql")" >/dev/null
+dudb --db "$db" sql -- "$(cat "$root/scripts/agent-turn.sql")" >/dev/null
 
 echo
 echo "==> the queries"
