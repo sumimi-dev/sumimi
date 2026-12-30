@@ -1051,7 +1051,12 @@ pub async fn facet(
     let attribute = attribute_of(query.attribute.as_deref())?;
     // **The white list is the fence** ⇒ ⇒ — and the name is checked before it
     // goes into the statement as a literal ⇒ ⇒ ⇒.
-    if !crate::otel_filter::is_whitelisted(signal, &attribute) {
+    // **The white list is the fence** ⇒ ⇒ — and a field of the record is
+    // in it too ⇒ ⇒ ⇒ — because the event's name is the standard's only
+    // clue about how the events are grouped ⇒ ⇒ ⇒.
+    if !crate::otel_filter::is_whitelisted(signal, &attribute)
+        && crate::otel_filter::column_of(signal, &attribute).is_none()
+    {
         return Err(ApiError::BadRequest(format!(
             "`{attribute}` is not one of the attributes that may be grouped by"
         )));
@@ -1216,6 +1221,20 @@ pub async fn read_metrics(
         .storage
         .otel_metrics(&org, query.name.as_deref(), limit_of(&query))
         .map_err(|error| ApiError::Internal(error.to_string()))?;
+    // **The exemplars are a list** ⇒ ⇒ — the traces the point stands for ⇒
+    // ⇒ ⇒ — and not the text they are kept in ⇒ ⇒ ⇒.
+    let metrics: Vec<serde_json::Value> = metrics
+        .iter()
+        .map(|metric| {
+            let mut value = serde_json::to_value(metric).unwrap_or(serde_json::Value::Null);
+            if let Some(text) = metric.exemplars.as_deref() {
+                let list: serde_json::Value =
+                    serde_json::from_str(text).unwrap_or(serde_json::Value::Array(Vec::new()));
+                value["exemplars"] = list;
+            }
+            value
+        })
+        .collect();
     Ok(Json(serde_json::json!({ "metrics": metrics })))
 }
 

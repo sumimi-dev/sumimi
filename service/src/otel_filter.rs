@@ -153,10 +153,10 @@ pub fn whitelist(signal: Signal) -> Whitelist {
     number.extend_from_slice(SERVICE_NUMBER);
     match signal {
         // **The logs have the event's own name** ⇒ ⇒ — it is the standard's
-        // only clue about how the events are grouped ⇒ ⇒ ⇒.
+        // only clue about how the events are grouped ⇒ ⇒ ⇒ — and it is a
+        // field of the record ⇒ ⇒ ⇒ (not an attribute) ⇒ ⇒ ⇒.
         Signal::Logs => {
             text.extend_from_slice(GENERAL);
-            text.push("event.name");
         }
         // **The spans have the span's own kind** ⇒ ⇒ — and the rpc's
         // service ⇒ ⇒ ⇒.
@@ -189,6 +189,21 @@ pub fn whitelist(signal: Signal) -> Whitelist {
 pub fn is_whitelisted(signal: Signal, key: &str) -> bool {
     let list = whitelist(signal);
     list.text.contains(&key) || list.number.contains(&key)
+}
+
+/// **The field of the record that carries this name** ⇒ ⇒ — and there is one
+/// ⇒ ⇒ ⇒ — the event's name ⇒ ⇒ ⇒ — because the standard gives the log
+/// record a field of its own for it ⇒ ⇒ ⇒ — and it is not an attribute ⇒ ⇒
+/// ⇒.
+///
+/// ⇒ ⇒ **It is the column the value is read from** ⇒ ⇒ — so the facet and
+/// the filter read it like a column ⇒ ⇒ ⇒ — and the name the reader types
+/// is the field's own name ⇒ ⇒ ⇒.
+pub fn column_of(signal: Signal, key: &str) -> Option<&'static str> {
+    match (signal, key) {
+        (Signal::Logs, "event_name") => Some("event_name"),
+        _ => None,
+    }
 }
 
 /// **Which map is this attribute's value in?**
@@ -269,9 +284,10 @@ pub enum Condition {
     Number {
         /// The attribute's name.
         key: String,
-        /// **The column the value is read from** — the map of the table the
-        /// condition is about.
-        column: String,
+        /// **The expression the value is read with** ⇒ ⇒ — the map of the
+        /// table the condition is about ⇒ ⇒ ⇒ — or a column of its own ⇒
+        /// ⇒ ⇒.
+        expr: String,
         /// The operator.
         op: NumberOp,
         /// The number.
@@ -281,9 +297,10 @@ pub enum Condition {
     Text {
         /// The attribute's name.
         key: String,
-        /// **The column the value is read from** — the map of the table the
-        /// condition is about.
-        column: String,
+        /// **The expression the value is read with** ⇒ ⇒ — the map of the
+        /// table the condition is about ⇒ ⇒ ⇒ — or a column of its own ⇒
+        /// ⇒ ⇒.
+        expr: String,
         /// The operator.
         op: TextOp,
         /// The text.
@@ -300,33 +317,22 @@ impl Condition {
         }
     }
 
-    /// **The same condition, over another table's map** ⇒ ⇒ — the column is
-    /// named with its table ⇒ ⇒ ⇒.
-    ///
-    /// ⇒ ⇒ **The facet joins the resource's table** ⇒ ⇒ — and both have the
-    /// maps ⇒ ⇒ ⇒ — so the condition has to say which one it means ⇒ ⇒ ⇒.
-    pub fn with_column(&self, column: &str) -> Condition {
+    /// **The same condition, over another expression** ⇒ ⇒ — the one the
+    /// statement is about ⇒ ⇒ ⇒.
+    pub fn with_expr(&self, expr: &str) -> Condition {
         match self {
             Condition::Number { key, op, value, .. } => Condition::Number {
                 key: key.clone(),
-                column: column.to_string(),
+                expr: expr.to_string(),
                 op: *op,
                 value: *value,
             },
             Condition::Text { key, op, value, .. } => Condition::Text {
                 key: key.clone(),
-                column: column.to_string(),
+                expr: expr.to_string(),
                 op: *op,
                 value: value.clone(),
             },
-        }
-    }
-
-    /// **The column of this kind** — the text map or the number map.
-    pub fn column(&self) -> &str {
-        match self {
-            Condition::Number { column, .. } => column,
-            Condition::Text { column, .. } => column,
         }
     }
 }
@@ -395,7 +401,7 @@ fn build(key: &str, spelling: &str, value: Value) -> Result<Condition, String> {
             };
             Ok(Condition::Number {
                 key: key.to_string(),
-                column: "attrs_number".to_string(),
+                expr: String::new(),
                 op,
                 value: number,
             })
@@ -412,7 +418,7 @@ fn build(key: &str, spelling: &str, value: Value) -> Result<Condition, String> {
             };
             Ok(Condition::Text {
                 key: key.to_string(),
-                column: "attrs_string".to_string(),
+                expr: String::new(),
                 op,
                 value: text,
             })
@@ -541,29 +547,19 @@ pub fn clause(
 /// **One condition, as the engine reads it.**
 fn one(condition: &Condition, dialect: &dyn Dialect, values: &mut Vec<Param>) -> String {
     match condition {
-        Condition::Number {
-            key,
-            column,
-            op,
-            value,
-        } => {
+        Condition::Number { expr, op, value, .. } => {
             let placeholder = dialect.placeholder(values.len() + 1);
             values.push(Param::Float(*value));
-            let expr = dialect.attr_number(column, key);
             format!("{expr} {} {placeholder}", op.spelling())
         }
-        Condition::Text {
-            key,
-            column,
-            op,
-            value,
-        } => {
+        Condition::Text { expr, op, value, .. } => {
             let placeholder = dialect.placeholder(values.len() + 1);
             values.push(Param::Text(value.clone()));
             match op {
-                TextOp::Contains => dialect.attr_contains(column, key, &placeholder),
+                // **The text is searched in** ⇒ ⇒ — and the expression says
+                // where ⇒ ⇒ ⇒.
+                TextOp::Contains => dialect.contains_text(expr, &placeholder),
                 TextOp::Eq | TextOp::Ne => {
-                    let expr = dialect.attr_text(column, key);
                     format!("{expr} {} {placeholder}", op.spelling())
                 }
             }
@@ -700,9 +696,16 @@ mod tests {
     fn the_whitelist_of_a_signal_is_its_own() {
         let logs = whitelist(Signal::Logs);
         let metrics = whitelist(Signal::Metrics);
-        assert!(logs.text.contains(&"event.name"));
+        assert!(logs.text.contains(&"severity_text"));
         assert!(!metrics.text.contains(&"event.name"));
         assert!(metrics.text.contains(&"metric.name"));
+    }
+
+    #[test]
+    fn the_event_s_name_is_a_field_and_not_an_attribute() {
+        assert_eq!(column_of(Signal::Logs, "event_name"), Some("event_name"));
+        assert_eq!(column_of(Signal::Traces, "event_name"), None);
+        assert_eq!(column_of(Signal::Logs, "http.route"), None);
     }
 
     #[test]

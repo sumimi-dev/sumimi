@@ -27,8 +27,9 @@ const SECOND: i64 = 1_000_000_000;
 // The data
 // --------------------------------------------------------------------------------------
 
-/// **One record** — the moment, the status code and the route.
-type Record = (i64, Option<i64>, Option<&'static str>);
+/// **One record** — the moment, the status code, the route and the event's
+/// name.
+type Record = (i64, Option<i64>, Option<&'static str>, &'static str);
 
 /// **The records the tests write** — four of them.
 ///
@@ -36,10 +37,10 @@ type Record = (i64, Option<i64>, Option<&'static str>);
 /// ⇒ ⇒ ⇒.
 fn records() -> Vec<Record> {
     vec![
-        (T0, Some(200), Some("/cart")),
-        (T0 + SECOND, Some(500), Some("/checkout")),
-        (T0 + 2 * SECOND, Some(503), Some("/checkout")),
-        (T0 + 3 * SECOND, Some(200), None),
+        (T0, Some(200), Some("/cart"), "cart.opened"),
+        (T0 + SECOND, Some(500), Some("/checkout"), "checkout.finished"),
+        (T0 + 2 * SECOND, Some(503), Some("/checkout"), "checkout.finished"),
+        (T0 + 3 * SECOND, Some(200), None, "cart.opened"),
     ]
 }
 
@@ -47,7 +48,7 @@ fn records() -> Vec<Record> {
 fn logs_request(records: &[Record]) -> ExportLogsRequest {
     let records: Vec<serde_json::Value> = records
         .iter()
-        .map(|(at, status, route)| {
+        .map(|(at, status, route, event)| {
             let mut attributes: Vec<serde_json::Value> = Vec::new();
             if let Some(status) = status {
                 attributes.push(serde_json::json!({
@@ -66,6 +67,7 @@ fn logs_request(records: &[Record]) -> ExportLogsRequest {
                 "severityNumber": 9,
                 "severityText": "INFO",
                 "body": {"stringValue": "a record"},
+                "eventName": event,
                 "attributes": attributes,
             })
         })
@@ -165,6 +167,23 @@ fn the_facet_is_the_values(storage: &dyn Storage) {
         pairs,
         vec![("/checkout".to_string(), 2)],
         "only the failures are in the facet"
+    );
+
+    // **The event's name is a field of the record** ⇒ ⇒ — and it is the
+    // standard's only clue about how the events are grouped ⇒ ⇒ ⇒ — so it is
+    // a group like any other ⇒ ⇒ ⇒.
+    let values = storage.otel_facet(&facet(Signal::Logs, "event_name")).unwrap();
+    let pairs: Vec<(String, i64)> = values
+        .iter()
+        .map(|value| (value.value.clone(), value.records))
+        .collect();
+    assert_eq!(
+        pairs,
+        vec![
+            ("cart.opened".to_string(), 2),
+            ("checkout.finished".to_string(), 2),
+        ],
+        "the two events"
     );
 
     // **The resource's own attributes are the facet's too** ⇒ ⇒ — the

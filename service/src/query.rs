@@ -829,7 +829,7 @@ impl OtelFilters {
             filters.push_text("trace_id", trace, dialect);
         }
         // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
-        filters.conditions(&query.conditions, qualifier, dialect);
+        filters.conditions(&query.conditions, qualifier, crate::otel_filter::Signal::Traces, dialect);
         filters
     }
 
@@ -869,7 +869,7 @@ impl OtelFilters {
             filters.push_time(&at, "<", before, dialect);
         }
         // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
-        filters.conditions(&query.conditions, qualifier, dialect);
+        filters.conditions(&query.conditions, qualifier, crate::otel_filter::Signal::Logs, dialect);
         filters
     }
 
@@ -887,17 +887,14 @@ impl OtelFilters {
         &mut self,
         conditions: &[crate::otel_filter::Condition],
         qualifier: &str,
+        signal: crate::otel_filter::Signal,
         dialect: &dyn Dialect,
     ) {
         let mut named: Vec<crate::otel_filter::Condition> = Vec::with_capacity(conditions.len());
         for condition in conditions {
-            let column = match condition {
-                crate::otel_filter::Condition::Number { .. } => {
-                    format!("{qualifier}.attrs_number")
-                }
-                crate::otel_filter::Condition::Text { .. } => format!("{qualifier}.attrs_string"),
-            };
-            named.push(condition.with_column(&column));
+            let number = matches!(condition, crate::otel_filter::Condition::Number { .. });
+            let expr = expr_of(signal, condition.key(), number, qualifier, dialect);
+            named.push(condition.with_expr(&expr));
         }
         if let Some(clause) = crate::otel_filter::clause(&named, dialect, &mut self.values) {
             self.clauses.push(clause);
@@ -1001,6 +998,57 @@ pub fn otel_overview_severity(query: &OtelQuery, dialect: &dyn Dialect) -> State
     Statement::of(sql, filters.values().to_vec())
 }
 
+/// **The expression of an attribute's value** ⇒ ⇒ — the record's own map, or
+/// a column of its own ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The resource's own table is in it too** ⇒ ⇒ — the service's name
+/// and the pod's name are the resource's attributes ⇒ ⇒ ⇒ — and not the
+/// record's ⇒ ⇒ ⇒ — so the value is the record's own, or the resource's ⇒
+/// ⇒ ⇒.
+fn value_of(
+    signal: crate::otel_filter::Signal,
+    attribute: &str,
+    qualifier: &str,
+    dialect: &dyn Dialect,
+) -> String {
+    // **A field of the record** ⇒ ⇒ — the event's name is one ⇒ ⇒ ⇒ — and
+    // it is a column and not a map ⇒ ⇒ ⇒.
+    if let Some(column) = crate::otel_filter::column_of(signal, attribute) {
+        return format!("{qualifier}.{column}");
+    }
+    match crate::otel_filter::map_of(signal, attribute) {
+        Some("attrs_number") => format!(
+            "COALESCE({}, {})",
+            dialect.attr_number(&format!("{qualifier}.attrs_number"), attribute),
+            dialect.attr_number("r.attrs_number", attribute),
+        ),
+        _ => format!(
+            "COALESCE({}, {})",
+            dialect.attr_text(&format!("{qualifier}.attrs_string"), attribute),
+            dialect.attr_text("r.attrs_string", attribute),
+        ),
+    }
+}
+
+/// **The expression of a condition's value** ⇒ ⇒ — the map of the table the
+/// condition is about ⇒ ⇒ ⇒ — or a column of its own ⇒ ⇒ ⇒.
+fn expr_of(
+    signal: crate::otel_filter::Signal,
+    key: &str,
+    number: bool,
+    qualifier: &str,
+    dialect: &dyn Dialect,
+) -> String {
+    if let Some(column) = crate::otel_filter::column_of(signal, key) {
+        return format!("{qualifier}.{column}");
+    }
+    if number {
+        dialect.attr_number(&format!("{qualifier}.attrs_number"), key)
+    } else {
+        dialect.attr_text(&format!("{qualifier}.attrs_string"), key)
+    }
+}
+
 /// **The facet of an attribute** — the values, and how many records carry
 /// each one.
 ///
@@ -1028,7 +1076,7 @@ pub fn otel_facet(
     let mut filters = OtelFilters::window_at(query, &table.qualifier, moment, dialect);
     // **The reader's own conditions** ⇒ ⇒ — the facet is asked the same
     // question as the page of records ⇒ ⇒ ⇒.
-    filters.conditions(&query.conditions, &table.qualifier, dialect);
+    filters.conditions(&query.conditions, &table.qualifier, signal, dialect);
     // **The value of the attribute** ⇒ ⇒ — in the map the white list says ⇒
     // ⇒ ⇒.
     //
@@ -1040,19 +1088,14 @@ pub fn otel_facet(
     // ⇒ ⇒ **The join is a left one** ⇒ ⇒ — a record whose resource is not
     // there is still a record ⇒ ⇒ ⇒ — and the count would be wrong if it
     // were dropped ⇒ ⇒ ⇒.
-    let record_map = format!("{}.attrs_string", table.qualifier);
-    let resource_map = "r.attrs_string";
     let value = match crate::otel_filter::map_of(signal, attribute) {
-        Some("attrs_number") => dialect.as_text(&format!(
-            "COALESCE({}, {})",
-            dialect.attr_number(&format!("{}.attrs_number", table.qualifier), attribute),
-            dialect.attr_number("r.attrs_number", attribute),
+        Some("attrs_number") => dialect.as_text(&value_of(
+            signal,
+            attribute,
+            &table.qualifier,
+            dialect,
         )),
-        _ => format!(
-            "COALESCE({}, {})",
-            dialect.attr_text(&record_map, attribute),
-            dialect.attr_text(resource_map, attribute),
-        ),
+        _ => value_of(signal, attribute, &table.qualifier, dialect),
     };
     let resource = dialect.otel_table(&query.org_id, "otel_resource");
     let sql = format!(
@@ -1086,7 +1129,12 @@ pub fn otel_traces(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
     let resource = dialect.otel_table(&query.org_id, "otel_resource");
     let mut filters = OtelFilters::window_at(query, &table.qualifier, "start_timestamp", dialect);
     // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
-    filters.conditions(&query.conditions, &table.qualifier, dialect);
+    filters.conditions(
+        &query.conditions,
+        &table.qualifier,
+        crate::otel_filter::Signal::Traces,
+        dialect,
+    );
 
     // **The cluster's names** ⇒ ⇒ — the record's own, or the resource's ⇒
     // ⇒ ⇒.

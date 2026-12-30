@@ -65,6 +65,7 @@ fn logs_request(records: &[Record]) -> ExportLogsRequest {
                 "severityNumber": 9,
                 "severityText": "INFO",
                 "body": {"stringValue": "a record"},
+                "eventName": "checkout.finished",
                 "attributes": attributes,
             })
         })
@@ -162,6 +163,17 @@ fn the_filter_keeps_the_rest_out(storage: &dyn Storage) {
     // **Nothing matches** ⇒ ⇒ — an empty answer is an answer ⇒ ⇒ ⇒.
     let logs = storage.otel_log_page(&with_filter("http.status_code > 1000")).unwrap();
     assert_eq!(logs.len(), 0, "no record has that status");
+
+    // **The event's name is a field of the record** ⇒ ⇒ — and the filter
+    // reads it like a column ⇒ ⇒ ⇒ — and not out of the maps ⇒ ⇒ ⇒.
+    let logs = storage
+        .otel_log_page(&with_filter("event_name = checkout.finished"))
+        .unwrap();
+    assert_eq!(logs.len(), 4, "all four records are that event");
+    let logs = storage
+        .otel_log_page(&with_filter("event_name = something.else"))
+        .unwrap();
+    assert_eq!(logs.len(), 0, "no record is that event");
 
     // **The filter does not change the other conditions** ⇒ ⇒ — the window
     // is still the window ⇒ ⇒ ⇒.
