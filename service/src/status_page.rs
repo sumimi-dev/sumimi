@@ -47,29 +47,80 @@ fn render(state: &AppState) -> String {
     let mut up = 0;
     let mut down = 0;
     let mut unknown = 0;
+    let mut maintenance = 0;
+    // **The checks of all of them together** — the number at the top is the
+    // number of the whole, not of one.
+    let mut every_check = Vec::new();
     for (target, checks) in &targets {
         let availability = Availability::of(checks);
         let target_state = TargetState::of(checks, 60);
         match target_state.state.as_str() {
             "up" => up += 1,
             "down" => down += 1,
+            "maintenance" => maintenance += 1,
             _ => unknown += 1,
         }
+        every_check.extend(checks.iter().cloned());
         rows.push_str(&row(target, &target_state, &availability));
     }
+    let whole = Availability::of(&every_check);
+
+    // **The number of the whole** — the same rule as the panel: ninety-nine
+    // and above is good, ninety-five and above is fair, the rest is bad.
+    let (percent, kind) = if whole.checks == 0
+        || (whole.unknown > 0 && whole.unknown == whole.checks)
+    {
+        ("—".to_string(), "none".to_string())
+    } else {
+        (
+            format!("{:.2}%", whole.percent),
+            if whole.percent >= 99.0 {
+                "good"
+            } else if whole.percent >= 95.0 {
+                "fair"
+            } else {
+                "bad"
+            }
+            .to_string(),
+        )
+    };
+
+    // **The counts in one line** — the same five the panel says, so a reader
+    // who knows one knows the other.
+    let counts = format!(
+        "<p class=\"counts\"><span class=\"is-up\">{up}</span> up · \
+         <span class=\"is-down\">{down}</span> down · \
+         <span class=\"is-maintenance\">{maintenance}</span> maintenance · \
+         <span class=\"is-unknown\">{unknown}</span> not known</p>"
+    );
 
     let summary = if targets.is_empty() {
         "Nothing is published yet.".to_string()
     } else if down == 0 && unknown == 0 {
         "Everything is up.".to_string()
     } else {
-        format!("{down} down, {unknown} not known, {up} up.")
+        String::new()
     };
 
     let description_block = if description.is_empty() {
         String::new()
     } else {
         format!("<p class=\"description\">{}</p>", escape(&description))
+    };
+
+    let figure_block = if targets.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<div class=\"figure\"><p class=\"figure-value is-{kind}\">{percent}</p>\
+             <p class=\"figure-label\">available</p></div>{counts}"
+        )
+    };
+
+    let summary_block = if summary.is_empty() {
+        String::new()
+    } else {
+        format!("<p class=\"summary\">{summary}</p>")
     };
 
     format!(
@@ -87,6 +138,21 @@ main {{ max-width: 720px; margin: 0 auto; }}
 h1 {{ font-size: 20px; margin: 0 0 4px; }}
 p.summary {{ color: #9aa4b2; margin: 0 0 24px; }}
 p.description {{ color: #9aa4b2; margin: -14px 0 24px; }}
+.figure {{ display: flex; align-items: baseline; gap: 10px; margin: 18px 0 2px; }}
+.figure-value {{ margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 48px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }}
+.figure-value.is-good {{ color: #37c98b; }}
+.figure-value.is-fair {{ color: #e2b341; }}
+.figure-value.is-bad {{ color: #ef6b6b; }}
+.figure-value.is-none {{ color: #9aa4b2; }}
+.figure-label {{ margin: 0; color: #9aa4b2; font-size: 14px; }}
+p.counts {{ margin: 0 0 24px; color: #9aa4b2; font-size: 14px; }}
+p.counts span {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 650; }}
+p.counts .is-up {{ color: #37c98b; }}
+p.counts .is-down {{ color: #ef6b6b; }}
+p.counts .is-maintenance {{ color: #e2b341; }}
+p.counts .is-unknown {{ color: #9aa4b2; }}
 ul {{ list-style: none; padding: 0; margin: 0; }}
 li {{ display: flex; align-items: baseline; gap: 12px; padding: 10px 0;
   border-bottom: 1px solid #1d2430; }}
@@ -101,8 +167,9 @@ li {{ display: flex; align-items: baseline; gap: 12px; padding: 10px 0;
 <body>
 <main>
 <h1>{title}</h1>
-<p class="summary">{summary}</p>
 {description_block}
+{figure_block}
+{summary_block}
 <ul>
 {rows}</ul>
 </main>

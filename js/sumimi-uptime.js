@@ -53,6 +53,9 @@
       paintUptime: paintUptime,
       renderUptime: renderUptime,
       uptimeBuckets: uptimeBuckets,
+      // **The button in the bar on the left** — the app puts it there, and
+      // the form it opens is in the wide column.
+      sideAdd: uptimeSideAdd,
       // **The address** — the uptime's own keys, read and written through its
       // file (the filters, the search, the fold, the path).
       hashKeys: uptimeHashKeys,
@@ -88,26 +91,21 @@
     var inner = el('div', { class: 'page-body-inner' });
     body.appendChild(inner);
 
-    // **The head** — the five numbers (Kuma's headline).
-    inner.appendChild(uptimeHead());
-
-    // **The column** — the target's own page, or the whole picture.
-    var col = el('section', { class: 'uptime-col' });
     var target = state.uptimeTargetId ? uptimeTargetById(state.uptimeTargetId) : null;
     if (target) {
       // **The monitor's own page** — its settings, its addresses, its recent
       // checks, and what can be done to it (Kuma's monitor page).
-      col.appendChild(el('div', { class: 'uptime-target-holder', id: 'sumimi-uptime-target' }));
+      inner.appendChild(el('div', { class: 'uptime-target-holder', id: 'sumimi-uptime-target' }));
     } else {
-      // **The shape of the whole** — its number and its bar.
-      col.appendChild(el('div', { class: 'uptime-shape', id: 'sumimi-uptime-shape' }));
-      // **The events** — the changes, across everything (Kuma's table).
-      col.appendChild(el('div', { class: 'uptime-events', id: 'sumimi-uptime-events' }));
-      col.appendChild(el('div', { class: 'uptime-add-holder', id: 'sumimi-uptime-add' }));
+      // **The shape of the whole** — one number, the bar under it, and the
+      // counts that say what it is made of.
+      inner.appendChild(el('section', { class: 'uptime-summary', id: 'sumimi-uptime-summary' }));
+      // **The way to add one** — the form sits in the wide column, not in
+      // the narrow bar on the left.
+      inner.appendChild(el('section', { class: 'uptime-add-holder', id: 'sumimi-uptime-add' }));
+      // **The changes** — across everything (Kuma's table).
+      inner.appendChild(el('section', { class: 'uptime-events', id: 'sumimi-uptime-events' }));
     }
-    // **The column is in the page before anything is drawn into it** — a
-    // painter that looks for its holder finds nothing otherwise.
-    inner.appendChild(col);
 
     paintUptime();
     if (target) paintUptimeTarget();
@@ -131,12 +129,9 @@
     var inner = el('div', { class: 'page-body-inner' });
     body.appendChild(inner);
 
-    inner.appendChild(el('div', { class: 'uptime-head' }, [
-      el('div', { class: 'uptime-head-text' }, [
-        el('h2', { class: 'uptime-head-title', text: t('uptime.maintenanceTitle') }),
-        el('p', { class: 'wall-sub', text: t('uptime.maintenanceSubtitle') })
-      ])
-    ]));
+    // **The name of the page is in the bar at the top** — so the page
+    // itself says what it is for, and not what it is called.
+    inner.appendChild(el('p', { class: 'uptime-summary-sub', text: t('uptime.maintenanceSubtitle') }));
 
     var col = el('section', { class: 'uptime-col' });
     col.appendChild(el('div', { class: 'uptime-add-holder', id: 'sumimi-uptime-window' }));
@@ -144,6 +139,10 @@
     inner.appendChild(col);
 
     loadUptimeMaintenance();
+    // **The bar on the left is the same here** — the monitors are the same
+    // monitors, and a reader on the windows' page may want to go back to
+    // one of them.
+    loadUptime();
   }
 
   /** **The windows** — the server's. */
@@ -292,9 +291,13 @@
     }
     fields.push(field(t('uptime.fieldTargets'), targets));
 
-    holder.appendChild(el('form', {
-      class: 'uptime-settings',
-      onsubmit: function (event) {
+    holder.appendChild(el('div', { class: 'uptime-add-card' }, [
+      el('div', { class: 'uptime-add-head' }, [
+        el('h3', { class: 'card-title', text: t('uptime.addWindow') })
+      ]),
+      el('form', {
+        class: 'uptime-settings',
+        onsubmit: function (event) {
         event.preventDefault();
         var chosenTargets = Array.from(targets.selectedOptions || []).map(function (option) { return option.value; });
         var body = {
@@ -315,10 +318,11 @@
         request('/api/uptime/maintenance', { method: 'POST', body: body })
           .then(function () { loadUptimeMaintenance(); })
           .catch(function (error) { sayError(error); });
-      }
-    }, [
-      el('div', { class: 'uptime-settings-grid' }, fields),
-      el('button', { type: 'submit', class: 'btn btn-primary', text: t('uptime.addWindow') })
+        }
+      }, [
+        el('div', { class: 'uptime-settings-grid' }, fields),
+        el('button', { type: 'submit', class: 'btn btn-primary', text: t('uptime.addWindow') })
+      ])
     ]));
   }
 
@@ -329,7 +333,8 @@
    */
   function loadUptimeEvents() {
     var window = rangeWindow();
-    return request('/api/uptime/events?startAt=' + window.start + '&endAt=' + window.end + '&limit=50')
+    var limit = state.uptimeEventsLimit || 25;
+    return request('/api/uptime/events?startAt=' + window.start + '&endAt=' + window.end + '&limit=' + limit)
       .then(function (answer) {
         state.uptimeEvents = (answer && answer.events) || [];
         paintUptimeEvents();
@@ -340,7 +345,12 @@
       });
   }
 
-  /** **The table of the changes.** */
+  /**
+   * **The table of the changes.**
+   *
+   * **The columns have their widths** — the name is short, the message is
+   * long, and a table that gives them the same width reads badly.
+   */
   function paintUptimeEvents() {
     var holder = document.getElementById('sumimi-uptime-events');
     if (!holder) return;
@@ -359,18 +369,33 @@
         el('td', { class: 'uptime-event-message', text: event.message || '' })
       ]);
     });
-    holder.appendChild(el('h3', { class: 'card-title', text: t('uptime.events') }));
-    holder.appendChild(rows.length
-      ? el('table', { class: 'uptime-events-table' }, [
-        el('thead', {}, [el('tr', {}, [
-          el('th', { text: t('uptime.name') }),
-          el('th', { text: t('uptime.state') }),
-          el('th', { text: t('uptime.when') }),
-          el('th', { text: t('uptime.message') })
-        ])]),
-        el('tbody', {}, rows)
-      ])
-      : el('p', { class: 'empty-hint', text: t('uptime.noEvents') }));
+    holder.appendChild(el('h3', { class: 'card-title', text: t('uptime.eventsTitle') }));
+    if (!rows.length) {
+      holder.appendChild(el('p', { class: 'empty-hint', text: t('uptime.noEvents') }));
+      return;
+    }
+    holder.appendChild(el('table', { class: 'uptime-events-table' }, [
+      el('thead', {}, [el('tr', {}, [
+        el('th', { text: t('uptime.name') }),
+        el('th', { text: t('uptime.state') }),
+        el('th', { text: t('uptime.when') }),
+        el('th', { text: t('uptime.message') })
+      ])]),
+      el('tbody', {}, rows)
+    ]));
+    // **There may be more** — the server stops at the limit, so a full page
+    // means there is another page behind it.
+    if (events.length >= (state.uptimeEventsLimit || 25)) {
+      holder.appendChild(el('button', {
+        type: 'button',
+        class: 'btn btn-ghost uptime-events-more',
+        text: t('uptime.showMore'),
+        onclick: function () {
+          state.uptimeEventsLimit = (state.uptimeEventsLimit || 25) + 25;
+          loadUptimeEvents();
+        }
+      }));
+    }
   }
 
   function uptimeTargetPage(target) {
@@ -401,8 +426,14 @@
     var check = function (key, value) {
       return el('input', { type: 'checkbox', class: 'uptime-check', 'data-key': key, 'data-kind': 'bool' });
     };
-    if (rules.invertKeyword) check.checked = true;
-    if (rules.upsideDown) check.checked = true;
+    var area = function (key, value, placeholder) {
+      return el('textarea', {
+        class: 'field-input',
+        'data-key': key,
+        placeholder: placeholder || '',
+        autocomplete: 'off'
+      }, [value === undefined || value === null ? '' : String(value)]);
+    };
 
     var name = input('name', target.name);
     var url = input('url', target.url);
@@ -430,6 +461,58 @@
     }));
     var paused = check('paused');
     if (rules.paused) paused.checked = true;
+    // **The state of the two switches** — they were set on the maker of the
+    // box, not on the box, so they always looked off.
+    if (rules.invertKeyword) invert.checked = true;
+    if (rules.upsideDown) upside.checked = true;
+
+    // **The kind's own knobs** — the method it uses, the body it sends, the
+    // certificate it ignores (Kuma's, one per kind).
+    var settings = uptimeSettingsOf(target);
+    var method = el('select', { class: 'field-input', 'data-key': 'settingsMethod' }, ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'].map(function (one) {
+      return el('option', { value: one, text: one, selected: one === (settings.method || 'GET').toUpperCase() });
+    }));
+    var body = area('settingsBody', settings.body, '');
+    var headers = area('settingsHeaders', settings.headers, '');
+    var redirects = input('settingsMaxRedirects', settings.maxRedirects, 'number');
+    var ignoreTls = check('settingsIgnoreTls');
+    if (settings.ignoreTls) ignoreTls.checked = true;
+    var dnsType = el('select', { class: 'field-input', 'data-key': 'settingsDnsType' }, ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'SRV'].map(function (one) {
+      return el('option', { value: one, text: one, selected: one === (settings.dnsType || 'A') });
+    }));
+    var dnsServer = input('settingsDnsServer', settings.dnsServer);
+    var description = area('description', target.description, '');
+
+    // **The groups** — a knob of the "what is watched" is not a knob of the
+    // "what counts as up", and a wall of seventeen boxes says nothing about
+    // which is which.
+    var group = function (title, fields) {
+      return el('section', { class: 'uptime-settings-group' }, [
+        el('h4', { class: 'uptime-settings-group-title', text: title }),
+        el('div', { class: 'uptime-settings-grid' }, fields)
+      ]);
+    };
+
+    var requestGroup = group(t('uptime.groupRequest'), [
+      field(t('uptime.fieldMethod'), method),
+      field(t('uptime.fieldMaxRedirects'), redirects),
+      field(t('uptime.fieldIgnoreTls'), ignoreTls),
+      field(t('uptime.fieldBody'), body),
+      field(t('uptime.fieldHeaders'), headers)
+    ]);
+    var dnsGroup = group(t('uptime.groupResolver'), [
+      field(t('uptime.fieldDnsType'), dnsType),
+      field(t('uptime.fieldDnsServer'), dnsServer)
+    ]);
+    // **The knobs of a kind are the knobs of that kind** — a DNS monitor
+    // has no body, and a TCP monitor has neither.
+    var syncKind = function () {
+      var kind = kindSelect.value;
+      requestGroup.style.display = kind === 'http' || kind === 'https' ? '' : 'none';
+      dnsGroup.style.display = kind === 'dns' ? '' : 'none';
+    };
+    kindSelect.addEventListener('change', syncKind);
+    syncKind();
 
     var form = el('form', {
       class: 'uptime-settings',
@@ -444,6 +527,7 @@
           maxRetries: Number(retries.value || 0),
           retryIntervalSecs: Number(retryInterval.value || 0),
           parentId: parent.value,
+          description: description.value.trim(),
           tags: tags.value.split(',').map(function (tag) { return tag.trim(); }).filter(function (tag) { return !!tag; }),
           rules: {
             acceptedStatuscodes: codes.value.trim() || undefined,
@@ -454,6 +538,17 @@
             jsonPathOperator: jsonOperator.value,
             expectedValue: expected.value.trim() || undefined,
             paused: paused.checked
+          },
+          // **The kind's own knobs** — the server keeps them as they are
+          // given, and the empty ones are gone.
+          settings: {
+            method: method.value.trim() || undefined,
+            body: body.value.trim() || undefined,
+            headers: headers.value.trim() || undefined,
+            maxRedirects: redirects.value === '' ? undefined : Number(redirects.value),
+            ignoreTls: ignoreTls.checked ? true : undefined,
+            dnsType: dnsType.value.trim() || undefined,
+            dnsServer: dnsServer.value.trim() || undefined
           }
         };
         request('/api/uptime/targets/' + target.id, { method: 'PATCH', body: payload })
@@ -462,24 +557,31 @@
       }
     }, [
       el('h3', { class: 'card-title', text: t('uptime.settings') }),
-      el('div', { class: 'uptime-settings-grid' }, [
+      group(t('uptime.groupWatched'), [
         field(t('uptime.fieldName'), name),
         field(t('uptime.fieldKind'), kindSelect),
         field(t('uptime.fieldUrl'), url),
         field(t('uptime.fieldInterval'), interval),
         field(t('uptime.fieldTimeout'), timeout),
         field(t('uptime.fieldRetries'), retries),
-        field(t('uptime.fieldRetryInterval'), retryInterval),
+        field(t('uptime.fieldRetryInterval'), retryInterval)
+      ]),
+      group(t('uptime.groupAnswer'), [
         field(t('uptime.fieldCodes'), codes),
         field(t('uptime.fieldKeyword'), keyword),
         field(t('uptime.fieldInvert'), invert),
         field(t('uptime.fieldUpside'), upside),
         field(t('uptime.fieldJsonPath'), jsonPath),
         field(t('uptime.fieldJsonOperator'), jsonOperator),
-        field(t('uptime.fieldExpected'), expected),
-        field(t('uptime.fieldTags'), tags),
+        field(t('uptime.fieldExpected'), expected)
+      ]),
+      requestGroup,
+      dnsGroup,
+      group(t('uptime.groupHome'), [
         field(t('uptime.fieldGroup'), parent),
-        field(t('uptime.fieldPaused'), paused)
+        field(t('uptime.fieldTags'), tags),
+        field(t('uptime.fieldPaused'), paused),
+        field(t('uptime.fieldDescription'), description)
       ]),
       el('button', { type: 'submit', class: 'btn btn-primary', text: t('uptime.save') })
     ]);
@@ -683,39 +785,35 @@
     if (chosen) select.value = chosen;
   }
 
-  function uptimeHead() {
-    return el('div', { class: 'uptime-head' }, [
-      el('div', { class: 'uptime-head-text' }, [
-        el('h2', { class: 'uptime-head-title', text: t('uptime.title') }),
-        el('p', { class: 'wall-sub', text: t('uptime.subtitle') })
-      ]),
-      el('div', { class: 'uptime-head-tiles', id: 'sumimi-uptime-tiles' })
-    ]);
-  }
-
-  function uptimeTiles(targets) {
+  /**
+   * **The counts** — the five states in one line, coloured.
+   *
+   * **The same five Kuma has** — up · down · maintenance · unknown ·
+   * paused. **Not five boxes** — the number above is the headline, and a
+   * row of boxes beside it would be five more headlines.
+   */
+  function uptimeCounts(targets) {
     var counts = { up: 0, down: 0, unknown: 0, none: 0, paused: 0, maintenance: 0 };
     targets.forEach(function (target) {
       var kind = uptimeKind(target);
       counts[kind] = (counts[kind] || 0) + 1;
       if (uptimeIsPaused(target)) counts.paused += 1;
     });
-    // **The five numbers** — Kuma's headline (up · down · maintenance ·
-    // unknown · paused).
-    var tiles = [
-      { label: t('uptime.up'), value: num(counts.up || 0), kind: 'is-up' },
-      { label: t('uptime.down'), value: num(counts.down || 0), kind: 'is-down' },
-      { label: t('uptime.maintenance'), value: num(counts.maintenance || 0), kind: 'is-maintenance' },
-      { label: t('uptime.unknown'), value: num(counts.unknown || 0), kind: 'is-unknown' },
-      { label: t('uptime.paused'), value: num(counts.paused || 0), kind: 'is-paused' }
+    var parts = [
+      { kind: 'up', label: t('uptime.up'), value: counts.up || 0 },
+      { kind: 'down', label: t('uptime.down'), value: counts.down || 0 },
+      { kind: 'maintenance', label: t('uptime.maintenance'), value: counts.maintenance || 0 },
+      { kind: 'unknown', label: t('uptime.unknown'), value: counts.unknown || 0 },
+      { kind: 'paused', label: t('uptime.paused'), value: counts.paused || 0 }
     ];
-    var holder = document.getElementById('sumimi-uptime-tiles');
+    var holder = document.getElementById('sumimi-uptime-counts');
     if (!holder) return;
     clear(holder);
-    tiles.forEach(function (tile) {
-      holder.appendChild(el('div', { class: 'uptime-tile ' + tile.kind }, [
-        el('p', { class: 'uptime-tile-value', text: tile.value }),
-        el('p', { class: 'uptime-tile-label', text: tile.label })
+    parts.forEach(function (part, index) {
+      if (index) holder.appendChild(el('span', { class: 'uptime-count-sep', text: '·' }));
+      holder.appendChild(el('span', { class: 'uptime-count is-' + part.kind }, [
+        el('b', { class: 'uptime-count-value', text: num(part.value) }),
+        el('span', { class: 'uptime-count-label', text: part.label })
       ]));
     });
   }
@@ -832,22 +930,43 @@
   }
 
   /**
-   * **The way to add one** — a button, and the form when it is pressed
-   * (Kuma's "+ Add monitor").
+   * **The way to add one** — the button, in the bar on the left (Kuma has
+   * it there). **The form it opens sits in the wide column** — a form of
+   * five fields does not belong in a column two hundred pixels wide.
    */
-  function uptimeAddHolder() {
-    var open = !!state.uptimeAddOpen;
-    var button = el('button', {
+  function uptimeSideAdd() {
+    return el('button', {
       type: 'button',
-      class: 'btn btn-primary',
+      class: 'btn btn-primary uptime-add-button',
       text: t('uptime.add'),
       onclick: function () {
-        state.uptimeAddOpen = !state.uptimeAddOpen;
+        state.uptimeAddOpen = true;
         paintUptime();
       }
     });
-    if (!open) return button;
-    return el('div', { class: 'uptime-add' }, [button, uptimeAddForm()]);
+  }
+
+  /** **The form** — in the wide column, under the picture. */
+  function paintUptimeAdd() {
+    var holder = document.getElementById('sumimi-uptime-add');
+    if (!holder) return;
+    clear(holder);
+    if (!state.uptimeAddOpen) return;
+    holder.appendChild(el('div', { class: 'uptime-add-card' }, [
+      el('div', { class: 'uptime-add-head' }, [
+        el('h3', { class: 'card-title', text: t('uptime.add') }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-ghost',
+          text: t('uptime.cancel'),
+          onclick: function () {
+            state.uptimeAddOpen = false;
+            paintUptime();
+          }
+        })
+      ]),
+      uptimeAddForm()
+    ]));
   }
 
   function uptimeAddForm() {
@@ -1022,6 +1141,17 @@
     return availability.percent.toFixed(2) + '%';
   }
 
+  /**
+   * **The colour of a percentage** — the same rule as the badge: ninety-nine
+   * and above is good, ninety-five and above is fair, the rest is bad.
+   */
+  function uptimePercentKind(value) {
+    if (typeof value !== 'number') return 'none';
+    if (value >= 99.0) return 'good';
+    if (value >= 95.0) return 'fair';
+    return 'bad';
+  }
+
   function uptimeInWindow(target) {
     if (typeof target.inMaintenance === 'boolean') return target.inMaintenance;
     var windows = target.maintenance;
@@ -1075,7 +1205,15 @@
         // **The workspaces carry the counts** — the bar on the left says how
         // many monitors each one has.
         renderShell();
-        paintUptime();
+        // **A monitor's own page** — the page cannot be built before the
+        // list is here (the monitor is in the list), so the page is built
+        // again now that the list has come.
+        if (state.uptimeTargetId) {
+          renderUptime();
+          loadUptimeTarget(state.uptimeTargetId);
+        } else {
+          paintUptime();
+        }
       })
       .catch(function (error) {
         trace('✗ the uptime: ' + ((error && error.stack) || errorMessage(error)));
@@ -1086,11 +1224,11 @@
 
   function paintUptime() {
     // **The four things on the page** — the list (in the bar on the left),
-    // the picture, the changes, and the five numbers.
+    // the picture, the changes, and the counts.
     paintUptimeViews();
-    paintUptimeShape();
+    paintUptimeSummary();
+    paintUptimeAdd();
     paintUptimeEvents();
-    uptimeTiles(uptimeTargets());
   }
 
   /**
@@ -1100,8 +1238,17 @@
     return state.uptimeGlobal || null;
   }
 
-  function paintUptimeShape() {
-    var holder = document.getElementById('sumimi-uptime-shape');
+  /**
+   * **The shape of the whole** — one number, the bar under it, and the
+   * counts that say what it is made of.
+   *
+   * **One number first** — the availability is what the reader came for;
+   * the counts are the small print that says why it is what it is. **So the
+   * counts are one line, not five boxes** — five boxes would be five
+   * headlines, and there is one headline here.
+   */
+  function paintUptimeSummary() {
+    var holder = document.getElementById('sumimi-uptime-summary');
     if (!holder) return;
     clear(holder);
     var level = uptimeLevel();
@@ -1130,21 +1277,23 @@
     }
     if (availability.unknown) facts.push(num(availability.unknown) + ' ' + t('uptime.offline'));
 
-    holder.appendChild(el('div', { class: 'uptime-shape-head' }, [
-      el('p', { class: 'uptime-shape-value', text: percent }),
+    holder.appendChild(el('div', { class: 'uptime-summary-top' }, [
+      el('p', { class: 'uptime-summary-sub', text: t('uptime.subtitle') }),
+      // **The window** — what the bar holds, said before the number is
+      // read, so the number is read against the right window.
+      el('p', { class: 'uptime-summary-window', text: uptimeWindowLabel(barWindow) })
+    ]));
+    holder.appendChild(el('div', { class: 'uptime-summary-figure' }, [
+      el('p', { class: 'uptime-shape-value is-' + uptimePercentKind(availability.percent), text: percent }),
       el('p', { class: 'uptime-shape-label', text: t('uptime.availability') })
     ]));
+    holder.appendChild(el('div', { class: 'uptime-counts', id: 'sumimi-uptime-counts' }));
     holder.appendChild(uptimeBar(checks, barWindow));
-    // **The caption** — the window and the percentage (the bar says what it
-    // holds; the caption says how much of it).
-    holder.appendChild(el('p', { class: 'uptime-bar-caption' }, [
-      el('span', { text: uptimeWindowLabel(barWindow) }),
-      el('span', { text: ' · ' }),
-      el('span', { class: 'uptime-bar-caption-percent', text: percent })
-    ]));
     if (facts.length) {
       holder.appendChild(el('p', { class: 'uptime-facts', text: facts.join(' · ') }));
     }
+    // **The counts** — painted after the holder is in the page.
+    uptimeCounts(uptimeTargets());
   }
 
   function paintUptimeViews() {
@@ -1155,8 +1304,6 @@
     if (counter) {
       counter.textContent = t('uptime.monitors');
     }
-    // **The way to add one** — a button at the top of the list (Kuma's).
-    holder.appendChild(uptimeAddHolder());
     // **The filters** — the state, and the tag (Kuma has them above the
     // list), and the search.
     holder.appendChild(uptimeSearch());
@@ -1226,7 +1373,10 @@
    */
   function uptimeReadPath() {
     var match = /\/uptime\/([^/]+)\/?$/.exec(window.location.pathname || '');
-    state.uptimeTargetId = match ? decodeURIComponent(match[1]) : '';
+    var id = match ? decodeURIComponent(match[1]) : '';
+    // **The windows have their own page** — the word is a page, not a
+    // monitor.
+    state.uptimeTargetId = id === 'maintenance' ? '' : id;
   }
 
   /**
@@ -1353,8 +1503,22 @@
     return uptimeTargets();
   }
 
+  /**
+   * **The grain of the uptime bar** — a heartbeat is a beat: a week is a
+   * week of hours, and a year is a year of days. **A day is not enough** —
+   * an outage inside a day is invisible in it, and an outage is the thing
+   * the bar is there to show.
+   */
+  function uptimeGrain(window) {
+    var seconds = (window.end - window.start) / 1000;
+    if (seconds <= 10 * 86400) return 'hour';
+    if (seconds <= 120 * 86400) return 'day';
+    if (seconds <= 730 * 86400) return 'week';
+    return 'month';
+  }
+
   function uptimeBar(checks, window) {
-    var buckets = uptimeBuckets(checks, window);
+    var buckets = uptimeBuckets(checks, window, uptimeGrain(window));
     var many = buckets.length > 90;
     var cells = buckets.map(function (bucket, index) {
       var cell = el('span', {
@@ -1422,8 +1586,8 @@
     return isNaN(at) ? null : at;
   }
 
-  function uptimeBuckets(checks, window) {
-    var kind = granularityFor(window);
+  function uptimeBuckets(checks, window, kind) {
+    kind = kind || granularityFor(window);
     var buckets = {};
     var order = [];
     (checks || []).forEach(function (check) {

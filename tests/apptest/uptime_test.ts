@@ -77,13 +77,19 @@ Deno.test("the heartbeat bar is Kuma's shape", async () => {
       gap: string;
       label: string;
       focusable: boolean;
-      caption: string;
+      barWidth: number;
+      cardWidth: number;
+      figure: string;
+      window: string;
     }>(`(() => {
       const el = document.querySelector('.uptime-bar');
-      if (!el) return { cells: 0, width: '', height: '', gap: '', label: '', focusable: false, caption: '' };
+      if (!el) {
+        return { cells: 0, width: '', height: '', gap: '', label: '', focusable: false, barWidth: 0, cardWidth: 0, figure: '', window: '' };
+      }
       const cell = el.querySelector('.uptime-bar-cell');
       const style = cell ? getComputedStyle(cell) : null;
       const barStyle = getComputedStyle(el);
+      const card = document.querySelector('.uptime-summary');
       return {
         cells: el.querySelectorAll('.uptime-bar-cell').length,
         width: style ? style.width : '',
@@ -91,23 +97,43 @@ Deno.test("the heartbeat bar is Kuma's shape", async () => {
         gap: barStyle.gap,
         label: el.getAttribute('aria-label') || '',
         focusable: el.getAttribute('tabindex') === '0',
-        caption: (document.querySelector('.uptime-bar-caption') || {}).textContent || ''
+        barWidth: Math.round(el.getBoundingClientRect().width),
+        cardWidth: card ? Math.round(card.getBoundingClientRect().width) : 0,
+        figure: (document.querySelector('.uptime-shape-value') || {}).textContent || '',
+        window: (document.querySelector('.uptime-summary-window') || {}).textContent || ''
       };
     })()`);
 
     assertEquals(bar.cells > 0, true, "the bar has segments");
-    // **The segment is ten by thirty** ⇒ ⇒ (Kuma's spec ⇒ ⇒) ⇒ ⇒.
-    assertEquals(bar.width, "10px", "the segment is ten wide");
-    assertEquals(bar.height, "30px", "and thirty high");
-    // **There is a two-pixel hover area on each side** ⇒ ⇒ ⇒.
-    assertEquals(bar.gap, "2px", "the hover area is two pixels");
+    // **The bar is the shape of the window** ⇒ ⇒ (and the window is wide ⇒
+    // ⇒ — so the bar is as wide as the card it is in ⇒ ⇒) ⇒ ⇒.
+    assertEquals(
+      Math.abs(bar.barWidth - bar.cardWidth) < 40,
+      true,
+      `the bar fills the card: ${bar.barWidth} and ${bar.cardWidth}`,
+    );
+    // **The segments share the width** ⇒ ⇒ (they are the window, cut into
+    // pieces ⇒ ⇒ — a fixed ten pixels each would not fit a week of hours
+    // ⇒ ⇒) ⇒ ⇒.
+    assertEquals(
+      parseFloat(bar.width) > 0 && parseFloat(bar.width) < 12,
+      true,
+      `the segment takes what is left: ${bar.width}`,
+    );
+    // **A week is a week of hours** ⇒ ⇒ (a day is not enough ⇒ ⇒ — an
+    // outage inside a day is invisible in it ⇒ ⇒) ⇒ ⇒ — so the strip is
+    // thin and there are many of them ⇒ ⇒.
+    assertEquals(bar.cells >= 100, true, `the bar is a week of hours: ${bar.cells}`);
+    assertEquals(bar.height, "16px", "and the strip is thin");
+    assertEquals(bar.gap, "1px", "with a hair between the pieces");
     // **One focus stop for the whole bar** ⇒ ⇒ (ninety would make the page
     // unusable ⇒ ⇒) ⇒ ⇒.
     assertEquals(bar.focusable, true, "the bar is one thing to focus");
     // **And it says what it holds** ⇒ ⇒ ⇒.
     assertEquals(bar.label.includes("checks"), true, `the label says it: ${bar.label}`);
-    // **The caption is the window and the percentage** ⇒ ⇒ ⇒.
-    assertEquals(bar.caption.includes("%"), true, `the caption says it: ${bar.caption}`);
+    // **The number is the number, and the window is said once** ⇒ ⇒ ⇒.
+    assertEquals(bar.figure.includes("%"), true, `the figure says it: ${bar.figure}`);
+    assertEquals(bar.window.length > 0, true, `the window says it: ${bar.window}`);
   } finally {
     await browser.close();
     await instance.stop();
@@ -188,7 +214,7 @@ Deno.test("the uptime page says whether the servers answer", async () => {
         names: rows.map(r => (r.querySelector('.uptime-view-name') || {}).textContent || ''),
         pills: rows.map(r => (r.querySelector('.uptime-view-pill') || {}).textContent || ''),
         strips: document.querySelectorAll('#sumimi-uptime-views .uptime-strip-cell').length,
-        hasAdd: !!document.querySelector('#sumimi-uptime-views .btn-primary')
+        hasAdd: !!document.querySelector('.uptime-add-button')
       };
     })()`);
     assertEquals(lines.rows >= 1, true, "the monitor is on the list");

@@ -172,7 +172,14 @@
     'uptime.ungrouped': { en: 'Ungrouped', zh: '未分组', ja: '未分類', es: 'Sin grupo' },
     'uptime.name': { en: 'Name', zh: '名字', ja: '名前', es: 'Nombre' },
     'uptime.noEvents': { en: 'Nothing has changed.', zh: '还没有什么变化。', ja: 'まだ変化はありません。', es: 'Todavía no ha cambiado nada.' },
-    'uptime.paused': { en: 'Paused', zh: '暂停', ja: '一時停止', es: 'En pausa' },
+    'uptime.cancel': { en: 'Cancel', zh: '算了', ja: 'やめる', es: 'Cancelar' },
+    'uptime.showMore': { en: 'Show more', zh: '再多些', ja: 'もっと見る', es: 'Ver más' },
+    'uptime.eventsTitle': { en: 'Events', zh: '事件', ja: 'イベント', es: 'Incidencias' },
+    'uptime.groupWatched': { en: 'What is watched', zh: '看着什么', ja: '何を見ているか', es: 'Qué se vigila' },
+    'uptime.groupAnswer': { en: 'What counts as up', zh: '什么算答上了', ja: '何を正常とみなすか', es: 'Qué cuenta como activo' },
+    'uptime.groupRequest': { en: 'The request', zh: '这个请求', ja: 'このリクエスト', es: 'La petición' },
+    'uptime.groupResolver': { en: 'The resolver', zh: '解析', ja: '名前解決', es: 'La resolución' },
+    'uptime.groupHome': { en: 'Where it lives', zh: '它住在哪', ja: 'どこにいるか', es: 'Dónde vive' },
     'uptime.search': { en: 'Search', zh: '搜索', ja: '検索', es: 'Buscar' },
     'uptime.fieldDescription': { en: 'Description', zh: '描述', ja: '説明', es: 'Descripción' },
     'uptime.fieldWeight': { en: 'Order', zh: '排序', ja: '並び順', es: 'Orden' },
@@ -993,6 +1000,8 @@
     uptimeSearch: '',
     /** **The global's numbers** — the server's. */
     uptimeGlobal: null,
+    /** **How many changes the table holds** — the reader asks for more. */
+    uptimeEventsLimit: 25,
     /** **The targets that hold other targets** — the groups of the tree. */
     uptimeGroups: [],
     /**
@@ -1321,6 +1330,25 @@
   var API_URL = resolveApiUrl();
 
   /**
+   * **The tags that are drawn, not written** — a picture is made of these,
+   * and `document.createElement` does not make them: it makes an unknown
+   * HTML element with the same name, and the browser draws nothing.
+   */
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var SVG_TAGS = {
+    svg: true,
+    polyline: true,
+    polygon: true,
+    path: true,
+    circle: true,
+    ellipse: true,
+    rect: true,
+    line: true,
+    text: true,
+    g: true
+  };
+
+  /**
    * Create an element.
    * @param {string} tag
    * @param {object} [attrs]  properties set on the element (class, text, ...)
@@ -1328,7 +1356,8 @@
    * @returns {HTMLElement}
    */
   function el(tag, attrs, children) {
-    var node = document.createElement(tag);
+    var drawn = !!SVG_TAGS[tag];
+    var node = drawn ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
     if (attrs) {
       Object.keys(attrs).forEach(function (key) {
         var value = attrs[key];
@@ -1338,7 +1367,10 @@
         } else if (key === 'html') {
           node.innerHTML = String(value);
         } else if (key === 'class') {
-          node.className = String(value);
+          // **A drawn thing has no `className`** — the property is read-only
+          // there, so the name goes in as an attribute.
+          if (drawn) node.setAttribute('class', String(value));
+          else node.className = String(value);
         } else if (key.indexOf('on') === 0 && typeof value === 'function') {
           node.addEventListener(key.slice(2), value);
         } else {
@@ -2735,6 +2767,13 @@
           title: t('uptime.maintenanceTitle')
         }, [el('span', { text: t('uptime.maintenanceTitle') })])
       ]),
+      // **The way to add one** — its own place above the list (Kuma has it
+      // there), because the form it opens is five fields wide and the bar
+      // on the left is not. **Not on the windows' page** — that page is
+      // about windows, and a monitor is not a window.
+      /\/uptime\/maintenance\/?$/.test(window.location.pathname || '') ? null : el('div', {
+        class: 'side-list side-uptime-add'
+      }, [uptime.sideAdd ? uptime.sideAdd() : null]),
       // **The views** — the global first, then the summaries. They are in
       // the bar on the left (the same bar the navigation is in), so the page
       // has one column on the left and not two.
@@ -2822,7 +2861,13 @@
       }
     });
 
-    root.appendChild(el('div', { class: 'app-shell' + (state.tv ? ' is-tv' : '') }, [
+    // **The uptime's bar is wider** — the list of monitors lives there, and
+    // a name cut in half is a name that cannot be read.
+    var shellClass = 'app-shell'
+      + (state.tv ? ' is-tv' : '')
+      + (state.view === 'uptime' ? ' is-uptime' : '');
+
+    root.appendChild(el('div', { class: shellClass }, [
       header,
       el('div', { class: 'shell' + (state.sideOff ? ' side-off' : '') }, [
         side,
@@ -3001,7 +3046,13 @@
       var website = findWebsite(state.openSiteId);
       return website ? (website.name || website.domain || website.id) : t('shell.tvTitleName');
     }
-    if (state.view === 'uptime') return t('uptime.title');
+    if (state.view === 'uptime') {
+      // **The windows have their own page** — and their own name.
+      if (/\/uptime\/maintenance\/?$/.test(window.location.pathname || '')) {
+        return t('uptime.maintenanceTitle');
+      }
+      return t('uptime.title');
+    }
     if (state.view === 'otel') return t('otel.title');
     if (state.view === 'status') return t('shell.health');
     if (state.view === 'org') {
