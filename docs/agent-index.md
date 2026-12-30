@@ -153,6 +153,22 @@ column that holds more than the words. The columns that answer
 questions without reading the payload are still columns — `tool_name`,
 `in_file`, `in_cmd`, `status`, `usage_*`, `ts`.
 
+⇒ ⇒ **How many columns the payload should have — measured, three ways**
+(same 450,644 rows, zstd 22):
+
+| 形状 | Parquet |
+|---|---|
+| **one column** (today) | **96.0 MB** |
+| three columns (prose · thinking · the call's payload) | 96.3 MB |
+| four columns (prose · thinking · the request · the answer) | ~107 MB |
+
+⇒ ⇒ **The rule that falls out**: **the request and its answer must be
+in the same column** (splitting them costs 10.3% — the answer repeats
+fragments of the request), while **splitting the unlike parts buys
+almost nothing** (0.3%). ⇒ ⇒ And **more columns are better for the
+predicates** — that is where a question becomes a column instead of a
+string match.
+
 ### 1.2 The seven invariants
 
 1. **The tokens live on the message row only.** A message with three

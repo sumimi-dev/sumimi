@@ -2339,6 +2339,20 @@ fn meta_to_facts(
         }
         return (facts, versions);
     }
+    // **The last prompt's text is already in the event table.** The fact
+    // only needs the id — the text is a duplicate of a row we keep.
+    let value = if fact == "last-prompt" {
+        match &parsed {
+            Some(Value::Object(map)) => {
+                let mut m = map.clone();
+                m.remove("lastPrompt");
+                Some(Value::Object(m).to_string())
+            }
+            _ => Some(attrs.to_string()),
+        }
+    } else {
+        Some(attrs.to_string())
+    };
     facts.push(SessionFact {
         producer: producer.to_string(),
         producer_version,
@@ -2347,7 +2361,7 @@ fn meta_to_facts(
         slug: slug.to_string(),
         fact: fact.to_string(),
         ts,
-        value: Some(attrs.to_string()),
+        value,
     });
     (facts, versions)
 }
