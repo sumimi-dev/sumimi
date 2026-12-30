@@ -1313,7 +1313,8 @@ pub fn otel_metric_series(query: &OtelQuery, dialect: &dyn Dialect) -> Statement
                 CAST(SUM(COALESCE(count, 1)) AS BIGINT) AS observations,
                 SUM(COALESCE(sum, value)) AS total,
                 MIN(COALESCE(min, value)) AS smallest,
-                MAX(COALESCE(max, value)) AS largest
+                MAX(COALESCE(max, value)) AS largest,
+                MAX(exemplars) AS exemplars
          FROM {source} WHERE {where_clause}
          GROUP BY at_nanos, resource_id, series_key
          ORDER BY at_nanos ASC, resource_id ASC, series_key ASC",

@@ -1252,6 +1252,102 @@ pub async fn search(
     Ok(Json(serde_json::json!({ "hits": hits })))
 }
 
+/// **A search the reader kept** — its name, its query, and whether it is
+/// one of the favourites.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct SavedSearch {
+    /// **Its name** — what the reader calls it.
+    pub name: String,
+    /// **The query** — the words and the conditions together.
+    pub query: String,
+    /// **Whether it is one of the favourites** ⇒ ⇒ — those come first ⇒ ⇒ ⇒.
+    #[serde(default)]
+    pub favorite: bool,
+}
+
+/// **The setting the saved searches are kept in** ⇒ ⇒ — one per org ⇒ ⇒ ⇒ ⇒.
+fn saved_key(org: &str) -> String {
+    format!("otel.saved-searches.{org}")
+}
+
+/// **The saved searches of an org** ⇒ ⇒ — the favourites first ⇒ ⇒ ⇒ ⇒.
+fn saved_of(state: &AppState, org: &str) -> Vec<SavedSearch> {
+    let mut list: Vec<SavedSearch> = state
+        .instance
+        .setting(&saved_key(org))
+        .ok()
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    list.sort_by(|a, b| {
+        b.favorite
+            .cmp(&a.favorite)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    list
+}
+
+/// **The saved searches of an org** — `GET /api/otel/saved-searches`.
+pub async fn read_saved_searches(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    Ok(Json(serde_json::json!({ "searches": saved_of(&state, &org) })))
+}
+
+/// **Keep a search** — `POST /api/otel/saved-searches`.
+pub async fn write_saved_search(
+    State(state): State<AppState>,
+    user: AuthUser,
+    axum::Json(body): axum::Json<SavedSearch>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let name = body.name.trim().to_string();
+    if name.is_empty() {
+        return Err(ApiError::BadRequest("what is it called?".into()));
+    }
+    let mut list = saved_of(&state, &org);
+    // **The same name is the same search** ⇒ ⇒ — it is kept, not doubled ⇒ ⇒ ⇒.
+    list.retain(|row| row.name != name);
+    list.push(SavedSearch {
+        name,
+        query: body.query,
+        favorite: body.favorite,
+    });
+    let text = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+    state
+        .instance
+        .set_setting(&saved_key(&org), &text)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({ "searches": saved_of(&state, &org) })))
+}
+
+/// **Forget a search** — `DELETE /api/otel/saved-searches?name=…`.
+pub async fn delete_saved_search(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<SavedSearchQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let name = query.name.unwrap_or_default().trim().to_string();
+    let mut list = saved_of(&state, &org);
+    list.retain(|row| row.name != name);
+    let text = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+    state
+        .instance
+        .set_setting(&saved_key(&org), &text)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({ "searches": saved_of(&state, &org) })))
+}
+
+/// The query of a request to the saved searches.
+#[derive(Debug, serde::Deserialize, Default)]
+pub struct SavedSearchQuery {
+    /// The name of the search to forget.
+    pub name: Option<String>,
+}
+
 /// `GET /api/otel/metrics` — **the metric points**, the newest first.
 ///
 /// **The metric's name narrows it** — `?name=http.server.duration` ⇒ ⇒.
