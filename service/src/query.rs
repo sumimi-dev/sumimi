@@ -1088,15 +1088,10 @@ pub fn otel_facet(
     // ⇒ ⇒ **The join is a left one** ⇒ ⇒ — a record whose resource is not
     // there is still a record ⇒ ⇒ ⇒ — and the count would be wrong if it
     // were dropped ⇒ ⇒ ⇒.
-    let value = match crate::otel_filter::map_of(signal, attribute) {
-        Some("attrs_number") => dialect.as_text(&value_of(
-            signal,
-            attribute,
-            &table.qualifier,
-            dialect,
-        )),
-        _ => value_of(signal, attribute, &table.qualifier, dialect),
-    };
+    // ⇒ ⇒ **The value is always a text** ⇒ ⇒ — and even when every row has
+    // none of it ⇒ ⇒ ⇒ — because an engine types a column of nothing as
+    // null ⇒ ⇒ ⇒ — and a reader cannot read that as a text ⇒ ⇒ ⇒.
+    let value = dialect.as_text(&value_of(signal, attribute, &table.qualifier, dialect));
     let resource = dialect.otel_table(&query.org_id, "otel_resource");
     let sql = format!(
         "SELECT {value} AS value, COUNT(*) AS records
@@ -1145,8 +1140,11 @@ pub fn otel_traces(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
             dialect.attr_text("r.attrs_string", name),
         )
     };
-    let service = cluster("service.name");
-    let environment = cluster("deployment.environment");
+    // ⇒ ⇒ **The names are always texts** ⇒ ⇒ — and even when every row has
+    // none of them ⇒ ⇒ ⇒ — because an engine types a column of nothing as
+    // null ⇒ ⇒ ⇒ — and a reader cannot read that as a text ⇒ ⇒ ⇒.
+    let service = dialect.as_text(&cluster("service.name"));
+    let environment = dialect.as_text(&cluster("deployment.environment"));
     // **The cluster narrows the search** ⇒ ⇒ — the service and the
     // environment the reader is looking at ⇒ ⇒ ⇒.
     if let Some(name) = query.cluster_service.as_ref().filter(|n| !n.is_empty()) {

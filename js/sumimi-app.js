@@ -5901,7 +5901,7 @@
       row.appendChild(el('span', { class: 'otel-trace-service', text: chain.service || '' }));
       row.appendChild(el('span', {
         class: 'otel-trace-count',
-        text: t('otel.traceSpans', { n: chain.spans })
+        text: otelFormat('otel.traceSpans', { n: chain.spans })
       }));
       if (chain.errors) {
         row.appendChild(el('span', { class: 'otel-trace-errors', text: String(chain.errors) }));

@@ -580,7 +580,7 @@ pub fn otel_facet(
     let mut rows = stmt.query(duckdb::params_from_iter(values(&statement)))?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
-        let value: String = row.get(0)?;
+        let value: String = text_of(row, 0)?;
         out.push(OtelFacet {
             value: crate::otel::facet_value(signal, &attribute, &value),
             records: row.get(1)?,
@@ -601,10 +601,10 @@ pub fn otel_traces(
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
         out.push(OtelTrace {
-            trace_id: row.get(0)?,
-            service: row.get(1)?,
-            environment: row.get(2)?,
-            name: row.get(3)?,
+            trace_id: text_of(row, 0)?,
+            service: text_of(row, 1)?,
+            environment: text_of(row, 2)?,
+            name: text_of(row, 3)?,
             started: row.get(4)?,
             ended: row.get(5)?,
             spans: row.get(6)?,
@@ -612,6 +612,23 @@ pub fn otel_traces(
         });
     }
     Ok(out)
+}
+
+/// **A text out of a row** ⇒ ⇒ — and a column that holds nothing at all is
+/// a null in every engine ⇒ ⇒ ⇒ — and the reader must not trip over it ⇒ ⇒
+/// ⇒.
+///
+/// ⇒ ⇒ **It happens** ⇒ ⇒ — the union of the hot rows and the shards can
+/// leave a column with no type at all ⇒ ⇒ ⇒ — when every row's value is
+/// nothing ⇒ ⇒ ⇒ — and then the answer is the empty text ⇒ ⇒ ⇒.
+fn text_of(row: &duckdb::Row, index: usize) -> Result<String> {
+    Ok(match row.get::<usize, duckdb::types::Value>(index)? {
+        duckdb::types::Value::Text(text) => text,
+        duckdb::types::Value::Null => String::new(),
+        duckdb::types::Value::Int(number) => number.to_string(),
+        duckdb::types::Value::Double(number) => number.to_string(),
+        _ => String::new(),
+    })
 }
 
 /// **The values of a statement** — as DuckDB wants them.
