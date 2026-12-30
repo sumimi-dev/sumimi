@@ -168,6 +168,9 @@
     'uptime.fold': { en: 'Fold it away', zh: '折起来', ja: '折りたたむ', es: 'Plegarlo' },
     'uptime.unfold': { en: 'Open it', zh: '展开', ja: '開く', es: 'Abrirlo' },
     'uptime.group': { en: 'Group', zh: '组', ja: 'グループ', es: 'Grupo' },
+    'uptime.viewAll': { en: 'All', zh: '全部', ja: 'すべて', es: 'Todo' },
+    'uptime.views': { en: 'Views', zh: '视图', ja: 'ビュー', es: 'Vistas' },
+    'uptime.intoGroup': { en: 'Go into it', zh: '进到它里面', ja: '中に入る', es: 'Entrar en él' },
     'uptime.inGroup': { en: 'Put it under', zh: '放进', ja: '入れる', es: 'Ponerlo en' },
     'uptime.noGroup': { en: 'Not in a group', zh: '不放在任何组里', ja: 'どのグループにも入らない', es: 'Fuera de todo grupo' },
     'uptime.workspaces': { en: 'workspaces', zh: '工作区', ja: 'ワークスペース', es: 'espacios de trabajo' },
@@ -906,8 +909,11 @@
     uptimeTargets: [],
     /** The kinds of monitor the server can really ask. */
     uptimeKinds: [],
-    /** **The groups that are folded away** — the reader's own choice. */
-    uptimeCollapsed: {},
+    /** **The view on screen** — `*` is the global (everything). */
+    uptimeView: '*',
+    /** **Each view's own filters** — the state and the tag belong to the
+     * view the reader was on. */
+    uptimeViewStates: {},
     /** **The targets that hold other targets** — the groups of the tree. */
     uptimeGroups: [],
     /**
@@ -1818,6 +1824,7 @@
 
     if (params.site) state.openSiteId = params.site;
     if (params.org) state.orgId = params.org;
+    if (params.sel) state.uptimeView = params.sel;
     if (params.view) state.view = params.view;
     if (state.view === 'tv') state.tv = true;
 
@@ -1874,6 +1881,10 @@
     if (state.tv) parts.push('view=tv');
     if (state.openSiteId) parts.push('site=' + encodeURIComponent(state.openSiteId));
     if (state.orgId) parts.push('org=' + encodeURIComponent(state.orgId));
+    // **The view on screen** — the uptime's own (the global is the default).
+    if (state.view === 'uptime' && state.uptimeView && state.uptimeView !== '*') {
+      parts.push('sel=' + encodeURIComponent(state.uptimeView));
+    }
     if (state.tvRotate) parts.push('rotate=' + state.tvRotate);
     if (state.range === 'custom' && state.custom) {
       parts.push('range=custom');
@@ -5275,6 +5286,9 @@
   function openUptime() {
     state.view = 'uptime';
     state.openSiteId = null;
+    // **The view's own filters come back** — they were there when the reader
+    // was last on this view.
+    uptimeLoadViewState();
     writeHashState();
     syncTitle();
     renderUptime();
@@ -5304,12 +5318,30 @@
 
     // **The head** — what is watched, and how it is now.
     inner.appendChild(uptimeHead());
-    // **The filter** — the state, and the tag.
-    inner.appendChild(uptimeFilters());
+
+    // **The two columns** — the views on the left, the members on the right.
+    //
+    // **The left is the view column** — the global first, then the summaries
+    // (the otel page's shape, mneme#476).
+    var main = el('div', { class: 'uptime-main' });
+    inner.appendChild(main);
+
+    var side = el('aside', { class: 'uptime-side' });
+    side.appendChild(el('div', { class: 'uptime-side-head' }, [
+      el('h3', { class: 'uptime-side-title', id: 'sumimi-uptime-view-count', text: '' })
+    ]));
+    side.appendChild(el('div', { class: 'uptime-views', id: 'sumimi-uptime-views' }));
+    main.appendChild(side);
+
+    var col = el('section', { class: 'uptime-col' });
+    // **The filter** — the state, and the tag (the view's own).
+    col.appendChild(uptimeFilters());
     // **The way to add one.**
-    inner.appendChild(uptimeAddForm());
-    inner.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-list' }));
-    paintUptime(uptimeTargets());
+    col.appendChild(uptimeAddForm());
+    col.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-list' }));
+    main.appendChild(col);
+
+    paintUptime();
   }
 
   /**
@@ -5418,7 +5450,8 @@
         text: kind === 'all' ? t('uptime.filter.all') : t('uptime.' + kind),
         onclick: function () {
           state.uptimeFilter = kind;
-          paintUptime(uptimeTargets());
+          uptimeSaveViewState();
+          paintUptime();
         }
       });
     });
@@ -5427,7 +5460,8 @@
           class: 'uptime-filter-tag',
           onchange: function (event) {
             state.uptimeTag = event.target.value || '';
-            paintUptime(uptimeTargets());
+            uptimeSaveViewState();
+            paintUptime();
           }
         }, [el('option', { value: '', text: t('uptime.filter.all') })].concat(
           names.map(function (tag) {
@@ -5694,7 +5728,7 @@
     tools.appendChild(el('button', {
       type: 'button',
       class: 'btn btn-sm',
-      onclick: function () { paintUptime(uptimeTargets()); }
+      onclick: function () { paintUptime(); }
     }, [t('uptime.removeNo')]));
   }
 
@@ -5823,25 +5857,27 @@
         // **The workspaces carry the counts** — the bar on the left says how
         // many monitors each one has.
         renderShell();
-        paintUptime(uptimeTargets());
+        paintUptime();
       })
       .catch(function (error) {
         trace('✗ the uptime: ' + ((error && error.stack) || errorMessage(error)));
         state.uptimeTargets = [];
-        paintUptime([]);
+        paintUptime();
       });
   }
 
   /** Draw the list. */
-  function paintUptime(targets) {
+  function paintUptime() {
+    paintUptimeViews();
+
     var list = document.getElementById('sumimi-uptime-list');
     if (!list) return;
     clear(list);
 
-    // **The filter** — the state, and the tag.
+    // **The filter** — the state, and the tag (the view's own).
     var kind = state.uptimeFilter || 'all';
     var tag = state.uptimeTag || '';
-    var shown = targets.filter(function (target) {
+    var shown = uptimeViewMembers(state.uptimeView || '*').filter(function (target) {
       if (kind !== 'all' && uptimeKind(target) !== kind) return false;
       if (tag && uptimeTags(target).indexOf(tag) < 0) return false;
       return true;
@@ -5854,11 +5890,59 @@
       ]));
       return;
     }
-    uptimeTree(shown).forEach(function (entry) {
-      list.appendChild(uptimeRow(entry.target, entry.depth, entry.collapsed));
+    shown.forEach(function (target) {
+      list.appendChild(uptimeRow(target));
     });
-    // **The counts** — the whole, not the filter's share.
-    uptimeTiles(targets);
+    // **The counts** — the whole, not the view's share: they are the
+    // instance's headline.
+    uptimeTiles(uptimeTargets());
+  }
+
+  /**
+   * **The view column** — the global first, then the summaries.
+   *
+   * **The chosen one says so with the accent** — the accent says it before
+   * the reader reads a word.
+   */
+  function paintUptimeViews() {
+    var holder = document.getElementById('sumimi-uptime-views');
+    if (!holder) return;
+    clear(holder);
+    var rows = uptimeViewRows();
+    var counter = document.getElementById('sumimi-uptime-view-count');
+    if (counter) {
+      counter.textContent = t('uptime.views');
+    }
+    rows.forEach(function (row) {
+      var selected = (state.uptimeView || '*') === row.id;
+      var members = row.members || [];
+      var up = members.filter(function (target) { return uptimeKind(target) === 'up'; }).length;
+      var down = members.filter(function (target) { return uptimeKind(target) === 'down'; }).length;
+      holder.appendChild(el('button', {
+        type: 'button',
+        class: 'uptime-view' + (selected ? ' is-active' : ''),
+        title: row.name,
+        onclick: function () { uptimeGo(row.id); }
+      }, [
+        el('span', { class: 'uptime-view-name', text: row.name }),
+        el('span', { class: 'uptime-view-facts', text: row.id === '*'
+          ? num(members.length) + ' ' + t('uptime.monitors')
+          : num(up) + ' / ' + num(down) })
+      ]));
+    });
+  }
+
+  /**
+   * **Go to another view** — the filters of the one we leave are kept, and
+   * the ones of the one we arrive at come back.
+   */
+  function uptimeGo(viewId) {
+    if ((state.uptimeView || '*') === viewId) return;
+    uptimeSaveViewState();
+    state.uptimeView = viewId;
+    uptimeLoadViewState();
+    writeHashState();
+    paintUptime();
   }
 
   /**
@@ -5876,33 +5960,51 @@
   }
 
   /**
-   * **The targets as a tree** — a target that holds other targets, and the
-   * targets under it (Kuma's shape).
+   * **The views** — the global first, then the summaries.
    *
-   * **A group is folded away, and it remembers** — the fold is the reader's,
-   * and it stays when the page is redrawn.
+   * **The global is the root** — it is the summary of everything that is
+   * watched, and the summaries are the trees under it (the otel page's
+   * shape, mneme#476).
    */
-  function uptimeTree(targets) {
-    var childrenOf = {};
-    var roots = [];
+  function uptimeViewRows() {
+    var targets = uptimeTargets();
+    var rows = [{ id: '*', name: t('uptime.viewAll'), members: uptimeViewMembers('*') }];
     targets.forEach(function (target) {
-      var parent = target.parentId || '';
-      if (parent && targets.some(function (other) { return other.id === parent; })) {
-        (childrenOf[parent] = childrenOf[parent] || []).push(target);
-      } else {
-        roots.push(target);
-      }
+      if (!(target.children || []).length) return;
+      rows.push({ id: target.id, name: target.name, target: target, members: uptimeViewMembers(target.id) });
     });
-    var out = [];
-    var walk = function (target, depth) {
-      var children = childrenOf[target.id] || [];
-      var collapsed = !!state.uptimeCollapsed[target.id];
-      out.push({ target: target, depth: depth, collapsed: collapsed });
-      if (collapsed) return;
-      children.forEach(function (child) { walk(child, depth + 1); });
+    return rows;
+  }
+
+  /**
+   * **The members of a view** — the targets it holds.
+   *
+   * **The global holds them all** — every monitored object is in it, and the
+   * summaries are among them (each one is a way into its own view).
+   */
+  function uptimeViewMembers(viewId) {
+    var targets = uptimeTargets();
+    if (!viewId || viewId === '*') {
+      return targets;
+    }
+    return targets.filter(function (target) { return target.parentId === viewId; });
+  }
+
+  /**
+   * **The view's own filters** — the state and the tag belong to the view
+   * the reader was on, and they are there when they come back.
+   */
+  function uptimeSaveViewState() {
+    state.uptimeViewStates[state.uptimeView || '*'] = {
+      filter: state.uptimeFilter || 'all',
+      tag: state.uptimeTag || ''
     };
-    roots.forEach(function (target) { walk(target, 0); });
-    return out;
+  }
+
+  function uptimeLoadViewState() {
+    var saved = state.uptimeViewStates[state.uptimeView || '*'] || {};
+    state.uptimeFilter = saved.filter || 'all';
+    state.uptimeTag = saved.tag || '';
   }
 
   /**
@@ -5978,8 +6080,7 @@
   }
 
   /** One server: what it is, and how it is. */
-  function uptimeRow(target, depth, collapsed) {
-    depth = depth || 0;
+  function uptimeRow(target) {
     var checks = (target.checks || []).slice().sort(function (a, b) {
       return (uptimeAt(a) || 0) - (uptimeAt(b) || 0);
     });
@@ -6018,33 +6119,27 @@
     }
     if (availability.unknown) facts.push(num(availability.unknown) + ' ' + t('uptime.offline'));
 
-    // **The fold** — a group that holds other targets can be folded away.
+    // **A summary target** — its name is the way into it.
     var children = target.children || [];
-    var fold = children.length
+    var title = children.length
       ? el('button', {
         type: 'button',
-        class: 'uptime-fold' + (collapsed ? ' is-folded' : ''),
-        title: collapsed ? t('uptime.unfold') : t('uptime.fold'),
-        'aria-label': collapsed ? t('uptime.unfold') : t('uptime.fold'),
-        onclick: function () {
-          state.uptimeCollapsed[target.id] = !state.uptimeCollapsed[target.id];
-          paintUptime(uptimeTargets());
-        }
-      }, [collapsed ? '▸' : '▾'])
-      : null;
+        class: 'uptime-row-link',
+        title: t('uptime.intoGroup'),
+        onclick: function () { uptimeGo(target.id); }
+      }, [target.name || target.url])
+      : el('p', { class: 'uptime-row-title', text: target.name || target.url });
 
     return el('section', {
-      class: 'uptime-row' + (depth ? ' is-nested' : ''),
-      'data-target': target.id,
-      style: depth ? 'margin-left:' + (depth * 20) + 'px' : ''
+      class: 'uptime-row',
+      'data-target': target.id
     }, [
       el('div', { class: 'uptime-row-head' }, [
         el('div', { class: 'uptime-row-name' }, [
-          fold,
           // **The name, and the address beside it** ⇒ ⇒ (the address is
           // what is being watched ⇒ ⇒ — but it is a line of small text ⇒ ⇒,
           // not a second title ⇒ ⇒) ⇒ ⇒.
-          el('p', { class: 'uptime-row-title', text: target.name || target.url }),
+          title,
           el('p', { class: 'uptime-row-url', text: target.url }),
           // **The badges** — the kind, the rhythm, the tags ⇒ ⇒.
           el('div', { class: 'uptime-row-badges' }, uptimeBadges(target))
