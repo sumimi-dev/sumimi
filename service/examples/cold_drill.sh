@@ -8,8 +8,8 @@
 #       CRASH=1 ROUNDS=3 PORT=3140 bash service/examples/cold_drill.sh   # 每轮杀一次服务器
 set -u
 
-ROOT=/Users/l/.x-repo/github.com/sumimi-dev/sumimi@feat~otel
-GOTEST=/Users/l/.x-repo/github.com/sumimi-dev/sumimi-gotest@feat~otel-dataset
+ROOT=${ROOT:-/Users/l/.x-repo/github.com/sumimi-dev/sumimi}
+GOTEST=${GOTEST:-/Users/l/.x-repo/github.com/sumimi-dev/sumimi-gotest@feat~otel-dataset}
 DUDB=${DUDB:-$HOME/.local/bin/dudb}
 PORT=${PORT:-3110}
 ROUNDS=${ROUNDS:-3}

@@ -278,6 +278,24 @@ impl PostgresBackend {
     /// the migration walks the difference between that list and a database that
     /// was written before it changed.
     fn prepare(&self) -> Result<()> {
+        match self.prepare_once() {
+            Ok(()) => Ok(()),
+            Err(error) if is_a_collision(&error) => {
+                // **Two instances may make the schema at the same moment** ⇒ ⇒
+                // — the hosted edition has several of them on one database ⇒
+                // ⇒ ⇒ — and PostgreSQL refuses two of them making the same
+                // view at the same time ⇒ ⇒ ⇒ — so the second one waits and
+                // tries again ⇒ ⇒ ⇒ (by then the view is there ⇒ ⇒ ⇒) ⇒ ⇒.
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                self.prepare_once()
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// **Make the schema, once** — the tables, the columns that came later,
+    /// and the view.
+    fn prepare_once(&self) -> Result<()> {
         self.with(|client| async move {
             let mut client = client;
             client.batch_execute(&schema_ddl()).await?;
@@ -688,6 +706,22 @@ fn schema_ddl() -> String {
     // says otherwise).
     ddl.push_str("ALTER TABLE website ADD COLUMN IF NOT EXISTS org_id TEXT;\n");
     ddl
+}
+
+/// **Is this the collision of two makers?** — the words PostgreSQL uses when
+/// two of them make the same thing at the same moment.
+///
+/// **The message is in the cause** ⇒ ⇒ — the error itself says only "db
+/// error" ⇒ ⇒ ⇒ — so the chain is read ⇒ ⇒ ⇒.
+fn is_a_collision(error: &anyhow::Error) -> bool {
+    let mut words = error.to_string();
+    for cause in error.chain().skip(1) {
+        words.push(' ');
+        words.push_str(&cause.to_string());
+    }
+    words.contains("duplicate key value")
+        || words.contains("already exists")
+        || words.contains("duplicate object")
 }
 
 /// The **view** that has Umami's shape.

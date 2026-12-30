@@ -156,18 +156,15 @@ fn the_chains_are_the_chains(storage: &dyn Storage) {
 /// ones that do not ⇒ ⇒ ⇒ — and the answer is the empty text ⇒ ⇒ ⇒ (the
 /// same as the other engines say) ⇒ ⇒ ⇒.
 fn a_chain_without_an_environment_is_still_a_chain(storage: &dyn Storage) {
+    let org = org_without_environment();
     let request = traces_request_with_environment(&spans(), false);
     let (resources, spans) = otel::spans_of(&request).unwrap();
     storage
-        .write_otel(org(), &resources, &[], &[], &spans, &[])
+        .write_otel(org, &resources, &[], &[], &spans, &[])
         .unwrap();
 
-    let query = sumimi_service::otel::OtelQuery::new(
-        org(),
-        T0 - SECOND,
-        T0 + 10 * SECOND,
-        60_000_000_000,
-    );
+    let query =
+        sumimi_service::otel::OtelQuery::new(org, T0 - SECOND, T0 + 10 * SECOND, 60_000_000_000);
     let chains = storage.otel_traces(&query).unwrap();
     assert_eq!(chains.len(), 2, "the two chains");
     let chain = chains
@@ -182,13 +179,23 @@ fn a_chain_without_an_environment_is_still_a_chain(storage: &dyn Storage) {
 /// **The org the tests write into** — and it is the one the queries ask for.
 fn org() -> &'static str {
     static ORG: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    ORG.get_or_init(|| {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|since| since.as_nanos())
-            .unwrap_or(0);
-        format!("otel-traces-{}-{}", std::process::id(), nanos)
-    })
+    ORG.get_or_init(|| new_org("chains"))
+}
+
+/// **Another org** — the tests that write different rows need an org of their
+/// own, or the rows of the two add up.
+fn org_without_environment() -> &'static str {
+    static ORG: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    ORG.get_or_init(|| new_org("noenv"))
+}
+
+/// **An org of this process** — its name says what is written into it.
+fn new_org(name: &str) -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|since| since.as_nanos())
+        .unwrap_or(0);
+    format!("otel-traces-{name}-{}-{}", std::process::id(), nanos)
 }
 
 /// **A temporary directory** — each backend has a file of its own in it.
