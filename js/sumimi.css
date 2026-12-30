@@ -3404,7 +3404,7 @@ p {
     bottom: 0;
     left: 0;
     z-index: 60;
-    width: var(--side-w, 236px);
+    width: min(var(--side-w, 236px), 86vw);
     background: var(--surface);
     box-shadow: var(--shadow-3);
     transform: translateX(-100%);
@@ -4768,4 +4768,103 @@ p {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* --- the uptime on a phone ------------------------------------------------
+   **A table of four columns is not a table on a phone** ⇒ ⇒ ⇒ (the name is
+   cut, the moment is cut, and what was said is cut) ⇒ ⇒ ⇒ — so the rows
+   stack ⇒ ⇒ ⇒: the name and the state on one line, the moment under them,
+   and what was said under that ⇒ ⇒ ⇒. */
+@media (max-width: 640px) {
+  .uptime-events-table thead {
+    display: none;
+  }
+
+  .uptime-events-table,
+  .uptime-events-table tbody,
+  .uptime-events-table tr,
+  .uptime-events-table td {
+    display: block;
+    width: auto;
+  }
+
+  .uptime-events-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .uptime-events-table td {
+    padding: 0;
+    border: none;
+    white-space: normal;
+  }
+
+  .uptime-events-table td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+    font-weight: 600;
+  }
+
+  .uptime-events-table td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .uptime-events-table td:nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    color: var(--text-faint);
+    font-size: 11px;
+  }
+
+  .uptime-events-table td:nth-child(4) {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  /* **The same for the heartbeats** — the moment, the state, the reason. */
+  .uptime-checks thead {
+    display: none;
+  }
+
+  .uptime-checks,
+  .uptime-checks tbody,
+  .uptime-checks tr,
+  .uptime-checks td {
+    display: block;
+    width: auto;
+  }
+
+  .uptime-checks tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .uptime-checks td {
+    padding: 0;
+    border: none;
+  }
+
+  .uptime-checks td:nth-child(1) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    color: var(--text-faint);
+    font-size: 11px;
+  }
+
+  .uptime-checks td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .uptime-checks td:nth-child(3) {
+    grid-column: 1;
+    grid-row: 2;
+  }
 }
