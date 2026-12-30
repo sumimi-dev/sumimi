@@ -2724,3 +2724,29 @@ pub struct OtelMetricName {
     /// How many resources report it.
     pub resources: i64,
 }
+
+/// **One row the full-text search found** — and the body it stands for.
+///
+/// ⇒ ⇒ **The body is not in the index** ⇒ ⇒ — it is fetched from the shard
+/// ⇒ ⇒ ⇒ (the index says which row) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelSearchHit {
+    /// **How well it matched.**
+    pub score: f32,
+    /// **When it happened** — nanoseconds.
+    pub moment: i64,
+    /// **How bad it is.**
+    pub severity: Option<i64>,
+    /// **The route it went to.**
+    pub route: Option<String>,
+    /// **The resource it is about.**
+    pub resource_id: Option<String>,
+    /// **The chain it belongs to.**
+    pub trace_id: Option<String>,
+    /// **The day it is from.**
+    pub day: Option<String>,
+    /// **The body** — fetched from the shard.
+    pub body: Option<String>,
+    /// **When the index that found it was built** — seconds since the epoch.
+    pub built_at: Option<i64>,
+}

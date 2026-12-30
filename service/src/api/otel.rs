@@ -1221,6 +1221,37 @@ pub async fn read_traces(
     Ok(Json(serde_json::json!({ "traces": traces })))
 }
 
+/// The query of a search — the words, and how many rows to give back.
+#[derive(Debug, serde::Deserialize, Default)]
+pub struct OtelSearchQuery {
+    /// **The words** — the full-text query.
+    pub q: Option<String>,
+    /// **How many rows to give back.**
+    pub limit: Option<i64>,
+}
+
+/// `GET /api/otel/search` — **the full-text search** over the cold tier.
+///
+/// ⇒ ⇒ **The index is beside the shards** ⇒ ⇒ — one index per part ⇒ ⇒ —
+/// and the body of a hit comes from the shard it names ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+pub async fn search(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<OtelSearchQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let words = query.q.unwrap_or_default().trim().to_string();
+    if words.is_empty() {
+        return Ok(Json(serde_json::json!({ "hits": [] })));
+    }
+    let limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT) as usize;
+    let hits = state
+        .storage
+        .otel_search(&org, &words, limit)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    Ok(Json(serde_json::json!({ "hits": hits })))
+}
+
 /// `GET /api/otel/metrics` — **the metric points**, the newest first.
 ///
 /// **The metric's name narrows it** — `?name=http.server.duration` ⇒ ⇒.

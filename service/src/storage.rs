@@ -963,6 +963,19 @@ pub trait Storage: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// **The full-text search over the cold tier's shards.**
+    ///
+    /// ⇒ ⇒ **Only the DuckDB backend has a cold tier** ⇒ ⇒ — and the index
+    /// ⇒ ⇒ lives beside the shards ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn otel_search(
+        &self,
+        _org: &str,
+        _query: &str,
+        _limit: usize,
+    ) -> Result<Vec<crate::otel::OtelSearchHit>> {
+        Ok(Vec::new())
+    }
+
     /// Delete everything older than a moment. Used by the archival job once the cold
     /// tier holds the data.
     ///

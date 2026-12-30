@@ -112,6 +112,8 @@ futures-util = { version = "0.3", default-features = false, features = ["sink"] 
 
 serde.workspace = true
 serde_json.workspace = true
+# **The full-text index** ⇒ ⇒ — the search that reads the shards ⇒ ⇒ ⇒
+tantivy.workspace = true
 tokio.workspace = true
 tower-http.workspace = true
 tracing.workspace = true

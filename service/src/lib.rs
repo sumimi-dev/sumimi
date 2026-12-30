@@ -18,6 +18,7 @@ pub mod debug;
 pub mod error;
 pub mod event_id;
 pub mod favicon;
+pub mod fts;
 pub mod geo;
 pub mod import;
 pub mod instance;

@@ -679,6 +679,48 @@ impl Storage for Db {
         self.with_read(|conn| crate::otel_db::otel_traces(conn, query, &dialect))
     }
 
+    fn otel_search(
+        &self,
+        org: &str,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<crate::otel::OtelSearchHit>> {
+        self.ensure_org(org)?;
+        let cold = self.cold().clone();
+        let tree = cold.otel_dir(org);
+        // **The indexes of the parts** ⇒ ⇒ — one per part ⇒ ⇒ — and the
+        // parts that have none are not searched ⇒ ⇒ ⇒.
+        let parts = crate::fts::parts_of(&tree);
+        if parts.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.with_read(|conn| {
+            let hits = crate::fts::search(&parts, query, limit)?;
+            let mut out = Vec::new();
+            for hit in hits {
+                // **The body comes from the shard** ⇒ ⇒ — the index says
+                // which row ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                let part_dir = tree.join(&hit.part);
+                let body = crate::fts::bodies(conn, &part_dir, &hit.file, &[hit.row])?
+                    .into_iter()
+                    .next()
+                    .and_then(|(_, body)| body);
+                out.push(crate::otel::OtelSearchHit {
+                    score: hit.score,
+                    moment: hit.moment,
+                    severity: hit.severity,
+                    route: hit.route,
+                    resource_id: hit.resource,
+                    trace_id: hit.trace,
+                    day: hit.day,
+                    body,
+                    built_at: hit.built_at,
+                });
+            }
+            Ok(out)
+        })
+    }
+
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {
         // **The orgs' files are attached first** ⇒ ⇒ — the checks go into the
         // org's file ⇒ ⇒ ⇒.
@@ -829,7 +871,35 @@ impl Storage for Db {
         let cold = self.cold().clone();
         let today = crate::db::now().date();
         let orgs = self.attached_orgs();
-        self.with_write(|conn| crate::cold::merge_due(conn, &cold, &orgs, grace_days, today))
+        let mut folded = Vec::new();
+        let merged = self.with_write(|conn| {
+            crate::cold::merge_due(conn, &cold, &orgs, grace_days, today, &mut folded)
+        })?;
+        // **The parts' indexes are built after the lock is free** ⇒ ⇒ — the
+        // ⇒ ⇒ build reads the shards ⇒ ⇒ ⇒ — and it takes minutes ⇒ ⇒ ⇒ ⇒
+        // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        if !folded.is_empty() {
+            self.with_read(|conn| {
+                for part in &folded {
+                    match crate::fts::build_part(conn, part) {
+                        Ok(Some(built)) => tracing::info!(
+                            part = %part.display(),
+                            rows = built.rows,
+                            bytes = built.bytes,
+                            "the part's index was built"
+                        ),
+                        Ok(None) => {}
+                        Err(error) => tracing::warn!(
+                            part = %part.display(),
+                            error = %error,
+                            "the part's index could not be built"
+                        ),
+                    }
+                }
+                Ok::<_, anyhow::Error>(())
+            })?;
+        }
+        Ok(merged)
     }
 
     fn delete_before(

@@ -1367,6 +1367,18 @@ pub fn delete_shards_before(
             std::fs::remove_file(&path)?;
             removed.push(path);
         }
+        // **The part's index goes with its shards** ⇒ ⇒ — the index is
+        // derived from them ⇒ ⇒ — and a shard that went leaves the index
+        // pointing at a file that is not there ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        let holds_shards = std::fs::read_dir(&part)?.any(|entry| {
+            entry
+                .ok()
+                .map(|entry| entry.path().extension().and_then(|e| e.to_str()) == Some("parquet"))
+                .unwrap_or(false)
+        });
+        if !holds_shards {
+            crate::fts::drop_part(&part);
+        }
         // The part goes when it holds nothing any more.
         if std::fs::read_dir(&part)?.next().is_none() {
             std::fs::remove_dir(&part)?;
@@ -2385,18 +2397,19 @@ pub fn merge_due(
     orgs: &[String],
     grace_days: i64,
     today: NaiveDate,
+    folded: &mut Vec<PathBuf>,
 ) -> Result<Vec<PathBuf>> {
     let last = today - Duration::days(grace_days + 1);
     let mut merged = Vec::new();
     for id in crate::db::site_ids(conn)? {
-        merged.extend(merge_tree(conn, cold, &id, last)?);
+        merged.extend(merge_tree(conn, cold, &id, last, folded)?);
     }
     // **The uptime's tree is the org's** ⇒ ⇒ — one tree per org ⇒ ⇒ ⇒.
     for org in orgs {
-        merged.extend(merge_tree(conn, cold, &cold.uptime_key(org), last)?);
+        merged.extend(merge_tree(conn, cold, &cold.uptime_key(org), last, folded)?);
         // **The telemetry's tree is the org's too** ⇒ ⇒ — one tree per org
         // ⇒ ⇒ and it is merged the same way ⇒ ⇒ ⇒.
-        merged.extend(merge_tree(conn, cold, &cold.otel_key(org), last)?);
+        merged.extend(merge_tree(conn, cold, &cold.otel_key(org), last, folded)?);
     }
     Ok(merged)
 }
@@ -2408,6 +2421,7 @@ fn merge_tree(
     cold: &Cold,
     id: &str,
     last: NaiveDate,
+    folded: &mut Vec<PathBuf>,
 ) -> Result<Vec<PathBuf>> {
     let mut merged = Vec::new();
     {
@@ -2442,7 +2456,12 @@ fn merge_tree(
             {
                 continue;
             }
-            merged.extend(merge_directory(conn, &cold.part_dir(id, part))?);
+            let part_dir = cold.part_dir(id, part);
+            merged.extend(merge_directory(conn, &part_dir)?);
+            // **The part's index is built after the lock is free** ⇒ ⇒ — a
+            // ⇒ ⇒ build takes minutes ⇒ ⇒ and the lock is the product's ⇒ ⇒
+            // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            folded.push(part_dir);
         }
     }
     Ok(merged)
