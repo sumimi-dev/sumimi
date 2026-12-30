@@ -54,7 +54,8 @@ if [ "$1" = "--corpus" ]; then
         FROM agent_event WHERE kind = 'message' GROUP BY 1 ORDER BY 2 DESC LIMIT 10;"
     dudb --db "$corpus" sql -- "
         SELECT tool_name, count(*) AS calls,
-               count(*) FILTER (WHERE is_error) AS failed
+               count(*) FILTER (WHERE status = 'failed') AS failed,
+               count(*) FILTER (WHERE status = 'blocked_by_user') AS refused
         FROM agent_event WHERE kind = 'tool_call' GROUP BY 1 ORDER BY 3 DESC LIMIT 10;"
     dudb --db "$corpus" sql -- "
         SELECT c.tool_name, COALESCE(c.ts, m.ts) AS called_at

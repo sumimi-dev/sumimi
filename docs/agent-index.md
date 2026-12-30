@@ -21,7 +21,7 @@ this document a requirements document as well — **its state**:
 | **partial** | it runs, but the answer is bounded by a gap named in the same block |
 | **needs** | the design exists, the piece is not built; §7 says which one |
 
-**Every SQL here was run against the real corpus** — 666,029 rows, 142
+**Every SQL here was run against the real corpus** — 552,023 rows, 142
 sessions, 37 conversations, 534 sub-agents, four producers, 2026-05-05 to
 2026-12-29 — with the product's own DuckDB (`dudb`). The timings quoted
 are from those runs. A query in this document that has not been run does
@@ -195,11 +195,11 @@ questions without reading the payload are still columns — `tool_name`,
 
 | | |
 |---|---|
-| rows | 666,029 (`message` 344,934 · `tool_call` 124,310 · `meta` 99,854 · `thinking` 55,093 · `text` 41,699 · `compaction` 139) |
+| rows | 552,023 (`message` 224,769 · `tool_call` 126,490 · `meta` 102,015 · `thinking` 56,353 · `text` 42,254 · `compaction` 142) |
 | producers | `claude_code` 664,957 · `opencode` 506 · `codex` 364 · `pi` 202 |
 | sessions | 142 · conversations (`slug`) 37 · sub-agents (`agent_id`) 534 |
 | span | 2026-05-05 → 2026-12-29 |
-| size | 122.7 MB of Parquet |
+| size | **105.1 MB** of Parquet (20.3x of the raw) |
 
 ### 1.4 The names — `src_id`, `message_id`, `response_id`
 
@@ -380,8 +380,8 @@ shared; the grain is not.**
 
 | key | distinct | rows | collisions |
 |---|---|---|---|
-| `(producer, src_id)` | 366,016 | 666,029 | **300,013** |
-| `(producer, src_id, kind, ord)` | 586,801 | 666,029 | **79,228** |
+| `(producer, src_id)` | 246,300 | 552,023 | **305,723** |
+| `(producer, src_id, kind, ord)` | 471,016 | 471,016 (the rows with an id) | **0** |
 
 **Both are wrong on their own.** The first is not unique — in Claude
 Code and Pi the message row and its blocks share one `src_id`. The
@@ -390,13 +390,13 @@ those are:
 
 | producer | rows with no source id | what they are |
 |---|---|---|
-| `claude_code` | 79,085 (11.9%) | the metadata lines (`ai-title`, `file-history-snapshot`, …) |
-| `codex` | 128 (35.2%) | 68 tool calls (the id is in `call_id`) · 52 metadata · 8 messages and texts |
+| `claude_code` | 80,679 (14.7%) | the metadata lines (`ai-title`, `file-history-snapshot`, …) |
+| `codex` | 297 (36.1%) | 84 tool calls (the id is in `call_id`) · 205 metadata · 4 messages · 4 texts |
 | `pi` | 11 (5.4%) | the metadata lines |
-| `opencode` | 11 (2.2%) | the metadata lines |
+| `opencode` | 20 (3.4%) | the metadata lines |
 
-**So: a row is named by `(producer, src_id, kind, ord)`, and 79,235
-rows (11.9%) have no source id to name it with.** Those rows are the
+**So: a row is named by `(producer, src_id, kind, ord)`, and 81,007
+rows (14.7%) have no source id to name it with.** Those rows are the
 metadata — the title, the permission mode, the last prompt, the file
 snapshot — and they are reachable by `(producer, session_id, msg_type)`
 instead.
@@ -552,8 +552,8 @@ LIMIT 50;
 
 *works, for Claude Code and Pi* — they put the block under the message's
 id, so the blocks of a message are one predicate away, not a join. This
-is the single most useful join in the table, and it covers 96,367 of the
-96,429 blocks in this corpus.
+is the single most useful join in the table, and it covers 224,016 of
+the 225,097 blocks in this corpus.
 
 **The one form that covers all three producers that have a tree:**
 
@@ -1445,11 +1445,11 @@ denominator becomes every row in the table.
 is the **empty string**, not NULL. `tool_name <> ''` is the honest
 predicate, and `kind = 'tool_call'` is the better one.
 
-**4. `meta` rows have no timestamp.** 99,259 of 99,525 rows have `ts` is
+**4. `meta` rows have no timestamp.** 101,715 of 102,015 rows have `ts` is
 NULL. A time filter silently drops the metadata — the titles, the
 permission modes, the last prompts, the file snapshots.
 
-**5. `meta` rows have no `src_id` for most of them.** 78,889 rows carry
+**5. `meta` rows have no `src_id` for most of them.** 81,007 rows carry
 an empty `src_id`. Joining metadata on `src_id` pairs unrelated lines.
 Identify them by `session_id` + `msg_type` instead.
 
@@ -1472,7 +1472,7 @@ price table, with its provenance.
 designed and not written. A "sub-agent's own session" query that relies
 on it returns nothing today.
 
-**10. The search is a scan.** `LIKE '%x%'` over 664,047 rows cannot use
+**10. The search is a scan.** `LIKE '%x%'` over 552,023 rows cannot use
 an index. It is 5–9 ms today and it is the query that will hurt first.
 
 **11. A rejection is not a failure.** `body` on a rejected tool call
@@ -1903,7 +1903,7 @@ the corpus is exactly what the collector managed to read.
 
 ### 7.8 The session edge (`parent_session_id`)
 
-**The gap.** `parent_session_id` is empty for all 664,047 rows. OpenCode
+**The gap.** `parent_session_id` is empty for all 552,023 rows. OpenCode
 gives a sub-agent its own session and hangs it under the parent session;
 that edge is designed and not written.
 
