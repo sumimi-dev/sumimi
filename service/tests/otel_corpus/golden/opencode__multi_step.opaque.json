@@ -1,0 +1,14 @@
+[
+ {
+  "signal": "opaque",
+  "source": "001_v1_traces.bin",
+  "bytes": 2,
+  "strings": []
+ },
+ {
+  "signal": "opaque",
+  "source": "003_v1_traces.bin",
+  "bytes": 2,
+  "strings": []
+ }
+]
