@@ -104,6 +104,15 @@ pub struct OtelReadQuery {
     /// **The attribute the series are grouped by** — `http.route` and the
     /// like.
     pub group_by: Option<String>,
+    /// **The window the comparison is against** — the start, in milliseconds
+    /// since the epoch.
+    ///
+    /// ⇒ ⇒ **It is the window before, by default** ⇒ ⇒ — the one that is
+    /// just as long and just before this one ⇒ ⇒ ⇒ — and the reader may
+    /// name another one ⇒ ⇒ ⇒.
+    pub compare_start_at: Option<i64>,
+    /// The end of that window, in milliseconds since the epoch.
+    pub compare_end_at: Option<i64>,
     /// **The signal the facet is about** — `logs`, `spans`, `metrics` or
     /// `profiles`.
     pub signal: Option<String>,
@@ -904,26 +913,16 @@ pub async fn facet(
     let window = Window::of(&query)?;
     let mut request = query_of(&org, &window, &query)?;
     let signal = signal_of(query.signal.as_deref())?;
-    let attribute = query
-        .attribute
-        .as_deref()
-        .map(|name| name.trim())
-        .filter(|name| !name.is_empty())
-        .ok_or_else(|| ApiError::BadRequest("the facet needs an attribute".into()))?;
+    let attribute = attribute_of(query.attribute.as_deref())?;
     // **The white list is the fence** ⇒ ⇒ — and the name is checked before it
     // goes into the statement as a literal ⇒ ⇒ ⇒.
-    if !crate::otel::is_attribute_key(attribute) {
-        return Err(ApiError::BadRequest(
-            "the attribute's name is not a name".into(),
-        ));
-    }
-    if !crate::otel_filter::is_whitelisted(signal, attribute) {
+    if !crate::otel_filter::is_whitelisted(signal, &attribute) {
         return Err(ApiError::BadRequest(format!(
             "`{attribute}` is not one of the attributes that may be grouped by"
         )));
     }
     request.facet_signal = Some(signal);
-    request.facet_attribute = Some(attribute.to_string());
+    request.facet_attribute = Some(attribute.clone());
     request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let values = state
         .storage
@@ -934,6 +933,104 @@ pub async fn facet(
         "attribute": attribute,
         "values": values,
     })))
+}
+
+/// `GET /api/otel/compare` — **two windows, and the difference**.
+///
+/// ⇒ ⇒ **The question** ⇒ ⇒ — "what did this window have that the last one
+/// did not" ⇒ ⇒ ⇒ — and it is asked of one attribute ⇒ ⇒ ⇒ — the same one
+/// the facet groups by ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The window before is the one just before** ⇒ ⇒ — just as long, just
+/// before ⇒ ⇒ ⇒ — and the reader may name another one ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The two counts are here too** ⇒ ⇒ — so the reader can see what the
+/// difference is made of ⇒ ⇒ ⇒.
+pub async fn compare(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(query): Query<OtelReadQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let org = org_of(&state, &user)?;
+    let window = Window::of(&query)?;
+    let mut request = query_of(&org, &window, &query)?;
+    let signal = signal_of(query.signal.as_deref())?;
+    let attribute = attribute_of(query.attribute.as_deref())?;
+    request.facet_signal = Some(signal);
+    request.facet_attribute = Some(attribute.clone());
+    request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+
+    // **The window before** ⇒ ⇒ — the one that is just as long and just
+    // before this one ⇒ ⇒ ⇒ — unless the reader names another one ⇒ ⇒ ⇒.
+    let (compare_start, compare_end) = match (query.compare_start_at, query.compare_end_at) {
+        (Some(start), Some(end)) => (start * 1_000_000, end * 1_000_000),
+        _ => (
+            window.start_nanos - (window.end_nanos - window.start_nanos),
+            window.start_nanos,
+        ),
+    };
+    let mut before = request.clone();
+    before.start_nanos = compare_start;
+    before.end_nanos = compare_end;
+
+    let now = state
+        .storage
+        .otel_facet(&request)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+    let was = state
+        .storage
+        .otel_facet(&before)
+        .map_err(|error| ApiError::Internal(error.to_string()))?;
+
+    // **The two lists are joined by their value** ⇒ ⇒ — and a value that is
+    // in only one of them is still a value ⇒ ⇒ ⇒.
+    let mut counts: std::collections::BTreeMap<String, (i64, i64)> = Default::default();
+    for value in &now {
+        counts.insert(value.value.clone(), (value.records, 0));
+    }
+    for value in &was {
+        let entry = counts.entry(value.value.clone()).or_insert((0, 0));
+        entry.1 = value.records;
+    }
+    let mut values: Vec<crate::otel::OtelCompare> = counts
+        .into_iter()
+        .map(|(value, (now, before))| crate::otel::OtelCompare {
+            value,
+            now,
+            before,
+            change: now - before,
+        })
+        .collect();
+    // **The biggest rise first** ⇒ ⇒ — and the falls are after it ⇒ ⇒ ⇒ —
+    // because that is the order the reader is looking for ⇒ ⇒ ⇒.
+    values.sort_by(|one, other| {
+        other
+            .change
+            .cmp(&one.change)
+            .then_with(|| one.value.cmp(&other.value))
+    });
+    Ok(Json(serde_json::json!({
+        "signal": signal.name(),
+        "attribute": attribute,
+        "window": crate::otel::OtelWindow { start: window.start_nanos, end: window.end_nanos },
+        "compare": crate::otel::OtelWindow { start: compare_start, end: compare_end },
+        "values": values,
+    })))
+}
+
+/// **The attribute the reader named** — and it has to be one the white list
+/// has.
+fn attribute_of(name: Option<&str>) -> Result<String, ApiError> {
+    let name = name
+        .map(|name| name.trim())
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| ApiError::BadRequest("the facet needs an attribute".into()))?;
+    if !crate::otel::is_attribute_key(name) {
+        return Err(ApiError::BadRequest(
+            "the attribute's name is not a name".into(),
+        ));
+    }
+    Ok(name.to_string())
 }
 
 /// `GET /api/otel/metrics` — **the metric points**, the newest first.

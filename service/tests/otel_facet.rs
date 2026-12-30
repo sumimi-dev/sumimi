@@ -294,6 +294,10 @@ async fn the_endpoint_answers_the_facet() {
         std::time::Duration::from_millis(200),
         1000,
     );
+    // **The writer stops when the test ends** ⇒ ⇒ — and it stops when the
+    // test *fails* too ⇒ ⇒ ⇒ — because a test that hangs is a test that
+    // says nothing ⇒ ⇒ ⇒.
+    let _guard = WriterGuard(writer.clone());
     let instance = std::sync::Arc::new(
         sumimi_service::instance::SqliteInstance::open_in_memory().unwrap(),
     );
@@ -357,4 +361,14 @@ async fn the_endpoint_answers_the_facet() {
 
     writer.shutdown();
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **The writer stops when the guard is dropped** ⇒ ⇒ — and the guard is
+/// dropped when the test ends, or when it fails ⇒ ⇒ ⇒.
+struct WriterGuard(sumimi_service::writer::Writer);
+
+impl Drop for WriterGuard {
+    fn drop(&mut self) {
+        self.0.shutdown();
+    }
 }

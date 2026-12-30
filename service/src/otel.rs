@@ -1184,7 +1184,7 @@ pub struct OtelResource {
 /// last ones are lost ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The moment goes over the
 /// wire as text** ⇒ ⇒ ⇒ ⇒ ⇒ — which is what OTLP does with its own 64-bit
 /// integers ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-fn nanos_as_text<S>(value: &i64, serializer: S) -> Result<S::Ok, S::Error>
+pub fn nanos_as_text<S>(value: &i64, serializer: S) -> Result<S::Ok, S::Error>
 where
     S: serde::Serializer,
 {
@@ -2422,6 +2422,39 @@ pub struct OtelFacet {
     pub value: String,
     /// How many records carry it.
     pub records: i64,
+}
+
+/// **A window of the comparison** — the two moments.
+///
+/// ⇒ ⇒ **The moments go over the wire as text** ⇒ ⇒ — the nanoseconds do
+/// not fit in a JSON number ⇒ ⇒ ⇒ — and that is what OTLP does with its own
+/// 64-bit integers ⇒ ⇒ ⇒.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelWindow {
+    /// The start of the window — nanoseconds.
+    #[serde(serialize_with = "nanos_as_text")]
+    pub start: i64,
+    /// The end of the window — nanoseconds.
+    #[serde(serialize_with = "nanos_as_text")]
+    pub end: i64,
+}
+
+/// **One value of the comparison** — what it is now, what it was, and the
+/// difference.
+///
+/// ⇒ ⇒ **The change is the whole point** ⇒ ⇒ — "what did this window have
+/// that the last one did not" ⇒ ⇒ ⇒ — so the two counts are here too, and
+/// the reader can see what the difference is made of ⇒ ⇒ ⇒.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtelCompare {
+    /// The value of the attribute.
+    pub value: String,
+    /// How many records carry it in this window.
+    pub now: i64,
+    /// How many carried it in the window before.
+    pub before: i64,
+    /// **The difference** — `now` minus `before`.
+    pub change: i64,
 }
 
 /// **The number as text** — the same on every engine.
