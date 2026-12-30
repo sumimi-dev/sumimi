@@ -16,11 +16,18 @@ name: publish
 #                release** ⇒ ⇒ ⇒ one version, one place ⇒ ⇒ ⇒
 #   by hand      to publish later
 #
-# **The name of this file is `publish.yml`** ⇒ ⇒ ⇒ because that is what
-# crates.io's trusted publishing asks for: the trusted publisher of each
-# crate names the workflow file by name ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the file's name and
-# the config's name are one thing** ⇒⇒⇒ ⇒⇒⇒ **⇒ so this file is not to be
-# renamed without changing the config on crates.io** ⇒⇒⇒.
+# **The name of this file is `publish-crates.yml`** ⇒ ⇒ ⇒ because that is
+# what crates.io's trusted publishing asks for: the trusted publisher of
+# each crate names the workflow file by name ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the file's name
+# and the config's name are one thing** ⇒⇒⇒ ⇒⇒⇒ **⇒ so this file is not to
+# be renamed without changing the config on crates.io** ⇒⇒⇒.
+#
+# **It was `publish.yml`, and the tag could not publish anything** ⇒ ⇒ — the
+# config on crates.io had been waiting for a file of this name since the
+# day it was made ⇒ ⇒ ⇒ — and the crates of v0.22.0 went out by hand
+# instead ⇒ ⇒ ⇒. **The name is the one the config says** ⇒ ⇒ ⇒ (and it
+# is the one the family says: `publish-container.yml` · `publish-jsr.yml`
+# · `publish-npm.yml`) ⇒ ⇒ ⇒.
 #
 # **The debt that is gone** — the crates on crates.io were the `0.3.x` line
 # while the product was at `0.22.0` ⇒ ⇒ ⇒ and they stayed there because the
