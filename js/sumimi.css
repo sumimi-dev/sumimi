@@ -1189,6 +1189,9 @@ p {
   min-width: 0;
   min-height: 0;
   flex-direction: column;
+  /* **The panel slides over this column** ⇒ ⇒ — it is beside the list, not
+     ⇒ ⇒ under it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+  position: relative;
 }
 
 /* **The two panes** — the logs and the metrics ⇒ ⇒ — one at a time ⇒ ⇒ ⇒
@@ -5262,4 +5265,129 @@ p {
   font-family: var(--mono);
   font-size: 11px;
   color: var(--text-muted);
+}
+
+/* **The panel** ⇒ ⇒ — the row's own detail ⇒ ⇒ — on the right ⇒ ⇒ ⇒ —
+   ⇒ ⇒ ⇒ and it slides over the page ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+.otel-panel {
+  display: none;
+}
+.otel-panel.is-open {
+  display: block;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 46vw);
+  overflow: auto;
+  background: var(--panel, var(--surface));
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.28);
+  padding: 14px 16px;
+  z-index: 30;
+}
+.otel-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.otel-panel-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.otel-panel-body {
+  padding-top: 10px;
+}
+.otel-panel-body-text {
+  margin: 10px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.otel-panel-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 0 4px;
+}
+.otel-panel-tab {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 3px 8px;
+}
+.otel-panel-tab.is-on {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.otel-panel-raw {
+  margin-top: 12px;
+}
+.otel-panel-raw summary {
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.otel-panel-raw pre {
+  margin: 8px 0 0;
+  max-height: 40vh;
+  overflow: auto;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.otel-panel-empty {
+  padding: 16px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* **The waterfall** ⇒ ⇒ — the chain as it happened ⇒ ⇒ — the bars by their
+   ⇒ ⇒ moments ⇒ ⇒ ⇒ — the children under their parent ⇒ ⇒ ⇒. */
+.otel-waterfall-host:empty {
+  display: none;
+}
+.otel-waterfall {
+  padding: 6px 0 2px;
+}
+.otel-waterfall-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 18px;
+}
+.otel-waterfall-name {
+  flex: 0 0 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.otel-waterfall-track {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  background: linear-gradient(var(--border), var(--border)) no-repeat center / 100% 1px;
+}
+.otel-waterfall-bar {
+  position: absolute;
+  top: 1px;
+  height: 10px;
+  min-width: 2px;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+  padding: 0;
+}
+.otel-waterfall-bar.is-failed {
+  outline: 1px solid var(--neg);
+  outline-offset: 1px;
 }

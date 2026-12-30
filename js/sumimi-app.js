@@ -174,6 +174,25 @@
     'otel.emptyWindow': { en: 'Nothing in this window', zh: '这个窗口里什么都没有', ja: 'このウィンドウには何もない', es: 'Nada en esta ventana' },
     'otel.logCount': { en: 'logs', zh: '条日志', ja: '件のログ', es: 'registros' },
     'otel.errorCount': { en: 'errors', zh: '个错误', ja: '件のエラー', es: 'errores' },
+    'otel.record': { en: 'the record', zh: '这一行', ja: 'この行', es: 'la fila' },
+    'otel.close': { en: 'Close', zh: '关闭', ja: '閉じる', es: 'Cerrar' },
+    'otel.overview': { en: 'Overview', zh: '概览', ja: '概要', es: 'Resumen' },
+    'otel.parsed': { en: 'Parsed', zh: '逐字段', ja: 'フィールド', es: 'Campos' },
+    'otel.infrastructure': { en: 'Infrastructure', zh: '基础设施', ja: 'インフラ', es: 'Infraestructura' },
+    'otel.raw': { en: 'the raw row', zh: '原始数据', ja: '生データ', es: 'la fila cruda' },
+    'otel.noAttributes': { en: 'it carries no attributes', zh: '它没有属性', ja: '属性はありません', es: 'no lleva atributos' },
+    'otel.eventName': { en: 'event_name', zh: '事件名', ja: 'イベント名', es: 'event_name' },
+    'otel.parent': { en: 'parent_span_id', zh: '父 span', ja: '親 span', es: 'parent_span_id' },
+    'otel.kind': { en: 'kind', zh: '类型', ja: '種別', es: 'tipo' },
+    'otel.duration': { en: 'duration', zh: '耗时', ja: '所要時間', es: 'duración' },
+    'otel.status': { en: 'status', zh: '状态', ja: '状態', es: 'estado' },
+    'otel.severity': { en: 'severity', zh: '严重级别', ja: '重大度', es: 'severidad' },
+    'otel.time': { en: 'time', zh: '时间', ja: '時刻', es: 'hora' },
+    'otel.trace': { en: 'trace_id', zh: 'trace id', ja: 'trace id', es: 'trace_id' },
+    'otel.span': { en: 'span_id', zh: 'span id', ja: 'span id', es: 'span_id' },
+    'otel.scope': { en: 'scope', zh: 'scope', ja: 'scope', es: 'scope' },
+    'otel.observed': { en: 'observed', zh: '观测时刻', ja: '観測時刻', es: 'observado' },
+    'otel.service': { en: 'service', zh: '服务', ja: 'サービス', es: 'servicio' },
     'otel.stripLabel': { en: 'The volume of the window: {n} logs, {m} errors', zh: '窗口的量：{n} 条日志，{m} 个错误', ja: 'ウィンドウの量：{n} 件のログ、{m} 件のエラー', es: 'El volumen de la ventana: {n} registros, {m} errores' },
     'otel.sev.fatal': { en: 'FATAL', zh: 'FATAL', ja: 'FATAL', es: 'FATAL' },
     'otel.sev.error': { en: 'ERROR', zh: 'ERROR', ja: 'ERROR', es: 'ERROR' },
@@ -991,6 +1010,9 @@
     otelSearch: '',
     otelFullText: '',
     otelHits: null,
+    /** **The row the reader is looking at** ⇒ ⇒ — the log or the span ⇒ ⇒ —
+     * ⇒ ⇒ and the panel shows it whole ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelDetail: null,
     /** **The reader's own conditions** ⇒ ⇒ — the filter's own language ⇒ ⇒
      * ⇒ — `http.status_code >= 500 and http.route = /checkout` ⇒ ⇒ ⇒. */
     otelFilter: '',
@@ -5631,12 +5653,18 @@
     // ⇒ — and the comparison with the window before ⇒ ⇒ ⇒.
     logPane.appendChild(otelFacetPanel());
     logPane.appendChild(el('div', { class: 'otel-trace', id: 'sumimi-otel-trace' }));
+    // **The waterfall** ⇒ ⇒ — the chain as it happened ⇒ ⇒ — under the
+    // ⇒ ⇒ facts of the chain ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    logPane.appendChild(el('div', { class: 'otel-waterfall-host', id: 'sumimi-otel-waterfall' }));
     logPane.appendChild(el('div', { class: 'otel-logs', id: 'sumimi-otel-logs' }));
     // **The foot of the list** ⇒ ⇒ — what it is showing, and the cursor ⇒ ⇒
     // (both of them stay on the screen ⇒ ⇒ — the list scrolls, they do not
     // ⇒ ⇒ ⇒).
     logPane.appendChild(el('div', { class: 'otel-logs-foot', id: 'sumimi-otel-logs-foot' }));
     col.appendChild(logPane);
+    // **The panel** ⇒ ⇒ — the row's own detail ⇒ ⇒ — on the right ⇒ ⇒ ⇒.
+    var panel = el('aside', { class: 'otel-panel', id: 'sumimi-otel-panel' });
+    col.appendChild(panel);
     // **The metrics** — the names, and the one that is drawn.
     var metricPane = el('div', { class: 'otel-pane', id: 'sumimi-otel-pane-metrics' });
     metricPane.appendChild(el('div', { class: 'otel-metrics', id: 'sumimi-otel-metrics' }));
@@ -5846,6 +5874,7 @@
 
   /** Draw everything the page shows — **the data is already in the state.** */
   function paintOtel() {
+    paintOtelPanel();
     paintOtelTiles();
     paintOtelShape();
     paintOtelFilters();
@@ -5966,6 +5995,246 @@
       }
       host.appendChild(row);
     });
+  }
+
+  /**
+   * **The panel** ⇒ ⇒ — the row's own detail ⇒ ⇒ — on the right ⇒ ⇒ ⇒ —
+   * and the log and the span share it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function paintOtelPanel() {
+    var holder = document.getElementById('sumimi-otel-panel');
+    if (!holder) return;
+    clear(holder);
+    var detail = state.otelDetail;
+    if (!detail) return;
+    holder.classList.add('is-open');
+    var head = el('div', { class: 'otel-panel-head' }, [
+      el('span', { class: 'otel-panel-title', text: detail.kind === 'span' ? t('otel.span') : t('otel.record') }),
+      el('button', {
+        type: 'button',
+        class: 'btn btn-ghost btn-sm otel-panel-close',
+        text: t('otel.close'),
+        onclick: function () {
+          state.otelDetail = null;
+          paintOtelLogs();
+          paintOtelPanel();
+        }
+      })
+    ]);
+    holder.appendChild(head);
+    holder.appendChild(detail.kind === 'span' ? otelSpanPanel() : otelLogPanel());
+  }
+
+  /**
+   * **The record's own detail** ⇒ ⇒ — the facts, the attributes and the
+   * ⇒ ⇒ raw text ⇒ ⇒ ⇒.
+   */
+  function otelLogPanel() {
+    var detail = state.otelDetail;
+    var logs = (state.otel && state.otel.logs) || [];
+    var log = null;
+    logs.forEach(function (row) { if (otelLogKey(row) === detail.key) log = row; });
+    if (!log) return el('div', { class: 'otel-panel-empty', text: t('otel.noLogs') });
+    var facts = [];
+    facts.push({ name: t('otel.time'), value: otelStamp(log.timestamp) });
+    if (log.severity_text) facts.push({ name: t('otel.severity'), value: log.severity_text });
+    if (log.event_name) facts.push({ name: t('otel.eventName'), value: log.event_name });
+    if (log.trace_id) facts.push({ name: t('otel.trace'), value: log.trace_id });
+    if (log.span_id) facts.push({ name: t('otel.span'), value: log.span_id });
+    if (log.scope_name) facts.push({ name: t('otel.scope'), value: log.scope_name });
+    if (log.resource_id) facts.push({ name: 'resource_id', value: log.resource_id });
+    var attributes = otelAttributes(log.attributes);
+    return el('div', { class: 'otel-panel-body' }, [
+      el('div', { class: 'otel-detail-grid' }, facts.map(function (fact) {
+        return el('div', { class: 'otel-detail-row' }, [
+          el('span', { class: 'otel-detail-name', text: fact.name }),
+          el('span', { class: 'otel-detail-value num', text: fact.value })
+        ]);
+      })),
+      log.body ? el('p', { class: 'otel-panel-body-text', text: log.body }) : null,
+      attributes ? el('p', { class: 'otel-detail-attributes' }, [
+        el('b', { class: 'otel-detail-label', text: t('otel.attributes') }),
+        el('span', { text: attributes })
+      ]) : null,
+      el('details', { class: 'otel-panel-raw' }, [
+        el('summary', { text: t('otel.raw') }),
+        el('pre', { class: 'num', text: JSON.stringify(log, null, 2) })
+      ])
+    ]);
+  }
+
+  /**
+   * **The span's own detail** ⇒ ⇒ — three pages ⇒ ⇒ — the whole of it, the
+   * ⇒ ⇒ fields, and the machine it ran on ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelSpanPanel() {
+    var detail = state.otelDetail;
+    var spans = (state.otel && state.otel.spans) || [];
+    var span = null;
+    spans.forEach(function (row) { if (row.span_id === detail.span_id) span = row; });
+    if (!span) return el('div', { class: 'otel-panel-empty', text: t('otel.tracesEmpty') });
+    var tabs = ['otel.overview', 'otel.parsed', 'otel.infrastructure'];
+    var page = detail.page || 'otel.overview';
+    var head = el('div', { class: 'otel-panel-tabs' }, tabs.map(function (name) {
+      return el('button', {
+        type: 'button',
+        class: 'otel-panel-tab' + (page === name ? ' is-on' : ''),
+        text: t(name),
+        onclick: function () {
+          state.otelDetail = { kind: 'span', span_id: span.span_id, page: name };
+          paintOtelPanel();
+        }
+      });
+    }));
+    var body = null;
+    if (page === 'otel.parsed') {
+      var attributes = otelAttributes(span.attributes);
+      body = el('div', { class: 'otel-panel-body' }, [
+        attributes ? el('p', { class: 'otel-detail-attributes' }, [
+          el('b', { class: 'otel-detail-label', text: t('otel.attributes') }),
+          el('span', { text: attributes })
+        ]) : el('p', { class: 'otel-panel-empty', text: t('otel.noAttributes') })
+      ]);
+    } else if (page === 'otel.infrastructure') {
+      var meta = otelResourceNames()[span.resource_id] || {};
+      body = el('div', { class: 'otel-panel-body' }, [
+        el('div', { class: 'otel-detail-grid' }, [
+          el('div', { class: 'otel-detail-row' }, [
+            el('span', { class: 'otel-detail-name', text: 'resource_id' }),
+            el('span', { class: 'otel-detail-value num', text: span.resource_id || '—' })
+          ]),
+          el('div', { class: 'otel-detail-row' }, [
+            el('span', { class: 'otel-detail-name', text: t('otel.service') }),
+            el('span', { class: 'otel-detail-value num', text: meta.name || '—' })
+          ])
+        ])
+      ]);
+    } else {
+      var facts = [
+        { name: t('otel.span'), value: span.span_id || '—' },
+        { name: t('otel.parent'), value: span.parent_span_id || '—' },
+        { name: t('otel.kind'), value: span.kind || '—' },
+        { name: t('otel.time'), value: otelStamp(span.start_timestamp) },
+        { name: t('otel.duration'), value: otelSpanLength(span) },
+        { name: t('otel.status'), value: span.status_message || String(span.status_code || '—') }
+      ];
+      body = el('div', { class: 'otel-panel-body' }, [
+        el('div', { class: 'otel-detail-grid' }, facts.map(function (fact) {
+          return el('div', { class: 'otel-detail-row' }, [
+            el('span', { class: 'otel-detail-name', text: fact.name }),
+            el('span', { class: 'otel-detail-value num', text: fact.value })
+          ]);
+        })),
+        el('details', { class: 'otel-panel-raw' }, [
+          el('summary', { text: t('otel.raw') }),
+          el('pre', { class: 'num', text: JSON.stringify(span, null, 2) })
+        ])
+      ]);
+    }
+    return el('div', {}, [head, body]);
+  }
+
+  /**
+   * **How long a span took** ⇒ ⇒ — its two moments ⇒ ⇒ — in milliseconds ⇒
+   * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelSpanLength(span) {
+    var start = otelMs(span.start_timestamp);
+    var end = span.end_timestamp ? otelMs(span.end_timestamp) : start;
+    if (!isFinite(start) || !isFinite(end) || end < start) return '—';
+    return String(Math.round(end - start)) + ' ms';
+  }
+
+  /**
+   * **The waterfall** ⇒ ⇒ — the chain as it happened ⇒ ⇒ — the spans by
+   * ⇒ ⇒ their moments ⇒ ⇒ ⇒ — the children under their parent ⇒ ⇒ ⇒ — and
+   * ⇒ ⇒ the records beside them ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function paintOtelWaterfall() {
+    var holder = document.getElementById('sumimi-otel-waterfall');
+    if (!holder) return;
+    clear(holder);
+    var spans = (state.otel && state.otel.spans) || [];
+    if (!spans.length) return;
+    var logs = (state.otel && state.otel.logs) || [];
+
+    var first = null;
+    var last = null;
+    spans.forEach(function (span) {
+      var start = otelMs(span.start_timestamp);
+      var end = span.end_timestamp ? otelMs(span.end_timestamp) : start;
+      if (!isFinite(start)) return;
+      if (first === null || start < first) first = start;
+      if (last === null || end > last) last = end;
+    });
+    if (first === null || last === null || last <= first) return;
+    var span = Math.max(1, last - first);
+
+    // **The colors of the services** ⇒ ⇒ — the same service is the same
+    // ⇒ ⇒ color everywhere ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var palette = ['#4d9dff', '#7c5cff', '#22b8a0', '#e8912d', '#e05c5c', '#3fb950'];
+    var colors = {};
+    spans.forEach(function (row) {
+      var name = otelServiceName(row.resource_id) || row.resource_id;
+      if (!colors[name]) colors[name] = palette[Object.keys(colors).length % palette.length];
+    });
+
+    // **The children under their parent** ⇒ ⇒ — and the ones with no parent
+    // ⇒ ⇒ are the roots ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var byParent = {};
+    spans.forEach(function (row) {
+      var key = row.parent_span_id || '';
+      if (!byParent[key]) byParent[key] = [];
+      byParent[key].push(row);
+    });
+    var logsBySpan = {};
+    logs.forEach(function (row) {
+      if (!row.span_id) return;
+      if (!logsBySpan[row.span_id]) logsBySpan[row.span_id] = [];
+      logsBySpan[row.span_id].push(row);
+    });
+
+    var rows = el('div', { class: 'otel-waterfall' });
+    var draw = function (row, depth) {
+      var start = otelMs(row.start_timestamp);
+      var end = row.end_timestamp ? otelMs(row.end_timestamp) : start;
+      var left = isFinite(start) ? ((start - first) / span) * 100 : 0;
+      var width = isFinite(start) && isFinite(end) ? Math.max(0.6, ((end - start) / span) * 100) : 0.6;
+      var color = colors[otelServiceName(row.resource_id) || row.resource_id] || '#4d9dff';
+      var failed = Number(row.status_code) === 2;
+      var bar = el('button', {
+        type: 'button',
+        class: 'otel-waterfall-bar' + (failed ? ' is-failed' : ''),
+        style: 'left:' + left.toFixed(2) + '%;width:' + width.toFixed(2) + '%;background:' + color,
+        title: row.name || '',
+        onclick: function () {
+          state.otelDetail = { kind: 'span', span_id: row.span_id, page: 'otel.overview' };
+          paintOtelPanel();
+        }
+      });
+      var line = el('div', { class: 'otel-waterfall-row' }, [
+        el('span', {
+          class: 'otel-waterfall-name',
+          style: 'padding-left:' + (depth * 12) + 'px',
+          text: row.name || row.span_id
+        }),
+        el('div', { class: 'otel-waterfall-track' }, [bar])
+      ]);
+      rows.appendChild(line);
+      (byParent[row.span_id] || []).forEach(function (child) { draw(child, depth + 1); });
+    };
+    (byParent[''] || []).forEach(function (row) { draw(row, 0); });
+    // **The spans whose parent is not there** ⇒ ⇒ — a chain that starts in
+    // ⇒ ⇒ the middle ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var drawn = {};
+    rows.querySelectorAll('.otel-waterfall-row').forEach(function (node) { drawn[node] = true; });
+    spans.forEach(function (row) {
+      if ((byParent[''] || []).indexOf(row) >= 0) return;
+      if (row.parent_span_id && byParent[row.parent_span_id]) return;
+      draw(row, 0);
+    });
+
+    holder.appendChild(rows);
   }
 
   /**
@@ -6382,7 +6651,9 @@
   function otelLogRow(log) {
     var band = otelBand(log.severity_number);
     var key = otelLogKey(log);
-    var open = !!state.otel.expanded[key];
+    // **The row is open when the panel is on it** ⇒ ⇒ — the panel is the
+    // ⇒ ⇒ detail ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var open = !!(state.otelDetail && state.otelDetail.kind === 'log' && state.otelDetail.key === key);
 
     var bones = [];
     if (log.state) bones.push(el('span', { class: 'otel-bone', text: log.state }));
@@ -6521,9 +6792,16 @@
 
   /** **Open one record, or close it.** */
   function otelToggleLog(key) {
-    if (state.otel.expanded[key]) delete state.otel.expanded[key];
-    else state.otel.expanded[key] = true;
+    // **The panel is the detail** ⇒ ⇒ — one way to see a row whole ⇒ ⇒ —
+    // ⇒ ⇒ ⇒ (not a second way) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var detail = state.otelDetail;
+    if (detail && detail.kind === 'log' && detail.key === key) {
+      state.otelDetail = null;
+    } else {
+      state.otelDetail = { kind: 'log', key: key };
+    }
     paintOtelLogs();
+    paintOtelPanel();
   }
 
   /** **The key of one record** — the moment, the resource and the body. */
@@ -7636,11 +7914,13 @@
       if (state.otelTrace !== trace) return;
       state.otel.spans = (answer && answer.spans) || [];
       otelTraceHeader();
+      paintOtelWaterfall();
     }).catch(function (error) {
       trace('✗ the spans: ' + errorMessage(error));
       if (state.otelTrace !== trace) return;
       state.otel.spans = [];
       otelTraceHeader();
+      paintOtelWaterfall();
     });
   }
 

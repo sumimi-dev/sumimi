@@ -260,6 +260,40 @@ async fn the_endpoint_answers_the_search() {
     writer.shutdown();
 }
 
+/// **The index is not rebuilt when nothing changed** — the fold rewrites the
+/// shard every cycle ⇒ ⇒ — and the rows do not change ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The manifest says what the index is of** ⇒ ⇒ — the shards' names ⇒
+/// ⇒ ⇒ — and it must not change when the index is not rebuilt ⇒ ⇒ ⇒ ⇒ ⇒.
+#[test]
+fn the_index_is_not_rebuilt_when_nothing_changed() {
+    let directory = Temp::new("fts-stable");
+    let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+
+    let now = chrono::Utc::now().naive_utc();
+    let old = (now - chrono::Duration::days(9)).and_utc().timestamp() * 1_000_000_000;
+    let (resources, logs) = a_record(old, "the payment gateway timed out");
+    db.write_otel(ORG, &resources, &logs, &[], &[], &[]).unwrap();
+    let sealed = db.seal_cold(0).unwrap();
+    db.finish_cold(&sealed.shards).unwrap();
+    db.merge_cold(0).unwrap();
+
+    let tree = the_tree(&db);
+    let parts = sumimi_service::fts::parts_of(&tree);
+    assert_eq!(parts.len(), 1, "the part has an index");
+    let part_dir = tree.join(&parts[0].0);
+    let built = sumimi_service::fts::built_at(&part_dir);
+    assert!(built.is_some(), "the index says when it was built");
+
+    // **The fold again** ⇒ ⇒ — and the index is left alone ⇒ ⇒ ⇒.
+    db.merge_cold(0).unwrap();
+    assert_eq!(
+        sumimi_service::fts::built_at(&part_dir),
+        built,
+        "the index should not be rebuilt when the shards are the same"
+    );
+}
+
 /// **The Chinese words are searched** — the logs of our users are in Chinese.
 #[test]
 fn the_chinese_words_are_searched() {

@@ -37,6 +37,8 @@ const SEARCHABLE: &[&str] = &["otel_log", "otel_span"];
 /// **The file that says which shards the index was built from** — beside the
 /// index, not inside it ⇒ ⇒ (the index's own directory is tantivy's) ⇒ ⇒ ⇒.
 const MANIFEST: &str = "fts.shards";
+/// **The file that says when the index was built** — beside the manifest ⇒ ⇒.
+const STAMP: &str = "fts.built";
 
 /// **The tokenizer of the body** — the Chinese one ⇒ ⇒ — the logs of our
 /// users are in Chinese ⇒ ⇒ ⇒.
@@ -651,29 +653,35 @@ fn shards_of(part_dir: &Path, table: &str) -> Vec<PathBuf> {
     shards
 }
 
-/// **What the index was built from** — when it was built, and the shards it
-/// read ⇒ ⇒ (a shard that grew is a shard with new rows) ⇒ ⇒ ⇒.
+/// **What the index was built from** — the shards it read ⇒ ⇒.
+///
+/// ⇒ ⇒ **The names, not the sizes** ⇒ ⇒ — a fold rewrites the shard and the
+/// ⇒ ⇒ file changes its bytes ⇒ ⇒ ⇒ (the rows do not change) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 fn manifest_of(shards: &[PathBuf]) -> String {
-    let mut lines = Vec::new();
-    lines.push(format!("built_at={}", crate::db::now().and_utc().timestamp()));
-    for shard in shards {
-        let name = shard.file_name().unwrap_or_default().to_string_lossy();
-        let size = std::fs::metadata(shard).map(|meta| meta.len()).unwrap_or(0);
-        lines.push(format!("{name} {size}"));
-    }
-    lines.join("\n")
+    let mut names: Vec<String> = shards
+        .iter()
+        .map(|shard| shard.file_name().unwrap_or_default().to_string_lossy().to_string())
+        .collect();
+    names.sort();
+    names.join("\n")
+}
+
+/// **When the index was built** — the reader is told ⇒ ⇒ (the index is a
+/// snapshot ⇒ ⇒ ⇒).
+fn stamp() -> String {
+    format!("built_at={}", crate::db::now().and_utc().timestamp())
 }
 
 /// **When the index of a part was built** — the reader is told ⇒ ⇒ (the index
 /// is a snapshot ⇒ ⇒ ⇒).
+///
+/// ⇒ ⇒ **The stamp is beside the manifest** ⇒ ⇒ — its own file ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (the manifest says what the index is of, and must not
+/// ⇒ ⇒ change when it is not rebuilt ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒).
 pub fn built_at(part_dir: &Path) -> Option<i64> {
-    let manifest = std::fs::read_to_string(part_dir.join(MANIFEST)).ok()?;
-    for line in manifest.lines() {
-        if let Some(rest) = line.strip_prefix("built_at=") {
-            return rest.parse().ok();
-        }
-    }
-    None
+    let stamp = std::fs::read_to_string(part_dir.join(STAMP)).ok()?;
+    stamp.trim().strip_prefix("built_at=")?.parse().ok()
 }
 
 /// **Build the index of a part** — the one that lives beside its shards.
@@ -700,6 +708,7 @@ pub fn build_part(conn: &Connection, part_dir: &Path) -> Result<Option<Built>> {
     }
     let built = build(conn, part_dir, &part_dir.join(DIR))?;
     std::fs::write(&marker, &manifest).context("writing the manifest")?;
+    std::fs::write(part_dir.join(STAMP), stamp()).context("writing the stamp")?;
     Ok(Some(built))
 }
 
@@ -716,6 +725,7 @@ pub fn drop_part(part_dir: &Path) {
     let index = part_dir.join(DIR);
     let _ = std::fs::remove_dir_all(&index);
     let _ = std::fs::remove_file(part_dir.join(MANIFEST));
+    let _ = std::fs::remove_file(part_dir.join(STAMP));
 }
 
 /// **The indexes of the parts of a tree** — the parts that have one.
