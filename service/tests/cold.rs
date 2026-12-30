@@ -644,6 +644,12 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
     let db = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
 
     // **Ten days of checks** —— enough for a whole part to be complete.
+    //
+    // ⇒ ⇒ **The checks are six hours apart** ⇒ ⇒ — forty of them are ten
+    // days ⇒ ⇒ ⇒ — and a part is a week on a Monday grid ⇒ ⇒ ⇒ — so some
+    // part holds more than one day whatever day of the week this runs on ⇒ ⇒
+    // ⇒. (An hour apart, the two days they fell on could land in two parts
+    // ⇒ ⇒ ⇒ — and then there was nothing to fold ⇒ ⇒ ⇒.)
     let now = chrono::Utc::now().naive_utc();
     let checks: Vec<sumimi_service::uptime::UptimeCheck> = (0..40)
         .map(|index| sumimi_service::uptime::UptimeCheck {
@@ -655,7 +661,7 @@ fn the_uptime_parts_are_folded_and_keep_their_format() {
             ..sumimi_service::uptime::UptimeCheck::new(
                 "target-a",
                 None,
-                now - chrono::Duration::days(10) + chrono::Duration::hours(index),
+                now - chrono::Duration::days(10) + chrono::Duration::hours(index * 6),
                 ORG,
             )
         })
