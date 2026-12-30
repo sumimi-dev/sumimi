@@ -1150,6 +1150,7 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
                     control,
                     kind,
                     settings: Default::default(),
+                    maintenance: None,
                     max_retries: 0,
                     retry_interval_secs: 0,
                 };
@@ -1266,6 +1267,7 @@ fn cmd_uptime(cli: &Cli, asked: Uptime<'_>) -> Result<()> {
             control,
             kind,
             settings: Default::default(),
+            maintenance: None,
             max_retries: 0,
             retry_interval_secs: 0,
         };

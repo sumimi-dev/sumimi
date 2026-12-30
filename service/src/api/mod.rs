@@ -657,6 +657,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/uptime/targets/{id}/check", post(admin::check_uptime))
         // **The changes** — the table the reader watches.
         .route("/api/uptime/events", get(admin::uptime_events))
+        // **The maintenance windows** — when a target is not judged.
+        .route(
+            "/api/uptime/maintenance",
+            get(admin::uptime_maintenance).post(admin::save_uptime_maintenance),
+        )
+        .route(
+            "/api/uptime/maintenance/{id}",
+            delete(admin::remove_uptime_maintenance),
+        )
         .route(
             "/api/uptime/targets/{id}/endpoints",
             get(admin::uptime_endpoints)

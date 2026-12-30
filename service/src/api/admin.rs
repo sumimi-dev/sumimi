@@ -817,7 +817,10 @@ fn check_parent(
 
 /// **The target as the page sees it** — the knobs of the monitor, and what it
 /// does about itself (paused · the windows).
-fn target_value(target: &crate::uptime::UptimeTarget) -> serde_json::Value {
+fn target_value(
+    target: &crate::uptime::UptimeTarget,
+    windows: &[crate::uptime::UptimeMaintenance],
+) -> serde_json::Value {
     let mut value = serde_json::to_value(target).unwrap_or(serde_json::Value::Null);
     if let Some(object) = value.as_object_mut() {
         let control = crate::uptime::Control::of(target);
@@ -827,14 +830,21 @@ fn target_value(target: &crate::uptime::UptimeTarget) -> serde_json::Value {
         );
         // **And whether a window is over it right now** — the server's clock,
         // so the page and the server agree.
-        let in_window = control.in_window(crate::db::now());
-        object.insert(
-            "maintenance".into(),
-            serde_json::json!(control.maintenance.clone().unwrap_or_default()),
-        );
+        let in_window = under_maintenance(windows, target);
         object.insert("inMaintenance".into(), serde_json::json!(in_window));
     }
     value
+}
+
+/// **Is a window over this target right now?**
+fn under_maintenance(
+    windows: &[crate::uptime::UptimeMaintenance],
+    target: &crate::uptime::UptimeTarget,
+) -> bool {
+    let now = crate::db::now();
+    windows.iter().any(|window| {
+        window.covers(now) && window.targets.iter().any(|id| id == &target.id)
+    })
 }
 
 /// `GET /api/uptime/targets` — the servers that are watched.
@@ -927,20 +937,24 @@ pub async fn uptime_targets(
 
     let mut out = Vec::new();
     for target in &targets {
-        let (state, checks) = uptime_state_of(
+        let (target_state, checks) = uptime_state_of(
             target,
             &children_of,
             &checks_of,
             state.config.uptime_interval_secs,
         );
         let availability = crate::uptime::Availability::over(&checks, window_of(&query));
-        let mut value = target_value(target);
+        let windows = state.instance.uptime_maintenances().unwrap_or_default();
+        let mut value = target_value(target, &windows);
         if let Some(object) = value.as_object_mut() {
             object.insert("availability".into(), serde_json::to_value(&availability).unwrap_or_default());
             // **The state of the server** ⇒ ⇒ (the worst of its addresses ⇒ ⇒ —
             // and which ones are down ⇒ ⇒) ⇒ ⇒. **A group is the worst of its
             // children** ⇒ ⇒ (Kuma's rule ⇒ ⇒).
-            object.insert("state".into(), serde_json::to_value(state).unwrap_or_default());
+            object.insert(
+                "state".into(),
+                serde_json::to_value(target_state).unwrap_or_default(),
+            );
             object.insert("lastCheck".into(), checks.last().cloned().map(|check| serde_json::to_value(check).unwrap_or_default()).unwrap_or(serde_json::Value::Null));
             object.insert("checks".into(), serde_json::to_value(&checks).unwrap_or_default());
             // **The incidents** — derived from the checks, not stored.
@@ -971,6 +985,7 @@ pub async fn uptime_targets(
     // **And the ungrouped** — the same shape as any other group, so the page
     // does not have to know about it.
     if !loose.is_empty() {
+        let windows = state.instance.uptime_maintenances().unwrap_or_default();
         let mut checks: Vec<crate::uptime::UptimeCheck> = Vec::new();
         let mut states: Vec<String> = Vec::new();
         for target in &loose {
@@ -979,7 +994,7 @@ pub async fn uptime_targets(
             states.push(state.state);
             checks.extend(target_checks);
         }
-        let mut value = target_value(&ungrouped);
+        let mut value = target_value(&ungrouped, &windows);
         if let Some(object) = value.as_object_mut() {
             object.insert("state".into(), serde_json::json!({
                 "state": crate::uptime::group_state(&states),
@@ -1260,7 +1275,8 @@ pub async fn update_uptime_target(
 
     // **The write is an upsert** — the row is what it is now.
     state.instance.add_uptime_target(&target)?;
-    Ok(Json(serde_json::json!({ "target": target_value(&target) })))
+    let windows = state.instance.uptime_maintenances().unwrap_or_default();
+    Ok(Json(serde_json::json!({ "target": target_value(&target, &windows) })))
 }
 
 /// `DELETE /api/uptime/targets/{id}` — stop watching a server.
@@ -1452,6 +1468,54 @@ pub async fn uptime_events(
     Ok(Json(serde_json::json!({ "events": rows })))
 }
 
+/// `GET /api/uptime/maintenance` — **the windows**.
+pub async fn uptime_maintenance(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _ = user;
+    Ok(Json(serde_json::json!({
+        "windows": state.instance.uptime_maintenances()?,
+        "strategies": crate::uptime::STRATEGIES,
+    })))
+}
+
+/// `POST /api/uptime/maintenance` — **make a window, or change one**.
+pub async fn save_uptime_maintenance(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Json(mut window): Json<crate::uptime::UptimeMaintenance>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _ = user;
+    if window.id.trim().is_empty() {
+        window.id = uuid::Uuid::new_v4().to_string();
+    }
+    if window.title.trim().is_empty() {
+        return Err(ApiError::BadRequest("the window needs a name".into()));
+    }
+    if !crate::uptime::STRATEGIES.contains(&window.strategy.as_str()) {
+        return Err(ApiError::BadRequest(
+            "that is not a strategy we know".into(),
+        ));
+    }
+    if window.created_at == chrono::NaiveDateTime::default() {
+        window.created_at = crate::db::now();
+    }
+    state.instance.save_uptime_maintenance(&window)?;
+    Ok(Json(serde_json::json!({ "window": window })))
+}
+
+/// `DELETE /api/uptime/maintenance/{id}` — **take a window away**.
+pub async fn remove_uptime_maintenance(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let _ = user;
+    state.instance.remove_uptime_maintenance(&id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// `POST /api/uptime/targets/{id}/check` — ask the server now, and record it.
 pub async fn check_uptime(
     State(state): State<AppState>,
@@ -1489,6 +1553,11 @@ pub async fn check_uptime(
         control: crate::uptime::Control::of(&target),
         kind,
         settings: crate::uptime::Settings::of(&target),
+        maintenance: under_maintenance(
+            &state.instance.uptime_maintenances().unwrap_or_default(),
+            &target,
+        )
+        .then(|| "a maintenance window covers it".to_string()),
         max_retries: target.max_retries,
         retry_interval_secs: target.retry_interval_secs,
     };

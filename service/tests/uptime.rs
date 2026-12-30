@@ -242,6 +242,7 @@ fn the_record_says_what_happened() {
         control: Default::default(),
         kind: "http".to_string(),
         settings: Default::default(),
+        maintenance: None,
         max_retries: 0,
         retry_interval_secs: 0,
     });
@@ -265,6 +266,7 @@ fn the_record_says_what_happened() {
         control: Default::default(),
         kind: "http".to_string(),
         settings: Default::default(),
+        maintenance: None,
         max_retries: 0,
         retry_interval_secs: 0,
     });

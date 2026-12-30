@@ -100,6 +100,7 @@ fn a_kind_without_a_probe_says_so() {
         control: Default::default(),
         kind: "postgres".to_string(),
         settings: Default::default(),
+        maintenance: None,
         max_retries: 0,
         retry_interval_secs: 0,
     });
@@ -125,6 +126,7 @@ fn the_kind_is_in_the_row() {
         control: Default::default(),
         kind: "tcp".to_string(),
         settings: Default::default(),
+        maintenance: None,
         max_retries: 0,
         retry_interval_secs: 0,
     });

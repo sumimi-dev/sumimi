@@ -126,6 +126,7 @@ fn a_rule_we_cannot_judge_says_so() {
             control: Default::default(),
             kind: "http".to_string(),
             settings: Default::default(),
+            maintenance: None,
             max_retries: 0,
             retry_interval_secs: 0,
         },

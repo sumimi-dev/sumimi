@@ -889,6 +889,9 @@ async fn check_the_websites(
     last: &std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
 ) {
     let targets = state.instance.uptime_targets().unwrap_or_default();
+    // **The windows** — the ones that cover a target are not judged.
+    let windows = state.instance.uptime_maintenances().unwrap_or_default();
+    let wall_now = crate::db::now();
     let now = std::time::Instant::now();
     // **The checks of one round go in together** — the table is append only,
     // and a batch is one transaction (see `crate::storage::Storage`).
@@ -974,6 +977,13 @@ async fn check_the_websites(
                 control: control.clone(),
                 kind,
                 settings: crate::uptime::Settings::of(&target),
+                maintenance: windows
+                    .iter()
+                    .find(|window| {
+                        window.covers(wall_now)
+                            && window.targets.iter().any(|one| one == &id)
+                    })
+                    .map(|window| format!("a maintenance window covers it ({})", window.title)),
                 max_retries: target.max_retries,
                 retry_interval_secs: target.retry_interval_secs,
             };

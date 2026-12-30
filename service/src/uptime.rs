@@ -35,7 +35,7 @@ pub use probe::{
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
-use chrono::NaiveDateTime;
+use chrono::{Datelike, NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
 
 /// One check of one website.
@@ -825,16 +825,261 @@ impl Settings {
     }
 }
 
-/// **A window in which the monitor is not judged.**
+/// **The strategies a maintenance window can have** (Kuma's six).
+///
+/// | the strategy | when it is open |
+/// |---|---|
+/// | `single` | between the two dates |
+/// | `manual` | while it is switched on |
+/// | `cron` | on the cron's turns, for the duration |
+/// | `recurring-interval` | every N days, between the times |
+/// | `recurring-weekday` | on the weekdays, between the times |
+/// | `recurring-day-of-month` | on the days of the month, between the times |
+pub const STRATEGIES: [&str; 6] = [
+    "single",
+    "manual",
+    "cron",
+    "recurring-interval",
+    "recurring-weekday",
+    "recurring-day-of-month",
+];
+
+/// **A maintenance window** — when a target is not judged.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Window {
-    /// When the window opens.
+pub struct UptimeMaintenance {
+    /// Its own name — empty means it is made new.
     #[serde(default)]
-    pub from: Option<NaiveDateTime>,
-    /// When it closes. Nothing means "until further notice".
+    pub id: String,
+    /// What the reader calls it.
+    pub title: String,
+    /// A line about it.
     #[serde(default)]
-    pub to: Option<NaiveDateTime>,
+    pub description: String,
+    /// **Is it switched on?**
+    #[serde(default = "yes")]
+    pub active: bool,
+    /// **When it is open** — one of [`STRATEGIES`].
+    #[serde(default)]
+    pub strategy: String,
+    /// **The day it starts** (the `single` strategy).
+    #[serde(default)]
+    pub start_date: Option<NaiveDate>,
+    /// **The day it ends** (the `single` strategy).
+    #[serde(default)]
+    pub end_date: Option<NaiveDate>,
+    /// **The time of the day it starts** — "22:30".
+    #[serde(default)]
+    pub start_time: String,
+    /// **The time of the day it ends** — "02:00".
+    #[serde(default)]
+    pub end_time: String,
+    /// **The weekdays** — "mon", "tue" (the `recurring-weekday` strategy).
+    #[serde(default)]
+    pub weekdays: Vec<String>,
+    /// **The days of the month** — 1 to 31 (the `recurring-day-of-month`
+    /// strategy).
+    #[serde(default)]
+    pub days_of_month: Vec<i64>,
+    /// **Every N days** (the `recurring-interval` strategy).
+    #[serde(default = "one")]
+    pub interval_day: i64,
+    /// **The cron's turns** — five fields (the `cron` strategy).
+    #[serde(default)]
+    pub cron: String,
+    /// **The timezone the times are in.**
+    #[serde(default)]
+    pub timezone: String,
+    /// **How long one turn lasts** — in minutes (the `cron` strategy).
+    #[serde(default)]
+    pub duration: i64,
+    /// When it was made.
+    #[serde(default)]
+    pub created_at: NaiveDateTime,
+    /// **The targets it covers.**
+    #[serde(default)]
+    pub targets: Vec<String>,
+}
+
+/// **Yes, by default.**
+fn yes() -> bool {
+    true
+}
+
+/// **One, by default.**
+fn one() -> i64 {
+    1
+}
+
+impl UptimeMaintenance {
+    /// **Is the window open at this moment?** — the strategy decides.
+    pub fn covers(&self, now: NaiveDateTime) -> bool {
+        if !self.active {
+            return false;
+        }
+        match self.strategy.as_str() {
+            "manual" => true,
+            "single" => self.covers_once(now),
+            "cron" => self.covers_by_cron(now),
+            "recurring-interval" => self.covers_every_n_days(now),
+            "recurring-weekday" => self.covers_on_weekdays(now),
+            "recurring-day-of-month" => self.covers_on_days_of_month(now),
+            _ => false,
+        }
+    }
+
+    /// **Between the two dates** — the one that happens once.
+    fn covers_once(&self, now: NaiveDateTime) -> bool {
+        let day = now.date();
+        let after = self.start_date.map(|start| day >= start).unwrap_or(true);
+        let before = self.end_date.map(|end| day <= end).unwrap_or(true);
+        after && before
+    }
+
+    /// **On the cron's turns** — for the duration.
+    fn covers_by_cron(&self, now: NaiveDateTime) -> bool {
+        if self.cron.trim().is_empty() {
+            return false;
+        }
+        let minutes = self.duration.max(0);
+        // **The turn before now** — the window opens then and lasts.
+        for back in 0..=minutes.max(1) {
+            let moment = now - chrono::Duration::minutes(back);
+            if cron_matches(&self.cron, moment) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// **Every N days** — between the times.
+    fn covers_every_n_days(&self, now: NaiveDateTime) -> bool {
+        let Some(start) = self.start_date else {
+            return false;
+        };
+        let days = (now.date() - start).num_days();
+        if days < 0 || days % self.interval_day.max(1) != 0 {
+            return false;
+        }
+        self.within_the_times(now)
+    }
+
+    /// **On the weekdays** — between the times.
+    fn covers_on_weekdays(&self, now: NaiveDateTime) -> bool {
+        if !self.weekday_of(now) {
+            return false;
+        }
+        self.within_the_times(now)
+    }
+
+    /// **On the days of the month** — between the times.
+    fn covers_on_days_of_month(&self, now: NaiveDateTime) -> bool {
+        let day = now.date().day() as i64;
+        if !self.days_of_month.contains(&day) {
+            return false;
+        }
+        self.within_the_times(now)
+    }
+
+    /// **Is today one of the weekdays?**
+    fn weekday_of(&self, now: NaiveDateTime) -> bool {
+        let today = now.weekday().num_days_from_monday() as i64;
+        self.weekdays.iter().any(|day| {
+            let day = day.trim().to_lowercase();
+            let number = match day.as_str() {
+                "mon" | "monday" => 0,
+                "tue" | "tuesday" => 1,
+                "wed" | "wednesday" => 2,
+                "thu" | "thursday" => 3,
+                "fri" | "friday" => 4,
+                "sat" | "saturday" => 5,
+                "sun" | "sunday" => 6,
+                _ => return false,
+            };
+            number == today
+        })
+    }
+
+    /// **Is the moment between the two times of the day?**
+    fn within_the_times(&self, now: NaiveDateTime) -> bool {
+        let (Some(start), Some(end)) = (minutes_of_day(&self.start_time), minutes_of_day(&self.end_time))
+        else {
+            // **No times** — the whole day.
+            return true;
+        };
+        let now = now.time();
+        if start <= end {
+            now >= start && now <= end
+        } else {
+            // **Across midnight** — the window is the evening and the night.
+            now >= start || now <= end
+        }
+    }
+}
+
+/// **The minutes of the day** — "22:30" is 1350.
+fn minutes_of_day(text: &str) -> Option<chrono::NaiveTime> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let (hour, minute) = text.split_once(':')?;
+    let hour: u32 = hour.trim().parse().ok()?;
+    let minute: u32 = minute.trim().parse().ok()?;
+    if hour > 23 || minute > 59 {
+        return None;
+    }
+    chrono::NaiveTime::from_hms_opt(hour, minute, 0)
+}
+
+/// **Does the cron's turn fall on this moment?** — five fields.
+fn cron_matches(cron: &str, moment: NaiveDateTime) -> bool {
+    let fields: Vec<&str> = cron.split_whitespace().collect();
+    if fields.len() != 5 {
+        return false;
+    }
+    let minute = moment.format("%M").to_string().parse::<u32>().unwrap_or(0);
+    let hour = moment.format("%H").to_string().parse::<u32>().unwrap_or(0);
+    let day = moment.format("%d").to_string().parse::<u32>().unwrap_or(0);
+    let month = moment.format("%m").to_string().parse::<u32>().unwrap_or(0);
+    let weekday = moment.weekday().num_days_from_monday() + 1;
+    cron_field_matches(fields[0], minute)
+        && cron_field_matches(fields[1], hour)
+        && cron_field_matches(fields[2], day)
+        && cron_field_matches(fields[3], month)
+        && cron_field_matches(fields[4], weekday)
+}
+
+/// **Does one field of a cron match the value?** — `*` · `5` · `2-6` · `*/3` ·
+/// `2-6/2`.
+fn cron_field_matches(field: &str, value: u32) -> bool {
+    let field = field.trim();
+    if field.is_empty() || field == "*" {
+        return true;
+    }
+    for part in field.split(',') {
+        let (range, step) = match part.split_once('/') {
+            Some((range, step)) => (range, step.trim().parse::<u32>().unwrap_or(1).max(1)),
+            None => (part, 1),
+        };
+        let (from, to) = if range.trim() == "*" {
+            (0, u32::MAX)
+        } else if let Some((from, to)) = range.split_once('-') {
+            match (from.trim().parse::<u32>(), to.trim().parse::<u32>()) {
+                (Ok(from), Ok(to)) => (from, to),
+                _ => continue,
+            }
+        } else {
+            match range.trim().parse::<u32>() {
+                Ok(one) => (one, one),
+                Err(_) => continue,
+            }
+        };
+        if value >= from && value <= to && (value - from) % step == 0 {
+            return true;
+        }
+    }
+    false
 }
 
 /// **What the monitor does about itself** — paused, and the windows in which
@@ -849,9 +1094,6 @@ pub struct Control {
     /// **Paused** — the monitor is not asked.
     #[serde(default)]
     pub paused: Option<bool>,
-    /// The windows in which it is not judged.
-    #[serde(default)]
-    pub maintenance: Option<Vec<Window>>,
 }
 
 impl Control {
@@ -867,25 +1109,13 @@ impl Control {
     /// **A paused monitor and a monitor under a window are not failures** —
     /// they are not judged, so the status is maintenance (Kuma's third
     /// state).
-    pub fn blocks(&self, at: NaiveDateTime) -> Option<String> {
+    pub fn blocks(&self, _at: NaiveDateTime) -> Option<String> {
         if self.paused.unwrap_or(false) {
             return Some("the monitor is paused".to_string());
-        }
-        if self.in_window(at) {
-            return Some("a maintenance window covers it".to_string());
         }
         None
     }
 
-    /// **Is a window over it right now?** — the server's clock, so the page
-    /// and the server agree about it.
-    pub fn in_window(&self, at: NaiveDateTime) -> bool {
-        self.maintenance.iter().flatten().any(|window| {
-            let open = window.from.map(|from| at >= from).unwrap_or(true);
-            let closed = window.to.map(|to| at < to).unwrap_or(true);
-            open && closed
-        })
-    }
 }
 
 /// **How long one attempt may take** — the target's own timeout, or the
@@ -923,6 +1153,9 @@ pub struct UptimeAsk {
     /// **The kind's own settings** — the method and the body of an HTTP
     /// monitor, and so on.
     pub settings: Settings,
+    /// **The window that covers it** — when there is one, the target is not
+    /// judged at all.
+    pub maintenance: Option<String>,
     /// How many times one round tries again.
     pub max_retries: i64,
     /// How long between two tries.
@@ -1080,13 +1313,33 @@ impl Checker {
             control,
             kind,
             settings,
+            maintenance,
             ..
         } = ask;
         let at = crate::db::now();
 
-        // **Is the monitor paused, or is a window over it?** — then it is not
-        // judged at all, and the status is maintenance: not a failure, and not
-        // an answer either.
+        // **A window over it** — then it is not judged at all, and the status
+        // is maintenance: not a failure, and not an answer either.
+        if let Some(reason) = maintenance.clone() {
+            return UptimeCheck {
+                org_id: org_id.to_string(),
+                target_id: target_id.to_string(),
+                url: Some(url.to_string()),
+                monitor_type: kind.to_string(),
+                at,
+                status: STATUS_MAINTENANCE,
+                http_code: None,
+                transport_code: None,
+                latency_ms: None,
+                attempt_no,
+                is_final,
+                error: Some(reason),
+                details: None,
+                network_ok: None,
+            };
+        }
+
+        // **Is the monitor paused?** — the same, and it is its own switch.
         if let Some(reason) = control.blocks(at) {
             return UptimeCheck {
                 org_id: org_id.to_string(),

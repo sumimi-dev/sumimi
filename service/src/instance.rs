@@ -168,6 +168,13 @@ pub trait Instance: Send + Sync {
     /// Stop watching an address.
     fn remove_uptime_endpoint(&self, target_id: &str, url: &str) -> Result<bool>;
 
+    /// **The maintenance windows** — when a target is not judged.
+    fn uptime_maintenances(&self) -> Result<Vec<crate::uptime::UptimeMaintenance>>;
+    /// **Save a window** — and the targets it covers.
+    fn save_uptime_maintenance(&self, window: &crate::uptime::UptimeMaintenance) -> Result<()>;
+    /// **Take a window away.**
+    fn remove_uptime_maintenance(&self, id: &str) -> Result<bool>;
+
     /// Make sure everything is in the file itself.
     ///
     /// SQLite keeps the newest writes in a **write-ahead log** next to the
@@ -179,6 +186,14 @@ pub trait Instance: Send + Sync {
     fn checkpoint(&self) -> Result<()> {
         Ok(())
     }
+}
+
+/// **A list out of a comma-separated text** — the tags and the weekdays.
+fn split_list(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(|part| part.trim().to_string())
+        .filter(|part| !part.is_empty())
+        .collect()
 }
 
 /// The instance store, in SQLite.
@@ -438,6 +453,39 @@ CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
     url         TEXT NOT NULL,
     created_at  INTEGER NOT NULL,
     PRIMARY KEY (target_id, url)
+);
+
+-- **The maintenance windows** — when a target is not judged.
+--
+-- **The strategy is Kuma's** ⇒ ⇒ (one time · by hand · a cron · every N days
+-- ⇒ ⇒ · on the weekdays ⇒ ⇒ · on the days of the month ⇒ ⇒) ⇒ ⇒.
+CREATE TABLE IF NOT EXISTS uptime_maintenance (
+    id            TEXT PRIMARY KEY,
+    title         TEXT NOT NULL,
+    description   TEXT NOT NULL DEFAULT '',
+    active        INTEGER NOT NULL DEFAULT 1,
+    -- single · manual · cron · recurring-interval · recurring-weekday ·
+    -- recurring-day-of-month
+    strategy      TEXT NOT NULL DEFAULT 'single',
+    start_date    INTEGER,
+    end_date      INTEGER,
+    start_time    TEXT NOT NULL DEFAULT '',
+    end_time      TEXT NOT NULL DEFAULT '',
+    weekdays      TEXT NOT NULL DEFAULT '',
+    days_of_month TEXT NOT NULL DEFAULT '',
+    interval_day  INTEGER NOT NULL DEFAULT 1,
+    cron          TEXT NOT NULL DEFAULT '',
+    timezone      TEXT NOT NULL DEFAULT 'UTC',
+    -- **How long one turn lasts** — in minutes (the cron strategy).
+    duration      INTEGER NOT NULL DEFAULT 0,
+    created_at    INTEGER NOT NULL DEFAULT 0
+);
+
+-- **The targets a window covers** — one window can cover several.
+CREATE TABLE IF NOT EXISTS uptime_maintenance_target (
+    maintenance_id TEXT NOT NULL,
+    target_id      TEXT NOT NULL,
+    PRIMARY KEY (maintenance_id, target_id)
 );
 "#,
         )?;
@@ -1395,6 +1443,134 @@ impl SqliteInstance {
     }
 
     /// The extra addresses of a server.
+    pub fn uptime_maintenances(&self) -> Result<Vec<crate::uptime::UptimeMaintenance>> {
+        let mut out: Vec<crate::uptime::UptimeMaintenance> = Vec::new();
+        self.with_connection(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, title, description, active, strategy, start_date, end_date, \
+                 start_time, end_time, weekdays, days_of_month, interval_day, cron, timezone, \
+                 duration, created_at FROM uptime_maintenance ORDER BY created_at, id",
+            )?;
+            let mut rows = stmt.query([])?;
+            while let Some(row) = rows.next()? {
+                let id: String = row.get(0)?;
+                let mut window = crate::uptime::UptimeMaintenance {
+                    id: id.clone(),
+                    title: row.get(1)?,
+                    description: row.get(2)?,
+                    active: row.get::<_, i64>(3)? != 0,
+                    strategy: row.get(4)?,
+                    start_date: row
+                        .get::<_, Option<i64>>(5)?
+                        .and_then(|at| chrono::DateTime::from_timestamp(at, 0))
+                        .map(|at| at.naive_utc())
+                        .map(|at| at.date()),
+                    end_date: row
+                        .get::<_, Option<i64>>(6)?
+                        .and_then(|at| chrono::DateTime::from_timestamp(at, 0))
+                        .map(|at| at.naive_utc())
+                        .map(|at| at.date()),
+                    start_time: row.get(7)?,
+                    end_time: row.get(8)?,
+                    weekdays: split_list(&row.get::<_, String>(9)?),
+                    days_of_month: split_list(&row.get::<_, String>(10)?)
+                        .iter()
+                        .filter_map(|day| day.parse().ok())
+                        .collect(),
+                    interval_day: row.get(11)?,
+                    cron: row.get(12)?,
+                    timezone: row.get(13)?,
+                    duration: row.get(14)?,
+                    created_at: chrono::DateTime::from_timestamp(row.get::<_, i64>(15)?, 0)
+                        .map(|at| at.naive_utc())
+                        .unwrap_or_default(),
+                    targets: Vec::new(),
+                };
+                // **The targets it covers.**
+                let mut targets = conn.prepare(
+                    "SELECT target_id FROM uptime_maintenance_target WHERE maintenance_id = ?1 \
+                     ORDER BY target_id",
+                )?;
+                let mut found = targets.query(params![id])?;
+                while let Some(row) = found.next()? {
+                    window.targets.push(row.get(0)?);
+                }
+                out.push(window);
+            }
+            Ok::<(), anyhow::Error>(())
+        })?;
+        Ok(out)
+    }
+
+    pub fn save_uptime_maintenance(&self, window: &crate::uptime::UptimeMaintenance) -> Result<()> {
+        let id = window.id.clone();
+        let days = |day: Option<chrono::NaiveDate>| {
+            day.and_then(|day| day.and_hms_opt(0, 0, 0))
+                .map(|day| day.and_utc().timestamp())
+        };
+        self.with_connection(|conn| {
+            conn.execute(
+                "INSERT INTO uptime_maintenance (id, title, description, active, strategy, \
+                 start_date, end_date, start_time, end_time, weekdays, days_of_month, \
+                 interval_day, cron, timezone, duration, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16) \
+                 ON CONFLICT (id) DO UPDATE SET title = ?2, description = ?3, active = ?4, \
+                 strategy = ?5, start_date = ?6, end_date = ?7, start_time = ?8, end_time = ?9, \
+                 weekdays = ?10, days_of_month = ?11, interval_day = ?12, cron = ?13, \
+                 timezone = ?14, duration = ?15",
+                params![
+                    id,
+                    window.title,
+                    window.description,
+                    if window.active { 1 } else { 0 },
+                    window.strategy,
+                    days(window.start_date),
+                    days(window.end_date),
+                    window.start_time,
+                    window.end_time,
+                    window.weekdays.join(","),
+                    window
+                        .days_of_month
+                        .iter()
+                        .map(|day| day.to_string())
+                        .collect::<Vec<_>>()
+                        .join(","),
+                    window.interval_day,
+                    window.cron,
+                    window.timezone,
+                    window.duration,
+                    window.created_at.and_utc().timestamp(),
+                ],
+            )?;
+            conn.execute(
+                "DELETE FROM uptime_maintenance_target WHERE maintenance_id = ?1",
+                params![id],
+            )?;
+            for target in &window.targets {
+                conn.execute(
+                    "INSERT INTO uptime_maintenance_target (maintenance_id, target_id) \
+                     VALUES (?1, ?2)",
+                    params![id, target],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn remove_uptime_maintenance(&self, id: &str) -> Result<bool> {
+        self.with_connection(|conn| {
+            conn.execute(
+                "DELETE FROM uptime_maintenance WHERE id = ?1",
+                params![id],
+            )?;
+            conn.execute(
+                "DELETE FROM uptime_maintenance_target WHERE maintenance_id = ?1",
+                params![id],
+            )?;
+            Ok(true)
+        })
+    }
+
     pub fn uptime_endpoints(&self, target_id: &str) -> Result<Vec<String>> {
         self.with_connection(|conn| {
             let mut stmt = conn.prepare(
@@ -2256,6 +2432,18 @@ impl Instance for SqliteInstance {
 
     fn remove_uptime_endpoint(&self, website_id: &str, url: &str) -> Result<bool> {
         SqliteInstance::remove_uptime_endpoint(self, website_id, url)
+    }
+
+    fn uptime_maintenances(&self) -> Result<Vec<crate::uptime::UptimeMaintenance>> {
+        SqliteInstance::uptime_maintenances(self)
+    }
+
+    fn save_uptime_maintenance(&self, window: &crate::uptime::UptimeMaintenance) -> Result<()> {
+        SqliteInstance::save_uptime_maintenance(self, window)
+    }
+
+    fn remove_uptime_maintenance(&self, id: &str) -> Result<bool> {
+        SqliteInstance::remove_uptime_maintenance(self, id)
     }
 
     fn checkpoint(&self) -> Result<()> {

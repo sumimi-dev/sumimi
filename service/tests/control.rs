@@ -616,21 +616,21 @@ async fn a_monitor_can_be_paused_and_put_under_a_window() {
         checked["check"]
     );
 
-    // **A window of an hour** — the server opens it with its own clock.
-    let (status, windowed) = call(
+    // **A window over it** — the windows are their own thing now (Kuma's
+    // shape), and they cover the targets they name.
+    let (status, made) = call(
         &app,
-        "PATCH",
-        &format!("/api/uptime/targets/{id}"),
-        Some(r#"{"maintenanceHours": 1}"#),
+        "POST",
+        "/api/uptime/maintenance",
+        Some(&format!(
+            r#"{{"title": "The work", "strategy": "manual", "active": true, "targets": ["{id}"]}}"#
+        )),
     )
     .await;
-    assert_eq!(status, StatusCode::OK);
-    let windows = windowed["target"]["maintenance"].as_array().unwrap();
-    assert_eq!(windows.len(), 1, "one window");
-    assert!(windows[0].get("from").is_some(), "it opens at a time");
-    assert!(windows[0].get("to").is_some(), "and closes at a time");
+    assert_eq!(status, StatusCode::OK, "the window is made");
+    let window_id = made["window"]["id"].as_str().unwrap().to_string();
 
-    // **And a monitor under a window is not judged either.**
+    // **And a monitor under a window is not judged.**
     let (status, checked) = call(&app, "POST", &format!("/api/uptime/targets/{id}/check"), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
@@ -639,22 +639,40 @@ async fn a_monitor_can_be_paused_and_put_under_a_window() {
         checked["check"]
     );
 
-    // **The window is cleared.**
-    let (status, cleared) = call(
+    // **The list says so.**
+    let (status, list) = call(&app, "GET", "/api/uptime/maintenance", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let windows = list["windows"].as_array().unwrap();
+    assert_eq!(windows.len(), 1, "one window");
+    assert_eq!(windows[0]["targets"].as_array().unwrap().len(), 1, "it covers the target");
+    assert_eq!(list["strategies"].as_array().unwrap().len(), 6, "the six strategies");
+
+    // **And the target says it is under one.**
+    let (status, targets) = call(&app, "GET", "/api/uptime/targets", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let target = targets["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|target| target["id"] == id.as_str())
+        .expect("the target is in the list");
+    assert_eq!(target["inMaintenance"], true, "the target is under a window");
+
+    // **The window is taken away.**
+    let (status, _) = call(
         &app,
-        "PATCH",
-        &format!("/api/uptime/targets/{id}"),
-        Some(r#"{"maintenanceHours": 0}"#),
+        "DELETE",
+        &format!("/api/uptime/maintenance/{window_id}"),
+        None,
     )
     .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, checked) = call(&app, "POST", &format!("/api/uptime/targets/{id}/check"), None).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(
-        cleared["target"]["maintenance"]
-            .as_array()
-            .map(|windows| windows.is_empty())
-            .unwrap_or(true),
-        "the window is gone: {}",
-        cleared["target"]
+    assert_eq!(
+        checked["check"]["status"], 0,
+        "and the monitor is judged again: {}",
+        checked["check"]
     );
 }
 
