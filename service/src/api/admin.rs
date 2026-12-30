@@ -1480,6 +1480,43 @@ pub async fn uptime_maintenance(
     })))
 }
 
+/// `GET /api/uptime/status-page` — **the status page's own settings**.
+pub async fn uptime_status_page(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _ = user;
+    let page = state.instance.uptime_status_page()?;
+    Ok(Json(serde_json::json!({ "page": page })))
+}
+
+/// `POST /api/uptime/status-page` — **change the status page**.
+pub async fn save_uptime_status_page(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Json(mut page): Json<crate::uptime::UptimeStatusPage>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _ = user;
+    if page.id.trim().is_empty() {
+        page.id = "status".to_string();
+    }
+    if page.slug.trim().is_empty() {
+        page.slug = "status".to_string();
+    }
+    page.slug = page
+        .slug
+        .trim()
+        .to_lowercase()
+        .chars()
+        .filter(|character| character.is_ascii_alphanumeric() || *character == '-' || *character == '_')
+        .collect();
+    if page.title.trim().is_empty() {
+        page.title = "Status".to_string();
+    }
+    state.instance.save_uptime_status_page(&page)?;
+    Ok(Json(serde_json::json!({ "page": page })))
+}
+
 /// `POST /api/uptime/maintenance` — **make a window, or change one**.
 pub async fn save_uptime_maintenance(
     State(state): State<AppState>,

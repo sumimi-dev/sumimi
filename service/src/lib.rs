@@ -8,6 +8,7 @@
 pub mod analyst;
 pub mod api;
 pub mod auth;
+pub mod badge;
 pub mod backup;
 pub mod channels;
 pub mod clickhouse;

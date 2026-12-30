@@ -175,6 +175,11 @@ pub trait Instance: Send + Sync {
     /// **Take a window away.**
     fn remove_uptime_maintenance(&self, id: &str) -> Result<bool>;
 
+    /// **The status page** — its own settings.
+    fn uptime_status_page(&self) -> Result<Option<crate::uptime::UptimeStatusPage>>;
+    /// **Save the status page.**
+    fn save_uptime_status_page(&self, page: &crate::uptime::UptimeStatusPage) -> Result<()>;
+
     /// Make sure everything is in the file itself.
     ///
     /// SQLite keeps the newest writes in a **write-ahead log** next to the
@@ -486,6 +491,16 @@ CREATE TABLE IF NOT EXISTS uptime_maintenance_target (
     maintenance_id TEXT NOT NULL,
     target_id      TEXT NOT NULL,
     PRIMARY KEY (maintenance_id, target_id)
+);
+
+-- **The status page** — the outside's answer, and its own settings.
+CREATE TABLE IF NOT EXISTS uptime_status_page (
+    id          TEXT PRIMARY KEY,
+    slug        TEXT NOT NULL,
+    title       TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    published   INTEGER NOT NULL DEFAULT 1,
+    created_at  INTEGER NOT NULL DEFAULT 0
 );
 "#,
         )?;
@@ -1557,6 +1572,45 @@ impl SqliteInstance {
         })
     }
 
+    pub fn uptime_status_page(&self) -> Result<Option<crate::uptime::UptimeStatusPage>> {
+        self.with_connection(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, slug, title, description, published FROM uptime_status_page \
+                 ORDER BY created_at, id LIMIT 1",
+            )?;
+            let mut rows = stmt.query([])?;
+            let Some(row) = rows.next()? else {
+                return Ok(None);
+            };
+            Ok(Some(crate::uptime::UptimeStatusPage {
+                id: row.get(0)?,
+                slug: row.get(1)?,
+                title: row.get(2)?,
+                description: row.get(3)?,
+                published: row.get::<_, i64>(4)? != 0,
+            }))
+        })
+    }
+
+    pub fn save_uptime_status_page(&self, page: &crate::uptime::UptimeStatusPage) -> Result<()> {
+        self.with_connection(|conn| {
+            conn.execute(
+                "INSERT INTO uptime_status_page (id, slug, title, description, published, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
+                 ON CONFLICT (id) DO UPDATE SET slug = ?2, title = ?3, description = ?4, published = ?5",
+                params![
+                    page.id,
+                    page.slug,
+                    page.title,
+                    page.description,
+                    if page.published { 1 } else { 0 },
+                    crate::db::now().and_utc().timestamp(),
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
     pub fn remove_uptime_maintenance(&self, id: &str) -> Result<bool> {
         self.with_connection(|conn| {
             conn.execute(
@@ -2444,6 +2498,14 @@ impl Instance for SqliteInstance {
 
     fn remove_uptime_maintenance(&self, id: &str) -> Result<bool> {
         SqliteInstance::remove_uptime_maintenance(self, id)
+    }
+
+    fn uptime_status_page(&self) -> Result<Option<crate::uptime::UptimeStatusPage>> {
+        SqliteInstance::uptime_status_page(self)
+    }
+
+    fn save_uptime_status_page(&self, page: &crate::uptime::UptimeStatusPage) -> Result<()> {
+        SqliteInstance::save_uptime_status_page(self, page)
     }
 
     fn checkpoint(&self) -> Result<()> {

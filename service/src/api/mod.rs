@@ -657,6 +657,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/uptime/targets/{id}/check", post(admin::check_uptime))
         // **The changes** — the table the reader watches.
         .route("/api/uptime/events", get(admin::uptime_events))
+        // **The badges** — the state of a monitor, as a picture.
+        .route("/api/badge/{id}/status", get(crate::badge::status))
+        .route("/api/badge/{id}/uptime", get(crate::badge::uptime))
+        // **The status page's own settings.**
+        .route(
+            "/api/uptime/status-page",
+            get(admin::uptime_status_page).post(admin::save_uptime_status_page),
+        )
         // **The maintenance windows** — when a target is not judged.
         .route(
             "/api/uptime/maintenance",

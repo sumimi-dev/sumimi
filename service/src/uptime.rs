@@ -825,6 +825,27 @@ impl Settings {
     }
 }
 
+/// **The status page** — the outside's answer, and its own settings.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UptimeStatusPage {
+    /// Its own name.
+    #[serde(default)]
+    pub id: String,
+    /// **The address it is at** — `/status/<slug>`.
+    #[serde(default)]
+    pub slug: String,
+    /// **What the reader sees as the title.**
+    #[serde(default)]
+    pub title: String,
+    /// **A line about it.**
+    #[serde(default)]
+    pub description: String,
+    /// **Is it public?** — the outside's answer is not the admin's.
+    #[serde(default = "yes")]
+    pub published: bool,
+}
+
 /// **The strategies a maintenance window can have** (Kuma's six).
 ///
 /// | the strategy | when it is open |

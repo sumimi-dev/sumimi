@@ -31,6 +31,16 @@ pub async fn page(State(state): State<AppState>) -> Response {
 
 /// **The page itself.**
 fn render(state: &AppState) -> String {
+    let page = state.instance.uptime_status_page().unwrap_or(None);
+    let title = page
+        .as_ref()
+        .map(|page| page.title.trim().to_string())
+        .filter(|title| !title.is_empty())
+        .unwrap_or_else(|| "Status".to_string());
+    let description = page
+        .as_ref()
+        .map(|page| page.description.trim().to_string())
+        .unwrap_or_default();
     let targets = published_targets(state);
 
     let mut rows = String::new();
@@ -56,13 +66,19 @@ fn render(state: &AppState) -> String {
         format!("{down} down, {unknown} not known, {up} up.")
     };
 
+    let description_block = if description.is_empty() {
+        String::new()
+    } else {
+        format!("<p class=\"description\">{}</p>", escape(&description))
+    };
+
     format!(
         r#"<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Status</title>
+<title>{title}</title>
 <style>
 :root {{ color-scheme: dark; }}
 body {{ margin: 0; padding: 32px 20px; background: #0b0e14; color: #e6e9ef;
@@ -70,6 +86,7 @@ body {{ margin: 0; padding: 32px 20px; background: #0b0e14; color: #e6e9ef;
 main {{ max-width: 720px; margin: 0 auto; }}
 h1 {{ font-size: 20px; margin: 0 0 4px; }}
 p.summary {{ color: #9aa4b2; margin: 0 0 24px; }}
+p.description {{ color: #9aa4b2; margin: -14px 0 24px; }}
 ul {{ list-style: none; padding: 0; margin: 0; }}
 li {{ display: flex; align-items: baseline; gap: 12px; padding: 10px 0;
   border-bottom: 1px solid #1d2430; }}
@@ -83,8 +100,9 @@ li {{ display: flex; align-items: baseline; gap: 12px; padding: 10px 0;
 </head>
 <body>
 <main>
-<h1>Status</h1>
+<h1>{title}</h1>
 <p class="summary">{summary}</p>
+{description_block}
 <ul>
 {rows}</ul>
 </main>
