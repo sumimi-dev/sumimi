@@ -396,18 +396,24 @@ LIMIT 200;
 
 ### 5.9 Searching
 
+**The payload is one column**, so the search is one column:
+
 ```sql
 -- the substring search (the index's text columns are searched directly)
-SELECT kind, session_id, ts, substr(t_text, 1, 120) AS hit
+SELECT kind, session_id, ts, substr(body, 1, 120) AS hit
 FROM agent_event
-WHERE t_text LIKE '%' || $Q || '%'
-   OR t_thinking LIKE '%' || $Q || '%'
-   OR t_result LIKE '%' || $Q || '%'
+WHERE body LIKE '%' || $Q || '%'
 LIMIT 50;
 ```
 
-When the index gets a full-text table beside it, these three columns are
-what it indexes, so the same three columns are searched.
+**And the function is the interface.** `scripts/agent-memory.sql`
+installs a DuckDB macro — `agent_search(...)` — into the index; **the
+call sites do not change when the backend does**. Today the macro's
+body scans the payload (830 ms on this corpus, against 5–9 ms for the
+`LIKE` above — the difference is the lowercasing and the scoring); the
+next backend is an inverted index, and it replaces the body, not the
+shape. The cookbook (`docs/agent-index.md` §J) has the filters, the
+scopes and the answers.
 
 ### 5.10 The link to git
 

@@ -31,7 +31,10 @@ fn parameters() -> Vec<(&'static str, &'static str)> {
         ("$AGENT_ID", "'agent-1'"),
         ("$FILE_PATH", "'/repo/a.txt'"),
         ("$REL_FILE_PATH", "'a.txt'"),
+        ("$FILE_VERSION_PATH", "'src/a.txt'"),
         ("$Q", "'hello'"),
+        ("$Q2", "'no such file'"),
+        ("$Q3", "'fix it'"),
         ("$SLUG_A", "'conv-1'"),
         ("$SLUG_B", "'conv-2'"),
         ("$CUTOFF", "TIMESTAMP '2026-12-02 00:00:00'"),
@@ -56,7 +59,10 @@ fn shape(sql: &str) -> String {
     let mut out = without_comments.join(" ");
     out = out.split_whitespace().collect::<Vec<&str>>().join(" ");
     let mut out = out.trim().trim_end_matches(';').trim().to_string();
-    for (name, value) in parameters() {
+    // **the longer names first** — `$Q` is a prefix of `$Q2` and `$Q3`
+    let mut params = parameters();
+    params.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+    for (name, value) in params {
         out = out.replace(name, value);
     }
     // the literals do not matter for the shape

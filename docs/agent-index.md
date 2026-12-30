@@ -21,9 +21,9 @@ this document a requirements document as well — **its state**:
 | **partial** | it runs, but the answer is bounded by a gap named in the same block |
 | **needs** | the design exists, the piece is not built; §7 says which one |
 
-**Every SQL here was run against the real corpus** — 451,304 events, 142
-sessions, 37 conversations, 534 sub-agents, four producers, 2026-05-05 to
-2026-12-29 — with the product's own DuckDB (`dudb`). The timings quoted
+**Every SQL here was run against the real corpus** — 452,241 events, 202
+sessions, 43 conversations, 544 sub-agents, four producers, 2026-05-05 to
+2026-12-30 — with the product's own DuckDB (`dudb`). The timings quoted
 are from those runs. A query in this document that has not been run does
 not appear here.
 
@@ -223,12 +223,12 @@ string match.
 
 | | |
 |---|---|
-| rows | **451,304** events (`message` 225,396 · `tool_call` 126,837 · `thinking` 56,552 · `text` 42,335 · `compaction` 142) |
-| beside it | **94,358** session facts (`agent_session_fact`) · **868,904** file versions (`agent_file_version`, 3,328 distinct paths) |
-| producers | `claude_code` 664,957 · `opencode` 506 · `codex` 364 · `pi` 202 |
-| sessions | 142 · conversations (`slug`) 37 · sub-agents (`agent_id`) 534 |
-| span | 2026-05-05 → 2026-12-29 |
-| size | **96.2 MB** of Parquet for the events, **5.9 MB** for the session facts, **0.7 MB** for the file versions — **102.8 MB** in all (20.8x of the raw) |
+| rows | **452,241** events (`message` 225,864 · `tool_call` 127,120 · `thinking` 56,693 · `text` 42,379 · `compaction` 143) |
+| beside it | **94,566** session facts (`agent_session_fact`) · **869,267** file versions (`agent_file_version`, 3,331 distinct paths) |
+| producers | `claude_code` 451,062 · `codex` 617 · `opencode` 371 · `pi` 191 |
+| sessions | 202 · conversations (`slug`) 43 · sub-agents (`agent_id`) 544 |
+| span | 2026-05-05 → 2026-12-30 |
+| size | **96.5 MB** of Parquet for the events, **5.9 MB** for the session facts, **0.7 MB** for the file versions — **103.0 MB** in all (20.8x of the raw) |
 
 ### 1.4 The names — `src_id`, `message_id`, `response_id`
 
@@ -1184,6 +1184,194 @@ count them is the difference between a scan and a memory problem.
 
 ---
 
+### J — Memory: find it
+
+**One function turns the index into memory.** An agent that wants to
+know *has this machine seen this before* asks it a question and gets
+back rows it can cite.
+
+#### J1. The function
+
+```sql
+SELECT producer, session_id, src_id, kind, ts, hits, score, snippet
+FROM agent_search($Q);
+```
+
+*works.* The function lives in `scripts/agent-memory.sql` and is
+installed into the index with one statement — a DuckDB macro, so it
+**persists in the database file** and every later session sees it:
+
+```bash
+dudb --db /path/agent.duckdb sql -- "$(cat scripts/agent-memory.sql)"
+```
+
+**Its shape is the contract.** The parameters and the returned columns
+do not change when the backend does. **Today the body scans** — `strpos`
+over the payload, four segments and the command line. **Tomorrow it
+reads a Tantivy index.** The call sites do not move; only the body of
+the macro does.
+
+| parameter | what it does | like ctx's |
+|---|---|---|
+| `q` | the words, space separated | the positional query |
+| `n` | how many hits (20 by default) | `--limit` |
+| `scope` | `all` · `transcript` · `calls` · `outputs` | `--content-scope` |
+| `since` / `until` | the window | `--since` |
+| `producer_filter` | one producer | `--provider` |
+| `session_filter` | one session | `--session` |
+| `file_filter` | one file | `--file` |
+| `primary_only` | leave the sub-agents out | `--primary-only` |
+
+**What it returns.** The row's identity (`producer` · `session_id` ·
+`src_id` · `kind` · `ts`), `hits` (how many words hit), `score` (the
+weighted score), `snippet` (the text around the first hit).
+
+**How it ranks.** There is no BM25 yet: more words hit first, then the
+newer row. `score` weights the segments the way ctx weights content —
+what was said 1.0, what was thought 0.9, what was asked 0.8, what came
+back 0.6. **When BM25 arrives `score` will mean the retrieval score**;
+the columns, the order and the hits stay.
+
+**It does not guess.** No hit is no hit. Nothing is filled in by
+similarity — ctx's rule: *unknown does not mean unique*.
+
+#### J2. The scopes
+
+```sql
+SELECT src_id, kind, hits, score
+FROM agent_search($Q, scope := 'transcript');
+```
+
+```sql
+SELECT src_id, kind, hits, score
+FROM agent_search($Q3, scope := 'calls');
+```
+
+```sql
+SELECT src_id, kind, hits, score
+FROM agent_search($Q2, scope := 'outputs');
+```
+
+*works.* The four scopes are the payload's four segments:
+
+| scope | the hay | what it finds |
+|---|---|---|
+| `all` | the payload + the command line + the tool's own description | everything the row has |
+| `transcript` | what was said · what was thought | the conversation |
+| `calls` | what was asked — the tool's input, **the command line**, the description | the calls |
+| `outputs` | what came back | the results |
+
+**The command line is a column, not a segment** (`in_cmd`), so `calls`
+counts it in — otherwise the command that failed could never be found.
+(`in_desc` is the tool's own one-line description of the call; `in_cmd`
+is the command line itself.)
+
+#### J3. The filters
+
+```sql
+SELECT src_id, kind, tool_name, ts, hits
+FROM agent_search($Q2, file_filter := $FILE_PATH)
+ORDER BY ts DESC, src_id, kind, tool_name;
+```
+
+```sql
+SELECT count(*) AS hits
+FROM agent_search($Q, since := $FROM);
+```
+
+*works.* The filters narrow the search; they never widen it.
+`file_filter` matches the tool's own path (`in_file`), which is what
+ctx's `--file` does — **a file reference, not proof that the write
+succeeded**.
+
+#### J4. The window around a hit
+
+```sql
+WITH ordered AS (
+  SELECT src_id, kind, ts, ord,
+         row_number() OVER (ORDER BY ts, ord, kind, src_id) AS pos
+  FROM agent_event
+  WHERE session_id = $SESSION_ID
+    AND kind IN ('message', 'text', 'thinking', 'tool_call')
+)
+SELECT o.pos, o.src_id, o.kind, o.ts
+FROM ordered o
+WHERE o.pos BETWEEN (
+        SELECT pos - 2 FROM ordered WHERE src_id = $SRC_ID AND kind = 'message'
+      ) AND (
+        SELECT pos + 2 FROM ordered WHERE src_id = $SRC_ID AND kind = 'message'
+      )
+ORDER BY o.pos;
+```
+
+*works.* ctx's `show event --window 3`: the rows around the one that
+matched, so the agent reads the hit **in its company** — the question
+that caused it and the call that followed. The order is `ts`, `ord`,
+`kind`, `src_id` — the last two break the ties, so the window is the
+same every time.
+
+#### J5. One row per session
+
+```sql
+SELECT session_id, max(score) AS best_score, count(*) AS hits
+FROM agent_search($Q)
+GROUP BY session_id
+ORDER BY best_score DESC, hits DESC, session_id
+LIMIT 20;
+```
+
+*works.* A search is a list of rows; a **memory** is a list of
+*conversations*. This is the shape an agent wants when it asks "has
+this happened before" — the sessions that have the words, best first.
+
+#### J6. Who was working when this file changed
+
+```sql
+SELECT f.file_path, f.version, f.ts AS changed_at,
+       e.session_id, e.slug, e.tool_name, e.src_id, e.ts AS at
+FROM agent_file_version f
+JOIN agent_event e
+  ON e.producer = f.producer
+ AND e.session_id = f.session_id
+ AND e.ts <= f.ts
+ AND e.ts > f.ts - INTERVAL 5 MINUTE
+WHERE f.file_path = $FILE_VERSION_PATH
+ORDER BY f.ts DESC, e.ts DESC, e.src_id, e.kind, e.call_id
+LIMIT 20;
+```
+
+*partial.* The file's own history says **when** it changed; the events
+around that moment say **who was working then**. It is a window, not a
+proof — the call that wrote the file is the one whose `in_file` matches
+it (§D3), and the two path namespaces (§4 trap 7) have to be asked
+together. This is the beginning of ctx's `blame`; the commit-level part
+needs the archive (§7.1).
+
+#### J7. The sub-agent and the call that launched it
+
+```sql
+SELECT child.session_id AS session, child.agent_id AS sub_agent,
+       parent.src_id AS launch_call, parent.tool_name AS launched_by,
+       parent.ts AS launched_at, child.ts AS first_word
+FROM agent_event child
+JOIN agent_event parent ON child.parent_call_id = parent.call_id
+WHERE child.agent_id = $AGENT_ID
+ORDER BY child.ts, child.src_id, child.kind, child.ord
+LIMIT 50;
+```
+
+*works.* **Claude Code puts the sub-agent inside the parent's session**
+— the sub-agent's rows carry the parent's `sessionId` and their own
+`agentId`. So for Claude the relation to the parent session is the
+session column itself, and the relation to the launching call is
+`parent_call_id`. **The other three producers keep separate sessions**,
+and the link between them is not in our data yet: OpenCode has it in
+its own database (`session.parent_id`), Codex has it in newer rollouts
+(`parent_thread_id`), and Pi does not expose it at all. So the honest
+answer for those three is **unknown**, not a guess (§7.12).
+
+---
+
 ## 3. The scenarios, by angle
 
 Six angles, the ones the product is judged on. Each row is a scenario
@@ -1525,7 +1713,7 @@ price table, with its provenance.
 designed and not written. A "sub-agent's own session" query that relies
 on it returns nothing today.
 
-**10. The search is a scan.** `LIKE '%x%'` over 451,304 rows cannot use
+**10. The search is a scan.** `LIKE '%x%'` over 452,241 rows cannot use
 an index. It is 5–9 ms today and it is the query that will hurt first.
 
 **11. A rejection is not a failure.** `body` on a rejected tool call
@@ -1956,7 +2144,7 @@ the corpus is exactly what the collector managed to read.
 
 ### 7.8 The session edge (`parent_session_id`)
 
-**The gap.** `parent_session_id` is empty for all 451,304 rows. OpenCode
+**The gap.** `parent_session_id` is empty for all 452,241 rows. OpenCode
 gives a sub-agent its own session and hangs it under the parent session;
 that edge is designed and not written.
 
@@ -2011,6 +2199,50 @@ explanations and no way to choose between them.
 blocking: every other gap is a missing *answer*, and the archive is the
 layer that makes the answers checkable.
 
+### 7.12 What ctx can do that we cannot (yet)
+
+**ctx** (`ctxrs/ctx`) is the closest thing to this index that exists
+today: a local, open-source index of coding agents' own transcripts,
+with search, blame and a codebase graph. It is worth reading as the
+other side of this design — and worth saying plainly where it is
+ahead.
+
+| the capability | ctx | we | the gap |
+|---|---|---|---|
+| **the producers** | 44 (Claude Code, Codex, Cursor, Pi, OpenCode, Gemini, Copilot, Warp, …) | 4 | one collector arm per producer; the shape does not change |
+| **lexical search** | BM25, inverted index | a scan today, Tantivy later | the next session's work (§J1) |
+| **semantic search** | local embeddings, no vector database | none | not needed while the words are the query |
+| **the scopes** | `--content-scope all·transcript·calls·outputs` | the same four, as the payload's segments (§J2) | — |
+| **the filters** | provider, file, since, session, terms, primary-only | the same set, as macro parameters (§J3) | — |
+| **show a window** | `show event --window 3` | §J4 | — |
+| **one result per session** | the search returns conversations | §J5 | — |
+| **blame** | file → commit → session, with cited evidence | file → the moment → who was working (§J6) | the commit-level part needs the archive (§7.1) |
+| **locate** | the source path and the cursor of a row | **nothing** — by design (§7.1) | the archive |
+| **session lineage** | fork · resumed · delegated · workflow child, as provider claims | Claude's sub-agent is inside its session (§J7) | the other three producers' parent links |
+| **MCP tool attribution** | exact, for Codex · Warp · Copilot | the call's own columns | ctx qualifies 3 of 44 |
+| **the codebase graph** | `ctx graph` (Rust rewrite of Graphify) | none | a different product — the code, not the agents |
+| **tool-output compaction** | `ctx sift` | none | a different product — the context, not the history |
+| **share and archive** | a server you host, opt-in | none | — |
+| **the interface** | a CLI, seven SDKs, an MCP server | **a DuckDB file and SQL** | ours is readable by anything that speaks SQL |
+| **the contract** | a versioned JSON contract, seven languages | the DDL, the document, and a drift test (§9) | — |
+
+**Three of ctx's rules we took, and one we did not.**
+
+1. **Absence is unknown.** ctx refuses to infer a root session from
+   the absence of a parent, and refuses to upgrade "unknown" to
+   "unique" by similarity. We do the same (§J7).
+2. **The relation is the provider's claim, not ours.** ctx's
+   `session_relationship` is filled in by the provider's own adapter
+   and never by the core — it will not compute a transitive closure.
+3. **One hop, never two.** ctx's copied-event edges are direct
+   ancestors only; a query does not walk them transitively.
+4. **The one we did not take: ctx invents its own ids.** It keeps a
+   `StableEntityId` of its own beside the provider's id, and cites
+   with its own. **We keep only the provider's** (§1.4) — and the
+   measurement says the price is real: **a derived id per row costs
+   7.2 MB of the 11.6 MB** that a self-invented identity would add to
+   this corpus. Our ids are the source's.
+
 ---
 
 ## 8. The performance rules
@@ -2024,6 +2256,9 @@ Measured on this corpus with the product's DuckDB.
 | C1 (a session's cost) | a scan of one session's message rows |
 | D4 (the file's history) | **5–7 s** — a JSON expansion over 851,883 rows |
 | H1 (the substring search) | 5–9 ms — a full scan, and it will be the first to hurt |
+| **J1 (the function, two words)** | **830 ms** — a scan that lowercases the payload and scores the segments |
+| **J2 (one scope: calls)** | 330 ms · transcript 450 ms · outputs 290 ms |
+| **J3 (with a filter)** | 440 ms |
 
 **Three rules.**
 
@@ -2034,7 +2269,13 @@ Measured on this corpus with the product's DuckDB.
    the query that will hurt first. When the full-text table arrives, the
    three columns it covers are the three the search already uses — only
    the cost changes.
-3. **The JSON in the open column is not free.** Reading the file
+3. **The memory function is a slower scan than the `LIKE`.** 830 ms
+   against 5–9 ms for the same words, and the difference is the work
+   the function does on top of the match: it lowercases the payload
+   once per row and scores the four segments with correlated
+   subqueries. **That cost is the backend's cost, not the interface's**
+   — the macro's body is what Tantivy replaces (§J1).
+4. **The JSON in the open column is not free.** Reading the file
    snapshots costs 5–7 s today, and the fix is a table, not a faster
    query (§7.5).
 
@@ -2057,6 +2298,7 @@ scripts/agent-index-tests.sh --corpus /path/agent.duckdb  # and the real corpus
 | `00-schema.slt` | the table, as the collector declares it |
 | `10-fixture.slt` | **nineteen rows** with the shapes of the real corpus |
 | `20-actions.slt` | **every query in this document**, with its answer |
+| `scripts/agent-memory.sql` | **the memory function** — installed into the fixture before the queries run |
 | `30-traps.slt` | the wrong query and the right one, side by side |
 
 **The fixture is not a random sample — it is the shapes that break
@@ -2117,7 +2359,7 @@ The table is designed (`AGENT-INDEX.md`). The product around it is
 designed (`AGENT-CONSOLE.md`). This document is the list of things an
 agent can do with it, and the list of things it cannot do yet.
 
-**Forty-one actions, twenty-three scenarios by angle, and twenty more
+**Fifty-three actions, twenty-three scenarios by angle, and twenty more
 questions in the words people ask them — six angles, two of them
 (monitoring, operations) fully served today, and a third
 (effectiveness) served where the bench answers it.** The other three
@@ -2126,6 +2368,6 @@ designs that already exist; one of them (`agent_eval_result`) is a
 table the bench is already filling, on the side, in JSON files, where
 nothing can join to it.
 
-**And every query here is a test** — 41 of them, each with its answer
+**And every query here is a test** — 61 of them, each with its answer
 written down, and a build failure if the document and the tests stop
 agreeing.

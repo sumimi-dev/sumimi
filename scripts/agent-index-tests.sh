@@ -33,8 +33,19 @@ echo "==> the schema and the collector"
 cargo test --manifest-path "$root/Cargo.toml" -p sumimi-service --test agent_index_ddl
 
 echo
+echo "==> the schema and the fixture"
+# **The tables first** — the function below is installed into them.
+dudb --db "$db" validate "$slt/00-schema.slt" "$slt/10-fixture.slt"
+
+echo
+echo "==> the memory function"
+# **The function is installed into the fixture**, so the queries that call
+# it (§J) can run against it too.
+dudb --db "$db" sql -- "$(cat "$root/scripts/agent-memory.sql")" >/dev/null
+
+echo
 echo "==> the queries"
-dudb --db "$db" validate "$slt/00-schema.slt" "$slt/10-fixture.slt" "$slt/20-actions.slt"
+dudb --db "$db" validate "$slt/20-actions.slt"
 
 echo
 echo "==> the traps"

@@ -713,6 +713,138 @@ LIMIT 2000;
 null	compaction	null	null	null
 
 
+# ---- J1. The function
+query TTTTTITT
+SELECT producer, session_id, src_id, kind, ts, hits, score, snippet
+FROM agent_search('hello');
+
+----
+claude_code	s-main	u1	text	"2026-12-01T10:00:00.000000Z"	1	1.0	hello there
+
+
+# ---- J2. The scopes
+query TTIT
+SELECT src_id, kind, hits, score
+FROM agent_search('hello', scope := 'transcript');
+
+----
+u1	text	1	1.0
+
+
+# ---- J2. The scopes
+query TTIT
+SELECT src_id, kind, hits, score
+FROM agent_search('fix it', scope := 'calls');
+
+----
+a1	tool_call	2	1.6
+
+
+# ---- J2. The scopes
+query TTIT
+SELECT src_id, kind, hits, score
+FROM agent_search('no such file', scope := 'outputs');
+
+----
+a1	tool_call	3	1.8
+
+
+# ---- J3. The filters
+query TTTTI
+SELECT src_id, kind, tool_name, ts, hits
+FROM agent_search('no such file', file_filter := '/repo/a.txt')
+ORDER BY ts DESC, src_id, kind, tool_name;
+
+----
+a1	tool_call	Edit	"2026-12-01T10:00:05.000000Z"	3
+
+
+# ---- J3. The filters
+query I
+SELECT count(*) AS hits
+FROM agent_search('hello', since := TIMESTAMP '2026-12-01 10:00:00');
+
+----
+1
+
+
+# ---- J4. The window around a hit
+query ITTT
+WITH ordered AS (
+  SELECT src_id, kind, ts, ord,
+         row_number() OVER (ORDER BY ts, ord, kind, src_id) AS pos
+  FROM agent_event
+  WHERE session_id = 's-main'
+    AND kind IN ('message', 'text', 'thinking', 'tool_call')
+)
+SELECT o.pos, o.src_id, o.kind, o.ts
+FROM ordered o
+WHERE o.pos BETWEEN (
+        SELECT pos - 2 FROM ordered WHERE src_id = 'a1' AND kind = 'message'
+      ) AND (
+        SELECT pos + 2 FROM ordered WHERE src_id = 'a1' AND kind = 'message'
+      )
+ORDER BY o.pos;
+
+----
+1	u1	message	"2026-12-01T10:00:00.000000Z"
+2	u1	text	"2026-12-01T10:00:00.000000Z"
+3	a1	message	"2026-12-01T10:00:05.000000Z"
+4	a1	thinking	"2026-12-01T10:00:05.000000Z"
+5	a1	tool_call	"2026-12-01T10:00:05.000000Z"
+
+
+# ---- J5. One row per session
+query TTI
+SELECT session_id, max(score) AS best_score, count(*) AS hits
+FROM agent_search('hello')
+GROUP BY session_id
+ORDER BY best_score DESC, hits DESC, session_id
+LIMIT 20;
+
+----
+s-main	1.0	1
+
+
+# ---- J6. Who was working when this file changed
+query TITTTTTT
+SELECT f.file_path, f.version, f.ts AS changed_at,
+       e.session_id, e.slug, e.tool_name, e.src_id, e.ts AS at
+FROM agent_file_version f
+JOIN agent_event e
+  ON e.producer = f.producer
+ AND e.session_id = f.session_id
+ AND e.ts <= f.ts
+ AND e.ts > f.ts - INTERVAL 5 MINUTE
+WHERE f.file_path = 'src/a.txt'
+ORDER BY f.ts DESC, e.ts DESC, e.src_id, e.kind, e.call_id
+LIMIT 20;
+
+----
+src/a.txt	1	"2026-12-01T10:00:07.000000Z"	s-main	conv-1	null	a1	"2026-12-01T10:00:05.000000Z"
+src/a.txt	1	"2026-12-01T10:00:07.000000Z"	s-main	conv-1		a1	"2026-12-01T10:00:05.000000Z"
+src/a.txt	1	"2026-12-01T10:00:07.000000Z"	s-main	conv-1	Bash	a1	"2026-12-01T10:00:05.000000Z"
+src/a.txt	1	"2026-12-01T10:00:07.000000Z"	s-main	conv-1	Edit	a1	"2026-12-01T10:00:05.000000Z"
+src/a.txt	1	"2026-12-01T10:00:07.000000Z"	s-main	conv-1	Bash	a1	"2026-12-01T10:00:05.000000Z"
+src/a.txt	1	"2026-12-01T10:00:07.000000Z"	s-main	conv-1	null	u1	"2026-12-01T10:00:00.000000Z"
+src/a.txt	1	"2026-12-01T10:00:07.000000Z"	s-main	conv-1		u1	"2026-12-01T10:00:00.000000Z"
+
+
+# ---- J7. The sub-agent and the call that launched it
+query TTTTTT
+SELECT child.session_id AS session, child.agent_id AS sub_agent,
+       parent.src_id AS launch_call, parent.tool_name AS launched_by,
+       parent.ts AS launched_at, child.ts AS first_word
+FROM agent_event child
+JOIN agent_event parent ON child.parent_call_id = parent.call_id
+WHERE child.agent_id = 'agent-1'
+ORDER BY child.ts, child.src_id, child.kind, child.ord
+LIMIT 50;
+
+----
+s-main	agent-1	a2	Agent	"2026-12-01T10:00:09.000000Z"	"2026-12-01T10:00:10.000000Z"
+
+
 # ---- The morning after
 query TTTTTTT
 SELECT ts, slug, session_id, tool_name, in_cmd, status,
