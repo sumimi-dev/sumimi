@@ -1,5 +1,8 @@
 # The agent index — the scenarios, the actions, and the SQL
 
+> **This branch** — what it is, what is on it, how to run it: [`BRANCH.md`](../BRANCH.md).
+
+
 **This document is for the agent that will use the index.** Not for a
 reader who wants to understand how it was built — that is
 [`AGENT-INDEX.md`](../AGENT-INDEX.md) (the table) and

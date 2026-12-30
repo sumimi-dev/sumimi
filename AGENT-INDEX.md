@@ -1,5 +1,8 @@
 # The agent index — the table, and the SQL
 
+> **This branch** — what it is, what is on it, how to run it: [`BRANCH.md`](../BRANCH.md).
+
+
 **This document describes a table that does not exist yet.** It is the design
 of the *agent index*: the place where the local transcripts of AI coding
 agents (Claude Code, Pi, Codex CLI, OpenCode) become rows an engine can
