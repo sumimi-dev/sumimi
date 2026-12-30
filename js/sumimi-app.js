@@ -156,6 +156,17 @@
     'otel.filterPlaceholder': { en: 'the conditions: http.status_code >= 500', zh: '条件：http.status_code >= 500', ja: '条件: http.status_code >= 500', es: 'las condiciones: http.status_code >= 500' },
     'otel.facet': { en: 'the values of', zh: '取值', ja: '値', es: 'los valores de' },
     'otel.hiddenRows': { en: '{n} rows said the same thing again', zh: '{n} 行重复了同一句话', ja: '{n} 行が同じことを言いました', es: '{n} filas dijeron lo mismo' },
+    'otel.savedName': { en: 'the name of it', zh: '起个名字', ja: '名前', es: 'su nombre' },
+    'otel.saveSearch': { en: 'save', zh: '存下', ja: '保存', es: 'guardar' },
+    'otel.favorite': { en: 'one of the favourites', zh: '收藏', ja: 'お気に入り', es: 'favorito' },
+    'otel.forget': { en: 'forget it', zh: '忘掉', ja: '削除', es: 'olvidarlo' },
+    'otel.groupBy': { en: 'group by', zh: '按属性分组', ja: '属性で分ける', es: 'agrupar por' },
+    'otel.groupByNone': { en: 'the whole series', zh: '不分', ja: '分けない', es: 'sin agrupar' },
+    'otel.tail': { en: 'tail', zh: '跟随', ja: '追従', es: 'cola' },
+    'otel.tailHint': { en: 'keep the newest rows coming', zh: '让最新的行不断进来', ja: '最新の行を流し込む', es: 'que lleguen las filas nuevas' },
+    'otel.zone': { en: 'the zone', zh: '时区', ja: 'タイムゾーン', es: 'la zona' },
+    'otel.zoneLocal': { en: 'local', zh: '本地', ja: 'ローカル', es: 'local' },
+    'otel.exemplar': { en: 'the trace it stands for:', zh: '它代表的那条 trace：', ja: '対応するトレース：', es: 'el trazo que representa:' },
     'otel.palette': { en: 'the commands', zh: '命令', ja: 'コマンド', es: 'los comandos' },
     'otel.columns': { en: 'columns', zh: '列', ja: '列', es: 'columnas' },
     'otel.columnsHint': { en: 'choose what the list shows', zh: '选择列表显示的列', ja: '表示する列を選ぶ', es: 'elige las columnas' },
@@ -1036,6 +1047,19 @@
     otelKeysWired: false,
     /** **The row the reader is on** ⇒ ⇒ — the keys move it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
     otelSelected: 0,
+    /** **The zone the times are shown in** ⇒ ⇒ — `utc` · `local` · the
+     * ⇒ ⇒ minutes off ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelTimezone: 'utc',
+    /** **The tail** ⇒ ⇒ — the newest rows, as they come ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelTail: false,
+    /** **The attribute the series are grouped by** ⇒ ⇒ — none ⇒ ⇒ ⇒ ⇒ ⇒
+     * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelGroupBy: '',
+    /** **The searches the reader kept** ⇒ ⇒ — the favourites first ⇒ ⇒ ⇒ ⇒
+     * ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelSaved: [],
+    /** **The name the new search is given** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
+    otelSavedName: '',
     /** **The reader's own search of the attributes** ⇒ ⇒ — the tree is long ⇒
      * ⇒ ⇒ and they know the one they want ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒. */
     otelFacetSearch: '',
@@ -1974,6 +1998,8 @@
     if (params.attr) state.otelFacet.attribute = params.attr;
     if (params.attrs) state.otelFacetSearch = params.attrs;
     if (params.denoise) state.otelDenoise = params.denoise === '1';
+    if (params.group) state.otelGroupBy = params.group;
+    if (params.zone) state.otelTimezone = params.zone;
     if (params.notime) state.otelColumns.time = false;
     if (params.nosvc) state.otelColumns.service = false;
     if (params.window) {
@@ -2079,6 +2105,10 @@
       }
       if (state.otelFacetSearch) parts.push('attrs=' + encodeURIComponent(state.otelFacetSearch));
       if (state.otelDenoise) parts.push('denoise=1');
+      if (state.otelGroupBy) parts.push('group=' + encodeURIComponent(state.otelGroupBy));
+      if (state.otelTimezone && state.otelTimezone !== 'utc') {
+        parts.push('zone=' + encodeURIComponent(state.otelTimezone));
+      }
       if (state.otelColumns && !state.otelColumns.time) parts.push('notime=1');
       if (state.otelColumns && !state.otelColumns.service) parts.push('nosvc=1');
       // **The window the reader chose** ⇒ ⇒ — a bucket they clicked ⇒ ⇒ —
@@ -5629,6 +5659,7 @@
   /** **The search's own timer** ⇒ ⇒ — the list waits before it asks again. */
   var otelSearchTimer = null;
   var otelFullTextTimer = null;
+  var otelTailTimer = null;
   var otelFilterTimer = null;
 
   /**
@@ -5697,6 +5728,9 @@
     // **The full text's hits** ⇒ ⇒ — the rows the words found ⇒ ⇒ — and the
     // ⇒ ⇒ moment the index that found them was built ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
     logPane.appendChild(el('div', { class: 'otel-hits', id: 'sumimi-otel-hits' }));
+    // **The searches the reader kept** ⇒ ⇒ — the favourites first ⇒ ⇒ ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    logPane.appendChild(el('div', { class: 'otel-saved', id: 'sumimi-otel-saved' }));
     // **The facet** ⇒ ⇒ — the values of one attribute, and their counts ⇒ ⇒
     // ⇒ — and the comparison with the window before ⇒ ⇒ ⇒.
     logPane.appendChild(otelFacetPanel());
@@ -6084,6 +6118,59 @@
       }, 400);
     });
 
+    // **The searches the reader kept** ⇒ ⇒ — the name of the new one ⇒ ⇒
+    // ⇒ ⇒ ⇒ — and the button that keeps it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var savedName = el('input', {
+      type: 'text',
+      class: 'field-input otel-saved-name',
+      id: 'sumimi-otel-saved-name',
+      value: state.otelSavedName,
+      placeholder: t('otel.savedName'),
+      'aria-label': t('otel.savedName')
+    });
+    savedName.addEventListener('input', function () {
+      state.otelSavedName = savedName.value;
+    });
+    savedName.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      otelSaveSearch();
+    });
+    var save = el('button', {
+      type: 'button',
+      class: 'btn btn-sm otel-save',
+      text: t('otel.saveSearch'),
+      onclick: function () { otelSaveSearch(); }
+    });
+
+    // **The tail** ⇒ ⇒ — the newest rows as they come ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var tail = el('button', {
+      type: 'button',
+      id: 'sumimi-otel-tail',
+      class: 'btn btn-ghost btn-sm otel-tail' + (state.otelTail ? ' is-on' : ''),
+      text: t('otel.tail'),
+      title: t('otel.tailHint'),
+      onclick: function () { otelTail(!state.otelTail); }
+    });
+
+    // **The zone** ⇒ ⇒ — the times are the reader's ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var zone = el('select', {
+      class: 'field-input otel-zone',
+      id: 'sumimi-otel-zone',
+      'aria-label': t('otel.zone')
+    });
+    [['utc', 'UTC'], ['local', t('otel.zoneLocal')], ['480', 'UTC+08:00'], ['-300', 'UTC-05:00']]
+      .forEach(function (pair) {
+        zone.appendChild(el('option', { value: pair[0], text: pair[1] }));
+      });
+    zone.value = state.otelTimezone;
+    zone.addEventListener('change', function () {
+      state.otelTimezone = zone.value;
+      writeHashState();
+      paintOtelLogs();
+      paintOtelPanel();
+    });
+
     // **The columns** ⇒ ⇒ — what the list shows ⇒ ⇒ — and the noise that is
     // ⇒ ⇒ hidden ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
     var columns = el('details', { class: 'otel-columns-menu' }, [
@@ -6156,7 +6243,8 @@
       el('div', { class: 'otel-filter-group' }, [search]),
       el('div', { class: 'otel-filter-group' }, [filter]),
       el('div', { class: 'otel-filter-group' }, [fullText]),
-      el('div', { class: 'otel-filter-group' }, [columns, denoise]),
+      el('div', { class: 'otel-filter-group' }, [tail, zone, columns, denoise]),
+      el('div', { class: 'otel-filter-group' }, [savedName, save]),
       clear
     ]);
   }
@@ -7133,6 +7221,28 @@
       return;
     }
 
+    // **The group by** ⇒ ⇒ — the attribute the series are cut by ⇒ ⇒ — and
+    // ⇒ ⇒ none ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var group = el('select', {
+      class: 'field-input otel-group-by',
+      id: 'sumimi-otel-group-by',
+      'aria-label': t('otel.groupBy')
+    });
+    group.appendChild(el('option', { value: '', text: t('otel.groupByNone') }));
+    (state.otelFacet.attributes || []).forEach(function (name) {
+      group.appendChild(el('option', { value: name, text: name }));
+    });
+    group.value = state.otelGroupBy;
+    group.addEventListener('change', function () {
+      state.otelGroupBy = group.value;
+      writeHashState();
+      loadOtelSeries();
+    });
+    holder.appendChild(el('div', { class: 'otel-metric-explorer' }, [
+      el('span', { class: 'otel-filter-label', text: t('otel.groupBy') }),
+      group
+    ]));
+
     holder.appendChild(el('div', { class: 'otel-metric-chips' }, names.map(function (row) {
       var on = state.otelMetric === row.name;
       return el('button', {
@@ -7201,6 +7311,21 @@
     return (meta && meta.name) || chosen.resource_id || '';
   }
 
+  /**
+   * **The exemplars of a bucket** ⇒ ⇒ — the traces the points stand for ⇒ ⇒
+   * ⇒ ⇒ — and they are kept as JSON text ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelExemplars(text) {
+    if (!text) return [];
+    try {
+      var list = JSON.parse(text);
+      if (!Array.isArray(list)) return [];
+      return list.filter(function (row) { return row && row.trace_id; });
+    } catch (error) {
+      return [];
+    }
+  }
+
   /** **The chart's points** — the buckets of one series. */
   function otelChartPoints(answer, chosen) {
     if (!chosen) return [];
@@ -7215,7 +7340,10 @@
         value: Number(value) || 0,
         date: iso,
         label: momentLabel(iso),
-        noun: noun
+        noun: noun,
+        // **The exemplars** ⇒ ⇒ — the traces the points stand for ⇒ ⇒ ⇒ —
+        // ⇒ ⇒ and the chart marks where they are ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        exemplars: otelExemplars(bucket.exemplars)
       };
     });
   }
@@ -7740,6 +7868,222 @@
    * extra digits are kept ⇒ ⇒ (they are the difference between two records
    * in the same millisecond ⇒ ⇒) ⇒ ⇒.
    */
+  /**
+   * **The query as it is now** ⇒ ⇒ — the words and the conditions and the
+   * ⇒ ⇒ ⇒ facet and the full text ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelCurrentQuery() {
+    var parts = [];
+    if (state.otelSearch) parts.push('q=' + encodeURIComponent(state.otelSearch));
+    if (state.otelFilter) parts.push('filter=' + encodeURIComponent(state.otelFilter));
+    if (state.otelFullText) parts.push('ft=' + encodeURIComponent(state.otelFullText));
+    if (state.otelFacet && state.otelFacet.attribute) {
+      parts.push('attr=' + encodeURIComponent(state.otelFacet.attribute));
+    }
+    return parts.join('&');
+  }
+
+  /**
+   * **The searches the reader kept** ⇒ ⇒ — and they are asked for once ⇒ ⇒.
+   */
+  function loadOtelSaved() {
+    return request('/api/otel/saved-searches').then(function (answer) {
+      state.otelSaved = (answer && answer.searches) || [];
+      paintOtelSaved();
+    }).catch(function (error) {
+      trace('✗ the saved searches: ' + errorMessage(error));
+    });
+  }
+
+  /**
+   * **Keep the search** ⇒ ⇒ — the name the reader gave it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelSaveSearch() {
+    var name = (state.otelSavedName || '').trim();
+    if (!name) return;
+    var body = { name: name, query: otelCurrentQuery(), favorite: false };
+    request('/api/otel/saved-searches', { method: 'POST', body: body })
+      .then(function (answer) {
+        state.otelSaved = (answer && answer.searches) || [];
+        state.otelSavedName = '';
+        paintOtelSaved();
+        paintOtelFilters();
+      })
+      .catch(function (error) {
+        trace('✗ the saved search: ' + errorMessage(error));
+      });
+  }
+
+  /**
+   * **The saved searches, drawn** ⇒ ⇒ — the favourites first ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+   * ⇒ ⇒ — and each one says what it is and can be taken back ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function paintOtelSaved() {
+    var host = document.getElementById('sumimi-otel-saved');
+    if (!host) return;
+    clear(host);
+    var list = state.otelSaved || [];
+    if (!list.length) return;
+    list.forEach(function (row) {
+      var line = el('div', { class: 'otel-saved-row' + (row.favorite ? ' is-favorite' : '') }, [
+        el('button', {
+          type: 'button',
+          class: 'otel-saved-star',
+          title: t('otel.favorite'),
+          text: row.favorite ? '★' : '☆',
+          onclick: function () {
+            var body = { name: row.name, query: row.query, favorite: !row.favorite };
+            request('/api/otel/saved-searches', { method: 'POST', body: body })
+              .then(function (answer) {
+                state.otelSaved = (answer && answer.searches) || [];
+                paintOtelSaved();
+              })
+              .catch(function (error) { trace('✗ the favourite: ' + errorMessage(error)); });
+          }
+        }),
+        el('button', {
+          type: 'button',
+          class: 'otel-saved-name',
+          text: row.name,
+          title: row.query,
+          onclick: function () { otelApplySaved(row); }
+        }),
+        el('button', {
+          type: 'button',
+          class: 'otel-saved-forget',
+          title: t('otel.forget'),
+          text: '×',
+          onclick: function () {
+            request('/api/otel/saved-searches?name=' + encodeURIComponent(row.name), { method: 'DELETE' })
+              .then(function (answer) {
+                state.otelSaved = (answer && answer.searches) || [];
+                paintOtelSaved();
+              })
+              .catch(function (error) { trace('✗ the forgotten search: ' + errorMessage(error)); });
+          }
+        })
+      ]);
+      host.appendChild(line);
+    });
+  }
+
+  /**
+   * **A saved search, taken back** ⇒ ⇒ — the words and the conditions and
+   * ⇒ ⇒ ⇒ the facet ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelApplySaved(row) {
+    var parts = String(row.query || '').split('&');
+    state.otelSearch = '';
+    state.otelFilter = '';
+    state.otelFullText = '';
+    parts.forEach(function (part) {
+      var at = part.indexOf('=');
+      if (at < 0) return;
+      var name = part.slice(0, at);
+      var value = decodeURIComponent(part.slice(at + 1));
+      if (name === 'q') state.otelSearch = value;
+      else if (name === 'filter') state.otelFilter = value;
+      else if (name === 'ft') state.otelFullText = value;
+      else if (name === 'attr') state.otelFacet.attribute = value;
+    });
+    writeHashState();
+    // **The boxes say it too** ⇒ ⇒ — the filter row is built when the page
+    // ⇒ ⇒ ⇒ is drawn ⇒ ⇒ ⇒ — and the reader must see what was applied ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var search = document.getElementById('sumimi-otel-search');
+    if (search) search.value = state.otelSearch;
+    var filter = document.getElementById('sumimi-otel-filter');
+    if (filter) filter.value = state.otelFilter;
+    var fullText = document.getElementById('sumimi-otel-fulltext');
+    if (fullText) fullText.value = state.otelFullText;
+    paintOtelFilters();
+    loadOtelLogs(true);
+    loadOtelFacet();
+    loadOtelFullText();
+  }
+
+  /**
+   * **The tail** ⇒ ⇒ — the newest rows as they come ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   *
+   * ⇒ ⇒ **The page is asked for again** ⇒ ⇒ — and the rows that are new
+   * ⇒ ⇒ ⇒ go on top ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelTail(on) {
+    state.otelTail = on;
+    if (state.otelTailTimer) {
+      window.clearInterval(state.otelTailTimer);
+      state.otelTailTimer = null;
+    }
+    if (on) {
+      // **What is already on the list is already seen** ⇒ ⇒ — and the
+      // cursor starts at its newest moment ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      var seen = state.otelTailSeen = {};
+      var newest = 0;
+      (state.otel.logs || []).forEach(function (row) {
+        seen[otelLogKey(row)] = true;
+        var moment = Math.floor(Number(row.timestamp || 0) / 1000000);
+        if (moment > newest) newest = moment;
+      });
+      state.otelTailSince = newest;
+      state.otelTailTimer = window.setInterval(function () { otelTailPull(); }, 5000);
+      otelTailPull();
+    }
+    paintOtelFilters();
+    paintOtelLogs();
+  }
+
+  /**
+   * **One pull of the tail** ⇒ ⇒ — the newest page ⇒ ⇒ ⇒ — and the rows
+   * ⇒ ⇒ ⇒ that are not in the list yet ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelTailPull() {
+    if (!state.otelTail) return Promise.resolve();
+    var window = state.otel.window || rangeWindow();
+    // **The tail has its own window** ⇒ ⇒ — the end is now, not the moment
+    // ⇒ ⇒ ⇒ the page was loaded ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var start = state.otelTailSince || window.start;
+    var path = '/api/otel/logs?startAt=' + start + '&endAt=' + Date.now() + '&limit=' + OTEL_LOG_LIMIT;
+    var ids = otelViewIds(otelCurrentView());
+    if (ids.length) path += '&resource=' + encodeURIComponent(ids.join(','));
+    if (state.otelSearch) path += '&q=' + encodeURIComponent(state.otelSearch);
+    if (state.otelFilter) path += '&filter=' + encodeURIComponent(state.otelFilter);
+    return request(path).then(function (answer) {
+      var rows = (answer && answer.logs) || [];
+      if (!rows.length) return;
+      var seen = state.otelTailSeen || (state.otelTailSeen = {});
+      var fresh = [];
+      var newest = Number(state.otelTailSince || 0);
+      rows.forEach(function (row) {
+        var key = otelLogKey(row);
+        if (seen[key]) return;
+        seen[key] = true;
+        fresh.push(row);
+        // **The moment of the row is nanoseconds** ⇒ ⇒ — the cursor is
+        // milliseconds ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        var moment = Math.floor(Number(row.timestamp || 0) / 1000000);
+        if (moment > newest) newest = moment;
+      });
+      // **The cursor is the newest moment we have seen** ⇒ ⇒ — so the next
+      // ⇒ ⇒ ⇒ pull asks only for what came after it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      if (newest) state.otelTailSince = newest;
+      if (!fresh.length) return;
+      state.otel.logs = fresh.concat(state.otel.logs || []);
+      paintOtelLogs();
+    }).catch(function (error) {
+      trace('✗ the tail: ' + errorMessage(error));
+    });
+  }
+
+  /**
+   * **How far the zone is off** ⇒ ⇒ — in minutes ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+   */
+  function otelTimezoneOffset() {
+    var mode = state.otelTimezone || 'utc';
+    if (mode === 'local') return -new Date().getTimezoneOffset();
+    if (mode === 'utc') return 0;
+    return Number(mode) || 0;
+  }
+
   function otelStamp(nanos) {
     // **The nanoseconds come as text** ⇒ ⇒ — they do not fit in a browser's
     // number ⇒ ⇒ ⇒ — and the text says the second and the fraction apart
@@ -7749,7 +8093,10 @@
     var seconds = text.length > 9 ? text.slice(0, text.length - 9) : '0';
     var fraction = text.length > 9 ? text.slice(text.length - 9) : text;
     while (fraction.length < 9) fraction = '0' + fraction;
-    return new Date(Number(seconds) * 1000).toISOString().slice(0, 19).replace('T', ' ') + '.' + fraction;
+    // **The zone the reader chose** ⇒ ⇒ — the times are his ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    var offset = otelTimezoneOffset() * 60;
+    var iso = new Date((Number(seconds) + offset) * 1000).toISOString();
+    return iso.slice(0, 19).replace('T', ' ') + '.' + fraction;
   }
 
   /**
@@ -8015,6 +8362,7 @@
   }
 
   function loadOtel() {
+    loadOtelSaved();
     var shapeless = false;
     state.otel.loading = true;
     return otelOverviewRequest(null)
@@ -8274,6 +8622,7 @@
     var window = state.otel.window || rangeWindow();
     var path = '/api/otel/series?startAt=' + window.start + '&endAt=' + window.end +
       '&bucket=' + otelBucketMs(window) + '&name=' + encodeURIComponent(state.otelMetric);
+    if (state.otelGroupBy) path += '&groupBy=' + encodeURIComponent(state.otelGroupBy);
     return request(path).then(function (answer) {
       state.otel.series = answer || null;
       paintOtelMetrics();
@@ -11121,6 +11470,30 @@
       line.setAttribute('class', 'chart-line');
       svg.appendChild(line);
     }
+
+    // --- the exemplars --- the traces the points stand for ---
+    // ⇒ ⇒ **A mark on the chart** ⇒ ⇒ — where the point stood for a trace ⇒
+    // ⇒ ⇒ — and clicking it follows the chain ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    series.forEach(function (point, index) {
+      var exemplars = point.exemplars || [];
+      exemplars.forEach(function (exemplar) {
+        var mark = document.createElementNS(SVG_NS, 'circle');
+        mark.setAttribute('cx', String(xAt(index)));
+        mark.setAttribute('cy', String(pad.top + 6));
+        mark.setAttribute('r', '3');
+        mark.setAttribute('class', 'chart-exemplar');
+        var title = document.createElementNS(SVG_NS, 'title');
+        title.textContent = t('otel.exemplar') + ' ' + (exemplar.trace_id || '');
+        mark.appendChild(title);
+        mark.addEventListener('click', function () {
+          if (!exemplar.trace_id) return;
+          state.otelTrace = exemplar.trace_id;
+          writeHashState();
+          otelLoadSpans().then(function () { paintOtel(); });
+        });
+        svg.appendChild(mark);
+      });
+    });
 
     // --- points ---
     series.forEach(function (point, index) {
