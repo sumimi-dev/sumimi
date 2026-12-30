@@ -330,9 +330,14 @@ jobs:
           ln -sf sumimi bundle/sumimi-server
           ln -sf sumimi bundle/sumimi-client
           cp -r js bundle/js
-          # **No docs directory** — the documentation is inside the binary
-          # (the build embeds it, so `/docs` works with nothing else
-          # deployed), and the copy in the package was the same bytes twice.
+          # **The documentation goes with it** — the instance serves `/docs`
+          # from the directory beside the executable, and the copy in the
+          # binary is gone (it was 2.6 MB in every binary, and the release
+          # archive carried the same bytes twice). **Without this directory
+          # the released product has no documentation at all** ⇒ ⇒ — and the
+          # container image has had it all along (the Dockerfile copies the
+          # same directory) ⇒ ⇒ ⇒.
+          cp -r service/docs bundle/docs
           cp LICENSE NOTICE bundle/
           # **No extension file** — the httpfs extension is only needed by a
           # remote cold tier (s3 and https), and it is downloaded when it is
@@ -349,7 +354,10 @@ jobs:
           Copy-Item "$(Get-Content target/artefact-path.txt)" bundle/
           # No symlinks on Windows: the two alias names are Unix-only.
           Copy-Item -Recurse js bundle/js
-          # **No docs directory** — the documentation is inside the binary.
+          # **The documentation goes with it** — the instance serves `/docs`
+          # from the directory beside the executable, and the copy in the
+          # binary is gone.
+          Copy-Item -Recurse service/docs bundle/docs
           Copy-Item LICENSE, NOTICE bundle/
           # **No extension file** — the httpfs extension is only needed by a
           # remote cold tier (s3 and https), and it is downloaded when it is

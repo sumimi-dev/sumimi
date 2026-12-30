@@ -186,10 +186,11 @@ pub async fn docs_asset(State(state): State<AppState>, Path(path): Path<String>)
 /// Returns the bytes and the name of the file they came from — a directory is
 /// served as its `index.html`, and the content type has to say so.
 ///
-/// The **on-disk** copy comes first: the release archive ships the documentation
-/// next to the executable, and a user may have edited it. The copy **embedded in
-/// the binary** is the fallback, so a server installed with `cargo install`
-/// still has a documentation site.
+/// **The copy is on disk, beside the executable** — the release archive ships
+/// the documentation there, and the container image has it at `/app/docs`.
+/// **It used to be inside the binary** ⇒ ⇒ — and it was 2.6 MB in every
+/// binary ⇒ ⇒ ⇒ — so it was taken out ⇒ ⇒ ⇒ (and the archive carried the
+/// same bytes twice ⇒ ⇒ ⇒) ⇒ ⇒.
 async fn read_docs(state: &AppState, path: &str) -> Option<(Vec<u8>, String)> {
     let relative = path.trim_start_matches('/').trim_end_matches('/');
 

@@ -213,8 +213,9 @@ mac() {
     ln -sf sumimi "$out/sumimi-server"
     ln -sf sumimi "$out/sumimi-client"
     cp -r "$repo/js" "$out/js"
-    # **No docs directory** — the documentation is inside the binary (the
-    # build embeds it), so the copy in the package was the same bytes twice.
+    # **The documentation goes with it** — the instance serves `/docs` from
+    # the directory beside the executable, and the copy in the binary is gone.
+    cp -r "$repo/service/docs" "$out/docs"
     cp "$repo/LICENSE" "$repo/NOTICE" "$out/"
     # **No extension file** — the httpfs extension is only needed by a remote
     # cold tier, and it is downloaded when it is needed.
