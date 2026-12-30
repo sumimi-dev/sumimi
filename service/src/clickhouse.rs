@@ -173,6 +173,77 @@ impl Dialect for ChDialect {
     fn event_id_text(&self, expr: &str) -> String {
         format!("toString({expr})")
     }
+
+    // -- the telemetry --
+
+    /// **ClickHouse keeps every org in one database** ⇒ ⇒ — so the table is
+    /// reached without a qualifier ⇒ ⇒ ⇒ — and the row's own `org_id` says
+    /// which org it belongs to ⇒ ⇒ ⇒.
+    fn otel_table(&self, _org_id: &str, table: &str) -> crate::query::OtelTable {
+        crate::query::OtelTable::named(table)
+    }
+
+    /// **ClickHouse keeps the moments as `DateTime64(9)`** ⇒ ⇒ — so they have
+    /// to be counted ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The column is named with its table** ⇒ ⇒ — ClickHouse reads an
+    /// alias in the same list as the column it is made of ⇒ ⇒ ⇒.
+    fn epoch_ns(&self, qualifier: &str, column: &str) -> String {
+        format!("toUnixTimestamp64Nano({qualifier}.{column})")
+    }
+
+    /// **ClickHouse's `fromUnixTimestamp64Nano`** ⇒ ⇒ — it takes the
+    /// nanoseconds and gives the moment ⇒ ⇒ ⇒.
+    fn ns_moment(&self, expr: &str) -> String {
+        format!("fromUnixTimestamp64Nano({expr})")
+    }
+
+    /// **ClickHouse's `/` is a float division** ⇒ ⇒ — and a double cannot
+    /// hold a moment (nineteen digits) ⇒ ⇒ ⇒ — so `intDiv` is used ⇒ ⇒ ⇒.
+    fn ns_bucket(&self, expr: &str, width: i64) -> String {
+        format!("(intDiv({expr}, {width}) * {width})")
+    }
+
+    /// **ClickHouse has a map type** ⇒ ⇒ — and the value of a key is read
+    /// with the index ⇒ ⇒ ⇒.
+    fn attr_value(&self, column: &str, key: &str) -> String {
+        format!("{column}['{key}']")
+    }
+
+    /// **A key that is not there is the empty text** ⇒ ⇒ — ClickHouse says
+    /// so, and that would make `!=` match every row that has no such
+    /// attribute ⇒ ⇒ ⇒ — so the key is asked for first ⇒ ⇒ ⇒.
+    fn attr_text(&self, column: &str, key: &str) -> String {
+        format!("if(mapContains({column}, '{key}'), {column}['{key}'], NULL)")
+    }
+
+    /// **The same for a number** ⇒ ⇒ — and a key that is not there is zero
+    /// in ClickHouse ⇒ ⇒ ⇒ — which would make every count wrong ⇒ ⇒ ⇒.
+    fn attr_number(&self, column: &str, key: &str) -> String {
+        format!("if(mapContains({column}, '{key}'), {column}['{key}'], NULL)")
+    }
+
+    /// **ClickHouse's `position`** ⇒ ⇒ — it says where the text is in the
+    /// string ⇒ ⇒ ⇒.
+    fn contains_text(&self, column: &str, placeholder: &str) -> String {
+        format!("position(lower({column}), {placeholder}) > 0")
+    }
+
+    /// **The search is inside the guard** ⇒ ⇒ — the text of a key that is
+    /// not there would be NULL ⇒ ⇒ ⇒ — and `position` wants a string ⇒ ⇒
+    /// ⇒ — so the whole condition is asked for inside it ⇒ ⇒ ⇒.
+    fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
+        format!(
+            "if(mapContains({column}, '{key}'), position(lower({column}['{key}']), {placeholder}) > 0, 0)"
+        )
+    }
+
+    /// **ClickHouse spells a number as text** ⇒ ⇒ — and it says `500` where
+    /// DuckDB says `500.0` ⇒ ⇒ ⇒ — so the number is made whole again in one
+    /// place ⇒ ⇒ ⇒ (see [`crate::otel::number_text`]) ⇒ ⇒ ⇒.
+    fn as_text(&self, expr: &str) -> String {
+        format!("toString({expr})")
+    }
 }
 
 /// The columns whose values are **few** — the browser, the region, the
@@ -404,7 +475,64 @@ pub fn ddl() -> Vec<String> {
              SETTINGS index_granularity = 8192",
             codecs(&crate::schema::columns_ddl(crate::schema::OTEL_LOG, &Ch))
         ),
+        // **The spans are read one trace at a time** ⇒ ⇒ — the trace is the
+        // first key and the moment is the second ⇒ ⇒ ⇒ — so a trace's chain
+        // is a range of one key ⇒ ⇒ ⇒.
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_span (\n  {}\n)\n\
+             ENGINE = MergeTree\n\
+             ORDER BY (trace_id, start_timestamp)\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_SPAN, &Ch))
+        ),
+        // **The profiles are a time series** ⇒ ⇒ — a MergeTree ordered by
+        // the moment ⇒ ⇒ ⇒ — and the moment is the profile's own ⇒ ⇒ ⇒.
+        //
+        // ⇒ ⇒ **The table has no key of its own** ⇒ ⇒ — the schema gives it
+        // none ⇒ ⇒ (the same as the log table and the span table) ⇒ ⇒ ⇒ —
+        // and the order here is the engine's business ⇒ ⇒ ⇒.
+        format!(
+            "CREATE TABLE IF NOT EXISTS otel_profile (\n  {}\n)\n\
+             ENGINE = MergeTree\n\
+             ORDER BY start_timestamp\n\
+             SETTINGS index_granularity = 8192",
+            codecs(&crate::schema::columns_ddl(crate::schema::OTEL_PROFILE, &Ch))
+        ),
     ]
+}
+
+/// **The columns the telemetry tables do not have** ⇒ ⇒ — and they are
+/// added, so the rows of an older database stay ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn sync_telemetry_columns(backend: &ClickHouseBackend, database: &str) -> Result<()> {
+    let tables: Vec<(&str, &[crate::schema::Column])> = vec![
+        ("otel_resource", crate::schema::OTEL_RESOURCE),
+        ("otel_host", crate::schema::OTEL_HOST),
+        ("otel_container", crate::schema::OTEL_CONTAINER),
+        ("otel_cloud", crate::schema::OTEL_CLOUD),
+        ("otel_process", crate::schema::OTEL_PROCESS),
+        ("otel_service", crate::schema::OTEL_SERVICE),
+        ("otel_metric", crate::schema::OTEL_METRIC),
+        ("otel_log", crate::schema::OTEL_LOG),
+        ("otel_span", crate::schema::OTEL_SPAN),
+        ("otel_profile", crate::schema::OTEL_PROFILE),
+    ];
+    for (table, columns) in tables {
+        let rows = backend.rows(&format!(
+            "SELECT name FROM system.columns WHERE database = '{database}' AND table = '{table}'"
+        ))?;
+        let existing: Vec<String> = rows
+            .iter()
+            .filter_map(|row| row.get("name").and_then(|value| value.as_str().map(String::from)))
+            .collect();
+        for column in crate::schema::missing_columns(&existing, columns) {
+            let declaration = crate::schema::column_ddl(column, &Ch);
+            backend.execute(&format!(
+                "ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {declaration}"
+            ))?;
+        }
+    }
+    Ok(())
 }
 
 /// A ClickHouse backend.
@@ -457,6 +585,10 @@ impl ClickHouseBackend {
         for statement in ddl() {
             backend.execute(&statement)?;
         }
+        // **The columns the telemetry tables do not have** ⇒ ⇒ — a database
+        // of an older shape ⇒ ⇒ ⇒ — and they are added, so the rows stay ⇒
+        // ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        sync_telemetry_columns(&backend, database)?;
 
         let instance = instance_half(instance_dir)?;
         let backend = ClickHouseBackend {
@@ -706,6 +838,7 @@ fn literal(value: &Param) -> String {
     match value {
         Param::Text(text) => quote(text),
         Param::Int(number) => number.to_string(),
+        Param::Small(number) => number.to_string(),
         Param::Float(number) => {
             let text = number.to_string();
             if text.contains('.') {
@@ -1083,6 +1216,18 @@ fn text_of(row: &Value, name: &str) -> Option<String> {
     })
 }
 
+/// **A moment in nanoseconds, as ClickHouse reads it** — the text of the
+/// moment, with all nine digits of the fraction.
+///
+/// ⇒ ⇒ **The number is not enough** ⇒ ⇒ — ClickHouse reads a number as
+/// seconds and a fraction, and a double cannot hold a moment (nineteen
+/// digits) ⇒ ⇒ ⇒ — so the text is written ⇒ ⇒ ⇒.
+fn moment_of(nanos: i64) -> String {
+    chrono::DateTime::from_timestamp_nanos(nanos)
+        .format("%Y-%m-%d %H:%M:%S%.9f")
+        .to_string()
+}
+
 impl Storage for ClickHouseBackend {
     fn backend(&self) -> &'static str {
         "clickhouse"
@@ -1358,6 +1503,8 @@ fn write_otel(
         resources: &[crate::otel::OtelResource],
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
+        spans: &[crate::otel::OtelSpan],
+        profiles: &[crate::otel::OtelProfile],
     ) -> Result<()> {
         // **The org is a column here** ⇒ ⇒ — a server backend has no folders
         // ⇒ ⇒ ⇒.
@@ -1372,6 +1519,7 @@ fn write_otel(
                     "attrs_string": crate::otel::map_json(&resource.attributes.string),
                     "attrs_number": crate::otel::number_json(&resource.attributes.number),
                     "attrs_date": crate::otel::map_json(&resource.attributes.date),
+                    "dropped_attributes_count": resource.dropped_attributes_count,
                 })
                 .to_string(),
             );
@@ -1386,8 +1534,8 @@ fn write_otel(
                     "org_id": org_id,
                     "scope_name": log.scope_name,
                     "scope_version": log.scope_version,
-                    "timestamp": log.timestamp,
-                    "observed_timestamp": log.observed_timestamp,
+                    "timestamp": moment_of(log.timestamp),
+                    "observed_timestamp": log.observed_timestamp.map(moment_of),
                     "severity_number": log.severity_number,
                     "severity_text": log.severity_text,
                     "body": log.body,
@@ -1401,6 +1549,8 @@ fn write_otel(
                     "state_from": log.state_from,
                     "state_to": log.state_to,
                     "comment": log.comment,
+                    "event_name": log.event_name,
+                    "dropped_attributes_count": log.dropped_attributes_count,
                 })
                 .to_string(),
             );
@@ -1417,7 +1567,7 @@ fn write_otel(
                     "scope_version": metric.scope_version,
                     "name": metric.name,
                     "kind": metric.kind,
-                    "timestamp": metric.timestamp,
+                    "timestamp": moment_of(metric.timestamp),
                     "value": metric.value,
                     "unit": metric.unit,
                     "is_monotonic": metric.is_monotonic,
@@ -1429,19 +1579,93 @@ fn write_otel(
                     "attrs_string": crate::otel::map_json(&metric.attributes.string),
                     "attrs_number": crate::otel::number_json(&metric.attributes.number),
                     "attrs_date": crate::otel::map_json(&metric.attributes.date),
+                    "description": metric.description,
+                    "aggregation_temporality": metric.aggregation_temporality,
+                    "start_timestamp": metric.start_timestamp.map(moment_of),
+                    "scale": metric.scale,
+                    "zero_count": metric.zero_count,
+                    "negative_buckets": crate::otel::number_json(&metric.negative_buckets),
+                    "quantiles": crate::otel::number_json(&metric.quantiles),
+                    "flags": metric.flags,
+                    "exemplars": metric.exemplars,
                 })
                 .to_string(),
             );
         }
-        self.insert("otel_metric", &rows)
+        self.insert("otel_metric", &rows)?;
+
+        let mut rows: Vec<String> = Vec::new();
+        for span in spans {
+            rows.push(
+                serde_json::json!({
+                    "resource_id": span.resource_id,
+                    "org_id": org_id,
+                    "scope_name": span.scope_name,
+                    "scope_version": span.scope_version,
+                    "trace_id": span.trace_id,
+                    "span_id": span.span_id,
+                    "parent_span_id": span.parent_span_id,
+                    "name": span.name,
+                    "kind": span.kind,
+                    "start_timestamp": moment_of(span.start_timestamp),
+                    "end_timestamp": span.end_timestamp.map(moment_of),
+                    "status_code": span.status_code,
+                    "status_message": span.status_message,
+                    "flags": span.flags,
+                    "dropped_attributes_count": span.dropped_attributes_count,
+                    "dropped_events_count": span.dropped_events_count,
+                    "dropped_links_count": span.dropped_links_count,
+                    "trace_state": span.trace_state,
+                    "events": span.events,
+                    "links": span.links,
+                    "attrs_string": crate::otel::map_json(&span.attributes.string),
+                    "attrs_number": crate::otel::number_json(&span.attributes.number),
+                    "attrs_date": crate::otel::map_json(&span.attributes.date),
+                })
+                .to_string(),
+            );
+        }
+        self.insert("otel_span", &rows)?;
+
+        let mut rows: Vec<String> = Vec::new();
+        for profile in profiles {
+            rows.push(
+                serde_json::json!({
+                    "resource_id": profile.resource_id,
+                    "org_id": org_id,
+                    "scope_name": profile.scope_name,
+                    "scope_version": profile.scope_version,
+                    "profile_id": profile.profile_id,
+                    "start_timestamp": moment_of(profile.start_timestamp),
+                    "duration_nanos": profile.duration_nanos,
+                    "period_type": profile.period_type,
+                    "period": profile.period,
+                    "comment": profile.comment,
+                    "sample_type": profile.sample_type,
+                    "sample": profile.sample,
+                    "profile_tables": profile.profile_tables,
+                    "original_payload_format": profile.original_payload_format,
+                    "original_payload": profile.original_payload,
+                    "dropped_attributes_count": profile.dropped_attributes_count,
+                    "attrs_string": crate::otel::map_json(&profile.attributes.string),
+                    "attrs_number": crate::otel::number_json(&profile.attributes.number),
+                    "attrs_date": crate::otel::map_json(&profile.attributes.date),
+                })
+                .to_string(),
+            );
+        }
+        self.insert("otel_profile", &rows)
     }
 
     fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
         let limit = limit.clamp(1, 10_000);
         let rows = self.rows(&format!(
-            "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp, \
+            "SELECT resource_id, scope_name, scope_version, \
+                    toUnixTimestamp64Nano(timestamp) AS timestamp, \
+                    toUnixTimestamp64Nano(observed_timestamp) AS observed_timestamp, \
                     severity_number, severity_text, body, trace_id, span_id, flags, \
-                    attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment \
+                    attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment, \
+                    event_name, dropped_attributes_count \
              FROM otel_log WHERE org_id = {org} ORDER BY timestamp DESC LIMIT {limit}",
             org = quote(org_id),
             limit = limit,
@@ -1462,9 +1686,13 @@ fn write_otel(
         let limit = limit.clamp(1, 10_000);
         let rows = match name {
             Some(name) => self.rows(&format!(
-                "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value, \
+                "SELECT resource_id, scope_name, scope_version, name, kind, \
+                        toUnixTimestamp64Nano(timestamp) AS timestamp, value, \
                         unit, is_monotonic, count, sum, min, max, bucket_counts, \
-                        attrs_string, attrs_number, attrs_date \
+                        attrs_string, attrs_number, attrs_date, description, \
+                        aggregation_temporality, \
+                        toUnixTimestamp64Nano(start_timestamp) AS start_timestamp, \
+                        scale, zero_count, negative_buckets, quantiles, flags, exemplars \
                  FROM otel_metric WHERE org_id = {org} AND name = {name} \
                  ORDER BY timestamp DESC LIMIT {limit}",
                 org = quote(org_id),
@@ -1472,9 +1700,13 @@ fn write_otel(
                 limit = limit,
             ))?,
             None => self.rows(&format!(
-                "SELECT resource_id, scope_name, scope_version, name, kind, timestamp, value, \
+                "SELECT resource_id, scope_name, scope_version, name, kind, \
+                        toUnixTimestamp64Nano(timestamp) AS timestamp, value, \
                         unit, is_monotonic, count, sum, min, max, bucket_counts, \
-                        attrs_string, attrs_number, attrs_date \
+                        attrs_string, attrs_number, attrs_date, description, \
+                        aggregation_temporality, \
+                        toUnixTimestamp64Nano(start_timestamp) AS start_timestamp, \
+                        scale, zero_count, negative_buckets, quantiles, flags \
                  FROM otel_metric WHERE org_id = {org} ORDER BY timestamp DESC LIMIT {limit}",
                 org = quote(org_id),
                 limit = limit,
@@ -1487,9 +1719,197 @@ fn write_otel(
         Ok(out)
     }
 
+    /// **The overview of a window of telemetry.**
+    fn otel_overview(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<crate::otel::OtelOverview> {
+        use crate::row::Row as _;
+        let mut overview = crate::otel::OtelOverview::default();
+        {
+            let rows = self.query(&crate::query::otel_overview_resources(query, &ChDialect))?;
+            for row in &rows {
+                let row = ChRow(row);
+                overview.resources.push(crate::otel::OtelResourceCount {
+                    resource_id: row.text("resource_id")?.unwrap_or_default(),
+                    logs: row.int("logs")?.unwrap_or(0),
+                    errors: row.int("errors")?.unwrap_or(0),
+                });
+            }
+        }
+        {
+            let rows = self.query(&crate::query::otel_overview_buckets(query, &ChDialect))?;
+            for row in &rows {
+                let row = ChRow(row);
+                overview.buckets.push(crate::otel::OtelResourceBucket {
+                    resource_id: row.text("resource_id")?.unwrap_or_default(),
+                    bucket: crate::otel::OtelBucket {
+                        at_nanos: row.int("at_nanos")?.unwrap_or(0),
+                        logs: row.int("logs")?.unwrap_or(0),
+                        errors: row.int("errors")?.unwrap_or(0),
+                    },
+                });
+            }
+        }
+        {
+            let rows = self.query(&crate::query::otel_overview_severity(query, &ChDialect))?;
+            for row in &rows {
+                let row = ChRow(row);
+                overview.severities.push(crate::otel::OtelSeverityCount {
+                    severity_number: row.int("severity_number")?.map(|number| number as i32),
+                    severity_text: row.text("severity_text")?,
+                    logs: row.int("logs")?.unwrap_or(0),
+                });
+            }
+        }
+        Ok(overview)
+    }
+
+    /// **The page of log records** — the newest first.
+    fn otel_log_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelLog>> {
+        let rows = self.query(&crate::query::otel_log_page(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(crate::otel::log_from_value(row)?);
+        }
+        Ok(out)
+    }
+
+    /// **The page of spans** — the chain of one trace, the earliest first.
+    fn otel_span_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSpan>> {
+        let rows = self.query(&crate::query::otel_span_page(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(crate::otel::span_from_value(row)?);
+        }
+        Ok(out)
+    }
+
+    /// **The page of profiles** — the newest first.
+    fn otel_profiles(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelProfile>> {
+        let rows = self.query(&crate::query::otel_profiles_page(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(crate::otel::profile_from_value(row)?);
+        }
+        Ok(out)
+    }
+
+    /// **The extent of the telemetry** — the first moment and the last.
+    fn otel_extent(&self, query: &crate::otel::OtelQuery) -> Result<Option<(i64, i64)>> {
+        let rows = self.query(&crate::query::otel_extent(query, &ChDialect))?;
+        let Some(row) = rows.first() else {
+            return Ok(None);
+        };
+        let start = row.get("start_nanos").and_then(|value| value.as_i64());
+        let end = row.get("end_nanos").and_then(|value| value.as_i64());
+        Ok(match (start, end) {
+            (Some(start), Some(end)) => Some((start, end)),
+            _ => None,
+        })
+    }
+
+    /// **The rows of one metric's series.**
+    fn otel_series(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSeriesRow>> {
+        use crate::row::Row as _;
+        let rows = self.query(&crate::query::otel_metric_series(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let row = ChRow(row);
+            out.push(crate::otel::OtelSeriesRow {
+                at_nanos: row.int("at_nanos")?.unwrap_or(0),
+                resource_id: row.text("resource_id")?.unwrap_or_default(),
+                value: row.text("series_key")?.unwrap_or_default(),
+                kind: row.text("kind")?,
+                unit: row.text("unit")?,
+                count: row.int("observations")?.unwrap_or(0),
+                sum: row.float("total")?.unwrap_or(0.0),
+                min: row.float("smallest")?.unwrap_or(0.0),
+                max: row.float("largest")?.unwrap_or(0.0),
+            });
+        }
+        Ok(out)
+    }
+
+    /// **The names of the metrics** — over the window.
+    fn otel_metric_names(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelMetricName>> {
+        use crate::row::Row as _;
+        let rows = self.query(&crate::query::otel_metric_names(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let row = ChRow(row);
+            out.push(crate::otel::OtelMetricName {
+                name: row.text("name")?.unwrap_or_default(),
+                kind: row.text("kind")?,
+                unit: row.text("unit")?,
+                points: row.int("points")?.unwrap_or(0),
+                resources: row.int("resources")?.unwrap_or(0),
+            });
+        }
+        Ok(out)
+    }
+
+    /// **The facet of an attribute** — the values, and how many records carry
+    /// each one.
+    fn otel_facet(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelFacet>> {
+        use crate::row::Row as _;
+        let signal = query
+            .facet_signal
+            .unwrap_or(crate::otel_filter::Signal::Logs);
+        let attribute = query.facet_attribute.clone().unwrap_or_default();
+        let rows = self.query(&crate::query::otel_facet(query, signal, &attribute, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let row = ChRow(row);
+            let value: String = row.text("value")?.unwrap_or_default();
+            out.push(crate::otel::OtelFacet {
+                value: crate::otel::facet_value(signal, &attribute, &value),
+                records: row.int("records")?.unwrap_or(0),
+            });
+        }
+        Ok(out)
+    }
+
+    /// **The traces of a window** — the chains, and what is known about each.
+    fn otel_traces(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelTrace>> {
+        use crate::row::Row as _;
+        let rows = self.query(&crate::query::otel_traces(query, &ChDialect))?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let row = ChRow(row);
+            out.push(crate::otel::OtelTrace {
+                trace_id: row.text("trace_id")?.unwrap_or_default(),
+                service: row.text("service")?.unwrap_or_default(),
+                environment: row.text("environment")?.unwrap_or_default(),
+                name: row.text("name")?.unwrap_or_default(),
+                started: row.int("started")?.unwrap_or(0),
+                ended: row.int("ended")?.unwrap_or(0),
+                spans: row.int("spans")?.unwrap_or(0),
+                errors: row.int("errors")?.unwrap_or(0),
+            });
+        }
+        Ok(out)
+    }
+
     fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
         let rows = self.rows(&format!(
-            "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date \
+            "SELECT resource_id, kind, schema_url, attrs_string, attrs_number, attrs_date, \
+             dropped_attributes_count \
              FROM otel_resource WHERE org_id = {org} ORDER BY resource_id",
             org = quote(org_id),
         ))?;

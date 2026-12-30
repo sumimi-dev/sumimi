@@ -320,6 +320,23 @@ enum Command {
         #[command(subcommand)]
         command: MigrateCommand,
     },
+    /// **Restore the cold tier from the bucket** — the shards come back into
+    /// the instance's own tree ⇒ ⇒ — and the search indexes are rebuilt after
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The hot rows are not in the backup** ⇒ ⇒ — they are the ones
+    /// ⇒ ⇒ that were not sealed yet ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Restore,
+    /// **Rebuild the search indexes** — the ones beside the shards and the hot
+    /// ones.
+    ///
+    /// ⇒ ⇒ **The index is derived** ⇒ ⇒ — it is built from the data ⇒ ⇒ ⇒ —
+    /// ⇒ ⇒ so it is rebuilt after the data moves (a migration, a restore) or
+    /// ⇒ ⇒ after the search library changes its shape ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The server must not be running** ⇒ ⇒ — the engine takes the
+    /// ⇒ ⇒ file's lock ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Reindex,
 }
 
 /// The migration commands.
@@ -626,6 +643,8 @@ pub fn run() -> Result<()> {
         Command::Ping => cmd_ping(&cli),
         Command::Import { dir, instance } => cmd_import(&cli, dir, instance),
         Command::Migrate { command } => cmd_migrate(&cli, command),
+        Command::Reindex => cmd_reindex(&cli),
+        Command::Restore => cmd_restore(&cli),
         Command::Service { command } => match command {
             ServiceCommand::Start(args) => {
                 service::start(&cli.dir, cli.db.as_deref(), &cli.backend, args)
@@ -1746,6 +1765,105 @@ fn import_into(cli: &Cli, directory: &Path, instance: &Path) -> Result<()> {
 }
 
 /// **Bring another system's data into this instance.**
+/// **Restore the cold tier from the bucket** — the shards come back, and the
+/// indexes are rebuilt after them.
+fn cmd_restore(cli: &Cli) -> Result<()> {
+    let paths = sumimi_service::config::Paths::new(
+        Some(cli.dir.clone()),
+        cli.db.clone(),
+        "duckdb",
+    );
+    paths.prepare()?;
+    let orgs = instance_orgs(&paths)?;
+    let db = sumimi_service::pool::Db::open_with(
+        &paths.data,
+        "4GB",
+        "32MB",
+        "2GB",
+        0,
+        &orgs,
+    )
+    .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
+
+    // **Where the shards go** ⇒ ⇒ — the cold root beside the data file ⇒ ⇒.
+    let cold = sumimi_service::cold::Cold::beside(&paths.data);
+    let root = cold.root().to_path_buf();
+
+    // **The target** ⇒ ⇒ — the bucket the shards are in ⇒ ⇒ — and the
+    // ⇒ ⇒ credentials are in the instance's own folder ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let Some(target) = sumimi_service::backup::Target::load(&paths.dir)? else {
+        anyhow::bail!("there is no backup target in {}", paths.dir.display());
+    };
+    let store = target.store()?;
+
+    // **The trees** ⇒ ⇒ — the web's sites ⇒ ⇒ — and the orgs' own two ⇒ ⇒
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let mut trees: Vec<String> = db.with_read(sumimi_service::db::site_ids)?;
+    for org in db.attached_orgs() {
+        trees.push(cold.uptime_key(&org));
+        trees.push(cold.otel_key(&org));
+    }
+    trees.sort();
+    trees.dedup();
+
+    let mut files = 0usize;
+    let mut bytes = 0u64;
+    for tree in &trees {
+        let restored = runtime()
+            .block_on(sumimi_service::backup::restore_site(
+                &store, &target, tree, &root,
+            ))?;
+        if restored.files == 0 {
+            continue;
+        }
+        files += restored.files;
+        bytes += restored.bytes;
+        println!(
+            "the {} tree: {} files, {} bytes",
+            tree, restored.files, restored.bytes
+        );
+    }
+    println!("the cold tier is back: {files} files, {bytes} bytes");
+
+    // **The indexes are built again** ⇒ ⇒ — they are derived ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    db.reindex()?;
+    println!("the indexes are rebuilt");
+    Ok(())
+}
+
+/// **The runtime** — the bucket is talked to over the network ⇒ ⇒.
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("the runtime")
+}
+
+/// **Rebuild the search indexes** — the parts' and the hot ones.
+fn cmd_reindex(cli: &Cli) -> Result<()> {
+    let paths = sumimi_service::config::Paths::new(
+        Some(cli.dir.clone()),
+        cli.db.clone(),
+        "duckdb",
+    );
+    paths.prepare()?;
+    let orgs = instance_orgs(&paths)?;
+    let db = sumimi_service::pool::Db::open_with(
+        &paths.data,
+        "4GB",
+        "32MB",
+        "2GB",
+        0,
+        &orgs,
+    )
+    .map_err(|err| anyhow!("opening {}: {err}", paths.data.display()))?;
+
+    // **Every index** ⇒ ⇒ — the parts' and the hot ones ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    db.reindex()?;
+    println!("the indexes were rebuilt");
+    Ok(())
+}
+
 fn cmd_migrate(cli: &Cli, command: &MigrateCommand) -> Result<()> {
     // **The instance** — the data file and the cold tier beside it.
     let paths = sumimi_service::config::Paths::new(

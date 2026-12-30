@@ -317,11 +317,15 @@ fn is_public(path: &str) -> bool {
         "/api/send" | "/api/collect" | "/api/heartbeat" | "/api/login"
     ) || path == "/sumimi.js"
         || path == "/"
-        // **The uptime has its own address** — a page of its own, not a view
-        // inside the panel's — so a reader who bookmarks it, or reloads it,
-        // gets the page and not a refusal.
+        // **The pages that have their own address** — the uptime and the
+        // telemetry are pages of their own, not a view inside the panel's —
+        // so a reader who bookmarks one, or reloads it, gets the page and
+        // not a refusal. **The shell of a page is public**, like the wall's
+        // is (the data behind it is not: every one of the API's answers still
+        // wants a token).
         || path == "/uptime"
         || path.starts_with("/uptime/")
+        || path == "/otel"
         // **The status page** — it is for the outside, so it is public.
         || path == "/status"
         || path == "/debug"
@@ -463,10 +467,10 @@ async fn require_auth(
 
 /// Build the router.
 pub fn router(state: AppState) -> Router {
-    // The collection path is the only one whose size the traffic decides, so it
-    // is the only one with a gate: the body limit and the admission control
-    // both sit **in front of** the handler, so a request that is not admitted
-    // never costs any memory.
+    // The paths whose size the traffic decides have a gate: the body limit
+    // and the admission control both sit **in front of** the handler, so a
+    // request that is not admitted never costs any memory. The collection
+    // path and the telemetry receivers are those two.
     let body_limit = state.config.max_body_bytes;
 
     // **The routes that take a website** ⇒ ⇒ — they all ask the same question
@@ -567,11 +571,104 @@ pub fn router(state: AppState) -> Router {
         .route("/api/heartbeat", get(health::heartbeat))
         // **The telemetry** — the receivers are OTLP's own addresses ⇒ ⇒, and
         // the reads are ours ⇒ ⇒.
-        .route("/v1/logs", post(otel::logs))
-        .route("/v1/metrics", post(otel::metrics))
+        //
+        // **A collector's batch is as big as the collector says** ⇒ ⇒ — so
+        // these two take the body limit and the gate too ⇒ ⇒ (without them
+        // axum's own 2 MB would refuse every real batch, and a flood of them
+        // would cost memory before anything is admitted ⇒ ⇒) ⇒ ⇒ ⇒.
+        .route(
+            "/v1/logs",
+            post(otel::logs)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
+        .route(
+            "/v1/metrics",
+            post(otel::metrics)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
+        .route(
+            "/v1/traces",
+            post(otel::traces)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
+        // **The collector's other transport** ⇒ ⇒ — the standard defines
+        // gRPC as well ⇒ ⇒ ⇒ — and the body is the same protobuf ⇒ ⇒ ⇒ ⇒
+        // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        // **The profiles are the standard's development path** ⇒ ⇒ — the
+        // signal is Alpha ⇒ ⇒ (the standard says so) ⇒ ⇒ ⇒ — and the path
+        // it names is `/v1development/profiles` ⇒ ⇒ ⇒.
+        .route(
+            "/v1development/profiles",
+            post(otel::profiles)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
+        .route(
+            "/opentelemetry.proto.collector.logs.v1.LogsService/Export",
+            post(otel::grpc_logs)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
+        .route(
+            "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export",
+            post(otel::grpc_metrics)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
+        .route(
+            "/opentelemetry.proto.collector.trace.v1.TraceService/Export",
+            post(otel::grpc_traces)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
+        .route(
+            "/opentelemetry.proto.collector.profiles.v1development.ProfilesService/Export",
+            post(otel::grpc_profiles)
+                .layer(axum::extract::DefaultBodyLimit::max(body_limit))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    crate::limits::admit,
+                )),
+        )
         .route("/api/otel/logs", get(otel::read_logs))
+        .route("/api/otel/profiles", get(otel::read_profiles))
         .route("/api/otel/metrics", get(otel::read_metrics))
         .route("/api/otel/resources", get(otel::read_resources))
+        .route("/api/otel/spans", get(otel::read_spans))
+        .route("/api/otel/traces", get(otel::read_traces))
+        .route("/api/otel/extent", get(otel::extent))
+        .route("/api/otel/facet", get(otel::facet))
+        .route("/api/otel/compare", get(otel::compare))
+        .route("/api/otel/search", get(otel::search))
+        // **The telemetry's dashboard** — the window, the counts and the
+        // series ⇒ ⇒ ⇒.
+        .route("/api/otel/overview", get(otel::overview))
+        .route("/api/otel/series", get(otel::series))
+        .route("/api/otel/metric-names", get(otel::metric_names))
         // The instance's own health — the self-check.
         .route("/api/status", get(status::status))
         .route("/api/status/samples", get(status::samples))
@@ -721,6 +818,8 @@ pub fn router(state: AppState) -> Router {
         .route("/uptime/maintenance", get(crate::static_files::index))
         // **The status page** — the outside's answer, and it is public.
         .route("/status", get(crate::status_page::page))
+        // **And so does the telemetry** — the same shape, the same reason.
+        .route("/otel", get(crate::static_files::index))
         .fallback(get(crate::static_files::not_found))
         // **The website's own routes** ⇒ ⇒ — the gate in front of them lives
         // in the sub-router ⇒ ⇒ (so the collection path, which is hot, does

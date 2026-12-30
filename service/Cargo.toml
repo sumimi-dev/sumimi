@@ -50,6 +50,19 @@ axum.workspace = true
 chrono.workspace = true
 clap.workspace = true
 duckdb.workspace = true
+# **The gzip of a body** ⇒ ⇒ — the standard says a server must take it ⇒ ⇒
+# (and a collector with a big batch will send it that way) ⇒ ⇒ ⇒ — and the
+# crate is already in the tree ⇒ ⇒ (the hub's client uses it) ⇒ ⇒ ⇒ ⇒ ⇒
+# **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+flate2.workspace = true
+# **The frames of a body** ⇒ ⇒ — the trailers of a gRPC answer ride on one ⇒
+# ⇒ ⇒ — and the crate is already in the tree ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒**
+# ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+http-body = "1"
+# **The stream of frames** ⇒ ⇒ — the body of a gRPC answer, with its
+# trailers on the last frame ⇒ ⇒ ⇒ — and the crate is already in the tree ⇒
+# ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+http-body-util = "0.1"
 
 # The alternative data engine. SQLite is bundled (compiled in), so the release is
 # still one self-contained file — it grows by about 1.2 MB.
@@ -99,6 +112,11 @@ futures-util = { version = "0.3", default-features = false, features = ["sink"] 
 
 serde.workspace = true
 serde_json.workspace = true
+# **The full-text index** ⇒ ⇒ — the search that reads the shards ⇒ ⇒ ⇒
+tantivy.workspace = true
+# **The Chinese words** ⇒ ⇒ — jieba, with the dictionary inside the binary ⇒ ⇒ ⇒
+jieba-rs.workspace = true
+tantivy-tokenizer-api.workspace = true
 tokio.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
@@ -136,4 +154,6 @@ tokio-stream = { version = "0.1", features = ["net"], optional = true }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+# **The gzip of a body** ⇒ ⇒ — the tests compress a body to send it ⇒ ⇒ ⇒.
+flate2.workspace = true
 http-body-util = "0.1"

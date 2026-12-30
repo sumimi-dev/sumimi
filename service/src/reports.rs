@@ -169,6 +169,96 @@ impl Dialect for Duck {
         self.with_cold_rows(&hot, website_id, "revenue")
     }
 
+    // -- the telemetry --
+
+    /// **The telemetry is in the org's file** ⇒ ⇒ — the org's data is one
+    /// directory ⇒ ⇒ ⇒ — so the table is written under the org's alias ⇒ ⇒
+    /// ⇒.
+    ///
+    /// ⇒ ⇒ **And the cold rows are read as one table with the hot ones** ⇒ ⇒
+    /// — the shards of the org's tree are the union's other half ⇒ ⇒ — so
+    /// the report does not know where the rows live ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The union is given a name** ⇒ ⇒ — `t` ⇒ ⇒ — because a
+    /// statement has to be able to say "the moment of that table" ⇒ ⇒ and a
+    /// union cannot be qualified ⇒ ⇒ ⇒.
+    fn otel_table(&self, org_id: &str, table: &str) -> crate::query::OtelTable {
+        let hot = format!("{}.{}", crate::db::org_alias(org_id), table);
+        // **The shards of the org's tree** ⇒ ⇒ — `None` when the tree has
+        // none ⇒ ⇒ and the report then reads the hot rows alone (which is
+        // what it did before the cold tier existed) ⇒ ⇒ ⇒.
+        //
+        // **The remote tier does not carry the telemetry yet** ⇒ ⇒ — the
+        // bucket's manifest is the sites' ⇒ ⇒ — so the local tree is the one
+        // that is read here ⇒ ⇒ ⇒.
+        let cold = self
+            .cold
+            .as_ref()
+            .and_then(|cold| cold.otel_read_expr(org_id, table));
+        match cold {
+            Some(cold) => crate::query::OtelTable {
+                source: format!("((SELECT * FROM {hot}) UNION ALL BY NAME ({cold})) AS t"),
+                qualifier: "t".to_string(),
+            },
+            None => crate::query::OtelTable::named(&hot),
+        }
+    }
+
+    /// **DuckDB keeps the moments as `TIMESTAMP_NS`** ⇒ ⇒ — so they have to
+    /// be counted ⇒ ⇒ ⇒.
+    fn epoch_ns(&self, qualifier: &str, column: &str) -> String {
+        format!("epoch_ns({qualifier}.{column})")
+    }
+
+    /// **DuckDB's `make_timestamp_ns`** ⇒ ⇒ — it takes the nanoseconds and
+    /// gives the moment ⇒ ⇒ ⇒.
+    fn ns_moment(&self, expr: &str) -> String {
+        format!("make_timestamp_ns({expr})")
+    }
+
+    /// **DuckDB's `/` is a float division** ⇒ ⇒ — and a double cannot hold a
+    /// moment (nineteen digits) ⇒ ⇒ ⇒ — so the integer division `//` is
+    /// used ⇒ ⇒ ⇒.
+    fn ns_bucket(&self, expr: &str, width: i64) -> String {
+        format!("(({expr} // {width}) * {width})")
+    }
+
+    /// **DuckDB has a map type** ⇒ ⇒ — and the value of a key is read with
+    /// the index ⇒ ⇒ ⇒.
+    fn attr_value(&self, column: &str, key: &str) -> String {
+        format!("{column}['{key}']")
+    }
+
+    /// **A key that is not there is NULL** ⇒ ⇒ — DuckDB says so itself ⇒ ⇒
+    /// ⇒ — so the text is the text of the map ⇒ ⇒ ⇒.
+    fn attr_text(&self, column: &str, key: &str) -> String {
+        format!("{column}['{key}']")
+    }
+
+    /// **The number map is a map of numbers** ⇒ ⇒ — so the value is a number
+    /// already ⇒ ⇒ ⇒ — and a key that is not there is NULL ⇒ ⇒ ⇒.
+    fn attr_number(&self, column: &str, key: &str) -> String {
+        format!("TRY_CAST({column}['{key}'] AS DOUBLE)")
+    }
+
+    /// **DuckDB's `contains`** ⇒ ⇒ — it says the text is in the string ⇒ ⇒
+    /// ⇒.
+    fn contains_text(&self, column: &str, placeholder: &str) -> String {
+        format!("contains(lower({column}), {placeholder})")
+    }
+
+    /// **The text of an attribute, searched in** ⇒ ⇒ — and a key that is not
+    /// there is NULL ⇒ ⇒ ⇒ — which the condition does not match ⇒ ⇒ ⇒.
+    fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
+        format!("contains(lower({column}['{key}']), {placeholder})")
+    }
+
+    /// **DuckDB spells a number as text** ⇒ ⇒ — and it says `500.0` where
+    /// ClickHouse says `500` ⇒ ⇒ ⇒ — so the number is made whole again in
+    /// one place ⇒ ⇒ ⇒ (see [`crate::otel::number_text`]) ⇒ ⇒ ⇒.
+    fn as_text(&self, expr: &str) -> String {
+        format!("CAST({expr} AS VARCHAR)")
+    }
 }
 
 /// A row of DuckDB, read by the name of its column.
@@ -254,7 +344,7 @@ fn map_entries<T>(
 }
 
 /// The values of a statement, as DuckDB wants them.
-fn values(statement: &crate::query::Statement) -> Vec<Value> {
+pub(crate) fn values(statement: &crate::query::Statement) -> Vec<Value> {
     statement.values.iter().map(value).collect()
 }
 
@@ -263,6 +353,7 @@ fn value(param: &Param) -> Value {
     match param {
         Param::Text(text) => Value::Text(text.clone()),
         Param::Int(number) => Value::BigInt(*number),
+        Param::Small(number) => Value::Int(*number),
         Param::Float(number) => Value::Double(*number),
         // A uuid is bound as its text — the same way the appender binds it.
         Param::Uuid(id) => Value::Text(id.to_string()),
@@ -462,26 +553,57 @@ impl Storage for Db {
     }
 
 
-    /// **The telemetry, in** — the resources, the logs and the metrics.
+    /// **The telemetry, in** — the resources, the logs, the metrics, the
+    /// spans and the profiles.
     fn write_otel(
         &self,
         org_id: &str,
         resources: &[crate::otel::OtelResource],
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
+        spans: &[crate::otel::OtelSpan],
+        profiles: &[crate::otel::OtelProfile],
     ) -> Result<()> {
         // **The org's file is attached first** ⇒ ⇒ — the telemetry is in it ⇒
         // ⇒ ⇒.
         self.ensure_org(org_id)?;
         self.with_write(|conn| {
-            crate::otel_db::write_otel(conn, org_id, resources, logs, metrics)
+            crate::otel_db::write_otel(conn, org_id, resources, logs, metrics, spans, profiles)
         })
+    }
+
+    /// **The page of profiles** — the newest first.
+    fn otel_profiles(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelProfile>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_profiles(conn, query, &dialect))
+    }
+
+    /// **The page of spans** — the chain of one trace, the earliest first.
+    fn otel_span_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSpan>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_span_page(conn, query, &dialect))
+    }
+
+    /// **The extent of the telemetry** — the first moment and the last.
+    fn otel_extent(&self, query: &crate::otel::OtelQuery) -> Result<Option<(i64, i64)>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_extent(conn, query, &dialect))
     }
 
     /// **The log records** — the newest first.
     fn otel_logs(&self, org_id: &str, limit: i64) -> Result<Vec<crate::otel::OtelLog>> {
         self.ensure_org(org_id)?;
-        self.with_read(|conn| crate::otel_db::otel_logs(conn, org_id, limit))
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_logs(conn, org_id, limit, &dialect))
     }
 
     /// **The metric points** — the newest first.
@@ -492,13 +614,192 @@ impl Storage for Db {
         limit: i64,
     ) -> Result<Vec<crate::otel::OtelMetric>> {
         self.ensure_org(org_id)?;
-        self.with_read(|conn| crate::otel_db::otel_metrics(conn, org_id, name, limit))
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_metrics(conn, org_id, name, limit, &dialect))
     }
 
     /// **The resources** — what the telemetry is about.
     fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
         self.ensure_org(org_id)?;
         self.with_read(|conn| crate::otel_db::otel_resources(conn, org_id))
+    }
+
+    /// **The overview of a window of telemetry.**
+    fn otel_overview(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<crate::otel::OtelOverview> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_overview(conn, query, &dialect))
+    }
+
+    /// **The page of log records** — the newest first.
+    fn otel_log_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelLog>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_log_page(conn, query, &dialect))
+    }
+
+    /// **The rows of one metric's series.**
+    fn otel_series(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSeriesRow>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_series(conn, query, &dialect))
+    }
+
+    /// **The names of the metrics** — over the window.
+    fn otel_metric_names(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelMetricName>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_metric_names(conn, query, &dialect))
+    }
+
+    /// **The facet of an attribute** — the values, and how many records carry
+    /// each one.
+    fn otel_facet(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelFacet>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_facet(conn, query, &dialect))
+    }
+
+    /// **The traces of a window** — the chains, and what is known about each.
+    fn otel_traces(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelTrace>> {
+        self.ensure_org(&query.org_id)?;
+        let dialect = self.dialect();
+        self.with_read(|conn| crate::otel_db::otel_traces(conn, query, &dialect))
+    }
+
+    fn otel_search(
+        &self,
+        org: &str,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<crate::otel::OtelSearchHit>> {
+        self.ensure_org(org)?;
+        let cold = self.cold().clone();
+        let tree = cold.otel_dir(org);
+        // **The indexes of the parts** ⇒ ⇒ — one per part ⇒ ⇒ — and the
+        // parts that have none are not searched ⇒ ⇒ ⇒.
+        let mut parts = crate::fts::parts_of(&tree);
+        // **The hot index** ⇒ ⇒ — the rows that are not sealed yet ⇒ ⇒ — and
+        // ⇒ ⇒ it comes first ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        let hot = crate::db::org_fts_root(self.path(), org).join(crate::fts::HOT);
+        if hot.is_dir() {
+            parts.insert(0, (crate::fts::HOT.to_string(), hot));
+        }
+        if parts.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.with_read(|conn| {
+            let hits = crate::fts::search(&parts, query, limit)?;
+            let mut out = Vec::new();
+            for hit in hits {
+                // **The body** ⇒ ⇒ — the hot index keeps it ⇒ ⇒ — and the
+                // ⇒ ⇒ part's index does not ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                let body = match hit.body.clone() {
+                    Some(body) => Some(body),
+                    None => {
+                        // **The body comes from the shard** ⇒ ⇒ — the index
+                        // ⇒ ⇒ says which row ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                        let part_dir = tree.join(&hit.part);
+                        let kind = hit.kind.clone().unwrap_or_default();
+                        crate::fts::bodies(conn, &part_dir, &hit.file, &[hit.row], &kind)?
+                            .into_iter()
+                            .next()
+                            .and_then(|(_, body)| body)
+                    }
+                };
+                out.push(crate::otel::OtelSearchHit {
+                    score: hit.score,
+                    moment: hit.moment,
+                    severity: hit.severity,
+                    status: hit.status,
+                    kind: hit.kind,
+                    route: hit.route,
+                    resource_id: hit.resource,
+                    trace_id: hit.trace,
+                    day: hit.day,
+                    body,
+                    built_at: hit.built_at,
+                });
+            }
+            Ok(out)
+        })
+    }
+
+    /// **Rebuild every index** — the parts' and the orgs' hot ones.
+    fn reindex(&self) -> Result<()> {
+        // **The parts' indexes** ⇒ ⇒ — one per part ⇒ ⇒ — and the ones
+        // ⇒ ⇒ beside the shards ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        let cold = self.cold().clone();
+        for org in self.attached_orgs() {
+            let tree = cold.otel_dir(&org);
+            let Ok(entries) = std::fs::read_dir(&tree) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if !path.is_dir() {
+                    continue;
+                }
+                let built = self.with_read(|conn| {
+                    crate::fts::rebuild_part(conn, &path)
+                });
+                match built {
+                    Ok(Some(built)) => tracing::info!(
+                        part = %path.display(),
+                        rows = built.rows,
+                        bytes = built.bytes,
+                        "the part's index was built"
+                    ),
+                    Ok(None) => {}
+                    Err(error) => tracing::warn!(
+                        part = %path.display(),
+                        error = %error,
+                        "the part's index could not be built"
+                    ),
+                }
+            }
+        }
+        // **The hot indexes** ⇒ ⇒ — the rows that are not sealed yet ⇒ ⇒ ⇒.
+        self.reindex_hot()
+    }
+
+    /// **Rebuild the orgs' hot indexes** — the search over the rows that are
+    /// not sealed yet.
+    ///
+    /// ⇒ ⇒ **It is a rebuild** ⇒ ⇒ — the index is derived ⇒ ⇒ ⇒ — and it is
+    /// ⇒ ⇒ built outside the write lock ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn reindex_hot(&self) -> Result<()> {
+        let orgs = self.attached_orgs();
+        for org in orgs {
+            self.ensure_org(&org)?;
+            let alias = crate::db::org_alias(&org);
+            let out = crate::db::org_fts_root(self.path(), &org).join(crate::fts::HOT);
+            let built = self.with_read(|conn| {
+                crate::fts::build_hot(conn, &alias, &out)
+            });
+            match built {
+                Ok(built) => tracing::info!(
+                    org = %org,
+                    rows = built.rows,
+                    bytes = built.bytes,
+                    "the hot index was built"
+                ),
+                Err(error) => tracing::warn!(org = %org, error = %error, "the hot index could not be built"),
+            }
+        }
+        Ok(())
     }
 
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()> {
@@ -537,6 +838,10 @@ impl Storage for Db {
         // **The uptime has no site of its own** ⇒ ⇒ its window is the
         // instance's ⇒ ⇒ and its rows go from both tiers ⇒ ⇒ ⇒ — and the
         // rows are in the orgs' files ⇒ ⇒ ⇒.
+        //
+        // **The telemetry is the org's too** ⇒ ⇒ — it is not a website's
+        // rows ⇒ ⇒ — so its window is the instance's as well ⇒ ⇒ ⇒ (the
+        // same rule, the same knob: `SUMIMI_RETENTION_DAYS`) ⇒ ⇒ ⇒.
         if website.is_none() && default_days > 0 {
             let cutoff = crate::db::now() - chrono::Duration::days(default_days as i64);
             let cold = self.cold().clone();
@@ -550,6 +855,10 @@ impl Storage for Db {
                     Ok::<_, anyhow::Error>(())
                 })?;
                 crate::cold::delete_shards_before(&cold, &cold.uptime_key(&org), cutoff)?;
+                // **The telemetry's rows go from both tiers** ⇒ ⇒ — the hot
+                // ones and the shards ⇒ ⇒ ⇒.
+                self.with_write(|conn| delete_otel_before(conn, &org, cutoff))?;
+                crate::cold::delete_shards_before(&cold, &cold.otel_key(&org), cutoff)?;
             }
         }
         Ok(removed)
@@ -571,39 +880,67 @@ impl Storage for Db {
                 sealed.shards.extend(uptime.shards);
                 sealed.rows += uptime.rows;
                 sealed.days.extend(uptime.days);
+                // **The telemetry has a tree of its own** ⇒ ⇒ — its days are
+                // sealed on their own ⇒ ⇒ (the rows are in the org's file,
+                // not in a site's file ⇒ ⇒ and their key is the moment and
+                // the resource) ⇒ ⇒ ⇒ — **and the tree is the org's** ⇒ ⇒ ⇒.
+                let otel = crate::cold::seal_due_otel(conn, &cold, &org, grace_days, today)?;
+                sealed.shards.extend(otel.shards);
+                sealed.rows += otel.rows;
+                sealed.days.extend(otel.days);
             }
             Ok(sealed)
         })
     }
 
-    fn finish_cold(
-        &self,
-        site: &str,
-        day: chrono::NaiveDate,
-        shards: &[crate::cold::Shard],
-    ) -> Result<()> {
+    fn finish_cold(&self, shards: &[crate::cold::Shard]) -> Result<()> {
         let cold = self.cold().clone();
-        let end = day.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::days(1);
-        // **One lock for both** ⇒ ⇒ no report sees the day twice, and none
-        // misses it.
+        // **One lock for the whole batch** ⇒ ⇒ — the hot rows go and the
+        // shards become visible in it ⇒ ⇒ — so no report sees a day twice
+        // (once in the shard, once in the hot tier) and none misses it ⇒ ⇒
+        // ⇒.
         self.with_write(|conn| {
-            match site.split_once('/') {
-                // **The uptime's tree** ⇒ ⇒ — the key is the org and the tree
-                // ⇒ ⇒ and the rows are in the org's file ⇒ ⇒ ⇒.
-                Some((org, _)) => {
-                    let alias = crate::db::org_alias(org);
-                    conn.execute(
-                        &format!(
-                            "DELETE FROM {alias}.uptime_check WHERE checked_at < ?"
-                        ),
-                        duckdb::params![end],
-                    )?;
-                }
-                None => {
-                    delete_before(conn, end, Some(site), self.layout())?;
+            // **The trees of the batch** ⇒ ⇒ — the web's sites, the uptime's
+            // tree, the telemetry's tree ⇒ ⇒ ⇒.
+            let mut trees: Vec<&str> = Vec::new();
+            for shard in shards {
+                if !trees.contains(&shard.site.as_str()) {
+                    trees.push(&shard.site);
                 }
             }
-            crate::cold::publish(&cold, site, shards)
+            for site in trees {
+                // **The rows the shards hold go** — and nothing else ⇒ ⇒ ⇒.
+                //
+                // This is the invariant the whole cold tier rests on: a row
+                // may only leave the hot tier if a shard has it.
+                let alias = crate::cold::catalog_of(site);
+                for shard in shards.iter().filter(|shard| shard.site == *site) {
+                    let Some(name) =
+                        shard.path.file_name().map(|n| n.to_string_lossy().to_string())
+                    else {
+                        continue;
+                    };
+                    let Some(table) = crate::cold::table_of(site, &name) else {
+                        continue;
+                    };
+                    // **A shard that is already published** — its rows went
+                    // with the first round that took it.
+                    if !shard.path.exists() {
+                        continue;
+                    }
+                    let gone = crate::cold::delete_rows_of(conn, &alias, table, shard)?;
+                    tracing::info!(
+                        table = table.table,
+                        rows = gone,
+                        file = %shard.path.display(),
+                        "the hot rows went into the shard"
+                    );
+                }
+                // **Then the shards become visible** ⇒ ⇒ — after every delete
+                // ⇒ ⇒ (a shard must not go away before its rows do) ⇒ ⇒ ⇒.
+                crate::cold::publish(&cold, site, shards)?;
+            }
+            Ok(())
         })
     }
 
@@ -615,7 +952,35 @@ impl Storage for Db {
         let cold = self.cold().clone();
         let today = crate::db::now().date();
         let orgs = self.attached_orgs();
-        self.with_write(|conn| crate::cold::merge_due(conn, &cold, &orgs, grace_days, today))
+        let mut folded = Vec::new();
+        let merged = self.with_write(|conn| {
+            crate::cold::merge_due(conn, &cold, &orgs, grace_days, today, &mut folded)
+        })?;
+        // **The parts' indexes are built after the lock is free** ⇒ ⇒ — the
+        // ⇒ ⇒ build reads the shards ⇒ ⇒ ⇒ — and it takes minutes ⇒ ⇒ ⇒ ⇒
+        // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        if !folded.is_empty() {
+            self.with_read(|conn| {
+                for part in &folded {
+                    match crate::fts::build_part(conn, part) {
+                        Ok(Some(built)) => tracing::info!(
+                            part = %part.display(),
+                            rows = built.rows,
+                            bytes = built.bytes,
+                            "the part's index was built"
+                        ),
+                        Ok(None) => {}
+                        Err(error) => tracing::warn!(
+                            part = %part.display(),
+                            error = %error,
+                            "the part's index could not be built"
+                        ),
+                    }
+                }
+                Ok::<_, anyhow::Error>(())
+            })?;
+        }
+        Ok(merged)
     }
 
     fn delete_before(
@@ -1353,6 +1718,31 @@ fn write_revenue(
             ])?;
         }
         appender.flush()?;
+    }
+    Ok(())
+}
+
+/// **The telemetry's rows that are out of the window go** — the three fact
+/// tables of the org's file, and the profile's.
+///
+/// **The window is the instance's** ⇒ ⇒ — the telemetry is the org's data,
+/// not a website's ⇒ ⇒ — and it is the window the uptime's checks follow ⇒
+/// ⇒ ⇒ (the same knob: `SUMIMI_RETENTION_DAYS`) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The moments are nanoseconds** ⇒ ⇒ — so the cut-off is made with
+/// `make_timestamp_ns` ⇒ ⇒ — and the same cut-off is what the shards are
+/// deleted by ⇒ ⇒ ⇒ (the two tiers go together) ⇒ ⇒ ⇒.
+fn delete_otel_before(conn: &Connection, org: &str, cutoff: NaiveDateTime) -> Result<()> {
+    let alias = crate::db::org_alias(org);
+    for table in crate::cold::OTEL_TABLES {
+        conn.execute(
+            &format!(
+                "DELETE FROM {alias}.{name} WHERE {moment} < make_timestamp_ns(?)",
+                name = table.table,
+                moment = table.moment,
+            ),
+            duckdb::params![crate::cold::nanos_of(cutoff)],
+        )?;
     }
     Ok(())
 }

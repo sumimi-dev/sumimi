@@ -770,7 +770,8 @@ pub trait Storage: Send + Sync {
     /// interval, so the checks of one round go in together.
     fn write_uptime_checks(&self, checks: &[crate::uptime::UptimeCheck]) -> Result<()>;
 
-    /// **Write the telemetry** — the resources, the logs and the metrics.
+    /// **Write the telemetry** — the resources, the logs, the metrics, the
+    /// spans and the profiles.
     ///
     /// **The resources come first** ⇒ ⇒ — a record points at a resource ⇒ ⇒
     /// and the resource has to be there before the record is ⇒ ⇒ ⇒.
@@ -784,8 +785,39 @@ pub trait Storage: Send + Sync {
         resources: &[crate::otel::OtelResource],
         logs: &[crate::otel::OtelLog],
         metrics: &[crate::otel::OtelMetric],
+        spans: &[crate::otel::OtelSpan],
+        profiles: &[crate::otel::OtelProfile],
     ) -> Result<()> {
-        let _ = (org_id, resources, logs, metrics);
+        let _ = (org_id, resources, logs, metrics, spans, profiles);
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The page of profiles** — the newest first.
+    fn otel_profiles(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelProfile>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The page of spans** — the chain of one trace, the earliest first.
+    fn otel_span_page(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSpan>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The extent of the telemetry** — the first moment and the last.
+    ///
+    /// ⇒ ⇒ **It is a question about the whole history** ⇒ ⇒ — the window
+    /// cannot answer it ⇒ ⇒ ⇒ — and it is what tells the reader where the
+    /// data is when the window they asked for holds none ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+    /// ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn otel_extent(&self, query: &crate::otel::OtelQuery) -> Result<Option<(i64, i64)>> {
+        let _ = query;
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
@@ -810,6 +842,60 @@ pub trait Storage: Send + Sync {
     /// **The resources** — what the telemetry is about.
     fn otel_resources(&self, org_id: &str) -> Result<Vec<crate::otel::OtelResource>> {
         let _ = org_id;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The overview of a window of telemetry** — the counts per resource,
+    /// per bucket and per severity.
+    ///
+    /// **The totals are not a statement of their own** ⇒ ⇒ — they are the
+    /// per-resource counts, added up ⇒ ⇒ ⇒ — so the two can never disagree
+    /// ⇒ ⇒ ⇒.
+    fn otel_overview(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<crate::otel::OtelOverview> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The page of log records** — the newest first.
+    fn otel_log_page(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelLog>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The rows of one metric's series** — the points of every bucket.
+    fn otel_series(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelSeriesRow>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The names of the metrics** — over the window.
+    fn otel_metric_names(
+        &self,
+        query: &crate::otel::OtelQuery,
+    ) -> Result<Vec<crate::otel::OtelMetricName>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The facet of an attribute** — the values, and how many records carry
+    /// each one.
+    ///
+    /// ⇒ ⇒ **Only the white list may be grouped by** ⇒ ⇒ — and the query
+    /// says which signal and which attribute ⇒ ⇒ ⇒.
+    fn otel_facet(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelFacet>> {
+        let _ = query;
+        anyhow::bail!("this backend does not keep the telemetry yet")
+    }
+
+    /// **The traces of a window** — the chains, and what is known about each.
+    fn otel_traces(&self, query: &crate::otel::OtelQuery) -> Result<Vec<crate::otel::OtelTrace>> {
+        let _ = query;
         anyhow::bail!("this backend does not keep the telemetry yet")
     }
 
@@ -856,12 +942,7 @@ pub trait Storage: Send + Sync {
     /// The caller does this after the shards are in the bucket: a shard that
     /// is not in the bucket is not a backup, and the rows stay where they
     /// are.
-    fn finish_cold(
-        &self,
-        _site: &str,
-        _day: chrono::NaiveDate,
-        _shards: &[crate::cold::Shard],
-    ) -> Result<()> {
+    fn finish_cold(&self, _shards: &[crate::cold::Shard]) -> Result<()> {
         Ok(())
     }
 
@@ -880,6 +961,36 @@ pub trait Storage: Send + Sync {
     /// the cloud can run it on its own copy.
     fn merge_cold(&self, _grace_days: i64) -> Result<Vec<std::path::PathBuf>> {
         Ok(Vec::new())
+    }
+
+    /// **The full-text search over the cold tier's shards.**
+    ///
+    /// ⇒ ⇒ **Only the DuckDB backend has a cold tier** ⇒ ⇒ — and the index
+    /// ⇒ ⇒ lives beside the shards ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn otel_search(
+        &self,
+        _org: &str,
+        _query: &str,
+        _limit: usize,
+    ) -> Result<Vec<crate::otel::OtelSearchHit>> {
+        Ok(Vec::new())
+    }
+
+    /// **Rebuild every index** — the parts' and the orgs' hot ones ⇒ ⇒ —
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **It is a rebuild** ⇒ ⇒ — the index is derived from the data ⇒
+    /// ⇒ ⇒ ⇒ — and it is what a restore does after it brings the shards
+    /// ⇒ ⇒ ⇒ back ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn reindex(&self) -> Result<()> {
+        Ok(())
+    }
+
+    /// **Rebuild the orgs' hot indexes** — the search over the rows that are
+    /// not sealed yet ⇒ ⇒ — and it is a rebuild ⇒ ⇒ (the index is derived)
+    /// ⇒ ⇒ ⇒.
+    fn reindex_hot(&self) -> Result<()> {
+        Ok(())
     }
 
     /// Delete everything older than a moment. Used by the archival job once the cold

@@ -183,6 +183,8 @@ pub const ORG_TABLES: &[(&str, &[crate::schema::Column])] = &[
     ("otel_service", crate::schema::OTEL_SERVICE),
     ("otel_metric", crate::schema::OTEL_METRIC),
     ("otel_log", crate::schema::OTEL_LOG),
+    ("otel_span", crate::schema::OTEL_SPAN),
+    ("otel_profile", crate::schema::OTEL_PROFILE),
 ];
 
 /// The tables of a **site's** file: the facts.
@@ -587,6 +589,14 @@ pub fn org_path(path: &Path, org_id: &str, extension: &str) -> PathBuf {
         .join(format!("org.{extension}"))
 }
 
+/// **The org's hot index** — the search that reads its unsealed rows ⇒ ⇒ —
+/// it is in the org's folder ⇒ ⇒ ⇒ (an org's data is one directory) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **It is not a part** ⇒ ⇒ — the hot rows have no shard yet ⇒ ⇒ ⇒ ⇒.
+pub fn org_fts_root(path: &Path, org_id: &str) -> PathBuf {
+    org_dir(path, org_id).join("data").join("fts").join("v1")
+}
+
 /// The alias an org's file is attached under.
 ///
 /// **It has to be a valid identifier** ⇒ ⇒ — the org's id is a uuid, and a
@@ -663,9 +673,33 @@ pub fn attach_org(conn: &Connection, path: &Path, org_id: &str) -> Result<String
     if !read_only {
         for (table, columns) in ORG_TABLES {
             create_table(conn, Some(&alias), table, columns)?;
+            // **The columns the file does not have** ⇒ ⇒ — a file of an
+            // older shape ⇒ ⇒ ⇒ — and they are added, so the rows stay ⇒ ⇒
+            // ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            let existing = table_columns(conn, &alias, table)?;
+            for column in crate::schema::missing_columns(&existing, columns) {
+                conn.execute(
+                    &crate::schema::add_column(&format!("{alias}.{table}"), column, &Duck),
+                    [],
+                )?;
+            }
         }
     }
     Ok(alias)
+}
+
+/// **The columns a table has** ⇒ ⇒ — the engine's own answer ⇒ ⇒ ⇒.
+fn table_columns(conn: &Connection, alias: &str, table: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT column_name FROM information_schema.columns \
+         WHERE table_name = ? AND table_catalog = ?",
+    )?;
+    let mut rows = stmt.query([table, alias])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(row.get(0)?);
+    }
+    Ok(out)
 }
 
 /// **The uptime's checks move into the orgs' files** — the v19 layout had

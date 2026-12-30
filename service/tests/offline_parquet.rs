@@ -290,9 +290,7 @@ fn the_cold_tier_seals_a_shard_with_the_network_away() {
     );
 
     // **The rows go** — and the reports answer the same numbers.
-    for (site_id, day) in &sealed.days {
-        db.finish_cold(site_id, *day, &sealed.shards).unwrap();
-    }
+    db.finish_cold(&sealed.shards).unwrap();
     let after = db.summary(&query).unwrap();
     assert_eq!(
         before.pageviews, after.pageviews,

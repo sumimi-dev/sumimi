@@ -20,6 +20,7 @@
 use chrono::NaiveDateTime;
 use uuid::Uuid;
 
+use crate::otel::OtelQuery;
 use crate::storage::{Dimension, ReportQuery, TimeRange, PAGEVIEWS};
 
 /// A parameter of a statement, in the shape every engine understands.
@@ -32,6 +33,10 @@ pub enum Param {
     Text(String),
     /// A whole number.
     Int(i64),
+    /// **A small whole number** — the kind of column it goes into is a
+    /// `SmallInt` in one engine and an `Int32` in another ⇒ ⇒ — so the
+    /// severity is bound as the small number it is ⇒ ⇒ ⇒.
+    Small(i32),
     /// A number with a fraction.
     Float(f64),
     /// A sixteen-byte id.
@@ -99,6 +104,108 @@ pub trait Dialect {
     /// ⇒ ⇒ **the same string in both engines** — the API is one API, and the
     /// id that comes out of it is the same id in either.
     fn event_id_text(&self, expr: &str) -> String;
+
+    // ----------------------------------------------------------------------------------
+    // The telemetry
+    //
+    // ⇒ ⇒ The telemetry's tables are the same everywhere (see [`crate::schema`]), but
+    // ⇒ ⇒ ⇒ **where they live and how a moment is counted are the engine's business**
+    // ⇒ ⇒ ⇒ — the same way the web's tables are.
+    // ----------------------------------------------------------------------------------
+
+    /// **The telemetry table, as this engine names it.**
+    ///
+    /// **The engines that keep one file per org put the org's file in front
+    /// of the table** (`o_….otel_log`) ⇒ ⇒ — the ones that keep everything in
+    /// one database do not (`otel_log`), and the org is a column there ⇒ ⇒
+    /// ⇒.
+    ///
+    /// ⇒ ⇒ **The source and the qualifier are apart** ⇒ ⇒ — the cold tier
+    /// reads the hot rows and the shards as one table, and that table has no
+    /// name of its own ⇒ ⇒ ⇒ (see [`OtelTable`]) ⇒ ⇒ ⇒.
+    fn otel_table(&self, org_id: &str, table: &str) -> OtelTable;
+
+    /// **A moment in nanoseconds, as the column's own type.**
+    ///
+    /// ⇒ ⇒ **The condition is on the column** ⇒ ⇒ — the nanoseconds are
+    /// turned into the engine's moment on the other side of the comparison
+    /// ⇒ ⇒ ⇒ — so the engine still prunes with its own key (or its own
+    /// index) ⇒ ⇒ ⇒.
+    fn ns_moment(&self, expr: &str) -> String;
+
+    /// **A moment in nanoseconds, as a whole number.**
+    ///
+    /// **The telemetry's moments are nanoseconds** ⇒ ⇒ — OTel's own unit ⇒ ⇒
+    /// ⇒ — and DuckDB keeps them as `TIMESTAMP_NS` ⇒ ⇒ (so they have to be
+    /// counted) ⇒ ⇒ ⇒; the other three keep the nanoseconds already ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The column is named with its table** ⇒ ⇒ — ClickHouse reads an
+    /// alias in the same list as the column it is made of ⇒ ⇒ ⇒ — so the
+    /// name has to be the whole one ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The name is the qualifier** ⇒ ⇒ — the table's own name, or the
+    /// alias the cold tier's union is given ⇒ ⇒ ⇒.
+    fn epoch_ns(&self, qualifier: &str, column: &str) -> String;
+
+    /// **The bucket a moment in nanoseconds falls into.**
+    ///
+    /// **The bucket is an absolute multiple of the width** ⇒ ⇒ — the epoch is
+    /// the zero of the count ⇒ ⇒ ⇒ — so the buckets of two resources line up,
+    /// and so do the buckets of two requests ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The division is an integer one** ⇒ ⇒ — a float division would
+    /// lose the nanoseconds (a double holds fifteen digits, and a moment has
+    /// nineteen) ⇒ ⇒ ⇒.
+    fn ns_bucket(&self, expr: &str, width: i64) -> String;
+
+    /// **The value of one attribute**, out of a map column.
+    ///
+    /// **This is the least portable thing in the whole layer** ⇒ ⇒ — the map
+    /// is a map in DuckDB and in ClickHouse, and a JSON document in SQLite
+    /// and in PostgreSQL ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ The key is put in as a literal ⇒ ⇒ (no engine can bind the key of
+    /// a map) ⇒ ⇒ — so it is checked before it gets here ⇒ ⇒ ⇒ (see
+    /// [`crate::otel::is_attribute_key`]) ⇒ ⇒ ⇒.
+    fn attr_value(&self, column: &str, key: &str) -> String;
+
+    /// **The text of one attribute** — NULL when the attribute is not there.
+    ///
+    /// **A missing attribute is not an empty text** ⇒ ⇒ — a row that has no
+    /// `http.route` is not a row whose route is the empty text ⇒ ⇒ ⇒ — so
+    /// the value is NULL ⇒ ⇒ ⇒ — and `!=` does not match it ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The engines do not agree on what a missing key is** ⇒ ⇒ —
+    /// DuckDB says NULL and ClickHouse says the empty string ⇒ ⇒ ⇒ — so
+    /// each engine is asked in its own way ⇒ ⇒ ⇒.
+    fn attr_text(&self, column: &str, key: &str) -> String;
+
+    /// **The number of one attribute** — NULL when the attribute is not there
+    /// or is not a number.
+    ///
+    /// ⇒ ⇒ **The number map is a map of numbers** ⇒ ⇒ — but the engines that
+    /// keep a map as a document have to be asked whether the value is a
+    /// number before it is compared as one ⇒ ⇒ ⇒ — and a text that is not a
+    /// number is not zero ⇒ ⇒ ⇒.
+    fn attr_number(&self, column: &str, key: &str) -> String;
+
+    /// **The condition that says the attribute has the text in it.**
+    ///
+    /// **It is a search, not a pattern** ⇒ ⇒ — the reader types a part of a
+    /// value and wants the rows that have it ⇒ ⇒ ⇒.
+    fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String;
+
+    /// **The value as text** ⇒ ⇒ — the facet groups by the value of an
+    /// attribute ⇒ ⇒ ⇒ — and a number has to be spelled to be a group ⇒ ⇒
+    /// ⇒.
+    fn as_text(&self, expr: &str) -> String;
+
+    /// **The condition that says the column has the text in it.**
+    ///
+    /// **It is a search, not a pattern** ⇒ ⇒ — the reader types a part of a
+    /// body and wants the rows that have it ⇒ ⇒ ⇒ — so the text is compared
+    /// as it is ⇒ ⇒ (no wildcards, nothing to escape) ⇒ ⇒ ⇒.
+    fn contains_text(&self, column: &str, placeholder: &str) -> String;
 }
 
 /// How fine the buckets of a time series are.
@@ -599,6 +706,645 @@ pub fn revenue(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
 }
 
 
+// --------------------------------------------------------------------------------------
+// The telemetry
+// --------------------------------------------------------------------------------------
+
+/// **The telemetry's table, as a statement names it** — the source and the
+/// qualifier.
+///
+/// **The source is what the statement reads from** ⇒ ⇒ — the table itself,
+/// or the union of the hot rows and the cold ones ⇒ ⇒ ⇒.
+///
+/// **The qualifier is how a column of it is named** ⇒ ⇒ — the table's own
+/// name, or the alias the union is given ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The two are apart because the union has no name** ⇒ ⇒ — the cold
+/// tier reads the hot rows and the shards as **one table** ⇒ ⇒ — and a
+/// statement has to be able to say "the moment of that table" either way ⇒ ⇒
+/// ⇒.
+#[derive(Debug, Clone)]
+pub struct OtelTable {
+    /// The source — what the statement reads from (`FROM {source}`).
+    pub source: String,
+    /// The qualifier — how a column of the source is named
+    /// (`{qualifier}.{column}`).
+    pub qualifier: String,
+}
+
+impl OtelTable {
+    /// **A table of its own** — the source and the qualifier are the same.
+    pub fn named(name: &str) -> Self {
+        OtelTable {
+            source: name.to_string(),
+            qualifier: name.to_string(),
+        }
+    }
+}
+
+/// **The conditions of a telemetry read** — and the values that go with them.
+///
+/// The clause and the values are built together, so a backend cannot ask for
+/// one and forget the other (the same rule as the web's filters).
+pub struct OtelFilters {
+    clauses: Vec<String>,
+    values: Vec<Param>,
+}
+
+impl OtelFilters {
+    /// **The org alone** — the one condition every statement about the
+    /// telemetry has.
+    pub fn org(query: &OtelQuery, dialect: &dyn Dialect) -> Self {
+        let mut filters = OtelFilters {
+            clauses: Vec::new(),
+            values: Vec::new(),
+        };
+        filters.push_text("org_id", &query.org_id, dialect);
+        filters
+    }
+
+    /// **The window** — the org, the two moments, and the resource when the
+    /// caller named one.
+    ///
+    /// **The org is a condition in every engine** ⇒ ⇒ — the engines that keep
+    /// one file per org have the column too, and the ones that keep one
+    /// database need it ⇒ ⇒ ⇒.
+    pub fn window(query: &OtelQuery, qualifier: &str, dialect: &dyn Dialect) -> Self {
+        Self::window_at(query, qualifier, "timestamp", dialect)
+    }
+
+    /// **The window, on the column that holds the moment** ⇒ ⇒ — the log
+    /// table's moment is `timestamp` ⇒ ⇒ and the span table's is
+    /// `start_timestamp` ⇒ ⇒ ⇒ ⇒.
+    pub fn window_at(
+        query: &OtelQuery,
+        qualifier: &str,
+        column: &str,
+        dialect: &dyn Dialect,
+    ) -> Self {
+        let mut filters = OtelFilters {
+            clauses: Vec::new(),
+            values: Vec::new(),
+        };
+        // **The column is named with its table** ⇒ ⇒ — the log page's own
+        // list has an alias called `timestamp` ⇒ ⇒ (the moment in
+        // nanoseconds) ⇒ ⇒ ⇒ — and ClickHouse reads that alias in the
+        // conditions ⇒ ⇒ ⇒ — so the condition names the whole column ⇒ ⇒
+        // ⇒.
+        //
+        // ⇒ ⇒ **The org is named with its table too** ⇒ ⇒ — the facet joins
+        // the resource's table ⇒ ⇒ ⇒ — and two tables have an org and a
+        // resource ⇒ ⇒ ⇒ — so the condition has to say which one it means
+        // ⇒ ⇒ ⇒.
+        filters.push_text(&format!("{qualifier}.org_id"), &query.org_id, dialect);
+        let at = format!("{qualifier}.{column}");
+        filters.push_time(&at, ">=", query.start_nanos, dialect);
+        filters.push_time(&at, "<", query.end_nanos, dialect);
+        // **The resources are a list** ⇒ ⇒ — a service is a set of pods ⇒ ⇒
+        // ⇒ — and the pods are the resources ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+        // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        if !query.resource_ids.is_empty() {
+            let placeholders: Vec<String> = (0..query.resource_ids.len())
+                .map(|index| dialect.placeholder(filters.values.len() + index + 1))
+                .collect();
+            filters.clauses.push(format!(
+                "{qualifier}.resource_id IN ({})",
+                placeholders.join(", ")
+            ));
+            for resource in &query.resource_ids {
+                filters.values.push(Param::Text(resource.clone()));
+            }
+        }
+        filters
+    }
+
+    /// **The page of spans** — the window's conditions, and the trace.
+    ///
+    /// ⇒ ⇒ **The moment of a span is when it began** ⇒ ⇒ — `start_timestamp`
+    /// ⇒ ⇒ ⇒ — so the window holds the spans that began in it ⇒ ⇒ ⇒.
+    pub fn spans(query: &OtelQuery, qualifier: &str, dialect: &dyn Dialect) -> Self {
+        let mut filters = Self::window_at(query, qualifier, "start_timestamp", dialect);
+        // **One trace** ⇒ ⇒ — the chain of one request ⇒ ⇒ ⇒.
+        if let Some(trace) = query.trace_id.as_ref().filter(|t| !t.is_empty()) {
+            filters.push_text("trace_id", trace, dialect);
+        }
+        // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
+        filters.conditions(&query.conditions, qualifier, crate::otel_filter::Signal::Traces, dialect);
+        filters
+    }
+
+    /// **The page of logs** — the window's conditions, and the severity, the
+    /// text and the cursor.
+    pub fn logs(query: &OtelQuery, qualifier: &str, dialect: &dyn Dialect) -> Self {
+        let mut filters = OtelFilters::window(query, qualifier, dialect);
+        // **The severities are a list** ⇒ ⇒ — the reader picks the bands
+        // they want ⇒ ⇒ ⇒ — and a range would bring the bands in between
+        // along with it ⇒ ⇒ ⇒ ⇒.
+        if !query.severities.is_empty() {
+            // **The n-th placeholder takes the n-th value** ⇒ ⇒ — so the
+            // placeholders are counted before the values are pushed ⇒ ⇒ ⇒.
+            let placeholders: Vec<String> = (0..query.severities.len())
+                .map(|index| dialect.placeholder(filters.values.len() + index + 1))
+                .collect();
+            filters
+                .clauses
+                .push(format!("severity_number IN ({})", placeholders.join(", ")));
+            for severity in &query.severities {
+                filters.values.push(Param::Small(*severity));
+            }
+        }
+        // **One trace** ⇒ ⇒ — the records of one request's chain ⇒ ⇒ ⇒.
+        if let Some(trace) = query.trace_id.as_ref().filter(|t| !t.is_empty()) {
+            filters.push_text("trace_id", trace, dialect);
+        }
+        if let Some(text) = query.text.as_ref().filter(|t| !t.is_empty()) {
+            let placeholder = dialect.placeholder(filters.values.len() + 1);
+            filters.clauses.push(dialect.contains_text("body", &placeholder));
+            // **The text goes in as it is, in lower case** ⇒ ⇒ — the search
+            // does not care about the case ⇒ ⇒ ⇒.
+            filters.values.push(Param::Text(text.to_lowercase()));
+        }
+        if let Some(before) = query.before_nanos {
+            let at = format!("{qualifier}.timestamp");
+            filters.push_time(&at, "<", before, dialect);
+        }
+        // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
+        filters.conditions(&query.conditions, qualifier, crate::otel_filter::Signal::Logs, dialect);
+        filters
+    }
+
+    /// **The reader's own conditions** — the filter's words, as the engine
+    /// reads them.
+    ///
+    /// ⇒ ⇒ **The values are bound** ⇒ ⇒ — the key is the only thing that
+    /// goes into the statement as a literal ⇒ ⇒ ⇒ — and it was checked
+    /// before it got there ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **The columns are named with their table** ⇒ ⇒ — the facet joins
+    /// the resource's table ⇒ ⇒ ⇒ — and both have the maps ⇒ ⇒ ⇒ — so the
+    /// condition says which one it means ⇒ ⇒ ⇒.
+    pub fn conditions(
+        &mut self,
+        conditions: &[crate::otel_filter::Condition],
+        qualifier: &str,
+        signal: crate::otel_filter::Signal,
+        dialect: &dyn Dialect,
+    ) {
+        let mut named: Vec<crate::otel_filter::Condition> = Vec::with_capacity(conditions.len());
+        for condition in conditions {
+            let number = matches!(condition, crate::otel_filter::Condition::Number { .. });
+            let expr = expr_of(signal, condition.key(), number, qualifier, dialect);
+            named.push(condition.with_expr(&expr));
+        }
+        if let Some(clause) = crate::otel_filter::clause(&named, dialect, &mut self.values) {
+            self.clauses.push(clause);
+        }
+    }
+
+    /// Add a condition on a text.
+    fn push_text(&mut self, column: &str, value: &str, dialect: &dyn Dialect) {
+        self.clauses.push(format!(
+            "{column} = {}",
+            dialect.placeholder(self.values.len() + 1)
+        ));
+        self.values.push(Param::Text(value.to_string()));
+    }
+
+    /// Add a condition on a moment.
+    ///
+    /// **The condition is on the column** ⇒ ⇒ — the nanoseconds are turned
+    /// into the engine's own moment on the other side of the comparison ⇒ ⇒
+    /// ⇒ — so the engine still prunes with its own key (or its own index)
+    /// ⇒ ⇒ ⇒.
+    fn push_time(&mut self, column: &str, op: &str, value: i64, dialect: &dyn Dialect) {
+        let placeholder = dialect.placeholder(self.values.len() + 1);
+        self.clauses
+            .push(format!("{column} {op} {}", dialect.ns_moment(&placeholder)));
+        self.values.push(Param::Int(value));
+    }
+
+    /// The SQL condition.
+    pub fn clause(&self) -> String {
+        self.clauses.join(" AND ")
+    }
+
+    /// The parameters, in order.
+    pub fn values(&self) -> &[Param] {
+        &self.values
+    }
+}
+
+/// **The counts per resource** — the overview's first screen.
+///
+/// ⇒ ⇒ **An error is a severity of 17 or more** ⇒ ⇒ — OTel's own numbers
+/// ⇒ ⇒ ⇒ — and the count is the count of a case, which every engine reads
+/// the same way ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The overview is three statements and a fold** ⇒ ⇒ — the counts per
+/// resource, the counts per bucket and the counts per severity ⇒ ⇒ ⇒ — and
+/// the totals are the per-resource counts, added up here ⇒ ⇒ ⇒. ⇒ ⇒ It is
+/// not one statement with grouping sets ⇒ ⇒ — SQLite has no grouping sets
+/// ⇒ ⇒ ⇒ — and the fold is in one place ⇒ ⇒ (see
+/// [`crate::otel::OtelOverview::totals`]) ⇒ ⇒ ⇒ — so the four engines give
+/// the same numbers ⇒ ⇒ ⇒.
+pub fn otel_overview_resources(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::window(query, &table.qualifier, dialect);
+    let sql = format!(
+        "SELECT resource_id,
+                COUNT(*) AS logs,
+                COUNT(CASE WHEN severity_number >= {error} THEN 1 END) AS errors
+         FROM {source} WHERE {where_clause}
+         GROUP BY resource_id
+         ORDER BY logs DESC, resource_id ASC",
+        error = crate::otel::ERROR_SEVERITY,
+        source = table.source,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The counts per resource, per bucket** — the overview's chart.
+pub fn otel_overview_buckets(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::window(query, &table.qualifier, dialect);
+    let sql = format!(
+        "SELECT resource_id, {bucket} AS at_nanos,
+                COUNT(*) AS logs,
+                COUNT(CASE WHEN severity_number >= {error} THEN 1 END) AS errors
+         FROM {source} WHERE {where_clause}
+         GROUP BY resource_id, at_nanos
+         ORDER BY at_nanos ASC, resource_id ASC",
+        bucket = dialect.ns_bucket(&dialect.epoch_ns(&table.qualifier, "timestamp"), query.bucket_nanos),
+        error = crate::otel::ERROR_SEVERITY,
+        source = table.source,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The counts per severity** — the overview's second screen.
+pub fn otel_overview_severity(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::window(query, &table.qualifier, dialect);
+    let sql = format!(
+        "SELECT severity_number, MAX(severity_text) AS severity_text, COUNT(*) AS logs
+         FROM {source} WHERE {where_clause}
+         GROUP BY severity_number
+         ORDER BY logs DESC, severity_number ASC",
+        source = table.source,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The expression of an attribute's value** ⇒ ⇒ — the record's own map, or
+/// a column of its own ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The resource's own table is in it too** ⇒ ⇒ — the service's name
+/// and the pod's name are the resource's attributes ⇒ ⇒ ⇒ — and not the
+/// record's ⇒ ⇒ ⇒ — so the value is the record's own, or the resource's ⇒
+/// ⇒ ⇒.
+fn value_of(
+    signal: crate::otel_filter::Signal,
+    attribute: &str,
+    qualifier: &str,
+    dialect: &dyn Dialect,
+) -> String {
+    // **A field of the record** ⇒ ⇒ — the event's name is one ⇒ ⇒ ⇒ — and
+    // it is a column and not a map ⇒ ⇒ ⇒.
+    if let Some(column) = crate::otel_filter::column_of(signal, attribute) {
+        return format!("{qualifier}.{column}");
+    }
+    match crate::otel_filter::map_of(signal, attribute) {
+        Some("attrs_number") => format!(
+            "COALESCE({}, {})",
+            dialect.attr_number(&format!("{qualifier}.attrs_number"), attribute),
+            dialect.attr_number("r.attrs_number", attribute),
+        ),
+        _ => format!(
+            "COALESCE({}, {})",
+            dialect.attr_text(&format!("{qualifier}.attrs_string"), attribute),
+            dialect.attr_text("r.attrs_string", attribute),
+        ),
+    }
+}
+
+/// **The expression of a condition's value** ⇒ ⇒ — the map of the table the
+/// condition is about ⇒ ⇒ ⇒ — or a column of its own ⇒ ⇒ ⇒.
+fn expr_of(
+    signal: crate::otel_filter::Signal,
+    key: &str,
+    number: bool,
+    qualifier: &str,
+    dialect: &dyn Dialect,
+) -> String {
+    if let Some(column) = crate::otel_filter::column_of(signal, key) {
+        return format!("{qualifier}.{column}");
+    }
+    if number {
+        dialect.attr_number(&format!("{qualifier}.attrs_number"), key)
+    } else {
+        dialect.attr_text(&format!("{qualifier}.attrs_string"), key)
+    }
+}
+
+/// **The facet of an attribute** — the values, and how many records carry
+/// each one.
+///
+/// ⇒ ⇒ **Only the white list may be grouped by** ⇒ ⇒ — and the list says
+/// which map the value is in ⇒ ⇒ ⇒ (see [`crate::otel_filter::map_of`]) ⇒
+/// ⇒ ⇒.
+///
+/// ⇒ ⇒ **The records without the attribute are not a group** ⇒ ⇒ — they
+/// have no value to group by ⇒ ⇒ ⇒ — and saying so would put a row in the
+/// answer that says nothing ⇒ ⇒ ⇒.
+pub fn otel_facet(
+    query: &OtelQuery,
+    signal: crate::otel_filter::Signal,
+    attribute: &str,
+    dialect: &dyn Dialect,
+) -> Statement {
+    use crate::otel_filter::Signal;
+    let (name, moment) = match signal {
+        Signal::Logs => ("otel_log", "timestamp"),
+        Signal::Traces => ("otel_span", "start_timestamp"),
+        Signal::Metrics => ("otel_metric", "timestamp"),
+        Signal::Profiles => ("otel_profile", "start_timestamp"),
+    };
+    let table = dialect.otel_table(&query.org_id, name);
+    let mut filters = OtelFilters::window_at(query, &table.qualifier, moment, dialect);
+    // **The reader's own conditions** ⇒ ⇒ — the facet is asked the same
+    // question as the page of records ⇒ ⇒ ⇒.
+    filters.conditions(&query.conditions, &table.qualifier, signal, dialect);
+    // **The value of the attribute** ⇒ ⇒ — in the map the white list says ⇒
+    // ⇒ ⇒.
+    //
+    // ⇒ ⇒ **And the resource's own table is joined in** ⇒ ⇒ — the service's
+    // name and the pod's name are the resource's attributes ⇒ ⇒ ⇒ — and not
+    // the record's ⇒ ⇒ ⇒ — so the value is the record's own, or the
+    // resource's ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **The join is a left one** ⇒ ⇒ — a record whose resource is not
+    // there is still a record ⇒ ⇒ ⇒ — and the count would be wrong if it
+    // were dropped ⇒ ⇒ ⇒.
+    // ⇒ ⇒ **The value is always a text** ⇒ ⇒ — and even when every row has
+    // none of it ⇒ ⇒ ⇒ — because an engine types a column of nothing as
+    // null ⇒ ⇒ ⇒ — and a reader cannot read that as a text ⇒ ⇒ ⇒.
+    let value = dialect.as_text(&value_of(signal, attribute, &table.qualifier, dialect));
+    let resource = dialect.otel_table(&query.org_id, "otel_resource");
+    let sql = format!(
+        "SELECT {value} AS value, COUNT(*) AS records
+         FROM {source} LEFT JOIN {resource} AS r \
+              ON r.resource_id = {qualifier}.resource_id AND r.org_id = {qualifier}.org_id
+         WHERE {where_clause} AND {value} IS NOT NULL
+         GROUP BY value
+         ORDER BY records DESC, value ASC
+         LIMIT {limit}",
+        source = table.source,
+        resource = resource.source,
+        qualifier = table.qualifier,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The traces of a window** — the chains, and what is known about each.
+///
+/// ⇒ ⇒ **The reader does not have to know the trace's id** ⇒ ⇒ — that is the
+/// whole point of the search ⇒ ⇒ ⇒ — so the answer is a list of the chains
+/// with their names, their services and how many of them failed ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The cluster is the service and the environment** ⇒ ⇒ — the entity
+/// the trace belongs to ⇒ ⇒ ⇒ — and the resource's table is joined in for
+/// them ⇒ ⇒ ⇒ — because they are the resource's attributes ⇒ ⇒ ⇒.
+pub fn otel_traces(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_span");
+    let resource = dialect.otel_table(&query.org_id, "otel_resource");
+    let mut filters = OtelFilters::window_at(query, &table.qualifier, "start_timestamp", dialect);
+    // **The reader's own conditions** ⇒ ⇒ — the filter's words ⇒ ⇒ ⇒.
+    filters.conditions(
+        &query.conditions,
+        &table.qualifier,
+        crate::otel_filter::Signal::Traces,
+        dialect,
+    );
+
+    // **The cluster's names** ⇒ ⇒ — the record's own, or the resource's ⇒
+    // ⇒ ⇒.
+    let cluster = |name: &str| -> String {
+        format!(
+            "COALESCE({}, {})",
+            dialect.attr_text(&format!("{}.attrs_string", table.qualifier), name),
+            dialect.attr_text("r.attrs_string", name),
+        )
+    };
+    // ⇒ ⇒ **The names are always texts** ⇒ ⇒ — and even when every row has
+    // none of them ⇒ ⇒ ⇒ — because an engine types a column of nothing as
+    // null ⇒ ⇒ ⇒ — and a reader cannot read that as a text ⇒ ⇒ ⇒.
+    let service = dialect.as_text(&cluster("service.name"));
+    let environment = dialect.as_text(&cluster("deployment.environment"));
+    // **The cluster narrows the search** ⇒ ⇒ — the service and the
+    // environment the reader is looking at ⇒ ⇒ ⇒.
+    if let Some(name) = query.cluster_service.as_ref().filter(|n| !n.is_empty()) {
+        filters.push_text(&service, name, dialect);
+    }
+    if let Some(name) = query
+        .cluster_environment
+        .as_ref()
+        .filter(|n| !n.is_empty())
+    {
+        filters.push_text(&environment, name, dialect);
+    }
+
+    // **The parent of a span** — the column it is in, written out before the
+    // statement is built (a format! inside a format!'s arguments is a format!
+    // nobody can read).
+    let parent = format!("{}.parent_span_id", table.qualifier);
+    let sql = format!(
+        "SELECT trace_id,
+                {service} AS service,
+                {environment} AS environment,
+                COALESCE(MIN(CASE WHEN {parent} IS NULL THEN name END), MIN(name)) AS name,
+                MIN({start}) AS started,
+                MAX({end}) AS ended,
+                COUNT(*) AS spans,
+                COUNT(CASE WHEN status_code = {error} THEN 1 END) AS errors
+         FROM {source} LEFT JOIN {resource} AS r \
+              ON r.resource_id = {qualifier}.resource_id AND r.org_id = {qualifier}.org_id
+         WHERE {where_clause}
+         GROUP BY trace_id, service, environment
+         ORDER BY started DESC
+         LIMIT {limit}",
+        service = service,
+        environment = environment,
+        parent = parent,
+        start = dialect.epoch_ns(&table.qualifier, "start_timestamp"),
+        end = dialect.epoch_ns(&table.qualifier, "end_timestamp"),
+        error = crate::otel::ERROR_STATUS,
+        source = table.source,
+        resource = resource.source,
+        qualifier = table.qualifier,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The page of log records** — the newest first.
+///
+/// ⇒ ⇒ **The moments are counted in the statement** ⇒ ⇒ — the nanoseconds
+/// are the same number in every engine ⇒ ⇒ ⇒ — so a row reads back the same
+/// way wherever it was written ⇒ ⇒ ⇒.
+pub fn otel_log_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::logs(query, &table.qualifier, dialect);
+    let sql = format!(
+        "SELECT resource_id, scope_name, scope_version, {at} AS timestamp, {observed} AS observed_timestamp,
+                severity_number, severity_text, body, trace_id, span_id, flags,
+                attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment,
+                event_name, dropped_attributes_count
+         FROM {source} WHERE {where_clause}
+         ORDER BY {at} DESC
+         LIMIT {limit}",
+        at = dialect.epoch_ns(&table.qualifier, "timestamp"),
+        observed = dialect.epoch_ns(&table.qualifier, "observed_timestamp"),
+        source = table.source,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The page of spans** — the chain of one trace, the earliest first.
+///
+/// ⇒ ⇒ **The moments are counted in the statement** ⇒ ⇒ — the same as the
+/// log page's ⇒ ⇒ ⇒ — so a row reads back the same way wherever it was
+/// written ⇒ ⇒ ⇒ ⇒.
+pub fn otel_span_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_span");
+    let filters = OtelFilters::spans(query, &table.qualifier, dialect);
+    let sql = format!(
+        "SELECT resource_id, scope_name, scope_version, trace_id, span_id, parent_span_id, name, kind,
+                {start} AS start_timestamp, {end} AS end_timestamp,
+                status_code, status_message, flags,
+                dropped_attributes_count, dropped_events_count, dropped_links_count, trace_state,
+                events, links, attrs_string, attrs_number, attrs_date
+         FROM {source} WHERE {where_clause}
+         ORDER BY {start} ASC
+         LIMIT {limit}",
+        start = dialect.epoch_ns(&table.qualifier, "start_timestamp"),
+        end = dialect.epoch_ns(&table.qualifier, "end_timestamp"),
+        source = table.source,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The page of profiles** — the newest first.
+///
+/// ⇒ ⇒ **The moment of a profile is when it was taken** ⇒ ⇒ — the profile's
+/// own `start_timestamp` ⇒ ⇒ ⇒ — and the moments are counted in the
+/// statement ⇒ ⇒ (the same as the log page's) ⇒ ⇒ ⇒.
+pub fn otel_profiles_page(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_profile");
+    let filters = OtelFilters::window_at(query, &table.qualifier, "start_timestamp", dialect);
+    let sql = format!(
+        "SELECT resource_id, scope_name, scope_version, profile_id,
+                {start} AS start_timestamp, duration_nanos, period_type, period,
+                comment, sample_type, sample, profile_tables,
+                original_payload_format, original_payload, dropped_attributes_count,
+                attrs_string, attrs_number, attrs_date
+         FROM {source} WHERE {where_clause}
+         ORDER BY {start} DESC
+         LIMIT {limit}",
+        start = dialect.epoch_ns(&table.qualifier, "start_timestamp"),
+        source = table.source,
+        where_clause = filters.clause(),
+        limit = query.limit.clamp(1, 1000),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The extent of the telemetry** — the first moment and the last.
+///
+/// ⇒ ⇒ **The window cannot say it** ⇒ ⇒ — a window with nothing in it says
+/// nothing about when the data is ⇒ ⇒ ⇒ — so the extent is asked for over
+/// the whole history ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+pub fn otel_extent(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_log");
+    let filters = OtelFilters::org(query, dialect);
+    let sql = format!(
+        "SELECT MIN({at}) AS start_nanos, MAX({at}) AS end_nanos \
+         FROM {source} WHERE {where_clause}",
+        at = dialect.epoch_ns(&table.qualifier, "timestamp"),
+        source = table.source,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The series of one metric** — the points of every bucket.
+///
+/// **The series are the resource and the attribute** ⇒ ⇒ — the resource is a
+/// plain column and portable ⇒ ⇒ ⇒; the attribute is the one thing that is
+/// not ⇒ ⇒ (see [`Dialect::attr_value`]) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The histogram's point carries a distribution, not a number** ⇒ ⇒ —
+/// so the point's own count, sum, min and max are used ⇒ ⇒ ⇒: a bucket's
+/// count is the number of **observations** it holds, its sum their **total**,
+/// and its min and max their **extremes** ⇒ ⇒ ⇒. ⇒ ⇒ A gauge's point is one
+/// observation, so the same four numbers say the same thing there ⇒ ⇒ ⇒.
+pub fn otel_metric_series(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_metric");
+    let mut filters = OtelFilters::window(query, &table.qualifier, dialect);
+    filters.push_text(
+        "name",
+        query.metric_name.as_deref().unwrap_or_default(),
+        dialect,
+    );
+    // **The key of the series** ⇒ ⇒ — the value of the attribute the reader
+    // asked for ⇒ ⇒ ⇒; the empty string when there is none ⇒ ⇒ ⇒.
+    let key = match query.group_by.as_deref().filter(|g| !g.is_empty()) {
+        Some(group) => dialect.attr_value("attrs_string", group),
+        None => "''".to_string(),
+    };
+    let sql = format!(
+        "SELECT {bucket} AS at_nanos, resource_id, {key} AS series_key,
+                MAX(kind) AS kind, MAX(unit) AS unit,
+                CAST(SUM(COALESCE(count, 1)) AS BIGINT) AS observations,
+                SUM(COALESCE(sum, value)) AS total,
+                MIN(COALESCE(min, value)) AS smallest,
+                MAX(COALESCE(max, value)) AS largest
+         FROM {source} WHERE {where_clause}
+         GROUP BY at_nanos, resource_id, series_key
+         ORDER BY at_nanos ASC, resource_id ASC, series_key ASC",
+        bucket = dialect.ns_bucket(&dialect.epoch_ns(&table.qualifier, "timestamp"), query.bucket_nanos),
+        key = key,
+        source = table.source,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
+/// **The names of the metrics** — over the window.
+pub fn otel_metric_names(query: &OtelQuery, dialect: &dyn Dialect) -> Statement {
+    let table = dialect.otel_table(&query.org_id, "otel_metric");
+    let filters = OtelFilters::window(query, &table.qualifier, dialect);
+    let sql = format!(
+        "SELECT name, MAX(kind) AS kind, MAX(unit) AS unit,
+                COUNT(*) AS points, COUNT(DISTINCT resource_id) AS resources
+         FROM {source} WHERE {where_clause}
+         GROUP BY name
+         ORDER BY points DESC, name ASC",
+        source = table.source,
+        where_clause = filters.clause(),
+    );
+    Statement::of(sql, filters.values().to_vec())
+}
+
 /// The raw rows of a website — the deep read.
 ///
 /// The field-level check reads the rows as they are stored, so the columns it
@@ -656,6 +1402,39 @@ mod tests {
         }
         fn revenue_table(&self, _website_id: &str) -> String {
             "revenue".to_string()
+        }
+        fn otel_table(&self, _org_id: &str, table: &str) -> OtelTable {
+            OtelTable::named(table)
+        }
+        fn epoch_ns(&self, qualifier: &str, column: &str) -> String {
+            format!("{qualifier}.{column}")
+        }
+        fn ns_moment(&self, expr: &str) -> String {
+            expr.to_string()
+        }
+        fn ns_bucket(&self, expr: &str, width: i64) -> String {
+            format!("(({expr} / {width}) * {width})")
+        }
+        fn attr_value(&self, column: &str, key: &str) -> String {
+            format!("{column} ->> '{key}'")
+        }
+        fn attr_text(&self, column: &str, key: &str) -> String {
+            format!("{column} ->> '{key}'")
+        }
+        fn attr_number(&self, column: &str, key: &str) -> String {
+            format!(
+                "CASE WHEN jsonb_typeof({column} -> '{key}') = 'number' \
+                 THEN ({column} -> '{key}')::double precision END"
+            )
+        }
+        fn attr_contains(&self, column: &str, key: &str, placeholder: &str) -> String {
+            format!("strpos(lower({column} ->> '{key}'), {placeholder}) > 0")
+        }
+        fn as_text(&self, expr: &str) -> String {
+            format!("CAST({expr} AS TEXT)")
+        }
+        fn contains_text(&self, column: &str, placeholder: &str) -> String {
+            format!("strpos(lower({column}), {placeholder}) > 0")
         }
     }
 

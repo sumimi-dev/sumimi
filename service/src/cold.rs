@@ -68,11 +68,118 @@ use duckdb::Connection;
 
 
 /// The column list of a table — the same list its schema has.
+/// **The identity of a row** — a hash over all of its columns.
+///
+/// **A row is what it holds** ⇒ ⇒ — not its moment and its resource alone
+/// ⇒ ⇒ (two records can share those) ⇒ ⇒ ⇒ — so the delete that follows a
+/// shard names the rows the shard holds ⇒ ⇒ ⇒.
+///
+/// **The hash is the same on both sides** ⇒ ⇒ — the row in the table and the
+/// row in the shard are the same row ⇒ ⇒ ⇒.
+pub fn identity_of(table: &str, qualifier: &str) -> String {
+    let columns = columns_of(table);
+    let arguments = columns
+        .iter()
+        .map(|column| format!("{qualifier}.{}", column.name))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("hash({arguments})")
+}
+
+/// **The rows a shard holds go from the hot tier** — and only those rows.
+///
+/// ⇒ ⇒ **A table that has a key is deleted by it** ⇒ ⇒ — the web's events
+/// and revenue, the uptime's checks ⇒ ⇒ ⇒ — **and a table that has none is
+/// deleted by what its rows hold** ⇒ ⇒ — the telemetry's tables ⇒ ⇒ (two
+/// records can share a moment and a resource ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The shard is the list** ⇒ ⇒ — the delete names the rows the file
+/// holds ⇒ ⇒ ⇒ — so a row that no shard holds stays where it is ⇒ ⇒ ⇒.
+pub fn delete_rows_of(
+    conn: &Connection,
+    alias: &str,
+    table: &Sharded,
+    shard: &Shard,
+) -> Result<usize> {
+    let source = qualified(alias, table.table);
+    let path = shard.path.to_string_lossy().replace('\'', "''");
+    // ⇒ ⇒ **The rows are the ones of that day** ⇒ ⇒ — the shard holds one
+    // day ⇒ ⇒ ⇒ — so the delete looks at that day and not at the whole table
+    // ⇒ ⇒ ⇒ (a full scan per shard is a bill nobody asked for) ⇒ ⇒ ⇒.
+    let bounds = if nano_moment(table) {
+        format!(
+            "{moment} >= make_timestamp_ns({start}) AND {moment} < make_timestamp_ns({end})",
+            moment = table.moment,
+            start = nanos_of(shard.start),
+            end = nanos_of(shard.end)
+        )
+    } else {
+        format!(
+            "{moment} >= TIMESTAMP '{start}' AND {moment} < TIMESTAMP '{end}'",
+            moment = table.moment,
+            start = shard.start,
+            end = shard.end
+        )
+    };
+    let gone = if table.key.is_empty() {
+        // **No key** ⇒ ⇒ — the rows are named by what they hold ⇒ ⇒ ⇒.
+        let identity = identity_of(table.table, "s");
+        let hot = identity_of(table.table, &source);
+        conn.execute(
+            &format!(
+                "DELETE FROM {source} WHERE {bounds} AND {hot} IN (\
+                 SELECT {identity} FROM read_parquet('{path}') s)"
+            ),
+            [],
+        )?
+    } else {
+        // **A key** ⇒ ⇒ — the rows are named by it ⇒ ⇒ ⇒.
+        let conditions = table
+            .key
+            .iter()
+            .map(|column| format!("s.{column} = {source}.{column}"))
+            .collect::<Vec<_>>()
+            .join(" AND ");
+        conn.execute(
+            &format!(
+                "DELETE FROM {source} WHERE {bounds} AND EXISTS (\
+                 SELECT 1 FROM read_parquet('{path}') s WHERE {conditions})"
+            ),
+            [],
+        )?
+    };
+
+    // ⇒ ⇒ **The shard's rows go, all of them** ⇒ ⇒ — a delete that takes
+    // fewer leaves them in the hot tier ⇒ ⇒ (and the next round would put
+    // them in a shard of their own ⇒ ⇒ — then the day would be counted
+    // twice ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **A shard that waits may have gone already** ⇒ ⇒ — its round was
+    // interrupted between the delete and the publication ⇒ ⇒ ⇒.
+    if !shard.waiting && gone as i64 != shard.rows {
+        tracing::warn!(
+            table = table.table,
+            gone = gone,
+            rows = shard.rows,
+            file = %shard.path.display(),
+            "the delete took fewer rows than the shard holds — the day would be counted twice"
+        );
+    }
+    Ok(gone)
+}
+
 fn columns_of(table: &str) -> &'static [crate::schema::Column] {
     match table {
         "website_event" => crate::schema::EVENT,
         "revenue" => crate::schema::REVENUE,
         "uptime_check" => crate::schema::UPTIME_CHECK,
+        // **The telemetry's own four** ⇒ ⇒ — the fact tables of the signals
+        // ⇒ ⇒ — the resources and the kinds stay in the hot file (they are
+        // small and every row points at one of them) ⇒ ⇒ ⇒.
+        "otel_log" => crate::schema::OTEL_LOG,
+        "otel_metric" => crate::schema::OTEL_METRIC,
+        "otel_span" => crate::schema::OTEL_SPAN,
+        "otel_profile" => crate::schema::OTEL_PROFILE,
         _ => &[],
     }
 }
@@ -222,6 +329,14 @@ pub struct Sharded {
     pub key_day: &'static str,
     /// The key of a file that spans days.
     pub key_part: &'static str,
+    /// **The columns that name a row** — empty when the table has no key.
+    ///
+    /// ⇒ ⇒ **A table that has a key is deleted by it** ⇒ ⇒ — the web's
+    /// events and revenue, the uptime's checks ⇒ ⇒ ⇒ — **and a table that
+    /// has none is deleted by what its rows hold** ⇒ ⇒ — the telemetry's
+    /// tables ⇒ ⇒ (two records can share a moment and a resource ⇒ ⇒ ⇒)
+    /// ⇒ ⇒ ⇒.
+    pub key: &'static [&'static str],
     /// Whether the table carries the ids.
     pub ids: bool,
     /// The format of the shards.
@@ -239,6 +354,7 @@ pub const TABLES: &[Sharded] = &[
         moment: "created_at",
         key_day: KEY_ONE_DAY,
         key_part: KEY_SPANS_DAYS,
+        key: &["event_id"],
         ids: true,
         version: "v1",
     },
@@ -247,6 +363,7 @@ pub const TABLES: &[Sharded] = &[
         moment: "created_at",
         key_day: KEY_ONE_DAY,
         key_part: KEY_SPANS_DAYS,
+        key: &["id"],
         ids: true,
         version: "v1",
     },
@@ -274,6 +391,7 @@ pub const UPTIME_TABLE: Sharded = Sharded {
     moment: "checked_at",
     key_day: KEY_UPTIME,
     key_part: KEY_UPTIME,
+    key: &["target_id", "checked_at"],
     ids: false,
     version: "v2",
 };
@@ -296,6 +414,81 @@ pub const UPTIME_VERSION_OLD: &str = "v1";
 /// ⇒ ⇒ so the uptime gets a directory of its own ⇒ ⇒ **and the name is one
 /// no website can have** (the websites' ids are UUIDs) ⇒ ⇒ ⇒.
 pub const UPTIME_SITE: &str = "uptime";
+
+/// **The telemetry's tables** — the four that are read as scans.
+///
+/// **The telemetry is not a site either** ⇒ ⇒ — its rows are the org's ⇒ ⇒ —
+/// so the tables that grow without bound get their own tree, beside the
+/// uptime's ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **Only the fact tables are sharded** ⇒ ⇒ — the resources and the five
+/// kind tables stay in the hot file ⇒ ⇒ (they are small, and every row
+/// points at one of them ⇒ ⇒) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **There is no key** ⇒ ⇒ — the tables have none, and the owner has
+/// not decided on one ⇒ ⇒ — so the shards are ordered by **the moment and
+/// the resource** ⇒ ⇒ (the rows of one resource sit next to each other ⇒ ⇒
+/// and the resource's id is then a constant inside a group ⇒ ⇒) ⇒ ⇒ ⇒.
+pub const OTEL_TABLES: &[Sharded] = &[
+    Sharded {
+        table: "otel_log",
+        moment: "timestamp",
+        key_day: "timestamp, resource_id",
+        key_part: "timestamp, resource_id",
+        key: &[],
+        ids: false,
+        version: "v1",
+    },
+    Sharded {
+        table: "otel_metric",
+        moment: "timestamp",
+        key_day: "timestamp, resource_id",
+        key_part: "timestamp, resource_id",
+        key: &[],
+        ids: false,
+        version: "v1",
+    },
+    Sharded {
+        table: "otel_span",
+        moment: "start_timestamp",
+        key_day: "start_timestamp, resource_id",
+        key_part: "start_timestamp, resource_id",
+        key: &[],
+        ids: false,
+        version: "v1",
+    },
+    Sharded {
+        table: "otel_profile",
+        moment: "start_timestamp",
+        key_day: "start_timestamp, resource_id",
+        key_part: "start_timestamp, resource_id",
+        key: &[],
+        ids: false,
+        version: "v1",
+    },
+];
+
+/// **The telemetry's tree in the cold tier** — the directory it lives under.
+///
+/// **The telemetry is the org's data** ⇒ ⇒ — it is in the org's folder ⇒ ⇒
+/// — so its shards are in the org's cold root too ⇒ ⇒ ⇒.
+pub const OTEL_SITE: &str = "otel";
+
+/// **The telemetry's own version segment** — the shape of the telemetry is
+/// changed on its own schedule ⇒ ⇒ and the web's cold layer is not washed
+/// with it ⇒ ⇒ ⇒.
+///
+/// **The version is a directory, not a flag** ⇒ ⇒ — the shards of one version
+/// have one schema between them ⇒ ⇒ — so a shape that changes later starts
+/// a new tree and the old shards stay where they are (they are not read, and
+/// not migrated either) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **A column that is added is a new version** ⇒ ⇒ — the shards are
+/// frozen when they are written ⇒ ⇒ (so a shard of the old shape has no
+/// column that the delete asks for) ⇒ ⇒ ⇒ — **and the old tree is not sealed
+/// or read any more** ⇒ ⇒ ⇒ (its rows are archived into the new tree) ⇒ ⇒
+/// ⇒.
+pub const OTEL_VERSION: &str = "v1";
 
 /// The file that says a site has shards.
 ///
@@ -529,11 +722,31 @@ impl Cold {
 
     /// The name of a shard: the table, the range it holds, the format.
     pub fn shard_name(table: &str, start: NaiveDateTime, end: NaiveDateTime) -> String {
-        format!(
-            "{table}.sumimi.{}.{}.parquet",
+        Self::shard_name_of(table, start, end, 0)
+    }
+
+    /// **The name of a shard, with its serial.**
+    ///
+    /// **A range can have more than one shard** ⇒ ⇒ — a day the producer
+    /// filled after the first one was archived ⇒ ⇒ ⇒ — and a part that was
+    /// merged twice ⇒ ⇒ ⇒ — so the name carries the serial ⇒ ⇒ and the
+    /// older shard is never overwritten ⇒ ⇒ ⇒.
+    pub fn shard_name_of(
+        table: &str,
+        start: NaiveDateTime,
+        end: NaiveDateTime,
+        serial: u32,
+    ) -> String {
+        let range = format!(
+            "{}.{}",
             start.and_utc().timestamp(),
             end.and_utc().timestamp()
-        )
+        );
+        if serial == 0 {
+            format!("{table}.sumimi.{range}.parquet")
+        } else {
+            format!("{table}.sumimi.{range}.{serial}.parquet")
+        }
     }
 
     /// Whether the site has any shard to read.
@@ -700,6 +913,29 @@ impl Cold {
     /// **The uptime's cold key** — the org, the tree and **its version**.
     pub fn uptime_key(&self, org: &str) -> String {
         format!("{org}/{UPTIME_SITE}/{UPTIME_VERSION}")
+    }
+
+    /// **The telemetry's cold key** — the org, the tree and **its version**.
+    ///
+    /// **It is the uptime's shape** ⇒ ⇒ — the org, the tree, the version ⇒
+    /// ⇒ — because the two are the same kind of thing: the data of an org,
+    /// and not of a website ⇒ ⇒ ⇒.
+    pub fn otel_key(&self, org: &str) -> String {
+        format!("{org}/{OTEL_SITE}/{OTEL_VERSION}")
+    }
+
+    /// **The telemetry's tree** — its own, inside the org's cold root.
+    pub fn otel_dir(&self, org: &str) -> PathBuf {
+        self.site_dir(&self.otel_key(org))
+    }
+
+    /// **The telemetry's rows, as the reports read them** — the shards of the
+    /// org's tree.
+    ///
+    /// `None` when the tree has no shards — the report then reads the hot
+    /// rows alone, which is what it did before the cold tier existed.
+    pub fn otel_read_expr(&self, org: &str, table: &str) -> Option<String> {
+        self.read_expr_at(&self.otel_dir(org), table)
     }
 
     /// Whether the directory has shards of that table.
@@ -1159,6 +1395,18 @@ pub fn delete_shards_before(
             std::fs::remove_file(&path)?;
             removed.push(path);
         }
+        // **The part's index goes with its shards** ⇒ ⇒ — the index is
+        // derived from them ⇒ ⇒ — and a shard that went leaves the index
+        // pointing at a file that is not there ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        let holds_shards = std::fs::read_dir(&part)?.any(|entry| {
+            entry
+                .ok()
+                .map(|entry| entry.path().extension().and_then(|e| e.to_str()) == Some("parquet"))
+                .unwrap_or(false)
+        });
+        if !holds_shards {
+            crate::fts::drop_part(&part);
+        }
         // The part goes when it holds nothing any more.
         if std::fs::read_dir(&part)?.next().is_none() {
             std::fs::remove_dir(&part)?;
@@ -1180,11 +1428,64 @@ pub fn delete_shards_before(
 /// The name is `{table}.sumimi.{start}.{end}.parquet` ⇒ ⇒ the end is the
 /// second number.
 fn shard_end(name: &str) -> Option<i64> {
-    let stem = name.strip_suffix(".parquet")?;
-    let mut parts = stem.rsplit('.');
-    let end = parts.next()?.parse::<i64>().ok()?;
-    parts.next()?;
-    Some(end)
+    let numbers = numbers_of(name);
+    numbers.get(1).copied()
+}
+
+/// **The serial of a shard** — the number after the range, or none.
+///
+/// **The name is `{table}.sumimi.{start}.{end}[.{serial}]`** ⇒ ⇒ — so the
+/// serial is the third number ⇒ ⇒ and a shard without one is the first of
+/// its range ⇒ ⇒ ⇒.
+fn shard_serial(name: &str) -> u32 {
+    let numbers = numbers_of(name);
+    numbers.get(2).copied().unwrap_or(0) as u32
+}
+
+/// **The numbers of a shard's name** — in the order they stand in it.
+fn numbers_of(name: &str) -> Vec<i64> {
+    let Some(stem) = name.strip_suffix(".parquet") else {
+        return Vec::new();
+    };
+    stem.split('.')
+        .filter_map(|part| part.parse::<i64>().ok())
+        .collect()
+}
+
+/// **The next serial of a range** — how many shards that range has already.
+///
+/// **A day can have more than one shard** ⇒ ⇒ — the producer filled it after
+/// the first one was archived ⇒ ⇒ ⇒ — and a part that was merged twice has
+/// its merged shards ⇒ ⇒ ⇒ — so the next one takes the next serial ⇒ ⇒ and
+/// the older one is never overwritten ⇒ ⇒ ⇒.
+fn serial_of(
+    cold: &Cold,
+    key: &str,
+    part: NaiveDate,
+    table: &str,
+    start: NaiveDateTime,
+    end: NaiveDateTime,
+) -> u32 {
+    let prefix = format!(
+        "{}.sumimi.{}.{}.",
+        table,
+        start.and_utc().timestamp(),
+        end.and_utc().timestamp()
+    );
+    let mut largest = 0;
+    for directory in [cold.part_dir(key, part), cold.pending_dir(key, part)] {
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.starts_with(&prefix) {
+                continue;
+            }
+            largest = largest.max(shard_serial(&name));
+        }
+    }
+    largest + 1
 }
 
 /// One shard that was written.
@@ -1203,6 +1504,10 @@ pub struct Shard {
     pub end: NaiveDateTime,
     /// The rows in it.
     pub rows: i64,
+    /// **Whether it was written in an earlier round and waits** ⇒ ⇒ — its
+    /// rows may already have gone from the hot tier ⇒ ⇒ (so the delete takes
+    /// nothing and that is right) ⇒ ⇒ ⇒.
+    pub waiting: bool,
 }
 
 /// What one seal wrote.
@@ -1210,12 +1515,13 @@ pub struct Shard {
 pub struct Sealed {
     /// The shards that were written.
     pub shards: Vec<Shard>,
-    /// The sites that were sealed, and the last day that was sealed for each.
+    /// The trees that were sealed, and the days that were sealed for each.
     ///
     /// **The hot rows go only after the backup is verified** ⇒ ⇒ the delete
-    /// is not part of the seal: it is the caller's business, and it is
-    /// per site — a site whose last day is older must not lose the rows of a
-    /// day that was never sealed.
+    /// is not part of the seal: it is the caller's business ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **A day is on the list when it has a shard** ⇒ ⇒ — the ones that
+    /// do not have nothing to delete ⇒ ⇒ ⇒.
     pub days: Vec<(String, chrono::NaiveDate)>,
     /// The rows that went into the shards.
     pub rows: i64,
@@ -1244,18 +1550,217 @@ pub struct Sealed {
 /// ⇒ ⇒). **The v2 shards of an instance that has written them are still read**
 /// ⇒ ⇒ (DuckDB reads both ✓ ⇒ ⇒ the two generations sit in the same
 /// directory without a migration ✓ ⇒ ⇒ ⇒).
-pub fn seal_day(
-    conn: &Connection,
-    cold: &Cold,
-    site: &str,
-    day: NaiveDate,
-    instance: u128,
-) -> Result<Sealed> {
-    let mut sealed = Sealed::default();
-    for table in TABLES {
-        seal_table(conn, cold, site, table, day, instance, &mut sealed)?;
+/// **What sealing one tree needs** — the pieces that are the same for every
+/// table in it.
+///
+/// **A struct, not eight arguments** — a call that long is a call nobody
+/// reads, and one of them is easy to leave out.
+pub struct SealTree<'a> {
+    /// The tree's key — the org and the tree, or the site.
+    pub key: &'a str,
+    /// The alias the tables are read under.
+    pub alias: &'a str,
+    /// The tables that are sealed.
+    pub tables: &'a [Sharded],
+    /// How many days of grace a day has.
+    pub grace_days: i64,
+    /// The day it is.
+    pub today: NaiveDate,
+    /// The instance's number — the rows that carry it are not ours.
+    pub instance: u128,
+}
+
+pub fn seal_tree(conn: &Connection, cold: &Cold, ask: &SealTree) -> Result<Sealed> {
+    let key = ask.key;
+    let alias = ask.alias;
+    let last = ask.today - Duration::days(ask.grace_days + 1);
+    let mut total = Sealed::default();
+
+    for table in ask.tables {
+        // ⇒ ⇒ **The grace is the only clock** ⇒ ⇒ — a day that is older than
+        // it is archived ⇒ ⇒ ⇒ — **and the rows that arrive later go into a
+        // shard of their own** ⇒ ⇒ ⇒ (the older one is never overwritten)
+        // ⇒ ⇒ ⇒.
+        //
+        // ⇒ ⇒ **The producer's clock is not ours** ⇒ ⇒ — the rows carry the
+        // clock of the producer ⇒ ⇒ (the telemetry's backfills come with the
+        // clock of the day they belong to) ⇒ ⇒ ⇒ — so a day cannot be
+        // closed by "the newest row is not in it" ⇒ ⇒ ⇒ (a quiet table would
+        // never close its last day) ⇒ ⇒ ⇒.
+        // ⇒ ⇒ **The days that have a shard waiting** ⇒ ⇒ — even when they
+        // have no rows left in the hot file ⇒ ⇒ ⇒ (a crash between the
+        // delete and the publication leaves exactly that) ⇒ ⇒ ⇒ — **and
+        // nothing would look at that day again** ⇒ ⇒ ⇒ (it has no rows ⇒ ⇒
+        // ⇒) ⇒ ⇒ ⇒ — so the shard would wait for ever ⇒ ⇒ ⇒.
+        let mut days = days_with_rows(conn, alias, table)?;
+        for day in waiting_days(cold, key) {
+            if !days.contains(&day) {
+                days.push(day);
+            }
+        }
+        days.sort();
+
+        for day in days {
+            if day > last {
+                continue;
+            }
+            let start = day.and_hms_opt(0, 0, 0).unwrap();
+            let end = start + Duration::days(1);
+            let part = part_start(day);
+
+            // **A shard that is waiting** ⇒ ⇒ — the interrupted one ⇒ ⇒ ⇒ —
+            // it goes into the publication again and it is not written a
+            // second time ⇒ ⇒ ⇒.
+            //
+            // ⇒ ⇒ **And it goes into the round whatever else the day has**
+            // ⇒ ⇒ — a day that is filled again must not starve the shard
+            // that waits ⇒ ⇒ (it would sit in the waiting room for ever) ⇒
+            // ⇒ ⇒.
+            if let Some(waiting_file) = waiting_shard(cold, key, part, table.table, start, end) {
+                let rows = rows_of(conn, &waiting_file)?;
+                total.rows += rows;
+                total.shards.push(Shard {
+                    site: key.to_string(),
+                    // **It keeps its own name** ⇒ ⇒ — the serial is part of it
+                    // ⇒ ⇒ and another shard of the same range may already have
+                    // that name ⇒ ⇒ ⇒ — **and it leaves the waiting room** ⇒ ⇒
+                    // ⇒ (the waiting room is not read ⇒ ⇒ ⇒).
+                    relative: cold
+                        .part_dir(key, part)
+                        .join(
+                            waiting_file
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .to_string(),
+                        )
+                        .strip_prefix(cold.site_dir(key))
+                        .unwrap_or(&waiting_file)
+                        .to_path_buf(),
+                    path: waiting_file,
+                    start,
+                    end,
+                    rows,
+                    waiting: true,
+                });
+                total.days.push((key.to_string(), day));
+                continue;
+            }
+
+            // **The rows of that day that are still hot** ⇒ ⇒ — the ones the
+            // shards do not have yet ⇒ ⇒ ⇒.
+            //
+            // **A day that is already archived can still have rows** ⇒ ⇒ — the
+            // producer filled it after the first shard was written ⇒ ⇒ — and
+            // those rows go into a shard of their own ⇒ ⇒ ⇒ — the older shard
+            // is never overwritten ⇒ ⇒ ⇒.
+            //
+            // ⇒ ⇒ **The serial** ⇒ ⇒ — a day can have more than one shard ⇒
+            // ⇒ (the producer filled it after the first one) ⇒ ⇒ ⇒.
+            let serial = serial_of(cold, key, part, table.table, start, end);
+            let mut sealed = Sealed::default();
+            seal_table(conn, cold, ask, table, day, serial, &mut sealed)?;
+            for shard in &sealed.shards {
+                // **Read it back.** A shard that was written but cannot be
+                // read — or that lost rows on the way — is not a backup.
+                verify(conn, &shard.path, shard.rows)?;
+            }
+            total.rows += sealed.rows;
+            total.shards.extend(sealed.shards);
+            total.event_counter = total.event_counter.max(sealed.event_counter);
+            total.visit_counter = total.visit_counter.max(sealed.visit_counter);
+            total.days.push((key.to_string(), day));
+        }
     }
-    Ok(sealed)
+
+    // **The high-water marks are remembered** — the rows that carry the ids
+    // are about to leave the hot tier ⇒ ⇒ ⇒ — so the counters of the
+    // instance do not hand them out again ⇒ ⇒ ⇒.
+    crate::db::remember_counter(conn, crate::db::EVENT_ID_COUNTER, total.event_counter)?;
+    crate::db::remember_counter(conn, crate::db::VISIT_ID_COUNTER, total.visit_counter)?;
+
+    Ok(total)
+}
+
+/// **The days that have a shard waiting** — the days the seal must look at
+/// even when they have no rows left.
+///
+/// ⇒ ⇒ **A crash between the delete and the publication** ⇒ ⇒ — the rows
+/// are gone from the hot file and the shard is in the waiting room ⇒ ⇒ ⇒ —
+/// **and the day has no rows any more** ⇒ ⇒ ⇒ — so the seal would never
+/// come to it again ⇒ ⇒ ⇒ — and the shard would wait for ever ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The names say which day they hold** ⇒ ⇒ — the range is in the name
+/// ⇒ ⇒ ⇒ — so the day is read off the file ⇒ ⇒ ⇒.
+fn waiting_days(cold: &Cold, key: &str) -> Vec<NaiveDate> {
+    let mut days: Vec<NaiveDate> = Vec::new();
+    let Ok(parts) = std::fs::read_dir(cold.site_dir(key)) else {
+        return days;
+    };
+    for part in parts.flatten() {
+        let directory = part.path();
+        if !directory.is_dir() {
+            continue;
+        }
+        let Ok(files) = std::fs::read_dir(directory.join(PENDING)) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let name = file.file_name().to_string_lossy().to_string();
+            let numbers = numbers_of(&name);
+            if numbers.len() < 2 {
+                continue;
+            }
+            // ⇒ ⇒ **The start is in seconds** ⇒ ⇒ — so the day is the epoch's
+            // day ⇒ ⇒ ⇒.
+            let day = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap()
+                + Duration::days(numbers[0].div_euclid(86_400));
+            if !days.contains(&day) {
+                days.push(day);
+            }
+        }
+    }
+    days.sort();
+    days
+}
+
+/// **The days a table still has rows for** — the days the seal looks at.
+///
+/// ⇒ ⇒ **One scan, one answer** ⇒ ⇒ — the days come with the rows they hold
+/// ⇒ ⇒ ⇒ — so the seal does not walk the days it has already taken ⇒ ⇒ ⇒
+/// (a backfill makes that walk long ⇒ ⇒ and every day of it is a scan ⇒ ⇒)
+/// ⇒ ⇒ ⇒.
+fn days_with_rows(
+    conn: &Connection,
+    alias: &str,
+    table: &Sharded,
+) -> Result<Vec<NaiveDate>> {
+    let source = qualified(alias, table.table);
+    // ⇒ ⇒ **The day of a row is the epoch's day** ⇒ ⇒ — not a calendar one
+    // ⇒ ⇒ (the session's timezone would move the boundary) ⇒ ⇒ ⇒.
+    let day = if nano_moment(table) {
+        format!(
+            "floor(epoch_ns({moment}) / 86400000000000)::BIGINT",
+            moment = table.moment
+        )
+    } else {
+        format!(
+            "floor(epoch({moment}) / 86400)::BIGINT",
+            moment = table.moment
+        )
+    };
+    let mut stmt = conn.prepare(&format!(
+        "SELECT DISTINCT {day} AS d FROM {source} ORDER BY 1",
+        day = day,
+        source = source
+    ))?;
+    let mut rows = stmt.query([])?;
+    let mut days = Vec::new();
+    while let Some(row) = rows.next()? {
+        let number: i64 = row.get(0)?;
+        days.push(NaiveDate::from_ymd_opt(1970, 1, 1).unwrap() + Duration::days(number));
+    }
+    Ok(days)
 }
 
 /// **Seal one table of one day** — its rows of that day become a shard.
@@ -1266,16 +1771,19 @@ pub fn seal_day(
 fn seal_table(
     conn: &Connection,
     cold: &Cold,
-    site: &str,
+    ask: &SealTree,
     table: &Sharded,
     day: NaiveDate,
-    instance: u128,
+    serial: u32,
     sealed: &mut Sealed,
 ) -> Result<()> {
+    let site = ask.key;
+    let alias = ask.alias;
+    let instance = ask.instance;
     let start = day.and_hms_opt(0, 0, 0).unwrap();
     let end = start + Duration::days(1);
     let directory = cold.part_dir(site, part_start(day));
-    let source = source_of(&catalog_of(site), table.table);
+    let source = qualified(alias, table.table);
     let name = table.table;
 
     // **How many rows the shard will hold** — every row of that day,
@@ -1284,10 +1792,10 @@ fn seal_table(
         .query_row(
             &format!(
                 "SELECT count(*) FROM {source} \
-                 WHERE {moment} >= ? AND {moment} < ?",
-                moment = table.moment
+                 WHERE {condition}",
+                condition = day_condition(table),
             ),
-            duckdb::params![start, end],
+            duckdb::params_from_iter(day_values(table, start, end)),
             |row| row.get(0),
         )
         .with_context(|| format!("counting the rows of {name} on {day}"))?;
@@ -1352,10 +1860,10 @@ fn seal_table(
     // **The shard waits in the hidden directory** ⇒ ⇒ the glob the
     // reports read does not see it ⇒ ⇒ the day is still hot, and the
     // two do not count it twice.
-    let file = directory.join(Cold::shard_name(table.table, start, end));
+    let file = directory.join(Cold::shard_name_of(table.table, start, end, serial));
     let waiting = cold
         .pending_dir(site, part_start(day))
-        .join(Cold::shard_name(table.table, start, end));
+        .join(Cold::shard_name_of(table.table, start, end, serial));
     std::fs::create_dir_all(waiting.parent().unwrap())
         .with_context(|| format!("creating {}", waiting.parent().unwrap().display()))?;
     let temporary = waiting.with_file_name(format!(
@@ -1365,13 +1873,13 @@ fn seal_table(
 
     conn.execute_batch(&format!(
         "COPY (SELECT * FROM {source} \
-           WHERE {moment} >= TIMESTAMP '{start}' AND {moment} < TIMESTAMP '{end}' \
+           WHERE {bounds} \
            ORDER BY {key}) \
          TO '{}' (FORMAT PARQUET, COMPRESSION ZSTD, FIELD_IDS {{{ids}}}{version})",
         temporary.to_string_lossy().replace('\'', "''"),
+        bounds = day_bounds(table, start, end),
         ids = field_ids(table.table),
         key = table.key_day,
-        moment = table.moment,
         version = version_option(table.version)
     ))
     .with_context(|| format!("writing the shard of {name} for {day}"))?;
@@ -1379,6 +1887,13 @@ fn seal_table(
         format!("moving the shard of {name} for {day} into the waiting room")
     })?;
 
+    tracing::info!(
+        table = name,
+        day = %day,
+        rows = count,
+        file = %waiting.display(),
+        "the day went into a shard"
+    );
     sealed.shards.push(Shard {
         site: site.to_string(),
         // **The file that is there now** — the waiting one.
@@ -1392,18 +1907,108 @@ fn seal_table(
         start,
         end,
         rows: count,
+        waiting: false,
     });
     sealed.rows += count;
     Ok(())
 }
 
-/// **The table's name, with the catalog it lives in** — the site's own file,
-/// or the main file (the catalog is then empty).
-fn source_of(catalog: &str, table: &str) -> String {
-    if catalog.is_empty() {
+/// **Is the table's moment a nanosecond one?** ⇒ ⇒ — the telemetry's are
+/// (OpenTelemetry's own unit) ⇒ ⇒ and the web's are microseconds ⇒ ⇒ ⇒.
+fn nano_moment(table: &Sharded) -> bool {
+    columns_of(table.table)
+        .iter()
+        .find(|column| column.name == table.moment)
+        .map(|column| column.kind == crate::schema::Kind::TimeNano)
+        .unwrap_or(false)
+}
+
+/// **The nanoseconds of a moment** — the epoch, in nanoseconds.
+///
+/// **The telemetry's moments are nanoseconds** ⇒ ⇒ — OpenTelemetry's own unit
+/// ⇒ ⇒ — so this is the number the engine's own moment is made of ⇒ ⇒ ⇒.
+pub fn nanos_of(moment: NaiveDateTime) -> i64 {
+    moment.and_utc().timestamp() * 1_000_000_000
+}
+
+/// **The microseconds of a moment** — the epoch, in microseconds.
+fn micros_of(moment: NaiveDateTime) -> i64 {
+    moment.and_utc().timestamp() * 1_000_000
+}
+
+/// **The two ends of a day, as the condition that says "the rows of this
+/// day"** — with the parameters that go with it.
+///
+/// **The telemetry's moments are nanoseconds** ⇒ ⇒ — the column is
+/// `TIMESTAMP_NS` ⇒ ⇒ and a plain timestamp would be cast with the
+/// session's timezone ⇒ ⇒ ⇒ — so the two ends are made with
+/// `make_timestamp_ns` ⇒ ⇒ ⇒. **The web's moments are microseconds** ⇒ ⇒
+/// and they stay the timestamps they always were ⇒ ⇒ ⇒.
+fn day_condition(table: &Sharded) -> String {
+    if nano_moment(table) {
+        format!(
+            "{moment} >= make_timestamp_ns(?) AND {moment} < make_timestamp_ns(?)",
+            moment = table.moment
+        )
+    } else {
+        format!(
+            "{moment} >= ? AND {moment} < ?",
+            moment = table.moment
+        )
+    }
+}
+
+/// **The values of the day's condition** — in the table's own unit.
+fn day_values(
+    table: &Sharded,
+    start: NaiveDateTime,
+    end: NaiveDateTime,
+) -> Vec<duckdb::types::Value> {
+    if nano_moment(table) {
+        vec![
+            duckdb::types::Value::BigInt(nanos_of(start)),
+            duckdb::types::Value::BigInt(nanos_of(end)),
+        ]
+    } else {
+        vec![
+            duckdb::types::Value::Timestamp(duckdb::types::TimeUnit::Microsecond, micros_of(start)),
+            duckdb::types::Value::Timestamp(duckdb::types::TimeUnit::Microsecond, micros_of(end)),
+        ]
+    }
+}
+
+/// **The two ends of a day, as the literals of a statement** — the same
+/// condition, written out.
+///
+/// **The COPY has no parameters** ⇒ ⇒ — so the two ends are written into the
+/// statement ⇒ ⇒ — and they are made the same way the condition makes them
+/// ⇒ ⇒ (the nanoseconds of the day, not a timestamp the session's timezone
+/// would shift) ⇒ ⇒ ⇒.
+fn day_bounds(table: &Sharded, start: NaiveDateTime, end: NaiveDateTime) -> String {
+    if nano_moment(table) {
+        format!(
+            "{moment} >= make_timestamp_ns({start}) AND {moment} < make_timestamp_ns({end})",
+            moment = table.moment,
+            start = nanos_of(start),
+            end = nanos_of(end),
+        )
+    } else {
+        format!(
+            "{moment} >= TIMESTAMP '{start}' AND {moment} < TIMESTAMP '{end}'",
+            moment = table.moment,
+            start = start,
+            end = end,
+        )
+    }
+}
+
+/// **The name of a table in the file it lives in** — the alias and the name,
+/// or the name alone when the file has no alias.
+pub fn qualified(alias: &str, table: &str) -> String {
+    if alias.is_empty() {
         table.to_string()
     } else {
-        format!("{catalog}.{table}")
+        format!("{alias}.{table}")
     }
 }
 
@@ -1413,7 +2018,7 @@ fn source_of(catalog: &str, table: &str) -> String {
 /// **The uptime is the instance's** ⇒ ⇒ its checks are in the main file ⇒ ⇒
 /// and every other tree is a site's ⇒ ⇒ its tables are in the site's file ⇒
 /// ⇒ ⇒.
-fn catalog_of(site: &str) -> String {
+pub fn catalog_of(site: &str) -> String {
     // **A key with a slash is the org's own tree** ⇒ ⇒ — the uptime's ⇒ ⇒ —
     // and its rows are in the org's file ⇒ ⇒ ⇒.
     match site.split_once('/') {
@@ -1447,6 +2052,7 @@ pub fn publish(cold: &Cold, site: &str, shards: &[Shard]) -> Result<()> {
         }
         std::fs::rename(&shard.path, &file)
             .with_context(|| format!("publishing the shard {}", file.display()))?;
+        tracing::info!(file = %file.display(), "the shard is visible now");
         published = true;
     }
     if published {
@@ -1552,7 +2158,10 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
             .map(|f| format!("'{}'", f.to_string_lossy().replace('\'', "''")))
             .collect::<Vec<_>>()
             .join(", ");
-        let file = directory.join(Cold::shard_name(&table, start, end));
+        // **The output's name is not one of the inputs'** ⇒ ⇒ — a part that
+        // is merged twice must not eat its own result ⇒ ⇒ ⇒.
+        let serial = merged_serial(&files, &table, start, end);
+        let file = directory.join(Cold::shard_name_of(&table, start, end, serial));
         let temporary = directory.join(format!(
             "{}.tmp",
             file.file_name().unwrap().to_string_lossy()
@@ -1572,12 +2181,68 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
         .with_context(|| format!("merging the shards of {table} for the part of {part}"))?;
         std::fs::rename(&temporary, &file)
             .with_context(|| format!("moving the merged shard of {table} into place"))?;
+        // ⇒ ⇒ **The result is read back** ⇒ ⇒ — a file that cannot be read
+        // is not a backup ⇒ ⇒ ⇒ — **and it must hold the rows the inputs
+        // held** ⇒ ⇒ ⇒ (the inputs go after it ⇒ ⇒ ⇒).
+        let rows: i64 = conn
+            .query_row(&format!("SELECT count(*) FROM read_parquet([{list}])"), [], |row| {
+                row.get(0)
+            })
+            .unwrap_or(-1);
+        verify(conn, &file, rows)?;
+        tracing::info!(table = %table, files = files.len(), rows, "the shards were folded");
+        // **Now the inputs go** — the output is not among them ⇒ ⇒ ⇒.
         for old in files {
+            if old == file {
+                continue;
+            }
             std::fs::remove_file(&old)?;
         }
         written.push(file);
     }
     Ok(written)
+}
+
+/// **The serial of a merged shard** — the one after the merged shards the
+/// part already has.
+///
+/// **The merged shards of a part share the part's range** ⇒ ⇒ — so the
+/// serial is the one of that range ⇒ ⇒ and the older merged shard is never
+/// overwritten ⇒ ⇒ ⇒.
+fn merged_serial(files: &[PathBuf], table: &str, start: NaiveDateTime, end: NaiveDateTime) -> u32 {
+    let prefix = format!(
+        "{}.sumimi.{}.{}.",
+        table,
+        start.and_utc().timestamp(),
+        end.and_utc().timestamp()
+    );
+    let mut largest = 0;
+    for file in files {
+        let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
+        if !name.starts_with(&prefix) {
+            continue;
+        }
+        largest = largest.max(shard_serial(&name));
+    }
+    largest + 1
+}
+
+/// **The table a shard's file belongs to** — with the key that names its
+/// rows.
+///
+/// **The tree says which tables it holds** ⇒ ⇒ — the web's two, the
+/// uptime's one, the telemetry's four ⇒ ⇒ ⇒ — and the file's name says
+/// which one it is ⇒ ⇒ ⇒.
+pub fn table_of(tree: &str, name: &str) -> Option<&'static Sharded> {
+    let table = name.split('.').next()?;
+    let kind = tree.split_once('/').map(|(_, rest)| rest).unwrap_or("");
+    if kind.starts_with(OTEL_SITE) {
+        OTEL_TABLES.iter().find(|sharded| sharded.table == table)
+    } else if kind.starts_with(UPTIME_SITE) {
+        (table == UPTIME_TABLE.table).then_some(&UPTIME_TABLE)
+    } else {
+        TABLES.iter().find(|sharded| sharded.table == table)
+    }
 }
 
 /// **The table a shard's name belongs to** — what the shards of a directory
@@ -1589,7 +2254,12 @@ pub fn merge_directory(conn: &Connection, directory: &Path) -> Result<Vec<PathBu
 fn sharded_of(table: &str) -> &'static Sharded {
     match table {
         "uptime_check" => &UPTIME_TABLE,
-        _ => &TABLES[0],
+        // **The telemetry's own four** ⇒ ⇒ — each with its own moment and
+        // its own order ⇒ ⇒ ⇒.
+        _ => OTEL_TABLES
+            .iter()
+            .find(|sharded| sharded.table == table)
+            .unwrap_or(&TABLES[0]),
     }
 }
 
@@ -1610,101 +2280,27 @@ pub fn seal_due(
     today: NaiveDate,
     instance: u128,
 ) -> Result<Sealed> {
-    let last = today - Duration::days(grace_days + 1);
     let mut total = Sealed::default();
-
     for id in crate::db::site_ids(conn)? {
         // **The site's own file** — the facts are in it.
         let alias = crate::db::site_alias(&id);
-
-        // **The oldest row still in the hot tier** — the days before it are
-        // sealed already (their rows are gone).
-        let earliest: Option<NaiveDateTime> = conn.query_row(
-            &format!("SELECT min(created_at) FROM {alias}.website_event"),
-            [],
-            |row| row.get(0),
+        let sealed = seal_tree(
+            conn,
+            cold,
+            &SealTree {
+                key: &id,
+                alias: &alias,
+                tables: TABLES,
+                grace_days,
+                today,
+                instance,
+            },
         )?;
-        let Some(earliest) = earliest else {
-            continue;
-        };
-
-        let mut day = earliest.date();
-        while day <= last {
-            let start = day.and_hms_opt(0, 0, 0).unwrap();
-            let end = start + Duration::days(1);
-            let part = part_start(day);
-
-            // **The three states of a day** — published, waiting, or not
-            // written yet.
-            let mut waiting = Vec::new();
-            let mut missing = false;
-            for table in TABLES {
-                let published = cold
-                    .part_dir(&id, part)
-                    .join(Cold::shard_name(table.table, start, end));
-                if published.exists() {
-                    continue;
-                }
-                let waiting_file = cold
-                    .pending_dir(&id, part)
-                    .join(Cold::shard_name(table.table, start, end));
-                if waiting_file.exists() {
-                    // **Interrupted** — the shard was written but the upload
-                    // or the publication did not happen ⇒ ⇒ it goes into the
-                    // upload again, and it is not written a second time.
-                    let rows = rows_of(conn, &waiting_file)?;
-                    waiting.push(Shard {
-                        site: id.clone(),
-                        path: waiting_file,
-                        relative: published
-                            .strip_prefix(cold.site_dir(&id))
-                            .unwrap_or(&published)
-                            .to_path_buf(),
-                        start,
-                        end,
-                        rows,
-                    });
-                    continue;
-                }
-                missing = true;
-            }
-
-            if missing {
-                let sealed = seal_day(conn, cold, &id, day, instance)?;
-                for shard in &sealed.shards {
-                    // **Read it back.** A shard that was written but cannot be
-                    // read — or that lost rows on the way — is not a backup.
-                    verify(conn, &shard.path, shard.rows)?;
-                }
-                total.rows += sealed.rows;
-                total.shards.extend(sealed.shards);
-                total.event_counter = total.event_counter.max(sealed.event_counter);
-                total.visit_counter = total.visit_counter.max(sealed.visit_counter);
-            } else {
-                total.rows += waiting.iter().map(|shard| shard.rows).sum::<i64>();
-                total.shards.extend(waiting);
-            }
-
-            // **The high-water marks are remembered** — the rows that carry
-            // the ids are about to leave the hot tier ⇒ ⇒ the largest id in
-            // the tables falls ⇒ ⇒ so the counter has to be told.
-            crate::db::remember_counter(
-                conn,
-                crate::db::EVENT_ID_COUNTER,
-                total.event_counter,
-            )?;
-            crate::db::remember_counter(
-                conn,
-                crate::db::VISIT_ID_COUNTER,
-                total.visit_counter,
-            )?;
-
-            match total.days.iter_mut().find(|(site, _)| *site == id) {
-                Some((_, last)) => *last = day,
-                None => total.days.push((id.clone(), day)),
-            }
-            day += Duration::days(1);
-        }
+        total.shards.extend(sealed.shards);
+        total.rows += sealed.rows;
+        total.days.extend(sealed.days);
+        total.event_counter = total.event_counter.max(sealed.event_counter);
+        total.visit_counter = total.visit_counter.max(sealed.visit_counter);
     }
     Ok(total)
 }
@@ -1727,80 +2323,97 @@ pub fn seal_due_uptime(
     grace_days: i64,
     today: NaiveDate,
 ) -> Result<Sealed> {
-    let last = today - Duration::days(grace_days + 1);
-    let mut total = Sealed::default();
-
-    // **The tree is the org's** ⇒ ⇒ — the checks are in the org's file ⇒ ⇒
-    // and their key is the org and the tree ⇒ ⇒ ⇒.
+    // **The tree is the org's** — the checks are in the org's file ⇒ ⇒ and
+    // their key is the org and the tree ⇒ ⇒ ⇒.
     let key = cold.uptime_key(org);
     let alias = crate::db::org_alias(org);
-
-    // **The oldest check still in the hot tier** — the days before it are
-    // sealed already (their rows are gone).
-    let earliest: Option<NaiveDateTime> = conn.query_row(
-        &format!("SELECT min(checked_at) FROM {alias}.uptime_check"),
-        [],
-        |row| row.get(0),
-    )?;
-    let Some(earliest) = earliest else {
-        return Ok(total);
-    };
-
-    let mut day = earliest.date();
-    while day <= last {
-        let start = day.and_hms_opt(0, 0, 0).unwrap();
-        let end = start + Duration::days(1);
-        let part = part_start(day);
-        let published = cold
-            .part_dir(&key, part)
-            .join(Cold::shard_name(UPTIME_TABLE.table, start, end));
-        let waiting_file = cold
-            .pending_dir(&key, part)
-            .join(Cold::shard_name(UPTIME_TABLE.table, start, end));
-
-        if published.exists() {
-            // **Sealed already** — nothing to do.
-        } else if waiting_file.exists() {
-            // **Interrupted** — the shard was written but the upload or the
-            // publication did not happen ⇒ ⇒ it goes into the upload again.
-            let rows = rows_of(conn, &waiting_file)?;
-            total.rows += rows;
-            total.shards.push(Shard {
-                site: UPTIME_SITE.to_string(),
-                path: waiting_file,
-                relative: published
-                    .strip_prefix(cold.site_dir(&key))
-                    .unwrap_or(&published)
-                    .to_path_buf(),
-                start,
-                end,
-                rows,
-            });
-        } else {
-            let mut sealed = Sealed::default();
-            seal_table(
-                conn,
-                cold,
-                &key,
-                &UPTIME_TABLE,
-                day,
-                0,
-                &mut sealed,
-            )?;
-            for shard in &sealed.shards {
-                // **Read it back.** A shard that was written but cannot be
-                // read — or that lost rows on the way — is not a backup.
-                verify(conn, &shard.path, shard.rows)?;
-            }
-            total.rows += sealed.rows;
-            total.shards.extend(sealed.shards);
-        }
-
-        total.days.push((key.clone(), day));
-        day += Duration::days(1);
-    }
-    Ok(total)
+    seal_tree(
+        conn,
+        cold,
+        &SealTree {
+            key: &key,
+            alias: &alias,
+            tables: std::slice::from_ref(&UPTIME_TABLE),
+            grace_days,
+            today,
+            instance: 0,
+        },
+    )
 }
+
+/// **Seal the days of the telemetry that are due** — the records of a day
+/// become shards, and the hot rows go after the shard has been read back.
+///
+/// **The telemetry is the org's data** ⇒ ⇒ — the rows are in the org's file
+/// ⇒ ⇒ — and its shards live in their own tree (see [`OTEL_SITE`]) ⇒ ⇒ ⇒.
+///
+/// **The three tables are sealed together** ⇒ ⇒ — a day is a day for all of
+/// them ⇒ ⇒ — and the day is **the log's day** ⇒ ⇒ (the log is the big one,
+/// and the metric and the span rows of a day belong to the same day) ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The three states of a day** ⇒ ⇒ — published (it is sealed), waiting
+/// (the shard was written but the publication did not happen ⇒ ⇒ it goes
+/// into the upload again), or missing (it is written now) ⇒ ⇒ ⇒.
+pub fn seal_due_otel(
+    conn: &Connection,
+    cold: &Cold,
+    org: &str,
+    grace_days: i64,
+    today: NaiveDate,
+) -> Result<Sealed> {
+    // **The tree is the org's** — the rows are in the org's file and their
+    // key is the org and the tree ⇒ ⇒ ⇒.
+    let key = cold.otel_key(org);
+    let alias = crate::db::org_alias(org);
+    seal_tree(
+        conn,
+        cold,
+        &SealTree {
+            key: &key,
+            alias: &alias,
+            tables: OTEL_TABLES,
+            grace_days,
+            today,
+            instance: 0,
+        },
+    )
+}
+
+/// **The shard of a range that is waiting** — the one whose publication did
+/// not happen.
+///
+/// **A range can have more than one waiting shard** ⇒ ⇒ — the producer filled
+/// the day twice and the first publication did not happen ⇒ ⇒ ⇒ — so the
+/// oldest one is the one that is taken ⇒ ⇒ ⇒.
+fn waiting_shard(
+    cold: &Cold,
+    key: &str,
+    part: NaiveDate,
+    table: &str,
+    start: NaiveDateTime,
+    end: NaiveDateTime,
+) -> Option<PathBuf> {
+    let directory = cold.pending_dir(key, part);
+    let prefix = format!(
+        "{}.sumimi.{}.{}.",
+        table,
+        start.and_utc().timestamp(),
+        end.and_utc().timestamp()
+    );
+    let mut names: Vec<String> = Vec::new();
+    let Ok(entries) = std::fs::read_dir(&directory) else {
+        return None;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with(&prefix) && name.ends_with(".parquet") {
+            names.push(name);
+        }
+    }
+    names.sort();
+    names.first().map(|name| directory.join(name))
+}
+
 
 /// Merge the parts that are complete into one shard each.
 ///
@@ -1813,21 +2426,28 @@ pub fn seal_due_uptime(
 ///
 /// **The uptime's tree is merged too** ⇒ ⇒ its own directory, its own key
 /// (the target and the moment) ⇒ ⇒ ⇒.
+///
+/// **And the telemetry's tree** ⇒ ⇒ — the same way, in the org's folder ⇒
+/// ⇒ ⇒.
 pub fn merge_due(
     conn: &Connection,
     cold: &Cold,
     orgs: &[String],
     grace_days: i64,
     today: NaiveDate,
+    folded: &mut Vec<PathBuf>,
 ) -> Result<Vec<PathBuf>> {
     let last = today - Duration::days(grace_days + 1);
     let mut merged = Vec::new();
     for id in crate::db::site_ids(conn)? {
-        merged.extend(merge_tree(conn, cold, &id, last)?);
+        merged.extend(merge_tree(conn, cold, &id, last, folded)?);
     }
     // **The uptime's tree is the org's** ⇒ ⇒ — one tree per org ⇒ ⇒ ⇒.
     for org in orgs {
-        merged.extend(merge_tree(conn, cold, &cold.uptime_key(org), last)?);
+        merged.extend(merge_tree(conn, cold, &cold.uptime_key(org), last, folded)?);
+        // **The telemetry's tree is the org's too** ⇒ ⇒ — one tree per org
+        // ⇒ ⇒ and it is merged the same way ⇒ ⇒ ⇒.
+        merged.extend(merge_tree(conn, cold, &cold.otel_key(org), last, folded)?);
     }
     Ok(merged)
 }
@@ -1839,6 +2459,7 @@ fn merge_tree(
     cold: &Cold,
     id: &str,
     last: NaiveDate,
+    folded: &mut Vec<PathBuf>,
 ) -> Result<Vec<PathBuf>> {
     let mut merged = Vec::new();
     {
@@ -1873,7 +2494,12 @@ fn merge_tree(
             {
                 continue;
             }
-            merged.extend(merge_directory(conn, &cold.part_dir(id, part))?);
+            let part_dir = cold.part_dir(id, part);
+            merged.extend(merge_directory(conn, &part_dir)?);
+            // **The part's index is built after the lock is free** ⇒ ⇒ — a
+            // ⇒ ⇒ build takes minutes ⇒ ⇒ and the lock is the product's ⇒ ⇒
+            // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            folded.push(part_dir);
         }
     }
     Ok(merged)

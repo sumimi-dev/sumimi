@@ -292,6 +292,67 @@ pub async fn verify(
     Ok(())
 }
 
+/// **What a restore brought back.**
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Restored {
+    /// **How many files came back.**
+    pub files: usize,
+    /// **How many bytes came back.**
+    pub bytes: u64,
+}
+
+/// **The key of a site's manifest** — beside its shards ⇒ ⇒.
+pub fn manifest_key(target: &Target, site: &str) -> String {
+    let prefix = target.prefix.trim_matches('/');
+    if prefix.is_empty() {
+        format!("{site}/manifest.json")
+    } else {
+        format!("{prefix}/{site}/manifest.json")
+    }
+}
+
+/// **Restore a site's shards** — the manifest says which files are there ⇒ ⇒
+/// and each one comes back into the cold tree ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **The index does not come back** ⇒ ⇒ — it is derived ⇒ ⇒ — and it is
+/// ⇒ ⇒ rebuilt after the restore ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+pub async fn restore_site(
+    store: &Arc<dyn ObjectStore>,
+    target: &Target,
+    site: &str,
+    cold_dir: &Path,
+) -> Result<Restored> {
+    let key = manifest_key(target, site);
+    let path = ObjectPath::from(key.as_str());
+    let result = store
+        .get(&path)
+        .await
+        .with_context(|| format!("reading {key}"))?;
+    let body = result.bytes().await.context("reading the manifest's bytes")?;
+    let keys: Vec<String> =
+        serde_json::from_slice(&body).with_context(|| format!("parsing {key}"))?;
+    let mut restored = Restored::default();
+    for relative in keys {
+        let object_key = target.key_of(site, Path::new(&relative));
+        let object = ObjectPath::from(object_key.as_str());
+        let got = store
+            .get(&object)
+            .await
+            .with_context(|| format!("reading {object_key}"))?;
+        let bytes = got.bytes().await.context("reading the shard's bytes")?;
+        let path = cold_dir.join(site).join(&relative);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("making {}", parent.display()))?;
+        }
+        std::fs::write(&path, &bytes)
+            .with_context(|| format!("writing {}", path.display()))?;
+        restored.files += 1;
+        restored.bytes += bytes.len() as u64;
+    }
+    Ok(restored)
+}
+
 /// Make a file readable by its owner only.
 fn set_private(path: &Path) -> Result<()> {
     #[cfg(unix)]

@@ -250,6 +250,13 @@ pub struct Config {
     /// **independent flow**: it works on the shards alone, so it can also run
     /// somewhere else (in the cloud, on its own copy of them).
     pub cold_merge_interval_secs: u64,
+    /// How often the orgs' hot indexes are rebuilt, in seconds.
+    ///
+    /// ⇒ ⇒ **The index is derived** ⇒ ⇒ — it is rebuilt, not kept in step
+    /// ⇒ ⇒ ⇒ — and this is how often ⇒ ⇒ ⇒.
+    ///
+    /// `0` turns it off: the search then reads the cold tier alone.
+    pub fts_interval_secs: u64,
     /// Where the cold tier is read from.
     ///
     /// **Local** (the default) — the shards are beside the data file.
@@ -571,6 +578,10 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(2)
             .max(0);
+        // The hot index: every ten minutes, so the search is not an hour behind.
+        let fts_interval_secs = env_any("SUMIMI_FTS_INTERVAL_SECS")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(600);
         // The merge: once a day, on its own clock.
         let cold_merge_interval_secs = env_any("SUMIMI_COLD_MERGE_INTERVAL_SECS")
             .and_then(|v| v.parse().ok())
@@ -781,6 +792,7 @@ impl Config {
             cold_url,
             cold_interval_secs,
             cold_merge_interval_secs,
+            fts_interval_secs,
             cold_grace_days,
             uptime_timeout_secs,
             retention_days,

@@ -11,11 +11,31 @@ repository = "https://github.com/sumimi-dev/sumimi"
 
 [workspace.dependencies]
 anyhow = "1"
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+# ⇒ ⇒ **The `http2` feature is on** ⇒ ⇒ — the gRPC receivers speak HTTP/2 ⇒ ⇒
+# ⇒ ⇒ (and without it the server would answer HTTP/1.1 to a client that asked
+# for HTTP/2 ⇒ ⇒) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+axum = { version = "0.8", default-features = false, features = ["http1", "http2", "json", "tokio", "query"] }
+# **The gzip of a body** ⇒ ⇒ — the crate is already in the tree ⇒ ⇒ (the
+# tower's compression layer pulls it in) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+# ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+flate2 = "1"
 chrono = { version = "0.4", features = ["serde", "clock"] }
 clap = { version = "4", features = ["derive", "env"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# **The full-text index** ⇒ ⇒ — the search that reads the shards ⇒ ⇒ —
+# (the version is the one the measurements were made on ⇒ ⇒ — 0.22 ⇒ ⇒ ⇒)
+tantivy = "0.27"
+# **The Chinese words** ⇒ ⇒ — the logs of our users are in Chinese ⇒ ⇒ —
+# and the dictionary is **inside the binary** ⇒ ⇒ (nothing is downloaded at
+# ⇒ ⇒ run time) ⇒ ⇒ ⇒.
+#
+# ⇒ ⇒ **jieba** ⇒ ⇒ — not lindera ⇒ ⇒ — because lindera's dictionary is
+# ⇒ ⇒ 21.5 MB and jieba's is 4.8 MB ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+jieba-rs = "0.11"
+# **The tokenizer's own interface** ⇒ ⇒ — the search library's ⇒ ⇒ — and the
+# ⇒ ⇒ Chinese words are cut by our own thin adapter over jieba ⇒ ⇒ ⇒.
+tantivy-tokenizer-api = "0.7"
 # `process` is for the supervisor: `sumimi service` owns the server as a child
 # process and has to wait for it. It is a feature of a dependency we already
 # have, not a new one.

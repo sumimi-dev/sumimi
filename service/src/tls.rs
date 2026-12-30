@@ -41,7 +41,16 @@ pub async fn serve(
         .directory_lets_encrypt(true)
         .state();
 
-    let acceptor = state.axum_acceptor(state.default_rustls_config());
+    // **The protocols the handshake offers** ⇒ ⇒ — HTTP/2 and HTTP/1.1 ⇒ ⇒
+    // ⇒ ⇒ (the ACME challenge has its own ALPN and its own config ⇒ ⇒ ⇒) ⇒
+    // ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **Without `h2` there is no gRPC over TLS** ⇒ ⇒ — a client that
+    // speaks HTTP/2 needs the handshake to say so ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒**
+    // ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    let mut config = (*state.default_rustls_config()).clone();
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    let acceptor = state.axum_acceptor(std::sync::Arc::new(config));
 
     // Drive the ACME state machine: this is what acquires the certificate and renews it
     // before it expires. The server keeps serving while this runs.

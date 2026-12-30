@@ -297,6 +297,25 @@ pub fn table_ddl(table: &str, columns: &[Column], types: &dyn Types) -> String {
     )
 }
 
+/// **The columns a table does not have yet** ⇒ ⇒ — the ones the list names
+/// and the table does not ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **A file of an older shape keeps its rows** ⇒ ⇒ — the columns are
+/// added to it ⇒ ⇒ (nothing is thrown away) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒**
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+pub fn missing_columns<'a>(existing: &[String], columns: &'a [Column]) -> Vec<&'a Column> {
+    columns
+        .iter()
+        .filter(|column| !existing.iter().any(|name| name == column.name))
+        .collect()
+}
+
+/// **The statement that adds a column** ⇒ ⇒ — the engine's own spelling ⇒
+/// ⇒ ⇒.
+pub fn add_column(table: &str, column: &Column, types: &dyn Types) -> String {
+    format!("ALTER TABLE {table} ADD COLUMN {}", column_ddl(column, types))
+}
+
 /// The names of the columns, in order.
 pub fn names(columns: &[Column]) -> Vec<&'static str> {
     columns.iter().map(|column| column.name).collect()
@@ -528,6 +547,10 @@ pub const OTEL_RESOURCE: &[Column] = &[
     // tables the resource's well-known attributes are in (see [`OTEL_HOST`]
     // and its friends).
     Column::new("kind", Kind::Text),
+    // **What the exporter dropped** ⇒ ⇒ — the attributes of the resource
+    // that did not make it ⇒ ⇒ ⇒ — and it is the only sign that the
+    // resource is not whole ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("dropped_attributes_count", Kind::Int),
     // The schema url the resource came with.
     Column::new("schema_url", Kind::Text),
     Column::new("attrs_string", Kind::Map(MapValue::Text)),
@@ -651,6 +674,38 @@ pub const OTEL_METRIC: &[Column] = &[
     // it.  The key is the bound as text: the bounds are not round numbers and
     // a map's key is text.
     Column::new("bucket_counts", Kind::Map(MapValue::Real)),
+    // **The metric's own description** ⇒ ⇒ — the standard gives every
+    // metric one ⇒ ⇒ ⇒ — and it says what the number is for ⇒ ⇒ ⇒.
+    Column::new("description", Kind::Text),
+    // **The temporality** ⇒ ⇒ — `delta` or `cumulative` ⇒ ⇒ ⇒ — and without
+    // it a delta point and a cumulative point look the same ⇒ ⇒ ⇒ ⇒ ⇒
+    // **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("aggregation_temporality", Kind::Text),
+    // **The point's window** ⇒ ⇒ — when the interval it counts began ⇒ ⇒
+    // ⇒ — and it is what says whether a gap is a gap or a reset ⇒ ⇒ ⇒.
+    Column::new("start_timestamp", Kind::TimeNano),
+    // **The exponential histogram's scale** ⇒ ⇒ — its buckets are powers
+    // of it ⇒ ⇒ ⇒ — and without it the bucket boundaries cannot be made ⇒
+    // ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("scale", Kind::Small),
+    // **The zeroes** ⇒ ⇒ — the values that fell into the bucket around zero
+    // ⇒ ⇒ ⇒ — and they are not in the buckets ⇒ ⇒ ⇒.
+    Column::new("zero_count", Kind::Int),
+    // **The negative buckets** ⇒ ⇒ — the positive ones are in the map with
+    // the others ⇒ ⇒ ⇒ — and the negative ones have their own ⇒ ⇒ ⇒.
+    Column::new("negative_buckets", Kind::Map(MapValue::Real)),
+    // **The summary's quantiles** ⇒ ⇒ — where they are and what they are
+    // ⇒ ⇒ ⇒ — and a summary without them is two numbers ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒
+    // ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("quantiles", Kind::Map(MapValue::Real)),
+    // **The point's flags** ⇒ ⇒ — the first bit says the value was not
+    // recorded ⇒ ⇒ ⇒ — and a point without a value says nothing about its
+    // own absence ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("flags", Kind::Small),
+    // **The exemplars** ⇒ ⇒ — the traces the point stands for ⇒ ⇒ ⇒ — and
+    // they are **the one link between a metric and a trace** ⇒ ⇒ ⇒ ⇒ ⇒
+    // **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("exemplars", Kind::Text),
     // The point's own attributes — the three maps, as everywhere else.
     Column::new("attrs_string", Kind::Map(MapValue::Text)),
     Column::new("attrs_number", Kind::Map(MapValue::Real)),
@@ -694,6 +749,13 @@ pub const OTEL_LOG: &[Column] = &[
     Column::new("attrs_string", Kind::Map(MapValue::Text)),
     Column::new("attrs_number", Kind::Map(MapValue::Real)),
     Column::new("attrs_date", Kind::Map(MapValue::Time)),
+    // **The event's name** ⇒ ⇒ — the standard gives a record one ⇒ ⇒ (it is
+    // what the record is *about*, beside its body) ⇒ ⇒ ⇒ — and it is not the
+    // same thing as the body ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("event_name", Kind::Text),
+    // **What the exporter dropped** ⇒ ⇒ — and it is the only sign that the
+    // data is not whole ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    Column::new("dropped_attributes_count", Kind::Int),
     // **The bones** — the state the record is about, and the two it came from
     // and went to.  **The skin** — what a person says about it.
     Column::new("state", Kind::Text),
@@ -701,6 +763,140 @@ pub const OTEL_LOG: &[Column] = &[
     Column::new("state_to", Kind::Text),
     Column::new("comment", Kind::Text),
 ];
+
+    // **A span** — OTel's own trace data model.
+    //
+    // **A span is a fact, not an index** ⇒ ⇒ — it is what the
+    // instrumentation emitted, on its own, with or without a log record
+    // ⇒ ⇒ ⇒ — and it is the only place a duration lives ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **The fields are OTel's** ⇒ ⇒ — `traceId` · `spanId` ·
+    // `parentSpanId` · `name` · `kind` · `startTimeUnixNano` ·
+    // `endTimeUnixNano` · `status` · `flags` ⇒ ⇒ — and the attributes are in
+    // the three maps ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **There is no key column** ⇒ ⇒ — the same reason the log table has
+    // none ⇒ ⇒ — the table is read as a filtered scan and a key would cost an
+    // index over millions of rows ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    pub const OTEL_SPAN: &[Column] = &[
+        // The resource the span is about.
+        Column::required("resource_id", Kind::Text),
+        // **The org the span belongs to** — the tenant.
+        Column::new("org_id", Kind::Text),
+        // The scope that made it — the instrumentation's name and version.
+        Column::new("scope_name", Kind::Text),
+        Column::new("scope_version", Kind::Text),
+        // **The trace it belongs to** — the hex of OTel's sixteen bytes.
+        Column::required("trace_id", Kind::Text),
+        // **The span's own id** — the hex of OTel's eight bytes.
+        Column::required("span_id", Kind::Text),
+        // **The span it came from** — the hex of eight bytes, and empty for
+        // the span at the top of the trace.
+        Column::new("parent_span_id", Kind::Text),
+        // **The operation** — `POST /checkout` and the like.
+        Column::required("name", Kind::Text),
+        // **The kind of the span** — OTel's own: `internal` · `server` ·
+        // `client` · `producer` · `consumer` ⇒ ⇒ — and the kind is what makes
+        // a call chain a call chain ⇒ ⇒ ⇒.
+        Column::new("kind", Kind::Text),
+        // **When it began** — nanoseconds, OTel's own unit.
+        Column::required("start_timestamp", Kind::TimeNano),
+        // **When it ended** — and it may not have ended yet.
+        Column::new("end_timestamp", Kind::TimeNano),
+        // **The status** — OTel's own numbers: `0` unset · `1` ok · `2` error
+        // ⇒ ⇒ — and the error's own message ⇒ ⇒ ⇒.
+        Column::new("status_code", Kind::Small),
+        Column::new("status_message", Kind::Text),
+        // The span's flags.
+        Column::new("flags", Kind::Small),
+        // **What the exporter dropped** — OTel counts what it could not send
+        // ⇒ ⇒ — and the counts are the only sign that the data is not whole
+        // ⇒ ⇒ ⇒.
+        Column::new("dropped_attributes_count", Kind::Int),
+        Column::new("dropped_events_count", Kind::Int),
+        Column::new("dropped_links_count", Kind::Int),
+        // **The trace's state** — the vendor's own baggage of the trace.
+        Column::new("trace_state", Kind::Text),
+        // **The span's events** — the things that happened inside it ⇒ ⇒ —
+        // and its **links** — the other spans it points at ⇒ ⇒ ⇒. ⇒ ⇒ They
+        // are kept as they came, as JSON ⇒ ⇒ — they are facts of the span and
+        // not rows of their own ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        Column::new("events", Kind::Text),
+        Column::new("links", Kind::Text),
+        // The span's own attributes — the three maps, as everywhere else.
+        Column::new("attrs_string", Kind::Map(MapValue::Text)),
+        Column::new("attrs_number", Kind::Map(MapValue::Real)),
+        Column::new("attrs_date", Kind::Map(MapValue::Time)),
+    ];
+
+    // **A profile** — OTel's own profile data model.
+    //
+    // **A profile is a fact of its own** ⇒ ⇒ — it is what the profiler took,
+    // on its own, with or without a span ⇒ ⇒ ⇒ — and it is the only place a
+    // profile's duration lives ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **The fields are OTel's** ⇒ ⇒ — `profileId` · `timeNanos` ·
+    // `durationNanos` · `periodType` · `period` · `comment` · `sampleType` ·
+    // `sample` · `attributes` · `droppedAttributesCount` ·
+    // `originalPayloadFormat` · `originalPayload` ⇒ ⇒ — and the attributes
+    // are in the three maps ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **There is no key column** ⇒ ⇒ — the same reason the log table and
+    // the span table have none ⇒ ⇒ — the table is read as a filtered scan
+    // and a key would cost an index over millions of rows ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒
+    // ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    //
+    // ⇒ ⇒ **The samples are one column of JSON** ⇒ ⇒ — they are the bulky
+    // part of a profile ⇒ ⇒ ⇒ — and they are facts of the profile and not
+    // rows of their own ⇒ ⇒ ⇒ (the same rule the span's events and links
+    // follow) ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    pub const OTEL_PROFILE: &[Column] = &[
+        // The resource the profile is about.
+        Column::required("resource_id", Kind::Text),
+        // **The org the profile belongs to** — the tenant.
+        Column::new("org_id", Kind::Text),
+        // The scope that took it — the instrumentation's name and version.
+        Column::new("scope_name", Kind::Text),
+        Column::new("scope_version", Kind::Text),
+        // **The profile's own id** — the hex of OTel's sixteen bytes.
+        Column::required("profile_id", Kind::Text),
+        // **When the profile was taken** — nanoseconds, OTel's own unit.
+        //
+        // ⇒ ⇒ OTel calls it `timeNanos` ⇒ ⇒ — the moment the collection
+        // happened ⇒ ⇒ ⇒ — and it is the start of the profile's window ⇒ ⇒
+        // ⇒.
+        Column::required("start_timestamp", Kind::TimeNano),
+        // **How long the profile covers** — nanoseconds.
+        Column::new("duration_nanos", Kind::Int),
+        // **The kind of the events between the samples** ⇒ ⇒ — the type and
+        // the unit it points at, made whole ⇒ ⇒ ⇒.
+        Column::new("period_type", Kind::Text),
+        // **How many events there are between the samples** ⇒ ⇒ ⇒.
+        Column::new("period", Kind::Int),
+        // **The comments of the profile** ⇒ ⇒ — the strings they point at,
+        // as JSON ⇒ ⇒ ⇒.
+        Column::new("comment", Kind::Text),
+        // **The kinds of the samples** ⇒ ⇒ — as JSON ⇒ ⇒ ⇒.
+        Column::new("sample_type", Kind::Text),
+        // **The samples of the profile** ⇒ ⇒ — as JSON ⇒ ⇒ ⇒.
+        Column::new("sample", Kind::Text),
+        // **The tables of the profile** ⇒ ⇒ — the dictionary the samples
+        // point into by index ⇒ ⇒ ⇒ — and without them the samples say
+        // nothing ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        Column::new("profile_tables", Kind::Text),
+        // **The format of the payload the producer sent** ⇒ ⇒ — `pprof`,
+        // `jfr` and the like ⇒ ⇒ ⇒.
+        Column::new("original_payload_format", Kind::Text),
+        // **The payload the producer sent** ⇒ ⇒ — the bytes as they came
+        // ⇒ ⇒ ⇒.
+        Column::new("original_payload", Kind::Text),
+        // **What the exporter dropped** ⇒ ⇒ ⇒.
+        Column::new("dropped_attributes_count", Kind::Int),
+        // The profile's own attributes — the three maps, as everywhere else.
+        Column::new("attrs_string", Kind::Map(MapValue::Text)),
+        Column::new("attrs_number", Kind::Map(MapValue::Real)),
+        Column::new("attrs_date", Kind::Map(MapValue::Time)),
+    ];
 
     // The columns of the `meta` table.
 pub const META: &[Column] = &[
