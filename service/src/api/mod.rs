@@ -321,6 +321,7 @@ fn is_public(path: &str) -> bool {
         // inside the panel's — so a reader who bookmarks it, or reloads it,
         // gets the page and not a refusal.
         || path == "/uptime"
+        || path.starts_with("/uptime/")
         // **The status page** — it is for the outside, so it is public.
         || path == "/status"
         || path == "/debug"
@@ -694,6 +695,9 @@ pub fn router(state: AppState) -> Router {
         // **The uptime has its own address** — a page of its own, not a view
         // inside the panel's.
         .route("/uptime", get(crate::static_files::index))
+        // **A monitor has its own page** — its settings, its addresses, its
+        // recent checks. The bar on the left stays (Kuma's shape).
+        .route("/uptime/{id}", get(crate::static_files::index))
         // **The status page** — the outside's answer, and it is public.
         .route("/status", get(crate::status_page::page))
         .fallback(get(crate::static_files::not_found))

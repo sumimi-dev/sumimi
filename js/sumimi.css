@@ -3918,6 +3918,90 @@ p {
   color: var(--accent);
 }
 
+/* — the monitor's own page — */
+.uptime-target {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.uptime-target-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.uptime-target-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.uptime-target-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* **The knobs** — every one the monitor has. */
+.uptime-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px 16px;
+  margin: 10px 0 14px;
+}
+
+.uptime-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.uptime-field-label {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+/* **The recent heartbeats** — with the reason, which is the part that says
+   what happened. */
+.uptime-checks {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-micro);
+}
+
+.uptime-checks th {
+  text-align: left;
+  padding: 6px 8px;
+  color: var(--text-muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+
+.uptime-checks td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.uptime-check-at {
+  font-family: var(--mono);
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.uptime-check-state.is-up { color: var(--pos); }
+.uptime-check-state.is-down { color: var(--neg); }
+.uptime-check-state.is-unknown { color: var(--text-faint); }
+.uptime-check-state.is-pending { color: var(--accent); }
+
+.uptime-check-message {
+  font-family: var(--mono);
+  color: var(--text-muted);
+}
+
 /* **The rules** — folded away until they are wanted. */
 .uptime-advanced {
   flex-basis: 100%;

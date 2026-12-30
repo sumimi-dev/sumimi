@@ -171,6 +171,31 @@
     'uptime.viewAll': { en: 'All', zh: '全部', ja: 'すべて', es: 'Todo' },
     'uptime.views': { en: 'Views', zh: '视图', ja: 'ビュー', es: 'Vistas' },
     'uptime.ungrouped': { en: 'Ungrouped', zh: '未分组', ja: '未分類', es: 'Sin grupo' },
+    'uptime.settings': { en: 'Settings', zh: '设置', ja: '設定', es: 'Ajustes' },
+    'uptime.save': { en: 'Save', zh: '保存', ja: '保存', es: 'Guardar' },
+    'uptime.back': { en: 'Back to the list', zh: '回到列表', ja: '一覧へ戻る', es: 'Volver a la lista' },
+    'uptime.recentChecks': { en: 'The recent heartbeats', zh: '最近的心跳', ja: '最近のハートビート', es: 'Los latidos recientes' },
+    'uptime.when': { en: 'When', zh: '时刻', ja: '時刻', es: 'Cuándo' },
+    'uptime.state': { en: 'State', zh: '状态', ja: '状態', es: 'Estado' },
+    'uptime.message': { en: 'What happened', zh: '出了什么事', ja: '何が起きたか', es: 'Qué pasó' },
+    'uptime.noChecks': { en: 'Nothing has been checked yet.', zh: '还没有检查过。', ja: 'まだチェックされていません。', es: 'Todavía no se ha comprobado nada.' },
+    'uptime.fieldName': { en: 'Name', zh: '名字', ja: '名前', es: 'Nombre' },
+    'uptime.fieldKind': { en: 'Kind', zh: '类型', ja: '種類', es: 'Tipo' },
+    'uptime.fieldUrl': { en: 'Address', zh: '地址', ja: 'アドレス', es: 'Dirección' },
+    'uptime.fieldInterval': { en: 'Every (seconds)', zh: '每隔（秒）', ja: '間隔（秒）', es: 'Cada (segundos)' },
+    'uptime.fieldTimeout': { en: 'Timeout (seconds)', zh: '超时（秒）', ja: 'タイムアウト（秒）', es: 'Tiempo de espera (segundos)' },
+    'uptime.fieldRetries': { en: 'Retries', zh: '重试次数', ja: '再試行回数', es: 'Reintentos' },
+    'uptime.fieldRetryInterval': { en: 'Between tries (seconds)', zh: '两次之间（秒）', ja: '試行の間隔（秒）', es: 'Entre intentos (segundos)' },
+    'uptime.fieldCodes': { en: 'Codes that are up', zh: '算 up 的码', ja: 'up にするコード', es: 'Códigos que son up' },
+    'uptime.fieldKeyword': { en: 'The word the body must carry', zh: '正文必须带的词', ja: '本文が含むべき語', es: 'La palabra que debe traer el cuerpo' },
+    'uptime.fieldInvert': { en: 'The word must NOT be there', zh: '正文不能有这个词', ja: '本文にこの語があってはならない', es: 'La palabra NO debe estar' },
+    'uptime.fieldUpside': { en: 'A down answer is up', zh: 'down 算 up', ja: 'down を up にする', es: 'Una respuesta down es up' },
+    'uptime.fieldJsonPath': { en: 'The path in the body', zh: '正文里的路径', ja: '本文内のパス', es: 'La ruta en el cuerpo' },
+    'uptime.fieldJsonOperator': { en: 'How it is compared', zh: '怎么比', ja: '比較方法', es: 'Cómo se compara' },
+    'uptime.fieldExpected': { en: 'What it must be', zh: '必须是什么', ja: '期待する値', es: 'Lo que debe ser' },
+    'uptime.fieldTags': { en: 'Tags (comma separated)', zh: '标签（逗号分开）', ja: 'タグ（カンマ区切り）', es: 'Etiquetas (separadas por comas)' },
+    'uptime.fieldGroup': { en: 'The group it is in', zh: '它在哪个组里', ja: '所属グループ', es: 'El grupo en el que está' },
+    'uptime.fieldPaused': { en: 'Paused — it is not asked', zh: '暂停 —— 不再问它', ja: '一時停止（問い合わせない）', es: 'En pausa — no se pregunta' },
     'uptime.intoGroup': { en: 'Go into it', zh: '进到它里面', ja: '中に入る', es: 'Entrar en él' },
     'uptime.inGroup': { en: 'Put it under', zh: '放进', ja: '入れる', es: 'Ponerlo en' },
     'uptime.noGroup': { en: 'Not in a group', zh: '不放在任何组里', ja: 'どのグループにも入らない', es: 'Fuera de todo grupo' },
@@ -912,6 +937,8 @@
     uptimeKinds: [],
     /** **The view on screen** — `*` is the global (everything). */
     uptimeView: '*',
+    /** **The target whose own page is open** — `/uptime/<id>`. */
+    uptimeTargetId: '',
     /** **The global's numbers** — the server's. */
     uptimeGlobal: null,
     /** **Each view's own filters** — the state and the tag belong to the
@@ -5323,19 +5350,223 @@
     // **The head** — what is watched, and how it is now.
     inner.appendChild(uptimeHead());
 
-    // **The column** — the shape of the level on top, the members below.
+    // **The column** — the target's own page, or the level with its members.
     var col = el('section', { class: 'uptime-col' });
-    // **The shape of this level** — its own number and its own bar. Every
-    // level has one: the global's, and each summary's.
-    col.appendChild(el('div', { class: 'uptime-shape', id: 'sumimi-uptime-shape' }));
-    // **The filter** — the state, and the tag (the view's own).
-    col.appendChild(uptimeFilters());
-    // **The way to add one.**
-    col.appendChild(uptimeAddForm());
-    col.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-list' }));
+    var target = state.uptimeTargetId ? uptimeTargetById(state.uptimeTargetId) : null;
+    if (target) {
+      // **The monitor's own page** — its settings, its addresses, its recent
+      // checks, and what can be done to it (Kuma's monitor page).
+      col.appendChild(uptimeTargetPage(target));
+    } else {
+      // **The shape of this level** — its own number and its own bar. Every
+      // level has one: the global's, and each summary's.
+      col.appendChild(el('div', { class: 'uptime-shape', id: 'sumimi-uptime-shape' }));
+      // **The filter** — the state, and the tag (the view's own).
+      col.appendChild(uptimeFilters());
+      // **The way to add one.**
+      col.appendChild(uptimeAddForm());
+      col.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-list' }));
+    }
     inner.appendChild(col);
 
     paintUptime();
+  }
+
+  /**
+   * **The monitor's own page** — its shape, its settings, its addresses, its
+   * recent checks, and what can be done to it.
+   *
+   * **Kuma's monitor page, in our words** (the monitor's own knobs, the
+   * addresses it watches, the recent heartbeats with the reason, and the
+   * actions).
+   */
+  function uptimeTargetPage(target) {
+    var rules = uptimeRulesOf(target);
+    var checks = (target.checks || []).slice().sort(function (a, b) {
+      return (uptimeAt(b) || 0) - (uptimeAt(a) || 0);
+    });
+    var availability = target.availability || {};
+    var state_ = target.state || {};
+    var kind = state_.state || 'none';
+    if (kind !== 'none' && state_.current === false) kind = 'unknown';
+
+    // **The form** — every knob the monitor has.
+    var field = function (label, input) {
+      return el('label', { class: 'uptime-field' }, [el('span', { class: 'uptime-field-label', text: label }), input]);
+    };
+    var input = function (key, value, type, placeholder) {
+      return el('input', {
+        type: type || 'text',
+        class: 'field-input',
+        value: value === undefined || value === null ? '' : String(value),
+        placeholder: placeholder || '',
+        'data-key': key,
+        autocomplete: 'off'
+      });
+    };
+    var check = function (key, value) {
+      return el('input', { type: 'checkbox', class: 'uptime-check', 'data-key': key, 'data-kind': 'bool' });
+    };
+    if (rules.invertKeyword) check.checked = true;
+    if (rules.upsideDown) check.checked = true;
+
+    var name = input('name', target.name);
+    var url = input('url', target.url);
+    var kindSelect = el('select', { class: 'field-input', 'data-key': 'monitorType' }, uptimeKindOptions().map(function (option) {
+      var value = option.value;
+      return el('option', { value: value, text: value.toUpperCase(), selected: value === (target.monitorType || 'http') });
+    }));
+    var interval = input('intervalSecs', target.intervalSecs, 'number');
+    var timeout = input('timeoutSecs', target.timeoutSecs, 'number');
+    var retries = input('maxRetries', target.maxRetries, 'number');
+    var retryInterval = input('retryIntervalSecs', target.retryIntervalSecs, 'number');
+    var codes = input('acceptedStatuscodes', rules.acceptedStatuscodes);
+    var keyword = input('keyword', rules.keyword);
+    var invert = check('invertKeyword');
+    var upside = check('upsideDown');
+    var jsonPath = input('jsonPath', rules.jsonPath);
+    var jsonOperator = el('select', { class: 'field-input', 'data-key': 'jsonPathOperator' }, ['==', '!=', '>', '>=', '<', '<='].map(function (operator) {
+      return el('option', { value: operator, text: operator, selected: operator === (rules.jsonPathOperator || '==') });
+    }));
+    var expected = input('expectedValue', rules.expectedValue);
+    var tags = input('tags', uptimeTags(target).join(', '));
+    var parent = el('select', { class: 'field-input', 'data-key': 'parentId' }, uptimeGroupOptions().map(function (option) {
+      var value = option.value;
+      return el('option', { value: value, text: option.textContent, selected: value === (target.parentId || '') });
+    }));
+    var paused = check('paused');
+    if (rules.paused) paused.checked = true;
+
+    var form = el('form', {
+      class: 'uptime-settings',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var payload = {
+          name: name.value.trim(),
+          url: url.value.trim(),
+          monitorType: kindSelect.value,
+          intervalSecs: Number(interval.value || 0),
+          timeoutSecs: Number(timeout.value || 0),
+          maxRetries: Number(retries.value || 0),
+          retryIntervalSecs: Number(retryInterval.value || 0),
+          parentId: parent.value,
+          tags: tags.value.split(',').map(function (tag) { return tag.trim(); }).filter(function (tag) { return !!tag; }),
+          rules: {
+            acceptedStatuscodes: codes.value.trim() || undefined,
+            keyword: keyword.value.trim() || undefined,
+            invertKeyword: invert.checked,
+            upsideDown: upside.checked,
+            jsonPath: jsonPath.value.trim() || undefined,
+            jsonPathOperator: jsonOperator.value,
+            expectedValue: expected.value.trim() || undefined,
+            paused: paused.checked
+          }
+        };
+        request('/api/uptime/targets/' + target.id, { method: 'PATCH', body: payload })
+          .then(function () { loadUptime(); })
+          .catch(function (error) { sayError(error); });
+      }
+    }, [
+      el('h3', { class: 'card-title', text: t('uptime.settings') }),
+      el('div', { class: 'uptime-settings-grid' }, [
+        field(t('uptime.fieldName'), name),
+        field(t('uptime.fieldKind'), kindSelect),
+        field(t('uptime.fieldUrl'), url),
+        field(t('uptime.fieldInterval'), interval),
+        field(t('uptime.fieldTimeout'), timeout),
+        field(t('uptime.fieldRetries'), retries),
+        field(t('uptime.fieldRetryInterval'), retryInterval),
+        field(t('uptime.fieldCodes'), codes),
+        field(t('uptime.fieldKeyword'), keyword),
+        field(t('uptime.fieldInvert'), invert),
+        field(t('uptime.fieldUpside'), upside),
+        field(t('uptime.fieldJsonPath'), jsonPath),
+        field(t('uptime.fieldJsonOperator'), jsonOperator),
+        field(t('uptime.fieldExpected'), expected),
+        field(t('uptime.fieldTags'), tags),
+        field(t('uptime.fieldGroup'), parent),
+        field(t('uptime.fieldPaused'), paused)
+      ]),
+      el('button', { type: 'submit', class: 'btn btn-primary', text: t('uptime.save') })
+    ]);
+
+    // **The recent heartbeats** — with the reason, which is the part that
+    // tells the reader what happened.
+    var rows = checks.slice(0, 60).map(function (check) {
+      return el('tr', {}, [
+        el('td', { class: 'uptime-check-at', text: check.at ? String(check.at).replace('T', ' ').slice(0, 19) : '' }),
+        el('td', { class: 'uptime-check-state is-' + (check.status === 1 ? 'up' : check.status === 4 ? 'unknown' : check.status === 2 ? 'pending' : 'down'), text: uptimeStateWord(check.status) }),
+        el('td', { class: 'uptime-check-message', text: check.error || '' })
+      ]);
+    });
+    var table = rows.length
+      ? el('table', { class: 'uptime-checks' }, [
+        el('thead', {}, [el('tr', {}, [
+          el('th', { text: t('uptime.when') }),
+          el('th', { text: t('uptime.state') }),
+          el('th', { text: t('uptime.message') })
+        ])]),
+        el('tbody', {}, rows)
+      ])
+      : el('p', { class: 'empty-hint', text: t('uptime.noChecks') });
+
+    return el('div', { class: 'uptime-target' }, [
+      el('div', { class: 'uptime-target-head' }, [
+        el('h2', { class: 'uptime-target-title', text: target.name || target.url }),
+        el('span', { class: 'uptime-state is-' + kind, text: uptimeStateWord(kind === 'none' ? 0 : (kind === 'up' ? 1 : kind === 'unknown' ? 4 : 0)) }),
+        el('span', { class: 'uptime-percent-value', text: uptimePercent(availability) }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn-sm',
+          text: t('uptime.back'),
+          onclick: function () {
+            state.uptimeTargetId = '';
+            window.history.replaceState(null, '', '/uptime');
+            renderUptime();
+          }
+        })
+      ]),
+      el('div', { class: 'uptime-target-body' }, [
+        el('div', { class: 'uptime-target-settings' }, [form]),
+        el('div', { class: 'uptime-target-checks' }, [
+          el('h3', { class: 'card-title', text: t('uptime.recentChecks') }),
+          table
+        ])
+      ])
+    ]);
+  }
+
+  /** **The rules of a target**, as the form wants them. */
+  function uptimeRulesOf(target) {
+    try {
+      return JSON.parse(target.rules || '{}') || {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  /** **The word of a state.** */
+  function uptimeStateWord(status) {
+    if (status === 1) return t('uptime.up');
+    if (status === 2) return t('uptime.pending');
+    if (status === 3) return t('uptime.maintenance');
+    if (status === 4) return t('uptime.unknown');
+    return t('uptime.down');
+  }
+
+  /** **Say what went wrong.** */
+  function sayError(error) {
+    var text = errorMessage(error);
+    if (window.console && console.warn) console.warn('[sumimi] ✗ ' + text);
+  }
+
+  /** **The target with that id** — the page's own. */
+  function uptimeTargetById(id) {
+    var targets = uptimeTargets();
+    for (var index = 0; index < targets.length; index += 1) {
+      if (targets[index].id === id) return targets[index];
+    }
+    return null;
   }
 
   /**
@@ -5994,6 +6225,16 @@
   }
 
   /**
+   * **Open a monitor's own page** — `/uptime/<id>`. The bar on the left stays
+   * (Kuma's shape: the monitor's page is beside the list, not instead of it).
+   */
+  function uptimeOpenTarget(id) {
+    state.uptimeTargetId = id;
+    window.history.pushState(null, '', '/uptime/' + encodeURIComponent(id));
+    renderUptime();
+  }
+
+  /**
    * **Go to another view** — the filters of the one we leave are kept, and
    * the ones of the one we arrive at come back.
    */
@@ -6193,16 +6434,15 @@
     }
     if (availability.unknown) facts.push(num(availability.unknown) + ' ' + t('uptime.offline'));
 
-    // **A summary target** — its name is the way into it.
+    // **The name is the way into it** — the monitor's own page: its settings,
+    // its addresses, its recent heartbeats (Kuma's shape).
     var children = target.children || [];
-    var title = children.length
-      ? el('button', {
-        type: 'button',
-        class: 'uptime-row-link',
-        title: t('uptime.intoGroup'),
-        onclick: function () { uptimeGo(target.id); }
-      }, [target.name || target.url])
-      : el('p', { class: 'uptime-row-title', text: target.name || target.url });
+    var title = el('button', {
+      type: 'button',
+      class: 'uptime-row-link',
+      title: children.length ? t('uptime.intoGroup') : t('uptime.settings'),
+      onclick: function () { uptimeOpenTarget(target.id); }
+    }, [target.name || target.url]);
 
     return el('section', {
       class: 'uptime-row',
@@ -9288,6 +9528,13 @@
     var hashView = /[#&]view=([^&]+)/.exec(window.location.hash || '');
     if (!hashView && /\/uptime\/?$/.test(window.location.pathname)) {
       state.view = 'uptime';
+    }
+    // **A monitor has its own page** — `/uptime/<id>` (Kuma's shape: the bar
+    // on the left stays, the right becomes that monitor).
+    var targetInPath = /\/uptime\/([^/]+)\/?$/.exec(window.location.pathname);
+    if (!hashView && targetInPath) {
+      state.view = 'uptime';
+      state.uptimeTargetId = decodeURIComponent(targetInPath[1]);
     }
     startClock();
 
