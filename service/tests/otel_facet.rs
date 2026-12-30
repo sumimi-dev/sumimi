@@ -169,6 +169,13 @@ fn the_facet_is_the_values(storage: &dyn Storage) {
         "only the failures are in the facet"
     );
 
+    // **An attribute nothing carries is no groups** ⇒ ⇒ — and not an error ⇒
+    // ⇒ ⇒ — because a column of nothing is a null in every engine ⇒ ⇒ ⇒.
+    let values = storage
+        .otel_facet(&facet(Signal::Logs, "http.target"))
+        .unwrap();
+    assert_eq!(values.len(), 0, "no record has that attribute");
+
     // **The event's name is a field of the record** ⇒ ⇒ — and it is the
     // standard's only clue about how the events are grouped ⇒ ⇒ ⇒ — so it is
     // a group like any other ⇒ ⇒ ⇒.
