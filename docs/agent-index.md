@@ -21,7 +21,7 @@ this document a requirements document as well — **its state**:
 | **partial** | it runs, but the answer is bounded by a gap named in the same block |
 | **needs** | the design exists, the piece is not built; §7 says which one |
 
-**Every SQL here was run against the real corpus** — 450,644 events, 142
+**Every SQL here was run against the real corpus** — 451,304 events, 142
 sessions, 37 conversations, 534 sub-agents, four producers, 2026-05-05 to
 2026-12-29 — with the product's own DuckDB (`dudb`). The timings quoted
 are from those runs. A query in this document that has not been run does
@@ -223,12 +223,12 @@ string match.
 
 | | |
 |---|---|
-| rows | **450,644** events (`message` 225,066 · `tool_call` 126,652 · `thinking` 56,448 · `text` 42,294 · `compaction` 142) |
-| beside it | **94,178** session facts (`agent_session_fact`) · **867,438** file versions (`agent_file_version`, 3,328 distinct paths) |
+| rows | **451,304** events (`message` 225,396 · `tool_call` 126,837 · `thinking` 56,552 · `text` 42,335 · `compaction` 142) |
+| beside it | **94,358** session facts (`agent_session_fact`) · **868,904** file versions (`agent_file_version`, 3,328 distinct paths) |
 | producers | `claude_code` 664,957 · `opencode` 506 · `codex` 364 · `pi` 202 |
 | sessions | 142 · conversations (`slug`) 37 · sub-agents (`agent_id`) 534 |
 | span | 2026-05-05 → 2026-12-29 |
-| size | **96.0 MB** of Parquet for the events, **6.1 MB** for the session facts, **0.7 MB** for the file versions — **102.8 MB** in all (20.8x of the raw) |
+| size | **96.2 MB** of Parquet for the events, **5.9 MB** for the session facts, **0.7 MB** for the file versions — **102.8 MB** in all (20.8x of the raw) |
 
 ### 1.4 The names — `src_id`, `message_id`, `response_id`
 
@@ -613,6 +613,29 @@ LIMIT 50;
 
 *works.* (§1.2, invariant 8, has the measured counts behind all three
 forms.)
+
+#### B2b. The row's own text — the original, verbatim
+
+```sql
+SELECT type, tool_name,
+       split_part(body, chr(31), 1) AS said,
+       split_part(body, chr(31), 2) AS thought,
+       split_part(body, chr(31), 3) AS asked,
+       split_part(body, chr(31), 4) AS answered,
+       length(body) AS body_bytes
+FROM agent_event
+WHERE session_id = $SESSION_ID AND src_id = $SRC_ID
+ORDER BY ord, type
+LIMIT 50;
+```
+
+*works.* **The original text is in the table, word for word** — what the
+transcript said is what `body` holds, and the four segments are what was
+said, what was thought, what was asked, and what came back. So "find
+the original" is a query, not an archaeology: no path, no line number,
+nothing to look up. (The table does not say *which file* the text came
+from — the producer's own id is on the row, and that is enough to find
+the row again.)
 
 #### B3. Read one tool call, with its result
 
@@ -1502,7 +1525,7 @@ price table, with its provenance.
 designed and not written. A "sub-agent's own session" query that relies
 on it returns nothing today.
 
-**10. The search is a scan.** `LIKE '%x%'` over 450,644 rows cannot use
+**10. The search is a scan.** `LIKE '%x%'` over 451,304 rows cannot use
 an index. It is 5–9 ms today and it is the query that will hurt first.
 
 **11. A rejection is not a failure.** `body` on a rejected tool call
@@ -1933,7 +1956,7 @@ the corpus is exactly what the collector managed to read.
 
 ### 7.8 The session edge (`parent_session_id`)
 
-**The gap.** `parent_session_id` is empty for all 450,644 rows. OpenCode
+**The gap.** `parent_session_id` is empty for all 451,304 rows. OpenCode
 gives a sub-agent its own session and hangs it under the parent session;
 that edge is designed and not written.
 

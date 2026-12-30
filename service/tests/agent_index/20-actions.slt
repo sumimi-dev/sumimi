@@ -199,6 +199,27 @@ tool_call	2	Edit	call_2	"2026-12-01T10:00:05.000000Z"
 tool_call	3	Bash	call_4	"2026-12-01T10:00:05.000000Z"
 
 
+# ---- B2b. The row's own text — the original, verbatim
+query TTTTTTI
+SELECT type, tool_name,
+       split_part(body, chr(31), 1) AS said,
+       split_part(body, chr(31), 2) AS thought,
+       split_part(body, chr(31), 3) AS asked,
+       split_part(body, chr(31), 4) AS answered,
+       length(body) AS body_bytes
+FROM agent_event
+WHERE session_id = 's-main' AND src_id = 'a1'
+ORDER BY ord, type
+LIMIT 50;
+
+----
+message	null	null	null	null	null	null
+thinking			let me check the files			25
+tool	Bash				a.txt b.txt	14
+tool	Edit				error: no such file	22
+tool	Bash				The user doesn't want to proceed with this tool use.	55
+
+
 # ---- B3. Read one tool call, with its result
 query TTITTTTTTTT
 SELECT tool_name, ts, duration_ms, status,

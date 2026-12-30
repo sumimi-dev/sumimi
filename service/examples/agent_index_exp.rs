@@ -1078,6 +1078,10 @@ fn write_rows(
 /// 4. **The call and its result are two items** joined by `call_id`.
 fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
     let mut app = conn.appender("agent_event")?;
+    // **The turn is the source's own.** Codex writes a `turn_context`
+    // record for every turn, and that record carries the turn's id — the
+    // same id the producer publishes as the turn in its own telemetry.
+    let mut turn_anchor: Option<String> = None;
     let mut app_session = conn.appender("agent_session_fact")?;
     let mut app_version = conn.appender("agent_file_version")?;
     let mut rows = 0u64;
@@ -1201,7 +1205,11 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     )?;
                 }
                 "turn_context" => {
-                    // **The model lives here** — the messages do not carry it.
+                    // **The turn's own id lives here** — and so does the
+                    // model, which the messages do not carry.
+                    if let Some(t) = p.get("turn_id").and_then(Value::as_str) {
+                        turn_anchor = Some(t.to_string());
+                    }
                     if let Some(m) = p.get("model").and_then(Value::as_str) {
                         model = Some(m.to_string());
                     }
@@ -1248,6 +1256,7 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                                 session_id: session.clone(),
                                 src_id: src_id.clone(),
                                 kind: "message".to_string(),
+                        turn_id: turn_anchor.clone(),
                                 msg_type: Some("message".to_string()),
                                 role: Some(role.clone()),
                                 model: model.clone(),
@@ -1286,6 +1295,7 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                                     session_id: session.clone(),
                                     src_id: src_id.clone(),
                                     kind: "text".to_string(),
+                        turn_id: turn_anchor.clone(),
                                     ord: ord as i16,
                                     msg_type: Some("message".to_string()),
                                     role: Some(role.clone()),
@@ -1318,6 +1328,7 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                                     session_id: session.clone(),
                                     src_id: src_id.clone(),
                                     kind: "thinking".to_string(),
+                        turn_id: turn_anchor.clone(),
                                     ord: ord as i16,
                                     msg_type: Some("reasoning".to_string()),
                                     t_thinking: Some(text.to_string()),
@@ -1359,6 +1370,7 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                                 provider: provider.clone(),
                                 session_id: session.clone(),
                                 kind: "tool_call".to_string(),
+                        turn_id: turn_anchor.clone(),
                                 msg_type: Some("function_call".to_string()),
                                 call_id: Some(call_id.clone()),
                                 tool_name: Some(name.clone()),
@@ -1417,6 +1429,7 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                             session_id: session.clone(),
                             src_id: format!("{response_id}_msg"),
                             kind: "message".to_string(),
+                        turn_id: turn_anchor.clone(),
                             msg_type: Some("model_turn".to_string()),
                             role: Some("assistant".to_string()),
                             model: model.clone(),
@@ -1535,6 +1548,8 @@ fn producers(conn: &Connection) -> Result<Vec<(String, i64)>> {
 /// message, exactly where Claude Code puts them.
 fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
     let mut app = conn.appender("agent_event")?;
+    // **The turn is the source's own** -- the user entry's id.
+    let mut turn_anchor: Option<String> = None;
     let mut app_session = conn.appender("agent_session_fact")?;
     let mut app_version = conn.appender("agent_file_version")?;
     let mut rows = 0u64;
@@ -1607,6 +1622,11 @@ fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                 continue;
             }
 
+            // **A user entry starts a turn.**
+            if role == "user" && !src_id.is_empty() {
+                turn_anchor = Some(src_id.clone());
+            }
+
             let usage = m.and_then(|m| m.get("usage"));
             let ug = |k: &str| usage.and_then(|u| u.get(k)).and_then(Value::as_i64).unwrap_or(0);
             let model = m.and_then(|m| m.get("model")).and_then(Value::as_str).map(str::to_string);
@@ -1627,6 +1647,7 @@ fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     src_id: src_id.clone(),
                     src_parent_id: src_parent_id.clone(),
                     kind: "message".to_string(),
+                    turn_id: turn_anchor.clone(),
                     msg_type: Some(etype.clone()),
                     role: Some(role.to_string()),
                     model: model.clone(),
@@ -1659,6 +1680,7 @@ fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     src_id: src_id.clone(),
                     src_parent_id: src_parent_id.clone(),
                     kind: kind.to_string(),
+                    turn_id: turn_anchor.clone(),
                     msg_type: Some(etype.clone()),
                     ts: entry_ts,
                     cwd: Some(header.cwd.clone()),
@@ -1731,6 +1753,7 @@ fn write_pi(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     src_id: src_id.clone(),
                     src_parent_id: src_parent_id.clone(),
                     kind: bkind.to_string(),
+                    turn_id: turn_anchor.clone(),
                     ord,
                     msg_type: Some(etype.clone()),
                     call_id: Some(call_id.to_string()),
@@ -1868,6 +1891,8 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
     let mut app_version = conn.appender("agent_file_version")?;
     let mut rows = 0u64;
     let mut text_bytes = 0u64;
+    // **The turn is the source's own** -- the user message's id.
+    let mut turn_anchor: Option<String> = None;
 
     let has = |name: &str| -> bool {
         sql.query_row(
@@ -1917,6 +1942,7 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                 slug: slug.clone().unwrap_or_default(),
                 parent_session_id: parent.clone(),
                 kind: "meta".to_string(),
+                turn_id: turn_anchor.clone(),
                 msg_type: Some("session".to_string()),
                 cwd: dir.clone(),
                 attrs: Some(
@@ -1942,6 +1968,11 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
             let Ok(d) = serde_json::from_str::<Value>(&data) else { continue };
             msg_time.insert(id.clone(), time_created);
             let (parent, dir, ver) = meta.get(&session).cloned().unwrap_or((None, None, None));
+            // **A user message starts a turn** -- its own id is the anchor.
+            let role = d.get("role").and_then(Value::as_str).unwrap_or_default().to_string();
+            if role == "user" {
+                turn_anchor = Some(id.clone());
+            }
             let tokens = d.get("tokens");
             let tg = |k: &str| tokens.and_then(|t| t.get(k)).and_then(Value::as_i64).unwrap_or(0);
             let cache = tokens.and_then(|t| t.get("cache"));
@@ -1958,6 +1989,7 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                     .to_string(),
                 parent_session_id: parent.clone(),
                 kind: "message".to_string(),
+                turn_id: turn_anchor.clone(),
                 msg_type: Some("message".to_string()),
                 role: d.get("role").and_then(Value::as_str).map(str::to_string),
                 model: d.get("modelID").and_then(Value::as_str).map(str::to_string),
@@ -1999,6 +2031,11 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                 *e
             };
             let (parent, dir, ver) = meta.get(&session).cloned().unwrap_or((None, None, None));
+            // **A user message starts a turn** -- its own id is the anchor.
+            let role = d.get("role").and_then(Value::as_str).unwrap_or_default().to_string();
+            if role == "user" {
+                turn_anchor = Some(id.clone());
+            }
             let ts = msg_time.get(&message_id).copied();
             let ts = ts.and_then(|t| chrono::DateTime::from_timestamp_millis(t).map(|d| d.naive_utc()));
 
@@ -2018,6 +2055,7 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                         src_parent_id: message_id.clone(),
                         parent_session_id: parent.clone(),
                         kind: if is_thinking { "thinking" } else { "text" }.to_string(),
+                        turn_id: turn_anchor.clone(),
                         ord: ord as i16,
                         msg_type: Some("message".to_string()),
                         t_text: if is_thinking { None } else { text.clone() },
@@ -2059,6 +2097,7 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                         src_parent_id: message_id.clone(),
                         parent_session_id: parent.clone(),
                         kind: "tool_call".to_string(),
+                        turn_id: turn_anchor.clone(),
                         ord: ord as i16,
                         msg_type: Some("message".to_string()),
                         call_id: d.get("callID").and_then(Value::as_str).map(str::to_string),
