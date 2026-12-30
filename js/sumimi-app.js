@@ -183,6 +183,29 @@
     'uptime.fieldIgnoreTls': { en: 'Ignore the certificate', zh: '不管证书', ja: '証明書を無視', es: 'Ignorar el certificado' },
     'uptime.fieldDnsType': { en: 'The record', zh: '记录类型', ja: 'レコード種別', es: 'El registro' },
     'uptime.fieldDnsServer': { en: 'The resolver', zh: '解析服务器', ja: 'リゾルバ', es: 'El resolutor' },
+    'uptime.maintenanceTitle': { en: 'Maintenance windows', zh: '维护窗口', ja: 'メンテナンス期間', es: 'Ventanas de mantenimiento' },
+    'uptime.maintenanceSubtitle': { en: 'When the monitors are not judged.', zh: '什么时候不判那些被看着的东西。', ja: '監視を判定しないとき。', es: 'Cuándo no se juzga a los monitores.' },
+    'uptime.noWindows': { en: 'No windows yet.', zh: '还没有维护窗口。', ja: 'まだメンテナンス期間はありません。', es: 'Todavía no hay ventanas.' },
+    'uptime.noWindowsHint': { en: 'Make one above — it can cover several monitors.', zh: '在上面新建一个 —— 它可以罩住好几个。', ja: '上で作れます —— 複数の monitor を覆えます。', es: 'Crea una arriba — puede cubrir varios monitores.' },
+    'uptime.addWindow': { en: 'Make the window', zh: '建这个窗口', ja: '期間を作る', es: 'Crear la ventana' },
+    'uptime.windowOff': { en: 'off', zh: '关了', ja: '停止中', es: 'apagada' },
+    'uptime.windowPause': { en: 'Switch it off', zh: '关掉它', ja: '止める', es: 'Apagarla' },
+    'uptime.windowResume': { en: 'Switch it on', zh: '打开它', ja: '有効にする', es: 'Encenderla' },
+    'uptime.targetsCovered': { en: 'monitors covered', zh: '个被罩住的', ja: '件の monitor', es: 'monitores cubiertos' },
+    'uptime.fieldTitle': { en: 'Name', zh: '名字', ja: '名前', es: 'Nombre' },
+    'uptime.fieldStrategy': { en: 'Strategy', zh: '策略', ja: '方式', es: 'Estrategia' },
+    'uptime.fieldStartDate': { en: 'Starts on', zh: '从哪天开始', ja: '開始日', es: 'Empieza el' },
+    'uptime.fieldEndDate': { en: 'Ends on', zh: '到哪天结束', ja: '終了日', es: 'Termina el' },
+    'uptime.fieldStartTime': { en: 'From', zh: '几点开始', ja: '開始時刻', es: 'Desde' },
+    'uptime.fieldEndTime': { en: 'To', zh: '几点结束', ja: '終了時刻', es: 'Hasta' },
+    'uptime.fieldInterval': { en: 'Every (days)', zh: '每隔（天）', ja: '間隔（日）', es: 'Cada (días)' },
+    'uptime.fieldCron': { en: 'Cron', zh: 'Cron 表达式', ja: 'Cron', es: 'Cron' },
+    'uptime.fieldDuration': { en: 'Each turn lasts (minutes)', zh: '每次持续（分钟）', ja: '1回の上限（分）', es: 'Cada turno dura (minutos)' },
+    'uptime.fieldWeekdays': { en: 'The weekdays', zh: '星期几', ja: '曜日', es: 'Los días' },
+    'uptime.fieldDaysOfMonth': { en: 'The days of the month', zh: '几号', ja: '日付', es: 'Los días del mes' },
+    'uptime.fieldTargets': { en: 'The monitors it covers', zh: '它罩住哪些', ja: '対象の monitor', es: 'Los monitores que cubre' },
+    'uptime.fieldWindowManual': { en: 'It is open while it is on', zh: '开着的时候就是开的', ja: '有効なら常に開いています', es: 'Está abierta mientras esté encendida' },
+    'uptime.manualHint': { en: 'You switch it on and off yourself.', zh: '你自己开开关。', ja: '自分で有効・無効にします。', es: 'La enciendes y apagas tú.' },
     'uptime.statNow': { en: 'Response', zh: '这次的响应', ja: '応答', es: 'Respuesta' },
     'uptime.statAverage': { en: 'Average (24h)', zh: '24 小时平均', ja: '24時間の平均', es: 'Media (24h)' },
     'uptime.stat24h': { en: 'Uptime (24h)', zh: '24 小时可用率', ja: '稼働率 (24時間)', es: 'Disponibilidad (24h)' },
@@ -958,6 +981,10 @@
     uptimeAddOpen: false,
     /** **The changes** — the table on the right. */
     uptimeEvents: [],
+    /** **The maintenance windows.** */
+    uptimeWindows: [],
+    /** **The strategies a window can have.** */
+    uptimeStrategies: [],
     /** **The monitor's own page's data** — the stats and the addresses. */
     uptimeTarget: null,
     /** **The groups that are folded away** — the reader's own choice. */
@@ -2700,7 +2727,13 @@
           target: '_blank',
           rel: 'noreferrer',
           title: t('uptime.statusPageHint')
-        }, [icon('wall'), el('span', { text: t('uptime.statusPage') })])
+        }, [icon('wall'), el('span', { text: t('uptime.statusPage') })]),
+        // **The maintenance windows have their own page.**
+        el('a', {
+          class: 'side-link',
+          href: '/uptime/maintenance',
+          title: t('uptime.maintenanceTitle')
+        }, [el('span', { text: t('uptime.maintenanceTitle') })])
       ]),
       // **The views** — the global first, then the summaries. They are in
       // the bar on the left (the same bar the navigation is in), so the page
@@ -2998,7 +3031,12 @@
       return;
     }
     if (state.view === 'uptime') {
-      uptime.renderUptime();
+      // **The maintenance windows have their own page.**
+      if (/\/uptime\/maintenance\/?$/.test(window.location.pathname || '')) {
+        uptime.renderUptimeMaintenance();
+      } else {
+        uptime.renderUptime();
+      }
       return;
     }
     if (state.view === 'otel') {
@@ -8571,6 +8609,10 @@
       state.view = 'uptime';
       if (uptime.readPath) uptime.readPath();
     }
+    // **The maintenance windows have their own page.**
+    if (/\/uptime\/maintenance\/?$/.test(window.location.pathname || '')) {
+      state.view = 'uptime';
+    }
     startClock();
 
     // **The page in the address is the one that opens** ⇒ ⇒ ⇒ (the wall was
@@ -8579,8 +8621,12 @@
     // for a while ⇒ ⇒ ⇒) ⇒ ⇒ ⇒.
     debug.then(function () {
     if (state.view === 'uptime') {
-      uptime.openUptime();
-      scheduleRefresh();
+      if (/\/uptime\/maintenance\/?$/.test(window.location.pathname || '')) {
+        uptime.renderUptimeMaintenance();
+      } else {
+        uptime.openUptime();
+        scheduleRefresh();
+      }
     } else if (state.view === 'otel') {
       openOtel();
       scheduleRefresh();

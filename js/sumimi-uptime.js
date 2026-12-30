@@ -49,6 +49,7 @@
     theKit.ready({
       openUptime: openUptime,
       loadUptime: loadUptime,
+      renderUptimeMaintenance: renderUptimeMaintenance,
       paintUptime: paintUptime,
       renderUptime: renderUptime,
       uptimeBuckets: uptimeBuckets,
@@ -111,6 +112,214 @@
     paintUptime();
     if (target) paintUptimeTarget();
     loadUptimeEvents();
+  }
+
+  /**
+   * **The maintenance windows** — the list, and the form to make one.
+   *
+   * **The six strategies** (Kuma's) ⇒ ⇒ — and the fields of the form are
+   * the ones the chosen strategy needs ⇒ ⇒.
+   */
+  function renderUptimeMaintenance() {
+    var wallRoot = kit.getWallRoot();
+    if (!wallRoot) return;
+    clear(wallRoot);
+    wallRoot.className = 'wall is-uptime';
+
+    var body = el('div', { class: 'page-body' });
+    wallRoot.appendChild(body);
+    var inner = el('div', { class: 'page-body-inner' });
+    body.appendChild(inner);
+
+    inner.appendChild(el('div', { class: 'uptime-head' }, [
+      el('div', { class: 'uptime-head-text' }, [
+        el('h2', { class: 'uptime-head-title', text: t('uptime.maintenanceTitle') }),
+        el('p', { class: 'wall-sub', text: t('uptime.maintenanceSubtitle') })
+      ])
+    ]));
+
+    var col = el('section', { class: 'uptime-col' });
+    col.appendChild(el('div', { class: 'uptime-add-holder', id: 'sumimi-uptime-window' }));
+    col.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-windows' }));
+    inner.appendChild(col);
+
+    loadUptimeMaintenance();
+  }
+
+  /** **The windows** — the server's. */
+  function loadUptimeMaintenance() {
+    return request('/api/uptime/maintenance').then(function (answer) {
+      state.uptimeWindows = (answer && answer.windows) || [];
+      state.uptimeStrategies = (answer && answer.strategies) || [];
+      paintUptimeMaintenance();
+    }).catch(function () {
+      state.uptimeWindows = [];
+      paintUptimeMaintenance();
+    });
+  }
+
+  /** **The windows on the screen** — the list, and the form. */
+  function paintUptimeMaintenance() {
+    paintUptimeWindowForm();
+    var holder = document.getElementById('sumimi-uptime-windows');
+    if (!holder) return;
+    clear(holder);
+    var windows = state.uptimeWindows || [];
+    if (!windows.length) {
+      holder.appendChild(el('div', { class: 'empty' }, [
+        el('p', { class: 'empty-title', text: t('uptime.noWindows') }),
+        el('p', { class: 'empty-hint', text: t('uptime.noWindowsHint') })
+      ]));
+      return;
+    }
+    windows.forEach(function (window) {
+      var targets = (window.targets || []).length;
+      holder.appendChild(el('div', { class: 'uptime-window' }, [
+        el('div', { class: 'uptime-window-head' }, [
+          el('span', { class: 'uptime-window-title', text: window.title }),
+          el('span', { class: 'uptime-window-strategy', text: window.strategy }),
+          window.active ? null : el('span', { class: 'uptime-window-off', text: t('uptime.windowOff') })
+        ]),
+        el('p', { class: 'uptime-window-facts', text: num(targets) + ' ' + t('uptime.targetsCovered') }),
+        el('div', { class: 'uptime-window-tools' }, [
+          el('button', {
+            type: 'button',
+            class: 'btn btn-sm',
+            text: window.active ? t('uptime.windowPause') : t('uptime.windowResume'),
+            onclick: function () {
+              window.active = !window.active;
+              request('/api/uptime/maintenance', {
+                method: 'POST',
+                body: window
+              }).then(function () { loadUptimeMaintenance(); }).catch(function () {});
+            }
+          }),
+          el('button', {
+            type: 'button',
+            class: 'btn btn-sm',
+            text: t('uptime.remove'),
+            onclick: function () {
+              request('/api/uptime/maintenance/' + encodeURIComponent(window.id), { method: 'DELETE' })
+                .then(function () { loadUptimeMaintenance(); })
+                .catch(function () {});
+            }
+          })
+        ])
+      ]));
+    });
+  }
+
+  /**
+   * **The form to make a window** — the fields the chosen strategy needs.
+   */
+  function paintUptimeWindowForm() {
+    var holder = document.getElementById('sumimi-uptime-window');
+    if (!holder) return;
+    clear(holder);
+    var strategies = state.uptimeStrategies || [];
+    if (!strategies.length) return;
+    var chosen = state.uptimeWindowStrategy || strategies[0];
+
+    var field = function (label, input) {
+      return el('label', { class: 'uptime-field' }, [el('span', { class: 'uptime-field-label', text: label }), input]);
+    };
+    var input = function (key, value, type) {
+      return el('input', {
+        type: type || 'text',
+        class: 'field-input',
+        value: value === undefined || value === null ? '' : String(value),
+        'data-key': key,
+        autocomplete: 'off'
+      });
+    };
+    var title = input('title', '');
+    var strategy = el('select', {
+      class: 'field-input',
+      'data-key': 'strategy',
+      // **The fields are the ones the strategy needs** — so the form is
+      // drawn again when the strategy changes.
+      onchange: function (event) {
+        state.uptimeWindowStrategy = event.target.value;
+        paintUptimeWindowForm();
+      }
+    }, strategies.map(function (one) {
+      return el('option', { value: one, text: one, selected: one === chosen });
+    }));
+    var start = input('startDate', '');
+    var end = input('endDate', '');
+    var startTime = input('startTime', '');
+    var endTime = input('endTime', '');
+    var interval = input('intervalDay', 1, 'number');
+    var cron = input('cron', '');
+    var duration = input('duration', 60, 'number');
+    var weekdays = input('weekdays', '');
+    var days = input('daysOfMonth', '');
+    var targets = el('select', { class: 'field-input', 'data-key': 'targets', multiple: true },
+      uptimeTargets().map(function (target) {
+        return el('option', { value: target.id, text: target.name || target.id });
+      }));
+
+    var fields = [
+      field(t('uptime.fieldTitle'), title),
+      field(t('uptime.fieldStrategy'), strategy)
+    ];
+    if (chosen === 'single') {
+      fields.push(field(t('uptime.fieldStartDate'), start));
+      fields.push(field(t('uptime.fieldEndDate'), end));
+    }
+    if (chosen === 'manual') {
+      fields.push(field(t('uptime.fieldWindowManual'), el('span', { class: 'uptime-hint', text: t('uptime.manualHint') })));
+    }
+    if (chosen === 'cron') {
+      fields.push(field(t('uptime.fieldCron'), cron));
+      fields.push(field(t('uptime.fieldDuration'), duration));
+    }
+    if (chosen === 'recurring-interval') {
+      fields.push(field(t('uptime.fieldStartDate'), start));
+      fields.push(field(t('uptime.fieldInterval'), interval));
+      fields.push(field(t('uptime.fieldStartTime'), startTime));
+      fields.push(field(t('uptime.fieldEndTime'), endTime));
+    }
+    if (chosen === 'recurring-weekday') {
+      fields.push(field(t('uptime.fieldWeekdays'), weekdays));
+      fields.push(field(t('uptime.fieldStartTime'), startTime));
+      fields.push(field(t('uptime.fieldEndTime'), endTime));
+    }
+    if (chosen === 'recurring-day-of-month') {
+      fields.push(field(t('uptime.fieldDaysOfMonth'), days));
+      fields.push(field(t('uptime.fieldStartTime'), startTime));
+      fields.push(field(t('uptime.fieldEndTime'), endTime));
+    }
+    fields.push(field(t('uptime.fieldTargets'), targets));
+
+    holder.appendChild(el('form', {
+      class: 'uptime-settings',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var chosenTargets = Array.from(targets.selectedOptions || []).map(function (option) { return option.value; });
+        var body = {
+          title: title.value.trim(),
+          strategy: strategy.value,
+          active: true,
+          startDate: start.value.trim() || undefined,
+          endDate: end.value.trim() || undefined,
+          startTime: startTime.value.trim(),
+          endTime: endTime.value.trim(),
+          intervalDay: Number(interval.value || 1),
+          cron: cron.value.trim(),
+          duration: Number(duration.value || 0),
+          weekdays: weekdays.value.split(',').map(function (day) { return day.trim(); }).filter(function (day) { return !!day; }),
+          daysOfMonth: days.value.split(',').map(function (day) { return Number(day.trim()); }).filter(function (day) { return !!day; }),
+          targets: chosenTargets
+        };
+        request('/api/uptime/maintenance', { method: 'POST', body: body })
+          .then(function () { loadUptimeMaintenance(); })
+          .catch(function (error) { sayError(error); });
+      }
+    }, [
+      el('div', { class: 'uptime-settings-grid' }, fields),
+      el('button', { type: 'submit', class: 'btn btn-primary', text: t('uptime.addWindow') })
+    ]));
   }
 
   /**

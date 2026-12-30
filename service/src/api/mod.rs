@@ -709,6 +709,8 @@ pub fn router(state: AppState) -> Router {
         // **A monitor has its own page** — its settings, its addresses, its
         // recent checks. The bar on the left stays (Kuma's shape).
         .route("/uptime/{id}", get(crate::static_files::index))
+        // **The maintenance windows have their own page.**
+        .route("/uptime/maintenance", get(crate::static_files::index))
         // **The status page** — the outside's answer, and it is public.
         .route("/status", get(crate::status_page::page))
         .fallback(get(crate::static_files::not_found))
