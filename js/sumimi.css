@@ -5073,3 +5073,135 @@ p {
   flex-direction: column;
   gap: 8px;
 }
+
+/* --- the facet: the values of one attribute --------------------------------- */
+
+.otel-facet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.otel-facet-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.otel-facet-attribute {
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  padding: 3px 8px;
+}
+
+.otel-facet-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.otel-facet-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+
+.otel-facet-value:hover {
+  border-color: var(--accent-line);
+  color: var(--text);
+}
+
+.otel-facet-name {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.otel-facet-count {
+  color: var(--text-faint);
+}
+
+.otel-facet-change {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.otel-facet-change.is-up {
+  color: var(--pos);
+}
+
+.otel-facet-change.is-down {
+  color: var(--neg);
+}
+
+.otel-facet-change.is-flat {
+  color: var(--text-faint);
+}
+
+.otel-facet-empty {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+  padding: 2px 2px 6px;
+}
+
+/* --- the chains: the trace search ------------------------------------------ */
+
+.otel-traces {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+}
+
+.otel-trace-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 10px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-micro);
+  text-align: left;
+  cursor: pointer;
+}
+
+.otel-trace-row:hover {
+  border-color: var(--blue-line);
+  color: var(--text);
+}
+
+.otel-trace-row.is-on {
+  border-color: var(--accent-line);
+}
+
+.otel-trace-name {
+  font-family: var(--mono);
+  font-weight: 600;
+  flex: 1 1 auto;
+}
+
+.otel-trace-service {
+  color: var(--blue-fg);
+}
+
+.otel-trace-count {
+  color: var(--text-faint);
+}
+
+.otel-trace-errors {
+  color: var(--neg);
+  font-weight: 600;
+}

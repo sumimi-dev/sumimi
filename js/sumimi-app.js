@@ -149,6 +149,14 @@
     'otel.filterService': { en: 'the service', zh: '服务', ja: 'サービス', es: 'el servicio' },
     'otel.filterAll': { en: 'all the services', zh: '全部服务', ja: 'すべてのサービス', es: 'todos los servicios' },
     'otel.searchPlaceholder': { en: 'search the bodies', zh: '搜索正文', ja: '本文を検索', es: 'buscar en los cuerpos' },
+    'otel.filterPlaceholder': { en: 'the conditions: http.status_code >= 500', zh: '条件：http.status_code >= 500', ja: '条件: http.status_code >= 500', es: 'las condiciones: http.status_code >= 500' },
+    'otel.facet': { en: 'the values of', zh: '取值', ja: '値', es: 'los valores de' },
+    'otel.facetEmpty': { en: 'Nothing to group by here', zh: '这里没有可分组的值', ja: 'ここでグループできる値がありません', es: 'Nada que agrupar aquí' },
+    'otel.facetUse': { en: 'Filter by this value', zh: '按这个值筛选', ja: 'この値でフィルタ', es: 'Filtrar por este valor' },
+    'otel.compare': { en: 'the change', zh: '变化', ja: '変化', es: 'el cambio' },
+    'otel.tabTraces': { en: 'Traces', zh: '链路', ja: 'トレース', es: 'Trazas' },
+    'otel.traces': { en: 'The traces', zh: '链路', ja: 'トレース', es: 'Las trazas' },
+    'otel.tracesEmpty': { en: 'No chains in this window', zh: '这个窗口里没有链路', ja: 'このウィンドウにトレースはありません', es: 'No hay trazas en esta ventana' },
     'otel.clearFilters': { en: 'clear the filters', zh: '清除筛选', ja: 'フィルタを解除', es: 'quitar los filtros' },
     'otel.showing': { en: 'The newest {shown} of {total}', zh: '最新的 {shown} 条，共 {total} 条', ja: '最新 {shown} 件（全 {total} 件）', es: 'Los {shown} más recientes de {total}' },
     'otel.showingFiltered': { en: 'The newest {shown} of {total} in the window — the filters narrow the list', zh: '窗口内最新的 {shown} 条，共 {total} 条 —— 筛选条件缩小了列表', ja: 'ウィンドウ内の最新 {shown} 件（全 {total} 件）— フィルタで一覧は狭まる', es: 'Los {shown} más recientes de {total} en la ventana — los filtros acortan la lista' },
@@ -977,6 +985,15 @@
     otelSeverities: [],
     /** The text the reader searches the bodies for. */
     otelSearch: '',
+    /** **The reader's own conditions** ⇒ ⇒ — the filter's own language ⇒ ⇒
+     * ⇒ — `http.status_code >= 500 and http.route = /checkout` ⇒ ⇒ ⇒. */
+    otelFilter: '',
+    /** **The facet** ⇒ ⇒ — the values of one attribute, and their counts ⇒
+     * ⇒ ⇒ — and the comparison with the window before ⇒ ⇒ ⇒. */
+    otelFacet: { attribute: 'http.route', values: [], attributes: [] },
+    otelCompare: null,
+    /** **The chains of the window** ⇒ ⇒ — the trace search ⇒ ⇒ ⇒. */
+    otelTraces: [],
     /** The metric whose series is on screen. */
     otelMetric: '',
     /** Which of the two panes of the right column is open: 'logs' or 'metrics'. */
@@ -1913,6 +1930,7 @@
       });
     }
     if (params.q) state.otelSearch = params.q;
+    if (params.filter) state.otelFilter = params.filter;
     if (params.trace) state.otelTrace = params.trace;
     if (params.metric) state.otelMetric = params.metric;
     if (params.panel === 'metrics') state.otelPanel = 'metrics';
@@ -1991,6 +2009,7 @@
         parts.push('sev=' + state.otelSeverities.join(','));
       }
       if (state.otelSearch) parts.push('q=' + encodeURIComponent(state.otelSearch));
+      if (state.otelFilter) parts.push('filter=' + encodeURIComponent(state.otelFilter));
       if (state.otelTrace) parts.push('trace=' + encodeURIComponent(state.otelTrace));
       if (state.otelMetric) parts.push('metric=' + encodeURIComponent(state.otelMetric));
       if (state.otelPanel === 'metrics') parts.push('panel=metrics');
@@ -5533,6 +5552,7 @@
 
   /** **The search's own timer** ⇒ ⇒ — the list waits before it asks again. */
   var otelSearchTimer = null;
+  var otelFilterTimer = null;
 
   /**
    * **Where the list is scrolled to** ⇒ ⇒ — it is kept across the repaints
@@ -5597,6 +5617,9 @@
     // **The logs** — the newest of them, and the cursor to the next page.
     var logPane = el('div', { class: 'otel-pane', id: 'sumimi-otel-pane-logs' });
     logPane.appendChild(otelFilters());
+    // **The facet** ⇒ ⇒ — the values of one attribute, and their counts ⇒ ⇒
+    // ⇒ — and the comparison with the window before ⇒ ⇒ ⇒.
+    logPane.appendChild(otelFacetPanel());
     logPane.appendChild(el('div', { class: 'otel-trace', id: 'sumimi-otel-trace' }));
     logPane.appendChild(el('div', { class: 'otel-logs', id: 'sumimi-otel-logs' }));
     // **The foot of the list** ⇒ ⇒ — what it is showing, and the cursor ⇒ ⇒
@@ -5608,6 +5631,11 @@
     var metricPane = el('div', { class: 'otel-pane', id: 'sumimi-otel-pane-metrics' });
     metricPane.appendChild(el('div', { class: 'otel-metrics', id: 'sumimi-otel-metrics' }));
     col.appendChild(metricPane);
+    // **The chains** — the trace search ⇒ ⇒ — and they are a tab and not a
+    // section ⇒ ⇒ (a third block under the list would push it down) ⇒ ⇒ ⇒.
+    var tracePane = el('div', { class: 'otel-pane', id: 'sumimi-otel-pane-traces' });
+    tracePane.appendChild(el('div', { class: 'otel-traces', id: 'sumimi-otel-traces' }));
+    col.appendChild(tracePane);
     main.appendChild(col);
 
     paintOtel();
@@ -5620,9 +5648,47 @@
    * page's reason to exist ⇒ ⇒ ⇒ (a third block under the list would push
    * it down again ⇒ ⇒ ⇒ — the thing the owner complained about) ⇒ ⇒ ⇒.
    */
+  /**
+   * **The facet** — the values of one attribute, and their counts.
+   *
+   * ⇒ ⇒ **The attribute is the reader's choice** ⇒ ⇒ — and the list is the
+   * white list the server gives ⇒ ⇒ ⇒ — because only those may be grouped
+   * by ⇒ ⇒ ⇒.
+   */
+  function otelFacetPanel() {
+    var picker = el('select', {
+      class: 'field-input otel-facet-attribute',
+      id: 'sumimi-otel-facet-attribute',
+      'aria-label': t('otel.facet')
+    });
+    picker.addEventListener('change', function () {
+      state.otelFacet.attribute = picker.value;
+      state.otelCompare = null;
+      writeHashState();
+      loadOtelFacet();
+    });
+
+    var compare = el('button', {
+      type: 'button',
+      class: 'btn btn-ghost btn-sm otel-compare',
+      text: t('otel.compare'),
+      onclick: function () { loadOtelCompare(); }
+    });
+
+    return el('div', { class: 'otel-facet', id: 'sumimi-otel-facet' }, [
+      el('div', { class: 'otel-facet-head' }, [
+        el('span', { class: 'otel-filter-label', text: t('otel.facet') }),
+        picker,
+        compare
+      ]),
+      el('div', { class: 'otel-facet-values', id: 'sumimi-otel-facet-values' })
+    ]);
+  }
+
   function otelTabs() {
     var tabs = el('div', { class: 'otel-tabs', role: 'tablist' });
-    [['logs', 'otel.tabLogs', 'otel.logs'], ['metrics', 'otel.tabMetrics', 'otel.metrics']]
+    [['logs', 'otel.tabLogs', 'otel.logs'], ['metrics', 'otel.tabMetrics', 'otel.metrics'],
+     ['traces', 'otel.tabTraces', 'otel.traces']]
       .forEach(function (pair) {
         tabs.appendChild(el('button', {
           type: 'button',
@@ -5644,7 +5710,7 @@
    * address ⇒ ⇒ (a view can be shared ⇒ ⇒ ⇒).
    */
   function otelSetPanel(name) {
-    state.otelPanel = (name === 'metrics') ? 'metrics' : 'logs';
+    state.otelPanel = (name === 'metrics' || name === 'traces') ? name : 'logs';
     writeHashState();
     otelSyncPanes();
     // **The curve is drawn in the box it is given** ⇒ ⇒ — and the box only
@@ -5654,15 +5720,14 @@
 
   /** **Which pane is open** ⇒ ⇒ — the tabs and the panes agree. */
   function otelSyncPanes() {
-    var metrics = state.otelPanel === 'metrics';
-    var logPane = document.getElementById('sumimi-otel-pane-logs');
-    var metricPane = document.getElementById('sumimi-otel-pane-metrics');
-    if (logPane) logPane.classList.toggle('is-on', !metrics);
-    if (metricPane) metricPane.classList.toggle('is-on', metrics);
-    ['logs', 'metrics'].forEach(function (name) {
+    var panel = state.otelPanel === 'metrics' ? 'metrics' :
+      (state.otelPanel === 'traces' ? 'traces' : 'logs');
+    ['logs', 'metrics', 'traces'].forEach(function (name) {
+      var pane = document.getElementById('sumimi-otel-pane-' + name);
+      if (pane) pane.classList.toggle('is-on', name === panel);
       var tab = document.getElementById('sumimi-otel-tab-' + name);
       if (!tab) return;
-      var on = (name === 'metrics') === metrics;
+      var on = name === panel;
       tab.classList.toggle('is-on', on);
       tab.setAttribute('aria-selected', on ? 'true' : 'false');
     });
@@ -5708,6 +5773,27 @@
       }, 350);
     });
 
+    // **The reader's own conditions** ⇒ ⇒ — the filter's own language ⇒ ⇒
+    // ⇒ — and it is the same box the search is in ⇒ ⇒ ⇒ (one place to say
+    // what the reader wants) ⇒ ⇒ ⇒.
+    var filter = el('input', {
+      type: 'search',
+      class: 'field-input otel-search',
+      id: 'sumimi-otel-filter',
+      value: state.otelFilter,
+      placeholder: t('otel.filterPlaceholder'),
+      'aria-label': t('otel.filterPlaceholder')
+    });
+    filter.addEventListener('input', function () {
+      state.otelFilter = filter.value;
+      if (otelFilterTimer) window.clearTimeout(otelFilterTimer);
+      otelFilterTimer = window.setTimeout(function () {
+        writeHashState();
+        loadOtelLogs(true);
+        loadOtelFacet();
+      }, 400);
+    });
+
     var clear = el('button', {
       type: 'button',
       class: 'btn btn-ghost btn-sm otel-clear',
@@ -5724,6 +5810,7 @@
         chips
       ]),
       el('div', { class: 'otel-filter-group' }, [search]),
+      el('div', { class: 'otel-filter-group' }, [filter]),
       clear
     ]);
   }
@@ -5733,11 +5820,105 @@
     paintOtelTiles();
     paintOtelShape();
     paintOtelFilters();
+    paintOtelFacet();
     paintOtelServices();
     otelTraceHeader();
     paintOtelLogs();
     paintOtelMetrics();
+    paintOtelTraces();
     otelSyncPanes();
+  }
+
+  /**
+   * **The facet** — the values of one attribute, and their counts.
+   *
+   * ⇒ ⇒ **The change is beside the count** ⇒ ⇒ — when the comparison is on
+   * ⇒ ⇒ ⇒ — and the biggest rise is first ⇒ ⇒ ⇒.
+   */
+  function paintOtelFacet() {
+    var picker = document.getElementById('sumimi-otel-facet-attribute');
+    if (picker) {
+      var attributes = state.otelFacet.attributes || [];
+      if (picker.options.length !== attributes.length) {
+        clear(picker);
+        attributes.forEach(function (name) {
+          picker.appendChild(el('option', { value: name, text: name }));
+        });
+      }
+      picker.value = state.otelFacet.attribute;
+    }
+    var host = document.getElementById('sumimi-otel-facet-values');
+    if (!host) return;
+    clear(host);
+    var values = state.otelFacet.values || [];
+    var changes = {};
+    (state.otelCompare || []).forEach(function (row) {
+      changes[row.value] = row.change;
+    });
+    if (!values.length) {
+      host.appendChild(el('div', { class: 'otel-facet-empty', text: t('otel.facetEmpty') }));
+      return;
+    }
+    values.forEach(function (value) {
+      var change = changes[value.value];
+      var row = el('button', {
+        type: 'button',
+        class: 'otel-facet-value',
+        title: t('otel.facetUse'),
+        onclick: function () { otelFilterBy(value.value); }
+      });
+      row.appendChild(el('span', { class: 'otel-facet-name', text: value.value }));
+      row.appendChild(el('span', { class: 'otel-facet-count', text: String(value.records) }));
+      if (change !== undefined) {
+        row.appendChild(el('span', {
+          class: 'otel-facet-change is-' + (change > 0 ? 'up' : (change < 0 ? 'down' : 'flat')),
+          text: (change > 0 ? '+' : '') + String(change)
+        }));
+      }
+      host.appendChild(row);
+    });
+  }
+
+  /**
+   * **The chains of the window** — the trace search.
+   */
+  function paintOtelTraces() {
+    var host = document.getElementById('sumimi-otel-traces');
+    if (!host) return;
+    clear(host);
+    var chains = state.otelTraces || [];
+    if (!chains.length) {
+      host.appendChild(el('div', { class: 'otel-facet-empty', text: t('otel.tracesEmpty') }));
+      return;
+    }
+    chains.forEach(function (chain) {
+      var row = el('button', {
+        type: 'button',
+        class: 'otel-trace-row' + (state.otelTrace === chain.trace_id ? ' is-on' : ''),
+        onclick: function () { otelFollowTrace(chain.trace_id); }
+      });
+      row.appendChild(el('span', { class: 'otel-trace-name', text: chain.name || chain.trace_id }));
+      row.appendChild(el('span', { class: 'otel-trace-service', text: chain.service || '' }));
+      row.appendChild(el('span', {
+        class: 'otel-trace-count',
+        text: t('otel.traceSpans', { n: chain.spans })
+      }));
+      if (chain.errors) {
+        row.appendChild(el('span', { class: 'otel-trace-errors', text: String(chain.errors) }));
+      }
+      host.appendChild(row);
+    });
+  }
+
+  /**
+   * **Filter by a value** ⇒ ⇒ — the filter's own language ⇒ ⇒ ⇒ — and the
+   * value is quoted ⇒ ⇒ ⇒ (it may hold spaces) ⇒ ⇒ ⇒.
+   */
+  function otelFilterBy(value) {
+    state.otelFilter = state.otelFacet.attribute + ' = "' + String(value).replace(/"/g, '\\"') + '"';
+    writeHashState();
+    loadOtelLogs(true);
+    loadOtelFacet();
   }
 
   /**
@@ -6998,6 +7179,9 @@
 
   /** **Let every filter go.** */
   function otelClearFilters() {
+    // **The reader's own conditions go with the rest** ⇒ ⇒ — they are one
+    // filter and not two ⇒ ⇒ ⇒.
+    state.otelFilter = '';
     // **The view stays** ⇒ ⇒ — the filters are what go ⇒ ⇒ ⇒ — and the
     // reader goes back to the whole instance by hand ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒
     // ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
@@ -7005,8 +7189,11 @@
     state.otelSearch = '';
     var search = document.getElementById('sumimi-otel-search');
     if (search) search.value = '';
+    var filter = document.getElementById('sumimi-otel-filter');
+    if (filter) filter.value = '';
     writeHashState();
     loadOtelLogs(true);
+    loadOtelFacet();
     paintOtel();
   }
 
@@ -7185,6 +7372,14 @@
         return loadOtelMetricNames();
       })
       .then(function () {
+        // **The facet and the chains** ⇒ ⇒ — they are the page's own
+        // questions ⇒ ⇒ ⇒ — and they are asked for with it ⇒ ⇒ ⇒.
+        return loadOtelFacet();
+      })
+      .then(function () {
+        return loadOtelTraces();
+      })
+      .then(function () {
         state.otel.loading = false;
         if (shapeless) otelUseFixture();
         paintOtel();
@@ -7236,6 +7431,10 @@
       path += '&severities=' + numbers.join(',');
     }
     if (state.otelSearch) path += '&q=' + encodeURIComponent(state.otelSearch);
+    // **The reader's own conditions** ⇒ ⇒ — the filter's own language ⇒ ⇒
+    // ⇒ — and the server says what is wrong with it when it cannot be read
+    // ⇒ ⇒ ⇒.
+    if (state.otelFilter) path += '&filter=' + encodeURIComponent(state.otelFilter);
     if (!reset && state.otel.next) path += '&before=' + state.otel.next;
 
     return request(path).then(function (answer) {
@@ -7256,6 +7455,69 @@
       }
       paintOtelLogs();
       otelTraceHeader();
+    });
+  }
+
+  /**
+   * **The facet** — the values of one attribute, and their counts.
+   *
+   * ⇒ ⇒ **The reader's own conditions narrow it too** ⇒ ⇒ — the facet is
+   * asked the same question as the page of records ⇒ ⇒ ⇒.
+   */
+  function loadOtelFacet() {
+    var window = state.otel.window || rangeWindow();
+    var path = '/api/otel/facet?signal=logs&attribute=' +
+      encodeURIComponent(state.otelFacet.attribute) +
+      '&startAt=' + window.start + '&endAt=' + window.end + '&limit=20';
+    if (state.otelFilter) path += '&filter=' + encodeURIComponent(state.otelFilter);
+    return request(path).then(function (answer) {
+      state.otelFacet.values = (answer && answer.values) || [];
+      if (answer && answer.attributes) state.otelFacet.attributes = answer.attributes;
+      paintOtelFacet();
+    }).catch(function (error) {
+      trace('✗ the facet: ' + errorMessage(error));
+      state.otelFacet.values = [];
+      paintOtelFacet();
+    });
+  }
+
+  /**
+   * **The comparison** — the values of one attribute, and what changed.
+   *
+   * ⇒ ⇒ **The window before is the one just before** ⇒ ⇒ — just as long ⇒ ⇒
+   * ⇒ — and the reader may name another one ⇒ ⇒ ⇒.
+   */
+  function loadOtelCompare() {
+    var window = state.otel.window || rangeWindow();
+    var path = '/api/otel/compare?signal=logs&attribute=' +
+      encodeURIComponent(state.otelFacet.attribute) +
+      '&startAt=' + window.start + '&endAt=' + window.end;
+    if (state.otelFilter) path += '&filter=' + encodeURIComponent(state.otelFilter);
+    return request(path).then(function (answer) {
+      state.otelCompare = (answer && answer.values) || [];
+      paintOtelFacet();
+    }).catch(function (error) {
+      trace('✗ the comparison: ' + errorMessage(error));
+    });
+  }
+
+  /**
+   * **The chains of the window** — the trace search.
+   *
+   * ⇒ ⇒ **The reader does not have to know the trace's id** ⇒ ⇒ — that is
+   * the point of the search ⇒ ⇒ ⇒.
+   */
+  function loadOtelTraces() {
+    var window = state.otel.window || rangeWindow();
+    var path = '/api/otel/traces?startAt=' + window.start + '&endAt=' + window.end + '&limit=50';
+    if (state.otelFilter) path += '&filter=' + encodeURIComponent(state.otelFilter);
+    return request(path).then(function (answer) {
+      state.otelTraces = (answer && answer.traces) || [];
+      paintOtelTraces();
+    }).catch(function (error) {
+      trace('✗ the chains: ' + errorMessage(error));
+      state.otelTraces = [];
+      paintOtelTraces();
     });
   }
 

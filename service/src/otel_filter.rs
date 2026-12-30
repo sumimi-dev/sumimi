@@ -206,6 +206,15 @@ pub fn column_of(signal: Signal, key: &str) -> Option<&'static str> {
     }
 }
 
+/// **The fields of the record** ⇒ ⇒ — the ones the reader may group by ⇒ ⇒
+/// ⇒ — and there is one ⇒ ⇒ ⇒ — the event's name ⇒ ⇒ ⇒.
+pub fn fields_of(signal: Signal) -> Vec<&'static str> {
+    match signal {
+        Signal::Logs => vec!["event_name"],
+        _ => Vec::new(),
+    }
+}
+
 /// **Which map is this attribute's value in?**
 ///
 /// ⇒ ⇒ **The list says** ⇒ ⇒ — a text attribute is in the text map and a

@@ -1064,6 +1064,16 @@ pub async fn facet(
     request.facet_signal = Some(signal);
     request.facet_attribute = Some(attribute.clone());
     request.limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    // **The list the reader may choose from** ⇒ ⇒ — the white list and the
+    // fields of the record ⇒ ⇒ ⇒.
+    let list = crate::otel_filter::whitelist(signal);
+    let attributes: Vec<String> = list
+        .text
+        .iter()
+        .chain(list.number.iter())
+        .chain(crate::otel_filter::fields_of(signal).iter())
+        .map(|name| name.to_string())
+        .collect();
     let values = state
         .storage
         .otel_facet(&request)
@@ -1071,6 +1081,9 @@ pub async fn facet(
     Ok(Json(serde_json::json!({
         "signal": signal.name(),
         "attribute": attribute,
+        // **The list the reader may choose from** ⇒ ⇒ — the white list ⇒ ⇒
+        // ⇒ — and the fields of the record are in it too ⇒ ⇒ ⇒.
+        "attributes": attributes,
         "values": values,
     })))
 }
