@@ -20,6 +20,8 @@ to the artefact) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 | v0.19.1 | aarch64-apple-darwin | Apple's clang | 84,321,088 B | 16,762,160 B | 74 ms | 306,894 B | ok |
 | v0.20.0 | aarch64-apple-darwin | zig | 81,923,040 B | 16,343,044 B | 88 ms | 306,894 B | ok |
 | v0.20.0 | x86_64-apple-darwin | zig | 81,856,304 B | 17,692,276 B | 161 ms | 306,894 B | ok |
+| v0.22.0 | aarch64-apple-darwin | Apple's clang | 76,002,192 B | 15,285,084 B | — | 306,894 B | ok |
+| v0.23.0 | aarch64-apple-darwin | Apple's clang | 85,181,936 B | 19,077,560 B | 61 ms | 306,894 B | ok |
 
 **How to read it.**
 
