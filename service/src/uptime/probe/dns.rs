@@ -5,14 +5,20 @@ use std::net::ToSocketAddrs;
 use std::time::{Duration, Instant};
 
 use super::{host_of, Observation, Probe};
-use crate::uptime::Rules;
+use crate::uptime::{Rules, Settings};
 
 impl Probe for Dns {
     fn kind(&self) -> &'static str {
         "dns"
     }
 
-    fn ask(&self, address: &str, _rules: &Rules, _timeout: Duration) -> Observation {
+    fn ask(
+        &self,
+        address: &str,
+        _rules: &Rules,
+        _settings: &Settings,
+        _timeout: Duration,
+    ) -> Observation {
         let started = Instant::now();
         let host = host_of(address);
         if host.is_empty() {

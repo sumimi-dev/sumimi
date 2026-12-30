@@ -1153,6 +1153,9 @@ pub fn uptime_kuma(
             tags: serde_json::to_string(&monitor.tags).unwrap_or_default(),
             // **Kuma has no groups in its export** — the tree is ours.
             parent_id: String::new(),
+            description: String::new(),
+            weight: 2000,
+            settings: String::new(),
         };
         // **The target is registered in the control plane** — the watched
         // servers live there, beside the accounts (see `crate::instance`).

@@ -19,7 +19,7 @@ pub use tcp::Tcp;
 
 use std::time::Duration;
 
-use super::Rules;
+use super::{Rules, Settings};
 
 /// **What one probe found.**
 #[derive(Debug, Clone)]
@@ -88,7 +88,13 @@ pub trait Probe: Send + Sync {
     fn kind(&self) -> &'static str;
 
     /// Ask the address, and say what was found.
-    fn ask(&self, address: &str, rules: &Rules, timeout: Duration) -> Observation;
+    fn ask(
+        &self,
+        address: &str,
+        rules: &Rules,
+        settings: &Settings,
+        timeout: Duration,
+    ) -> Observation;
 }
 
 /// **The HTTP probe.**

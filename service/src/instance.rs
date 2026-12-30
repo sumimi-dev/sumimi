@@ -488,6 +488,9 @@ CREATE TABLE IF NOT EXISTS uptime_target_endpoint (
             ("rules", "TEXT NOT NULL DEFAULT ''"),
             ("tags", "TEXT NOT NULL DEFAULT ''"),
             ("parent_id", "TEXT NOT NULL DEFAULT ''"),
+            ("description", "TEXT NOT NULL DEFAULT ''"),
+            ("weight", "INTEGER NOT NULL DEFAULT 2000"),
+            ("settings", "TEXT NOT NULL DEFAULT ''"),
         ] {
             if !columns.iter().any(|existing| existing == name) {
                 conn.execute(
@@ -1283,8 +1286,9 @@ impl SqliteInstance {
         self.with_connection(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, name, url, created_at, org_id, monitor_type, interval_secs, \
-                 timeout_secs, max_retries, retry_interval_secs, rules, tags, parent_id \
-                 FROM uptime_target ORDER BY created_at, id",
+                 timeout_secs, max_retries, retry_interval_secs, rules, tags, parent_id, \
+                 description, weight, settings \
+                 FROM uptime_target ORDER BY weight, created_at, id",
             )?;
             let mut rows = stmt.query([])?;
             let mut out = Vec::new();
@@ -1303,6 +1307,9 @@ impl SqliteInstance {
                     rules: row.get(10)?,
                     tags: row.get(11)?,
                     parent_id: row.get(12)?,
+                    description: row.get(13)?,
+                    weight: row.get(14)?,
+                    settings: row.get(15)?,
                 });
             }
             Ok(out)
@@ -1329,10 +1336,12 @@ impl SqliteInstance {
             conn.execute(
                 "INSERT INTO uptime_target (id, name, url, created_at, org_id, monitor_type, \
                  interval_secs, timeout_secs, max_retries, retry_interval_secs, rules, tags, \
-                 parent_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) \
+                 parent_id, description, weight, settings) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16) \
                  ON CONFLICT (id) DO UPDATE SET name = ?2, url = ?3, org_id = ?5, \
                  monitor_type = ?6, interval_secs = ?7, timeout_secs = ?8, max_retries = ?9, \
-                 retry_interval_secs = ?10, rules = ?11, tags = ?12, parent_id = ?13",
+                 retry_interval_secs = ?10, rules = ?11, tags = ?12, parent_id = ?13, \
+                 description = ?14, weight = ?15, settings = ?16",
                 params![
                     target.id,
                     target.name,
@@ -1347,6 +1356,9 @@ impl SqliteInstance {
                     target.rules,
                     target.tags,
                     target.parent_id,
+                    target.description,
+                    target.weight,
+                    target.settings,
                 ],
             )?;
             Ok(())

@@ -125,6 +125,7 @@ fn a_rule_we_cannot_judge_says_so() {
             rules: path_rule("$.status", "==", "ok"),
             control: Default::default(),
             kind: "http".to_string(),
+            settings: Default::default(),
             max_retries: 0,
             retry_interval_secs: 0,
         },

@@ -713,6 +713,15 @@ pub struct TargetRequest {
     /// targets.
     #[serde(default)]
     pub parent_id: Option<String>,
+    /// **What the monitor says about itself.**
+    #[serde(default)]
+    pub description: Option<String>,
+    /// **Where it sits in the list** — the smaller, the earlier.
+    #[serde(default)]
+    pub weight: Option<i64>,
+    /// **The kind's own settings** — one JSON object.
+    #[serde(default)]
+    pub settings: Option<serde_json::Value>,
 }
 
 /// The window of an uptime question.
@@ -911,6 +920,9 @@ pub async fn uptime_targets(
         rules: String::new(),
         tags: String::new(),
         parent_id: String::new(),
+        description: String::new(),
+        weight: 2000,
+        settings: String::new(),
     };
 
     let mut out = Vec::new();
@@ -1082,6 +1094,17 @@ pub async fn add_uptime_target(
         tags: serde_json::to_string(&request.tags.unwrap_or_default()).unwrap_or_default(),
         // **The group it belongs to** — the tree.
         parent_id,
+        description: request
+            .description
+            .as_deref()
+            .map(|text| text.trim().to_string())
+            .unwrap_or_default(),
+        weight: request.weight.unwrap_or(2000),
+        settings: request
+            .settings
+            .as_ref()
+            .map(|settings| settings.to_string())
+            .unwrap_or_default(),
         name,
         url,
         created_at: chrono::Utc::now().naive_utc(),
@@ -1130,6 +1153,15 @@ pub struct TargetUpdate {
     /// The tags — the groups a reader filters by.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
+    /// **What the monitor says about itself.**
+    #[serde(default)]
+    pub description: Option<String>,
+    /// **Where it sits in the list** — the smaller, the earlier.
+    #[serde(default)]
+    pub weight: Option<i64>,
+    /// **The kind's own settings** — one JSON object.
+    #[serde(default)]
+    pub settings: Option<serde_json::Value>,
     /// **Pause it** — the monitor is not asked.
     #[serde(default)]
     pub paused: Option<bool>,
@@ -1180,6 +1212,15 @@ pub async fn update_uptime_target(
     }
     if let Some(tags) = request.tags {
         target.tags = serde_json::to_string(&tags).unwrap_or_default();
+    }
+    if let Some(description) = request.description {
+        target.description = description.trim().to_string();
+    }
+    if let Some(weight) = request.weight {
+        target.weight = weight;
+    }
+    if let Some(settings) = request.settings {
+        target.settings = settings.to_string();
     }
     if request.parent_id.is_some() {
         let targets = state.instance.uptime_targets()?;
@@ -1447,6 +1488,7 @@ pub async fn check_uptime(
         rules: crate::uptime::Rules::of(&target),
         control: crate::uptime::Control::of(&target),
         kind,
+        settings: crate::uptime::Settings::of(&target),
         max_retries: target.max_retries,
         retry_interval_secs: target.retry_interval_secs,
     };

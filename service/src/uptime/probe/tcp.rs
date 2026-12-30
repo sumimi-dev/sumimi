@@ -5,14 +5,20 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
 use super::{host_and_port, Observation, Probe};
-use crate::uptime::Rules;
+use crate::uptime::{Rules, Settings};
 
 impl Probe for Tcp {
     fn kind(&self) -> &'static str {
         "tcp"
     }
 
-    fn ask(&self, address: &str, _rules: &Rules, timeout: Duration) -> Observation {
+    fn ask(
+        &self,
+        address: &str,
+        _rules: &Rules,
+        _settings: &Settings,
+        timeout: Duration,
+    ) -> Observation {
         let started = Instant::now();
         let Some((host, port)) = host_and_port(address) else {
             return Observation::down(

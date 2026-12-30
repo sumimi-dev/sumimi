@@ -263,6 +263,17 @@ pub struct UptimeTarget {
     /// ours says what it is ⇒ ⇒.
     #[serde(default)]
     pub parent_id: String,
+    /// **What the monitor says about itself** — a line the reader sees.
+    #[serde(default)]
+    pub description: String,
+    /// **Where it sits in the list** — the smaller, the earlier (Kuma's
+    /// weight).
+    #[serde(default)]
+    pub weight: i64,
+    /// **The kind's own settings** — one JSON text (the method and the body
+    /// of an HTTP monitor, the record type of a DNS one).
+    #[serde(default)]
+    pub settings: String,
 }
 
 /// **What counts as up** — the rules of one monitor.
@@ -744,6 +755,76 @@ pub fn events_of(checks: &[UptimeCheck]) -> Vec<Event> {
     events
 }
 
+/// **The kind's own settings** — what a monitor of this kind needs beyond
+/// its address.
+///
+/// **One JSON text on the target** ⇒ ⇒ (the knobs of the kind live with the
+/// target ⇒ ⇒) ⇒ ⇒.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    /// **The method** — `GET` unless the monitor says otherwise.
+    #[serde(default)]
+    pub method: Option<String>,
+    /// **The body** — what is sent with a `POST` (or a `PUT`).
+    #[serde(default)]
+    pub body: Option<String>,
+    /// **The headers** — one per line, `Name: Value`.
+    #[serde(default)]
+    pub headers: Option<String>,
+    /// **How many redirects to follow** — ten unless the monitor says
+    /// otherwise.
+    #[serde(default)]
+    pub max_redirects: Option<i64>,
+    /// **Ignore the certificate** — for a monitor of a host with a private
+    /// certificate.
+    #[serde(default)]
+    pub ignore_tls: Option<bool>,
+    /// **The record a DNS monitor wants** — `A` unless it says otherwise.
+    #[serde(default)]
+    pub dns_type: Option<String>,
+    /// **The resolver a DNS monitor asks** — `1.1.1.1` unless it says
+    /// otherwise.
+    #[serde(default)]
+    pub dns_server: Option<String>,
+}
+
+impl Settings {
+    /// **The settings of a target** — out of its own text.
+    pub fn of(target: &UptimeTarget) -> Settings {
+        serde_json::from_str(&target.settings).unwrap_or_default()
+    }
+
+    /// **The method** — `GET` unless the monitor says otherwise.
+    pub fn method(&self) -> String {
+        match self.method.as_deref().map(str::trim).map(str::to_uppercase) {
+            Some(method) if !method.is_empty() => method,
+            _ => String::from("GET"),
+        }
+    }
+
+    /// **The headers** — one pair per line.
+    pub fn headers(&self) -> Vec<(String, String)> {
+        let Some(text) = self.headers.as_deref() else {
+            return Vec::new();
+        };
+        text.lines()
+            .filter_map(|line| {
+                let line = line.trim();
+                if line.is_empty() {
+                    return None;
+                }
+                let (name, value) = line.split_once(':')?;
+                let name = name.trim();
+                if name.is_empty() {
+                    return None;
+                }
+                Some((name.to_string(), value.trim().to_string()))
+            })
+            .collect()
+    }
+}
+
 /// **A window in which the monitor is not judged.**
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -839,6 +920,9 @@ pub struct UptimeAsk {
     pub control: Control,
     /// **The kind of monitor** — it decides the probe.
     pub kind: String,
+    /// **The kind's own settings** — the method and the body of an HTTP
+    /// monitor, and so on.
+    pub settings: Settings,
     /// How many times one round tries again.
     pub max_retries: i64,
     /// How long between two tries.
@@ -883,19 +967,43 @@ impl Checker {
         self.check_kind("http", url, rules)
     }
 
+    /// **Check an address with the probe its kind names** — and the kind's
+    /// own settings (the method and the body of an HTTP monitor).
+    pub fn check_kind_with(
+        &self,
+        kind: &str,
+        address: &str,
+        rules: &Rules,
+        settings: &Settings,
+    ) -> Verdict {
+        self.check_with(kind, address, rules, settings)
+    }
+
     /// **Check an address with the probe its kind of monitor names.**
     ///
     /// The kind decides the probe (Kuma's rule), so a target that was
     /// migrated from Kuma as a port is asked over TCP, and one that was
     /// migrated as a database is not asked over HTTP.
     pub fn check_kind(&self, kind: &str, address: &str, rules: &Rules) -> Verdict {
+        self.check_with(kind, address, rules, &Settings::default())
+    }
+
+    /// **The check itself** — the probe, the rules and the kind's own
+    /// settings.
+    fn check_with(
+        &self,
+        kind: &str,
+        address: &str,
+        rules: &Rules,
+        settings: &Settings,
+    ) -> Verdict {
         let started = Instant::now();
         let Some(probe) = probe_for(kind) else {
             return Verdict::Unknown {
                 error: Observation::cannot_tell(kind).error.unwrap_or_default(),
             };
         };
-        let observation = probe.ask(address, rules, self.timeout);
+        let observation = probe.ask(address, rules, settings, self.timeout);
         match observation.status {
             STATUS_UP => Verdict::Up {
                 http_code: observation.http_code.unwrap_or(0),
@@ -971,6 +1079,7 @@ impl Checker {
             rules,
             control,
             kind,
+            settings,
             ..
         } = ask;
         let at = crate::db::now();
@@ -1011,7 +1120,7 @@ impl Checker {
                     None,
                 ),
                 Some(probe) => {
-                    let observation = probe.ask(url, rules, self.timeout);
+                    let observation = probe.ask(url, rules, settings, self.timeout);
                     if observation.status == STATUS_UP {
                         (
                             STATUS_UP,
@@ -1126,6 +1235,7 @@ impl Checker {
 fn request(
     url: &str,
     rules: &Rules,
+    settings: &Settings,
     timeout: Duration,
 ) -> Result<(u16, Option<String>), ureq::Error> {
     let agent = ureq::Agent::config_builder()
@@ -1136,8 +1246,26 @@ fn request(
     // **The body is only read when a rule asks for it** — a keyword or a
     // JSON path ⇒ ⇒ — because a body is expensive and nobody asked for it
     // ⇒ ⇒.
-    if rules.wants_the_body() {
-        match agent.get(url).call() {
+    // **The method** — the monitor's own.
+    let method = settings.method();
+    let body = settings.body.as_deref().unwrap_or_default();
+    let wants_the_body = rules.wants_the_body() || !body.is_empty();
+    let headers = settings.headers();
+    let payload = body.as_bytes().to_vec();
+
+    // **The call** — the method, the headers, and the body if there is one.
+    let result = match method.as_str() {
+        "HEAD" => add_headers(agent.head(url), &headers).call(),
+        "POST" => add_headers(agent.post(url), &headers).send(payload),
+        "PUT" => add_headers(agent.put(url), &headers).send(payload),
+        "PATCH" => add_headers(agent.patch(url), &headers).send(payload),
+        "DELETE" => add_headers(agent.delete(url), &headers).call(),
+        "OPTIONS" => add_headers(agent.options(url), &headers).call(),
+        _ => add_headers(agent.get(url), &headers).call(),
+    };
+
+    if wants_the_body {
+        match result {
             Ok(response) => {
                 let code = response.status().as_u16();
                 let body = response
@@ -1151,12 +1279,23 @@ fn request(
         }
     }
 
-    match agent.head(url).call() {
+    match result {
         Ok(response) => Ok((response.status().as_u16(), None)),
         // A status code is still an answer: the server is there.
         Err(ureq::Error::StatusCode(code)) => Ok((code, None)),
         Err(err) => Err(err),
     }
+}
+
+/// **The headers on a request** — one pair per line of the monitor's own.
+fn add_headers<B>(
+    mut request: ureq::RequestBuilder<B>,
+    headers: &[(String, String)],
+) -> ureq::RequestBuilder<B> {
+    for (name, value) in headers {
+        request = request.header(name, value);
+    }
+    request
 }
 
 /// The availability of a website over a set of checks.

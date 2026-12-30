@@ -413,6 +413,15 @@
     ]);
   }
 
+  /** **The kind's own settings of a target**, as the form wants them. */
+  function uptimeSettingsOf(target) {
+    try {
+      return JSON.parse(target.settings || '{}') || {};
+    } catch (error) {
+      return {};
+    }
+  }
+
   function uptimeRulesOf(target) {
     try {
       return JSON.parse(target.rules || '{}') || {};

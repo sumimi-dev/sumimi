@@ -99,6 +99,7 @@ fn a_kind_without_a_probe_says_so() {
         rules: Default::default(),
         control: Default::default(),
         kind: "postgres".to_string(),
+        settings: Default::default(),
         max_retries: 0,
         retry_interval_secs: 0,
     });
@@ -123,6 +124,7 @@ fn the_kind_is_in_the_row() {
         rules: Default::default(),
         control: Default::default(),
         kind: "tcp".to_string(),
+        settings: Default::default(),
         max_retries: 0,
         retry_interval_secs: 0,
     });
@@ -145,6 +147,71 @@ fn a_kuma_port_monitor_is_asked_over_tcp() {
     assert!(verdict.is_up(), "the port is open: {verdict:?}");
 }
 
+/// **The monitor's own knobs** — the method, the body and the headers are
+/// what it asks with.
+#[test]
+fn the_monitor_asks_with_its_own_knobs() {
+    use std::io::{BufRead, BufReader};
+
+    // **A server that says what it was asked.**
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let port = listener.local_addr().unwrap().port();
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let wrote = seen.clone();
+    thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("a connection");
+        let mut reader = BufReader::new(stream.try_clone().expect("the stream"));
+        let mut request = String::new();
+        let mut length = 0usize;
+        loop {
+            let mut line = String::new();
+            if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                break;
+            }
+            if let Some(at) = line.to_lowercase().find("content-length:") {
+                length = line[at + 15..].trim().parse().unwrap_or(0);
+            }
+            request.push_str(&line);
+            if line == "\r\n" || line == "\n" {
+                break;
+            }
+        }
+        let mut body = vec![0u8; length];
+        // **The reader is buffered** — the body is often already in it.
+        let _ = reader.read_exact(&mut body);
+        request.push_str(&String::from_utf8_lossy(&body));
+        *wrote.lock().unwrap() = request;
+        let mut stream = stream;
+        let _ = stream.write_all(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+        );
+    });
+
+    // **A monitor that posts a body with a header of its own.**
+    let settings = sumimi_service::uptime::Settings {
+        method: Some("POST".to_string()),
+        body: Some("hello=world".to_string()),
+        headers: Some("X-Probe: yes".to_string()),
+        ..Default::default()
+    };
+    let rules = sumimi_service::uptime::Rules::default();
+    let verdict = checker(port).check_kind_with(
+        "http",
+        &format!("http://127.0.0.1:{port}/"),
+        &rules,
+        &settings,
+    );
+    assert!(verdict.is_up(), "the server answered: {verdict:?}");
+
+    let request = seen.lock().unwrap().clone();
+    assert!(request.starts_with("POST"), "the method is the monitor's: {request}");
+    assert!(
+        request.to_lowercase().contains("x-probe: yes"),
+        "the header is the monitor's: {request}"
+    );
+    assert!(request.contains("hello=world"), "and the body: {request}");
+}
+
 /// **The target's own timeout** — Kuma's `timeout` — is the one that is used.
 /// It was stored and never read, so every monitor was asked with the
 /// instance's.
@@ -164,6 +231,9 @@ fn the_targets_own_timeout_is_the_one_that_is_used() {
         rules: String::new(),
         tags: String::new(),
         parent_id: String::new(),
+        description: String::new(),
+        weight: 2000,
+        settings: String::new(),
     };
 
     let instance = Duration::from_secs(10);

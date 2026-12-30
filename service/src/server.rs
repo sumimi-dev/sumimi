@@ -973,6 +973,7 @@ async fn check_the_websites(
                 rules: rules.clone(),
                 control: control.clone(),
                 kind,
+                settings: crate::uptime::Settings::of(&target),
                 max_retries: target.max_retries,
                 retry_interval_secs: target.retry_interval_secs,
             };

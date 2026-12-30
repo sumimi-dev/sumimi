@@ -4,16 +4,22 @@ pub struct Http;
 use std::time::{Duration, Instant};
 
 use super::{Observation, Probe};
-use crate::uptime::{classify, details_of, request, Rules, STATUS_DOWN, STATUS_UNKNOWN};
+use crate::uptime::{classify, details_of, request, Rules, Settings, STATUS_DOWN, STATUS_UNKNOWN};
 
 impl Probe for Http {
     fn kind(&self) -> &'static str {
         "http"
     }
 
-    fn ask(&self, address: &str, rules: &Rules, timeout: Duration) -> Observation {
+    fn ask(
+        &self,
+        address: &str,
+        rules: &Rules,
+        settings: &Settings,
+        timeout: Duration,
+    ) -> Observation {
         let started = Instant::now();
-        match request(address, rules, timeout) {
+        match request(address, rules, settings, timeout) {
             Ok((http_code, body)) => {
                 let latency = started.elapsed().as_millis() as u64;
                 match rules.accepts(http_code, body.as_deref()) {

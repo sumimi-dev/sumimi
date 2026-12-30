@@ -241,6 +241,7 @@ fn the_record_says_what_happened() {
         rules: sumimi_service::uptime::Rules::default(),
         control: Default::default(),
         kind: "http".to_string(),
+        settings: Default::default(),
         max_retries: 0,
         retry_interval_secs: 0,
     });
@@ -263,6 +264,7 @@ fn the_record_says_what_happened() {
         rules: sumimi_service::uptime::Rules::default(),
         control: Default::default(),
         kind: "http".to_string(),
+        settings: Default::default(),
         max_retries: 0,
         retry_interval_secs: 0,
     });
