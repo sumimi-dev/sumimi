@@ -870,8 +870,8 @@ ORDER BY b.ts, b.src_id
 LIMIT 200;
 ```
 
-*works.* The launch edge is `parent_call_id`, and it attaches **534 of
-534** sub-agents on this corpus, with zero orphan rows — measured, not
+*works.* The launch edge is `parent_call_id`, and it attaches **544 of
+544** sub-agents on this corpus, with zero orphan rows — measured, not
 assumed. (The design recorded 517 of 517 when the corpus was smaller;
 the attach is a whole-file property, so it holds as the corpus grows.)
 

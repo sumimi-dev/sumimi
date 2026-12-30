@@ -20,9 +20,10 @@ agents becomes rows.
 
 ## 1. What a row is
 
-**One table, six kinds of row.** The transcripts are JSONL: one line per
-message, and a message carries an array of blocks. The index takes both
-apart and puts them in one wide table.
+**One event table, six kinds of row.** The transcripts are JSONL: one line
+per message, and a message carries an array of blocks. The index takes both
+apart and puts them in one wide table — and the two other grains (a fact
+about a session, a version of a file) have their own tables (§2.2, §2.3).
 
 | `kind` | one row is | it carries |
 |---|---|---|
@@ -31,7 +32,14 @@ apart and puts them in one wide table.
 | `thinking` | one block of thinking | the model's thinking |
 | `tool_call` | one tool call | **the call and its result together**: the input, the output, whether it failed, how long it took |
 | `compaction` | one compaction boundary | the transcript was compacted here — its payload in the open column |
-| `meta` | one metadata line | the title, the permission mode, the last prompt — its payload in the open column |
+| `meta` | one metadata step | a change that happened inside the session — a model change, a thinking-level change, a step boundary |
+
+**The session's own metadata is not here.** A title, a permission mode, the
+last prompt typed, the skills that were attached — those are facts about a
+*session*, not steps in one, so they are rows of `agent_session_fact`
+(§2.2), not rows of the event table. The `meta` rows that remain are the
+ones that are steps *inside* a session: pi's `model_change` and
+`thinking_level_change`, opencode's `step-start` and `step-finish`.
 
 **Two rules give the table its shape.**
 
@@ -82,7 +90,21 @@ CREATE TABLE agent_event (
     parent_call_id VARCHAR,
     -- **what this row is**
     kind           VARCHAR,
+    -- **the row's class** — the kind, refined into one vocabulary the four
+    -- producers share: prompt / message / text / thinking / tool /
+    -- compaction / meta.
+    type           VARCHAR,
+    -- **how it ended** — five states and no more: ok / failed /
+    -- blocked_by_user / interrupted.
+    status         VARCHAR,
     ord            SMALLINT,
+    -- **the turn this row belongs to** — the last user input before it.
+    -- A turn is a unit the producers themselves use (Claude Code's
+    -- `interaction`, Codex's turn), so it is a unit we can share.
+    turn_id        VARCHAR,
+    -- **the prompt this row answers** — the transcript's own `promptId`.
+    -- It is the one id the producers also publish (`prompt.id`).
+    prompt_id      VARCHAR,
     -- **the message's own attributes** (on the message row)
     msg_type       VARCHAR,
     role           VARCHAR,
@@ -109,20 +131,20 @@ CREATE TABLE agent_event (
     -- **the block's own attributes**
     call_id        VARCHAR,
     tool_name      VARCHAR,
-    t_text         VARCHAR,
-    t_thinking     VARCHAR,
+    -- **the payload — one column.** What was said, what was thought, what
+    -- was asked, what came back: four segments, always four, so the column
+    -- stays one kind of thing. (Measured: a column whose shape varies with
+    -- the row's kind compresses worse than four fixed columns, because the
+    -- compressor sees less of itself.)
+    body           VARCHAR,
     t_thinking_sig VARCHAR,
-    t_result       VARCHAR,
     in_cmd         VARCHAR,
     cmd_prog       VARCHAR,
-    cmd_args       VARCHAR,
     in_file        VARCHAR,
     in_pattern     VARCHAR,
     in_url         VARCHAR,
     in_query       VARCHAR,
     in_desc        VARCHAR,
-    in_extra       VARCHAR,
-    is_error       BOOLEAN,
     ts_result      TIMESTAMP,
     duration_ms    BIGINT,
     result_stderr    VARCHAR,
@@ -132,6 +154,17 @@ CREATE TABLE agent_event (
     attrs          VARCHAR
 );
 ```
+
+**The payload is one column** (`body`), and it holds four segments —
+what was said · what was thought · what was asked · what came back —
+separated by a control character. The count never changes, so the column
+stays one kind of thing: a column whose shape varies with the row's kind
+compresses *worse* than four fixed columns (measured: 67.1 MB against
+64.3 MB), while a column that holds a request together with its answer
+compresses **10.3% better** than two columns, because the answer
+repeats fragments of the request. The columns that answer questions
+without reading the payload are still columns — `tool_name`, `in_file`,
+`in_cmd`, `status`, `usage_*`, `ts`.
 
 **The identity columns are source-neutral on purpose.** The four agents do
 not agree on what an id is: Claude Code uses a uuid per message, Pi an
@@ -154,36 +187,67 @@ happens, not here.
 **There is no line number and no file path.** The table is the record; it
 does not point back at the transcript it came from.
 
-### 2.2 `agent_file_version` — one row per version of a file
+### 2.2 `agent_session_fact` — one fact about a session
 
 ```sql
-CREATE TABLE agent_file_version (
-    version_id   BIGINT,
-    path         VARCHAR,
-    path_kind    VARCHAR,
-    version      BIGINT,        -- v1, v2, ...
-    content      VARCHAR,       -- the file's content at that version
-    content_hash VARCHAR,       -- the sha of that content
-    taken_at     TIMESTAMP,
-    source       VARCHAR        -- agent (the agent touched it) | declared (someone asked for it)
+CREATE TABLE agent_session_fact (
+    producer         VARCHAR,
+    producer_version VARCHAR,
+    session_id       VARCHAR,
+    agent_id         VARCHAR,
+    slug             VARCHAR,
+    -- **what kind of fact** -- title / permission_mode / last_prompt /
+    -- attachment / queue_operation / agent_name / pr_link / ...
+    fact             VARCHAR,
+    ts               TIMESTAMP,
+    value            VARCHAR
 );
 ```
 
-**The `source` column is the point.** The same table holds the versions an
-agent happened to touch and the versions someone declared to be worth
-watching. A file the agent edited is in here because the agent touched it; a
-file the agent never read is in here because it was declared.
+**A fact about a session is not a step in one.** The title it was given, the
+permission mode it ran under, the prompt that was last typed into it, the
+skills that were attached to it — these say *what kind of session this was*,
+not *what it did*. They have their own table, so "what is this session
+called" is a column's predicate instead of a hunt through the open column's
+JSON.
+
+### 2.3 `agent_file_version` — one row per version of a file
+
+```sql
+CREATE TABLE agent_file_version (
+    producer         VARCHAR,
+    session_id       VARCHAR,
+    -- **the path, as it was recorded** -- relative, because that is what
+    -- the file snapshot says
+    file_path        VARCHAR,
+    version          INTEGER,
+    backup_file_name VARCHAR,
+    ts               TIMESTAMP
+);
+```
+
+**The transcript carries the pointer; the content lives in the agent's own
+backup store.** The file's snapshot names the backup, its time and the
+version — so the row says *which version, when, and where the bytes are*,
+and it says it in one scan.
 
 **It is a separate table because it is a different grain** — a version of a
-file, not a block of a message. Folding it into `agent_event` would put a
-whole file on every row that mentions it, which is 48 times the size.
+file, not a step in a conversation. Before, the same fact was the open
+column's JSON, expanded row by row: **5–7 seconds** and 851,883 rows for
+3,276 files, because each snapshot line carried the whole map again.
 
-### 2.3 There is no third table
+### 2.4 Three grains, three tables
+
+| table | one row is | the grain |
+|---|---|---|
+| `agent_event` | a step in the work | a message · a block of prose · a call · a compaction boundary |
+| `agent_session_fact` | a fact about a session | the title · the permission mode · the last prompt |
+| `agent_file_version` | a version of a file | the path · the version · the moment |
 
 **A line-by-line manifest of the transcripts is not needed.** Every line of
-every transcript becomes a row of `agent_event` — the messages, the blocks,
-the metadata lines — so there is nothing to account for, and the file that
-recorded the accounting would be as big as the table it audits.
+every transcript becomes a row of `agent_event` — the messages, the blocks —
+so there is nothing to account for, and the file that recorded the
+accounting would be as big as the table it audits.
 
 ---
 
@@ -214,13 +278,14 @@ The transcripts are the only source.
 | `cwd`, `git_branch` | the line | where the work happened |
 | `call_id` | `tool_use.id` | the call's id |
 | `tool_name` | `tool_use.name` | the tool |
-| `t_text`, `t_thinking` | the blocks' `text` / `thinking` | the words |
+| `body` | the block's `text` / `thinking`, the tool's input, the tool result's `content` | **the payload, in four segments** — what was said · what was thought · what was asked · what came back |
+| `type` | the row's kind, refined | one vocabulary the four producers share: prompt / message / text / thinking / tool / compaction / meta |
+| `status` | the result's `is_error`, the refusals, the interruptions | how it ended: ok / failed / blocked_by_user / interrupted — **a refused call is not a failed call** |
+| `turn_id` | the producer's own turn id | the turn the row belongs to (Claude Code's `interaction`, Codex's `turn_context.turn_id`) |
+| `prompt_id` | the transcript's `promptId` | the prompt's own id — the one the producers also publish |
 | `t_thinking_sig` | the thinking block's `signature` | the encrypted blob the model asks to be sent back verbatim — unreadable, but a fact about the block |
-| `t_result` | the tool result's `content` | the tool's answer |
-| `in_cmd`, `cmd_prog`, `cmd_args` | the tool input's `command` | the command, its program, its arguments |
+| `in_cmd`, `cmd_prog` | the tool input's `command` | the command and its program — **the arguments are in the command line, so they are not a second copy** |
 | `in_file`, `in_pattern`, `in_url`, `in_query`, `in_desc` | the tool input's keys | the tool's target |
-| `in_extra` | the tool input's other keys, as JSON | the leftovers |
-| `is_error` | the tool result's `is_error` | whether the call failed |
 | `ts_result`, `duration_ms` | the result's timestamp | when the answer came back |
 | `is_sidechain` | `isSidechain` | the message is a side chain (a sub-agent's turn) |
 | `user_type`, `entrypoint`, `request_id`, `permission_mode` | the line | how the message came in |
@@ -256,7 +321,8 @@ from the transcripts alone, with no side file: the parent conversation's
 call carries the sub-agent's prompt as one of its arguments, and the
 sub-agent's first message contains that same prompt (with a preamble in
 front of it). Matching the prompt as a substring of the sub-agent's first
-message attaches **517 of 517** sub-agents on a real machine.
+message attaches **544 of 544** sub-agents on a real machine, with zero
+orphan rows — measured, not assumed.
 
 **Not every agent puts the tree in the same place.** Claude Code puts the
 sub-agent's rows in the *same session* and marks them with `agentId`; the
@@ -301,7 +367,7 @@ LIMIT 20;
 
 ```sql
 -- everything that happened in the session, sub-agents included
-SELECT kind, agent_id, tool_name, ts, t_text, t_result
+SELECT kind, agent_id, tool_name, ts, body
 FROM agent_event
 WHERE session_id = $SESSION
 ORDER BY ts
@@ -317,7 +383,7 @@ LIMIT 500;
 ### 5.3 What a sub-agent did
 
 ```sql
-SELECT kind, tool_name, ts, t_text, t_result
+SELECT kind, tool_name, ts, body
 FROM agent_event
 WHERE agent_id = $AGENT
 ORDER BY ts
@@ -329,8 +395,9 @@ LIMIT 500;
 ```sql
 SELECT tool_name,
        count(*) AS calls,
-       count(*) FILTER (WHERE is_error) AS failed,
-       round(100.0 * count(*) FILTER (WHERE is_error) / count(*), 1) AS failed_pct
+       count(*) FILTER (WHERE status = 'failed') AS failed,
+       count(*) FILTER (WHERE status = 'blocked_by_user') AS refused,
+       round(100.0 * count(*) FILTER (WHERE status = 'failed') / count(*), 1) AS failed_pct
 FROM agent_event
 WHERE kind = 'tool_call'
 GROUP BY tool_name
@@ -340,7 +407,8 @@ ORDER BY failed_pct DESC;
 ### 5.5 The slowest calls
 
 ```sql
-SELECT tool_name, duration_ms, ts, ts_result, substr(t_result, 1, 200) AS output
+SELECT tool_name, duration_ms, ts, ts_result,
+       substr(split_part(body, chr(31), 4), 1, 200) AS output
 FROM agent_event
 WHERE kind = 'tool_call'
 ORDER BY duration_ms DESC
@@ -431,7 +499,7 @@ LIMIT 100;
 ```sql
 -- what each sub-agent did, and the call that started it
 SELECT a.tool_name AS launched_by_tool, a.ts AS launched_at,
-       a.call_id AS launched_by, b.kind, b.tool_name, b.ts, b.t_text
+       a.call_id AS launched_by, b.kind, b.tool_name, b.ts, b.body
 FROM agent_event b
 JOIN agent_event a ON b.parent_call_id = a.call_id
 WHERE b.agent_id = $AGENT
@@ -442,9 +510,10 @@ LIMIT 200;
 ### 5.12 The calls that errored
 
 ```sql
-SELECT tool_name, ts, duration_ms, in_desc, substr(t_result, 1, 300) AS output
+SELECT tool_name, ts, duration_ms, in_desc,
+       substr(split_part(body, chr(31), 4), 1, 300) AS output
 FROM agent_event
-WHERE kind = 'tool_call' AND is_error
+WHERE kind = 'tool_call' AND status = 'failed'
 ORDER BY ts DESC
 LIMIT 50;
 ```
@@ -491,7 +560,7 @@ are measured on this machine's corpus (660,633 rows).
 |---|---|---|---|---|---|
 | M1 | what ran, how much | every tool | `SELECT producer, kind, count(*) FROM agent_event GROUP BY 1,2` | `producer` `kind` | 5 |
 | M2 | what it cost, by day and model | ccusage | `SELECT date_trunc('day', ts) d, model, sum(usage_output_tokens) FROM agent_event WHERE kind='message' GROUP BY 1,2` × `model_price` | `ts` `model` `usage_*` | 8 |
-| M3 | the failure rate, by tool | every platform | `SELECT tool_name, count(*) FILTER (WHERE is_error)/count(*) FROM agent_event WHERE kind='tool_call' GROUP BY 1` | `tool_name` `is_error` | 6 |
+| M3 | the failure rate, by tool | every platform | `SELECT tool_name, count(*) FILTER (WHERE status='failed')/count(*) FROM agent_event WHERE kind='tool_call' GROUP BY 1` | `tool_name` `status` | 6 |
 | M4 | the latency, by tool and turn | `gen_ai.*.duration` | `SELECT tool_name, percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) FROM agent_event WHERE kind='tool_call' GROUP BY 1` | `tool_name` `duration_ms` | 9 |
 | M5 | the token shape (in / out / cache / thinking) | every platform | `SELECT sum(usage_input_tokens), sum(usage_output_tokens), sum(usage_cache_read_input_tokens), sum(usage_reasoning_output_tokens) FROM agent_event WHERE kind='message'` | the five `usage_*` | 4 |
 | M6 | which models, and the trend | ccusage | `SELECT model, count(*), min(ts), max(ts) FROM agent_event WHERE kind='message' GROUP BY 1` | `model` `ts` | 5 |
@@ -505,7 +574,7 @@ are measured on this machine's corpus (660,633 rows).
 | # | the requirement | the source | the SQL | the columns | ms |
 |---|---|---|---|---|---|
 | A1 | who, when, which machine, which repo | **nobody does this** | `SELECT DISTINCT host, os_user, cwd, git_branch, ts FROM agent_event` | the session-fact columns | 7 |
-| A2 | the commands that ran | agit | `SELECT ts, in_cmd, cmd_prog, t_result FROM agent_event WHERE kind='tool_call' AND tool_name='Bash'` | `in_cmd` `cmd_prog` `t_result` | 5 |
+| A2 | the commands that ran | agit | `SELECT ts, in_cmd, cmd_prog, body FROM agent_event WHERE kind='tool_call' AND tool_name='Bash'` | `in_cmd` `cmd_prog` `body` | 5 |
 | A3 | the files that were touched | claude-view | `SELECT ts, in_file, tool_name FROM agent_event WHERE in_file IS NOT NULL` | `in_file` `tool_name` | 6 |
 | A4 | what a file looked like at each version | claude-view | `SELECT path, version, taken_at FROM agent_file_version ORDER BY path, version` | the file table | 4 |
 | A5 | which call launched a sub-agent | Laminar | `SELECT a.tool_name, a.ts, b.agent_id FROM agent_event b JOIN agent_event a ON b.parent_call_id = a.call_id` | `parent_call_id` `call_id` `agent_id` | 7 |
@@ -537,20 +606,24 @@ fills 8,911 rows and `service_tier` 204,236.
 
 ## 6. Why the shape is this shape
 
-**Measured on a real machine**: 630 transcript files, 2.05 GB of JSONL.
+**Measured on a real machine**: the four producers' transcripts, 2.14 GB
+of Claude Code JSONL beside the other three.
 
 | the shape | rows | size |
 |---|---|---|
-| **the wide table, as parquet** | **906,201** | **120.2 MB (17.1x of the raw)** |
-| the same rows as one json stream, through xz | | 87.5 MB (measured on the earlier shape) |
-| the raw jsonl through xz | | 232 MB |
+| **the event table, as parquet** | **452,241** | **96.5 MB** |
+| **the session facts, as parquet** | **94,566** | **5.9 MB** |
+| **the file versions, as parquet** | **869,267** | **0.7 MB** |
+| **all three** | | **103.0 MB (20.8x of the raw)** |
 
-**The rows and the bytes are both measured.** The eight and a half
-megabytes between this table and the one before it are the columns that
-were missing: the message's own attributes (`response_id` 2.0 MB), the
-flags that say how a message came in, and the open column (6.5 MB before,
-10.6 MB now) — the last one because the rare keys now live there instead
-of nowhere.
+**The rows and the bytes are both measured.** The old shape — one wide
+table with the words in three columns, the metadata lines as rows, and
+the file snapshots inside the open column — was 666,029 rows and 122.7 MB.
+The three-table shape is 452,241 rows and 103.0 MB: **−17% of the rows
+and −16.2% of the bytes**, and the two biggest wins are not the payload
+at all — they are the 128,927 rows that only carried a tool's result
+(already on the call's row) and the 869,267 file versions that used to
+be a JSON map expanded row by row.
 
 **Naming the producer was nearly free.** Adding `producer`,
 `producer_version` and `provider`, and turning the identity columns from
@@ -572,31 +645,38 @@ product stores, and it is queryable, which the blob is not.
 
 | `kind` | rows |
 |---|---|
-| `message` | 482,955 |
-| `tool_call` | 170,492 |
-| `meta` | 111,037 |
-| `thinking` | 86,334 |
-| `text` | 55,137 |
-| `compaction` | 246 |
+| `message` | 225,864 |
+| `tool_call` | 127,120 |
+| `thinking` | 56,693 |
+| `text` | 42,379 |
+| `compaction` | 143 |
+| `meta` | 42 |
 
 **Where the bytes are** (parquet, per column):
 
 | the column | bytes |
 |---|---|
-| `t_thinking` | 33.9 MB |
-| `t_result` | 17.1 MB |
-| `attrs` | 10.6 MB |
-| `in_cmd` / `cmd_args` | 7.8 MB each |
-| `src_id` | 6.9 MB |
-| `t_text` | 6.8 MB |
-| `src_parent_id` | 6.7 MB |
-| `in_extra` | 6.2 MB |
-| `response_id` | 2.0 MB |
-| `t_thinking_sig` | 1.9 MB |
+| `body` | 65.9 MB |
+| `in_cmd` | 7.9 MB |
+| `src_id` | 4.3 MB |
+| `src_parent_id` | 4.3 MB |
+| `result_patch` | 2.1 MB |
+| `t_thinking_sig` | 2.0 MB |
 | `call_id` | 1.8 MB |
-| `ts` | 1.7 MB |
-| `result_original` | 1.5 MB |
-| everything else | under 4 MB |
+| `response_id` | 1.6 MB |
+| `result_original` | 1.6 MB |
+| `in_desc` | 1.1 MB |
+| `ts` | 0.8 MB |
+| `ts_result` | 0.5 MB |
+| `usage_cache_read_input_tokens` | 0.4 MB |
+| `duration_ms` | 0.3 MB |
+| everything else | under 0.3 MB |
+
+**One column carries the words.** The payload — what was said, what was
+thought, what was asked, what came back — is 65.9 MB of the 96.5 MB the
+events take. It is one column because the compressor works per column, and
+because a request held together with its answer compresses **10.3% better**
+than two columns (the answer repeats fragments of the request).
 
 Four decisions come out of those numbers:
 
@@ -769,11 +849,11 @@ not.
 | `usage_reasoning_output_tokens` | `gen_ai.usage.reasoning.output_tokens` |
 | `call_id` | `gen_ai.tool.call.id` |
 | `tool_name` | `gen_ai.tool.name` |
-| `t_result` | `gen_ai.tool.call.result` |
-| `in_*`, `in_extra` | `gen_ai.tool.call.arguments` |
-| `t_text` | a `text` part of `gen_ai.output.messages` |
-| `t_thinking` | a `reasoning` part of `gen_ai.output.messages` |
-| `is_error` | `error.type` |
+| `body` (segment 4) | `gen_ai.tool.call.result` |
+| `body` (segment 3), `in_cmd`, `in_file`, `in_desc` | `gen_ai.tool.call.arguments` |
+| `body` (segment 1) | a `text` part of `gen_ai.output.messages` |
+| `body` (segment 2) | a `reasoning` part of `gen_ai.output.messages` |
+| `status` | `error.type` — and the refusals, which are not errors |
 | `response_id` | `gen_ai.response.id` |
 | `service_tier` | `gen_ai.response.service_tier` |
 | `stop_reason` | `gen_ai.response.finish_reasons` |
@@ -920,7 +1000,7 @@ The line types are six:
 4. **The call and its result are two items**, joined by `call_id`.
 
 **One thing Codex does not say**: whether a call failed. The shell's exit
-code is in the output text (`Process exited with code 1`), so `is_error` is
+code is in the output text (`Process exited with code 1`), so `status` is
 read out of the text — the only inference the table makes anywhere.
 
 ### 10.2 Pi
@@ -934,14 +1014,14 @@ against a live endpoint, and the transcripts it wrote are what the table in
 
 | the entry | the row |
 |---|---|
-| header (`type: session`) | a `meta` row; `cwd` on every row of the session. **The header's `version` is the session *format* version (3), not pi's build** — so it stays in the open column and `producer_version` stays empty rather than being invented |
+| header (`type: session`) | a session fact; `cwd` on every row of the session. **The header's `version` is the session *format* version (3), not pi's build** — so it stays in the open column and `producer_version` stays empty rather than being invented |
 | `type: message`, role `user` / `assistant` / `system` | a `message` row. `src_id` is the entry's `id`, `src_parent_id` its `parentId` |
 | the assistant's `content[]` of type `text` | a `text` row |
 | the assistant's `content[]` of type `thinking` | a `thinking` row |
 | the assistant's `content[]` of type `toolCall` | a `tool_call` row: `call_id` from the block's `id`, the arguments from `arguments` |
-| a message with role `toolResult` | **the answer to a call** — folded into the `tool_call` row with the same `toolCallId`. `isError` becomes `is_error` |
+| a message with role `toolResult` | **the answer to a call** — folded into the `tool_call` row with the same `toolCallId`. `isError` becomes `status = 'failed'` |
 | `type: compaction` | a `compaction` row |
-| `type: model_change`, `thinking_level_change`, `usage`, `branch_summary`, `context_edit`, `label`, `session_info`, `custom` | `meta` rows |
+| `type: model_change`, `thinking_level_change`, `usage`, `branch_summary`, `context_edit`, `label`, `session_info`, `custom` | session facts |
 
 **Pi's three rules.**
 
@@ -969,12 +1049,12 @@ driven against a live endpoint.
 
 | the table | the row |
 |---|---|
-| `session` (v1) / `session_v2` | a `meta` row. `directory` becomes `cwd`, `version` becomes `producer_version` (it is the build), and `parent_id` becomes `parent_session_id` on every row of that session |
+| `session` (v1) / `session_v2` | a session fact. `directory` becomes `cwd`, `version` becomes `producer_version` (it is the build), and `parent_id` becomes `parent_session_id` on every row of that session |
 | `message` (v1) / `session_message` (v2) | a `message` row: `id` becomes `src_id`, `data.role` the role, `data.modelID` the model, `data.providerID` the provider, `data.tokens` the usage, `data.parentID` the parent |
 | `part` (v1) / `session_part` (v2) of type `text` | a `text` row |
 | … of type `reasoning` | a `thinking` row |
 | … of type `tool` | a `tool_call` row: `call_id` from the part's `callID`, `tool_name` from `data.tool`, the arguments from `data.state.input`, **the result from `data.state.output`**, the failure from `data.state.status` (`error`), and `data.state.time` becomes `ts_result` and `duration_ms` |
-| … of type `step-start` / `step-finish` | `meta` rows |
+| … of type `step-start` / `step-finish` | session facts |
 
 **OpenCode's three rules.**
 
@@ -1017,14 +1097,15 @@ into the same table.**
 
 | | claude_code | pi | opencode | codex |
 |---|---|---|---|---|
-| the build | 2.1.138 | 0.73.1 | 1.19.6 | 0.180.0 |
-| rows | 910,978 | 43 | 42 | 69 |
-| `message` | 485,764 | 13 | 12 | 14 |
-| `tool_call` | 171,542 | 7 | 4 | 10 |
-| `text` | 55,242 | 9 | 8 | 18 |
-| `thinking` | 86,940 | 2 | 0 | 11 |
-| `meta` | 111,244 | 12 | 18 | 16 |
-| tokens in / out / cache read | 1,651,280,936 / 278,449,569 / 84,406,460,824 | 4,037 / 552 / 12,882 | 27,357 / 206 / 47,410 | 43,186 / 732 / 36,736 |
+| the build | 2.1.138 | — | 1.19.6 | 0.180.0 |
+| rows | 451,062 | 191 | 371 | 617 |
+| `message` | 225,458 | 64 | 126 | 216 |
+| `tool_call` | 126,876 | 51 | 109 | 84 |
+| `text` | 42,035 | 37 | 54 | 253 |
+| `thinking` | 56,550 | 17 | 62 | 64 |
+| `compaction` | 143 | — | — | — |
+| `meta` | — | 22 | 20 | — |
+| tokens in / out / cache read | 1,207,374,468 / 174,450,491 / 56,009,321,518 | 32,481 / 5,568 / 128,382 | 369,859 / 8,095 / 1,418,576 | 1,328,897 / 25,196 / 1,181,504 |
 
 **pi, opencode and codex have few rows because their sessions are few** —
 a task or two each, not because the adapter drops anything: every entry of
