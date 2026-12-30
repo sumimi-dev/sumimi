@@ -911,6 +911,8 @@
     uptimeKinds: [],
     /** **The view on screen** — `*` is the global (everything). */
     uptimeView: '*',
+    /** **The global's numbers** — the server's. */
+    uptimeGlobal: null,
     /** **Each view's own filters** — the state and the tag belong to the
      * view the reader was on. */
     uptimeViewStates: {},
@@ -2649,13 +2651,14 @@
           title: t('uptime.statusPageHint')
         }, [icon('wall'), el('span', { text: t('uptime.statusPage') })])
       ]),
-      // **The groups** — the targets that hold other targets. They are in
-      // the page itself (a tree), not here.
+      // **The views** — the global first, then the summaries. They are in
+      // the bar on the left (the same bar the navigation is in), so the page
+      // has one column on the left and not two.
       el('div', { class: 'side-list side-sites' }, [
         el('p', { class: 'side-title' }, [
-          el('span', { text: t('uptime.targets') }),
-          el('span', { class: 'side-count', text: String((state.uptimeTargets || []).length) })
-        ])
+          el('span', { text: t('uptime.views') })
+        ]),
+        el('div', { class: 'uptime-views', id: 'sumimi-uptime-views' })
       ])
     ];
 
@@ -5319,27 +5322,17 @@
     // **The head** — what is watched, and how it is now.
     inner.appendChild(uptimeHead());
 
-    // **The two columns** — the views on the left, the members on the right.
-    //
-    // **The left is the view column** — the global first, then the summaries
-    // (the otel page's shape, mneme#476).
-    var main = el('div', { class: 'uptime-main' });
-    inner.appendChild(main);
-
-    var side = el('aside', { class: 'uptime-side' });
-    side.appendChild(el('div', { class: 'uptime-side-head' }, [
-      el('h3', { class: 'uptime-side-title', id: 'sumimi-uptime-view-count', text: '' })
-    ]));
-    side.appendChild(el('div', { class: 'uptime-views', id: 'sumimi-uptime-views' }));
-    main.appendChild(side);
-
+    // **The column** — the shape of the level on top, the members below.
     var col = el('section', { class: 'uptime-col' });
+    // **The shape of this level** — its own number and its own bar. Every
+    // level has one: the global's, and each summary's.
+    col.appendChild(el('div', { class: 'uptime-shape', id: 'sumimi-uptime-shape' }));
     // **The filter** — the state, and the tag (the view's own).
     col.appendChild(uptimeFilters());
     // **The way to add one.**
     col.appendChild(uptimeAddForm());
     col.appendChild(el('div', { class: 'uptime-list', id: 'sumimi-uptime-list' }));
-    main.appendChild(col);
+    inner.appendChild(col);
 
     paintUptime();
   }
@@ -5853,6 +5846,8 @@
         state.uptimeTargets = (answer && answer.targets) || [];
         // **The kinds the server can ask** — the page's list comes from here.
         state.uptimeKinds = (answer && answer.kinds) || [];
+        // **The global's numbers** — the server's, like every other level's.
+        state.uptimeGlobal = (answer && answer.global) || null;
         uptimeKindInto();
         // **The workspaces carry the counts** — the bar on the left says how
         // many monitors each one has.
@@ -5869,6 +5864,7 @@
   /** Draw the list. */
   function paintUptime() {
     paintUptimeViews();
+    paintUptimeShape();
 
     var list = document.getElementById('sumimi-uptime-list');
     if (!list) return;
@@ -5896,6 +5892,68 @@
     // **The counts** — the whole, not the view's share: they are the
     // instance's headline.
     uptimeTiles(uptimeTargets());
+  }
+
+  /**
+   * **The level on screen** — the global, or the summary that is chosen.
+   *
+   * **The numbers are the server's** — the global's and each summary's are
+   * computed there, so the page draws the same shape at every level.
+   */
+  function uptimeLevel() {
+    var view = state.uptimeView || '*';
+    if (view === '*') return state.uptimeGlobal || null;
+    var targets = uptimeTargets();
+    for (var index = 0; index < targets.length; index += 1) {
+      if (targets[index].id === view) return targets[index];
+    }
+    return state.uptimeGlobal || null;
+  }
+
+  /**
+   * **The shape of the level** — the big number, the bar, and the facts.
+   *
+   * **Every level has one** — the global's, and each summary's — so the
+   * reader sees the level he is on, not just the things under it.
+   */
+  function paintUptimeShape() {
+    var holder = document.getElementById('sumimi-uptime-shape');
+    if (!holder) return;
+    clear(holder);
+    var level = uptimeLevel();
+    if (!level) return;
+    var availability = level.availability || {};
+    // **The checks of the level** — the global's are every target's together
+    // (the page has them already; the server only sends the numbers).
+    var checks = [];
+    var members = uptimeViewMembers(state.uptimeView || '*');
+    members.forEach(function (target) {
+      (target.checks || []).forEach(function (check) { checks.push(check); });
+    });
+    checks.sort(function (a, b) {
+      return (uptimeAt(a) || 0) - (uptimeAt(b) || 0);
+    });
+    var window = rangeWindow();
+    var barWindow = state.range === 'all' && checks.length
+      ? { start: uptimeAt(checks[0]), end: uptimeAt(checks[checks.length - 1]) + 1000 }
+      : window;
+
+    var percent = uptimePercent(availability);
+    var facts = [];
+    if (availability.checks) facts.push(num(availability.checks) + ' ' + t('uptime.checks'));
+    if (availability.averageLatencyMs !== null && availability.averageLatencyMs !== undefined) {
+      facts.push(t('uptime.average') + ' ' + latency(availability.averageLatencyMs));
+    }
+    if (availability.unknown) facts.push(num(availability.unknown) + ' ' + t('uptime.offline'));
+
+    holder.appendChild(el('div', { class: 'uptime-shape-head' }, [
+      el('p', { class: 'uptime-shape-value', text: percent }),
+      el('p', { class: 'uptime-shape-label', text: t('uptime.availability') })
+    ]));
+    holder.appendChild(uptimeBar(checks, barWindow));
+    if (facts.length) {
+      holder.appendChild(el('p', { class: 'uptime-facts', text: facts.join(' · ') }));
+    }
   }
 
   /**

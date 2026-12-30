@@ -866,6 +866,30 @@ pub async fn uptime_targets(
         checks_of.insert(target.id.clone(), checks);
     }
 
+    // **The global** — the root of the trees: every monitored object, and
+    // the summary of the summaries. Its numbers are the level's own, so the
+    // page draws the same shape at every level.
+    let mut global_checks: Vec<crate::uptime::UptimeCheck> = Vec::new();
+    for target in &targets {
+        if let Some(checks) = checks_of.get(&target.id) {
+            global_checks.extend(checks.iter().cloned());
+        }
+    }
+    let global_availability = crate::uptime::Availability::of(&global_checks);
+    let global_state = {
+        let mut states: Vec<String> = Vec::new();
+        for target in &targets {
+            let (state, _) = uptime_state_of(
+                target,
+                &children_of,
+                &checks_of,
+                state.config.uptime_interval_secs,
+            );
+            states.push(state.state);
+        }
+        crate::uptime::group_state(&states)
+    };
+
     let mut out = Vec::new();
     for target in &targets {
         let (state, checks) = uptime_state_of(
@@ -910,6 +934,16 @@ pub async fn uptime_targets(
     }
     Ok(Json(serde_json::json!({
         "targets": out,
+        // **The global** — the level every tree hangs from, and the summary
+        // of the summaries.
+        // (The checks are not sent again: the page has them already, one
+        // list per target, and the global's bar is those lists together.)
+        "global": serde_json::json!({
+            "id": "*",
+            "state": global_state,
+            "availability": global_availability,
+            "incidents": crate::uptime::incidents_of(&global_checks),
+        }),
         // **The kinds we can really ask** — the page's list comes from here,
         // so it cannot promise a probe we do not have.
         "kinds": crate::uptime::probe_kinds(),
