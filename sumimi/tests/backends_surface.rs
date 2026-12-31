@@ -134,6 +134,10 @@ fn hits() -> Vec<Hit> {
                 .cls(0.02)
                 .fcp(700.0)
                 .tag(if number % 2 == 0 { "hero" } else { "footer" })
+                // **And the properties** ⇒ ⇒ ⇒ — the three maps (the text,
+                // the number and the date) ⇒ ⇒ ⇒ ⇒ — because they are read
+                // back in the event log ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                .properties(properties(number))
                 .at(now - day * offset - hour * index)
                 .build(),
             );
@@ -186,6 +190,27 @@ fn hits() -> Vec<Hit> {
     }
 
     events
+}
+
+/// The properties of a row — a text, a number and a date.
+///
+/// **Three kinds** ⇒ ⇒ ⇒ — and they go into three different maps ⇒ ⇒ ⇒ ⇒.
+fn properties(number: usize) -> Vec<sumimi::service::models::Property> {
+    use sumimi::service::models::{Property, PropertyValue};
+    vec![
+        Property {
+            key: "the.text".to_string(),
+            value: PropertyValue::Text(format!("value-{number}")),
+        },
+        Property {
+            key: "the.number".to_string(),
+            value: PropertyValue::Number(number as f64 + 0.5),
+        },
+        Property {
+            key: "the.date".to_string(),
+            value: PropertyValue::Date(anchor() - chrono::Duration::hours(number as i64)),
+        },
+    ]
 }
 
 /// The revenue — three records, two currencies, two names.
@@ -539,6 +564,30 @@ fn differences(what: &str, expected: &[(String, String)], got: &[(String, String
     found
 }
 
+/// **The properties are in the answer** — so the comparison is not vacuous.
+///
+/// ⇒ ⇒ **A comparison of two empty answers is a green light for nothing** ⇒ ⇒
+/// ⇒ ⇒ — so the rows have to carry the three kinds of property ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒.
+#[test]
+fn the_properties_are_in_the_event_log() {
+    let directory = Temp::new("properties");
+    let duck = Db::open(&directory.0.join("data.duckdb"), "128MB").unwrap();
+    let events = hits();
+    duck.write_batch(&events).unwrap();
+
+    let query = ReportQuery::new("website-1", range());
+    let log = duck.event_log(&query).unwrap();
+    let first = log
+        .first()
+        .and_then(|row| row.data.clone())
+        .expect("the event log carries the properties");
+    assert!(
+        first.contains("the.text") && first.contains("the.number"),
+        "the three maps are in the row: {first}"
+    );
+}
+
 /// **The engines must answer the same** — every question, every engine.
 #[test]
 fn the_four_engines_answer_the_same_questions() {
@@ -699,6 +748,25 @@ fn the_four_engines_manage_websites_the_same_way() {
             region_header: None,
             settings: None,
         };
+        // **The site's own switches** ⇒ ⇒ ⇒ — a JSON document in a text
+        // column ⇒ ⇒ ⇒ ⇒ — and it is read back with the site ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        let with_settings = engine
+            .update_website(
+                &site.id,
+                &WebsitePatch {
+                    name: None,
+                    domain: None,
+                    retention_days: None,
+                    region_header: None,
+                    settings: Some(serde_json::json!({"theme": "dark", "columns": 3})),
+                },
+            )
+            .unwrap();
+        facts.push(format!(
+            "{name}: the settings are {}",
+            json(&with_settings.settings)
+        ));
+
         let changed = engine.update_website(&site.id, &patch).unwrap();
         facts.push(format!(
             "{name}: the name is {} and the retention is {}",
