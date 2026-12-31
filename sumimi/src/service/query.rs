@@ -309,6 +309,23 @@ impl Filters {
         filters
     }
 
+    /// **The filters of the revenue** — the site and the window, and nothing
+    /// else.
+    ///
+    /// **The revenue table has no dimensions** ⇒ ⇒ — it is a table of its own
+    /// (the owner writes it, not the tracker) ⇒ ⇒ ⇒ so a filter on a page or
+    /// on a browser has **no column to sit on** ⇒ ⇒ ⇒ ⇒ — and the statement
+    /// would not run at all ⇒ ⇒ ⇒ ⇒.
+    pub fn revenue(query: &ReportQuery, dialect: &dyn Dialect) -> Self {
+        let mut filters = Filters {
+            clauses: vec![format!("website_id = {}", dialect.placeholder(1))],
+            values: vec![Param::Text(query.website_id.clone())],
+        };
+        filters.push_time("created_at >= ", query.range.start, dialect);
+        filters.push_time("created_at < ", query.range.end, dialect);
+        filters
+    }
+
     /// Add a condition on a moment.
     fn push_time(&mut self, column: &str, value: NaiveDateTime, dialect: &dyn Dialect) {
         self.clauses.push(format!(
@@ -325,16 +342,22 @@ impl Filters {
     /// search does not care about the case ⇒ ⇒) ⇒ ⇒, and with the wildcards
     /// of `LIKE` escaped ⇒ ⇒ (a reader who types `%` means a percent sign
     /// ⇒ ⇒) ⇒ ⇒.
+    ///
+    /// **The escape character is `!` and not `\`** ⇒ ⇒ ⇒ — because ClickHouse
+    /// reads a backslash as an escape inside a string literal ⇒ ⇒ ⇒ so
+    /// `ESCAPE '\'` is a string that never ends there ⇒ ⇒ ⇒ ⇒ and the search
+    /// on that engine does not run at all ⇒ ⇒ ⇒ ⇒. **A `!` means nothing in
+    /// any of the four** ⇒ ⇒ ⇒ ⇒.
     fn push_contains(&mut self, column: &str, value: &str, dialect: &dyn Dialect) {
         self.clauses.push(format!(
-            "LOWER({column}) LIKE {} ESCAPE '\\'",
+            "LOWER({column}) LIKE {} ESCAPE '!'",
             dialect.placeholder(self.values.len() + 1)
         ));
         let escaped = value
             .to_lowercase()
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_");
+            .replace('!', "!!")
+            .replace('%', "!%")
+            .replace('_', "!_");
         self.values.push(Param::Text(format!("%{escaped}%")));
     }
 
@@ -468,11 +491,17 @@ pub fn summary(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
 pub fn summary_sessions(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
     let filters = Filters::new(query, dialect);
     // The span of the session: from its start to its last page view.
+    //
+    // **The `CASE` and not the `FILTER`** ⇒ ⇒ ⇒ — because ClickHouse gives
+    // the **default value** (the epoch) when a filter leaves no rows, and
+    // the other three give NULL ⇒ ⇒ ⇒ ⇒ — so a visit that has only a custom
+    // event would count as a visit that began in 1970 ⇒ ⇒ ⇒ ⇒. **The `CASE`
+    // makes the empty case a NULL on every engine** ⇒ ⇒ ⇒ ⇒.
     let last = dialect.epoch_us(&format!(
-        "MAX(created_at) FILTER (WHERE {PAGEVIEWS})"
+        "MAX(CASE WHEN {PAGEVIEWS} THEN created_at END)"
     ));
     let first = dialect.epoch_us(&format!(
-        "MIN(created_at) FILTER (WHERE {PAGEVIEWS})"
+        "MIN(CASE WHEN {PAGEVIEWS} THEN created_at END)"
     ));
     let start = dialect.epoch_us("MIN(session_start)");
     let span = format!(
@@ -486,7 +515,7 @@ pub fn summary_sessions(query: &ReportQuery, dialect: &dyn Dialect) -> Statement
                     COUNT(*) FILTER (WHERE {pageviews}) AS n,
                     MAX(CASE WHEN event_type = 'event' THEN 1 ELSE 0 END) AS custom,
                     CASE
-                        WHEN MAX(created_at) FILTER (WHERE {pageviews}) IS NULL THEN NULL
+                        WHEN MAX(CASE WHEN {pageviews} THEN created_at END) IS NULL THEN NULL
                         ELSE {greatest} / 1000000.0
                     END AS d
              FROM {table} WHERE {filters}
@@ -688,9 +717,11 @@ pub fn recent_events(query: &ReportQuery, limit: i64, dialect: &dyn Dialect) -> 
 ///
 /// The revenue is written by the site owner, not by the tracker — so it has no
 /// marker, and the `revenue` table has no `tag` column to leave the marked
-/// traffic out by. ⇒ ⇒ The filters of a **log**, then.
+/// traffic out by. ⇒ ⇒ **And it has no dimensions either** ⇒ ⇒ — the table
+/// is a table of its own ⇒ ⇒ ⇒ so the filters are **the site and the window**
+/// ⇒ ⇒ ⇒ and nothing else ⇒ ⇒ ⇒.
 pub fn revenue(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
-    let filters = Filters::logs(query, dialect);
+    let filters = Filters::revenue(query, dialect);
     let sql = format!(
         "SELECT id, website_id, visit_id, {event_id} AS event_id, event_name, currency, revenue, created_at
          FROM {table} WHERE {where_clause}

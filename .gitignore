@@ -54,3 +54,7 @@ __pycache__/
 # ClickHouse that the four-engine test wants. They are this machine's, not the
 # repository's.
 .x-cmd/verify.env
+
+# **The matrix's logs** — one per version, one per test — they are this
+# machine's run, not the repository's.
+.x-cmd/matrix-logs/

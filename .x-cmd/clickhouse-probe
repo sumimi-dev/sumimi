@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+#
+# **The codecs the server knows** — one probe per version.
+#
+# ⇒ ⇒ The question is not "does the server start" ⇒ ⇒ ⇒ but "does it read
+# the codecs our tables are declared with" ⇒ ⇒ ⇒ ⇒ — because a server that
+# does not know one refuses the table ⇒ ⇒ ⇒ ⇒ and the product does not start
+# on it ⇒ ⇒ ⇒ ⇒.
+#
+#     .x-cmd/clickhouse-probe 26.4 26.9
+#
+set -uo pipefail
+
+port_base=18300
+index=0
+
+probe() {
+  local version="$1"
+  local port=$((port_base + index))
+  index=$((index + 1))
+  local name="sumimi-alp-$version"
+
+  docker rm -f "$name" >/dev/null 2>&1
+  docker run -d --rm --name "$name" \
+    --ulimit nofile=262144:262144 \
+    -e CLICKHOUSE_USER=default -e CLICKHOUSE_PASSWORD=sumimi \
+    -p "127.0.0.1:${port}:8123" \
+    "clickhouse/clickhouse-server:${version}" >/dev/null || {
+    printf '%-10s could not start\n' "$version"
+    return
+  }
+
+  local i
+  for i in $(seq 1 90); do
+    curl -s -m 2 "http://127.0.0.1:${port}/ping" 2>/dev/null | grep -q 'Ok' && break
+    sleep 1
+  done
+
+  local said
+  said="$(curl -s -m 5 -u default:sumimi "http://127.0.0.1:${port}/?query=SELECT+version()" 2>/dev/null \
+    | sed 's/.*ClickHouse \(.*\)-.*/\1/' | tr -d '\r')"
+
+  # **The probe** — the table our schema declares, with its codecs.
+  local answer
+  answer="$(curl -s -m 10 -u default:sumimi -X POST "http://127.0.0.1:${port}/" --data-binary \
+    "CREATE TABLE probe_alp (x Float64 CODEC(ALP)) ENGINE=Memory" 2>&1)"
+
+  local verdict
+  if [ -z "$answer" ]; then
+    verdict="ALP ok"
+  else
+    verdict="no ALP: $(printf '%s' "$answer" | head -1 | cut -c1-90)"
+  fi
+
+  # **And with the experimental gate open** — some versions want it.
+  local answer2
+  answer2="$(curl -s -m 10 -u default:sumimi -X POST "http://127.0.0.1:${port}/?allow_experimental_codecs=1" --data-binary \
+    "CREATE TABLE probe_alp2 (x Float64 CODEC(ALP)) ENGINE=Memory" 2>&1)"
+  if [ -n "$answer2" ] && [ "$verdict" != "ALP ok" ]; then
+    verdict="$verdict | with the gate: $(printf '%s' "$answer2" | head -1 | cut -c1-60)"
+  elif [ -n "$answer2" ]; then
+    verdict="ALP ok (the gate is not needed)"
+  fi
+
+  printf '%-8s %-22s %s\n' "$version" "$said" "$verdict"
+  docker rm -f "$name" >/dev/null 2>&1
+}
+
+for version in "$@"; do
+  probe "$version"
+done

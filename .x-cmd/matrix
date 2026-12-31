@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+#
+# **矩阵** —— 四个后端，**许多个版本**。
+#
+# **为什么有它**
+#
+# 第四步（`.x-cmd/verify` 的第五步）拿本机的两个后端对照 —— 但本机只有
+# **一个** PostgreSQL 与 **一个** ClickHouse ⇒ ⇒ ⇒ 一次绿了，只说明**那两个
+# 版本**绿了 ⇒ ⇒ ⇒ 而客户装的是**别的版本** ⇒ ⇒ ⇒ ⇒ 版本之间的方言差异
+# （函数、列类型、`INSERT ... ON CONFLICT`、窗口函数、Map 的默认值）只有
+# **逐个版本跑**才看得见 ⇒ ⇒ ⇒ ⇒.
+#
+# **它做什么**
+#
+# 逐个版本起一个容器，跑**同一个**四后端对照测试 ⇒ ⇒ ⇒ 记下版本号与成败
+# ⇒ ⇒ ⇒ 出一张表 ⇒ ⇒ ⇒ —— 哪一行红了，就知道是哪个版本的哪个方言不一样。
+#
+# **用法**
+#
+#     .x-cmd/matrix              # 全部版本（PostgreSQL 与 ClickHouse）
+#     .x-cmd/matrix pg           # 只跑 PostgreSQL 那一列
+#     .x-cmd/matrix ch           # 只跑 ClickHouse 那一列
+#     .x-cmd/matrix 13 26.1      # 只跑这两个版本（一个 PG 一个 CH）
+#
+# **它要的东西**
+#
+# - **docker**（两个服务器的版本都是容器）⇒ ⇒ ⇒.
+# - **本机编译好的对照测试** ⇒ ⇒ ⇒ 一次编译，逐个版本跑 ⇒ ⇒ ⇒ （不然每个
+#   版本都要重新链接一次 DuckDB ⇒ ⇒ ⇒ 慢十倍）⇒ ⇒ ⇒.
+#
+set -uo pipefail
+
+root="${___X_CMD_WSROOT:-}"
+[ -n "$root" ] || root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+# **那个引擎的两个变量** —— cargo 要在启动之前就看得见它们。
+if [ -f "$root/.x-cmd/prepare.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$root/.x-cmd/prepare.env"
+  set +a
+fi
+
+features="--no-default-features --features duckdb-prebuilt,tls"
+
+# **版本表** —— 想加一版，就在这里加一行 ⇒ ⇒ ⇒.
+PG_VERSIONS="13 14 15 16 17"
+CH_VERSIONS="24.3 24.8 25.3 25.8 26.1 26.2 26.4 26.5 26.6 26.7 26.8 26.9 26.10 26.11 latest"
+
+pg_port_base=15100
+ch_port_base=18100
+
+# **说出来的话走 stderr** ⇒ ⇒ ⇒ —— stdout 是管道里那条数据（编译产物的路径）⇒ ⇒ ⇒.
+note() { printf '\n\033[1m==> %s\033[0m\n' "$*" >&2; }
+die() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
+
+# ------------------------------------------------------------------ 编译
+# **一次编译** ⇒ ⇒ ⇒ — 逐个版本跑的是**同一个**二进制 ⇒ ⇒ ⇒.
+build() {
+  note "compiling the comparison tests"
+  cargo test -p sumimi --test backends_agree --test backends_surface --no-run $features \
+    --message-format=json 2>/dev/null \
+    | jq -r 'select(.reason=="compiler-artifact" and .profile.test==true)
+             | select(.target.name=="backends_agree" or .target.name=="backends_surface")
+             | .executable' \
+    | sort -u
+}
+
+# ------------------------------------------------------------------ 容器
+pg_up() {
+  local version="$1" port="$2" name="sumimi-mx-pg-$version"
+  docker rm -f "$name" >/dev/null 2>&1
+  docker run -d --rm --name "$name" \
+    -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
+    -e POSTGRES_DB=postgres \
+    -p "127.0.0.1:${port}:5432" \
+    "postgres:${version}-alpine" >/dev/null || return 1
+  local i
+  for i in $(seq 1 60); do
+    if docker exec "$name" pg_isready -U postgres >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+pg_version() {
+  docker exec "sumimi-mx-pg-$1" psql -U postgres -tAc 'SHOW server_version' 2>/dev/null \
+    | tr -d ' \r'
+}
+
+pg_down() { docker rm -f "sumimi-mx-pg-$1" >/dev/null 2>&1; }
+
+ch_up() {
+  local version="$1" port="$2" name="sumimi-mx-ch-$version"
+  docker rm -f "$name" >/dev/null 2>&1
+  docker run -d --rm --name "$name" \
+    --ulimit nofile=262144:262144 \
+    -e CLICKHOUSE_USER=default -e CLICKHOUSE_PASSWORD=sumimi \
+    -p "127.0.0.1:${port}:8123" \
+    "clickhouse/clickhouse-server:${version}" >/dev/null || return 1
+  local i
+  for i in $(seq 1 90); do
+    if curl -s -m 2 "http://127.0.0.1:${port}/ping" 2>/dev/null | grep -q 'Ok'; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+# **服务器自己说的版本号** —— 带上它的凭据（空的 = 不带认证）⇒ ⇒ ⇒.
+ch_version() {
+  local base="$1" user="$2" pass="$3" answer
+  if [ -n "$user" ]; then
+    answer="$(curl -s -m 5 -u "$user:$pass" "$base/?query=SELECT+version()" 2>/dev/null)"
+  else
+    answer="$(curl -s -m 5 "$base/?query=SELECT+version()" 2>/dev/null)"
+  fi
+  printf '%s' "$answer" | sed 's/.*ClickHouse \(.*\)-.*/\1/' | tr -d '\r'
+}
+
+ch_down() { docker rm -f "sumimi-mx-ch-$1" >/dev/null 2>&1; }
+
+# ------------------------------------------------------------------ 跑
+# **跑一次对照** ⇒ ⇒ ⇒ 三个后端里能起的都起 ⇒ ⇒ ⇒.
+#   $1 = 二进制  $2 = PG 的地址（空 = 不跑）  $3 = CH 的地址（空 = 不跑）
+#   $4 = CH 的用户名（空 = 不带认证）  $5 = CH 的密码  $6 = 记在哪
+run_one() {
+  local bin="$1" pg="$2" ch="$3" chuser="$4" chpass="$5" out="$6"
+  if [ -n "$pg" ]; then export SUMIMI_TEST_PG="$pg"; else unset SUMIMI_TEST_PG; fi
+  if [ -n "$ch" ]; then
+    export SUMIMI_TEST_CLICKHOUSE="$ch"
+    # **官方镜像的 `default` 用户是要密码的** ⇒ ⇒ ⇒ —— 没有它，服务器连
+    # 自己的版本号都不肯说 ⇒ ⇒ ⇒ ⇒.
+    export SUMIMI_TEST_CLICKHOUSE_USER="$chuser"
+    export SUMIMI_TEST_CLICKHOUSE_PASSWORD="$chpass"
+  else
+    unset SUMIMI_TEST_CLICKHOUSE SUMIMI_TEST_CLICKHOUSE_USER SUMIMI_TEST_CLICKHOUSE_PASSWORD
+  fi
+  # **The two comparisons** ⇒ ⇒ ⇒ — the reports and the rest ⇒ ⇒ ⇒ — and
+  # both have to be green ⇒ ⇒ ⇒.
+  local code=0
+  local one
+  for one in $bin; do
+    local log="${out%.log}-$(basename "$one").log"
+    "$one" --nocapture --test-threads=1 >"$log" 2>&1 || code=1
+    grep -q '^test result: ok' "$log" || code=1
+  done
+  unset SUMIMI_TEST_PG SUMIMI_TEST_CLICKHOUSE SUMIMI_TEST_CLICKHOUSE_USER SUMIMI_TEST_CLICKHOUSE_PASSWORD
+  return $code
+}
+
+# **一行** —— 版本 · 结果 · 差在哪。
+summarize() {
+  local out="$1" what="$2"
+  if grep -lq '^test result: ok' "${out%.log}"-*.log 2>/dev/null \
+     && ! grep -lq '^test result: FAILED' "${out%.log}"-*.log 2>/dev/null; then
+    printf '  %-22s ok\n' "$what"
+  else
+    printf '  %-22s FAILED\n' "$what"
+    grep -hE 'answer\(s\) differ|panicked at|error:' "${out%.log}"-*.log 2>/dev/null \
+      | head -6 | sed 's/^/      /'
+  fi
+}
+
+# ------------------------------------------------------------------ 主
+only_pg=0
+only_ch=0
+case "${1:-}" in
+  pg) only_pg=1 ;;
+  ch) only_ch=1 ;;
+  "") only_pg=1; only_ch=1 ;;
+  *) PG_VERSIONS="$1"; CH_VERSIONS="${2:-}"; only_pg=1; only_ch=1 ;;
+esac
+
+bin="$(build)"
+[ -n "$bin" ] || die "the test binaries are not there"
+for one in $bin; do [ -x "$one" ] || die "the test binary is not there"; done
+note "the test: $bin"
+
+logs="$root/.x-cmd/matrix-logs"
+mkdir -p "$logs"
+results="$logs/results.txt"
+: >"$results"
+
+# ---------------------------------------------------------------- PostgreSQL
+if [ "$only_pg" = 1 ] && [ -n "$PG_VERSIONS" ]; then
+  note "PostgreSQL"
+  index=0
+  for version in $PG_VERSIONS; do
+    port=$((pg_port_base + index))
+    index=$((index + 1))
+    if ! pg_up "$version" "$port"; then
+      printf '  %-22s could not start\n' "PostgreSQL $version"
+      echo "PostgreSQL $version	could not start" >>"$results"
+      pg_down "$version"
+      continue
+    fi
+    reported="$(pg_version "$version")"
+    out="$logs/pg-$version.log"
+    if run_one "$bin" "postgres://postgres:postgres@127.0.0.1:${port}/postgres" "" "" "" "$out"; then
+      printf '  %-22s ok   (server says %s)\n' "PostgreSQL $version" "$reported"
+      echo "PostgreSQL $version	ok	$reported" >>"$results"
+    else
+      printf '  %-22s FAILED (server says %s)\n' "PostgreSQL $version" "$reported"
+      echo "PostgreSQL $version	FAILED	$reported" >>"$results"
+      summarize "$out" "PostgreSQL $version"
+    fi
+    pg_down "$version"
+  done
+fi
+
+# -------------------------------------------------------------- ClickHouse
+if [ "$only_ch" = 1 ] && [ -n "$CH_VERSIONS" ]; then
+  note "ClickHouse"
+  index=0
+  for version in $CH_VERSIONS; do
+    port=$((ch_port_base + index))
+    index=$((index + 1))
+    if ! ch_up "$version" "$port"; then
+      printf '  %-22s could not start\n' "ClickHouse $version"
+      echo "ClickHouse $version	could not start" >>"$results"
+      ch_down "$version"
+      continue
+    fi
+    reported="$(ch_version "http://127.0.0.1:${port}" default sumimi)"
+    out="$logs/ch-$version.log"
+    if run_one "$bin" "" "http://127.0.0.1:${port}" "default" "sumimi" "$out"; then
+      printf '  %-22s ok   (server says %s)\n' "ClickHouse $version" "$reported"
+      echo "ClickHouse $version	ok	$reported" >>"$results"
+    else
+      printf '  %-22s FAILED (server says %s)\n' "ClickHouse $version" "$reported"
+      echo "ClickHouse $version	FAILED	$reported" >>"$results"
+      summarize "$out" "ClickHouse $version"
+    fi
+    ch_down "$version"
+  done
+
+  # **本机那一个** —— 它是 `clickhousectl` 起的（版本比容器里的新）⇒ ⇒ ⇒.
+  if [ -f "$root/.x-cmd/verify.env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . "$root/.x-cmd/verify.env"
+    set +a
+  fi
+  if [ -n "${SUMIMI_TEST_CLICKHOUSE:-}" ]; then
+    reported="$(ch_version "$SUMIMI_TEST_CLICKHOUSE" "" "")"
+    out="$logs/ch-local.log"
+    # **本机那个没有密码** ⇒ ⇒ ⇒ —— 空值 ⇒ ⇒ ⇒ 不带认证 ⇒ ⇒ ⇒.
+    if run_one "$bin" "" "$SUMIMI_TEST_CLICKHOUSE" "" "" "$out"; then
+      printf '  %-22s ok   (server says %s)\n' "ClickHouse local" "$reported"
+      echo "ClickHouse local	ok	$reported" >>"$results"
+    else
+      printf '  %-22s FAILED (server says %s)\n' "ClickHouse local" "$reported"
+      echo "ClickHouse local	FAILED	$reported" >>"$results"
+      summarize "$out" "ClickHouse local"
+    fi
+  fi
+fi
+
+note "the table"
+cat "$results"

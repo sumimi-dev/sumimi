@@ -407,8 +407,23 @@ fn the_four_engines_answer_the_same_batch() {
         Ok(url) => {
             let dir = directory.0.join("clickhouse");
             std::fs::create_dir_all(&dir).unwrap();
-            let backend =
-                ClickHouseBackend::connect(&url, "sumimi_four_engines", &dir, None, None).unwrap();
+            // **The credentials** — the official image gives its `default`
+            // user a password, so a server without one says "authentication
+            // failed" before it says anything else.
+            let user = std::env::var("SUMIMI_TEST_CLICKHOUSE_USER")
+                .ok()
+                .filter(|value| !value.is_empty());
+            let password = std::env::var("SUMIMI_TEST_CLICKHOUSE_PASSWORD")
+                .ok()
+                .filter(|value| !value.is_empty());
+            let backend = ClickHouseBackend::connect(
+                &url,
+                "sumimi_four_engines",
+                &dir,
+                user.as_deref(),
+                password.as_deref(),
+            )
+            .unwrap();
             // The test owns the database: wipe it first.
             backend.reset().unwrap();
             backend.write_batch(&events).unwrap();
