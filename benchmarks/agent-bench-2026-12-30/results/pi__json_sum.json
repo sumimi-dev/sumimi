@@ -1,0 +1,8 @@
+{
+  "agent": "pi",
+  "task": "json_sum",
+  "passed": true,
+  "seconds": 44.9,
+  "exit": 0,
+  "stderr_tail": ""
+}

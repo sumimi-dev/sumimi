@@ -1,0 +1,9 @@
+{
+  "agent": "codex",
+  "task": "search",
+  "passed": true,
+  "seconds": 30.8,
+  "exit": 0,
+  "stdout_tail": " (`CODEX_HOME=.../search/codex`), not project content. It holds ~115 additional TODO hits:\n\n- `codex/sessions/.../*.jsonl` \u2014 the live session transcript, which contains \"TODO\" only because it echoes this very prompt (including the giant self-referential instruction lines)\n- `codex/skills/.system/skill-creator/scripts/` \u2014 bundled CLI system skills\n- `codex/.tmp/plugins/` \u2014 cached plugin marketplace docs\n- `codex/*.sqlite-wal` \u2014 binary runtime databases\n\nI excluded those as agent/CI runtime artifacts rather than working-directory content, since including them would bury the two real matches under hundreds of lines of noise \u2014 including a copy of my own instructions. If you actually want the recursive sweep including runtime files, say the word and I'll regenerate with `--no-ignore --hidden`.\n",
+  "stderr_tail": "` \u2014 bundled CLI system skills\n- `codex/.tmp/plugins/` \u2014 cached plugin marketplace docs\n- `codex/*.sqlite-wal` \u2014 binary runtime databases\n\nI excluded those as agent/CI runtime artifacts rather than working-directory content, since including them would bury the two real matches under hundreds of lines of noise \u2014 including a copy of my own instructions. If you actually want the recursive sweep including runtime files, say the word and I'll regenerate with `--no-ignore --hidden`.\ntokens used\n26,827\n"
+}

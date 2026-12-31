@@ -1,0 +1,1 @@
+Write a file named hello.txt whose content is exactly: hello bench (no trailing newline). Then read that file back with the read tool and tell me what it says.

@@ -1,0 +1,1 @@
+Run the test with: python3 test_calc.py . It fails. Fix calc.py so the test passes. Then run the test again and report the output.

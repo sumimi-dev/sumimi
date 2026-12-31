@@ -1,0 +1,9 @@
+{
+  "agent": "opencode",
+  "task": "refactor",
+  "passed": true,
+  "seconds": 85.9,
+  "exit": 0,
+  "stdout_tail": "I'll look at the file first.\nFixed `/private/tmp/bench/runs/opencode/refactor/calc.py`:\n\n```python\ndef add(a, b):\n    return a + b\n\ndef mul(a, b):\n    return a * b\n```\n\nVerification passed: `add(1,2)==3` and `mul(2,3)==6`.\n",
+  "stderr_tail": "import add, mul; assert add(1,2)==3; assert mul(2,3)==6\"\n=== ls runs/opencode/refactor\ntotal 8\n-rw-r--r--@ 1 l  wheel  32 12\u6708 30 05:32:54 2026 calc.py\ndrwxr-xr-x@ 3 l  wheel  96 12\u6708 30 05:32:54 2026 config\ndrwxr-xr-x@ 3 l  wheel  96 12\u6708 30 05:32:55 2026 data\n=== calc.py\ndef add(a, b):\n    return a - b\n\u001b[0m\n\u001b[0m\u2192 \u001b[0mRead calc.py\n\u001b[0m\n\u001b[0m\u2190 \u001b[0mWrite calc.py\nWrote file successfully.\n\u001b[0m\n\u001b[0m$ \u001b[0mpython3 -c \"from calc import add, mul; assert add(1,2)==3; assert mul(2,3)==6; print('OK')\"\nOK\n\u001b[0m\n"
+}

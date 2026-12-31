@@ -1,0 +1,8 @@
+{
+  "agent": "pi",
+  "task": "write_read",
+  "passed": true,
+  "seconds": 15.7,
+  "exit": 0,
+  "stderr_tail": ""
+}

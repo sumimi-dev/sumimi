@@ -1,0 +1,1 @@
+calc.py has a bug: add(a, b) returns a - b. Fix it to return a + b, and add a function mul(a, b) that returns a * b. Keep the file short.

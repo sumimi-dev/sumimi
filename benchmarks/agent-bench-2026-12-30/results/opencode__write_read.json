@@ -1,0 +1,9 @@
+{
+  "agent": "opencode",
+  "task": "write_read",
+  "passed": false,
+  "seconds": 25.7,
+  "exit": 0,
+  "stdout_tail": "`hello.txt` contains exactly `hello bench` \u2014 11 bytes, no trailing newline.\n",
+  "stderr_tail": "\u001b[0m\n> build \u00b7 MiniMax-M3\n\u001b[0m\n\u001b[0m\u2190 \u001b[0mWrite /private/tmp/bench/hello.txt\nWrote file successfully.\n\u001b[0m\n\u001b[0m\u2192 \u001b[0mRead /private/tmp/bench/hello.txt\n\u001b[0m\n\u001b[0m$ \u001b[0mwc -c < hello.txt && od -c hello.txt\n11\n0000000    h   e   l   l   o       b   e   n   c   h                    \n0000013\n\u001b[0m\n"
+}

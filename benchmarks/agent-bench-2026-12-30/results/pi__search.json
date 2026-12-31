@@ -1,0 +1,8 @@
+{
+  "agent": "pi",
+  "task": "search",
+  "passed": true,
+  "seconds": 27.4,
+  "exit": 0,
+  "stderr_tail": ""
+}
