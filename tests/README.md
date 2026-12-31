@@ -23,7 +23,7 @@ three accounts it is.
 | suite | what it answers | where | how |
 | --- | --- | --- | --- |
 | **unit** | is the arithmetic right? | `unit/` | the dashboard hands its pure part to the window; the test reads it from there |
-| **api** | does the server answer what it says? | `../service/tests/` (Rust) | a fixed dataset, the numbers worked out by hand |
+| **api** | does the server answer what it says? | `../sumimi/tests/` (Rust) | a fixed dataset, the numbers worked out by hand |
 | **app** | is the panel telling the truth? | `apptest/` | a browser drives the real dashboard; the console, the page and the API are held against each other |
 | **e2e** | does the page open, and does a click do anything? | `e2e/` | the same browser, without comparing anything with the API |
 

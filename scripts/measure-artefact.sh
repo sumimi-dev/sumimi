@@ -16,7 +16,7 @@
 # **The probes have to be built for the same target** ⇒ ⇒ ⇒ ⇒ — they live
 # next to the artefact:
 #
-#   cargo zigbuild --release --target <target> -p sumimi-service \
+#   cargo zigbuild --release --target <target> -p sumimi \
 #     --example parquet_probe --example ext_probe --example parquet_probe_timed
 #
 # **It prints a markdown row** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — for

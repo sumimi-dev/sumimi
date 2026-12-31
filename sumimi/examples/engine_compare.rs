@@ -1,0 +1,161 @@
+//! DuckDB or SQLite — the same data, the same reports, side by side.
+//!
+//! Both engines implement the same [`Storage`](crate::storage::Storage) trait, so
+//! the comparison is fair by construction: the same hits, the same queries, the
+//! same numbers.
+//!
+//! ```bash
+//! cargo run --release --example engine_compare -p sumimi-service -- 200000
+//! ```
+
+use std::path::PathBuf;
+use std::time::Instant;
+
+use chrono::NaiveDate;
+use sumimi::service::models::Hit;
+use sumimi::service::pool::Db;
+use sumimi::service::sqlite::SqliteBackend;
+use sumimi::service::storage::{Dimension, ReportQuery, Storage, TimeRange};
+
+fn main() -> anyhow::Result<()> {
+    let views: i64 = std::env::args()
+        .nth(1)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(200_000);
+
+    println!("{views} page views, the same data in both engines\n");
+
+    let hits = generate(views);
+    let website = "w1";
+    let range = TimeRange {
+        start: NaiveDate::from_ymd_opt(2026, 3, 1).unwrap().and_hms_opt(0, 0, 0).unwrap(),
+        end: NaiveDate::from_ymd_opt(2026, 3, 31).unwrap().and_hms_opt(0, 0, 0).unwrap(),
+    };
+
+    // --- DuckDB ---------------------------------------------------------
+    let duck_path = temp("duckdb");
+    let duck = Db::open(&duck_path, "256MB")?;
+    duck.create_website("Example", Some("example.com"), 0, None,sumimi::service::db::NO_ORG)?;
+    let duck_write = time(|| duck.write_batch(&hits));
+    let duck_size = file_size(&duck_path);
+
+    // --- SQLite ---------------------------------------------------------
+    let sqlite_path = temp("sqlite");
+    let sqlite = SqliteBackend::open(&sqlite_path)?;
+    sqlite.create_website("Example", Some("example.com"), 0, None,sumimi::service::db::NO_ORG)?;
+    let sqlite_write = time(|| sqlite.write_batch(&hits));
+    let sqlite_size = file_size(&sqlite_path);
+
+    // --- the queries ----------------------------------------------------
+    let mut query = ReportQuery::new(website, range);
+    query.limit = 50;
+
+    let mut rows = Vec::new();
+    for (label, duck_time, sqlite_time) in [
+        (
+            "summary",
+            time(|| duck.summary(&query)),
+            time(|| sqlite.summary(&query)),
+        ),
+        (
+            "timeseries",
+            time(|| duck.timeseries(&query)),
+            time(|| sqlite.timeseries(&query)),
+        ),
+        (
+            "pages (top 50)",
+            time(|| duck.breakdown(&query, Dimension::Url)),
+            time(|| sqlite.breakdown(&query, Dimension::Url)),
+        ),
+        (
+            "referrers",
+            time(|| duck.breakdown(&query, Dimension::Referrer)),
+            time(|| sqlite.breakdown(&query, Dimension::Referrer)),
+        ),
+        (
+            "browsers",
+            time(|| duck.breakdown(&query, Dimension::Browser)),
+            time(|| sqlite.breakdown(&query, Dimension::Browser)),
+        ),
+        (
+            "regions",
+            time(|| duck.breakdown(&query, Dimension::Region)),
+            time(|| sqlite.breakdown(&query, Dimension::Region)),
+        ),
+        (
+            "sessions (50)",
+            time(|| duck.sessions(&query)),
+            time(|| sqlite.sessions(&query)),
+        ),
+        (
+            "event log (50)",
+            time(|| duck.event_log(&query)),
+            time(|| sqlite.event_log(&query)),
+        ),
+    ] {
+        rows.push((label, duck_time, sqlite_time));
+    }
+
+    println!("{:<26} {:>12} {:>12} {:>9}", "", "DuckDB", "SQLite", "ratio");
+    println!("{}", "-".repeat(63));
+    println!(
+        "{:<26} {:>10.0} ms {:>10.0} ms {:>8.1}x",
+        "write",
+        duck_write * 1000.0,
+        sqlite_write * 1000.0,
+        duck_write / sqlite_write.max(0.0001)
+    );
+    for (label, duck_time, sqlite_time) in &rows {
+        println!(
+            "{:<26} {:>10.1} ms {:>10.1} ms {:>8.1}x",
+            label,
+            duck_time * 1000.0,
+            sqlite_time * 1000.0,
+            duck_time / sqlite_time.max(0.0001)
+        );
+    }
+    println!();
+    println!(
+        "{:<26} {:>10.1} MB {:>10.1} MB {:>8.1}x",
+        "size on disk",
+        duck_size as f64 / 1e6,
+        sqlite_size as f64 / 1e6,
+        duck_size as f64 / sqlite_size.max(1) as f64
+    );
+    println!(
+        "{:<26} {:>10.1} B  {:>10.1} B",
+        "per page view",
+        duck_size as f64 / views as f64,
+        sqlite_size as f64 / views as f64
+    );
+
+    let _ = std::fs::remove_file(&duck_path);
+    let _ = std::fs::remove_file(&sqlite_path);
+    Ok(())
+}
+
+/// How long `f` took, in seconds.
+fn time<T>(f: impl FnOnce() -> T) -> f64 {
+    let started = Instant::now();
+    let _ = f();
+    started.elapsed().as_secs_f64()
+}
+
+/// The size of a file, in bytes.
+fn file_size(path: &PathBuf) -> u64 {
+    std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)
+}
+
+/// A temporary path.
+fn temp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("sumimi-engine-compare-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join("sumimi.data")
+}
+
+/// Traffic that looks like a site's: a handful of pages, a few referrers, and a
+/// visitor that comes back.
+fn generate(views: i64) -> Vec<Hit> {
+    sumimi::service::testing::traffic(views)
+}

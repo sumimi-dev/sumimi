@@ -130,5 +130,5 @@ jobs:
           target=x86_64-unknown-linux-gnu
           prebuilt="$(duckdbx fetch --target "$target" | tail -1)"
           DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1 \
-            cargo run --release --target "$target" -p sumimi-service --example ext_probe \
-            --no-default-features --features sumimi-service/duckdb-prebuilt,tls
+            cargo run --release --target "$target" -p sumimi --example ext_probe \
+            --no-default-features --features sumimi/duckdb-prebuilt,tls

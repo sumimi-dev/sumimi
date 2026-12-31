@@ -89,10 +89,10 @@ say "Linux only; elsewhere the number is the highest value a sampler saw, which 
 say "a lower bound."
 say ""
 say '```'
-say "\$ cargo run --release --example memory_budget -p sumimi-service -- --engine 128MB"
-cargo build --release -p sumimi-service --example memory_budget > /dev/null 2>&1
+say "\$ cargo run --release --example memory_budget -p sumimi -- --engine 128MB"
+cargo build --release -p sumimi --example memory_budget > /dev/null 2>&1
 "$ROOT/target/release/examples/memory_budget" --engine 128MB 2>&1 | tail -2 >> "$OUT"
-say "\$ cargo run --release --example memory_budget -p sumimi-service -- --engine 256MB"
+say "\$ cargo run --release --example memory_budget -p sumimi -- --engine 256MB"
 "$ROOT/target/release/examples/memory_budget" --engine 256MB 2>&1 | tail -2 >> "$OUT"
 say '```'
 say ""
@@ -122,24 +122,24 @@ say ""
 say "### The two engines, the same data"
 say ""
 say '```'
-say "\$ cargo run --release --example engine_compare -p sumimi-service"
-cargo run --release --example engine_compare -p sumimi-service 2>&1 | tail -16 >> "$OUT"
+say "\$ cargo run --release --example engine_compare -p sumimi"
+cargo run --release --example engine_compare -p sumimi 2>&1 | tail -16 >> "$OUT"
 say '```'
 say ""
 
 say "### What a page view costs"
 say ""
 say '```'
-say "\$ cargo run --release --example row_cost -p sumimi-service"
-cargo run --release --example row_cost -p sumimi-service 2>&1 | tail -32 >> "$OUT"
+say "\$ cargo run --release --example row_cost -p sumimi"
+cargo run --release --example row_cost -p sumimi 2>&1 | tail -32 >> "$OUT"
 say '```'
 say ""
 
 say "### What the write path costs"
 say ""
 say '```'
-say "\$ cargo run --release --example write_probe -p sumimi-service"
-cargo run --release --example write_probe -p sumimi-service 2>&1 | tail -24 >> "$OUT"
+say "\$ cargo run --release --example write_probe -p sumimi"
+cargo run --release --example write_probe -p sumimi 2>&1 | tail -24 >> "$OUT"
 say '```'
 say ""
 

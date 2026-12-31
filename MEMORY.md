@@ -5,7 +5,7 @@
 >
 > AGENTS.md is the source of truth for the design; this file is the full statement of
 > the memory half of it. The user-facing version of the same story is
-> [`service/docs/memory/index.html`](service/docs/memory/index.html) (served at
+> [`docs/memory/index.html`](docs/memory/index.html) (served at
 > `/docs/memory/`, published at
 > <https://sumimi.dev/memory/>).
 >
@@ -92,7 +92,7 @@ Our five lines are the same shape — one per account in §2:
 | --- | --- | --- |
 | **G1** | the engine's ceiling — `RAM / 2` | ✅ in place |
 | **G2** | the write batch — `SUMIMI_MAX_BATCH` = 10 000 rows | ✅ in place, but counted in **rows**, not bytes |
-| **G3** | **the admission gate before the queue** — nothing may be parsed without a bound | ✅ **built and on** (`service/src/limits.rs`) — the knobs are adjustable, and the rate's **default is derived from the machine's memory**: 20 000/s per 512 MB of it (40 000/s on a 1 GB box). `SUMIMI_MAX_ADMIT_RPS` overrides it |
+| **G3** | **the admission gate before the queue** — nothing may be parsed without a bound | ✅ **built and on** (`sumimi/src/service/limits.rs`) — the knobs are adjustable, and the rate's **default is derived from the machine's memory**: 20 000/s per 512 MB of it (40 000/s on a 1 GB box). `SUMIMI_MAX_ADMIT_RPS` overrides it |
 | **G4** | the queue's capacity — `SUMIMI_MAX_QUEUE` = 100 000 rows | ⚠ in place, but 100 000 rows is ~50 MB of structs **plus the strings**, and the strings are the bigger half |
 | **G5** | giving the allocator's pages back | ❌ missing (needs `malloc_trim`, which needs §5 rule 1 relaxed) |
 
@@ -584,7 +584,7 @@ two wins ✓ ⇒ a 512 MB container gets the minimum tier ✓ ✓.
 The old rule — **7.8 MB per 1 000 requests a second** ✓ ⇒ ⇒ ⇒ the one §6 records
 before the seven fixes ✓ ⇒ ⇒ ⇒ — was the **allocator's retention of the churn** ✓,
 not the data ✓ (the body is 109 bytes ✓). The
-**churn**, measured with a counting allocator ✓ (`service/tests/allocations.rs` ✓):
+**churn**, measured with a counting allocator ✓ (`sumimi/tests/allocations.rs` ✓):
 
 | the stage | bytes per request |
 | --- | ---: |
@@ -849,7 +849,7 @@ cannot be looked at afterwards.
 **The rule**: the same events, written to both engines, and every report compared
 row by row. A difference is a bug, whichever engine is wrong.
 
-`service/tests/backends_agree.rs` does that: the summary, every dimension
+`sumimi/tests/backends_agree.rs` does that: the summary, every dimension
 (pages, referrers, browsers, systems, devices, countries, languages, screens,
 channels, regions, cities, hosts, tags), the timeseries, the custom events, the
 query strings, the sessions and the event log — the same rows, in the same
@@ -959,7 +959,7 @@ Three rulers. The first one is the exact one.
 
 | the ruler | the command | what it answers | how long |
 |---|---|---|---|
-| the allocations per request | `cargo test -p sumimi-service --test allocations -- --nocapture --test-threads=1` | how many bytes and how many allocations each request costs — deterministic, the same every run | seconds |
+| the allocations per request | `cargo test -p sumimi --test allocations -- --nocapture --test-threads=1` | how many bytes and how many allocations each request costs — deterministic, the same every run | seconds |
 | the peak, end to end | `sumimi-gotest sweep --binary <the released sumimi-server> --rates 5000,10000,20000,40000 --seconds 20 --settle 5` | the peak resident set and the rate actually served — a fresh server per point, so every row is that point's own peak | two minutes |
 | the peak, on a CI runner | `.github/workflows/measure.yml` — dispatched by hand | the same, for anybody else to reproduce: every release in one run, on one runner, so the versions are comparable | ten minutes |
 

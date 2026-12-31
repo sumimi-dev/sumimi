@@ -244,7 +244,7 @@ jobs:
           if [ -n "$prebuilt" ]; then
             echo "the engine: the prebuilt in $prebuilt"
             export DUCKDB_LIB_DIR="$prebuilt" DUCKDB_STATIC=1
-            features="--no-default-features --features sumimi-service/duckdb-prebuilt,tls"
+            features="--no-default-features --features sumimi/duckdb-prebuilt,tls"
           else
             echo "the engine: the amalgamation compiled here (there is no prebuilt for this target)"
             features=""
@@ -256,9 +256,9 @@ jobs:
               exit 1
             fi
           fi
-          cargo run --release --target ${{ matrix.target }} -p sumimi-service \
+          cargo run --release --target ${{ matrix.target }} -p sumimi \
             --example parquet_probe $features
-          cargo run --release --target ${{ matrix.target }} -p sumimi-service \
+          cargo run --release --target ${{ matrix.target }} -p sumimi \
             --example ext_probe $features
 
       # **The build machine's paths are not in the binary** — the panic
@@ -337,7 +337,7 @@ jobs:
           # the released product has no documentation at all** ⇒ ⇒ — and the
           # container image has had it all along (the Dockerfile copies the
           # same directory) ⇒ ⇒ ⇒.
-          cp -r service/docs bundle/docs
+          cp -r docs bundle/docs
           cp LICENSE NOTICE bundle/
           # **No extension file** — the httpfs extension is only needed by a
           # remote cold tier (s3 and https), and it is downloaded when it is
@@ -357,7 +357,7 @@ jobs:
           # **The documentation goes with it** — the instance serves `/docs`
           # from the directory beside the executable, and the copy in the
           # binary is gone.
-          Copy-Item -Recurse service/docs bundle/docs
+          Copy-Item -Recurse docs bundle/docs
           Copy-Item LICENSE, NOTICE bundle/
           # **No extension file** — the httpfs extension is only needed by a
           # remote cold tier (s3 and https), and it is downloaded when it is

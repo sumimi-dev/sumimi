@@ -62,7 +62,7 @@ WORKDIR /app
 # layer — only what the build step copied into the layer is.
 COPY --from=build /sumimi /app/sumimi
 COPY js /app/js
-COPY service/docs /app/docs
+COPY docs /app/docs
 COPY LICENSE NOTICE /app/
 
 # The instance directory: the database, the accounts, the certificates.

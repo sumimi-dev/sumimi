@@ -8,9 +8,15 @@ license.workspace = true
 repository.workspace = true
 
 # **A crates.io name is permanent**: a version can be yanked, but a crate cannot
-# be renamed. The project was called `sumami` until v0.2.0 — the old crate
-# (sumami v0.1.0) stays where it is; this is the one to use.
-
+# be renamed. The project was called `sumami` until v0.2.0 — that crate stays
+# where it is; this is the one to use.
+#
+# **And this is the one crate** — the core and the client live in it — so a
+# release is **one version, one crate, one publication**.
+# (They were three crates: the core, the client and the product that joined
+# them — and a published crate can only depend on crates.io crates — so all
+# three had to be published — and three crates mean three versions, three
+# publications and three trusted publishers.)
 [lib]
 name = "sumimi"
 path = "src/lib.rs"
@@ -22,36 +28,144 @@ name = "sumimi"
 path = "src/bin/sumimi.rs"
 
 [features]
-default = ["duckdb-static", "tls"]
-# TLS (ACME certificate management).
-tls = ["sumimi-service/tls", "sumimi-cli/tls"]
+default = ["tls", "duckdb-static"]
+# TLS (ACME certificate management). Disable for a smaller binary when a reverse
+# proxy terminates TLS instead.
+tls = ["dep:rustls-acme", "dep:axum-server", "dep:tokio-stream"]
 # Static DuckDB: the executable is self-contained (one file to deploy).
+# There is one build: this one.
+# **With the parquet extension** — DuckDB 2.0's core has no Parquet: the
+# implementation is the extension (`extension/parquet/`, 65 files in the
+# manifest), and without it the engine **downloads it at runtime** ⇒ ⇒ ⇒ so
+# a machine with no internet cannot write the cold tier's shards ⇒ ⇒ ⇒.
+# The prebuilt package carries it ⇒ ⇒ ⇒ and this path (the amalgamation
+# compiled here) has to carry it too ⇒ ⇒ ⇒ ⇒ the two paths are the same
+# in what they can do ⇒ ⇒ ⇒.
+duckdb-static = ["duckdb/bundled", "duckdb/parquet"]
+# **The prebuilt one** — link a DuckDB that was compiled somewhere else
+# (`dudb` compiles it once per target and publishes it). The library is still
+# linked statically, so the executable is still one file to deploy; nothing is
+# compiled here.
 #
-# There is one build: the static one. A smaller executable was tried — the
-# prebuilt DuckDB is 63 MB on its own, so the "small" release was bigger than
-# the single file, and two files are worse than one.
-duckdb-static = ["sumimi-service/duckdb-static", "sumimi-cli/duckdb-static"]
-# **The prebuilt one** — link the DuckDB that `dudb` compiled instead of
-# compiling the amalgamation here. Compiling DuckDB is 91% to 95% of the build;
-# linking a library somebody else compiled is seconds. Mutually exclusive with
-# `duckdb-static`.
-duckdb-prebuilt = ["sumimi-service/duckdb-prebuilt", "sumimi-cli/duckdb-prebuilt"]
+# The path comes from `DUCKDB_LIB_DIR`. Mutually exclusive with
+# `duckdb-static`: that one compiles the amalgamation, this one links it.
+duckdb-prebuilt = ["duckdb/prebuilt"]
 
 [dependencies]
+# The link instructions for a DuckDB that was compiled elsewhere. The feature
+# above is what pulls it in.
 anyhow.workspace = true
-tokio.workspace = true
+axum.workspace = true
+chrono.workspace = true
+clap.workspace = true
+duckdb.workspace = true
+# **The gzip of a body** ⇒ ⇒ — the standard says a server must take it ⇒ ⇒
+# (and a collector with a big batch will send it that way) ⇒ ⇒ ⇒ — and the
+# crate is already in the tree ⇒ ⇒ (the hub's client uses it) ⇒ ⇒ ⇒ ⇒ ⇒
+# **⇒ ⇒ ⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+flate2.workspace = true
+# **The frames of a body** ⇒ ⇒ — the trailers of a gRPC answer ride on one ⇒
+# ⇒ ⇒ — and the crate is already in the tree ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒ ⇒**
+# ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+http-body = "1"
+# **The stream of frames** ⇒ ⇒ — the body of a gRPC answer, with its
+# trailers on the last frame ⇒ ⇒ ⇒ — and the crate is already in the tree ⇒
+# ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ ⇒** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+http-body-util = "0.1"
 
-# The two halves of the open-source build.
+# The alternative data engine. SQLite is bundled (compiled in), so the release is
+# still one self-contained file — it grows by about 1.2 MB.
 #
-# The versions are needed for publishing: the paths are used locally, and the
-# versions are what the published crate depends on.
+# Why a second engine: the data plane (the events) is append-only and read as
+# aggregations, which DuckDB does cheaper and faster; but everything else an
+# instance keeps — logins, logs, the GSC import, the cache, query snapshots,
+# the AI chat history — is small, mutable and transactional, which SQLite does
+# better. The two live in separate files for exactly that reason.
 #
-# The default features are off because the features are forwarded above — one
-# crate can only be built one way, and this is where that is decided.
-sumimi-service = { path = "../service", version = "0.24.0", default-features = false }
-sumimi-cli = { path = "../cli", version = "0.24.0", default-features = false }
+# The uptime checker needs an HTTP client, and it needs one that does not pull
+# a whole async stack into the process: `ureq` is blocking, small, and already
+# in the tree (the CLI uses it for the HTTP mode). The checker runs on a
+# blocking thread, never on the request path.
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+
+# The backup to object storage (R2, OSS, MinIO — anything that speaks the S3
+# protocol).
+#
+# `object_store` is the Arrow ecosystem's client: small (the HTTP stack is
+# already in the tree), and it takes the credentials explicitly — which is
+# what we want, because the secret must not be picked up from the
+# environment by accident.
+#
+# **0.12 and not 0.14**: 0.13 raised its MSRV to 1.85, and this crate's is
+# 1.80 ⇒ ⇒ 0.12.5 asks for 1.64 ⇒ ⇒ the product's floor does not move.
+object_store = { version = "0.12.5", default-features = false, features = ["aws"] }
+
+# The `functions` feature is the one thing rusqlite keeps behind a flag: it lets
+# SQLite call back into Rust. The migration from schema v3 to v4 needs it —
+# SQLite has no hash of its own, so the old text ids are turned into UUIDs by a
+# function we register (the same SHA-256 the DuckDB migration uses).
+rusqlite = { version = "0.37", features = ["bundled", "chrono", "functions"] }
+
+# The PostgreSQL backend.
+#
+# Why a third engine: PostgreSQL is the **shared** store — several service
+# instances write to the same database, so it is the natural choice for a team
+# that already runs one. The bulk write path uses PostgreSQL's `COPY`, which
+# needs the copy sink of `tokio-postgres`; the sink protocol lives in
+# `futures-util`, and the rows are handed over as `bytes`. Both crates come
+# with `tokio-postgres` — this only names two that are already there.
+tokio-postgres = { version = "0.7", features = ["with-chrono-0_4", "with-serde_json-1", "with-uuid-1"] }
+deadpool-postgres = { version = "0.14", features = ["rt_tokio_1"] }
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+
+serde.workspace = true
+serde_json.workspace = true
+# **The full-text index** ⇒ ⇒ — the search that reads the shards ⇒ ⇒ ⇒
+tantivy.workspace = true
+# **The Chinese words** ⇒ ⇒ — jieba, with the dictionary inside the binary ⇒ ⇒ ⇒
+jieba-rs.workspace = true
+tantivy-tokenizer-api.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+argon2 = "0.5"
+jsonwebtoken = "9"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+# The geolocation database.
+#
+# Why: the **mmdb format is the de facto standard** — MaxMind publishes it,
+# DB-IP publishes it, IP2Location publishes it. Everybody who ships a
+# geolocation database ships one of these, so the file the site owner
+# downloads is one of these, and there is nothing to convert.
+#
+# Why not write the parser ourselves: the format is a binary search tree with
+# a data section and a separated by a documented layout, and every edge case
+# in it has been found by other people already. It would be a lot of code for
+# no gain — and the reader is *not* on the hot path: the file is read once, at
+# startup, and the lookup is an in-memory search.
+maxminddb = "0.32"
+
+# TLS / ACME. `ring` keeps the build simple (no cmake, no aws-lc-sys).
+rustls-acme = { version = "0.15", default-features = false, features = [
+    "ring",
+    "axum",
+    "tokio",
+    "tls12",
+    "webpki-roots",
+], optional = true }
+axum-server = { version = "0.8", features = ["tls-rustls-no-provider"], optional = true }
+tokio-stream = { version = "0.1", features = ["net"], optional = true }
 
 [dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+# **The gzip of a body** ⇒ ⇒ — the tests compress a body to send it ⇒ ⇒ ⇒.
+flate2.workspace = true
+http-body-util = "0.1"
 # The tests run the real executable: one sends it a real SIGTERM, the other
 # reads the instance it was pointed at.
 chrono.workspace = true

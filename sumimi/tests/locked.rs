@@ -12,7 +12,7 @@
 //!
 //! ⇒ ⇒ ⇒ ⇒ Either way the client has an answer: the instance is in use ⇒ ⇒
 //! ⇒ ⇒ ⇒ ⇒ and the client makes a **snapshot copy** and reads that ⇒ ⇒ ⇒ ⇒ ⇒
-//! ⇒ ⇒ — that is what `sumimi_cli::source::Source::local` says it does ⇒ ⇒
+//! ⇒ ⇒ — that is what `sumimi::cli::source::Source::local` says it does ⇒ ⇒
 //! ⇒ ⇒ ⇒.
 //!
 //! # **And it did not — until the fix landed**
@@ -31,7 +31,7 @@
 //! ⇒ ⇒ ⇒ ⇒ ⇒ — the raw error, not the snapshot ⇒ ⇒ ⇒ ⇒ ⇒.
 //!
 //! ⇒ ⇒ ⇒ ⇒ ⇒ **The mechanism** ⇒ ⇒ ⇒ ⇒ ⇒: the lock is **in the cause** ⇒ ⇒
-//! ⇒ ⇒ ⇒ ⇒, and `sumimi_cli::source::is_locked` looked at the **top-level
+//! ⇒ ⇒ ⇒ ⇒, and `sumimi::cli::source::is_locked` looked at the **top-level
 //! message only** (`format!("{err}")`) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and the top-level
 //! message is "opening …" ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 //!

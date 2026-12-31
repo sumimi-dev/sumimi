@@ -8,6 +8,9 @@
 //! * [`cli`] — the client: the same reports, run offline against a database
 //!   file or a Parquet archive.
 //!
+//! **And it is the one crate** ⇒ ⇒ — the core and the client live in it ⇒ ⇒
+//! — so a release is **one version, one crate, one publication** ⇒ ⇒ ⇒.
+//!
 //! ## Why a crate
 //!
 //! The private [`sumimi-pro`](https://github.com/sumimi-dev/sumimi-pro) edition is
@@ -35,19 +38,21 @@
 //! # }
 //! ```
 
+#![forbid(unsafe_code)]
+
 /// The analytics core: the API, the data engines and the shared report layer.
-pub use sumimi_service as service;
+pub mod service;
 
 /// The client: the same reports, offline.
-pub use sumimi_cli as cli;
+pub mod cli;
 
-pub use sumimi_service::config::Config;
-pub use sumimi_service::models::{
+pub use crate::service::config::Config;
+pub use crate::service::models::{
     BreakdownRow, EventRow, Hit, MetricsSummary, Revenue, SessionRow, Website,
 };
-pub use sumimi_service::pool::Db;
-pub use sumimi_service::sqlite::SqliteBackend;
-pub use sumimi_service::storage::{
+pub use crate::service::pool::Db;
+pub use crate::service::sqlite::SqliteBackend;
+pub use crate::service::storage::{
     Dimension, ReportQuery, Storage, StorageStats, SummaryMetrics, TimeRange, WebsitePatch,
 };
 

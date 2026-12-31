@@ -705,7 +705,7 @@ jobs:
         run: .x-cmd/prepare
 
       - name: Build the release binary
-        run: cargo build --release --no-default-features --features duckdb-prebuilt,tls -p sumimi-service --example memory_budget
+        run: cargo build --release --no-default-features --features duckdb-prebuilt,tls -p sumimi --example memory_budget
 
       # The assertion: the process peaked above its ceiling → the job is red.
       # The peak is the exact high-water mark from /proc/self/status (VmHWM).

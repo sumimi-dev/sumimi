@@ -5,7 +5,7 @@
 # sitemap through `gsc-sitemap.py`; Bing, Yandex and the rest listen for the
 # push, which this workflow makes.
 #
-# The key is a file in the published directory (`service/docs/<key>.txt`), so
+# The key is a file in the published directory (`docs/<key>.txt`), so
 # the engines can verify that the push comes from this site.
 name: The pages, to the engines
 
@@ -13,7 +13,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'service/docs/**'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:

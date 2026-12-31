@@ -11,10 +11,10 @@ on:
     # that has to reach the final link, or the script that fetches it.
     paths:
       - 'Cargo.toml'
-      - 'service/Cargo.toml'
+      - 'sumimi/Cargo.toml'
       - 'sumimi/build.rs'
-      - 'service/build.rs'
-      - 'cli/build.rs'
+      - 'sumimi/build.rs'
+      - 'sumimi/build.rs'
       - 'scripts/build-target.sh'
       - 'scripts/check-size.sh'
       - '.github/workflows/windows-prebuilt.yml'
@@ -100,7 +100,7 @@ jobs:
           dir="$(cygpath -u "$raw")"
           DUCKDB_LIB_DIR="$dir" DUCKDB_STATIC=1 MSYS2_ARG_CONV_EXCL='*' \
             cargo build --release --target ${{ matrix.target }} \
-              -p sumimi-service --example parquet_probe \
+              -p sumimi --example parquet_probe \
               --no-default-features --features duckdb-prebuilt,tls
           HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 \
             "target/${{ matrix.target }}/release/examples/parquet_probe.exe"

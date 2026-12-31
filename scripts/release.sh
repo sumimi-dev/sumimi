@@ -71,7 +71,7 @@ prep() {
   python3 - "$REPO_ROOT" "$version" <<'PY'
 import re, sys
 root, version = sys.argv[1], sys.argv[2]
-members = ("sumimi", "sumimi-cli", "sumimi-service", "sumimi-pro")
+members = ("sumimi", "sumimi-pro")
 
 # The workspace's own version: the one in `[workspace.package]`.
 path = f"{root}/Cargo.toml"
@@ -82,7 +82,7 @@ if new != text:
     print("  Cargo.toml")
 
 # The members: the requirement on a workspace member, and nothing else.
-for name in ("sumimi/Cargo.toml", "cli/Cargo.toml", "service/Cargo.toml"):
+for name in ("sumimi/Cargo.toml",):
     path = f"{root}/{name}"
     try:
         text = open(path, encoding="utf-8").read()
@@ -146,7 +146,7 @@ open(path, "w", encoding="utf-8").write(
 lock = f"{root}/Cargo.lock"
 text = open(lock, encoding="utf-8").read()
 open(lock, "w", encoding="utf-8").write(
-    re.sub(r'(name = "(sumimi|sumimi-cli|sumimi-service|sumimi-pro)"\nversion = )"0\.\d+\.\d+"',
+    re.sub(r'(name = "(sumimi|sumimi-pro)"\nversion = )"0\.\d+\.\d+"',
            r'\1"' + version + '"', text))
 PY
     echo "  the branch release/$tag is there and carries $version"
@@ -215,7 +215,7 @@ mac() {
     cp -r "$repo/js" "$out/js"
     # **The documentation goes with it** — the instance serves `/docs` from
     # the directory beside the executable, and the copy in the binary is gone.
-    cp -r "$repo/service/docs" "$out/docs"
+    cp -r "$repo/docs" "$out/docs"
     cp "$repo/LICENSE" "$repo/NOTICE" "$out/"
     # **No extension file** — the httpfs extension is only needed by a remote
     # cold tier, and it is downloaded when it is needed.
@@ -279,7 +279,7 @@ mac() {
     esac
     env "CARGO_TARGET_${triple}_LINKER=${repo}/scripts/zig-macos-linker.py" \
         ZIG_LINK_TARGET="$target" \
-      cargo zigbuild --release --target "$target" -p sumimi-service \
+      cargo zigbuild --release --target "$target" -p sumimi \
         --example parquet_probe --example ext_probe --target-dir "$dir"
     check "$target" "$suffix" "${dir}/${target}/release/examples"
   }

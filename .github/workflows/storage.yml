@@ -4,7 +4,7 @@
 # reproduce the numbers and so that a change which makes the files bigger
 # shows up as an issue rather than as a surprise a year later.
 #
-# The tool is the public one (`service/examples/lose_scenario.rs` ✓) ⇒ ⇒ ⇒ it
+# The tool is the public one (`sumimi/examples/lose_scenario.rs` ✓) ⇒ ⇒ ⇒ it
 # writes the cold tier, writes **the same rows** into ClickHouse, and prints
 # **the bytes of every column** ✓ ⇒ ⇒ ⇒ (Parquet's `parquet_metadata` against
 # ClickHouse's `system.parts_columns` ✓ ⇒ ⇒ ⇒ so the two engines are compared
@@ -105,7 +105,7 @@ jobs:
       - name: The measurement
         run: |
           set -euo pipefail
-          cargo run --release --example lose_scenario -p sumimi-service -- \
+          cargo run --release --example lose_scenario -p sumimi -- \
             '${{ inputs.visits || '1000000' }}' | tee ledger.txt
 
       - name: The numbers

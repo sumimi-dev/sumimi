@@ -15,7 +15,7 @@ what it does and where it can go wrong.
 | **the public repo** (`sumimi-dev/sumimi`) | the tag `v0.9.0`, the release page, the six artefacts, the container image |
 | **the private repo** (`sumimi-dev/sumimi-pro`) | the branch `release/v0.9.0`, the tag `v0.9.0`, **the same version number** |
 | **the tracker** | `@sumimi/tracker` on npm and `@ljh/sumimi` on JSR — published by their workflows when their own version changes (it is `0.3.0` and it changes only when the tracker does) |
-| **crates.io** | **part of a release** — the three crates (`sumimi-service`, `sumimi-cli`, `sumimi`) are published at the **same version** as the product, by `publish-crates.yml` when the tag is pushed |
+| **crates.io** | **part of a release** — the three crates (`sumimi`, `sumimi`, `sumimi`) are published at the **same version** as the product, by `publish-crates.yml` when the tag is pushed |
 
 ---
 
@@ -162,7 +162,7 @@ three framework stubs the product links). The workflow's matrix has the two macO
 the statement that dies:
 
 ```bash
-cargo run --release --example parquet_probe -p sumimi-service
+cargo run --release --example parquet_probe -p sumimi
 ```
 
 **Keep the CI workflow** — it is the fallback and the only source of the Windows

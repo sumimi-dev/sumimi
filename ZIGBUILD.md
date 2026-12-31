@@ -221,7 +221,7 @@ will do: the arm64 artefact built in a Linux container runs here.)
 **Run the Parquet probe against it.** It is the one statement that dies:
 
 ```bash
-cargo run --release --example parquet_probe -p sumimi-service
+cargo run --release --example parquet_probe -p sumimi
 ```
 
 ```
@@ -241,7 +241,7 @@ Parquet probe says nothing about `dlopen`. The extension that *is* a file is `ht
 
 ```bash
 SUMIMI_EXTENSIONS_DIR=dist/sumimi-v0.19.1-Darwin-arm64/extensions \
-  cargo run --release --example ext_probe -p sumimi-service
+  cargo run --release --example ext_probe -p sumimi
 ```
 
 ```
@@ -475,6 +475,6 @@ system's `libc++.1.dylib`, and it has no symbol table.
 * **RELEASE.md** — the release procedure (the traps of a cross-built artefact are listed
   there too).
 * `scripts/zig-macos-linker.py` — the linker wrapper.
-* `service/examples/parquet_probe.rs` — the Parquet probe.
-* `service/examples/ext_probe.rs` — the `dlopen` probe.
-* `service/examples/parquet_probe_timed.rs` — the probe with the phases timed.
+* `sumimi/examples/parquet_probe.rs` — the Parquet probe.
+* `sumimi/examples/ext_probe.rs` — the `dlopen` probe.
+* `sumimi/examples/parquet_probe_timed.rs` — the probe with the phases timed.

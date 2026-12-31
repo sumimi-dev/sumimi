@@ -7,10 +7,10 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-use sumimi_service::models::Hit;
-use sumimi_service::pool::Db;
-use sumimi_service::storage::Storage;
-use sumimi_service::testing::HitBuilder;
+use sumimi::service::models::Hit;
+use sumimi::service::pool::Db;
+use sumimi::service::storage::Storage;
+use sumimi::service::testing::HitBuilder;
 
 /// A unique temporary directory.
 fn temp_dir(name: &str) -> PathBuf {
@@ -42,7 +42,7 @@ fn run(dir: &std::path::Path, args: &[&str]) -> (bool, String) {
 fn instance(dir: &std::path::Path) -> String {
     let db = Db::open(&dir.join("data.duckdb"), "256MB").unwrap();
     let website = db
-        .create_website("Example", Some("example.com"), 0, None, sumimi_service::db::NO_ORG)
+        .create_website("Example", Some("example.com"), 0, None, sumimi::service::db::NO_ORG)
         .unwrap()
         .id;
     let hits: Vec<Hit> = (0..10)

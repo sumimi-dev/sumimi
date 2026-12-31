@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["service", "cli", "sumimi"]
+members = ["sumimi"]
 
 [workspace.package]
 version = "0.24.0"

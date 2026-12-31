@@ -195,8 +195,8 @@ fn post(port: u16, path: &str, body: &str, token: Option<&str>) -> String {
 /// ⇒ ⇒ Since v12 the facts of a site live in a file of that site's own, so the
 /// rows are counted in **that** file.
 fn count_rows(path: &std::path::Path, website_id: &str) -> i64 {
-    use sumimi_service::db;
-    use sumimi_service::pool::Db;
+    use sumimi::service::db;
+    use sumimi::service::pool::Db;
 
     let db = Db::open(path, "256MB").expect("the data file opens");
     let alias = db::site_alias(website_id);
@@ -319,7 +319,7 @@ fn the_instance_file_holds_everything_when_the_server_stops() {
     assert!(stopped, "the server stopped");
 
     // The account is in the file itself, and the log is empty.
-    let store = sumimi_service::instance::SqliteInstance::open(&dir.join("instance.sqlite"))
+    let store = sumimi::service::instance::SqliteInstance::open(&dir.join("instance.sqlite"))
         .expect("the instance file opens");
     let account = store.account("admin").expect("the accounts are readable");
     assert!(account.is_some(), "the admin account is in the file");

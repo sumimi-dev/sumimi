@@ -99,7 +99,7 @@ The defaults are chosen for the deployment target, not for a workstation:
 | `SUMIMI_COLD_INTERVAL_SECS` | **3600** | How often the cold tier is sealed. **On by default**: every hour the days that are due become Parquet shards beside the data file, and their rows leave the hot file — the reports read both sides as one table, so the disk holds the traffic at 21 B a page view instead of 50. `0` turns it off (the rows stay in the hot tier, one file per site). **Only the DuckDB backend has a cold tier** ⇒ ⇒ the other backends do nothing. |
 | `SUMIMI_COLD_GRACE_DAYS` | **2** | How many days stay open before they are sealed. The rows carry the client's clock, so a row of "yesterday" can turn up today; leaving the day open keeps those rows hot so no report misses them. |
 
-Measured on 10M and 100M row tables (`cli/examples/scale.rs`, event-row schema,
+Measured on 10M and 100M row tables (`sumimi/examples/scale.rs`, event-row schema,
 128 MB DuckDB limit, the production thread derivation — 2 threads on a 128 MB budget):
 
 | | 10M rows | 20M rows, realistic cardinality |
@@ -154,7 +154,7 @@ that allocates on the collection path. Two things from it belong here:
 
 * **The engine is not the problem.** It holds 2–7 MB in every run, at every traffic
   shape. The memory is in **our** collection path and in the allocator's retention.
-* **The admission gate** (`service/src/limits.rs`) sits **before the body is read**:
+* **The admission gate** (`sumimi/src/service/limits.rs`) sits **before the body is read**:
   `SUMIMI_MAX_BODY_BYTES`, `SUMIMI_MAX_INFLIGHT_REQUESTS`, `SUMIMI_MAX_INFLIGHT_BYTES`,
   `SUMIMI_MAX_ADMIT_RPS`. **Zero means "no limit"**. The rate is the one that is **on
   by default** — when it is not set, the server uses **the recommended rate for the
@@ -248,7 +248,7 @@ the old file.
 | `sumimi` | **everything**: `sumimi serve …` is the server, `sumimi summary …` is the client              |
 
 The server and the client are **the same program**: they share the DuckDB schema, the
-metric definitions and the query implementation (`service/src/reports.rs`), so they cannot
+metric definitions and the query implementation (`sumimi/src/service/reports.rs`), so they cannot
 disagree — and there is only **one copy of DuckDB** in the binary. Installing the binary
 under another name (`sumimi-server`, `sumimi-client`) switches the default mode; those are
 symlinks in the release, not separate builds.
@@ -261,19 +261,21 @@ Slogan: *Count kitties popping into my websites. — 由猫开发*.
 
 ## 1. Repository map
 
-This repository (`sumimi-dev/sumimi`, **public**) is a workspace of five components:
+This repository (`sumimi-dev/sumimi`, **public**) is a workspace of four components:
 
 | Path       | Language       | What it is                                                                 |
 | ---------- | -------------- | -------------------------------------------------------------------------- |
-| `service/` | Rust           | The server library: collection API, stats API, auth, the writer, TLS, **the shared report layer**, **the instance store**. Also holds `service/docs/` — the website & documentation, embedded in the binary. |
-| `cli/`     | Rust           | The analysis client. |
-| `sumimi/`  | Rust           | The facade crate: the server and the client as one library, **and the one executable** (`sumimi`: server + client). |
+| `sumimi/`  | Rust           | **The one crate**: the server library (collection API, stats API, auth, the writer, TLS, **the shared report layer**, **the instance store**) in `src/service/`, the analysis client in `src/cli/`, **and the one executable** (`sumimi`: server + client). Its tracker sits in `src/js/`, embedded in the binary. |
 | `tracker/` | TypeScript     | The tracker package — `@sumimi/tracker` on npm, `@ljh/sumimi` on JSR. One source (`src/mod.ts`), two registries. |
-| `js/`      | JavaScript     | The tracker (`sumimi.js`) + the dashboard frontend (`sumimi-app.js` + `sumimi.css`). Published on a CDN. |
+| `js/`      | JavaScript     | The dashboard frontend (`sumimi-app.js` + `sumimi.css`). Published on a CDN. |
+| `docs/`    | HTML           | The website & documentation. |
 
-The Rust crates are members of one Cargo workspace (root `Cargo.toml`). `service/` and
-`cli/` share the schema and the report code by **code sharing**; the `sumimi/` crate is
-the facade both of them are published through.
+**One crate** ⇒ ⇒ — the core and the client live in it ⇒ ⇒ — so a release is
+**one version, one crate, one publication** ⇒ ⇒ ⇒. (They were three crates: the
+core, the client and the facade that joined them ⇒ ⇒ — and a published crate can
+only depend on crates.io crates ⇒ ⇒ ⇒ so all three had to be published ⇒ ⇒ ⇒ ⇒
+⇒ ⇒ — and three crates mean three versions, three publications and three trusted
+publishers ⇒ ⇒ ⇒.)
 
 **The private edition depends on this one.** `sumimi-dev/sumimi-pro` does not copy these
 crates — it depends on them (a git dependency, patched to the sibling checkout
@@ -457,15 +459,15 @@ Privacy is not the selling point. *"You can see where the money came from"* is.
   renews it in the background — no certbot, no cron, no reverse proxy needed just for TLS.
   Port 443 must reach the process directly; behind a TLS-terminating proxy, let the proxy
   manage the certificate instead.
-* **Static hosting:** the binary serves `service/js/sumimi.js` (embedded at compile time via
-  `include_str!`, ~7 KB) and the docs site from `service/docs/` — **embedded in the binary**
-  by `service/build.rs` (~60 KB), with the on-disk copy taking precedence (`/docs`).
+* **Static hosting:** the binary serves `sumimi/src/js/sumimi.js` (embedded at compile time via
+  `include_str!`, ~7 KB) and the docs site from `docs/` — **embedded in the binary**
+  by `sumimi/build.rs` (~60 KB), with the on-disk copy taking precedence (`/docs`).
   The **dashboard frontend is not in the binary**: the shell at `/` points at a CDN
   (`SUMIMI_APP_URL`, default `https://cdn.jsdelivr.net/gh/sumimi-dev/sumimi@main/js`),
   which serves this public repository directly. Set `SUMIMI_APP_URL=/app` to serve it
   from the backend instead (air-gapped installs).
 
-* **One builder for the traffic:** `service/src/testing.rs` has `HitBuilder` —
+* **One builder for the traffic:** `sumimi/src/service/testing.rs` has `HitBuilder` —
   the tests, the benchmarks and the memory budget all put events in the
   database with it, so there is one place that knows what a hit is made of.
   It is also in the public API on purpose: the private edition writes the
@@ -489,15 +491,15 @@ Three rules, and they are one idea: **what we acknowledged, we have.**
    and the tracker retries on a `503` (the event was never counted, so
    sending it again cannot count it twice).
 
-### 4.1b The shared query layer (`service/src/reports.rs`)
+### 4.1b The shared query layer (`sumimi/src/service/reports.rs`)
 
 Every report — summary, timeseries, the ten breakdowns, sessions, events — has **exactly
-one implementation**, in `service/src/reports.rs`:
+one implementation**, in `sumimi/src/service/reports.rs`:
 
 ```
-service/src/reports.rs        ← the only SQL in the project
+sumimi/src/service/reports.rs        ← the only SQL in the project
    ↑                ↑
-service/api/*      cli/src/source.rs
+service/api/*      sumimi/src/cli/source.rs
 ```
 
 The API handlers are thin wrappers around it, and the CLI's local mode calls the very same
@@ -508,10 +510,10 @@ functions. Two consequences:
 
 Never write a second SQL query for a report that already exists here.
 
-### 4.1c The storage trait (`service/src/storage.rs`)
+### 4.1c The storage trait (`sumimi/src/service/storage.rs`)
 
 Every report and every write goes through one trait, `Storage`. The open-source build
-implements it once — for DuckDB, in `service/src/reports.rs`.
+implements it once — for DuckDB, in `sumimi/src/service/reports.rs`.
 
 The trait defines the **semantics**, not the SQL: timestamps, date bucketing, distinct
 counting and upsert syntax differ between engines, so each backend writes its own
@@ -543,16 +545,16 @@ box runs out of — the binary's code pages, the writer's queue, the pages the
 allocator has not handed back, and the engine's share all count. So:
 
 - on **Linux**, the peak is the exact high-water mark from `/proc/self/status`
-  (`VmHWM`) — `service/src/rss.rs`;
+  (`VmHWM`) — `sumimi/src/service/rss.rs`;
 - the assertion lives in the **Linux CI** (`.github/workflows/ci.yml`, the daily
   `budget` job), because macOS counts the shared pages of every mapped binary
   differently, so the number there is not the number a VPS sees.
 
-The measurement is `service/src/memcheck.rs`: it pushes realistic traffic (the
+The measurement is `sumimi/src/service/memcheck.rs`: it pushes realistic traffic (the
 same pages, the same visitors, the same referrers — uniform data would compress
 into a dictionary and the measurement would be a lie) through the **real** write
 path, and reports the peak RSS, what the engine holds, the write latency and the
-size of the file. The tool is `service/examples/memory_budget.rs`:
+size of the file. The tool is `sumimi/examples/memory_budget.rs`:
 
 ```bash
 cargo run --release --example memory_budget -- --engine 128MB   # the minimum
@@ -674,14 +676,14 @@ that site's own, under `<main file>.sites/`. The site's file is attached to the
 connection under an alias derived from the site's id, and the statements name it
 (`s_….website_event`) ⇒ ⇒ **the shape of the storage is the engine's business**,
 and the **口径** (the numbers) is not — the statements are written once and the
-engine says how it spells the table's name (see `service/src/query.rs`).
+engine says how it spells the table's name (see `sumimi/src/service/query.rs`).
 ⇒ ⇒ **Every name in those paths is an id** — the site's id, the schema version —
 because a name can change and an id cannot: **§5.11**.
 
 **Why, in one line: the table is per site, not the instance.** A query for one site
 over a table that holds every site's rows reads that whole table's aggregates, and
 the buffer manager holds every site's rows, not just the one being asked about.
-Measured (`cargo run --release --example site_split -p sumimi-service`, 10 sites ×
+Measured (`cargo run --release --example site_split -p sumimi`, 10 sites ×
 1 000 000 rows):
 
 | | one file, all the sites | one file per site, all attached |
@@ -773,7 +775,7 @@ with and without it, and it does not grow with the row count).
 scan (`WHERE website_id = ? AND created_at BETWEEN ?`). DuckDB prunes those with
 **zone maps** — one min/max per column per row group, maintained automatically and
 stored with the data — so an index buys nothing at query time either. Measured
-(`cargo run --release --example index_probe -p sumimi-service`):
+(`cargo run --release --example index_probe -p sumimi`):
 
 | | with `PRIMARY KEY` | without |
 | --- | ---: | ---: |
@@ -952,7 +954,7 @@ eleven tables: the accounts, the teams, the sign-in attempts, the log, the Searc
 Console import, the report cache, the saved reports and the assistant's
 conversations.
 
-**It is a trait** (`service/src/instance.rs`): `Instance` has 22 methods, and the
+**It is a trait** (`sumimi/src/service/instance.rs`): `Instance` has 22 methods, and the
 private edition implements the same trait in PostgreSQL (`sumimi-pro`'s
 `instance::PostgresInstance`). The API layer does not know which one it is talking
 to, and `pro/tests/instance.rs` checks that both keep the same numbers.
@@ -1046,7 +1048,7 @@ In HTTP mode the equivalent destructive operations go through the authenticated 
 Flags common to all subcommands: `--from`, `--to` (ISO date or relative like `7d`),
 `--json`, `--limit <n>` (default 50), `--no-color`.
 
-### 4.4a cli/src/mcp.rs — the MCP server
+### 4.4a sumimi/src/cli/mcp.rs — the MCP server
 
 `sumimi mcp` speaks the **Model Context Protocol**: JSON-RPC 2.0 over stdio, one
 message per line. It is the same program as the rest of the CLI — the same
@@ -1082,7 +1084,7 @@ The rules:
 
 Two independent, **dependency-free** files (no build step, no npm, no bundler):
 
-**`service/js/sumimi.js` — the tracker** (embedded in the binary, served at `/sumimi.js`):
+**`sumimi/src/js/sumimi.js` — the tracker** (embedded in the binary, served at `/sumimi.js`):
 
 * sends pageviews and custom events to `/api/send` via `sendBeacon` (fallback `fetch`
   with `keepalive`), as `application/json`;
@@ -1144,7 +1146,7 @@ archive/
 * The archive is self-describing (Hive-style partitions) — DuckDB, Spark, Polars and
   pandas can all read it without knowing our layout.
 * The **same report code** runs over both tiers, so the numbers are identical by
-  construction. `cli/tests/archive.rs` asserts exactly that.
+  construction. `sumimi/tests/archive.rs` asserts exactly that.
 
 Rule: the hot tier holds the last N days (14–90), the cold tier holds everything older.
 A 20 GB disk plus a 90-day hot window plus daily roll-ups covers ten years of history.
@@ -1166,7 +1168,7 @@ with a constant, and xorshift on zero stays zero — every session came out iden
 (one view, one event each). The seed constant and the mixing constant must stay
 different.
 
-### 4.6 service/docs/ — the website
+### 4.6 docs/ — the website
 
 A static site (plain HTML + one stylesheet, no build step, no npm) served by the service
 binary at `/docs`. **The docs directory is the root of the site**, and every page is an
@@ -1174,17 +1176,17 @@ binary at `/docs`. **The docs directory is the root of the site**, and every pag
 
 | Address | The file | What it is |
 | ------- | -------- | ---------- |
-| `/` | `service/docs/index.html` | The home page: the story (why the project exists), the design goals with the measured numbers, and the way in. |
-| `/docs/` | `service/docs/docs/index.html` | The documentation section: the list of the articles. |
-| `/install/` | `service/docs/install/index.html` | Installation and quick start. |
-| `/self-host/` | `service/docs/self-host/index.html` | Self-hosting on a cheap VPS. |
-| `/tracker/` | `service/docs/tracker/index.html` | The tracker and its deployment options. |
-| `/api/` | `service/docs/api/index.html` | The HTTP API. |
-| `/cli/` | `service/docs/cli/index.html` | The command line. |
-| `/memory/` | `service/docs/memory/index.html` | The memory promise and the deployment reference. |
-| `/privacy/` | `service/docs/privacy/index.html` | Privacy and data protection. |
-| `/faq/` | `service/docs/faq/index.html` | Frequently asked questions. |
-| `/blog/` | `service/docs/blog/index.html` | The blog: the stories, the case studies and the data. |
+| `/` | `docs/index.html` | The home page: the story (why the project exists), the design goals with the measured numbers, and the way in. |
+| `/docs/` | `docs/docs/index.html` | The documentation section: the list of the articles. |
+| `/install/` | `docs/install/index.html` | Installation and quick start. |
+| `/self-host/` | `docs/self-host/index.html` | Self-hosting on a cheap VPS. |
+| `/tracker/` | `docs/tracker/index.html` | The tracker and its deployment options. |
+| `/api/` | `docs/api/index.html` | The HTTP API. |
+| `/cli/` | `docs/cli/index.html` | The command line. |
+| `/memory/` | `docs/memory/index.html` | The memory promise and the deployment reference. |
+| `/privacy/` | `docs/privacy/index.html` | Privacy and data protection. |
+| `/faq/` | `docs/faq/index.html` | Frequently asked questions. |
+| `/blog/` | `docs/blog/index.html` | The blog: the stories, the case studies and the data. |
 
 Every documentation page carries the same left-hand list of articles. Beside them:
 `assets/style.css` (one stylesheet, light + dark via `prefers-color-scheme`),
@@ -1200,10 +1202,10 @@ page in a directory, and a page is linked as `../install/` from another one.
 **The SEO of the site is part of it.** Every page carries a title, a description, a
 canonical URL, the Open Graph and Twitter tags, and its structured data (JSON-LD); the
 sitemap lists exactly the pages that exist. There is no build step to keep them in step —
-`service/tests/docs.rs` does it instead: the test fails when a page has no canonical URL,
+`sumimi/tests/docs.rs` does it instead: the test fails when a page has no canonical URL,
 when there is more than one `<h1>`, or when the sitemap and the pages disagree.
 
-The site lives **inside the crate** and is **embedded in the binary** by `service/build.rs`
+The site lives **inside the crate** and is **embedded in the binary** by `sumimi/build.rs`
 (about 60 KB): a server installed with `cargo install` has a documentation site without
 anything else to deploy. The on-disk copy still wins at runtime — the release archive
 ships the documentation next to the executable, and a user may have edited it.
@@ -1271,7 +1273,7 @@ renewal cron job, no reverse proxy whose only job is TLS.
 7. **Every secret comes from the operating system's random source.** The JWT signing key,
    the generated admin password and the password salt all go through
    `config::random_secret` / `config::random_bytes` — and the shim behind them is small
-   enough to be wrong in a way nothing notices. `service/tests/secrets.rs` guards it: a
+   enough to be wrong in a way nothing notices. `sumimi/tests/secrets.rs` guards it: a
    secret that is not random is a secret that everybody knows.
 8. Schema changes are **additive** and must not require a migration step in v1
    (`CREATE TABLE IF NOT EXISTS` at open time).
@@ -1283,7 +1285,7 @@ renewal cron job, no reverse proxy whose only job is TLS.
    128 MB, 256 MB and 512 MB; chunking does not help — it dies at the
    13-millionth row), while the same rows without one need 128 MB.
    *Check this before adding a write path:*
-   `cargo run --release --example idx_memory -p sumimi-service -- <rows> <pk|nopk> <path> <limit>`.
+   `cargo run --release --example idx_memory -p sumimi -- <rows> <pk|nopk> <path> <limit>`.
 10. **Measure the engine the product ships. Never an older one.**
     The product runs **DuckDB 2.0.1** (crate `duckdb 1.20001.0` — the crate version
     encodes `2.0.1`). Every number about DuckDB's behaviour — the compression, the
@@ -1294,8 +1296,8 @@ renewal cron job, no reverse proxy whose only job is TLS.
       the version number (the parquet `FIELD_IDS` copy option is one of the things
       that moved between them).
     * Write the measurement as a **Rust example against the product's own crate** and
-      run it: `cargo run --release --example <name> -p sumimi-service`. The probes
-      live in `service/examples/` (`parquet_cost`, `parquet_fieldids`,
+      run it: `cargo run --release --example <name> -p sumimi`. The probes
+      live in `sumimi/examples/` (`parquet_cost`, `parquet_fieldids`,
       `identity_scale`, `column_cost`, …).
     * **A number measured on the wrong engine is not a number — redo it.** Any
       conclusion that rests on it is void until it is re-measured on 2.0.
@@ -1407,7 +1409,7 @@ which compiles it once per target, checks it, and publishes it ⇒ ⇒ ⇒ ⇒ �
 | | |
 | --- | --- |
 | **the dependency** | `duckdb = { version = "0.1", package = "duckdbx", git = "…/duckdbx" }` — **the name the code already uses, and the package that carries the link instructions** ⇒ ⇒ ⇒ one crate, one act |
-| **the feature** | `duckdb-prebuilt` links the library in `DUCKDB_LIB_DIR`; `duckdb-static` compiles it here; **the two are exclusive** (`service/build.rs` stops the build) |
+| **the feature** | `duckdb-prebuilt` links the library in `DUCKDB_LIB_DIR`; `duckdb-static` compiles it here; **the two are exclusive** (`sumimi/build.rs` stops the build) |
 | **the command** | **`.x-cmd/build`** ⇒ ⇒ ⇒ 它先看一眼要不要取包（`.x-cmd/prepare`）⇒ ⇒ ⇒ 再编 ⇒ ⇒ ⇒ 1 分 45 秒 ⇒ ⇒ ⇒ 不是 20 分钟 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **这是本地编译的唯一入口** ⇒ ⇒ ⇒ |
 | **the check** | **`.x-cmd/verify`** — 本机一次跑完 CI 的 basic path（clippy · 测试 · 采集器 · 面板），**再加上 CI 不跑的四后端对照**（它要 PostgreSQL 与 ClickHouse，runner 上没有）⇒ ⇒ ⇒ 本机 4 分钟，CI 19～55 分钟 ⇒ ⇒ ⇒ |
 | **the build** | `DUCKDB_LIB_DIR=… DUCKDB_STATIC=1 cargo build --release -p sumimi --no-default-features --features duckdb-prebuilt,tls` — 那是 `.x-cmd/build` 里面那一行 ⇒ ⇒ ⇒ |
@@ -1491,7 +1493,7 @@ memory):
 | | |
 | --- | --- |
 | **when** | **weekly** and by hand (it is not part of every push) |
-| **what it runs** | `service/examples/lose_scenario.rs`: the cold tier sealed and merged, **the same rows** into ClickHouse, and **the bytes of every column** read back on both sides (Parquet's `parquet_metadata` against ClickHouse's `system.parts_columns`) |
+| **what it runs** | `sumimi/examples/lose_scenario.rs`: the cold tier sealed and merged, **the same rows** into ClickHouse, and **the bytes of every column** read back on both sides (Parquet's `parquet_metadata` against ClickHouse's `system.parts_columns`) |
 | **what it leaves** | an issue labelled `storage` and `audit`, carrying the numbers and the commit they belong to |
 
 **The bytes are what to compare** — a runner's speed changes the times, not the
@@ -1514,8 +1516,8 @@ Plain cargo works too:
 ```bash
 cargo build --release
 cargo test --workspace
-cargo run -p sumimi-cli -- serve --db ./dev.duckdb --port 3000
-cargo run -p sumimi-cli -- --db ./dev.duckdb summary <website-id>
+cargo run -p sumimi -- serve --db ./dev.duckdb --port 3000
+cargo run -p sumimi -- --db ./dev.duckdb summary <website-id>
 ```
 
 The first build compiles DuckDB from source — that is the slow part (set
