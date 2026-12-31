@@ -564,6 +564,47 @@ fn differences(what: &str, expected: &[(String, String)], got: &[(String, String
     found
 }
 
+/// **The engines prune the same way** — and the numbers are the same.
+///
+/// ⇒ ⇒ **The delete is a different road in every engine** ⇒ ⇒ ⇒ — a `DELETE`
+/// in two of them and a **mutation** in ClickHouse ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and a
+/// mutation that is not applied yet is still counted ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+#[test]
+fn the_four_engines_prune_the_same_way() {
+    let engines = Engines::new("prune");
+    let query = ReportQuery::new("website-1", range());
+
+    let mut expected: Option<(String, String)> = None;
+    let mut found: Vec<String> = Vec::new();
+    for (name, engine) in engines.all() {
+        // **The rows that are too old** — the window is a day and the rows
+        // are three days old.
+        let (events, revenue) = engine.prune(None, 1).unwrap();
+        let summary = engine.summary(&query).unwrap();
+        let answer = (
+            format!("{events} events, {revenue} revenue"),
+            format!("{} pageviews", summary.pageviews),
+        );
+        match &expected {
+            None => expected = Some(answer),
+            Some(reference) => {
+                if *reference != answer {
+                    found.push(format!(
+                        "{name}: pruned {} and {} — DuckDB pruned {} and {}",
+                        answer.0, answer.1, reference.0, reference.1
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "{} engine(s) prune differently:\n{}",
+        found.len(),
+        found.join("\n")
+    );
+}
+
 /// **The properties are in the answer** — so the comparison is not vacuous.
 ///
 /// ⇒ ⇒ **A comparison of two empty answers is a green light for nothing** ⇒ ⇒
