@@ -46,7 +46,7 @@ features="--no-default-features --features duckdb-prebuilt,tls"
 
 # **版本表** —— 想加一版，就在这里加一行 ⇒ ⇒ ⇒.
 PG_VERSIONS="13 14 15 16 17"
-CH_VERSIONS="24.3 24.8 25.3 25.8 26.1 26.2 26.4 26.5 26.6 26.7 26.8 26.9 26.10 26.11 latest"
+CH_VERSIONS="22.11 23.3 23.8 24.3 24.8 25.3 25.8 26.1 26.4 26.9 26.11 latest"
 
 pg_port_base=15100
 ch_port_base=18100

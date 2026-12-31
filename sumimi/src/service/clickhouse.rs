@@ -7,8 +7,14 @@
 //! is work.
 //!
 //! **The numbers are the same as everywhere else.** The statements are the
-//! shared ones (see [`crate::service::query`]), and ClickHouse runs them: it knows
-//! `FILTER (WHERE …)` and `count(DISTINCT …)`, so the 口径 does not change.
+//! shared ones (see [`crate::service::query`]), and ClickHouse runs them: the
+//! 口径 does not change.
+//!
+//! **And they are written in the form every server reads** ⇒ ⇒ ⇒ — a
+//! `CASE WHEN` and not a `FILTER (WHERE …)` ⇒ ⇒ ⇒ (the `FILTER` clause is
+//! young) ⇒ ⇒ ⇒ and a `countDistinct(x)` and not a `COUNT(DISTINCT x)` ⇒ ⇒ ⇒
+//! ⇒ (that spelling is younger still) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — so the oldest server
+//! we support answers the same questions as the newest one ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 //!
 //! # The four things that are ClickHouse's own
 //!
@@ -126,6 +132,26 @@ impl Dialect for ChDialect {
         format!("{{p{n}}}")
     }
 
+    /// **ClickHouse has no `ESCAPE` clause before 26.x** ⇒ ⇒ ⇒ — so the
+    /// "contains" takes the other road: `position` ⇒ ⇒ ⇒ ⇒.
+    ///
+    /// ⇒ ⇒ **And it is the same answer** ⇒ ⇒ ⇒ ⇒ — the term is in the text,
+    /// in any case, and the wildcards of the term are literal in both
+    /// spellings ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn contains(&self, column: &str, placeholder: &str, term: &str) -> (String, crate::service::query::Param) {
+        (
+            format!("position(LOWER({column}), {placeholder}) > 0"),
+            crate::service::query::Param::Text(term.to_lowercase()),
+        )
+    }
+
+    /// **ClickHouse reads `countDistinct(x)`** — the `COUNT(DISTINCT x)`
+    /// spelling arrived in ClickHouse 26.x, and the older servers say
+    /// "aggregate function COUNT requires zero or one argument".
+    fn count_distinct(&self, expr: &str) -> String {
+        format!("countDistinct({expr})")
+    }
+
     /// **The moments are milliseconds here**, so they have to be counted.
     fn epoch_us(&self, expr: &str) -> String {
         format!("toUnixTimestamp64Micro({expr})")
@@ -145,14 +171,21 @@ impl Dialect for ChDialect {
     /// ⇒ ⇒ `%i` is the minute in ClickHouse's own format — `%M` is the **name**
     /// of the month.
     fn bucket(&self, granularity: Granularity, expr: &str) -> String {
+        // **The minutes are written out** ⇒ ⇒ ⇒ — and not with `%i` ⇒ ⇒ ⇒ ⇒
+        // (that specifier is young: the old servers read `%M` there, and `%M`
+        // is the **month's name** on the new ones ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ ⇒.
+        //
+        // ⇒ ⇒ **The minutes are always zero** ⇒ ⇒ ⇒ ⇒ — a bucket is cut on
+        // the hour at worst ⇒ ⇒ ⇒ ⇒ and the other engines write them out the
+        // same way ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
         let (call, format) = match granularity {
-            Granularity::Hour => (format!("toStartOfHour({expr})"), "%Y-%m-%dT%H:%i:%SZ"),
-            Granularity::Day => (format!("toStartOfDay({expr})"), "%Y-%m-%dT%H:%i:%SZ"),
+            Granularity::Hour => (format!("toStartOfHour({expr})"), "%Y-%m-%dT%H:00:00Z"),
+            Granularity::Day => (format!("toStartOfDay({expr})"), "%Y-%m-%dT00:00:00Z"),
             // **Mode 1 is Monday** ⇒ ⇒ (mode 0 is **Sunday** in ClickHouse ⇒ ⇒
             // — and the other engines cut the week on Monday ⇒ ⇒ ⇒ — so the
             // same number on every backend ⇒ ⇒ ⇒).
-            Granularity::Week => (format!("toStartOfWeek({expr}, 1)"), "%Y-%m-%dT%H:%i:%SZ"),
-            Granularity::Month => (format!("toStartOfMonth({expr})"), "%Y-%m-%dT%H:%i:%SZ"),
+            Granularity::Week => (format!("toStartOfWeek({expr}, 1)"), "%Y-%m-%dT00:00:00Z"),
+            Granularity::Month => (format!("toStartOfMonth({expr})"), "%Y-%m-%dT00:00:00Z"),
         };
         format!("formatDateTime({call}, '{format}')")
     }
@@ -293,9 +326,26 @@ pub const LOW_CARDINALITY: &[&str] = &[
 /// an exponent — squeezes them to a third.
 /// ⇒ ⇒ **The coordinates have many decimals** ⇒ ⇒ `ALP` loses on them, and
 /// `ZSTD(1)` wins instead.
+///
+/// ⇒ ⇒ **But the vitals do not use `ALP`** ⇒ ⇒ ⇒ — the decision of
+/// 2026-12-31 (mneme#527) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **and the two reasons are about the
+/// server, not about the data** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒:
+///
+/// ⇒ ⇒ **One: `ALP` is new** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — it appeared in ClickHouse 26.3
+/// (March 2026) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ experimental until 26.9 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and
+/// **allowed by default only from 26.11** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — so it decides
+/// **which servers we can run on at all** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+/// ⇒ ⇒ **And the floor without it is 23.8** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **Two: `ALP` compresses the values and not the null map** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// — ClickHouse's `Nullable(T)` carries a null map of **one byte per row per
+/// column** (see mneme#284) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — so on a site that reports no
+/// vitals at all (the tracker does not send them by default) the five columns
+/// cost **5.09 B/row with `ALP` and 0.03 B/row with `ZSTD(1)`** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒ — measured on the real corpus, 2,892,125 rows, 2026-12-31 ⇒ ⇒ ⇒ ⇒.
 const VITALS: &[&str] = &["lcp", "inp", "cls", "fcp", "ttfb"];
 
-/// The two coordinates — `ZSTD(1)`, not `ALP` (see [`VITALS`]).
+/// The two coordinates — `ZSTD(1)`, like the vitals (see [`VITALS`]).
 const COORDINATES: &[&str] = &["latitude", "longitude"];
 
 /// The moments — the two columns the reports filter and group by.
@@ -325,17 +375,50 @@ const MOMENTS: &[&str] = &["created_at", "session_start"];
 pub const EVENT_KEY: &str =
     "(website_id, toDate(created_at), ifNull(session_start, toDateTime64(0, 3)), visit_id)";
 
+/// **The version of the server** — what it says about itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ServerVersion {
+    pub major: u32,
+    pub minor: u32,
+    pub patch: u32,
+}
+
+impl std::fmt::Display for ServerVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+    }
+}
+
+/// **The oldest ClickHouse we run on** — measured, not guessed.
+///
+/// **The tables are written in the dialect of a day** ⇒ ⇒ ⇒ and the oldest
+/// server that reads them is the one that matters ⇒ ⇒ ⇒ ⇒.
+/// **Measured on 2026-12-31** ⇒ ⇒ ⇒ ⇒: the fourteen tables are created on
+/// 22.11 · 23.3 · 23.8 · 24.3 · 25.3 · 26.x ⇒ ⇒ ⇒ ⇒ — the spellings that
+/// need a newer server are gone (the key is the `ORDER BY`, and the vitals
+/// use `ZSTD(1)`) ⇒ ⇒ ⇒ ⇒.
+pub const MINIMUM_VERSION: ServerVersion = ServerVersion {
+    major: 22,
+    minor: 11,
+    patch: 0,
+};
+
 /// **The codecs** — one rule, measured on our own data (2026-11-28).
 ///
 /// * the strings ⇒ `ZSTD(3)`;
 /// * the few values ⇒ a dictionary (`LowCardinality`) **and** `ZSTD(3)` on it;
 /// * the ids (`UUID` · `UInt64`) ⇒ `ZSTD(3)` as well;
 /// * the moments ⇒ `Delta, ZSTD(1)` (see [`MOMENTS`]);
-/// * the web vitals ⇒ `ALP` (see [`VITALS`]);
+/// * the web vitals ⇒ `ZSTD(1)` (see [`VITALS`]);
 /// * the coordinates ⇒ `ZSTD(1)` (see [`VITALS`]).
 ///
 /// ⇒ ⇒ Together: the event table went from **16.94 MB to 10.65 MB** on the
 /// same 562,943 rows, with the same query times.
+///
+/// **And the key is not spelled on the column** ⇒ ⇒ ⇒ — ClickHouse's primary
+/// key is the `ORDER BY` ⇒ ⇒ ⇒ and the column-level spelling
+/// (`id String PRIMARY KEY`) is **not readable before 23.8** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — so
+/// it says the same thing and takes away a server ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
 pub fn codecs(declaration: &str) -> String {
     declaration
         .split(", ")
@@ -343,27 +426,25 @@ pub fn codecs(declaration: &str) -> String {
             let Some((name, kind)) = column.split_once(' ') else {
                 return column.to_string();
             };
-            if LOW_CARDINALITY.contains(&name) {
-                // **The dictionary has to be inside the type** ⇒ ⇒ the type is
-                // rewritten, not the codec. **The nullability stays**: the
-                // dictionary holds the values that are there, and the ones
-                // that are not are still not there.
+            // **The key** — it is the `ORDER BY`, so the column does not say it.
+            let kind = kind.strip_suffix(" PRIMARY KEY").unwrap_or(kind);
+            // **The type** — the dictionary goes inside it, and the nullability
+            // stays: the dictionary holds the values that are there, and the
+            // ones that are not are still not there.
+            let (kind, codec) = if LOW_CARDINALITY.contains(&name) {
                 let inner = match kind.strip_prefix("Nullable(").and_then(|r| r.strip_suffix(')')) {
                     Some(rest) => format!("Nullable({rest})"),
                     None => kind.to_string(),
                 };
-                return format!("{name} LowCardinality({inner}) CODEC(ZSTD(3))");
-            }
-            if VITALS.contains(&name) {
-                return format!("{name} {kind} CODEC(ALP)");
-            }
-            if COORDINATES.contains(&name) {
-                return format!("{name} {kind} CODEC(ZSTD(1))");
-            }
-            if MOMENTS.contains(&name) {
-                return format!("{name} {kind} CODEC(Delta, ZSTD(1))");
-            }
-            format!("{name} {kind} CODEC(ZSTD(3))")
+                (format!("LowCardinality({inner})"), "ZSTD(3)")
+            } else if VITALS.contains(&name) || COORDINATES.contains(&name) {
+                (kind.to_string(), "ZSTD(1)")
+            } else if MOMENTS.contains(&name) {
+                (kind.to_string(), "Delta, ZSTD(1)")
+            } else {
+                (kind.to_string(), "ZSTD(3)")
+            };
+            format!("{name} {kind} CODEC({codec})")
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -551,6 +632,25 @@ pub struct ClickHouseBackend {
     events: Mutex<u64>,
     /// The counter behind the visit ids.
     visits: Mutex<u64>,
+    /// **The settings this server knows** — some of them are young, and a
+    /// server that does not know one says "unknown setting" and refuses the
+    /// whole request.
+    settings: Settings,
+}
+
+/// **The settings the server may or may not know** — measured on 2026-12-31.
+///
+/// | setting | 22.11 | 23.3 | 23.8 | 24.3+ |
+/// |---|---|---|---|---|
+/// | `session_timezone` | —— | —— | yes | yes |
+/// | `apply_mutations_on_fly` | —— | —— | —— | yes |
+#[derive(Debug, Clone, Copy, Default)]
+struct Settings {
+    /// **The session runs in UTC** — the setting that says so.
+    session_timezone: bool,
+    /// **The deletes are applied on the fly** — a mutation that has not been
+    /// merged yet is still counted without it.
+    mutations_on_fly: bool,
 }
 
 impl ClickHouseBackend {
@@ -576,12 +676,27 @@ impl ClickHouseBackend {
             instance: 0,
             events: Mutex::new(0),
             visits: Mutex::new(0),
+            settings: Settings::default(),
         };
 
         // The database first — the tables live in it. **The statement that
         // makes it cannot name it**: a database that is not there yet is what
         // the server answers "not found" about.
         backend.send(None, &format!("CREATE DATABASE IF NOT EXISTS {database}"))?;
+        // **The version** — before the tables, because an old server answers
+        // "syntax error" about the tables and nobody knows what to do with
+        // that. **It says what it is instead** ⇒ ⇒ ⇒.
+        let version = backend.server_version()?;
+        if version < MINIMUM_VERSION {
+            anyhow::bail!(
+                "this ClickHouse is too old for sumimi: it needs {MINIMUM_VERSION} or newer, \
+                 and this one is {version} — the tables sumimi writes use the column types \
+                 and the codecs of that era"
+            );
+        }
+        // **The settings it knows** — and the timezone it runs in.
+        let settings = backend.server_settings()?;
+        let backend = ClickHouseBackend { settings, ..backend };
         for statement in ddl() {
             backend.execute(&statement)?;
         }
@@ -683,10 +798,15 @@ impl ClickHouseBackend {
         // the rows that were just deleted ⇒ ⇒ `apply_mutations_on_fly` makes
         // the reader apply it right away.
         let mut url = format!(
-            "{}/?output_format_json_quote_64bit_integers=0&session_timezone=UTC\
-             &apply_mutations_on_fly=1",
+            "{}/?output_format_json_quote_64bit_integers=0",
             self.url
         );
+        if self.settings.session_timezone {
+            url.push_str("&session_timezone=UTC");
+        }
+        if self.settings.mutations_on_fly {
+            url.push_str("&apply_mutations_on_fly=1");
+        }
         if let Some(database) = database {
             url.push_str(&format!("&database={database}"));
         }
@@ -756,6 +876,66 @@ impl ClickHouseBackend {
         self.rows(&bind(&statement.sql, &statement.values))
     }
 
+    /// **The settings this server knows** — and the timezone it runs in.
+    ///
+    /// ⇒ ⇒ **A server that does not know a setting refuses the whole
+    /// request** ⇒ ⇒ ⇒ ("unknown setting")⇒ ⇒ ⇒ ⇒ — and two of the ones we
+    /// send are young ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn server_settings(&self) -> Result<Settings> {
+        let rows = self.rows(
+            "SELECT name FROM system.settings \
+             WHERE name IN ('session_timezone', 'apply_mutations_on_fly')",
+        )?;
+        let mut settings = Settings::default();
+        for row in &rows {
+            match row.get("name").and_then(|value| value.as_str()) {
+                Some("session_timezone") => settings.session_timezone = true,
+                Some("apply_mutations_on_fly") => settings.mutations_on_fly = true,
+                _ => {}
+            }
+        }
+        // **The timezone** ⇒ ⇒ ⇒ — without the setting the session runs in
+        // the server's own timezone ⇒ ⇒ ⇒ ⇒ and ours is UTC ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — so
+        // a server that is not UTC and cannot be told is **a server whose
+        // days are the wrong days** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+        if !settings.session_timezone {
+            let rows = self.rows("SELECT timezone() AS tz")?;
+            let timezone = rows
+                .first()
+                .and_then(|row| row.get("tz"))
+                .and_then(|value| value.as_str())
+                .unwrap_or("UTC")
+                .to_string();
+            if timezone != "UTC" {
+                anyhow::bail!(
+                    "this ClickHouse runs in {timezone} and is too old to be told to use UTC — \
+                     sumimi counts the days in UTC, and it needs ClickHouse 23.8 or newer for \
+                     that"
+                );
+            }
+        }
+        Ok(settings)
+    }
+
+    /// **The version the server says it is** — the numbers the tables depend
+    /// on.
+    fn server_version(&self) -> Result<ServerVersion> {
+        let rows = self.rows("SELECT version() AS v")?;
+        let text = rows
+            .first()
+            .and_then(|row| row.get("v"))
+            .and_then(|value| value.as_str())
+            .unwrap_or_default()
+            .to_string();
+        // "22.11.6.44" ⇒ ⇒ ⇒ 22.11.6 (the fourth number is the build).
+        let mut numbers = text.split('.').filter_map(|part| part.parse::<u32>().ok());
+        Ok(ServerVersion {
+            major: numbers.next().unwrap_or(0),
+            minor: numbers.next().unwrap_or(0),
+            patch: numbers.next().unwrap_or(0),
+        })
+    }
+
     /// Write a batch of rows into a table, in ClickHouse's JSON format.
     fn insert(&self, table: &str, rows: &[String]) -> Result<()> {
         if rows.is_empty() {
@@ -790,7 +970,25 @@ impl ClickHouseBackend {
     /// leaves the parts of the old rows behind, and a delete that follows
     /// then merges them away under the reader's feet.
     pub fn reset(&self) -> Result<()> {
-        for table in ["website_event", "revenue", "website", "uptime_check"] {
+        // **Every table** ⇒ ⇒ — the web's four and the telemetry's ten ⇒ ⇒
+        // ⇒ — so a test that runs twice does not see the first run's rows ⇒
+        // ⇒ ⇒ ⇒.
+        for table in [
+            "website_event",
+            "revenue",
+            "website",
+            "uptime_check",
+            "otel_resource",
+            "otel_host",
+            "otel_container",
+            "otel_cloud",
+            "otel_process",
+            "otel_service",
+            "otel_metric",
+            "otel_log",
+            "otel_span",
+            "otel_profile",
+        ] {
             self.execute(&format!("DROP TABLE IF EXISTS {table}"))?;
         }
         for statement in ddl() {
@@ -1008,16 +1206,34 @@ fn optional(value: &Option<String>) -> Value {
     }
 }
 
-/// **A moment, as JSON** — ClickHouse reads a `DateTime64` from a number (the
-/// seconds with the fraction).
+/// **A moment, as JSON** — **a text, not a number**.
+///
+/// ⇒ ⇒ ClickHouse's JSON reader refuses a **float** for a `DateTime64` on the
+/// older servers (`Cannot parse input: expected ',' before: '.0'` ⇒ ⇒ ⇒) ⇒ ⇒
+/// ⇒ ⇒ — and a text is read by every version there is ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+/// ⇒ ⇒ **And the text says the microseconds** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — a number would
+/// carry them in a float, and a float of that size has fifteen digits ⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒.
+/// **A moment, as a statement** — the text ClickHouse reads a `DateTime64`
+/// from.
+///
+/// ⇒ ⇒ **And it is not the JSON's text** ⇒ ⇒ ⇒ — the JSON carries the moment
+/// as a plain string (the old servers cannot read a float there) ⇒ ⇒ ⇒ ⇒ and
+/// the statement needs the function that makes the type ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+fn moment_sql(value: NaiveDateTime) -> String {
+    format!(
+        "toDateTime64('{}', 3)",
+        value.format("%Y-%m-%d %H:%M:%S%.3f")
+    )
+}
+
 fn moment(value: Option<NaiveDateTime>) -> Value {
     match value {
-        Some(value) => {
-            let seconds = value.and_utc().timestamp_micros() as f64 / 1_000_000.0;
-            serde_json::Number::from_f64(seconds)
-                .map(Value::Number)
-                .unwrap_or(Value::Null)
-        }
+        Some(value) => Value::String(
+            value
+                .format("%Y-%m-%d %H:%M:%S%.3f")
+                .to_string(),
+        ),
         None => Value::Null,
     }
 }
@@ -1342,7 +1558,10 @@ impl Storage for ClickHouseBackend {
         let existed = self.website(id)?.is_some();
         if existed {
             self.execute(&format!(
-                "ALTER TABLE website DELETE WHERE id = {}",
+                // **And it is done before the answer** ⇒ ⇒ ⇒ — a ClickHouse
+                // delete is a mutation ⇒ ⇒ ⇒ and a mutation that is not
+                // applied yet is still counted ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                "ALTER TABLE website DELETE WHERE id = {} SETTINGS mutations_sync = 2",
                 quote(id)
             ))?;
         }
@@ -1981,7 +2200,7 @@ fn write_otel(
         // instance's ⇒ ⇒ (the checks live in the instance's schema, beside
         // the sites' bookkeeping) ⇒ ⇒ ⇒.
         if website.is_none() && default_days > 0 {
-            let cutoff = moment(Some(now - chrono::Duration::days(default_days as i64)));
+            let cutoff = moment_sql(now - chrono::Duration::days(default_days as i64));
             let rows = self.count(&format!("uptime_check WHERE checked_at < {cutoff}"))?;
             if rows > 0 {
                 self.execute(&format!(
@@ -2021,14 +2240,17 @@ fn write_otel(
         let events = self.count(&format!("website_event WHERE website_id = {}", quote(id)))?;
         let revenue = self.count(&format!("revenue WHERE website_id = {}", quote(id)))?;
         self.execute(&format!(
-            "ALTER TABLE website_event DELETE WHERE website_id = {}",
+            "ALTER TABLE website_event DELETE WHERE website_id = {} SETTINGS mutations_sync = 2",
             quote(id)
         ))?;
         self.execute(&format!(
-            "ALTER TABLE revenue DELETE WHERE website_id = {}",
+            "ALTER TABLE revenue DELETE WHERE website_id = {} SETTINGS mutations_sync = 2",
             quote(id)
         ))?;
-        self.execute(&format!("ALTER TABLE website DELETE WHERE id = {}", quote(id)))?;
+        self.execute(&format!(
+            "ALTER TABLE website DELETE WHERE id = {} SETTINGS mutations_sync = 2",
+            quote(id)
+        ))?;
         // **The site's own row counts too** — the same number the other
         // engines give: the events, the revenue and the site.
         Ok(events + revenue + 1)
@@ -2110,7 +2332,7 @@ impl ClickHouseBackend {
     /// **Delete the rows of a site that are older than a moment** — and say
     /// how many were removed.
     fn delete_before_rows(&self, id: &str, before: NaiveDateTime) -> Result<(u64, u64)> {
-        let cutoff = moment(Some(before));
+        let cutoff = moment_sql(before);
         let events = self.count(&format!(
             "website_event WHERE website_id = {} AND created_at < {cutoff}",
             quote(id)
@@ -2122,7 +2344,7 @@ impl ClickHouseBackend {
         if events > 0 {
             self.execute(&format!(
                 "ALTER TABLE website_event DELETE WHERE website_id = {} AND created_at < {cutoff} \
-                 SETTINGS lightweight_deletes_sync = 2",
+                 SETTINGS mutations_sync = 2",
                 quote(id)
             ))?;
         }

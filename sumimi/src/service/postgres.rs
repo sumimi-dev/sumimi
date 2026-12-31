@@ -269,7 +269,9 @@ impl PostgresBackend {
             client
                 .batch_execute(
                     "DROP VIEW IF EXISTS website_event;\
-                     DROP TABLE IF EXISTS revenue, event, event_data, session, website, meta, \"user\", uptime_check;",
+                     DROP TABLE IF EXISTS revenue, event, event_data, session, website, meta, \"user\", uptime_check,\
+                         otel_resource, otel_host, otel_container, otel_cloud, otel_process, otel_service,\
+                         otel_metric, otel_log, otel_span, otel_profile;",
                 )
                 .await?;
             client.batch_execute(&schema_ddl()).await?;
@@ -2206,7 +2208,8 @@ impl Storage for PostgresBackend {
                 .query(
                     "SELECT resource_id, scope_name, scope_version, timestamp, observed_timestamp,
                             severity_number, severity_text, body, trace_id, span_id, flags,
-                            attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment
+                            attrs_string, attrs_number, attrs_date, state, state_from, state_to, comment,
+                            event_name, dropped_attributes_count
                      FROM otel_log WHERE org_id = $1 ORDER BY timestamp DESC LIMIT $2",
                     &[&org_id, &limit],
                 )

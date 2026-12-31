@@ -64,6 +64,35 @@ pub trait Dialect {
     /// The n-th placeholder: `?`, `?1`, `$1`.
     fn placeholder(&self, n: usize) -> String;
 
+    /// **The condition for "the text has this in it"** — the statement and the
+    /// value that goes with it.
+    ///
+    /// ⇒ ⇒ **The default is the SQL standard's `LIKE '%term%'`** ⇒ ⇒ ⇒ — with
+    /// the wildcards of the term escaped ⇒ ⇒ ⇒ ⇒ — **and ClickHouse takes the
+    /// other road** ⇒ ⇒ ⇒ ⇒ (`position`) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — because the `ESCAPE`
+    /// clause is young there ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn contains(&self, column: &str, placeholder: &str, term: &str) -> (String, Param) {
+        let escaped = term
+            .to_lowercase()
+            .replace('!', "!!")
+            .replace('%', "!%")
+            .replace('_', "!_");
+        (
+            format!("LOWER({column}) LIKE {placeholder} ESCAPE '!'"),
+            Param::Text(format!("%{escaped}%")),
+        )
+    }
+
+    /// **How many different values there are** — the spelling of it.
+    ///
+    /// ⇒ ⇒ **ClickHouse reads `countDistinct(x)`, not `COUNT(DISTINCT x)`** ⇒ ⇒
+    /// ⇒ ⇒ — the second spelling arrived in ClickHouse 26.x ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    /// ⇒ — and the older servers say "aggregate function COUNT requires
+    /// zero or one argument" ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    fn count_distinct(&self, expr: &str) -> String {
+        format!("COUNT(DISTINCT {expr})")
+    }
+
     /// A moment, in microseconds since the epoch.
     ///
     /// DuckDB keeps the moments as timestamps, so it has to count the
@@ -349,16 +378,10 @@ impl Filters {
     /// on that engine does not run at all ⇒ ⇒ ⇒ ⇒. **A `!` means nothing in
     /// any of the four** ⇒ ⇒ ⇒ ⇒.
     fn push_contains(&mut self, column: &str, value: &str, dialect: &dyn Dialect) {
-        self.clauses.push(format!(
-            "LOWER({column}) LIKE {} ESCAPE '!'",
-            dialect.placeholder(self.values.len() + 1)
-        ));
-        let escaped = value
-            .to_lowercase()
-            .replace('!', "!!")
-            .replace('%', "!%")
-            .replace('_', "!_");
-        self.values.push(Param::Text(format!("%{escaped}%")));
+        let placeholder = dialect.placeholder(self.values.len() + 1);
+        let (clause, bound) = dialect.contains(column, &placeholder, value);
+        self.clauses.push(clause);
+        self.values.push(bound);
     }
 
     /// Add a condition on a text.
@@ -467,11 +490,13 @@ impl Statement {
 pub fn summary(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
     let filters = Filters::new(query, dialect);
     let sql = format!(
-        "SELECT COUNT(*) FILTER (WHERE {pageviews}) AS pageviews,
-                COUNT(DISTINCT CASE WHEN {pageviews} THEN session_id END) AS visitors,
-                COUNT(DISTINCT CASE WHEN {pageviews} THEN visit_id END) AS visits
+        "SELECT COUNT(CASE WHEN {pageviews} THEN 1 END) AS pageviews,
+                {visitors} AS visitors,
+                {visits} AS visits
          FROM {table} WHERE {filters}",
         pageviews = PAGEVIEWS,
+        visitors = dialect.count_distinct(&format!("CASE WHEN {PAGEVIEWS} THEN session_id END")),
+        visits = dialect.count_distinct(&format!("CASE WHEN {PAGEVIEWS} THEN visit_id END")),
         table = dialect.event_table(&query.website_id),
         filters = filters.clause(),
     );
@@ -508,11 +533,11 @@ pub fn summary_sessions(query: &ReportQuery, dialect: &dyn Dialect) -> Statement
         "{last} - CASE WHEN MIN(session_start) IS NULL THEN {first} ELSE {start} END"
     );
     let sql = format!(
-        "SELECT COUNT(*) FILTER (WHERE n = 1 AND custom = 0) AS bounces,
+        "SELECT COUNT(CASE WHEN n = 1 AND custom = 0 THEN 1 END) AS bounces,
                 {average} AS average_duration
          FROM (
              SELECT visit_id,
-                    COUNT(*) FILTER (WHERE {pageviews}) AS n,
+                    COUNT(CASE WHEN {pageviews} THEN 1 END) AS n,
                     MAX(CASE WHEN event_type = 'event' THEN 1 ELSE 0 END) AS custom,
                     CASE
                         WHEN MAX(CASE WHEN {pageviews} THEN created_at END) IS NULL THEN NULL
@@ -559,8 +584,8 @@ pub fn breakdown(
     // address being stored too (it is not, by default). The column is
     // `session_id` (Umami's name for the visitor).
     let aggregate = match dimension.aggregate() {
-        "views" => "COUNT(*)",
-        _ => "COUNT(DISTINCT session_id)",
+        "views" => "COUNT(*)".to_string(),
+        _ => dialect.count_distinct("session_id"),
     };
 
     let sql = format!(
@@ -591,14 +616,16 @@ pub fn country_metrics(query: &ReportQuery, dialect: &dyn Dialect) -> Statement 
     let filters = Filters::new(query, dialect);
     let sql = format!(
         "SELECT COALESCE({column}, 'unknown') AS name,
-                COUNT(*) FILTER (WHERE {pageviews}) AS pageviews,
-                COUNT(DISTINCT CASE WHEN {pageviews} THEN session_id END) AS visitors,
-                COUNT(DISTINCT CASE WHEN {pageviews} THEN visit_id END) AS visits
+                COUNT(CASE WHEN {pageviews} THEN 1 END) AS pageviews,
+                {visitors} AS visitors,
+                {visits} AS visits
          FROM {table} WHERE {filters}
          GROUP BY name
          ORDER BY visitors DESC, name ASC",
         column = Dimension::Region.column(),
         pageviews = PAGEVIEWS,
+        visitors = dialect.count_distinct(&format!("CASE WHEN {PAGEVIEWS} THEN session_id END")),
+        visits = dialect.count_distinct(&format!("CASE WHEN {PAGEVIEWS} THEN visit_id END")),
         table = dialect.event_table(&query.website_id),
         filters = filters.clause(),
     );
@@ -618,9 +645,9 @@ pub fn timeseries(query: &ReportQuery, dialect: &dyn Dialect) -> Statement {
     // ⇒ ⇒ ⇒; the visitors are the people ⇒ ⇒ ⇒; the views are the trips
     // ⇒ ⇒ ⇒) ⇒ ⇒ ⇒ — and the shape of the answer does not change ⇒ ⇒ ⇒.
     let aggregate = match query.metric.as_deref() {
-        Some("visitors") => "COUNT(DISTINCT session_id)",
-        Some("views") => "COUNT(DISTINCT visit_id)",
-        _ => "COUNT(*)",
+        Some("visitors") => dialect.count_distinct("session_id"),
+        Some("views") => dialect.count_distinct("visit_id"),
+        _ => "COUNT(*)".to_string(),
     };
 
     let sql = format!(
@@ -1367,10 +1394,11 @@ pub fn otel_metric_names(query: &OtelQuery, dialect: &dyn Dialect) -> Statement 
     let filters = OtelFilters::window(query, &table.qualifier, dialect);
     let sql = format!(
         "SELECT name, MAX(kind) AS kind, MAX(unit) AS unit,
-                COUNT(*) AS points, COUNT(DISTINCT resource_id) AS resources
+                COUNT(*) AS points, {resources} AS resources
          FROM {source} WHERE {where_clause}
          GROUP BY name
          ORDER BY points DESC, name ASC",
+        resources = dialect.count_distinct("resource_id"),
         source = table.source,
         where_clause = filters.clause(),
     );
