@@ -484,3 +484,39 @@ fn ensure_database(url: &str, name: &str) {
             .await;
     });
 }
+
+/// **The backend opens inside a runtime** — and this is what the server
+/// does.
+///
+/// ⇒ ⇒ **The server opens its storage inside its own runtime** ⇒ ⇒ ⇒ — and
+/// a runtime cannot be started inside another one ⇒ ⇒ ⇒ (Tokio refuses, and
+/// the process dies at the first line) ⇒ ⇒ ⇒ — so the backend has to use
+/// the runtime that is already there ⇒ ⇒ ⇒.
+///
+/// ⇒ ⇒ **And the query it makes afterwards has to block that thread** ⇒ ⇒
+/// ⇒ — which is what a synchronous API inside an asynchronous server does ⇒
+/// ⇒ ⇒ ⇒ ⇒ ⇒.
+#[test]
+fn the_postgres_backend_opens_inside_a_runtime() {
+    let Ok(url) = std::env::var("SUMIMI_TEST_PG") else {
+        eprintln!("skipped: SUMIMI_TEST_PG is not set");
+        return;
+    };
+    let url = sibling_database(&url, "sumimi_inside_a_runtime");
+    ensure_database(&url, "sumimi_inside_a_runtime");
+
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        // **The opening itself** ⇒ ⇒ — inside the runtime ⇒ ⇒ ⇒.
+        let backend = PostgresBackend::connect(&url).unwrap();
+        backend.reset().unwrap();
+
+        // **And a query through it** ⇒ ⇒ — which blocks the thread ⇒ ⇒ ⇒.
+        let query = ReportQuery::new("site-1", TimeRange::last_days(7));
+        let summary = backend.summary(&query).unwrap();
+        assert_eq!(summary.pageviews, 0, "the database is empty");
+    });
+}

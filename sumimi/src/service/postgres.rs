@@ -70,6 +70,10 @@ impl Counter {
 /// The PostgreSQL backend.
 pub struct PostgresBackend {
     pool: Pool,
+    /// **The runtime that drives the pool** ⇒ ⇒ — it is built only when
+    /// there is none ⇒ ⇒ ⇒ — and then it has to live as long as the pool
+    /// ⇒ ⇒ ⇒ (the pool's own tasks are driven by it) ⇒ ⇒ ⇒.
+    runtime: Option<tokio::runtime::Runtime>,
     /// The instance half of the ids (see `crate::service::event_id`).
     instance: u128,
     /// The counter behind the event ids.
@@ -91,23 +95,42 @@ impl PostgresBackend {
 
         // The pool needs a Tokio runtime to drive its connections. `deadpool` uses
         // the current runtime's handle, so entering one is enough.
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .enable_all()
-            .build()?;
+        //
+        // **And the runtime that is already running is the one to use** ⇒ ⇒ —
+        // the server runs in one ⇒ ⇒ ⇒ — and a second one cannot be started
+        // inside it ⇒ ⇒ ⇒ (Tokio refuses) ⇒ ⇒ ⇒. **So one is built only when
+        // there is none** ⇒ ⇒ ⇒ — and then it is kept, because the pool's
+        // own tasks are driven by it ⇒ ⇒ ⇒.
+        let runtime = match tokio::runtime::Handle::try_current() {
+            Ok(_) => None,
+            Err(_) => Some(
+                tokio::runtime::Builder::new_multi_thread()
+                    .enable_all()
+                    .build()?,
+            ),
+        };
         let pool = {
-            let _guard = runtime.enter();
+            let _guard = runtime.as_ref().map(|runtime| runtime.enter());
             config.create_pool(Some(deadpool_postgres::Runtime::Tokio1), NoTls)?
         };
 
         // Prove the server is reachable before handing the backend out.
-        runtime.block_on(async {
-            let client = pool.get().await?;
-            client.execute("SELECT 1", &[]).await?;
-            Ok::<_, anyhow::Error>(())
-        })?;
+        //
+        // **The check needs a runtime to run in** ⇒ ⇒ — and inside the
+        // server's own runtime there is none to start ⇒ ⇒ ⇒ — so it is left
+        // to the first query there ⇒ ⇒ ⇒ (and the server's first query is
+        // the schema itself) ⇒ ⇒ ⇒.
+        if let Some(runtime) = runtime.as_ref() {
+            runtime.block_on(async {
+                let client = pool.get().await?;
+                client.execute("SELECT 1", &[]).await?;
+                Ok::<_, anyhow::Error>(())
+            })?;
+        }
 
         let backend = Self {
             pool,
+            runtime,
             instance: 0,
             events: Counter::new(),
             visits: Counter::new(),
@@ -123,6 +146,7 @@ impl PostgresBackend {
     pub fn from_pool(pool: Pool) -> Result<Self> {
         let backend = Self {
             pool,
+            runtime: None,
             instance: 0,
             events: Counter::new(),
             visits: Counter::new(),
@@ -1300,7 +1324,17 @@ async fn has_column(
 /// created for the call and dropped again afterwards.
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
     match tokio::runtime::Handle::try_current() {
-        Ok(handle) => handle.block_on(future),
+        Ok(handle) => {
+            // **Blocking inside a runtime's thread** ⇒ ⇒ — that thread is
+            // driving tasks ⇒ ⇒ ⇒ — so the future is driven on another
+            // thread of the same runtime ⇒ ⇒ ⇒ (and a runtime with one
+            // thread has no other ⇒ ⇒ ⇒ — so there the blocking has to
+            // happen anyway) ⇒ ⇒.
+            match handle.runtime_flavor() {
+                tokio::runtime::RuntimeFlavor::CurrentThread => handle.block_on(future),
+                _ => tokio::task::block_in_place(|| handle.block_on(future)),
+            }
+        }
         Err(_) => {
             // A runtime that cannot be built leaves us nothing to run the future
             // on; there is no sensible value to hand back, so this is the one
