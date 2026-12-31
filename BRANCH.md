@@ -17,14 +17,14 @@ change again (Tantivy). **Do not merge it into `main` as it stands.**
 
 | the piece | where | what it is |
 |---|---|---|
-| **the collector** | `service/examples/agent_index_exp.rs` | reads Claude Code, Codex, OpenCode and Pi transcripts and writes one DuckDB file |
+| **the collector** | `sumimi/examples/agent_index_exp.rs` | reads Claude Code, Codex, OpenCode and Pi transcripts and writes one DuckDB file |
 | **the table** | `AGENT-INDEX.md` | the design: the DDL, where every column comes from, the compression measurements |
 | **the cookbook** | `docs/agent-index.md` | **65 queries with their answers written down** — what an agent can ask |
 | **the product around it** | `AGENT-CONSOLE.md` | the console this index is meant to feed |
 | **the memory function** | `scripts/agent-memory.sql` | `agent_search(...)` — a DuckDB macro that persists in the index file |
 | **the turn view** | `scripts/agent-turn.sql` | `agent_turn` — one derived row per turn: span, calls, tokens, the files it touched |
 | **the CLI** | `scripts/agent-search.sh` | asks the index for what it has seen before |
-| **the tests** | `service/tests/agent_index/` · `scripts/agent-index-tests.sh` | the schema drift, the document drift, the queries, the traps |
+| **the tests** | `sumimi/tests/agent_index/` · `scripts/agent-index-tests.sh` | the schema drift, the document drift, the queries, the traps |
 | **the bench** | `benchmarks/agent-bench-2026-12-30/` | the same tasks on the same models, four agents |
 
 ## How to run it

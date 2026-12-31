@@ -1135,7 +1135,7 @@ the answer spans three agents that disagree about where the tree is, what
 an id is, and where the tokens live.
 
 **The adapters are in the experiment**, not in the product yet:
-`service/examples/agent_index_exp.rs`, run as
+`sumimi/examples/agent_index_exp.rs`, run as
 
 ```bash
 cargo run --release --example agent_index_exp -p sumimi-service -- \

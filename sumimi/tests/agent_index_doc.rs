@@ -1,7 +1,7 @@
 //! The document and the tests are the same thing.
 //!
 //! `docs/agent-index.md` says which SQL answers which question, and
-//! `service/tests/agent_index/20-actions.slt` runs that SQL against a
+//! `sumimi/tests/agent_index/20-actions.slt` runs that SQL against a
 //! fixture and writes down the answer. **The two can drift** — a query
 //! edited in the document and not in the test, or the other way round —
 //! and then the document is describing something nobody runs.
@@ -14,9 +14,23 @@
 use std::collections::BTreeSet;
 
 /// The document.
-const DOC: &str = include_str!("../../docs/agent-index.md");
+///
+/// **Its line endings are the ones of the checkout** ⇒ ⇒ — a Windows
+/// checkout gives the file CRLF ⇒ ⇒ ⇒ — and the code blocks are found by
+/// their line ⇒ ⇒ ⇒ — so they are read as they are everywhere ⇒ ⇒ ⇒.
+fn doc() -> String {
+    DOC.replace("\r\n", "\n")
+}
 
 /// The test file — the queries and their answers.
+fn actions() -> String {
+    ACTIONS.replace("\r\n", "\n")
+}
+
+/// The document, as it is in the repository.
+const DOC: &str = include_str!("../../docs/agent-index.md");
+
+/// The test file, as it is in the repository.
 const ACTIONS: &str = include_str!("agent_index/20-actions.slt");
 
 /// The parameters the test file fills in, and the values it uses.
@@ -76,7 +90,8 @@ fn shape(sql: &str) -> String {
 /// The queries of the document, in order.
 fn document_queries() -> Vec<String> {
     let mut out = Vec::new();
-    let mut rest = DOC;
+    let text = doc();
+    let mut rest = text.as_str();
     while let Some(start) = rest.find("```sql\n") {
         rest = &rest[start + "```sql\n".len()..];
         let Some(end) = rest.find("```") else { break };
@@ -98,7 +113,8 @@ fn document_queries() -> Vec<String> {
 /// The queries of the test file.
 fn test_queries() -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    let mut rest = ACTIONS;
+    let text = actions();
+    let mut rest = text.as_str();
     while let Some(start) = rest.find("query ") {
         rest = &rest[start..];
         let Some(nl) = rest.find('\n') else { break };
@@ -154,7 +170,7 @@ fn the_tests_use_no_parameter_the_document_does_not_name() {
 #[test]
 fn the_document_says_where_the_tests_are() {
     assert!(
-        DOC.contains("service/tests/agent_index"),
+        DOC.contains("sumimi/tests/agent_index"),
         "the document must point at the tests, or nobody finds them"
     );
 }

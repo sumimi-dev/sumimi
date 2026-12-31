@@ -50,7 +50,7 @@ script is a script, not a query.
 placeholders still in it comes back with "Wrong number of parameters
 passed to query". **Substitute before you run** — the tests do exactly
 that, and the substitution table is in
-`service/tests/agent_index_doc.rs`.
+`sumimi/tests/agent_index_doc.rs`.
 
 **A query that opens with a comment needs `--` before it**, or the
 driver reads the comment as a flag:
@@ -65,7 +65,7 @@ hundreds of thousands of rows; a query without a limit is a query that
 fills the caller's memory.
 
 **Every query here has a test.** The queries live in
-`service/tests/agent_index/`, each one with its answer written down
+`sumimi/tests/agent_index/`, each one with its answer written down
 against a small fixture that has the shapes of the real corpus (§9).
 `scripts/agent-index-tests.sh` runs them; a Rust test checks that the
 document and the test file still say the same thing, so a query cannot
@@ -2367,7 +2367,7 @@ Measured on this corpus with the product's DuckDB.
 ## 9. The tests
 
 **Every query in this document is a test.** The queries live in
-`service/tests/agent_index/`, and they are run against a fixture — not
+`sumimi/tests/agent_index/`, and they are run against a fixture — not
 the real corpus, because a test cannot depend on somebody else's
 transcripts.
 
@@ -2399,10 +2399,10 @@ have two arms.
 
 **Three things keep the document and the tests from drifting.**
 
-1. `service/tests/agent_index_ddl.rs` reads the `DDL` constant out of
+1. `sumimi/tests/agent_index_ddl.rs` reads the `DDL` constant out of
    the collector and fails the build if the test schema has drifted
    away from it.
-2. `service/tests/agent_index_doc.rs` reads this document and fails the
+2. `sumimi/tests/agent_index_doc.rs` reads this document and fails the
    build if a query here is not in the test file — **so a query
    without a test is a build failure, not a habit to remember.**
 3. Every query has a **total order**, because a test that pins down an
