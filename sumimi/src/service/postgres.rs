@@ -73,7 +73,10 @@ pub struct PostgresBackend {
     /// **The runtime that drives the pool** ⇒ ⇒ — it is built only when
     /// there is none ⇒ ⇒ ⇒ — and then it has to live as long as the pool
     /// ⇒ ⇒ ⇒ (the pool's own tasks are driven by it) ⇒ ⇒ ⇒.
-    runtime: Option<tokio::runtime::Runtime>,
+    ///
+    /// ⇒ ⇒ **It is never read** ⇒ ⇒ — that is the point ⇒ ⇒ ⇒ — it is here
+    /// so that it is not dropped ⇒ ⇒ ⇒.
+    _runtime: Option<tokio::runtime::Runtime>,
     /// The instance half of the ids (see `crate::service::event_id`).
     instance: u128,
     /// The counter behind the event ids.
@@ -130,7 +133,7 @@ impl PostgresBackend {
 
         let backend = Self {
             pool,
-            runtime,
+            _runtime: runtime,
             instance: 0,
             events: Counter::new(),
             visits: Counter::new(),
@@ -146,7 +149,7 @@ impl PostgresBackend {
     pub fn from_pool(pool: Pool) -> Result<Self> {
         let backend = Self {
             pool,
-            runtime: None,
+            _runtime: None,
             instance: 0,
             events: Counter::new(),
             visits: Counter::new(),
