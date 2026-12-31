@@ -43,7 +43,7 @@ def find_key():
     source = ROOT / "scripts" / "indexnow.key"
     if source.exists():
         key = source.read_text(encoding="utf-8").strip()
-        served = ROOT / "service" / "docs" / f"{key}.txt"
+        served = ROOT / "docs" / f"{key}.txt"
         if not served.exists():
             print(f"the key file is not published: {served}", file=sys.stderr)
             return None, None
@@ -51,7 +51,7 @@ def find_key():
 
     # Fall back to the published directory: the key file is the one .txt whose
     # name is the key.
-    docs = ROOT / "service" / "docs"
+    docs = ROOT / "docs"
     for path in sorted(docs.glob("*.txt")):
         stem = path.name.rsplit(".", 1)[0]
         if re.fullmatch(r"[a-zA-Z0-9-]{8,128}", stem) and path.read_text(encoding="utf-8").strip() == stem:
@@ -60,7 +60,7 @@ def find_key():
 
 
 def sitemap_urls():
-    sm = ROOT / "service" / "docs" / "sitemap.xml"
+    sm = ROOT / "docs" / "sitemap.xml"
     if not sm.exists():
         return []
     return re.findall(r"<loc>(.*?)</loc>", sm.read_text(encoding="utf-8"))
