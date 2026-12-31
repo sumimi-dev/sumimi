@@ -26,7 +26,7 @@ if [ -z "$root" ]; then
     root="$(cd "$(dirname "$0")/.." && pwd)"
 fi
 
-slt="$root/service/tests/agent_index"
+slt="$root/sumimi/tests/agent_index"
 db="$(mktemp -d)/agent.duckdb"
 
 echo "==> the schema and the collector"

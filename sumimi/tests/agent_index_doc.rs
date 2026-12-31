@@ -61,7 +61,7 @@ fn shape(sql: &str) -> String {
     let mut out = out.trim().trim_end_matches(';').trim().to_string();
     // **the longer names first** — `$Q` is a prefix of `$Q2` and `$Q3`
     let mut params = parameters();
-    params.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+    params.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
     for (name, value) in params {
         out = out.replace(name, value);
     }

@@ -777,7 +777,7 @@
    * The filters the backend can apply.
    *
    * The backend has had these six dimensions for a long time (`Dimensions` in
-   * `service/src/storage.rs`); the dashboard had not used them. Clicking a row
+   * `sumimi/src/service/storage.rs`); the dashboard had not used them. Clicking a row
    * in a breakdown card is therefore free: the API already answers the
    * filtered question.
    */
@@ -968,7 +968,7 @@
    *
    * They come in groups: picking a group picks all of its kinds.
    *
-   * The list is the server's (`MARKER_GROUPS` in `service/src/storage.rs`) — a
+   * The list is the server's (`MARKER_GROUPS` in `sumimi/src/service/storage.rs`) — a
    * test checks that the two agree.
    */
   var MARKER_GROUPS = [
@@ -2317,7 +2317,7 @@
    * The Sumimi paw logo.
    *
    * The geometry is defined once, in `docs/assets/logo.svg`; the documentation site and
-   * this dashboard must show the same paw. A test (service/tests/logo.rs) checks that
+   * this dashboard must show the same paw. A test (sumimi/tests/logo.rs) checks that
    * every copy in the repository still matches the canonical file.
    */
   /**

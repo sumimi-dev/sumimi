@@ -12,7 +12,7 @@ two ways to go wrong, and both of them are silent:
   maintained" and crawls it less.
 
 So the sitemap is written from the pages themselves: every `index.html` under
-`service/docs/` is one entry, and `lastmod` is the date of the commit that
+`docs/` is one entry, and `lastmod` is the date of the commit that
 last touched that file — **the truth, not a number somebody remembered**.
 
 Usage:

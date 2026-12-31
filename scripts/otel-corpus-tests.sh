@@ -12,7 +12,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-dir="$here/service/tests/otel_corpus"
+dir="$here/sumimi/tests/otel_corpus"
 
 if [ "${1:-}" = "--capture" ]; then
     out="${2:?--capture needs a directory}"

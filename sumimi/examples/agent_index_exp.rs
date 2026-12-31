@@ -573,16 +573,36 @@ type Result_ = (i64, Option<String>, bool, Option<String>, Option<String>, Optio
 /// **An agent call, and the prompt it was given.**
 type Launch = (String, i64, String);
 
-/// **The first pass** — every tool result, keyed by the session and the
-/// call's id; every agent call, with the prompt it was given; every
-/// sub-agent, with the prompt it started with.
-fn collect_results(
-    files: &[PathBuf],
-) -> Result<(
+/// **The usage of one thing** — the four counters and the time.
+type Usage = (i64, i64, i64, i64, i64);
+
+/// **The five arguments of a tool call** — the command, the pattern, the
+/// url, the description and the file.
+type ToolArgs = (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
+/// **The three facts of a session** — its parent, its directory and its
+/// version.
+type SessionMeta = (Option<String>, Option<String>, Option<String>);
+
+/// **What the first pass collects** — the tool results by the session and
+/// the call's id, the agent calls with their prompts, and the sub-agents with
+/// the prompts they started with.
+type Collected = (
     HashMap<(String, String), Vec<Result_>>,
     Vec<Launch>,
     HashMap<(String, String), Launch>,
-)> {
+);
+
+/// **The first pass** — every tool result, keyed by the session and the
+/// call's id; every agent call, with the prompt it was given; every
+/// sub-agent, with the prompt it started with.
+fn collect_results(files: &[PathBuf]) -> Result<Collected> {
     let mut map: HashMap<(String, String), Vec<Result_>> = HashMap::new();
     let mut launches: Vec<Launch> = Vec::new();
     let mut starts: HashMap<(String, String), Launch> = HashMap::new();
@@ -902,7 +922,7 @@ fn write_rows(
             };
             for (ord, b) in blocks.iter().enumerate() {
                 let ord = ord as i16;
-                let (kind, block_id, tool_name, body, extra, is_error) = match b {
+                let (kind, block_id, tool_name, body, extra, _is_error) = match b {
                     Value::String(x) => ("text", "", "", Some(x.clone()), None, false),
                     Value::Object(_) => {
                         let bt = b.get("type").and_then(Value::as_str).unwrap_or("");
@@ -958,10 +978,9 @@ fn write_rows(
                 // The arguments are not a column of their own: they are
                 // already inside `in_cmd`, and a second copy cost eight
                 // megabytes for nothing.
-                let cmd_prog = match cmd.as_deref() {
-                    Some(c) => Some(c.split_whitespace().next().unwrap_or_default().to_string()),
-                    None => None,
-                };
+                let cmd_prog = cmd
+                    .as_deref()
+                    .map(|c| c.split_whitespace().next().unwrap_or_default().to_string());
                 let (t_text, t_thinking) = if kind == "thinking" {
                     (None, body.clone())
                 } else {
@@ -1089,7 +1108,7 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
 
     // **The first pass** — the results and the usage.
     let mut results: HashMap<(String, String), Result_> = HashMap::new();
-    let mut usage: HashMap<(String, String), (i64, i64, i64, i64, i64)> = HashMap::new();
+    let mut usage: HashMap<(String, String), Usage> = HashMap::new();
     for path in files {
         let Ok(text) = fs::read_to_string(path) else { continue };
         let mut session = String::new();
@@ -1501,9 +1520,10 @@ fn write_codex(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
 /// gives the directory as `workdir`.
 fn codex_args(
     args: Option<&Value>,
-) -> (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) {
-    let Some(o) = args.and_then(|e| e.as_object()) else {
-        return (None, None, None, None, None);
+) -> ToolArgs {
+    let o = match args.and_then(|e| e.as_object()) {
+        Some(o) => o,
+        None => return (None, None, None, None, None),
     };
     (
         o.get("cmd").and_then(Value::as_str).map(str::to_string),
@@ -1516,7 +1536,7 @@ fn codex_args(
 
 /// **The rest of Codex's tool arguments** — `workdir` and the rest.
 fn codex_extra(args: Option<&Value>) -> Option<String> {
-    let Some(o) = args.and_then(|e| e.as_object()) else { return None };
+    let o = args.and_then(|e| e.as_object())?;
     let mut rest = o.clone();
     for k in ["cmd", "pattern", "url", "description"] {
         rest.remove(k);
@@ -1794,6 +1814,9 @@ struct PiHeader {
     id: String,
     cwd: String,
     slug: Option<String>,
+    /// **The version is parsed but not used** — it is here so the shape of
+    /// the header is the whole of it.
+    #[expect(dead_code)]
     version: Option<String>,
     raw: Value,
 }
@@ -1816,9 +1839,10 @@ fn pi_header(lines: &[&str]) -> Option<PiHeader> {
 }
 
 /// **Pi's tool arguments** — the keys its own tools use.
-fn pi_args(extra: Option<&Value>) -> (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) {
-    let Some(o) = extra.and_then(|e| e.as_object()) else {
-        return (None, None, None, None, None);
+fn pi_args(extra: Option<&Value>) -> ToolArgs {
+    let o = match extra.and_then(|e| e.as_object()) {
+        Some(o) => o,
+        None => return (None, None, None, None, None),
     };
     (
         o.get("command").and_then(Value::as_str).map(str::to_string),
@@ -1831,7 +1855,7 @@ fn pi_args(extra: Option<&Value>) -> (Option<String>, Option<String>, Option<Str
 
 /// **The rest of Pi's tool arguments** — the keys no column took.
 fn pi_extra(extra: Option<&Value>) -> Option<String> {
-    let Some(o) = extra.and_then(|e| e.as_object()) else { return None };
+    let o = extra.and_then(|e| e.as_object())?;
     let mut rest = o.clone();
     for k in ["command", "path", "pattern", "url", "description"] {
         rest.remove(k);
@@ -1845,7 +1869,7 @@ fn pi_extra(extra: Option<&Value>) -> Option<String> {
 
 /// **The open column, for Pi** — the keys of the entry no column took.
 fn rest_of_pi(v: &Value) -> Option<String> {
-    let Some(obj) = v.as_object() else { return None };
+    let obj = v.as_object()?;
     let mut map = serde_json::Map::new();
     for (k, val) in obj {
         if matches!(
@@ -1911,7 +1935,7 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
     };
 
     // **The sessions** — the facts every row of that session carries.
-    let mut meta: HashMap<String, (Option<String>, Option<String>, Option<String>)> = HashMap::new();
+    let mut meta: HashMap<String, SessionMeta> = HashMap::new();
     {
         let mut stmt = sql.prepare(&format!("SELECT id, parent_id, directory, version FROM {sessions}"))?;
         let mut q = stmt.query([])?;
@@ -2056,7 +2080,7 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                         parent_session_id: parent.clone(),
                         kind: if is_thinking { "thinking" } else { "text" }.to_string(),
                         turn_id: turn_anchor.clone(),
-                        ord: ord as i16,
+                        ord,
                         msg_type: Some("message".to_string()),
                         t_text: if is_thinking { None } else { text.clone() },
                         t_thinking: if is_thinking { text.clone() } else { None },
@@ -2098,7 +2122,7 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
                         parent_session_id: parent.clone(),
                         kind: "tool_call".to_string(),
                         turn_id: turn_anchor.clone(),
-                        ord: ord as i16,
+                        ord,
                         msg_type: Some("message".to_string()),
                         call_id: d.get("callID").and_then(Value::as_str).map(str::to_string),
                         tool_name: d.get("tool").and_then(Value::as_str).map(str::to_string),
@@ -2146,7 +2170,7 @@ fn write_opencode(conn: &Connection, db_path: &Path) -> Result<(u64, u64)> {
 }
 
 /// **OpenCode's tool arguments** — the keys its own tools use.
-fn opencode_args(input: Option<&Value>) -> (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) {
+fn opencode_args(input: Option<&Value>) -> ToolArgs {
     let Some(o) = input.and_then(|e| e.as_object()) else {
         return (None, None, None, None, None);
     };
@@ -2161,7 +2185,7 @@ fn opencode_args(input: Option<&Value>) -> (Option<String>, Option<String>, Opti
 
 /// **The rest of OpenCode's tool arguments.**
 fn opencode_extra(input: Option<&Value>) -> Option<String> {
-    let Some(o) = input.and_then(|e| e.as_object()) else { return None };
+    let o = input.and_then(|e| e.as_object())?;
     let mut rest = o.clone();
     for k in ["command", "filePath", "pattern", "url", "description"] {
         rest.remove(k);
@@ -2338,6 +2362,7 @@ fn append(app: &mut duckdb::Appender, r: &Row) -> Result<()> {
 /// file's version. Neither is a step in the work, so neither is an event:
 /// they go to their own tables, and the event table keeps only what
 /// happened.
+#[allow(clippy::too_many_arguments)]
 fn meta_to_facts(
     producer: &str,
     producer_version: Option<String>,
@@ -2406,6 +2431,7 @@ fn meta_to_facts(
 }
 
 /// **A metadata line, to the table it belongs in.**
+#[allow(clippy::too_many_arguments)]
 fn route_meta(
     app_session: &mut duckdb::Appender,
     app_version: &mut duckdb::Appender,

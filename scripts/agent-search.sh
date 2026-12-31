@@ -4,7 +4,7 @@
 #
 #     scripts/agent-search.sh --db /tmp/agent-align/agent.duckdb "failed migration"
 #     scripts/agent-search.sh --db ... "uptime" --scope calls --limit 5
-#     scripts/agent-search.sh --db ... "schema.rs" --file service/src/schema.rs
+#     scripts/agent-search.sh --db ... "schema.rs" --file sumimi/src/service/schema.rs
 #
 # ⇒ ⇒ 它加载 `scripts/agent-memory.sql` 里的那个函数（幂等），
 # ⇒ ⇒ 然后把词与过滤器交给它。

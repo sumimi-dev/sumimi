@@ -308,7 +308,7 @@ fn load(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
             let msg = v.get("message");
             let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
             let m = |k: &str| msg.and_then(|x| x.get(k)).and_then(Value::as_str).map(str::to_string);
-            let mi = |k: &str| msg.and_then(|x| x.get(k)).and_then(Value::as_i64);
+            let _mi = |k: &str| msg.and_then(|x| x.get(k)).and_then(Value::as_i64);
             let ts = v
                 .get("timestamp")
                 .and_then(Value::as_str)
@@ -365,7 +365,7 @@ fn load(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     Some(Value::String(x)) => vec![Value::String(x.clone())],
                     _ => vec![],
                 };
-                let mut part = 0i16;
+                let part = 0i16;
                 for b in blocks {
                     let (block_type, block_id, tool_name, text, extra, is_error) = match &b {
                         Value::String(x) => ("text", "", "", Some(x.clone()), None, false),
@@ -424,7 +424,6 @@ fn load(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     r.result_interrupted = tur.and_then(|t| t.get("interrupted")).and_then(Value::as_bool);
                     append(&mut app, &r)?;
                     row_id += 1;
-                    part += 1;
                 }
                 continue;
             }
@@ -437,8 +436,8 @@ fn load(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                     .and_then(Value::as_object)
                     .cloned()
                     .unwrap_or_default();
-                let mut part = 0i16;
-                for (path, entry) in backups {
+                for (part, (path, entry)) in backups.into_iter().enumerate() {
+                    let part = part as i16;
                     let mut r = base(row_id, part, "file_snapshot");
                     r.snapshot_path = Some(path.clone());
                     r.snapshot_backup = entry.get("backupFileName").and_then(Value::as_str).map(str::to_string);
@@ -450,7 +449,6 @@ fn load(conn: &Connection, files: &[PathBuf]) -> Result<(u64, u64)> {
                         .map(|t| t.with_timezone(&chrono::Utc).naive_utc());
                     append(&mut app, &r)?;
                     row_id += 1;
-                    part += 1;
                 }
                 continue;
             }

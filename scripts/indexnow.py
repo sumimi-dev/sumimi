@@ -16,7 +16,7 @@ Usage:
     python3 scripts/indexnow.py /blog/ /docs/    # only these paths
     python3 scripts/indexnow.py --list           # what would be sent
 
-The key is in `service/docs/<key>.txt` — the same file the site serves.
+The key is in `docs/<key>.txt` — the same file the site serves.
 """
 
 import argparse
@@ -36,7 +36,7 @@ def find_key():
     """The key, and where it is served from.
 
     The key lives in `scripts/indexnow.key`; the same string is published as
-    `service/docs/<key>.txt`, which is the file the engines fetch to check
+    `docs/<key>.txt`, which is the file the engines fetch to check
     that the push really comes from this site. Both are read here, and a
     mismatch is a loud error rather than a silent wrong key.
     """
@@ -74,7 +74,7 @@ def main() -> int:
 
     key, key_file = find_key()
     if not key:
-        print("no IndexNow key found in service/docs/*.txt", file=sys.stderr)
+        print("no IndexNow key found in docs/*.txt", file=sys.stderr)
         return 1
 
     if args.paths:

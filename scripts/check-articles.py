@@ -157,7 +157,7 @@ def check(path: Path) -> list[str]:
 
 
 def main() -> int:
-    docs = Path(sys.argv[1] if len(sys.argv) > 1 else "service/docs")
+    docs = Path(sys.argv[1] if len(sys.argv) > 1 else "docs")
     articles = sorted(docs.glob("blog/*/index.html")) + sorted(docs.glob("zh/blog/*/index.html"))
     if not articles:
         print(f"no articles under {docs}", file=sys.stderr)

@@ -119,8 +119,8 @@ fn main() -> Result<()> {
             }
             let path = out.join(format!(
                 "knob_l{}_rg{}.parquet",
-                level.replace('(', "").replace(')', ""),
-                rg.replace('(', "").replace(')', "")
+                level.replace(['(', ')'], ""),
+                rg.replace(['(', ')'], "")
             ));
             let _ = fs::remove_file(&path);
             let t0 = Instant::now();
