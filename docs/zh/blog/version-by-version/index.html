@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价</title>
-<meta name="description" content="从 v0.5 到 v0.8 我们发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 的布局（事件行 44.44 → 16.26 字节，−63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次在盘上省了什么、付了什么，以及今天怎么量自己的盘。">
+<meta name="description" content="从 v0.5 到 v0.8 发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 布局（−63%）、属性（−97.3%）、词汇、排序键（−8.5%）。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/version-by-version/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价">
-<meta property="og:description" content="从 v0.5 到 v0.8 我们发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 的布局（事件行 44.44 → 16.26 字节，−63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次在盘上省了什么、付了什么，以及今天怎么量自己的盘。">
+<meta property="og:description" content="从 v0.5 到 v0.8 发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 布局（−63%）、属性（−97.3%）、词汇、排序键（−8.5%）。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/version-by-version/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价">
-<meta name="twitter:description" content="从 v0.5 到 v0.8 我们发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 的布局（事件行 44.44 → 16.26 字节，−63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次在盘上省了什么、付了什么，以及今天怎么量自己的盘。">
+<meta name="twitter:description" content="从 v0.5 到 v0.8 发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 布局（−63%）、属性（−97.3%）、词汇、排序键（−8.5%）。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价", "description": "从 v0.5 到 v0.8 我们发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 的布局（事件行 44.44 → 16.26 字节，−63%）、属性（−97.3%）、词汇、排序键（Parquet 分片 −8.5%）。每一次在盘上省了什么、付了什么，以及今天怎么量自己的盘。", "url": "https://sumimi.dev/zh/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价", "description": "从 v0.5 到 v0.8 发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 布局（−63%）、属性（−97.3%）、词汇、排序键（−8.5%）。", "url": "https://sumimi.dev/zh/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价", "item": "https://sumimi.dev/zh/blog/version-by-version/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/">

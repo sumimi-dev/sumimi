@@ -1,6 +1,6 @@
 ---
 title: One command moves your umami database across — it lands 41.8× smaller on disk
-description: What a migrated umami database weighs, measured on a real three-and-a-half-year umami instance: three levers give +163 MB, −133 MB and −202 MB, and the migrated table is 43% smaller than umami's own tables and 41.8× smaller than the live database it came from.
+description: A migrated umami database, measured on a real instance: 43% smaller than umami's own tables, and 41.8× smaller than the live database it came from.
 date: 2026-12-03
 date_label: 3 December 2026
 read: 9 min read

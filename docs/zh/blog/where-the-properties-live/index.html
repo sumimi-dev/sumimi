@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>把事件属性内联，属性那份存储小 97% —— 而 EAV 表仍然赢下每一次读</title>
-<meta name="description" content="事件属性的三种存法 —— EAV 表、map 列、平行数组 —— 在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。附上告诉你自己属于哪种形状的命令。">
+<meta name="description" content="事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/where-the-properties-live/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="把事件属性内联，属性那份存储小 97% —— 而 EAV 表仍然赢下每一次读">
-<meta property="og:description" content="事件属性的三种存法 —— EAV 表、map 列、平行数组 —— 在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。附上告诉你自己属于哪种形状的命令。">
+<meta property="og:description" content="事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/where-the-properties-live/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="把事件属性内联，属性那份存储小 97% —— 而 EAV 表仍然赢下每一次读">
-<meta name="twitter:description" content="事件属性的三种存法 —— EAV 表、map 列、平行数组 —— 在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。附上告诉你自己属于哪种形状的命令。">
+<meta name="twitter:description" content="事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "把事件属性内联，属性那份存储小 97% —— 而 EAV 表仍然赢下每一次读", "description": "事件属性的三种存法 —— EAV 表、map 列、平行数组 —— 在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。附上告诉你自己属于哪种形状的命令。", "url": "https://sumimi.dev/zh/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "把事件属性内联，属性那份存储小 97% —— 而 EAV 表仍然赢下每一次读", "description": "事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。", "url": "https://sumimi.dev/zh/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "把事件属性内联，属性那份存储小 97% —— 而 EAV 表仍然赢下每一次读", "item": "https://sumimi.dev/zh/blog/where-the-properties-live/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/where-the-properties-live/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/where-the-properties-live/">

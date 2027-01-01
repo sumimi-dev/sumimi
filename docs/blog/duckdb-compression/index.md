@@ -1,6 +1,6 @@
 ---
 title: DuckDB's own compression beat every method you can name on all 51 columns — the only lever left is your timestamp unit, worth 9.2% of the instance
-description: Measured on 51 of the 56 columns of an event table: naming a DuckDB compression method never beat the engine's own choice, and on string columns the engine was 8× smaller than the only alternative you are allowed to write. The lever that works is the unit of your timestamps — TIMESTAMP_MS instead of TIMESTAMP saves 9.2% of the instance.
+description: DuckDB compression, measured on 51 columns: naming a method never beat the engine's own choice. The lever that works is your timestamp unit — TIMESTAMP_MS saves 9.2%.
 date: 2026-11-29
 date_label: 29 November 2026
 read: 9 min read

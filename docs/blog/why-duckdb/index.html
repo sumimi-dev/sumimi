@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>One page view costs 4 750 bytes on PostgreSQL and 55.6 on DuckDB — 50–85× more history on the same disk</title>
-<meta name="description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site. Where the difference comes from, and why the fact table carries no index.">
+<meta name="description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site.">
 <link rel="canonical" href="https://sumimi.dev/blog/why-duckdb/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="One page view costs 4 750 bytes on PostgreSQL and 55.6 on DuckDB — 50–85× more history on the same disk">
-<meta property="og:description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site. Where the difference comes from, and why the fact table carries no index.">
+<meta property="og:description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site.">
 <meta property="og:url" content="https://sumimi.dev/blog/why-duckdb/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="One page view costs 4 750 bytes on PostgreSQL and 55.6 on DuckDB — 50–85× more history on the same disk">
-<meta name="twitter:description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site. Where the difference comes from, and why the fact table carries no index.">
+<meta name="twitter:description" content="The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "One page view costs 4 750 bytes on PostgreSQL and 55.6 on DuckDB — 50–85× more history on the same disk", "description": "The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site. Where the difference comes from, and why the fact table carries no index.", "url": "https://sumimi.dev/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "One page view costs 4 750 bytes on PostgreSQL and 55.6 on DuckDB — 50–85× more history on the same disk", "description": "The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site.", "url": "https://sumimi.dev/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "One page view costs 4 750 bytes on PostgreSQL and 55.6 on DuckDB — 50–85× more history on the same disk", "item": "https://sumimi.dev/blog/why-duckdb/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/">

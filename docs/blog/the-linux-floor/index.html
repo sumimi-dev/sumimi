@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols</title>
-<meta name="description" content="A binary that links a prebuilt C++ engine inherits the glibc that engine was built on. Our Linux binaries need glibc 2.38, so Debian 11, Debian 12 and Ubuntu 22.04 refuse to start them — the container is unaffected, because a container brings its own glibc. Here are the two commands that tells you whether your own binary is affected, what the floor costs you, and the three ways out.">
+<meta name="description" content="Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.">
 <link rel="canonical" href="https://sumimi.dev/blog/the-linux-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols">
-<meta property="og:description" content="A binary that links a prebuilt C++ engine inherits the glibc that engine was built on. Our Linux binaries need glibc 2.38, so Debian 11, Debian 12 and Ubuntu 22.04 refuse to start them — the container is unaffected, because a container brings its own glibc. Here are the two commands that tells you whether your own binary is affected, what the floor costs you, and the three ways out.">
+<meta property="og:description" content="Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.">
 <meta property="og:url" content="https://sumimi.dev/blog/the-linux-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols">
-<meta name="twitter:description" content="A binary that links a prebuilt C++ engine inherits the glibc that engine was built on. Our Linux binaries need glibc 2.38, so Debian 11, Debian 12 and Ubuntu 22.04 refuse to start them — the container is unaffected, because a container brings its own glibc. Here are the two commands that tells you whether your own binary is affected, what the floor costs you, and the three ways out.">
+<meta name="twitter:description" content="Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols", "description": "A binary that links a prebuilt C++ engine inherits the glibc that engine was built on. Our Linux binaries need glibc 2.38, so Debian 11, Debian 12 and Ubuntu 22.04 refuse to start them — the container is unaffected, because a container brings its own glibc. Here are the two commands that tells you whether your own binary is affected, what the floor costs you, and the three ways out.", "url": "https://sumimi.dev/blog/the-linux-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-linux-floor/"}, "datePublished": "2027-01-01", "dateModified": "2027-01-01", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols", "description": "Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.", "url": "https://sumimi.dev/blog/the-linux-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-linux-floor/"}, "datePublished": "2027-01-01", "dateModified": "2027-01-01", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your program won't start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols", "item": "https://sumimi.dev/blog/the-linux-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-linux-floor/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-linux-floor/">
@@ -63,7 +63,7 @@
       <p class="post-meta"><time datetime="2027-01-01">1 January 2027</time><span>9 min read</span></p>
       <h1 class="page-title">Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols</h1>
       <p class="page-lede">
-<strong>On Debian 11 a program can fail before it starts, and the error names a symbol, not the line you got wrong.</strong> We found the cause, measured the floor, and give you the two commands that decide whether your own binary is affected — and the one thing to install before you run them.
+<strong>On Debian 11 a program can fail before it starts, and the error names a symbol, not the line you got wrong.</strong>Below is the cause, the floor we measured, and the two commands that tell you whether your own binary is affected.
       </p>
     </div>
 
@@ -71,7 +71,7 @@
 <ul>
 <li><strong>Who is affected:</strong> anyone who downloads one of our Linux binaries — the <code>x86_64</code> or the <code>aarch64</code> — and runs it on a host whose C library is older than glibc 2.38. That is Debian 11 and 12, Ubuntu 18.04, 20.04 and 22.04, RHEL 8 and 9, and CentOS 7. <strong>Alpine is a different failure</strong>: there is no glibc at all, so the loader is missing and the error is <code>not found</code>, not a version.</li>
 <li><strong>Who is not affected:</strong> the container image, the macOS and Windows builds, and any Linux host from 2024 on: Ubuntu 24.04, Debian 13, Fedora 39 and newer.</li>
-<li><strong>Where it stands:</strong> the cause is confirmed and the floor is measured. <strong>The fix is not decided yet</strong> — the three ways out and what each of them costs are below. Whatever we decide, the floor goes into the <a href="/install/">install page</a>, so the next release says it out loud.</li>
+<li><strong>Where it stands:</strong> the cause is confirmed and the floor is measured, but <strong>the fix is not decided yet</strong>. The three ways out and what each of them costs are below. Whatever we decide, the floor goes into the <a href="/install/">install page</a>, so the next release says it out loud.</li>
 </ul>
 <h2>One command reproduces it: what a program that will not start looks like</h2>
 <p>
@@ -98,10 +98,10 @@ On Debian 12 — glibc 2.36 — the C++ lines go away and one line is left:
 </p>
 <pre><code class="language-text">./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by ./sumimi)</code></pre>
 <p>
-<strong>Nothing here is about your code.</strong> The program never reached its first instruction: the dynamic loader could not find four symbols it was linked against. Both architectures behaved the same way — the <code>aarch64</code> build wants the same versions of the same libraries.
+<strong>Nothing here is about your code.</strong> The program never reached its first instruction: the dynamic loader could not find the symbols it was linked against. Both architectures behaved the same way — the <code>aarch64</code> build wants the same versions of the same libraries.
 </p>
 <p>
-<strong>When you see a <code>version </code>GLIBC_2.3x' not found` before your program prints anything, look at what the binary was linked against, not at what your code does.</strong>
+<strong>When you see a <code>version 'GLIBC_2.3x' not found</code> before your program prints anything, look at what the binary was linked against, not at what your code does.</strong>
 </p>
 <h2>Two floors: the C runtime and the C++ runtime</h2>
 <p>
@@ -125,10 +125,10 @@ CXXABI_1.3.13</code></pre>
 </table>
 </div>
 <p>
-⇒ ⇒ <strong>⇒ ⇒ The real floor is not one number</strong> ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ <strong>⇒ it is the pair</strong> ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ <strong>⇒ glibc 2.38 or newer, and a C++ runtime from GCC 12 or newer</strong> ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ <strong>⇒ ⇒ which means Debian 12 — released in 2023 — still does not qualify</strong> ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ <strong>⇒ ⇒ ⇒ and Debian 13 (2025) and Ubuntu 24.04 (2024) do</strong> ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+<strong>The real floor is a pair, not a number: glibc 2.38 or newer, and a C++ runtime from GCC 12 or newer.</strong> Which means Debian 12 — released in 2023 — still does not qualify, while Debian 13 (2025) and Ubuntu 24.04 (2024) do.
 </p>
 <p>
-That is the whole story of a self-hosted product in one line: <strong>the newest servers we support are younger than the distributions most self-hosters still run.</strong>
+<strong>The newest servers we support are younger than the distributions most self-hosters still run.</strong>
 </p>
 <h2>Why: the engine we link was built on a newer system</h2>
 <p>
@@ -138,7 +138,7 @@ The prebuilt engine is compiled on the CI runners, and those runners are newer t
 The symptom is invisible until it is fatal: <code>ldd</code> on a machine with the right libraries shows nothing unusual, the build succeeds, the tests pass, and the binary is uploaded. The requirement only shows up on a host that lacks the symbols, and there it is not a warning — it is the loader refusing to start.
 </p>
 <p>
-The same mechanism bit us on the other side of the tree, and it is written up in <a href="/blog/the-macos-floor/">the macOS floor</a>: on macOS the engine borrows the host's C++ runtime, and macOS 15's does not have the symbols the engine wants. There the fix was to carry the runtime inside the binary. <strong>On Linux the equivalent is to compile the engine against the oldest system you support</strong> — which is the third way out, below.
+The same mechanism bit us on the other side of the tree, and it is written up in <a href="/blog/the-macos-floor/">the macOS floor</a>: on macOS the engine links the host's C++ runtime, and macOS 15's does not have the symbols the engine wants. There the fix was to carry the runtime inside the binary. <strong>On Linux the equivalent is to compile the engine against the oldest system you support</strong> — which is the third way out, below.
 </p>
 <h2>The container is not affected, and that is not an accident</h2>
 <p>
@@ -172,9 +172,6 @@ The floor is a decision about who we support, and it is not a technical question
 </p>
 <h2>Two commands tell you whether your binary is affected</h2>
 <p>
-<strong>The check takes one command, and it is the same one for the C runtime and the C++ runtime.</strong>
-</p>
-<p>
 Before you ship a binary that links a prebuilt engine, ask it what it needs — on the machine that will run it, and on the oldest one you support:
 </p>
 <pre><code class="language-bash"># what the binary needs, hard requirement only
@@ -189,10 +186,13 @@ ldd --version | head -1</code></pre>
 Compare the first number with the last one: if the binary needs a <strong>hard</strong> glibc the machine does not have, it will not start here. The <code>grep ' DF '</code> matters — a weak reference (<code>w</code> in the listing) is a preference, not a requirement, and a binary may carry both.
 </p>
 <p>
-The C++ runtime is a second floor with its own version number, and it is the one people forget: a machine can have glibc 2.38 and still be missing <code>GLIBCXX_3.4.30</code>.
+The C++ runtime is a second floor with its own version number: a machine can have glibc 2.38 and still be missing <code>GLIBCXX_3.4.30</code>. That one is easy to forget.
 </p>
 <p>
-The same check, on the box itself, is <code>readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1</code>, and for the C++ runtime <code>strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+' | sort -V | tail -1</code> — the second one is the check people forget, because the C++ symbols are a separate floor with their own version number.
+The same check, on the box itself, is <code>readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1</code>, and for the C++ runtime <code>strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -V | tail -1</code>.
+</p>
+<p>
+<strong>Look at both floors: checking glibc alone is not enough.</strong>
 </p>
 <h2>Do this now: two ways, no need to wait</h2>
 <p>
@@ -219,7 +219,7 @@ cd sumimi &amp;&amp; cargo build --release
 It takes about twenty minutes on a small box — the C++ engine is 91–95% of the build — and the result runs on that box and on anything older than it.
 </p>
 <p>
-If you are writing your own program against the engine rather than running ours, the same floor is a feature: <code># Cargo.toml duckdb = { package = "duckdbx", version = "0.1", features = ["bundled"] }</code>
+If you are writing your own program against the engine rather than running ours, the same floor is a feature: <code>duckdb = { package = "duckdbx", version = "0.1", features = ["bundled"] }</code>
 </p>
 <p>
 And if you keep the prebuilt engine: <strong>build on the oldest system you support</strong>, not the newest one you have. The requirement is set where the engine was compiled, and no amount of testing on a modern machine will find it.

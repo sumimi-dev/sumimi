@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB</title>
-<meta name="description" content="一个数据集 · 七种存储 · 同一台机器 · 一轮量完。同一批 2,767,665 行事件装进 DuckDB（带 Parquet 冷层）是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB；一个 summary 查询 114 ms 对 1,860 ms；而批量写 PostgreSQL 快 3 倍。这一篇把那 22 倍拆开 —— 引擎、数据的形状，以及 PostgreSQL 唯一赢的那一轴。">
+<meta name="description" content="同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms，而批量写 PostgreSQL 快 3 倍。那 22 倍的差别在哪。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB">
-<meta property="og:description" content="一个数据集 · 七种存储 · 同一台机器 · 一轮量完。同一批 2,767,665 行事件装进 DuckDB（带 Parquet 冷层）是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB；一个 summary 查询 114 ms 对 1,860 ms；而批量写 PostgreSQL 快 3 倍。这一篇把那 22 倍拆开 —— 引擎、数据的形状，以及 PostgreSQL 唯一赢的那一轴。">
+<meta property="og:description" content="同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms，而批量写 PostgreSQL 快 3 倍。那 22 倍的差别在哪。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB">
-<meta name="twitter:description" content="一个数据集 · 七种存储 · 同一台机器 · 一轮量完。同一批 2,767,665 行事件装进 DuckDB（带 Parquet 冷层）是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB；一个 summary 查询 114 ms 对 1,860 ms；而批量写 PostgreSQL 快 3 倍。这一篇把那 22 倍拆开 —— 引擎、数据的形状，以及 PostgreSQL 唯一赢的那一轴。">
+<meta name="twitter:description" content="同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms，而批量写 PostgreSQL 快 3 倍。那 22 倍的差别在哪。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB", "description": "一个数据集 · 七种存储 · 同一台机器 · 一轮量完。同一批 2,767,665 行事件装进 DuckDB（带 Parquet 冷层）是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB；一个 summary 查询 114 ms 对 1,860 ms；而批量写 PostgreSQL 快 3 倍。这一篇把那 22 倍拆开 —— 引擎、数据的形状，以及 PostgreSQL 唯一赢的那一轴。", "url": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}, "datePublished": "2026-11-26", "dateModified": "2026-11-26", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB", "description": "同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms，而批量写 PostgreSQL 快 3 倍。那 22 倍的差别在哪。", "url": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}, "datePublished": "2026-11-26", "dateModified": "2026-11-26", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB", "item": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-vs-postgresql/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/">

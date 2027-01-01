@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%</title>
-<meta name="description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块，以及判断你是哪一种情况的命令。">
+<meta name="description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-sort-key/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%">
-<meta property="og:description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块，以及判断你是哪一种情况的命令。">
+<meta property="og:description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-sort-key/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%">
-<meta name="twitter:description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块，以及判断你是哪一种情况的命令。">
+<meta name="twitter:description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%", "description": "CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块，以及判断你是哪一种情况的命令。", "url": "https://sumimi.dev/zh/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%", "description": "CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。", "url": "https://sumimi.dev/zh/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%", "item": "https://sumimi.dev/zh/blog/the-sort-key/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-sort-key/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-sort-key/">

@@ -1,6 +1,6 @@
 ---
 title: Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read
-description: Three ways to store event properties — an EAV table, map columns, parallel arrays — measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read, and a NULL map beats an empty map by 33%. With the commands that tell you which shape you have.
+description: Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.
 date: 2026-12-03
 date_label: 3 December 2026
 read: 13 min read

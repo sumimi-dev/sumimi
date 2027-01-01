@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头</title>
-<meta name="description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。我们测了，没有上线 —— 而它变成了冷层。">
+<meta name="description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/sumimi-lite/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头">
-<meta property="og:description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。我们测了，没有上线 —— 而它变成了冷层。">
+<meta property="og:description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/sumimi-lite/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头">
-<meta name="twitter:description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。我们测了，没有上线 —— 而它变成了冷层。">
+<meta name="twitter:description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头", "description": "SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。我们测了，没有上线 —— 而它变成了冷层。", "url": "https://sumimi.dev/zh/blog/sumimi-lite/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/sumimi-lite/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头", "description": "SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。", "url": "https://sumimi.dev/zh/blog/sumimi-lite/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/sumimi-lite/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头", "item": "https://sumimi.dev/zh/blog/sumimi-lite/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/sumimi-lite/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/sumimi-lite/">

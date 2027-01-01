@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>One clause shrinks Parquet history by 8.5% — in DuckDB&#x27;s own file the same key is worth 1.6%</title>
-<meta name="description" content="One clause in CREATE TABLE shrinks a Parquet shard by 8.5%; the same key is worth only 1.6% in DuckDB&#x27;s own file, because its dictionaries and bit-packing do not reward adjacency. Measured on 2,767,665 rows, plus the dead blocks DuckDB never gives back and the commands that tell you which case you are in.">
+<meta name="description" content="One clause in CREATE TABLE shrinks a Parquet shard by 8.5%, but 1.6% in DuckDB&#x27;s own file. Measured on 2,767,665 rows, with the commands to tell them apart.">
 <link rel="canonical" href="https://sumimi.dev/blog/the-sort-key/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="One clause shrinks Parquet history by 8.5% — in DuckDB&#x27;s own file the same key is worth 1.6%">
-<meta property="og:description" content="One clause in CREATE TABLE shrinks a Parquet shard by 8.5%; the same key is worth only 1.6% in DuckDB&#x27;s own file, because its dictionaries and bit-packing do not reward adjacency. Measured on 2,767,665 rows, plus the dead blocks DuckDB never gives back and the commands that tell you which case you are in.">
+<meta property="og:description" content="One clause in CREATE TABLE shrinks a Parquet shard by 8.5%, but 1.6% in DuckDB&#x27;s own file. Measured on 2,767,665 rows, with the commands to tell them apart.">
 <meta property="og:url" content="https://sumimi.dev/blog/the-sort-key/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="One clause shrinks Parquet history by 8.5% — in DuckDB&#x27;s own file the same key is worth 1.6%">
-<meta name="twitter:description" content="One clause in CREATE TABLE shrinks a Parquet shard by 8.5%; the same key is worth only 1.6% in DuckDB&#x27;s own file, because its dictionaries and bit-packing do not reward adjacency. Measured on 2,767,665 rows, plus the dead blocks DuckDB never gives back and the commands that tell you which case you are in.">
+<meta name="twitter:description" content="One clause in CREATE TABLE shrinks a Parquet shard by 8.5%, but 1.6% in DuckDB&#x27;s own file. Measured on 2,767,665 rows, with the commands to tell them apart.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%", "description": "One clause in CREATE TABLE shrinks a Parquet shard by 8.5%; the same key is worth only 1.6% in DuckDB's own file, because its dictionaries and bit-packing do not reward adjacency. Measured on 2,767,665 rows, plus the dead blocks DuckDB never gives back and the commands that tell you which case you are in.", "url": "https://sumimi.dev/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%", "description": "One clause in CREATE TABLE shrinks a Parquet shard by 8.5%, but 1.6% in DuckDB's own file. Measured on 2,767,665 rows, with the commands to tell them apart.", "url": "https://sumimi.dev/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%", "item": "https://sumimi.dev/blog/the-sort-key/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-sort-key/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-sort-key/">

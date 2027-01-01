@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower — your read/write ratio says which side to fix</title>
-<meta name="description" content="SQLite hot writes + Parquet history + DuckDB over both: writes 3.2-4.2x faster, six times less memory, the history read in 0.03 s. The mechanism is that the export is the checkpoint. We measured it and did not put it into production — it became the cold tier.">
+<meta name="description" content="SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.">
 <link rel="canonical" href="https://sumimi.dev/blog/sumimi-lite/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower — your read/write ratio says which side to fix">
-<meta property="og:description" content="SQLite hot writes + Parquet history + DuckDB over both: writes 3.2-4.2x faster, six times less memory, the history read in 0.03 s. The mechanism is that the export is the checkpoint. We measured it and did not put it into production — it became the cold tier.">
+<meta property="og:description" content="SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.">
 <meta property="og:url" content="https://sumimi.dev/blog/sumimi-lite/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower — your read/write ratio says which side to fix">
-<meta name="twitter:description" content="SQLite hot writes + Parquet history + DuckDB over both: writes 3.2-4.2x faster, six times less memory, the history read in 0.03 s. The mechanism is that the export is the checkpoint. We measured it and did not put it into production — it became the cold tier.">
+<meta name="twitter:description" content="SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower — your read/write ratio says which side to fix", "description": "SQLite hot writes + Parquet history + DuckDB over both: writes 3.2-4.2x faster, six times less memory, the history read in 0.03 s. The mechanism is that the export is the checkpoint. We measured it and did not put it into production — it became the cold tier.", "url": "https://sumimi.dev/blog/sumimi-lite/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/sumimi-lite/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower — your read/write ratio says which side to fix", "description": "SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.", "url": "https://sumimi.dev/blog/sumimi-lite/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/sumimi-lite/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower — your read/write ratio says which side to fix", "item": "https://sumimi.dev/blog/sumimi-lite/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/sumimi-lite/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/sumimi-lite/">

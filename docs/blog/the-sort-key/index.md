@@ -1,6 +1,6 @@
 ---
 title: One clause shrinks Parquet history by 8.5% — in DuckDB's own file the same key is worth 1.6%
-description: One clause in CREATE TABLE shrinks a Parquet shard by 8.5%; the same key is worth only 1.6% in DuckDB's own file, because its dictionaries and bit-packing do not reward adjacency. Measured on 2,767,665 rows, plus the dead blocks DuckDB never gives back and the commands that tell you which case you are in.
+description: One clause in CREATE TABLE shrinks a Parquet shard by 8.5%, but 1.6% in DuckDB's own file. Measured on 2,767,665 rows, with the commands to tell them apart.
 date: 2026-12-04
 date_label: 4 December 2026
 read: 12 min read

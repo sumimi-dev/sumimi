@@ -1,6 +1,6 @@
 ---
 title: 一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%
-description: CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%，因为它的字典与位打包不看邻接。2,767,665 行上的实测，外加 DuckDB 从不还回来的那些死块，以及判断你是哪一种情况的命令。
+description: CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。
 date: 2026-12-04
 date_label: 2026年12月4日
 read: 约 12 分钟

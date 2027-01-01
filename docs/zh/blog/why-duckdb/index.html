@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</title>
-<meta name="description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来，以及为什么事实表上一个索引都不留。">
+<meta name="description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
-<meta property="og:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来，以及为什么事实表上一个索引都不留。">
+<meta property="og:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
-<meta name="twitter:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来，以及为什么事实表上一个索引都不留。">
+<meta name="twitter:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来，以及为什么事实表上一个索引都不留。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/">

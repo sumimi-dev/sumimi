@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read</title>
-<meta name="description" content="Three ways to store event properties — an EAV table, map columns, parallel arrays — measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read, and a NULL map beats an empty map by 33%. With the commands that tell you which shape you have.">
+<meta name="description" content="Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.">
 <link rel="canonical" href="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read">
-<meta property="og:description" content="Three ways to store event properties — an EAV table, map columns, parallel arrays — measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read, and a NULL map beats an empty map by 33%. With the commands that tell you which shape you have.">
+<meta property="og:description" content="Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.">
 <meta property="og:url" content="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read">
-<meta name="twitter:description" content="Three ways to store event properties — an EAV table, map columns, parallel arrays — measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read, and a NULL map beats an empty map by 33%. With the commands that tell you which shape you have.">
+<meta name="twitter:description" content="Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read", "description": "Three ways to store event properties — an EAV table, map columns, parallel arrays — measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read, and a NULL map beats an empty map by 33%. With the commands that tell you which shape you have.", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read", "description": "Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read", "item": "https://sumimi.dev/blog/where-the-properties-live/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/where-the-properties-live/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/where-the-properties-live/">

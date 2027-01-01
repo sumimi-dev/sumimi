@@ -1,6 +1,6 @@
 ---
 title: The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost
-description: Every storage change we shipped from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout (the event row 44.44 → 16.26 bytes, −63%), the properties (−97.3%), the vocabulary, and the sort key (a Parquet shard −8.5%). What each one saved on disk, what it cost, and how to measure your own disk today.
+description: Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.
 date: 2026-12-03
 date_label: 3 December 2026
 read: 11 min read

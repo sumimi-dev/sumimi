@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号</title>
-<meta name="description" content="在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
+<meta name="description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-macos-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号">
-<meta property="og:description" content="在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
+<meta property="og:description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-macos-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号">
-<meta name="twitter:description" content="在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
+<meta name="twitter:description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号", "description": "在 macOS 15 上程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。我们发布的 DuckDB 引擎包为什么在那里起不来、修起来要花多少（408 KB），以及两条能自己查的命令。", "url": "https://sumimi.dev/zh/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号", "description": "在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。", "url": "https://sumimi.dev/zh/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号", "item": "https://sumimi.dev/zh/blog/the-macos-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-macos-floor/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-macos-floor/">

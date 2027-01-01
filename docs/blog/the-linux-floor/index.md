@@ -1,12 +1,12 @@
 ---
 title: Your program won't start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols
-description: A binary that links a prebuilt C++ engine inherits the glibc that engine was built on. Our Linux binaries need glibc 2.38, so Debian 11, Debian 12 and Ubuntu 22.04 refuse to start them — the container is unaffected, because a container brings its own glibc. Here are the two commands that tells you whether your own binary is affected, what the floor costs you, and the three ways out.
+description: Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.
 date: 2027-01-01
 date_label: 1 January 2027
 read: 9 min read
 lede: **On Debian 11 a program can fail before it starts, and the error names a symbol, not the line you got
-                wrong.** We found the cause, measured the floor, and give you the two commands that decide whether your own
-                binary is affected — and the one thing to install before you run them.
+                wrong.**Below is the cause, the floor we measured, and the two commands that tell you
+                whether your own binary is affected.
 ---
 
 - **Who is affected:** anyone who downloads one of our Linux binaries — the `x86_64`
@@ -16,10 +16,10 @@ lede: **On Debian 11 a program can fail before it starts, and the error names a 
   loader is missing and the error is `not found`, not a version.
 - **Who is not affected:** the container image, the macOS and Windows builds,
   and any Linux host from 2024 on: Ubuntu 24.04, Debian 13, Fedora 39 and newer.
-- **Where it stands:** the cause is confirmed and the floor is measured. **The
-  fix is not decided yet** — the three ways out and what each of them costs are
-  below. Whatever we decide, the floor goes into the [install page](/install/), so the next release
-  says it out loud.
+- **Where it stands:** the cause is confirmed and the floor is measured, but
+  **the fix is not decided yet**. The three ways out and what each of them costs
+  are below. Whatever we decide, the floor goes into the [install page](/install/), so the next
+  release says it out loud.
 
 ## One command reproduces it: what a program that will not start looks like
 
@@ -57,13 +57,12 @@ On Debian 12 — glibc 2.36 — the C++ lines go away and one line is left:
 ```
 
 **Nothing here is about your code.** The program never reached its first
-instruction: the dynamic loader could not find four symbols it was linked
+instruction: the dynamic loader could not find the symbols it was linked
 against. Both architectures behaved the same way — the `aarch64` build wants the
 same versions of the same libraries.
 
-**When you see a `version `GLIBC_2.3x' not found` before your program prints
-anything, look at what the binary was linked against, not at what your code
-does.**
+**When you see a `version 'GLIBC_2.3x' not found` before your program prints anything, look at what the
+binary was linked against, not at what your code does.**
 
 ## Two floors: the C runtime and the C++ runtime
 
@@ -88,15 +87,12 @@ CXXABI_1.3.13
 | `libc` | the C runtime — every program links it | **glibc 2.38** (and 2.39 weakly) | 2.31 | 2.36 |
 | `libstdc++` | the C++ runtime — DuckDB is C++ | **GLIBCXX_3.4.30** (GCC 12) and CXXABI_1.3.13 | GLIBCXX_3.4.28 (GCC 9) | GLIBCXX_3.4.30 (GCC 12) |
 
-⇒ ⇒ **⇒ ⇒ The real floor is not one number** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ it is the pair**
-⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ glibc 2.38 or newer, and a C++ runtime from GCC 12 or newer**
-⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ which means Debian 12 — released in 2023 — still does
-not qualify** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ and Debian 13 (2025) and Ubuntu 24.04
-(2024) do** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+**The real floor is a pair, not a number: glibc 2.38 or newer, and a C++
+runtime from GCC 12 or newer.** Which means Debian 12 — released in 2023 —
+still does not qualify, while Debian 13 (2025) and Ubuntu 24.04 (2024) do.
 
-That is the whole story of a self-hosted product in one line: **the newest
-servers we support are younger than the distributions most self-hosters still
-run.**
+**The newest servers we support are younger than the distributions most
+self-hosters still run.**
 
 ## Why: the engine we link was built on a newer system
 
@@ -111,10 +107,10 @@ binary is uploaded. The requirement only shows up on a host that lacks the
 symbols, and there it is not a warning — it is the loader refusing to start.
 
 The same mechanism bit us on the other side of the tree, and it is written up
-in [the macOS floor](/blog/the-macos-floor/): on macOS the engine borrows the host's C++ runtime, and macOS 15's
-does not have the symbols the engine wants. There the fix was to carry the
-runtime inside the binary. **On Linux the equivalent is to compile the engine
-against the oldest system you support** — which is the third way out, below.
+in [the macOS floor](/blog/the-macos-floor/): on macOS the engine links the host's C++ runtime, and macOS 15's does
+not have the symbols the engine wants. There the fix was to carry the runtime
+inside the binary. **On Linux the equivalent is to compile the engine against
+the oldest system you support** — which is the third way out, below.
 
 ## The container is not affected, and that is not an accident
 
@@ -157,9 +153,6 @@ price of a slower build or a second package.
 
 ## Two commands tell you whether your binary is affected
 
-**The check takes one command, and it is the same one for the C runtime and
-the C++ runtime.**
-
 Before you ship a binary that links a prebuilt engine, ask it what it needs —
 on the machine that will run it, and on the oldest one you support:
 
@@ -179,12 +172,12 @@ glibc the machine does not have, it will not start here. The `grep ' DF '` matte
 weak reference (`w` in the listing) is a preference, not a requirement, and a
 binary may carry both.
 
-The C++ runtime is a second floor with its own version number, and it is the
-one people forget: a machine can have glibc 2.38 and still be missing `GLIBCXX_3.4.30`.
+The C++ runtime is a second floor with its own version number: a machine can
+have glibc 2.38 and still be missing `GLIBCXX_3.4.30`. That one is easy to forget.
 
-The same check, on the box itself, is `readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1`, and for the C++ runtime `strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+' | sort -V | tail -1` — the
-second one is the check people forget, because the C++ symbols are a separate
-floor with their own version number.
+The same check, on the box itself, is `readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1`, and for the C++ runtime `strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -V | tail -1`.
+
+**Look at both floors: checking glibc alone is not enough.**
 
 ## Do this now: two ways, no need to wait
 
@@ -219,7 +212,7 @@ neither of them waits for us:
   build — and the result runs on that box and on anything older than it.
 
   If you are writing your own program against the engine rather than running
-  ours, the same floor is a feature: `# Cargo.toml duckdb = { package = "duckdbx", version = "0.1", features = ["bundled"] }`
+  ours, the same floor is a feature: `duckdb = { package = "duckdbx", version = "0.1", features = ["bundled"] }`
 
 And if you keep the prebuilt engine: **build on the oldest system you
 support**, not the newest one you have. The requirement is set where the

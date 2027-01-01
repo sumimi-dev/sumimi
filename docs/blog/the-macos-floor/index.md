@@ -1,6 +1,6 @@
 ---
 title: Your program won't start on macOS 15 — the engine borrows the host's C++ runtime, and that one lacks a symbol
-description: Your program can fail to start on macOS 15 and the error points at a symbol, not at your code. Why the DuckDB engine package we publish does not start there, what the fix costs (408 KB), and two commands that say whether your own binary is affected.
+description: Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.
 date: 2026-12-25
 date_label: 25 December 2026
 read: 9 min read

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑</title>
-<meta name="description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
+<meta name="description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/how-much-traffic/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑">
-<meta property="og:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
+<meta property="og:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/how-much-traffic/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑">
-<meta name="twitter:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。">
+<meta name="twitter:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑", "description": "实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那一个旋钮、网络吃掉的那五分之一，以及把数弄错的两个坑。", "url": "https://sumimi.dev/zh/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/how-much-traffic/"}, "datePublished": "2026-11-07", "dateModified": "2026-11-07", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑", "description": "实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。", "url": "https://sumimi.dev/zh/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/how-much-traffic/"}, "datePublished": "2026-11-07", "dateModified": "2026-11-07", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑", "item": "https://sumimi.dev/zh/blog/how-much-traffic/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/how-much-traffic/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/how-much-traffic/">

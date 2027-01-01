@@ -1,6 +1,6 @@
 ---
 title: The same traffic costs 22× the disk in PostgreSQL — a year of history at 10 000 visits a day is 185 MB on DuckDB, 4 GB on PostgreSQL
-description: One dataset, seven stores, one machine, one round. The same 2,767,665 event rows take 50.8 MB on DuckDB with the Parquet cold tier and 1,110.6 MB on PostgreSQL; a summary query answers in 114 ms against 1,860 ms, while the bulk load is 3 times faster in PostgreSQL. This article takes the 22× apart — the engine, the shape of the data, and the one axis where PostgreSQL wins.
+description: Same rows, two engines: 2,767,665 events take 50.8 MB on DuckDB and 1,110.6 MB on PostgreSQL; a summary answers in 114 ms against 1,860 ms.
 date: 2026-11-26
 date_label: 26 November 2026
 read: 9 min read
