@@ -59,10 +59,11 @@ die() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 # **一次编译** ⇒ ⇒ ⇒ — 逐个版本跑的是**同一个**二进制 ⇒ ⇒ ⇒.
 build() {
   note "compiling the comparison tests"
-  cargo test -p sumimi --test backends_agree --test backends_surface --no-run $features \
+  cargo test -p sumimi --test backends_agree --test backends_surface --test backends_e2e --no-run $features \
     --message-format=json 2>/dev/null \
     | jq -r 'select(.reason=="compiler-artifact" and .profile.test==true)
-             | select(.target.name=="backends_agree" or .target.name=="backends_surface")
+             | select(.target.name=="backends_agree" or .target.name=="backends_surface"
+                     or .target.name=="backends_e2e")
              | .executable' \
     | sort -u
 }
