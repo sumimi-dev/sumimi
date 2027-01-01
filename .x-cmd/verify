@@ -102,7 +102,7 @@ four_engines() {
     echo "    (see .x-cmd/verify.env — the addresses of this machine)"
     return 0
   fi
-  cargo test -p sumimi --test backends_agree --test backends_surface --test backends_otel $features -- --nocapture
+  cargo test -p sumimi --test backends_agree --test backends_surface --test backends_otel --test backends_e2e $features -- --nocapture
 }
 
 only=""

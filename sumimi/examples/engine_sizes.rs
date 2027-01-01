@@ -114,7 +114,7 @@ fn read_the_corpus() -> anyhow::Result<Vec<Hit>> {
         })?;
         counted.push((id.clone(), rows));
     }
-    counted.sort_by(|left, right| right.1.cmp(&left.1));
+    counted.sort_by_key(|(_, rows)| std::cmp::Reverse(*rows));
     let wanted: usize = std::env::var("SITES")
         .ok()
         .and_then(|value| value.parse().ok())
