@@ -128,3 +128,27 @@ jobs:
             "$IMAGE:$VERSION-amd64" \
             "$IMAGE:$VERSION-arm64"
           docker buildx imagetools inspect "$IMAGE:$VERSION"
+
+  # ---------------------------------------------------------------------
+  # The check: the image, the way a customer runs it.
+  # ---------------------------------------------------------------------
+  check:
+    name: The image, checked
+    needs: merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The version
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      # **The image is checked the way a customer runs it** ⇒ ⇒ ⇒ — pull it,
+      # start it, log in, create a site, post an event, ask the numbers ⇒ ⇒
+      # ⇒ — and check the manifest carries both platforms ⇒ ⇒ ⇒ ⇒.
+      - name: The image
+        shell: bash
+        run: ./scripts/check-image.sh "$VERSION"

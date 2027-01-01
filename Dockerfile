@@ -24,6 +24,12 @@ COPY . .
 # The cargo caches are mounted, so a rebuild only compiles what changed: the
 # dependencies and DuckDB stay in the cache between builds.
 #
+# **The amalgamation is compiled here, and not taken from the prebuilt** ⇒ ⇒ ⇒
+# ⇒ ⇒ — the prebuilt is linked against a newer glibc (2.38) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and
+# this image's base is bookworm (glibc 2.36) ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ —
+# ⇒ ⇒ **and the image has to run on the old boxes** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ (a container
+# on a host with an old distro ⇒ ⇒ ⇒ ⇒ ⇒ ⇒)⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+#
 # The debug symbols are most of the size of a DuckDB build, and nobody needs
 # them in a release.
 #

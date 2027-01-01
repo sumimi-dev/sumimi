@@ -309,8 +309,12 @@ verify() {
 
   note "the container image"
   # The image's tags carry no "v" — the semver pattern drops it.
-  docker run --rm "ghcr.io/sumimi-dev/sumimi:${tag#v}" --version \
-    || die "the image does not run — look at the container workflow"
+  #
+  # **And it is checked the way a customer runs it** ⇒ ⇒ ⇒ — pull it, start
+  # it, log in, create a site, post an event, ask the numbers ⇒ ⇒ ⇒ ⇒ — not
+  # only `--version` ⇒ ⇒ ⇒ ⇒.
+  ./scripts/check-image.sh "${tag#v}" \
+    || die "the image does not pass its check — look at the container workflow"
 }
 
 case "${1:-}" in
