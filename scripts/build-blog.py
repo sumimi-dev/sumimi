@@ -8,7 +8,7 @@ working ⇒ ⇒ ⇒ ⇒.
 
 The chrome — the header, the footer, the site's own head — is in
 `scripts/blog-chrome.html` ⇒ ⇒ ⇒ one file to touch when the site changes
-its look ⇒ ⇒ ⇒.
+its look ⇒ ⇒ ⇒ ⇒.
 
 Usage:
 
@@ -21,6 +21,9 @@ import json
 import pathlib
 import re
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from mdtext import is_cjk, join, protect, restore, visible  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CHROME = (ROOT / "scripts" / "blog-chrome.html").read_text(encoding="utf-8")
@@ -38,7 +41,10 @@ WORDS = {
         "LANG_LABEL": "中文",
         "LANG_ARIA": "Switch to 中文",
         "LANG_HREFLANG": "zh-Hans",
+        "HTML_LANG": "en",
         "OG_LOCALE": "en_US",
+        "IN_LANGUAGE": "en",
+        "ROOT": "../../",
         "READ": "min read",
     },
     "zh": {
@@ -51,10 +57,15 @@ WORDS = {
         "LANG_LABEL": "English",
         "LANG_ARIA": "Switch to English",
         "LANG_HREFLANG": "en",
+        "HTML_LANG": "zh-CN",
         "OG_LOCALE": "zh_CN",
-        "READ": "约 9 分钟",
+        "IN_LANGUAGE": "zh-CN",
+        "ROOT": "../../../",
+        "READ": "分钟",
     },
 }
+
+
 
 
 def front_matter(text):
@@ -73,7 +84,7 @@ def front_matter(text):
             # **A continuation** ⇒ ⇒ ⇒ — the value runs over several lines ⇒
             # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
             if key:
-                out[key] = (out[key] + " " + line.strip()).strip()
+                out[key] = join([out[key], line])
             continue
         key, _, value = line.partition(":")
         key = key.strip()
@@ -85,7 +96,12 @@ def inline(text):
     """The inline markup — code, bold, italic, links."""
     out = html.escape(text, quote=False)
     out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
-    out = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", out)
+    out = re.sub(
+        r"\*\*(.+?)\*\*",
+        lambda m: "<strong>%s</strong>"
+        % re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", m.group(1)),
+        out,
+    )
     out = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", out)
     out = re.sub(
         r"\[([^\]]+)\]\(([^)]+)\)",
@@ -95,36 +111,54 @@ def inline(text):
     return out
 
 
-def render(body):
-    """The Markdown → HTML — the subset the articles use."""
+def attribute(value):
+    """A value that goes into an attribute — the quotes are escaped."""
+    return html.escape(value, quote=True).replace("'", "&#x27;")
+
+
+def dedent(lines):
+    """The code's own indentation — the HTML does not carry it."""
+    widths = [len(line) - len(line.lstrip()) for line in lines if line.strip()]
+    cut = min(widths) if widths else 0
+    return [line[cut:] if line.strip() else "" for line in lines]
+
+
+def render(lines):
+    """The Markdown — as HTML. The subset the articles use."""
     out = []
-    lines = body.split("\n")
     index = 0
     while index < len(lines):
         line = lines[index]
         index += 1
         if not line.strip():
             continue
+        if line.strip() == "---":
+            # **The footnote** ⇒ ⇒ ⇒ — it is rendered under the article ⇒ ⇒ ⇒.
+            break
         # **a code block**
-        if line.startswith("```"):
-            language = line[3:].strip()
+        if line.strip().startswith("```"):
+            language = line.strip()[3:].strip()
             block = []
-            while index < len(lines) and not lines[index].startswith("```"):
+            while index < len(lines) and not lines[index].strip().startswith("```"):
                 block.append(lines[index])
                 index += 1
             index += 1
             out.append(
                 '<pre><code class="language-%s">%s</code></pre>'
-                % (language, html.escape("\n".join(block), quote=False))
+                % (language, html.escape("\n".join(dedent(block)), quote=False))
             )
             continue
         # **a table**
-        if line.startswith("|") and index < len(lines) and set(lines[index].replace("|", "").strip()) <= set("- :"):
+        if line.startswith("|") and index < len(lines) and set(
+            lines[index].replace("|", "").strip()
+        ) <= set("- :"):
             head = [cell.strip() for cell in line.strip().strip("|").split("|")]
             index += 1
             rows = []
             while index < len(lines) and lines[index].startswith("|"):
-                rows.append([cell.strip() for cell in lines[index].strip().strip("|").split("|")])
+                rows.append(
+                    [cell.strip() for cell in lines[index].strip().strip("|").split("|")]
+                )
                 index += 1
             cells = "".join("<th>%s</th>" % inline(cell) for cell in head)
             body_rows = ""
@@ -138,29 +172,29 @@ def render(body):
             )
             continue
         # **a list**
-        if line.startswith("- ") or line.startswith("* "):
-            items = []
-            item = [line[2:].strip()]
-            index += 1
+        if re.match(r"^\s*([-*] |\d+\. )", line):
+            block = [line]
             while index < len(lines):
                 nxt = lines[index]
-                if nxt.startswith("- ") or nxt.startswith("* "):
-                    # **The next item** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
-                    items.append(" ".join(item))
-                    item = [nxt[2:].strip()]
-                    index += 1
-                    continue
-                if nxt.startswith("  ") and nxt.strip():
-                    # **The item runs over several lines** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
-                    item.append(nxt.strip())
+                if not nxt.strip():
+                    # **A blank line** ⇒ ⇒ ⇒ — the list goes on if the next
+                    # line is still one of its items ⇒ ⇒ ⇒ ⇒.
+                    look = index + 1
+                    while look < len(lines) and not lines[look].strip():
+                        look += 1
+                    if look < len(lines) and re.match(
+                        r"^\s*([-*] |\d+\. )", lines[look]
+                    ):
+                        block.append("")
+                        index += 1
+                        continue
+                    break
+                if re.match(r"^\s*([-*] |\d+\. )", nxt) or nxt.startswith("  "):
+                    block.append(nxt)
                     index += 1
                     continue
                 break
-            items.append(" ".join(item))
-            out.append(
-                "<ul>\n%s\n</ul>"
-                % "\n".join("  <li>%s</li>" % inline(item) for item in items)
-            )
+            out.append(list_html(block))
             continue
         # **a heading**
         if line.startswith("## "):
@@ -172,16 +206,69 @@ def render(body):
         # **a paragraph** — the lines until the next block
         para = [line.strip()]
         while index < len(lines) and lines[index].strip() and not re.match(
-            r"^(```|\||[-*] |#|---$)", lines[index]
+            r"^(```|\||[-*] |\d+\. |#|---$)", lines[index]
         ):
             para.append(lines[index].strip())
             index += 1
-        out.append("<p>\n%s\n</p>" % inline(" ".join(para)))
+        protected, store = protect("\n".join(para))
+        out.append("<p>\n%s\n</p>" % inline(restore(join(protected.split("\n")), store)))
     return "\n".join(out)
+
+
+def list_html(block):
+    """A list — with its nesting and its numbers."""
+    items = []
+    current = None
+    for line in block:
+        match = re.match(r"^(\s*)([-*] |(\d+)\. )(.*)$", line)
+        if match:
+            indent = len(match.group(1))
+            ordered = match.group(3) is not None
+            if current is None or indent <= current["indent"]:
+                current = {
+                    "indent": indent,
+                    "ordered": ordered,
+                    "text": [match.group(4)],
+                    "body": [],
+                }
+                items.append(current)
+            else:
+                # **A nested item** ⇒ ⇒ ⇒ — it belongs to the item above it
+                # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+                current["body"].append(line[current["indent"] + 2 :])
+            continue
+        if current is None:
+            continue
+        stripped = line.strip()
+        if not stripped:
+            current["body"].append("")
+            continue
+        lead = len(line) - len(line.lstrip())
+        if lead <= current["indent"] + 2:
+            # **The item's own paragraph goes on** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            current["text"].append(stripped)
+        else:
+            current["body"].append(line[current["indent"] + 2 :])
+    html_items = []
+    for item in items:
+        text = join(item["text"])
+        body = (
+            render(item["body"])
+            if any(entry.strip() for entry in item["body"])
+            else ""
+        )
+        if body:
+            html_items.append("<li>%s\n%s\n</li>" % (inline(text), body))
+        else:
+            html_items.append("<li>%s</li>" % inline(text))
+    tag = "ol" if items and items[0]["ordered"] else "ul"
+    return "<%s>\n%s\n</%s>" % (tag, "\n".join(html_items), tag)
 
 
 def page(meta, body, language, slug, date_label):
     """One page — the chrome plus the article."""
+    main, _, footnote = body.partition("\n---\n")
+    body = render(main.split("\n"))
     words = WORDS[language]
     canonical = "https://sumimi.dev/%sblog/%s/" % (
         "zh/" if language == "zh" else "",
@@ -194,7 +281,7 @@ def page(meta, body, language, slug, date_label):
     title = meta["title"]
     description = meta["description"]
     lede = meta.get("lede", "")
-    footnote = meta.get("footnote", "")
+    date = meta.get("date", "")
 
     structured = {
         "@context": "https://schema.org",
@@ -203,9 +290,9 @@ def page(meta, body, language, slug, date_label):
         "description": description,
         "url": canonical,
         "mainEntityOfPage": {"@type": "WebPage", "@id": canonical},
-        "datePublished": meta.get("date", ""),
-        "dateModified": meta.get("date", ""),
-        "inLanguage": "zh-CN",
+        "datePublished": date,
+        "dateModified": date,
+        "inLanguage": words["IN_LANGUAGE"],
         "image": "https://sumimi.dev/assets/og.png",
         "author": {"@type": "Organization", "name": "Sumimi 数咪咪"},
         "publisher": {
@@ -218,16 +305,24 @@ def page(meta, body, language, slug, date_label):
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Home" if language == "en" else "首页",
-             "item": "https://sumimi.dev/%s" % ("zh/" if language == "zh" else "")},
-            {"@type": "ListItem", "position": 2, "name": "Blog" if language == "en" else "博客",
-             "item": "https://sumimi.dev/%sblog/" % ("zh/" if language == "zh" else "")},
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home" if language == "en" else "首页",
+                "item": "https://sumimi.dev/%s" % ("zh/" if language == "zh" else ""),
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Blog" if language == "en" else "博客",
+                "item": "https://sumimi.dev/%sblog/" % ("zh/" if language == "zh" else ""),
+            },
             {"@type": "ListItem", "position": 3, "name": title, "item": canonical},
         ],
     }
 
     head = (
-        '<title>%s</title>\n'
+        "<title>%s</title>\n"
         '<meta name="description" content="%s">\n'
         '<link rel="canonical" href="%s">\n'
         '<meta property="og:type" content="article">\n'
@@ -253,10 +348,16 @@ def page(meta, body, language, slug, date_label):
         '<link rel="alternate" hreflang="zh-CN" href="%s">\n'
         '<link rel="alternate" hreflang="x-default" href="%s">\n'
         % (
-            title, description, canonical,
-            title, description, canonical,
-            meta.get("date", ""), words["OG_LOCALE"],
-            title, description,
+            attribute(title),
+            attribute(description),
+            canonical,
+            attribute(title),
+            attribute(description),
+            canonical,
+            date,
+            words["OG_LOCALE"],
+            attribute(title),
+            attribute(description),
             json.dumps(structured, ensure_ascii=False),
             json.dumps(crumbs, ensure_ascii=False),
             other if language == "zh" else canonical,
@@ -273,24 +374,34 @@ def page(meta, body, language, slug, date_label):
         "    </div>\n\n"
         '    <article class="post-body">\n%s\n    </article>\n'
         % (
-            meta.get("date", ""),
+            date,
             date_label,
             meta.get("read", words["READ"]),
-            title,
+            attribute(title),
             inline(lede),
-
             body,
         )
     )
     if footnote:
-        article += '\n    <p class="footnote">\n%s\n    </p>\n' % inline(footnote)
+        article += '\n    <p class="footnote">\n%s\n    </p>\n' % inline(
+            join(footnote.split("\n"))
+        )
 
     chrome = CHROME.replace("{{HEAD_META}}", head)
     chrome = chrome.replace("{{ARTICLE}}", article)
-    chrome = chrome.replace("{{LANG_HREF}}", other if language == "en" else canonical)
+    # **The other language** ⇒ ⇒ ⇒ — a relative path ⇒ ⇒ ⇒ ⇒ so the site
+    # works under a sub-path too ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    sibling = "%s%sblog/%s/" % (
+        words["ROOT"],
+        "zh/" if language == "en" else "",
+        slug,
+    )
+    chrome = chrome.replace("{{LANG_HREF}}", sibling)
     chrome = chrome.replace("{{LANG_HREFLANG}}", words["LANG_HREFLANG"])
     chrome = chrome.replace("{{LANG_ARIA}}", words["LANG_ARIA"])
     chrome = chrome.replace("{{LANG_LABEL}}", words["LANG_LABEL"])
+    chrome = chrome.replace("{{HTML_LANG}}", words["HTML_LANG"])
+    chrome = chrome.replace("{{ROOT}}", words["ROOT"])
     for key in ("SKIP", "NAV_ARIA", "HOME", "DOCS", "BLOG", "LICENCE"):
         chrome = chrome.replace("{{%s}}" % key, words[key])
     return chrome
@@ -307,7 +418,7 @@ def main() -> int:
                 continue
             meta, body = front_matter(markdown.read_text(encoding="utf-8"))
             date_label = meta.get("date_label", meta.get("date", ""))
-            rendered = page(meta, render(body), language, slug, date_label)
+            rendered = page(meta, body, language, slug, date_label)
             target = markdown.with_name("index.html")
             target.write_text(rendered, encoding="utf-8")
             built += 1

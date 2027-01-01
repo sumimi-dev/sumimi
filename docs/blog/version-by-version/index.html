@@ -25,7 +25,10 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost", "description": "Every storage change we shipped from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout (the event row 44.44 → 16.26 bytes, −63%), the properties (−97.3%), the vocabulary, and the sort key (a Parquet shard −8.5%). What each one saved on disk, what it cost, and how to measure your own disk today.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/version-by-version/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/">
+<link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/">
+<link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/version-by-version/">
+
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -56,420 +59,226 @@
 
 <main id="main">
   <div class="wrap">
-
-    <div class="post-head">
+<div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
       <h1 class="page-title">The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost</h1>
       <p class="page-lede">
-        <strong>Between v0.5 and v0.8 every release changed one thing about the shape of the
-        data (v0.8 changed more than one), and each change was measured before it was made:
-        on the same traffic and the same disk the event row went from 44.44 bytes to 16.26
-        bytes, −63%.</strong>
-        This is the running ledger of that: <strong>v0.5 → v0.8</strong>, five versions, the bytes
-        each one took off the disk and the price each one charged — including the change that
-        made things worse. <strong>The version you are running today you can look up
-        yourself</strong>: every row carries it in the <code>ver</code> column (the same column
-        this page keeps coming back to).
+<strong>Between v0.5 and v0.8 every release changed one thing about the shape of the data (v0.8 changed more than one), and each change was measured before it was made: on the same traffic and the same disk the event row went from 44.44 bytes to 16.26 bytes, −63%.</strong> This is the running ledger of that: <strong>v0.5 → v0.8</strong>, five versions, the bytes each one took off the disk and the price each one charged — including the change that made things worse. <strong>The version you are running today you can look up yourself</strong>: every row carries it in the <code>ver</code> column (the same column this page keeps coming back to).
       </p>
     </div>
 
     <article class="post-body">
-      <!--
-        Author scaffolding (not for the reader):
-        Persona — novice: a self-hoster on a small VPS whose disk is the scarce resource;
-          reads the title and the first screen. Advanced: an operator who wants the byte
-          counts, the boundaries, and the commands that check their own instance.
-        Value — the reader learns what each release took off their disk, what it charged for
-          it, and how to measure their own instance today.
-        Goal — have the reader run the three commands at the end and compare their own bytes
-          per page view against the numbers on this page.
-        Audience now — people already running Sumimi and wondering whether the disk or the
-          engine is the thing they should change.
-      -->
-
-      <ul>
-        <li>
-          <strong>Who is affected:</strong> everyone who self-hosts and runs out of disk, and
-          most of all an instance carrying many sites (v0.5.4) or a report that filters by
-          properties (v0.7). The shape of the data changed six times between v0.5 and v0.8,
-          and every one of those changes was measured before it was made.
-        </li>
-        <li>
-          <strong>Who is not affected:</strong> an instance with a single site that never
-          filters by properties. v0.5.4 barely touches it — the cache only drops when one
-          instance carries many sites — and the one loss in v0.7 (a property-filtered report
-          goes from 0.6 ms to 6.5 ms) never happens. If your disk and your reads are both
-          fine, nothing on this page is urgent.
-        </li>
-        <li>
-          <strong>Where it stands:</strong> v0.5 through v0.8 are released and measured;
-          <strong>v0.9 is not released</strong> (the latest release is v0.8.0), so the reads
-          have a direction and a plan but no timetable and no measured speed-up. Each
-          version's own before-and-after pair is comparable, and the absolute sizes across
-          versions are not. <strong>The one thing worth doing today is to measure your own
-          disk</strong> — three commands at the end of this page.
-        </li>
-      </ul>
-
-      <h2>Every number here compares inside one round — how to read it</h2>
-      <p>
-        Every number below comes from a before-and-after measured in one round, on one fixture,
-        on one machine. That means <strong>each version's own pair is comparable</strong>, and
-        <strong>the absolute sizes across versions are not</strong>. Reading 372 MB next to 16.26
-        bytes/row as one series would be a mistake, and we made it once ourselves: one round measured
-        the <code>full</code> tier and another the <code>default</code> one, and the gap between them
-        looked like a product change.
-      </p>
-      <p>
-        <strong>What "tier" means here</strong>: <strong>a tier is which configuration and dataset a
-        measurement was taken with</strong>. The <code>full</code> tier fills every column, the
-        <code>default</code> tier is the scoreboard's default setup, and the <code>aligned</code> tier
-        gives several systems the same set of fields. <strong>The three use different datasets and
-        configurations, so their absolute sizes cannot be compared with each other</strong> — only the
-        before-and-after pair inside one tier can.
-      </p>
-      <p>
-        There is a second reason each release can be checked on its own. Since v0.6 the event row carries
-        the version string of the deployment that wrote it — <strong><code>ver</code></strong>, exactly as
-        the client reports it — so a number that moved can be read next to the version that moved it.
-      </p>
-      <p>
-        So the question this page answers is a narrow one, and it is worth stating plainly: <strong>on the
-        storage side, what did each change actually save, and what did it cost?</strong> Everything else
-        about a release is in its own release notes.
-      </p>
-      <p>
-        <strong>Read each version's before-and-after pair on its own, and never line the absolute
-        sizes up across versions.</strong>
-      </p>
-
-      <h2>v0.5 — the engine wins the disk and loses the memory</h2>
-      <p>
-        The first release decided which engine holds the facts: DuckDB against SQLite, on the same three
-        years of history (<strong>6,227,088 page views and 1,026,291 events</strong>), seeded into both
-        on the same machine, with the same load. <strong>DuckDB wins the disk (8×) and the latency
-        (95–238×), and loses the memory (6.6×).</strong> The trade is not "one engine is better": it is
-        disk and latency against memory — and the memory is the one a small VPS is short of.
-        <strong>Those four numbers and the full comparison of the four backends</strong> are covered in
-        more detail in <a href="/blog/why-four-backends/">the four storage backends</a> (which also has
-        SQLite, PostgreSQL and ClickHouse), so they are not repeated here.
-      </p>
-      <p>
-        <strong>Because the memory has to be held down too, everything after this changes the shape of
-        the data.</strong>
-      </p>
-
-      <h2>v0.5.4 — one file per site, and the cache drops from 211 to 39 MB</h2>
-      <p>
-        Until then one database file held every site's facts, so a query for one site read the row groups
-        of <em>every</em> site. The change was to give each site its own file inside the same instance.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>what</th><th>one file, all the sites</th><th>one file per site</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>summary</td><td>27.7 ms</td><td><strong>14.4 ms</strong></td></tr>
-            <tr><td>breakdown</td><td>4.8 ms</td><td><strong>0.6 ms</strong></td></tr>
-            <tr><td>how much the database caches</td><td>211 MB</td><td><strong>39 MB</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>The third row is a cache, not a speed.</strong> The "buffer manager" is the part of the
-        database that manages its cache — it keeps data it has read in memory so the next read of the
-        same data does not go to the disk. <strong>Here is where the 211 → 39 MB comes from</strong>: with
-        one file for all the sites, that cache ends up holding <strong>every site's rows</strong> (asking
-        about one site reads the others in too); with one file per site, <strong>each site's cache holds
-        only that site's rows</strong>, and each site is a lot smaller — so the total falls to 39 MB.
-        <strong>If you only run one site, this release barely affects you</strong>: it saves memory for
-        the people who run many sites in one instance.
-      </p>
-      <p>
-        <strong>And the speed comes from the table being per site, not from the instance being per
-        site</strong>: one instance carrying every site is as fast as a dedicated instance — so "one file
-        per site" is not "one process per site", it is still <strong>one process</strong>.
-      </p>
-      <p>
-        <strong>One file per site is still one process: the win is a smaller cache, and it only shows
-        when one instance carries many sites.</strong>
-      </p>
-
-      <h2>v0.6 — the event row shrinks from 44.44 to 16.26 bytes</h2>
-      <p>
-        Two columns were the reason, and both were ids. The last column is the mechanism: why the smaller
-        number is the smaller number. <strong>That column needs two words</strong>: <strong>a
-        dictionary</strong> is the way to store a repeated value once and keep the index of it for
-        everything else; <strong>a difference code</strong> is the way to store only the difference
-        between two neighbouring rows.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>column</th><th>before</th><th>after</th><th>the mechanism</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>the visitor's id</td><td>15.99 B/row</td><td><strong>3.41 B/row</strong></td><td>eight bytes instead of sixteen — and the same eight bytes, so the dictionary eats them</td></tr>
-            <tr><td>the visit's id</td><td>15.99 B/row</td><td><strong>0.39 B/row</strong></td><td>a counter: the ids of an instance are a dense sequence, and the engine's difference code eats them</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>The event row: 44.44 bytes → 16.26.</strong> <strong>The same traffic on the same disk:
-        −63%.</strong> On a small box that is the difference between a year of history and three.
-      </p>
-      <p>
-        The same release brought the <strong>archive</strong> — the Parquet cold tier, which the reports
-        read in place, and whose shards carry the field ids Iceberg asks for, so it is a standard table
-        and not a private format — and the <strong><code>ver</code> column</strong>.
-      </p>
-      <p>
-        <strong>The ids were the whole story: the same traffic on the same disk costs 63% less per
-        row.</strong>
-      </p>
-
-      <h2>v0.7 — the properties move into the row and shrink 97.3%</h2>
-      <p>
-        The properties had been a table of their own: one row per property, with the key and the value in
-        columns. v0.7 put them in the event row as <strong>three map columns</strong>
-        (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>) and deleted the
-        table.
-      </p>
-      <p>
-        The same 100 million events, the same properties, the same machine. Read the last row: it is the
-        one that got worse.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>what</th><th>the property table</th><th>the three maps</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>on disk (DuckDB)</strong></td><td>13,880,845 B</td><td><strong>375,063 B (−97.3%)</strong></td></tr>
-            <tr><td><strong>on disk (ClickHouse)</strong></td><td>18,849,104 B</td><td><strong>559,022 B (−97.0%)</strong></td></tr>
-            <tr><td><strong>the write</strong></td><td>9.43 s</td><td><strong>8.81 s</strong></td></tr>
-            <tr><td>a report that filters by a property</td><td>0.6 ms</td><td>6.5 ms</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>Two of the three are wins and one is a loss, and the loss is the known one</strong>: the
-        property table was narrow, so a filter over it read two columns of a small table; over the maps it
-        reads the map column of the fact table.
-      </p>
-      <p>
-        <strong>The percentages in that table are against the EAV property table</strong> — the same
-        properties in their own table. Measured against ClickHouse's <strong>default LZ4</strong> shape
-        instead (2,355,659 B), the three maps are <strong>559,022 B, −76.3%</strong>. Two denominators,
-        two numbers; both are the same round.
-      </p>
-      <p>
-        The write is also one request instead of two.
-      </p>
-      <p>
-        <strong>The properties cost 97.3% less on disk and one request less to write, and they cost you
-        0.6 ms → 6.5 ms on every report that filters by a property.</strong>
-      </p>
-
-      <h2>v0.8 — the vocabulary, then a sort key worth a tenth of the shard</h2>
-      <p>
-        Three changes, all in the data's shape, all measured before they were made:
-      </p>
-      <ul>
-        <li><strong><code>user_id</code> → <code>distinct_id</code></strong> — the site owner's own id is
-        stored <strong>as it was sent</strong>, not as a hash of it (and Umami's name for it is
-        accepted);</li>
-        <li><strong><code>country</code> / <code>region</code> → <code>region</code> /
-        <code>subdivision</code></strong> — the geography stops making statements about what a place is;
-        the codes are stored as the geolocation database gives them;</li>
-        <li><strong><code>has_props</code> becomes an integer</strong> — which <em>level</em> the
-        properties are at (0 none · 1 event · 2 session · 3 visit), plus a <code>props_mask</code> column
-        for the site's own acceleration bits.</li>
-      </ul>
-      <p>
-        And then, after the release, the <strong>sort key</strong>: the cold tier's shards were written
-        <code>ORDER BY created_at</code> — the arrival order — and they now carry the key that puts one
-        visit's rows next to each other.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>what</th><th>before</th><th>after</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>the Parquet shard</strong></td><td>19.1 B/row</td><td><strong>17.5 B/row (−8.5%)</strong></td></tr>
-            <tr><td><strong>the visits in one piece</strong></td><td>24.0%</td><td><strong>99.9%</strong></td></tr>
-            <tr><td><strong>our DuckDB + cold tier</strong></td><td>55.7 MB</td><td><strong>50.6 MB (−9.2%)</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>The key is worth about a tenth of the shard.</strong> <strong>The first row and the
-        third row are two different things</strong>: the first is the bytes of one Parquet shard,
-        the third is the whole instance with the cold tier on. All three rows are the key-change
-        round, but they are measured on different objects — so the two percentages are not the same
-        measurement and neither one is the other. The 50.8 MB of the four-way comparison is a
-        different round again and is not comparable with any of them. The rest of that story —
-        including why the same key is worth 1.6% in DuckDB's own storage — is in
-        <a href="/blog/the-sort-key/">the sort key article</a>.
-      </p>
-      <p>
-        <strong>The sort key is worth about a tenth of a Parquet shard and puts 99.9% of the visits in
-        one piece — but that is a different object from the whole instance, so the two percentages must
-        not be mixed.</strong>
-      </p>
-
-      <h2>v0.9 — the reads, not released yet</h2>
-      <p>
-        The cold tier is a trade made on purpose: <strong>about half the storage for slower queries</strong>
-        — a summary 1.3× slower (87 ms → 114 ms), a top-pages report 2.5× slower (10 ms → 25 ms).
-        The storage side is won; the query side is not.
-      </p>
-      <p>
-        <strong>v0.9 is about the reads, and it has not been released</strong> (as of today the latest
-        release is v0.8.0). The tool it will use is <strong>indexes</strong> — an index is a structure
-        kept <em>beside</em> the data that lets one kind of question be answered without scanning the
-        whole table, <strong>and it does not change the data by a single byte</strong>.
-      </p>
-      <p>
-        <strong>Why indexes and not something else, in one line: the analysis demands diverge.</strong>
-        You cannot guess in advance what you will ask, so the data cannot be designed for one particular
-        question (that would freeze a single query into the data), and every new way of asking gets its
-        own index. <strong>How the data is stored stays how it is stored.</strong>
-      </p>
-      <p>
-        <strong>What that means for you:</strong> the panel getting faster has a direction and a plan, but
-        <strong>there is no timetable and no measured speed-up yet</strong>. <strong>The numbers you can
-        count on today are still the ones in the table on this page</strong> — do not take any single
-        version's pair and extrapolate v0.9 from it. <strong>If the reads are too slow right now</strong>,
-        the thing you can do today is switch to ClickHouse (a summary 4.3× faster, writes 12× slower) — see
-        <a href="/blog/why-four-backends/">the four storage backends</a>.
-      </p>
-      <p>
-        <strong>Do not wait for v0.9: it is not released and has no measured speed-up, so today's trade
-        is the cold tier or ClickHouse, each with its price on it.</strong>
-      </p>
-
-      <h2>The whole ledger, one line per version</h2>
-      <p>
-        One row per version, with the number it moved. The middle column is what changed; the last column
-        is the measurement that version was judged by.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>version</th><th>what moved</th><th>the number</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>v0.5</strong></td><td>the engine, measured</td><td>the disk 8×, the latency 95–238×, the memory 6.6× the other way</td></tr>
-            <tr><td><strong>v0.5.4</strong></td><td>a file per site</td><td>the breakdown query 4.8 → 0.6 ms, the cache 211 → 39 MB</td></tr>
-            <tr><td><strong>v0.6</strong></td><td>the id layout</td><td>the row 44.44 → 16.26 bytes (<strong>−63%</strong>)</td></tr>
-            <tr><td><strong>v0.7</strong></td><td>the properties into the row</td><td>the properties −97.3%, the write 9.43 → 8.81 s, the property filter 0.6 → 6.5 ms (<strong>the loss</strong>)</td></tr>
-            <tr><td><strong>v0.8</strong></td><td>the vocabulary, then the key</td><td>the Parquet shard −8.5%, the instance 55.7 → 50.6 MB (−9.2%)</td></tr>
-            <tr><td><strong>v0.9</strong></td><td>the reads (indexes)</td><td><strong>not released yet</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>Every version moved one thing, and every change is on this list</strong>,
-        <strong>including the loss</strong> — because a version that only lists its wins is not a
-        measurement.
-      </p>
-
-      <h2>The wins came from the shape of the data, not from the engine</h2>
-      <p>
-        Each version's numbers were measured in its own round, on its own fixture — <strong>the sizes are
-        not comparable across versions, only each version's before-and-after is.</strong> The method is
-        written up in <a href="/blog/the-sort-key/">the sort key article</a>, and the raw output is in
-        the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>
-        folder of the public repository, along with the release notes of each version.
-      </p>
-      <p>
-        And one thing to carry away from the whole list: <strong>the wins on disk came from the shape of
-        the data, not from the engine.</strong> The ids were 63%, the properties were 97.3%, the key was
-        8.5%. <strong>Swapping the database engine will not save you any of that — it is what the data
-        looks like that saves it.</strong>
-      </p>
-
-      <h2>Measure your own disk today — three commands</h2>
-      <p>
-        This page is about the past, but you can use it for three things today: <strong>measure your own
-        database, work out which shape your data is in, and decide whether to wait.</strong>
-      </p>
-      <h3>One · how heavy my disk really is</h3>
-      <ul>
-        <li><strong>Look at the files</strong>: the data file is in the instance directory,
-          <code>sumimi/data.duckdb</code> by default, and the events themselves sit beside it in
-          <code>sumimi/data.duckdb.sites/</code> (one file per site).</li>
-      </ul>
-      <pre><code class="language-bash">du -sh &lt;instance directory&gt;/sumimi/data.duckdb.sites/</code></pre>
-      <p>
-        <strong>That is your row storage.</strong>
-      </p>
-      <ul>
-        <li><strong>Turn it into "bytes per page view"</strong>: <code>sumimi summary &lt;site&gt; --from 365d</code>
-          gives you a year of page views — the <strong>Pageviews</strong> line, not the
-          <strong>Views</strong> one (<code>sumimi websites</code> lists the site ids first).
-          <strong>Disk ÷ page views = your own "per page view".</strong> The default DuckDB with the cold
-          tier on should land near <strong>21 bytes</strong>; <strong>with the cold tier off</strong> it
-          is near <strong>50 bytes</strong> — <strong>and the difference is the cold tier not being
-          on</strong>.</li>
-      </ul>
-      <pre><code class="language-bash">sumimi websites
+<ul>
+<li><strong>Who is affected:</strong> everyone who self-hosts and runs out of disk, and most of all an instance carrying many sites (v0.5.4) or a report that filters by properties (v0.7). The shape of the data changed six times between v0.5 and v0.8, and every one of those changes was measured before it was made.</li>
+<li><strong>Who is not affected:</strong> an instance with a single site that never filters by properties. v0.5.4 barely touches it — the cache only drops when one instance carries many sites — and the one loss in v0.7 (a property-filtered report goes from 0.6 ms to 6.5 ms) never happens. If your disk and your reads are both fine, nothing on this page is urgent.</li>
+<li><strong>Where it stands:</strong> v0.5 through v0.8 are released and measured; <strong>v0.9 is not released</strong> (the latest release is v0.8.0), so the reads have a direction and a plan but no timetable and no measured speed-up. Each version's own before-and-after pair is comparable, and the absolute sizes across versions are not. <strong>The one thing worth doing today is to measure your own disk</strong> — three commands at the end of this page.</li>
+</ul>
+<h2>Every number here compares inside one round — how to read it</h2>
+<p>
+Every number below comes from a before-and-after measured in one round, on one fixture, on one machine. That means <strong>each version's own pair is comparable</strong>, and <strong>the absolute sizes across versions are not</strong>. Reading 372 MB next to 16.26 bytes/row as one series would be a mistake, and we made it once ourselves: one round measured the <code>full</code> tier and another the <code>default</code> one, and the gap between them looked like a product change.
+</p>
+<p>
+<strong>What "tier" means here</strong>: <strong>a tier is which configuration and dataset a measurement was taken with</strong>. The <code>full</code> tier fills every column, the <code>default</code> tier is the scoreboard's default setup, and the <code>aligned</code> tier gives several systems the same set of fields. <strong>The three use different datasets and configurations, so their absolute sizes cannot be compared with each other</strong> — only the before-and-after pair inside one tier can.
+</p>
+<p>
+There is a second reason each release can be checked on its own. Since v0.6 the event row carries the version string of the deployment that wrote it — <strong><code>ver</code></strong>, exactly as the client reports it — so a number that moved can be read next to the version that moved it.
+</p>
+<p>
+So the question this page answers is a narrow one, and it is worth stating plainly: <strong>on the storage side, what did each change actually save, and what did it cost?</strong> Everything else about a release is in its own release notes.
+</p>
+<p>
+<strong>Read each version's before-and-after pair on its own, and never line the absolute sizes up across versions.</strong>
+</p>
+<h2>v0.5 — the engine wins the disk and loses the memory</h2>
+<p>
+The first release decided which engine holds the facts: DuckDB against SQLite, on the same three years of history (<strong>6,227,088 page views and 1,026,291 events</strong>), seeded into both on the same machine, with the same load. <strong>DuckDB wins the disk (8×) and the latency (95–238×), and loses the memory (6.6×).</strong> The trade is not "one engine is better": it is disk and latency against memory — and the memory is the one a small VPS is short of. <strong>Those four numbers and the full comparison of the four backends</strong> are covered in more detail in <a href="/blog/why-four-backends/">the four storage backends</a> (which also has SQLite, PostgreSQL and ClickHouse), so they are not repeated here.
+</p>
+<p>
+<strong>Because the memory has to be held down too, everything after this changes the shape of the data.</strong>
+</p>
+<h2>v0.5.4 — one file per site, and the cache drops from 211 to 39 MB</h2>
+<p>
+Until then one database file held every site's facts, so a query for one site read the row groups of <em>every</em> site. The change was to give each site its own file inside the same instance.
+</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>what</th><th>one file, all the sites</th><th>one file per site</th></tr>
+</thead>
+<tbody>
+<tr><td>summary</td><td>27.7 ms</td><td><strong>14.4 ms</strong></td></tr><tr><td>breakdown</td><td>4.8 ms</td><td><strong>0.6 ms</strong></td></tr><tr><td>how much the database caches</td><td>211 MB</td><td><strong>39 MB</strong></td></tr></tbody>
+</table>
+</div>
+<p>
+<strong>The third row is a cache, not a speed.</strong> The "buffer manager" is the part of the database that manages its cache — it keeps data it has read in memory so the next read of the same data does not go to the disk. <strong>Here is where the 211 → 39 MB comes from</strong>: with one file for all the sites, that cache ends up holding <strong>every site's rows</strong> (asking about one site reads the others in too); with one file per site, <strong>each site's cache holds only that site's rows</strong>, and each site is a lot smaller — so the total falls to 39 MB. <strong>If you only run one site, this release barely affects you</strong>: it saves memory for the people who run many sites in one instance.
+</p>
+<p>
+<strong>And the speed comes from the table being per site, not from the instance being per site</strong>: one instance carrying every site is as fast as a dedicated instance — so "one file per site" is not "one process per site", it is still <strong>one process</strong>.
+</p>
+<p>
+<strong>One file per site is still one process: the win is a smaller cache, and it only shows when one instance carries many sites.</strong>
+</p>
+<h2>v0.6 — the event row shrinks from 44.44 to 16.26 bytes</h2>
+<p>
+Two columns were the reason, and both were ids. The last column is the mechanism: why the smaller number is the smaller number. <strong>That column needs two words</strong>: <strong>a dictionary</strong> is the way to store a repeated value once and keep the index of it for everything else; <strong>a difference code</strong> is the way to store only the difference between two neighbouring rows.
+</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>column</th><th>before</th><th>after</th><th>the mechanism</th></tr>
+</thead>
+<tbody>
+<tr><td>the visitor's id</td><td>15.99 B/row</td><td><strong>3.41 B/row</strong></td><td>eight bytes instead of sixteen — and the same eight bytes, so the dictionary eats them</td></tr><tr><td>the visit's id</td><td>15.99 B/row</td><td><strong>0.39 B/row</strong></td><td>a counter: the ids of an instance are a dense sequence, and the engine's difference code eats them</td></tr></tbody>
+</table>
+</div>
+<p>
+<strong>The event row: 44.44 bytes → 16.26.</strong> <strong>The same traffic on the same disk: −63%.</strong> On a small box that is the difference between a year of history and three.
+</p>
+<p>
+The same release brought the <strong>archive</strong> — the Parquet cold tier, which the reports read in place, and whose shards carry the field ids Iceberg asks for, so it is a standard table and not a private format — and the <strong><code>ver</code> column</strong>.
+</p>
+<p>
+<strong>The ids were the whole story: the same traffic on the same disk costs 63% less per row.</strong>
+</p>
+<h2>v0.7 — the properties move into the row and shrink 97.3%</h2>
+<p>
+The properties had been a table of their own: one row per property, with the key and the value in columns. v0.7 put them in the event row as <strong>three map columns</strong> (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>) and deleted the table.
+</p>
+<p>
+The same 100 million events, the same properties, the same machine. Read the last row: it is the one that got worse.
+</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>what</th><th>the property table</th><th>the three maps</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>on disk (DuckDB)</strong></td><td>13,880,845 B</td><td><strong>375,063 B (−97.3%)</strong></td></tr><tr><td><strong>on disk (ClickHouse)</strong></td><td>18,849,104 B</td><td><strong>559,022 B (−97.0%)</strong></td></tr><tr><td><strong>the write</strong></td><td>9.43 s</td><td><strong>8.81 s</strong></td></tr><tr><td>a report that filters by a property</td><td>0.6 ms</td><td>6.5 ms</td></tr></tbody>
+</table>
+</div>
+<p>
+<strong>Two of the three are wins and one is a loss, and the loss is the known one</strong>: the property table was narrow, so a filter over it read two columns of a small table; over the maps it reads the map column of the fact table.
+</p>
+<p>
+<strong>The percentages in that table are against the EAV property table</strong> — the same properties in their own table. Measured against ClickHouse's <strong>default LZ4</strong> shape instead (2,355,659 B), the three maps are <strong>559,022 B, −76.3%</strong>. Two denominators, two numbers; both are the same round.
+</p>
+<p>
+The write is also one request instead of two.
+</p>
+<p>
+<strong>The properties cost 97.3% less on disk and one request less to write, and they cost you 0.6 ms → 6.5 ms on every report that filters by a property.</strong>
+</p>
+<h2>v0.8 — the vocabulary, then a sort key worth a tenth of the shard</h2>
+<p>
+Three changes, all in the data's shape, all measured before they were made:
+</p>
+<ul>
+<li><strong><code>user_id</code> → <code>distinct_id</code></strong> — the site owner's own id is stored <strong>as it was sent</strong>, not as a hash of it (and Umami's name for it is accepted);</li>
+<li><strong><code>country</code> / <code>region</code> → <code>region</code> / <code>subdivision</code></strong> — the geography stops making statements about what a place is; the codes are stored as the geolocation database gives them;</li>
+<li><strong><code>has_props</code> becomes an integer</strong> — which <em>level</em> the properties are at (0 none · 1 event · 2 session · 3 visit), plus a <code>props_mask</code> column for the site's own acceleration bits.</li>
+</ul>
+<p>
+And then, after the release, the <strong>sort key</strong>: the cold tier's shards were written <code>ORDER BY created_at</code> — the arrival order — and they now carry the key that puts one visit's rows next to each other.
+</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>what</th><th>before</th><th>after</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>the Parquet shard</strong></td><td>19.1 B/row</td><td><strong>17.5 B/row (−8.5%)</strong></td></tr><tr><td><strong>the visits in one piece</strong></td><td>24.0%</td><td><strong>99.9%</strong></td></tr><tr><td><strong>our DuckDB + cold tier</strong></td><td>55.7 MB</td><td><strong>50.6 MB (−9.2%)</strong></td></tr></tbody>
+</table>
+</div>
+<p>
+<strong>The key is worth about a tenth of the shard.</strong> <strong>The first row and the third row are two different things</strong>: the first is the bytes of one Parquet shard, the third is the whole instance with the cold tier on. All three rows are the key-change round, but they are measured on different objects — so the two percentages are not the same measurement and neither one is the other. The 50.8 MB of the four-way comparison is a different round again and is not comparable with any of them. The rest of that story — including why the same key is worth 1.6% in DuckDB's own storage — is in <a href="/blog/the-sort-key/">the sort key article</a>.
+</p>
+<p>
+<strong>The sort key is worth about a tenth of a Parquet shard and puts 99.9% of the visits in one piece — but that is a different object from the whole instance, so the two percentages must not be mixed.</strong>
+</p>
+<h2>v0.9 — the reads, not released yet</h2>
+<p>
+The cold tier is a trade made on purpose: <strong>about half the storage for slower queries</strong> — a summary 1.3× slower (87 ms → 114 ms), a top-pages report 2.5× slower (10 ms → 25 ms). The storage side is won; the query side is not.
+</p>
+<p>
+<strong>v0.9 is about the reads, and it has not been released</strong> (as of today the latest release is v0.8.0). The tool it will use is <strong>indexes</strong> — an index is a structure kept <em>beside</em> the data that lets one kind of question be answered without scanning the whole table, <strong>and it does not change the data by a single byte</strong>.
+</p>
+<p>
+<strong>Why indexes and not something else, in one line: the analysis demands diverge.</strong> You cannot guess in advance what you will ask, so the data cannot be designed for one particular question (that would freeze a single query into the data), and every new way of asking gets its own index. <strong>How the data is stored stays how it is stored.</strong>
+</p>
+<p>
+<strong>What that means for you:</strong> the panel getting faster has a direction and a plan, but <strong>there is no timetable and no measured speed-up yet</strong>. <strong>The numbers you can count on today are still the ones in the table on this page</strong> — do not take any single version's pair and extrapolate v0.9 from it. <strong>If the reads are too slow right now</strong>, the thing you can do today is switch to ClickHouse (a summary 4.3× faster, writes 12× slower) — see <a href="/blog/why-four-backends/">the four storage backends</a>.
+</p>
+<p>
+<strong>Do not wait for v0.9: it is not released and has no measured speed-up, so today's trade is the cold tier or ClickHouse, each with its price on it.</strong>
+</p>
+<h2>The whole ledger, one line per version</h2>
+<p>
+One row per version, with the number it moved. The middle column is what changed; the last column is the measurement that version was judged by.
+</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>version</th><th>what moved</th><th>the number</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>v0.5</strong></td><td>the engine, measured</td><td>the disk 8×, the latency 95–238×, the memory 6.6× the other way</td></tr><tr><td><strong>v0.5.4</strong></td><td>a file per site</td><td>the breakdown query 4.8 → 0.6 ms, the cache 211 → 39 MB</td></tr><tr><td><strong>v0.6</strong></td><td>the id layout</td><td>the row 44.44 → 16.26 bytes (<strong>−63%</strong>)</td></tr><tr><td><strong>v0.7</strong></td><td>the properties into the row</td><td>the properties −97.3%, the write 9.43 → 8.81 s, the property filter 0.6 → 6.5 ms (<strong>the loss</strong>)</td></tr><tr><td><strong>v0.8</strong></td><td>the vocabulary, then the key</td><td>the Parquet shard −8.5%, the instance 55.7 → 50.6 MB (−9.2%)</td></tr><tr><td><strong>v0.9</strong></td><td>the reads (indexes)</td><td><strong>not released yet</strong></td></tr></tbody>
+</table>
+</div>
+<p>
+<strong>Every version moved one thing, and every change is on this list</strong>, <strong>including the loss</strong> — because a version that only lists its wins is not a measurement.
+</p>
+<h2>The wins came from the shape of the data, not from the engine</h2>
+<p>
+Each version's numbers were measured in its own round, on its own fixture — <strong>the sizes are not comparable across versions, only each version's before-and-after is.</strong> The method is written up in <a href="/blog/the-sort-key/">the sort key article</a>, and the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository, along with the release notes of each version.
+</p>
+<p>
+And one thing to carry away from the whole list: <strong>the wins on disk came from the shape of the data, not from the engine.</strong> The ids were 63%, the properties were 97.3%, the key was 8.5%. <strong>Swapping the database engine will not save you any of that — it is what the data looks like that saves it.</strong>
+</p>
+<h2>Measure your own disk today — three commands</h2>
+<p>
+This page is about the past, but you can use it for three things today: <strong>measure your own database, work out which shape your data is in, and decide whether to wait.</strong>
+</p>
+<h3>One · how heavy my disk really is</h3>
+<ul>
+<li><strong>Look at the files</strong>: the data file is in the instance directory, <code>sumimi/data.duckdb</code> by default, and the events themselves sit beside it in <code>sumimi/data.duckdb.sites/</code> (one file per site).</li>
+</ul>
+<pre><code class="language-bash">du -sh &lt;instance directory&gt;/sumimi/data.duckdb.sites/</code></pre>
+<p>
+<strong>That is your row storage.</strong>
+</p>
+<ul>
+<li><strong>Turn it into "bytes per page view"</strong>: <code>sumimi summary &lt;site&gt; --from 365d</code> gives you a year of page views — the <strong>Pageviews</strong> line, not the <strong>Views</strong> one (<code>sumimi websites</code> lists the site ids first). <strong>Disk ÷ page views = your own "per page view".</strong> The default DuckDB with the cold tier on should land near <strong>21 bytes</strong>; <strong>with the cold tier off</strong> it is near <strong>50 bytes</strong> — <strong>and the difference is the cold tier not being on</strong>.</li>
+</ul>
+<pre><code class="language-bash">sumimi websites
 sumimi summary &lt;site&gt; --from 365d</code></pre>
-      <ul>
-        <li><strong>Compare it with the numbers on this page</strong>: in the v0.8 shape,
-          <strong>2.44 million page views is about 50.8 MB</strong> (the DuckDB + cold tier row of the
-          four-backend comparison).
-          <strong>If yours is much bigger, it is usually because the cold tier is switched off, or because old
-          rows of an older shape are still in there.</strong></li>
-      </ul>
-      <h3>Two · which shape my data is in</h3>
-      <ul>
-        <li><strong>The event row carries a <code>ver</code> column</strong> — since v0.6 it holds the
-          version string of the deployment that wrote the row. <strong>To know which shape your data grew
-          into, read that column.</strong> It lives in the site's own file under
-          <code>sumimi/data.duckdb.sites/</code>, so one query over that file answers it for one site.</li>
-      </ul>
-      <pre><code class="language-sql">SELECT ver, count(*) … GROUP BY ver</code></pre>
-      <ul>
-        <li><strong>A tier is a choice you make when you measure, not a switch in the product</strong> —
-          there is no "I am in the full tier" inside your instance. <strong>What you can see is
-          <code>ver</code>, which is when your rows were written.</strong></li>
-      </ul>
-      <h3>Three · what I should decide</h3>
-      <ul>
-        <li><strong>A tight disk: turn the cold tier on first</strong> (58% off the row storage); see
-          "How to turn the cold tier on" in <a href="/blog/why-four-backends/">the four storage
-          backends</a>. <strong>That is almost always a better trade than changing the engine.</strong></li>
-        <li><strong>If you intend to filter by a property: remember v0.7's one loss</strong>: the
-          property filter goes from 0.6 ms to 6.5 ms (the properties now live in a column of the fact
-          table). <strong>If you are not going to filter by properties, this does not affect you.</strong></li>
-        <li><strong>If the reads are too slow, do not wait for v0.9</strong>: it is not released and
-          there is no measured speed-up. <strong>What you can do today is switch to ClickHouse</strong>
-          (a summary 4.3× faster, writes 12× slower), or turn the cold tier on and accept slower reads
-          — <strong>both are trades with the price on them.</strong></li>
-        <li><strong>If you want to know what each release still owes</strong>: every release note
-          carries its own numbers, in the
-          <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a> of the public
-          repository.</li>
-      </ul>
-      <p>
-        So: run the three commands today, divide the disk by the page views, and compare the result
-        with the numbers on this page.
-      </p>
-      <p>
-        <strong>Run those commands today; if you are far above 21 bytes per page view with the cold tier
-        on, turn the cold tier on first — 58% off the row storage, and a far better trade than changing
-        the engine.</strong>
-      </p>
+<ul>
+<li><strong>Compare it with the numbers on this page</strong>: in the v0.8 shape, <strong>2.44 million page views is about 50.8 MB</strong> (the DuckDB + cold tier row of the four-backend comparison). <strong>If yours is much bigger, it is usually because the cold tier is switched off, or because old rows of an older shape are still in there.</strong></li>
+</ul>
+<h3>Two · which shape my data is in</h3>
+<ul>
+<li><strong>The event row carries a <code>ver</code> column</strong> — since v0.6 it holds the version string of the deployment that wrote the row. <strong>To know which shape your data grew into, read that column.</strong> It lives in the site's own file under <code>sumimi/data.duckdb.sites/</code>, so one query over that file answers it for one site.</li>
+</ul>
+<pre><code class="language-sql">SELECT ver, count(*) … GROUP BY ver</code></pre>
+<ul>
+<li><strong>A tier is a choice you make when you measure, not a switch in the product</strong> — there is no "I am in the full tier" inside your instance. <strong>What you can see is <code>ver</code>, which is when your rows were written.</strong></li>
+</ul>
+<h3>Three · what I should decide</h3>
+<ul>
+<li><strong>A tight disk: turn the cold tier on first</strong> (58% off the row storage); see "How to turn the cold tier on" in <a href="/blog/why-four-backends/">the four storage backends</a>. <strong>That is almost always a better trade than changing the engine.</strong></li>
+<li><strong>If you intend to filter by a property: remember v0.7's one loss</strong>: the property filter goes from 0.6 ms to 6.5 ms (the properties now live in a column of the fact table). <strong>If you are not going to filter by properties, this does not affect you.</strong></li>
+<li><strong>If the reads are too slow, do not wait for v0.9</strong>: it is not released and there is no measured speed-up. <strong>What you can do today is switch to ClickHouse</strong> (a summary 4.3× faster, writes 12× slower), or turn the cold tier on and accept slower reads — <strong>both are trades with the price on them.</strong></li>
+<li><strong>If you want to know what each release still owes</strong>: every release note carries its own numbers, in the <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a> of the public repository.</li>
+</ul>
+<p>
+So: run the three commands today, divide the disk by the page views, and compare the result with the numbers on this page.
+</p>
+<p>
+<strong>Run those commands today; if you are far above 21 bytes per page view with the cold tier on, turn the cold tier on first — 58% off the row storage, and a far better trade than changing the engine.</strong>
+</p>
     </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
-      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
-      Apache-2.0 licence. Third-party names are referenced nominatively.
+Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the Apache-2.0 licence. Third-party names are referenced nominatively.
     </p>
 
   </div>

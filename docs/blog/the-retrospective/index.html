@@ -25,7 +25,10 @@
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your analytics data should cost 21 bytes per page view: three checks tell you if yours does", "description": "What your analytics data costs on disk is decided by six storage rules. Ours is 21 bytes per page view. Here are the six claims, the measurement behind each one, and three checks you can run on your own instance.", "url": "https://sumimi.dev/blog/the-retrospective/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-retrospective/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your analytics data should cost 21 bytes per page view: three checks tell you if yours does", "item": "https://sumimi.dev/blog/the-retrospective/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-retrospective/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-retrospective/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-retrospective/">
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-retrospective/">
+<link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-retrospective/">
+<link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-retrospective/">
+
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -56,365 +59,180 @@
 
 <main id="main">
   <div class="wrap">
-
-    <div class="post-head">
+<div class="post-head">
       <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>6 min read</span></p>
       <h1 class="page-title">Your analytics data should cost 21 bytes per page view: three checks tell you if yours does</h1>
       <p class="page-lede">
-        <p><strong>Your analytics data should cost about 21 bytes per page view on disk, and every one of the six claims below is a measurement that got it there.</strong> What a web analytics product stores is <strong>only ever appended to</strong> — that single fact decides nearly everything after it: how the rows are ordered, how they are compressed, how they are queried, and when it is safe to delete. Below are six claims we settled by measurement, each with the number behind it.</p><p>Follow the link in any row to see the full experiment. For questions the six do not answer, the links are at the end.</p>
+<strong>Your analytics data should cost about 21 bytes per page view on disk, and every one of the six claims below is a measurement that got it there.</strong> What a web analytics product stores is <strong>only ever appended to</strong> — that single fact decides nearly everything after it: how the rows are ordered, how they are compressed, how they are queried, and when it is safe to delete. Below are six claims we settled by measurement, each with the number behind it.
       </p>
     </div>
 
     <article class="post-body">
-<!--
-  画像：初级 = 在小 VPS 上自托管分析、想知道自己的盘会不会满；高级 = 做存储/引擎选型的人。
-  价值：让读者知道自己该为每次页面浏览付多少盘，并能在自己的实例上核出这个数。
-  目标：传播「六条存储主张都有实测支撑」这件事，并推动读者装上实例后跑那三个检查。
-  人群：先写给初级（小 VPS 的自托管站长），高级读者顺着表格与链接往下核。
--->
 <p>
-  If you run Sumimi on a small VPS, the number that decides whether you sleep at night is how many bytes of disk
-  each page view costs. <strong>Ours is 21 bytes per page view with the cold tier on</strong> — and the six claims
-  below are how we got there. The decision behind that number is <strong>what your event data actually looks like
-  on the disk</strong>, and everything else follows from it — whether you need indexes, whether you can change
-  engines, what a backup has to contain, and when it becomes safe to delete the hot tier. Each claim is a sentence
-  you can check, the number that holds it up, and a link to the experiment in full. You do not have to read the six
-  experiments to run the product; if you want to know whether a particular design decision was measured or guessed,
-  this is the answer.
+If you run Sumimi on a small VPS, the number that decides whether you sleep at night is how many bytes of disk each page view costs. <strong>Ours is 21 bytes per page view with the cold tier on</strong> — and the six claims below are how we got there. The decision behind that number is <strong>what your event data actually looks like on the disk</strong>, and everything else follows from it — whether you need indexes, whether you can change engines, what a backup has to contain, and when it becomes safe to delete the hot tier. Each claim is a sentence you can check, the number that holds it up, and a link to the experiment in full. You do not have to read the six experiments to run the product; if you want to know whether a particular design decision was measured or guessed, this is the answer.
 </p>
 <ul>
-  <li><strong>Who is affected:</strong> anyone running the product on a small box — 512 MB of RAM, a 20 GB disk. If your worry is the disk filling up, the <strong>Storage</strong> row is yours; if it is the process being killed for using too much RAM, the <strong>Memory</strong> row is yours, and it is the one people forget.</li>
-  <li><strong>Who is not affected:</strong> readers who already have what they came for. The six claims do not change how you use the product, only how the data is stored; and if you never change the storage engine, claim ③ is reassurance rather than a task.</li>
-  <li><strong>Where it stands:</strong> all six claims are measured, not planned — four measurement rounds, each with its own article linked from the tables below, and the cold tier on by default (<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>), so a fresh install already runs on the numbers in this article.</li>
+<li><strong>Who is affected:</strong> anyone running the product on a small box — 512 MB of RAM, a 20 GB disk. If your worry is the disk filling up, the <strong>Storage</strong> row is yours; if it is the process being killed for using too much RAM, the <strong>Memory</strong> row is yours, and it is the one people forget.</li>
+<li><strong>Who is not affected:</strong> readers who already have what they came for. The six claims do not change how you use the product, only how the data is stored; and if you never change the storage engine, claim ③ is reassurance rather than a task.</li>
+<li><strong>Where it stands:</strong> all six claims are measured, not planned — four measurement rounds, each with its own article linked from the tables below, and the cold tier on by default (<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>), so a fresh install already runs on the numbers in this article.</li>
 </ul>
-
 <h2>What we optimise for: storage first, memory second, query speed last</h2>
 <p>
-  These come first, because all six claims serve them. We set ourselves three goals:
+These come first, because all six claims serve them. We set ourselves three goals:
 </p>
 <ol>
-  <li><strong>Take storage as far as it goes</strong> — so that a small VPS's disk can sit there for years without the service stopping for lack of disk</li>
-  <li><strong>Take query speed as far as it goes</strong> — so that the VPS never answers so slowly that a fetch times out and the data comes back incomplete</li>
-  <li><strong>Peace of mind</strong> — backups and rotation</li>
+<li><strong>Take storage as far as it goes</strong> — so that a small VPS's disk can sit there for years without the service stopping for lack of disk</li>
+<li><strong>Take query speed as far as it goes</strong> — so that the VPS never answers so slowly that a fetch times out and the data comes back incomplete</li>
+<li><strong>Peace of mind</strong> — backups and rotation</li>
 </ol>
 <p>
-  The three goals map onto four priorities. This is not a league table, it is the <strong>order in which we design
-  and measure</strong>: storage first, then memory must not explode, then write speed, and query speed last.
+The three goals map onto four priorities. This is not a league table, it is the <strong>order in which we design and measure</strong>: storage first, then memory must not explode, then write speed, and query speed last.
 </p>
 <p>
-  The four rows below are <strong>four things to watch</strong> — storage, memory, write speed, query speed — not
-  four kinds of machine and not four kinds of deployment. Every one of them is a question you can have about the
-  same one binary running on a 512 MB box. The order of the rows is the order we were willing to pay for them in,
-  and the reason is on the same row.
+The four rows below are <strong>four things to watch</strong> — storage, memory, write speed, query speed — not four kinds of machine and not four kinds of deployment. Every one of them is a question you can have about the same one binary running on a 512 MB box. The order of the rows is the order we were willing to pay for them in, and the reason is on the same row.
 </p>
 <p>
-  The table puts the three goals, the four priorities and the numbers behind them side by side.
-  <strong>The fourth column is the number</strong>; the fifth is what that thing looks like in the data, and the
-  last column is the round that measured it — follow it for the mechanism.
+The table puts the three goals, the four priorities and the numbers behind them side by side. <strong>The fourth column is the number</strong>; the fifth is what that thing looks like in the data, and the last column is the round that measured it — follow it for the mechanism.
 </p>
 <p>
-  <strong>Read the last column of the table as a condition, not as a source.</strong> These four numbers come
-  from <strong>four different measurement rounds</strong>, each in its own article — and this page's own rule,
-  below, is that <strong>sizes do not compare across rows</strong>. So the storage row's number and the query
-  row's number were never measured against each other, and you should not read them that way either. What
-  each row gives you is the number for <em>that</em> priority, with the round it came from named in the last
-  column; follow that link for the dataset, the machine and the conditions behind that number.
+<strong>Read the last column of the table as a condition, not as a source.</strong> These four numbers come from <strong>four different measurement rounds</strong>, each in its own article — and this page's own rule, below, is that <strong>sizes do not compare across rows</strong>. So the storage row's number and the query row's number were never measured against each other, and you should not read them that way either. What each row gives you is the number for <em>that</em> priority, with the round it came from named in the last column; follow that link for the dataset, the machine and the conditions behind that number.
 </p>
 <p>
-  Two words in that first row need defining. The <strong>cold tier</strong> is the layer where history
-  lives: the older data sits in <strong>Parquet shards</strong> (one file per Parquet-format table
-  slice), while the <strong>hot tier</strong> is the last few days, still in the DuckDB file the
-  server writes into. And <strong>a million visits is not a million page views</strong>: that
-  round's million visits carried <strong>2,439,233 page views</strong> — about 2.44 each.
-  <strong>Every byte figure in this article is per page view</strong>, so scale it by your page
-  views, not by your visits.
+Two words in that first row need defining. The <strong>cold tier</strong> is the layer where history lives: the older data sits in <strong>Parquet shards</strong> (one file per Parquet-format table slice), while the <strong>hot tier</strong> is the last few days, still in the DuckDB file the server writes into. And <strong>a million visits is not a million page views</strong>: that round's million visits carried <strong>2,439,233 page views</strong> — about 2.44 each. <strong>Every byte figure in this article is per page view</strong>, so scale it by your page views, not by your visits.
 </p>
 <div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th></th><th>Goal</th><th>Priority</th><th>The number behind it</th><th>What it looks like in the data</th><th>Which round</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Storage</strong></td>
-        <td>storage taken as far as it goes</td>
-        <td><strong>1st</strong> — storage first</td>
-        <td>a million visits: DuckDB with the cold tier is <strong>50.8 MB</strong>, PostgreSQL is <strong>1,110.6 MB</strong> — 21.9&times;. Against ClickHouse's <strong>65.7 MB</strong> the same round needs only <strong>1.3&times;</strong> less</td>
-        <td>the rows are sorted before they are written; history lives in Parquet shards</td>
-        <td>the four engines, one machine, one million visits — the scoreboard round of 4 December 2026, before the sort key; the key round of 5 December put our DuckDB cell at 50.6 MB (<a href="../duckdb-vs-postgresql/">conditions here</a>)</td>
-      </tr>
-      <tr>
-        <td><strong>Memory</strong></td>
-        <td>(it serves storage and query speed)</td>
-        <td><strong>2nd</strong> — memory must not explode</td>
-        <td>properties inlined into the event row: <strong>97.3% less on disk</strong> (13,880,845 B → 375,063 B), at the price of a property filter going from 0.6 ms to 6.5 ms</td>
-        <td>three map columns inside the fact table, instead of a separate EAV table</td>
-        <td>the same properties, two shapes — <a href="../where-the-properties-live/">conditions here</a></td>
-      </tr>
-      <tr>
-        <td><strong>Write speed</strong></td>
-        <td>(it serves storage and peace of mind)</td>
-        <td><strong>3rd</strong> — write speed</td>
-        <td>SQLite writes the same rows <strong>3.2–4.2&times;</strong> faster than DuckDB and holds six times less memory under load (33 MB against 214 MB)</td>
-        <td>the hot tier commits in batches; the sorting is deferred to the moment the cold tier is built</td>
-        <td>the same rows through two write paths — <a href="../sumimi-lite/">conditions here</a></td>
-      </tr>
-      <tr>
-        <td><strong>Query speed</strong></td>
-        <td>query speed taken as far as it goes</td>
-        <td><strong>4th</strong> — query speed last</td>
-        <td>summary over a million visits: ClickHouse <strong>20 ms</strong>, DuckDB <strong>114 ms</strong>; the price is 1,025 s against 88 s for small-batch writes</td>
-        <td>the storage does not bend to one analysis; the queries that need to be fast get an index</td>
-        <td>one million visits, four engines — <a href="../why-four-backends/">conditions here</a></td>
-      </tr>
-    </tbody>
-  </table>
+<table>
+<thead>
+<tr><th></th><th>Goal</th><th>Priority</th><th>The number behind it</th><th>What it looks like in the data</th><th>Which round</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Storage</strong></td><td>storage taken as far as it goes</td><td><strong>1st</strong> — storage first</td><td>a million visits: DuckDB with the cold tier is <strong>50.8 MB</strong>, PostgreSQL is <strong>1,110.6 MB</strong> — 21.9×. Against ClickHouse's <strong>65.7 MB</strong> the same round needs only <strong>1.3×</strong> less</td><td>the rows are sorted before they are written; history lives in Parquet shards</td><td>the four engines, one machine, one million visits — the scoreboard round of 4 December 2026, before the sort key; the key round of 5 December put our DuckDB cell at 50.6 MB (<a href="/blog/duckdb-vs-postgresql/">conditions here</a>)</td></tr><tr><td><strong>Memory</strong></td><td>(it serves storage and query speed)</td><td><strong>2nd</strong> — memory must not explode</td><td>properties inlined into the event row: <strong>97.3% less on disk</strong> (13,880,845 B → 375,063 B), at the price of a property filter going from 0.6 ms to 6.5 ms</td><td>three map columns inside the fact table, instead of a separate EAV table</td><td>the same properties, two shapes — <a href="/blog/where-the-properties-live/">conditions here</a></td></tr><tr><td><strong>Write speed</strong></td><td>(it serves storage and peace of mind)</td><td><strong>3rd</strong> — write speed</td><td>SQLite writes the same rows <strong>3.2–4.2×</strong> faster than DuckDB and holds six times less memory under load (33 MB against 214 MB)</td><td>the hot tier commits in batches; the sorting is deferred to the moment the cold tier is built</td><td>the same rows through two write paths — <a href="/blog/sumimi-lite/">conditions here</a></td></tr><tr><td><strong>Query speed</strong></td><td>query speed taken as far as it goes</td><td><strong>4th</strong> — query speed last</td><td>summary over a million visits: ClickHouse <strong>20 ms</strong>, DuckDB <strong>114 ms</strong>; the price is 1,025 s against 88 s for small-batch writes</td><td>the storage does not bend to one analysis; the queries that need to be fast get an index</td><td>one million visits, four engines — <a href="/blog/why-four-backends/">conditions here</a></td></tr></tbody>
+</table>
 </div>
 <p>
-  The way to read it: <strong>the order on the left is the order in which we are willing to pay for the number on
-  the right.</strong> Storage comes first because on a small VPS the disk is the wall you hit first. Query speed
-  comes last not because it does not matter, but because before the data grows enough to make queries hurt, the
-  disk gives out.
+The way to read it: <strong>the order on the left is the order in which we are willing to pay for the number on the right.</strong> Storage comes first because on a small VPS the disk is the wall you hit first. Query speed comes last not because it does not matter, but because before the data grows enough to make queries hurt, the disk gives out.
 </p>
 <p>
-  For a reader on a small VPS, the practical version of that is: <strong>read row one and row two.</strong> Row
-  one (storage) is how much disk your history takes; row two (memory) is the one that gets your process killed —
-  and it is the one people forget. Rows three and four (write speed, query speed) are the ones you feel only
-  when the site is busy, and on a small box the server keeps its memory flat either way.
+For a reader on a small VPS, the practical version of that is: <strong>read row one and row two.</strong> Row one (storage) is how much disk your history takes; row two (memory) is the one that gets your process killed — and it is the one people forget. Rows three and four (write speed, query speed) are the ones you feel only when the site is busy, and on a small box the server keeps its memory flat either way.
 </p>
 <p>
-  <strong>On a small VPS the disk is the first wall and memory is the one that kills the process — so read rows
-  one and two; the other two only matter once the site is busy.</strong>
+<strong>On a small VPS the disk is the first wall and memory is the one that kills the process — so read rows one and two; the other two only matter once the site is busy.</strong>
 </p>
-
 <h2>The six claims, with the number behind each</h2>
 <p>
-  These six are six faces of one thing: <strong>how a web analytics product should store event data</strong>.
-  Each row gives a sentence you can check, the single number that holds it up, and the article with the full
-  experiment — read the first column, then the third.
+These six are six faces of one thing: <strong>how a web analytics product should store event data</strong>. Each row gives a sentence you can check, the single number that holds it up, and the article with the full experiment — read the first column, then the third.
 </p>
 <p>
-  <strong>If you only want to know which one to act on, read row one and row two.</strong> Row one
-  (order) is where the disk comes from; row two (the unit of the timestamp) is the other half of it.
-  The other four rows are there to explain why the list is ordered the way it is.
+<strong>If you only want to know which one to act on, read row one and row two.</strong> Row one (order) is where the disk comes from; row two (the unit of the timestamp) is the other half of it. The other four rows are there to explain why the list is ordered the way it is.
 </p>
 <div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th></th><th>The claim</th><th>What it is</th><th>The number behind it</th><th>The detail</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>①</strong></td>
-        <td><a href="/storage/order-is-the-lever/">Order is the lever on compression</a></td>
-        <td>a column store compresses by looking at the values it holds, so <strong>the order the rows are written in is part of the data's shape</strong> — and the key is the cheapest thing in a database to change: a clause in a <code>CREATE TABLE</code>, not a migration</td>
-        <td>same rows, same columns, one key changed: the Parquet shard goes <strong>19.1 → 17.5 bytes a row (−8.5%)</strong>, and the visits go from 24.0% to 99.9% sitting in one piece. <strong>Which number to expect: 8.5% if your history is in Parquet, 1.6% if it is still in DuckDB's own file.</strong> The cold tier is <strong>on by default</strong> (<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>), so a fresh install is on 8.5% <em>(one dataset, one key changed — conditions in the linked article)</em></td>
-        <td><a href="/blog/the-sort-key/">What a sort key is worth</a></td>
-      </tr>
-      <tr>
-        <td><strong>②</strong></td>
-        <td><a href="/storage/the-storage-does-not-bend/">The storage does not bend to the analysis demands</a></td>
-        <td>nobody can enumerate the reports that will be asked for later, so <strong>the shape must not be designed around one of them</strong>; the diverging demands are served with indexes, which sit beside the data and change nothing about how it is stored</td>
-        <td><strong>We built both and kept the second.</strong> The same properties, once in a table of their own and once in three map columns: <strong>375,063 B against 13,880,845 B</strong> on disk, and <strong>6.5 ms against 0.6 ms</strong> to filter by a property value. We kept the three map columns — 37&times; less disk, for a filter that takes ten times longer <em>(same properties, two shapes, one machine — conditions in the linked article)</em></td>
-        <td><a href="/blog/where-the-properties-live/">Where the properties live</a></td>
-      </tr>
-      <tr>
-        <td><strong>③</strong></td>
-        <td><a href="/storage/the-shape-is-written-once/">The shape is written once</a></td>
-        <td>the same rows have to live in DuckDB, SQLite, PostgreSQL and ClickHouse, and each engine contributes <strong>only its own spelling</strong> — so a migration is a change of backend, not a rewrite</td>
-        <td>the conformance tests prove it: each backend is compared row by row against a truth the dataset computes for itself in plain Rust — <strong>not backend against backend</strong>, because a test that only compares two of them proves they agree and both could be wrong the same way; the cost is written down where it is paid: PostgreSQL's property columns are <code>JSONB</code>, which drops the value's type. <strong>For someone who never changes the storage: this is the reason an upgrade is an upgrade and not a migration.</strong> The rows you have are the rows you keep, in every version <em>(the conformance suite — conditions in the linked article)</em></td>
-        <td><a href="/blog/why-four-backends/">Why four backends</a></td>
-      </tr>
-      <tr>
-        <td><strong>④</strong></td>
-        <td><a href="/storage/append-only-is-the-dividend/">Append-only data is where the column store wins</a></td>
-        <td>a row store carries overhead on every row (header, null bitmap, alignment) and stores a repeated value again and again; <strong>the repetition is exactly what the column store eats</strong> — and that advantage only exists while the data is append-only</td>
-        <td>same rows, same machine, one round: DuckDB with the cold tier <strong>50.8 MB</strong> · ClickHouse <strong>65.7 MB</strong> · PostgreSQL <strong>1,110.6 MB</strong> · umami on PostgreSQL <strong>3,406.0 MB</strong> <em>(one million visits, one machine — conditions in the linked article)</em></td>
-        <td><a href="/blog/duckdb-vs-postgresql/">DuckDB against PostgreSQL</a></td>
-      </tr>
-      <tr>
-        <td><strong>⑤</strong></td>
-        <td><a href="/storage/parquet-ifies-the-storage/">The storage problem can be solved by Parquet-ifying it</a></td>
-        <td>a row store writes fast and reads slowly, a column store the other way round — but <strong>the hot copy is temporary</strong>: the hot days in a row store, the history in Parquet, the queries in the columnar engine</td>
-        <td>SQLite writes <strong>3.2–4.2&times;</strong> faster than DuckDB; the same history as Parquet is <strong>52.9 MB</strong> and DuckDB reads it in <strong>0.03 s</strong> <em>(the SQLite round, one dataset — conditions in the linked article; note this 52.9 MB is a different dataset from the 50.8 MB in the storage row above, so the two do not compare)</em></td>
-        <td><a href="/blog/sumimi-lite/">SQLite writes fast</a></td>
-      </tr>
-      <tr>
-        <td><strong>⑥</strong></td>
-        <td><a href="/storage/the-unit-is-the-lever/">The unit of a timestamp is the lever</a></td>
-        <td><strong>Bit-packing</strong> means storing each value in a fixed number of bits, chosen from the range the column can hold — so a column of timestamps from 0 to 10 needs ten bits per value, however jittery the values are. Truncating the values buys nothing; changing the unit takes ten whole bits off the width</td>
-        <td><code>created_at</code>: microseconds <strong>3.98 bytes a row</strong> (31.8 bits) → milliseconds <strong>2.65 bytes</strong> (21.2 bits); the same values merely truncated to milliseconds are still <strong>3.98 bytes</strong>. On the whole instance <strong>−9.2%</strong>, with the query times unchanged <em>(the compression round, one dataset — conditions in the linked article)</em></td>
-        <td><a href="/blog/duckdb-compression/">DuckDB's compression knobs</a></td>
-      </tr>
-    </tbody>
-  </table>
+<table>
+<thead>
+<tr><th></th><th>The claim</th><th>What it is</th><th>The number behind it</th><th>The detail</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>①</strong></td><td><a href="/storage/order-is-the-lever/">Order is the lever on compression</a></td><td>a column store compresses by looking at the values it holds, so <strong>the order the rows are written in is part of the data's shape</strong> — and the key is the cheapest thing in a database to change: a clause in a <code>CREATE TABLE</code>, not a migration</td><td>same rows, same columns, one key changed: the Parquet shard goes <strong>19.1 → 17.5 bytes a row (−8.5%)</strong>, and the visits go from 24.0% to 99.9% sitting in one piece. <strong>Which number to expect: 8.5% if your history is in Parquet, 1.6% if it is still in DuckDB's own file.</strong> The cold tier is <strong>on by default</strong> (<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>), so a fresh install is on 8.5% <em>(one dataset, one key changed — conditions in the linked article)</em></td><td><a href="/blog/the-sort-key/">What a sort key is worth</a></td></tr><tr><td><strong>②</strong></td><td><a href="/storage/the-storage-does-not-bend/">The storage does not bend to the analysis demands</a></td><td>nobody can enumerate the reports that will be asked for later, so <strong>the shape must not be designed around one of them</strong>; the diverging demands are served with indexes, which sit beside the data and change nothing about how it is stored</td><td><strong>We built both and kept the second.</strong> The same properties, once in a table of their own and once in three map columns: <strong>375,063 B against 13,880,845 B</strong> on disk, and <strong>6.5 ms against 0.6 ms</strong> to filter by a property value. We kept the three map columns — 37× less disk, for a filter that takes ten times longer <em>(same properties, two shapes, one machine — conditions in the linked article)</em></td><td><a href="/blog/where-the-properties-live/">Where the properties live</a></td></tr><tr><td><strong>③</strong></td><td><a href="/storage/the-shape-is-written-once/">The shape is written once</a></td><td>the same rows have to live in DuckDB, SQLite, PostgreSQL and ClickHouse, and each engine contributes <strong>only its own spelling</strong> — so a migration is a change of backend, not a rewrite</td><td>the conformance tests prove it: each backend is compared row by row against a truth the dataset computes for itself in plain Rust — <strong>not backend against backend</strong>, because a test that only compares two of them proves they agree and both could be wrong the same way; the cost is written down where it is paid: PostgreSQL's property columns are <code>JSONB</code>, which drops the value's type. <strong>For someone who never changes the storage: this is the reason an upgrade is an upgrade and not a migration.</strong> The rows you have are the rows you keep, in every version <em>(the conformance suite — conditions in the linked article)</em></td><td><a href="/blog/why-four-backends/">Why four backends</a></td></tr><tr><td><strong>④</strong></td><td><a href="/storage/append-only-is-the-dividend/">Append-only data is where the column store wins</a></td><td>a row store carries overhead on every row (header, null bitmap, alignment) and stores a repeated value again and again; <strong>the repetition is exactly what the column store eats</strong> — and that advantage only exists while the data is append-only</td><td>same rows, same machine, one round: DuckDB with the cold tier <strong>50.8 MB</strong> · ClickHouse <strong>65.7 MB</strong> · PostgreSQL <strong>1,110.6 MB</strong> · umami on PostgreSQL <strong>3,406.0 MB</strong> <em>(one million visits, one machine — conditions in the linked article)</em></td><td><a href="/blog/duckdb-vs-postgresql/">DuckDB against PostgreSQL</a></td></tr><tr><td><strong>⑤</strong></td><td><a href="/storage/parquet-ifies-the-storage/">The storage problem can be solved by Parquet-ifying it</a></td><td>a row store writes fast and reads slowly, a column store the other way round — but <strong>the hot copy is temporary</strong>: the hot days in a row store, the history in Parquet, the queries in the columnar engine</td><td>SQLite writes <strong>3.2–4.2×</strong> faster than DuckDB; the same history as Parquet is <strong>52.9 MB</strong> and DuckDB reads it in <strong>0.03 s</strong> <em>(the SQLite round, one dataset — conditions in the linked article; note this 52.9 MB is a different dataset from the 50.8 MB in the storage row above, so the two do not compare)</em></td><td><a href="/blog/sumimi-lite/">SQLite writes fast</a></td></tr><tr><td><strong>⑥</strong></td><td><a href="/storage/the-unit-is-the-lever/">The unit of a timestamp is the lever</a></td><td><strong>Bit-packing</strong> means storing each value in a fixed number of bits, chosen from the range the column can hold — so a column of timestamps from 0 to 10 needs ten bits per value, however jittery the values are. Truncating the values buys nothing; changing the unit takes ten whole bits off the width</td><td><code>created_at</code>: microseconds <strong>3.98 bytes a row</strong> (31.8 bits) → milliseconds <strong>2.65 bytes</strong> (21.2 bits); the same values merely truncated to milliseconds are still <strong>3.98 bytes</strong>. On the whole instance <strong>−9.2%</strong>, with the query times unchanged <em>(the compression round, one dataset — conditions in the linked article)</em></td><td><a href="/blog/duckdb-compression/">DuckDB's compression knobs</a></td></tr></tbody>
+</table>
 </div>
 <p>
-  <strong>What decides the bytes on your disk is the order, the unit and the shape; what decides how fast a query
-  is an index; what decides whether you can change engines is that one shape that is written once — three separate
-  things, and each one is manageable on its own.</strong>
+<strong>What decides the bytes on your disk is the order, the unit and the shape; what decides how fast a query is an index; what decides whether you can change engines is that one shape that is written once — three separate things, and each one is manageable on its own.</strong>
 </p>
-
 <h2>How every number was measured, and how to read it</h2>
 <p>
-  Every number above was measured, not estimated. Three rules about how, and if you follow them you will not
-  misread a figure.
+Every number above was measured, not estimated. Three rules about how, and if you follow them you will not misread a figure.
 </p>
 <ul>
-  <li><strong>Each set of numbers was measured in its own round</strong>, so sizes do not compare across rows — a number only compares against the numbers in the same article. Every article says where its own numbers stop applying.</li>
-  <li><strong>Every number carries its conditions</strong>: how many rows, which machine, which tier, which version. A number without its conditions is not a number, it is an impression.</li>
-  <li><strong>The raw output is in the public repository's <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> directory</strong>, and the method is written in each article — you can run it yourself, or point it at your own data.</li>
+<li><strong>Each set of numbers was measured in its own round</strong>, so sizes do not compare across rows — a number only compares against the numbers in the same article. Every article says where its own numbers stop applying.</li>
+<li><strong>Every number carries its conditions</strong>: how many rows, which machine, which tier, which version. A number without its conditions is not a number, it is an impression.</li>
+<li><strong>The raw output is in the public repository's <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> directory</strong>, and the method is written in each article — you can run it yourself, or point it at your own data.</li>
 </ul>
 <p>
-  One more thing is worth saying plainly: <strong>every number above sits on top of a trade that was lost
-  somewhere</strong>. Inlining the properties saved 97.3% of the disk and cost a filter ten times slower; the
-  column store saved 21.9&times; the disk and cost small-batch writes more than ten times slower. A measurement
-  that only reports the winning half is not a measurement, so the losing half is written down too.
+One more thing is worth saying plainly: <strong>every number above sits on top of a trade that was lost somewhere</strong>. Inlining the properties saved 97.3% of the disk and cost a filter ten times slower; the column store saved 21.9× the disk and cost small-batch writes more than ten times slower. A measurement that only reports the winning half is not a measurement, so the losing half is written down too.
 </p>
 <p>
-  <strong>A number without its conditions is not a number, it is an impression — and every figure here comes with
-  the round that produced it.</strong>
+<strong>A number without its conditions is not a number, it is an impression — and every figure here comes with the round that produced it.</strong>
 </p>
-
 <h2>Your traffic and your disk: 21 bytes per page view</h2>
 <p>
-  The numbers above are measured in <strong>a million visits</strong>, which is a lot more than a
-  personal blog sees in a year. Here is the same measurement scaled down to you. That round's
-  million visits carried <strong>2,439,233 page views</strong> and took
-  <strong>50.8 MB</strong> with the cold tier on — so
-  <strong>about 21 bytes on the disk per page view</strong>, and everything scales from there.
+The numbers above are measured in <strong>a million visits</strong>, which is a lot more than a personal blog sees in a year. Here is the same measurement scaled down to you. That round's million visits carried <strong>2,439,233 page views</strong> and took <strong>50.8 MB</strong> with the cold tier on — so <strong>about 21 bytes on the disk per page view</strong>, and everything scales from there.
 </p>
 <div class="table-wrap">
-  <table>
-        <thead>
-          <tr><th>Your site</th><th>A year of it</th><th>What a 20 GB disk holds</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>100 page views a day</td><td><strong>0.73 MB</strong></td><td>more than 28 000 years</td></tr>
-          <tr><td>500 page views a day</td><td><strong>3.7 MB</strong></td><td>more than 5 600 years</td></tr>
-          <tr><td>1 000 page views a day</td><td><strong>7.3 MB</strong></td><td>about 2 800 years</td></tr>
-          <tr><td>10 000 page views a day</td><td><strong>73 MB</strong></td><td>about 280 years</td></tr>
-        </tbody>
-      </table>
+<table>
+<thead>
+<tr><th>Your site</th><th>A year of it</th><th>What a 20 GB disk holds</th></tr>
+</thead>
+<tbody>
+<tr><td>100 page views a day</td><td><strong>0.73 MB</strong></td><td>more than 28 000 years</td></tr><tr><td>500 page views a day</td><td><strong>3.7 MB</strong></td><td>more than 5 600 years</td></tr><tr><td>1 000 page views a day</td><td><strong>7.3 MB</strong></td><td>about 2 800 years</td></tr><tr><td>10 000 page views a day</td><td><strong>73 MB</strong></td><td>about 280 years</td></tr></tbody>
+</table>
 </div>
 <p>
-  Those last numbers are deliberately absurd: they are what you get if nothing ever deletes
-  anything, which is the point. <strong>The disk on a small VPS is not the problem for an
-  ordinary site</strong> — a personal blog with 500 views a day writes under 4 MB a year. What
-  fills a disk is a crawler, a bot loop, or a site with a hundred times the traffic. If your
-  numbers look like the bottom of this table, your disk will not be what wakes you up at
-  night; the <a href="/blog/how-much-traffic/">memory</a> will.
+Those last numbers are deliberately absurd: they are what you get if nothing ever deletes anything, which is the point. <strong>The disk on a small VPS is not the problem for an ordinary site</strong> — a personal blog with 500 views a day writes under 4 MB a year. What fills a disk is a crawler, a bot loop, or a site with a hundred times the traffic. If your numbers look like the bottom of this table, your disk will not be what wakes you up at night; the <a href="/blog/how-much-traffic/">memory</a> will.
 </p>
 <p>
-  Two caveats on the arithmetic. This is the <strong>DuckDB-with-the-cold-tier</strong> number
-  from one measurement round; <strong>in that same round, the same million visits took
-  121.4 MB before the history was folded into the cold tier</strong> — so if your history is
-  still in DuckDB's own file, multiply the third column by 2.4 instead. That is the state of
-  an install whose cold tier is switched off (<code>SUMIMI_COLD_INTERVAL_SECS=0</code>) — the
-  default is <code>3600</code>, so a fresh install is on the smaller number. And it counts the rows only — the indexes and
-  the operating system's own files are not in it.
+Two caveats on the arithmetic. This is the <strong>DuckDB-with-the-cold-tier</strong> number from one measurement round; <strong>in that same round, the same million visits took 121.4 MB before the history was folded into the cold tier</strong> — so if your history is still in DuckDB's own file, multiply the third column by 2.4 instead. That is the state of an install whose cold tier is switched off (<code>SUMIMI_COLD_INTERVAL_SECS=0</code>) — the default is <code>3600</code>, so a fresh install is on the smaller number. And it counts the rows only — the indexes and the operating system's own files are not in it.
 </p>
 <p>
-  <strong>At about 21 bytes per page view, an ordinary site's history fits on a disk you will never think about
-  again — what fills a disk is a crawler or a bot loop, not a blog.</strong>
+<strong>At about 21 bytes per page view, an ordinary site's history fits on a disk you will never think about again — what fills a disk is a crawler or a bot loop, not a blog.</strong>
 </p>
-
 <h2>Six sentences to remember</h2>
 <p>
-  If you remember six sentences, these are the six:
+If you remember six sentences, these are the six:
 </p>
 <ol>
-  <li>Event data is append-only — that is the <strong>premise</strong> the column store's advantage rests on, not a negotiable assumption.</li>
-  <li>To save disk, look at the <strong>order</strong> first (one key change is worth 8.5% on Parquet, 1.6% in DuckDB's own file) and at the <strong>unit of the timestamp column</strong> (9.2% of the instance), before anything else.</li>
-  <li>To save disk, <strong>do not reshape the storage around one analysis</strong>; hand the diverging demands to indexes.</li>
-  <li>For the properties on an event row, <strong>three map columns</strong> save 97.3% of the disk against a table of their own — and that kind of filter gets ten times slower.</li>
-  <li>To change engines, <strong>do not rewrite</strong> — when the shape is written once, a migration is a change of backend. And if you never change the engine at all, that is the same fact read the other way: <strong>an upgrade is an upgrade, not a migration</strong>.</li>
-  <li>To write faster, <strong>SQLite is 3.2–4.2&times; faster than DuckDB</strong>; keeping the hot days in a row store and the history in Parquet is a road that works.</li>
+<li>Event data is append-only — that is the <strong>premise</strong> the column store's advantage rests on, not a negotiable assumption.</li>
+<li>To save disk, look at the <strong>order</strong> first (one key change is worth 8.5% on Parquet, 1.6% in DuckDB's own file) and at the <strong>unit of the timestamp column</strong> (9.2% of the instance), before anything else.</li>
+<li>To save disk, <strong>do not reshape the storage around one analysis</strong>; hand the diverging demands to indexes.</li>
+<li>For the properties on an event row, <strong>three map columns</strong> save 97.3% of the disk against a table of their own — and that kind of filter gets ten times slower.</li>
+<li>To change engines, <strong>do not rewrite</strong> — when the shape is written once, a migration is a change of backend. And if you never change the engine at all, that is the same fact read the other way: <strong>an upgrade is an upgrade, not a migration</strong>.</li>
+<li>To write faster, <strong>SQLite is 3.2–4.2× faster than DuckDB</strong>; keeping the hot days in a row store and the history in Parquet is a road that works.</li>
 </ol>
 <p>
-  For the full experiment behind any of them — how it was set up, how many rounds it took, where it went wrong,
-  what it cost — start from the last column of the table above.
+For the full experiment behind any of them — how it was set up, how many rounds it took, where it went wrong, what it cost — start from the last column of the table above.
 </p>
 <p>
-  <strong>Event data is append-only; the order, the unit and the shape decide the bytes, an index decides query
-  speed, and one shape written once decides whether you can change engines.</strong>
+<strong>Event data is append-only; the order, the unit and the shape decide the bytes, an index decides query speed, and one shape written once decides whether you can change engines.</strong>
 </p>
-
 <h2>What you can check yourself right now</h2>
 <p>
-  Three things you can look at on your own box, right now, with what you already have installed.
+Three things you can look at on your own box, right now, with what you already have installed.
 </p>
 <ol>
-  <li>
-    <strong>How much disk your history is actually taking.</strong> <em>This one is only useful
-    once you have installed Sumimi and have some traffic in it</em> — before that there is nothing
-    to measure. The data is one directory and
-    one file per site. The site files sit <strong>flat</strong> in one directory, named
-    <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> — there are no subdirectories under it:
-    <pre><code class="language-bash">du -sh /var/lib/sumimi/
-du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
-    <p>
-      Divide the second number by the number of <strong>page views</strong> in
-      <code>sumimi summary &lt;site-id&gt; --from 30d</code> and you have your own
-      <strong>bytes per page view</strong> — the number this whole article is about. Ours is
-      21 bytes with the cold tier on; if yours is three hundred, something in your deployment is
-      storing more than the rows.
-    </p>
-  </li>
-  <li>
-    <strong>Whether your history is in Parquet or still in DuckDB's own file</strong> — because
-    that decides whether claim ① is worth 8.5% or 1.6% to you. <em>Again, this needs an
-    instance that has been running</em>:
-    <pre><code class="language-bash">find /var/lib/sumimi -name '*.parquet' | head
-ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
-    <p>
-      Parquet files under the data directory mean the cold tier is on and 8.5% is the number to
-      expect. If everything is one <code>.duckdb</code> file, you are looking at DuckDB's own
-      storage and the same change is worth 1.6%. The
-      <a href="/blog/the-sort-key/">sort key article</a> has the two side by side.
-    </p>
-  </li>
-  <li>
-    <strong>Whether the properties are inlined or in a table of their own</strong> — claim ②'s
-    37&times; difference. Ask the server for one raw event. <em>This one needs a running instance
-    and an API token</em>:
-    <pre><code class="language-bash">curl -s https://your-analytics.example.com/api/websites/&lt;site-id&gt;/events \
-  -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
-    <p>
-      If each event comes back with its properties already attached in a <code>data</code>
-      object, they are inlined in the row (the small side of claim ②). <strong>That is the
-      only shape there is today</strong> — the properties are always inlined in the event row,
-      so one call is all it takes.
-    </p>
-  </li>
+<li><strong>How much disk your history is actually taking.</strong> <em>This one is only useful once you have installed Sumimi and have some traffic in it</em> — before that there is nothing to measure. The data is one directory and one file per site. The site files sit <strong>flat</strong> in one directory, named <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> — there are no subdirectories under it:</li>
 </ol>
+<pre><code class="language-bash">du -sh /var/lib/sumimi/
+du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
 <p>
-  And the one decision those three checks lead to: <strong>do you need a retention window?</strong>
-  The default is to keep everything (<code>SUMIMI_RETENTION_DAYS=0</code> means keep forever);
-  set it to a number of days and <code>sumimi prune</code> enforces it. On the numbers above, an
-  ordinary site does not need one. A site with a crawler on it does, and that is where the disk
-  goes.
+Divide the second number by the number of <strong>page views</strong> in <code>sumimi summary &lt;site-id&gt; --from 30d</code> and you have your own <strong>bytes per page view</strong> — the number this whole article is about. Ours is 21 bytes with the cold tier on; if yours is three hundred, something in your deployment is storing more than the rows.
+</p>
+<ol>
+<li><strong>Whether your history is in Parquet or still in DuckDB's own file</strong> — because that decides whether claim ① is worth 8.5% or 1.6% to you. <em>Again, this needs an instance that has been running</em>:</li>
+</ol>
+<pre><code class="language-bash">find /var/lib/sumimi -name '*.parquet' | head
+ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
+<p>
+Parquet files under the data directory mean the cold tier is on and 8.5% is the number to expect. If everything is one <code>.duckdb</code> file, you are looking at DuckDB's own storage and the same change is worth 1.6%. The <a href="/blog/the-sort-key/">sort key article</a> has the two side by side.
+</p>
+<ol>
+<li><strong>Whether the properties are inlined or in a table of their own</strong> — claim ②'s 37× difference. Ask the server for one raw event. <em>This one needs a running instance and an API token</em>:</li>
+</ol>
+<pre><code class="language-bash">curl -s https://your-analytics.example.com/api/websites/&lt;site-id&gt;/events \
+  -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
+<p>
+If each event comes back with its properties already attached in a <code>data</code> object, they are inlined in the row (the small side of claim ②). <strong>That is the only shape there is today</strong> — the properties are always inlined in the event row, so one call is all it takes.
 </p>
 <p>
-  Further reading: <a href="/storage/">the six principles in full</a> (one page each, the mechanism expanded) ·
-  <a href="/blog/">all the articles</a> ·
-  <a href="/blog/version-by-version/">version by version</a> (what each release moved, and what it cost) ·
-  <a href="/blog/after-the-migration/">after the migration</a> (what someone else's database weighs once it is in ours).
+And the one decision those three checks lead to: <strong>do you need a retention window?</strong> The default is to keep everything (<code>SUMIMI_RETENTION_DAYS=0</code> means keep forever); set it to a number of days and <code>sumimi prune</code> enforces it. On the numbers above, an ordinary site does not need one. A site with a crawler on it does, and that is where the disk goes.
 </p>
 <p>
-  <strong>And if you have not installed it yet:</strong> install it first, let it collect a little
-  traffic, then run the first check above — <code>du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code> —
-  and divide it by the page views from <code>sumimi summary &lt;site-id&gt; --from 30d</code>. Around
-  <strong>21 bytes</strong> means the deployment is right. If it comes out at several times that,
-  something in your setup is storing more than the rows — which is the one thing all six claims
-  above are about.
+Further reading: <a href="/storage/">the six principles in full</a> (one page each, the mechanism expanded) · <a href="/blog/">all the articles</a> · <a href="/blog/version-by-version/">version by version</a> (what each release moved, and what it cost) · <a href="/blog/after-the-migration/">after the migration</a> (what someone else's database weighs once it is in ours).
+</p>
+<p>
+<strong>And if you have not installed it yet:</strong> install it first, let it collect a little traffic, then run the first check above — <code>du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code> — and divide it by the page views from <code>sumimi summary &lt;site-id&gt; --from 30d</code>. Around <strong>21 bytes</strong> means the deployment is right. If it comes out at several times that, something in your setup is storing more than the rows — which is the one thing all six claims above are about.
 </p>
     </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
-      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
-      Apache-2.0 licence. Third-party names are referenced nominatively.
+Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the Apache-2.0 licence. Third-party names are referenced nominatively.
     </p>
 
   </div>

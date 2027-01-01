@@ -1,36 +1,28 @@
-
-{{HEAD_META}}<meta charset="utf-8">
+<!doctype html>
+<html lang="{{HTML_LANG}}">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta property="og:type" content="article">
-<meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:image" content="https://sumimi.dev/assets/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta property="article:published_time" content="2026-12-25">
-<meta property="article:author" content="Sumimi 数咪咪">
-<meta property="article:publisher" content="Sumimi 数咪咪">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+{{HEAD_META}}
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="{{ROOT}}assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
-
-
+</head>
+<body>
 <a class="skip-link" href="#main">{{SKIP}}</a>
 
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="../../">
+    <a class="brand" href="{{ROOT}}">
       <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
       <span>Sumimi</span>
       <span class="brand-cn">数咪咪</span>
     </a>
     <nav class="site-nav" aria-label="{{NAV_ARIA}}">
       <ul>
-        <li><a href="../../">{{HOME}}</a></li>
-        <li><a href="../../docs/">{{DOCS}}</a></li>
-        <li><a href="../../blog/" aria-current="page">{{BLOG}}</a></li>
+        <li><a href="{{ROOT}}">{{HOME}}</a></li>
+        <li><a href="{{ROOT}}docs/">{{DOCS}}</a></li>
+        <li><a href="{{ROOT}}blog/" aria-current="page">{{BLOG}}</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -43,7 +35,8 @@
 <main id="main">
   <div class="wrap">
 {{ARTICLE}}
-
+  </div>
+</main>
 
 <footer class="site-footer">
   <div class="wrap">
@@ -53,9 +46,9 @@
     </p>
     <p>{{LICENCE}}</p>
     <ul>
-      <li><a href="../../">{{HOME}}</a></li>
-      <li><a href="../../docs/">{{DOCS}}</a></li>
-      <li><a href="../../blog/">{{BLOG}}</a></li>
+      <li><a href="{{ROOT}}">{{HOME}}</a></li>
+      <li><a href="{{ROOT}}docs/">{{DOCS}}</a></li>
+      <li><a href="{{ROOT}}blog/">{{BLOG}}</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>

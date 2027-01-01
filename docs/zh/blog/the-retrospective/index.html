@@ -24,28 +24,30 @@
 <meta name="twitter:description" content="你的分析数据在盘上占多少，取决于六条存储规则。我们是每次页面浏览 21 字节。这里有六条主张、每条背后的实测数，以及三个你能在自己实例上跑的检查。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样", "description": "你的分析数据在盘上占多少，取决于六条存储规则。我们是每次页面浏览 21 字节。这里有六条主张、每条背后的实测数，以及三个你能在自己实例上跑的检查。", "url": "https://sumimi.dev/zh/blog/the-retrospective/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-retrospective/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样", "item": "https://sumimi.dev/zh/blog/the-retrospective/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样", "item": "https://sumimi.dev/zh/blog/the-retrospective/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-retrospective/">
+<link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-retrospective/">
+<link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-retrospective/">
 
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-retrospective/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-retrospective/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-retrospective/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link" href="#main">跳到正文</a>
 
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="../../">
+    <a class="brand" href="../../../">
       <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
       <span>Sumimi</span>
       <span class="brand-cn">数咪咪</span>
     </a>
-    <nav class="site-nav" aria-label="Main">
+    <nav class="site-nav" aria-label="主导航">
       <ul>
-        <li><a href="../../">首页</a></li>
-        <li><a href="../../docs/">文档</a></li>
-        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="../../../">首页</a></li>
+        <li><a href="../../../docs/">文档</a></li>
+        <li><a href="../../../blog/" aria-current="page">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
@@ -57,326 +59,180 @@
 
 <main id="main">
   <div class="wrap">
-
-    <div class="post-head">
+<div class="post-head">
       <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
       <h1 class="page-title">你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样</h1>
       <p class="page-lede">
-        <p><strong>你的分析数据在盘上应该是每次页面浏览 21 字节左右，而下面六条主张，每一条都是把它压到这个数的实测。</strong>一个网站分析产品要存的东西是<strong>只增不改</strong>的 —— 这件事决定了后面几乎所有的选择：怎么排、怎么压、怎么查、什么时候敢删。下面六条是我们用实测定下来的，每一条后面都有数。</p><p>想看某一条的完整实验，往下翻；有六条之外的疑问，末尾有链接。</p>
+<strong>你的分析数据在盘上应该是每次页面浏览 21 字节左右，而下面六条主张，每一条都是把它压到这个数的实测。</strong>一个网站分析产品要存的东西是<strong>只增不改</strong>的 —— 这件事决定了后面几乎所有的选择：怎么排、怎么压、怎么查、什么时候敢删。下面六条是我们用实测定下来的，每一条后面都有数。
       </p>
     </div>
 
     <article class="post-body">
-<!--
-  画像：初级 = 在小 VPS 上自托管分析、想知道自己的盘会不会满；高级 = 做存储/引擎选型的人。
-  价值：让读者知道自己该为每次页面浏览付多少盘，并能在自己的实例上核出这个数。
-  目标：传播「六条存储主张都有实测支撑」这件事，并推动读者装上实例后跑那三个检查。
-  人群：先写给初级（小 VPS 的自托管站长），高级读者顺着表格与链接往下核。
--->
 <p>
-  你在小 VPS 上跑 Sumimi 时，决定你半夜能不能睡着的那个数，是每次页面浏览要在盘上花多少字节。
-  <strong>开着冷层，我们的是每次页面浏览 21 字节</strong> —— 而下面六条主张就是走到这个数的路。
-  这个数背后要决定的是一件很具体的事：<strong>这些事件数据在你的盘上到底长什么样</strong>；
-  这个决定往下会推出很多别的决定 —— 要不要加索引、能不能换引擎、备份要备什么、什么时候可以放心删热层。
-  每一条主张都是一句能被检验的话、一个支撑它的数，以及一个写着完整实验的入口。你不需要读完那六篇才能用我们的产品；
-  但如果你想判断我们某个设计是不是拍脑袋的，这六条就是答案。
+你在小 VPS 上跑 Sumimi 时，决定你半夜能不能睡着的那个数，是每次页面浏览要在盘上花多少字节。<strong>开着冷层，我们的是每次页面浏览 21 字节</strong> —— 而下面六条主张就是走到这个数的路。这个数背后要决定的是一件很具体的事：<strong>这些事件数据在你的盘上到底长什么样</strong>；这个决定往下会推出很多别的决定 —— 要不要加索引、能不能换引擎、备份要备什么、什么时候可以放心删热层。每一条主张都是一句能被检验的话、一个支撑它的数，以及一个写着完整实验的入口。你不需要读完那六篇才能用我们的产品；但如果你想判断我们某个设计是不是拍脑袋的，这六条就是答案。
 </p>
 <ul>
-  <li><strong>受影响的是谁：</strong>在小机器上跑这个产品的人 —— 512 MB 内存、20 GB 磁盘。如果你担心的是盘被写满，看<strong>存储</strong>那一行；如果你担心的是进程因为占内存太多被杀掉，看<strong>内存</strong>那一行 —— 而它恰恰是最容易被人忘掉的一行。</li>
-  <li><strong>不受影响的是谁：</strong>已经拿到自己要的东西的人。这六条主张不改变你使用产品的方式，只改变数据怎么存；而如果你根本不换存储引擎，主张③对你只是一句安心话，不是活儿。</li>
-  <li><strong>现在的状态：</strong>六条都是量出来的，不是规划出来的 —— 四轮量测，每一轮各有一篇文章挂在下面的表里；而且冷层默认是开的（<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>），所以新装的实例已经在跑这一篇里的数。</li>
+<li><strong>受影响的是谁：</strong>在小机器上跑这个产品的人 —— 512 MB 内存、20 GB 磁盘。如果你担心的是盘被写满，看<strong>存储</strong>那一行；如果你担心的是进程因为占内存太多被杀掉，看<strong>内存</strong>那一行 —— 而它恰恰是最容易被人忘掉的一行。</li>
+<li><strong>不受影响的是谁：</strong>已经拿到自己要的东西的人。这六条主张不改变你使用产品的方式，只改变数据怎么存；而如果你根本不换存储引擎，主张③对你只是一句安心话，不是活儿。</li>
+<li><strong>现在的状态：</strong>六条都是量出来的，不是规划出来的 —— 四轮量测，每一轮各有一篇文章挂在下面的表里；而且冷层默认是开的（<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>），所以新装的实例已经在跑这一篇里的数。</li>
 </ul>
-
 <h2>我们优先优化什么：存储第一，内存第二，查询速度最后</h2>
 <p>
-  先说这三样东西，因为六条主张都是为它们服务的。我们给自己定了三个目标：
+先说这三样东西，因为六条主张都是为它们服务的。我们给自己定了三个目标：
 </p>
 <ol>
-  <li><strong>存储做到极致</strong> —— 让小 VPS 的磁盘静静地放上几年，不因磁盘不足中断</li>
-  <li><strong>查询速度做到极致</strong> —— 别让 VPS 返回得太慢，把数据取回来时变成 timeout 后的残缺</li>
-  <li><strong>省心</strong> —— 数据备份与轮转管理</li>
+<li><strong>存储做到极致</strong> —— 让小 VPS 的磁盘静静地放上几年，不因磁盘不足中断</li>
+<li><strong>查询速度做到极致</strong> —— 别让 VPS 返回得太慢，把数据取回来时变成 timeout 后的残缺</li>
+<li><strong>省心</strong> —— 数据备份与轮转管理</li>
 </ol>
 <p>
-  三个目标对应四个优先级。这不是一张优劣表，是<strong>设计与衡量的先后顺序</strong>：
-  先把存储做到极致，再让内存不爆，再把写快，最后才是查得快。
+三个目标对应四个优先级。这不是一张优劣表，是<strong>设计与衡量的先后顺序</strong>：先把存储做到极致，再让内存不爆，再把写快，最后才是查得快。
 </p>
 <p>
-  下面这四行是<strong>四件要盯住的事</strong> —— 存储、内存、写入速度、查询速度 —— 不是四种机器配置，
-  也不是四种部署方式。这四件事都可以问同一个二进制：它跑在一台 512 MB 的机器上会怎么样。
-  行的顺序就是我们在这些数上愿意付代价的顺序，理由写在同一行里。
+下面这四行是<strong>四件要盯住的事</strong> —— 存储、内存、写入速度、查询速度 —— 不是四种机器配置，也不是四种部署方式。这四件事都可以问同一个二进制：它跑在一台 512 MB 的机器上会怎么样。行的顺序就是我们在这些数上愿意付代价的顺序，理由写在同一行里。
 </p>
 <p>
-  下面这张表把这三个目标、四个优先级和它们对应的数放在一起。<strong>第四列是数</strong>，
-  第五列是那件事在数据里长什么样，最后一列是量它的那一轮 —— 想看机制，点最后一列那一篇。
+下面这张表把这三个目标、四个优先级和它们对应的数放在一起。<strong>第四列是数</strong>，第五列是那件事在数据里长什么样，最后一列是量它的那一轮 —— 想看机制，点最后一列那一篇。
 </p>
 <p>
-  <strong>最后那一列要当成条件来读，不是当成来源。</strong>这四个数来自<strong>四轮不同的量测</strong>，
-  每一轮各在一篇自己的文章里 —— 而这一页自己的规矩（下面就写）恰恰是<strong>跨行的体积不能直接比</strong>。
-  所以存储那一行的数和查询那一行的数从来就没有被拿来互相量过，你也不该那样读。每一行给你的是
-  <em>那一个</em>优先级的数，以及它出自哪一轮；数据集、机器和条件都在那一列指向的链接里。
+<strong>最后那一列要当成条件来读，不是当成来源。</strong>这四个数来自<strong>四轮不同的量测</strong>，每一轮各在一篇自己的文章里 —— 而这一页自己的规矩（下面就写）恰恰是<strong>跨行的体积不能直接比</strong>。所以存储那一行的数和查询那一行的数从来就没有被拿来互相量过，你也不该那样读。每一行给你的是<em>那一个</em>优先级的数，以及它出自哪一轮；数据集、机器和条件都在那一列指向的链接里。
 </p>
 <p>
-  第一行里有两个词要先解释。<strong>冷层</strong>是历史数据待的那一层：老数据放在
-  <strong>Parquet 分片</strong>里（Parquet 格式的表切出来的一个文件），<strong>热层</strong>是
-  最近几天的数据，还在服务器写入的那个 DuckDB 文件里。而<strong>一百万次访问不等于一百万次页面浏览</strong>：
-  那一轮的一百万次访问里有 <strong>2,439,233 次页面浏览</strong> —— 一次访问大约 2.44 次。
-  <strong>这一篇的每一个字节数都是「每次页面浏览」的</strong>，所以按你的浏览数缩放，不是按访问数。
+第一行里有两个词要先解释。<strong>冷层</strong>是历史数据待的那一层：老数据放在<strong>Parquet 分片</strong>里（Parquet 格式的表切出来的一个文件），<strong>热层</strong>是最近几天的数据，还在服务器写入的那个 DuckDB 文件里。而<strong>一百万次访问不等于一百万次页面浏览</strong>：那一轮的一百万次访问里有 <strong>2,439,233 次页面浏览</strong> —— 一次访问大约 2.44 次。<strong>这一篇的每一个字节数都是「每次页面浏览」的</strong>，所以按你的浏览数缩放，不是按访问数。
 </p>
 <div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th></th><th>目标</th><th>优先级</th><th>支撑它的数</th><th>数据里长什么样</th><th>出自哪一轮</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>存储</strong></td>
-        <td>存储做到极致</td>
-        <td><strong>第一</strong> —— 存储先做</td>
-        <td>一百万次访问，DuckDB 加冷层是 <strong>50.8 MB</strong>，PostgreSQL 是 <strong>1,110.6 MB</strong>，差 21.9 倍；对 ClickHouse 的 <strong>65.7 MB</strong>，同一轮只要少 <strong>1.3 倍</strong></td>
-        <td>行写下去之前先排好序；历史以 Parquet 分片存</td>
-        <td>四个引擎，一台机器，一百万次访问 —— 2026-12-04 的记分牌那一轮，排序键之前；键那一轮（12-05）把我们那一格量成 50.6 MB（<a href="../duckdb-vs-postgresql/">条件在这里</a>）</td>
-      </tr>
-      <tr>
-        <td><strong>内存</strong></td>
-        <td>（它服务于存储与查询）</td>
-        <td><strong>第二</strong> —— 内存不爆</td>
-        <td>属性内联进事件行：磁盘上少 <strong>97.3%</strong>（13,880,845 B → 375,063 B），代价是按属性值过滤从 0.6 ms 变成 6.5 ms</td>
-        <td>三个 map 列内联在事实表里，不再是一张 EAV 表</td>
-        <td>同一批属性，两种形状 —— <a href="../where-the-properties-live/">条件在这里</a></td>
-      </tr>
-      <tr>
-        <td><strong>写入速度</strong></td>
-        <td>（它服务于存储与省心）</td>
-        <td><strong>第三</strong> —— 写快</td>
-        <td>SQLite 写同样的行比 DuckDB 快 <strong>3.2–4.2 倍</strong>，负载下占用的内存少六倍（33 MB 对 214 MB）</td>
-        <td>热层的写入路径按批提交；排序推迟到冷层生成时再做</td>
-        <td>同一批行，两条写入路径 —— <a href="../sumimi-lite/">条件在这里</a></td>
-      </tr>
-      <tr>
-        <td><strong>查询速度</strong></td>
-        <td>查询速度做到极致</td>
-        <td><strong>第四</strong> —— 最后才查得快</td>
-        <td>一百万次访问的汇总查询：ClickHouse <strong>20 ms</strong>，DuckDB <strong>114 ms</strong>；代价是小批写入 1,025 秒对 88 秒</td>
-        <td>存储不为某一个分析定制；要快的那些查询交给索引</td>
-        <td>一百万次访问，四个引擎 —— <a href="../why-four-backends/">条件在这里</a></td>
-      </tr>
-    </tbody>
-  </table>
+<table>
+<thead>
+<tr><th></th><th>目标</th><th>优先级</th><th>支撑它的数</th><th>数据里长什么样</th><th>出自哪一轮</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>存储</strong></td><td>存储做到极致</td><td><strong>第一</strong> —— 存储先做</td><td>一百万次访问，DuckDB 加冷层是 <strong>50.8 MB</strong>，PostgreSQL 是 <strong>1,110.6 MB</strong>，差 21.9 倍；对 ClickHouse 的 <strong>65.7 MB</strong>，同一轮只要少 <strong>1.3 倍</strong></td><td>行写下去之前先排好序；历史以 Parquet 分片存</td><td>四个引擎，一台机器，一百万次访问 —— 2026-12-04 的记分牌那一轮，排序键之前；键那一轮（12-05）把我们那一格量成 50.6 MB（<a href="/zh/blog/duckdb-vs-postgresql/">条件在这里</a>）</td></tr><tr><td><strong>内存</strong></td><td>（它服务于存储与查询）</td><td><strong>第二</strong> —— 内存不爆</td><td>属性内联进事件行：磁盘上少 <strong>97.3%</strong>（13,880,845 B → 375,063 B），代价是按属性值过滤从 0.6 ms 变成 6.5 ms</td><td>三个 map 列内联在事实表里，不再是一张 EAV 表</td><td>同一批属性，两种形状 —— <a href="/zh/blog/where-the-properties-live/">条件在这里</a></td></tr><tr><td><strong>写入速度</strong></td><td>（它服务于存储与省心）</td><td><strong>第三</strong> —— 写快</td><td>SQLite 写同样的行比 DuckDB 快 <strong>3.2–4.2 倍</strong>，负载下占用的内存少六倍（33 MB 对 214 MB）</td><td>热层的写入路径按批提交；排序推迟到冷层生成时再做</td><td>同一批行，两条写入路径 —— <a href="/zh/blog/sumimi-lite/">条件在这里</a></td></tr><tr><td><strong>查询速度</strong></td><td>查询速度做到极致</td><td><strong>第四</strong> —— 最后才查得快</td><td>一百万次访问的汇总查询：ClickHouse <strong>20 ms</strong>，DuckDB <strong>114 ms</strong>；代价是小批写入 1,025 秒对 88 秒</td><td>存储不为某一个分析定制；要快的那些查询交给索引</td><td>一百万次访问，四个引擎 —— <a href="/zh/blog/why-four-backends/">条件在这里</a></td></tr></tbody>
+</table>
 </div>
 <p>
-  读法很简单：<strong>左边的优先级顺序，就是我们愿意为右边那个数付多少代价的顺序</strong>。
-  存储排第一，是因为小 VPS 上磁盘是最先撞墙的那一堵；查询排最后，不是因为它不重要，
-  而是因为在数据量涨上来之前，磁盘先撑不住。
+读法很简单：<strong>左边的优先级顺序，就是我们愿意为右边那个数付多少代价的顺序</strong>。存储排第一，是因为小 VPS 上磁盘是最先撞墙的那一堵；查询排最后，不是因为它不重要，而是因为在数据量涨上来之前，磁盘先撑不住。
 </p>
 <p>
-  对跑在小 VPS 上的人来说，实用版的读法是：<strong>读第一行和第二行</strong>。第一行（存储）
-  是你的历史要占多少盘；第二行（内存）是那个把你的进程杀掉的东西 —— 而它恰恰是最容易被人忘掉的
-  一行。第三行和第四行（写入速度、查询速度）只在站点忙的时候才感觉得到，而在一台小机器上，
-  无论走哪条路，服务器占的内存都是平的。
+对跑在小 VPS 上的人来说，实用版的读法是：<strong>读第一行和第二行</strong>。第一行（存储）是你的历史要占多少盘；第二行（内存）是那个把你的进程杀掉的东西 —— 而它恰恰是最容易被人忘掉的一行。第三行和第四行（写入速度、查询速度）只在站点忙的时候才感觉得到，而在一台小机器上，无论走哪条路，服务器占的内存都是平的。
 </p>
 <p>
-  <strong>小 VPS 上磁盘是第一堵墙，内存是杀掉进程的那一个 —— 所以先读第一行和第二行；另两行要等站点忙起来才管用。</strong>
+<strong>小 VPS 上磁盘是第一堵墙，内存是杀掉进程的那一个 —— 所以先读第一行和第二行；另两行要等站点忙起来才管用。</strong>
 </p>
-
 <h2>六条主张，每条背后都有一个数</h2>
 <p>
-  这六条是同一件事的六个面：<strong>一个网站分析产品该怎么存事件数据</strong>。
-  每一行给的是一句能被检验的话、支撑它的那一个数，以及哪一篇写了完整实验 —— 先看第一列，再看第三列。
+这六条是同一件事的六个面：<strong>一个网站分析产品该怎么存事件数据</strong>。每一行给的是一句能被检验的话、支撑它的那一个数，以及哪一篇写了完整实验 —— 先看第一列，再看第三列。
 </p>
 <p>
-  <strong>如果你只想知道该动哪一条，读第一行和第二行。</strong>第一行（顺序）是盘上的字节从哪来；
-  第二行（时间列的单位）是它的另一半。剩下四行在这儿，是为了解释这份清单为什么按这个顺序排。
+<strong>如果你只想知道该动哪一条，读第一行和第二行。</strong>第一行（顺序）是盘上的字节从哪来；第二行（时间列的单位）是它的另一半。剩下四行在这儿，是为了解释这份清单为什么按这个顺序排。
 </p>
 <div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th></th><th>那条主张</th><th>它是什么</th><th>支撑它的数</th><th>细的那一篇</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>①</strong></td>
-        <td><a href="/zh/storage/order-is-the-lever/">顺序是压缩的杠杆</a></td>
-        <td>列存是看着列里的值来压的，所以<strong>行写下去的顺序是数据形状的一部分</strong>，而键是数据库里最便宜的一样东西 —— 它是 CREATE TABLE 里的一个从句，不是一次迁移</td>
-        <td>同一批行、同一批列，只换一把键：Parquet 分片 <strong>19.1 → 17.5 字节一行（−8.5%）</strong>，visits 从 24.0% 到 99.9% 挤成一段。<strong>你该按哪个数预期：历史在 Parquet 里是 8.5%，还在 DuckDB 自己的文件里是 1.6%。</strong>冷层<strong>默认是开的</strong>（<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>），所以新装的实例是 8.5% <em>（一个数据集，只换一把键 —— 条件在链接那篇里）</em></td>
-        <td><a href="/zh/blog/the-sort-key/">排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6%</a></td>
-      </tr>
-      <tr>
-        <td><strong>②</strong></td>
-        <td><a href="/zh/storage/the-storage-does-not-bend/">存储不迁就分析需求</a></td>
-        <td>没人能列全将来会被问到的那种报表，所以<strong>存储的形状不能为某一个分析定制</strong>；发散的需求用索引去满足 —— 索引加在数据旁边，不改数据本身</td>
-        <td><strong>两种我们都试了，留下了第二种。</strong>同样一批属性，一次放自己的表里，一次放三个 map 列里：磁盘上 <strong>375,063 B 对 13,880,845 B</strong>，而按属性值过滤是 <strong>6.5 ms 对 0.6 ms</strong>。我们留下了三个 map 列 —— 盘少 37 倍，换来的是一个慢十倍的过滤 <em>（同一批属性，两种形状，一台机器 —— 条件在链接那篇里）</em></td>
-        <td><a href="/zh/blog/where-the-properties-live/">事件属性放哪</a></td>
-      </tr>
-      <tr>
-        <td><strong>③</strong></td>
-        <td><a href="/zh/storage/the-shape-is-written-once/">形状只写一次</a></td>
-        <td>同一批行要活在 DuckDB、SQLite、PostgreSQL、ClickHouse 四个引擎里，四个引擎只贡献<strong>各自那一种拼法</strong>，于是迁移是换个后端，不是重写</td>
-        <td>conformance 测试证明了这一点：每个后端各自跟一份「真值」逐行比对 —— 那份真值是数据用普通 Rust 自己算出来的，<strong>不是后端之间互比</strong>，因为只比两个后端只能证明它们彼此一致，而它们可能错得一模一样；代价写明在付账的地方：PostgreSQL 那边属性列是 <code>JSONB</code>，类型和值比较上的损失。<strong>对从不换存储的人来说：这一条就是「升级只是升级，不是迁移」的理由</strong> —— 你手上的行还是那些行，在每一个版本里 <em>（conformance 测试 —— 条件在链接那篇里）</em></td>
-        <td><a href="/zh/blog/why-four-backends/">四个存储后端</a></td>
-      </tr>
-      <tr>
-        <td><strong>④</strong></td>
-        <td><a href="/zh/storage/append-only-is-the-dividend/">追加数据才是列存赢的那笔红利</a></td>
-        <td>行存里每一行都带自己的开销（表头、空值位图、对齐），一列里重复的值要存一遍又一遍；<strong>列存吃的正是这份重复</strong> —— 而这个红利只在数据只增不改时存在</td>
-        <td>同一批行、同一台机器、一轮量测：DuckDB 加冷层 <strong>50.8 MB</strong> · ClickHouse <strong>65.7 MB</strong> · PostgreSQL <strong>1,110.6 MB</strong> · umami 的 PostgreSQL <strong>3,406.0 MB</strong> <em>（一百万次访问，一台机器 —— 条件在链接那篇里）</em></td>
-        <td><a href="/zh/blog/duckdb-vs-postgresql/">同一份流量装进 DuckDB 与 PostgreSQL</a></td>
-      </tr>
-      <tr>
-        <td><strong>⑤</strong></td>
-        <td><a href="/zh/storage/parquet-ifies-the-storage/">存储的问题可以用 Parquet 化解决</a></td>
-        <td>行存写得快读得慢，列存写得慢读得快；但<strong>热的那一份是临时的</strong> —— 所以热数据放行存、历史放 Parquet、查询交给列式引擎，两头的好处都要</td>
-        <td>SQLite 的写入比 DuckDB 快 <strong>3.2–4.2 倍</strong>；同一批历史转成 Parquet 是 <strong>52.9 MB</strong>，DuckDB 读它用 <strong>0.03 秒</strong> <em>（SQLite 那一轮，一个数据集 —— 条件在链接那篇里；注意这个 52.9 MB 与上面存储那一行的 50.8 MB 不是同一个数据集，两者不能直接比）</em></td>
-        <td><a href="/zh/blog/sumimi-lite/">SQLite 写入快</a></td>
-      </tr>
-      <tr>
-        <td><strong>⑥</strong></td>
-        <td><a href="/zh/storage/the-unit-is-the-lever/">时间列的单位是杠杆</a></td>
-        <td><strong>位打包</strong>是按固定的几个比特存每个值，宽度由这一列能取到的范围决定 —— 所以一列从 0 到 10 的时间戳，每个值十个比特就够，值再怎么抖也是这个宽度。截短值一个字节都不省，换单位却能整段拿掉十个比特</td>
-        <td><code>created_at</code>：微秒 <strong>3.98 字节一行</strong>（31.8 比特）→ 毫秒 <strong>2.65 字节</strong>（21.2 比特）；截成毫秒的值仍然是 <strong>3.98 字节</strong>。整个实例 <strong>−9.2%</strong>，查询时间不变 <em>（压缩那一轮，一个数据集 —— 条件在链接那篇里）</em></td>
-        <td><a href="/zh/blog/duckdb-compression/">DuckDB 的逐列压缩旋钮一次都没赢过引擎</a></td>
-      </tr>
-    </tbody>
-  </table>
+<table>
+<thead>
+<tr><th></th><th>那条主张</th><th>它是什么</th><th>支撑它的数</th><th>细的那一篇</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>①</strong></td><td><a href="/zh/storage/order-is-the-lever/">顺序是压缩的杠杆</a></td><td>列存是看着列里的值来压的，所以<strong>行写下去的顺序是数据形状的一部分</strong>，而键是数据库里最便宜的一样东西 —— 它是 CREATE TABLE 里的一个从句，不是一次迁移</td><td>同一批行、同一批列，只换一把键：Parquet 分片 <strong>19.1 → 17.5 字节一行（−8.5%）</strong>，visits 从 24.0% 到 99.9% 挤成一段。<strong>你该按哪个数预期：历史在 Parquet 里是 8.5%，还在 DuckDB 自己的文件里是 1.6%。</strong>冷层<strong>默认是开的</strong>（<code>SUMIMI_COLD_INTERVAL_SECS=3600</code>），所以新装的实例是 8.5% <em>（一个数据集，只换一把键 —— 条件在链接那篇里）</em></td><td><a href="/zh/blog/the-sort-key/">排序键在 Parquet 里值 8.5%，在 DuckDB 里只值 1.6%</a></td></tr><tr><td><strong>②</strong></td><td><a href="/zh/storage/the-storage-does-not-bend/">存储不迁就分析需求</a></td><td>没人能列全将来会被问到的那种报表，所以<strong>存储的形状不能为某一个分析定制</strong>；发散的需求用索引去满足 —— 索引加在数据旁边，不改数据本身</td><td><strong>两种我们都试了，留下了第二种。</strong>同样一批属性，一次放自己的表里，一次放三个 map 列里：磁盘上 <strong>375,063 B 对 13,880,845 B</strong>，而按属性值过滤是 <strong>6.5 ms 对 0.6 ms</strong>。我们留下了三个 map 列 —— 盘少 37 倍，换来的是一个慢十倍的过滤 <em>（同一批属性，两种形状，一台机器 —— 条件在链接那篇里）</em></td><td><a href="/zh/blog/where-the-properties-live/">事件属性放哪</a></td></tr><tr><td><strong>③</strong></td><td><a href="/zh/storage/the-shape-is-written-once/">形状只写一次</a></td><td>同一批行要活在 DuckDB、SQLite、PostgreSQL、ClickHouse 四个引擎里，四个引擎只贡献<strong>各自那一种拼法</strong>，于是迁移是换个后端，不是重写</td><td>conformance 测试证明了这一点：每个后端各自跟一份「真值」逐行比对 —— 那份真值是数据用普通 Rust 自己算出来的，<strong>不是后端之间互比</strong>，因为只比两个后端只能证明它们彼此一致，而它们可能错得一模一样；代价写明在付账的地方：PostgreSQL 那边属性列是 <code>JSONB</code>，类型和值比较上的损失。<strong>对从不换存储的人来说：这一条就是「升级只是升级，不是迁移」的理由</strong> —— 你手上的行还是那些行，在每一个版本里 <em>（conformance 测试 —— 条件在链接那篇里）</em></td><td><a href="/zh/blog/why-four-backends/">四个存储后端</a></td></tr><tr><td><strong>④</strong></td><td><a href="/zh/storage/append-only-is-the-dividend/">追加数据才是列存赢的那笔红利</a></td><td>行存里每一行都带自己的开销（表头、空值位图、对齐），一列里重复的值要存一遍又一遍；<strong>列存吃的正是这份重复</strong> —— 而这个红利只在数据只增不改时存在</td><td>同一批行、同一台机器、一轮量测：DuckDB 加冷层 <strong>50.8 MB</strong> · ClickHouse <strong>65.7 MB</strong> · PostgreSQL <strong>1,110.6 MB</strong> · umami 的 PostgreSQL <strong>3,406.0 MB</strong> <em>（一百万次访问，一台机器 —— 条件在链接那篇里）</em></td><td><a href="/zh/blog/duckdb-vs-postgresql/">同一份流量装进 DuckDB 与 PostgreSQL</a></td></tr><tr><td><strong>⑤</strong></td><td><a href="/zh/storage/parquet-ifies-the-storage/">存储的问题可以用 Parquet 化解决</a></td><td>行存写得快读得慢，列存写得慢读得快；但<strong>热的那一份是临时的</strong> —— 所以热数据放行存、历史放 Parquet、查询交给列式引擎，两头的好处都要</td><td>SQLite 的写入比 DuckDB 快 <strong>3.2–4.2 倍</strong>；同一批历史转成 Parquet 是 <strong>52.9 MB</strong>，DuckDB 读它用 <strong>0.03 秒</strong> <em>（SQLite 那一轮，一个数据集 —— 条件在链接那篇里；注意这个 52.9 MB 与上面存储那一行的 50.8 MB 不是同一个数据集，两者不能直接比）</em></td><td><a href="/zh/blog/sumimi-lite/">SQLite 写入快</a></td></tr><tr><td><strong>⑥</strong></td><td><a href="/zh/storage/the-unit-is-the-lever/">时间列的单位是杠杆</a></td><td><strong>位打包</strong>是按固定的几个比特存每个值，宽度由这一列能取到的范围决定 —— 所以一列从 0 到 10 的时间戳，每个值十个比特就够，值再怎么抖也是这个宽度。截短值一个字节都不省，换单位却能整段拿掉十个比特</td><td><code>created_at</code>：微秒 <strong>3.98 字节一行</strong>（31.8 比特）→ 毫秒 <strong>2.65 字节</strong>（21.2 比特）；截成毫秒的值仍然是 <strong>3.98 字节</strong>。整个实例 <strong>−9.2%</strong>，查询时间不变 <em>（压缩那一轮，一个数据集 —— 条件在链接那篇里）</em></td><td><a href="/zh/blog/duckdb-compression/">DuckDB 的逐列压缩旋钮一次都没赢过引擎</a></td></tr></tbody>
+</table>
 </div>
 <p>
-  <strong>决定你盘上有多少字节的，是顺序、单位和形状；决定你查得快不快的，是索引；决定你能不能换引擎的，是那一份只写一次的形状 —— 三件分开的事，每一件都能单独管住。</strong>
+<strong>决定你盘上有多少字节的，是顺序、单位和形状；决定你查得快不快的，是索引；决定你能不能换引擎的，是那一份只写一次的形状 —— 三件分开的事，每一件都能单独管住。</strong>
 </p>
-
 <h2>这些数是怎么量的，怎么读</h2>
 <p>
-  上面每一个数都是量出来的，不是估的。量的口径有三条，读的时候照着走就不会错。
+上面每一个数都是量出来的，不是估的。量的口径有三条，读的时候照着走就不会错。
 </p>
 <ul>
-  <li><strong>每一组数在自己的那一轮里量的</strong>，所以跨行的体积不能直接比 —— 一篇里的数只跟同一篇里的数比。每篇都写着自己那组数的边界。</li>
-  <li><strong>每一个数都有它的条件</strong>：多少行、哪台机器、哪一档对齐、哪个版本。少了条件的数不是数，是印象。</li>
-  <li><strong>原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里</strong>，方法写在每一篇里 —— 你可以自己跑一遍，也可以拿自己的数据去比。</li>
+<li><strong>每一组数在自己的那一轮里量的</strong>，所以跨行的体积不能直接比 —— 一篇里的数只跟同一篇里的数比。每篇都写着自己那组数的边界。</li>
+<li><strong>每一个数都有它的条件</strong>：多少行、哪台机器、哪一档对齐、哪个版本。少了条件的数不是数，是印象。</li>
+<li><strong>原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里</strong>，方法写在每一篇里 —— 你可以自己跑一遍，也可以拿自己的数据去比。</li>
 </ul>
 <p>
-  还有一件事要说明白：<strong>每个数背后都有一次亏掉的交易</strong>。属性内联省了 97.3% 的盘，换来的是过滤慢十倍；
-  列存省了 21.9 倍的盘，换来的是小批写入慢十倍多。只报赚的那一半的不是量测，所以我们把亏的也写着。
+还有一件事要说明白：<strong>每个数背后都有一次亏掉的交易</strong>。属性内联省了 97.3% 的盘，换来的是过滤慢十倍；列存省了 21.9 倍的盘，换来的是小批写入慢十倍多。只报赚的那一半的不是量测，所以我们把亏的也写着。
 </p>
 <p>
-  <strong>少了条件的数不是数，是印象 —— 这里每一个数都带着量它的那一轮。</strong>
+<strong>少了条件的数不是数，是印象 —— 这里每一个数都带着量它的那一轮。</strong>
 </p>
-
 <h2>你的流量，你的盘：每次页面浏览 21 字节</h2>
 <p>
-  上面那些数都是拿<strong>一百万次访问</strong>量的，那比一个个人博客一年看到的都多。这里把同一场
-  量测缩到你的尺度。那一轮的一百万次访问里有 <strong>2,439,233 次页面浏览</strong>，
-  在开着冷层的情况下占了 <strong>50.8 MB</strong> ——
-  也就是<strong>每次页面浏览大约 21 字节</strong>在盘上，其余的都按这个比例走。
+上面那些数都是拿<strong>一百万次访问</strong>量的，那比一个个人博客一年看到的都多。这里把同一场量测缩到你的尺度。那一轮的一百万次访问里有 <strong>2,439,233 次页面浏览</strong>，在开着冷层的情况下占了 <strong>50.8 MB</strong> ——也就是<strong>每次页面浏览大约 21 字节</strong>在盘上，其余的都按这个比例走。
 </p>
 <div class="table-wrap">
-  <table>
-        <thead>
-          <tr><th>你的站</th><th>一年这样跑</th><th>20 GB 的盘能装多久</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>每天 100 次浏览</td><td><strong>0.73 MB</strong></td><td>两万八千年以上</td></tr>
-          <tr><td>每天 500 次浏览</td><td><strong>3.7 MB</strong></td><td>五千六百年以上</td></tr>
-          <tr><td>每天 1 000 次浏览</td><td><strong>7.3 MB</strong></td><td>两千八百年左右</td></tr>
-          <tr><td>每天 10 000 次浏览</td><td><strong>73 MB</strong></td><td>二百八十年左右</td></tr>
-        </tbody>
-      </table>
+<table>
+<thead>
+<tr><th>你的站</th><th>一年这样跑</th><th>20 GB 的盘能装多久</th></tr>
+</thead>
+<tbody>
+<tr><td>每天 100 次浏览</td><td><strong>0.73 MB</strong></td><td>两万八千年以上</td></tr><tr><td>每天 500 次浏览</td><td><strong>3.7 MB</strong></td><td>五千六百年以上</td></tr><tr><td>每天 1 000 次浏览</td><td><strong>7.3 MB</strong></td><td>两千八百年左右</td></tr><tr><td>每天 10 000 次浏览</td><td><strong>73 MB</strong></td><td>二百八十年左右</td></tr></tbody>
+</table>
 </div>
 <p>
-  最后那几个数是故意写成这样的荒谬样子：它们是「什么都不删」的前提下算出来的，而这正是要说明的事。
-  <strong>对一个普通站点来说，小 VPS 的盘不是问题</strong> —— 一个每天 500 次浏览的个人博客一年写不到 4 MB。
-  把盘写满的是爬虫、机器人循环，或者流量大一百倍的站。如果你的数在这张表的下半部分，
-  半夜把你叫醒的不会是盘，只会是<a href="/zh/blog/how-much-traffic/">内存</a>。
+最后那几个数是故意写成这样的荒谬样子：它们是「什么都不删」的前提下算出来的，而这正是要说明的事。<strong>对一个普通站点来说，小 VPS 的盘不是问题</strong> —— 一个每天 500次浏览的个人博客一年写不到 4 MB。把盘写满的是爬虫、机器人循环，或者流量大一百倍的站。如果你的数在这张表的下半部分，半夜把你叫醒的不会是盘，只会是<a href="/zh/blog/how-much-traffic/">内存</a>。
 </p>
 <p>
-  这个算术有两点前提。这是<strong>开着冷层的 DuckDB</strong>那一轮的数字；<strong>在同一轮里，
-  同样的一百万次访问在历史还没折进冷层之前占的是 121.4 MB</strong> —— 所以如果你的历史还在
-  DuckDB 自己的文件里，第三列要乘 2.4 而不是乘 1。<strong>冷层被关掉的实例才是这个样子</strong>
-  （<code>SUMIMI_COLD_INTERVAL_SECS=0</code>；默认是 <code>3600</code>，所以新装的实例是小的那个数）。另外它只算行 —— 索引和
-  操作系统自己占的文件不在里面。
+这个算术有两点前提。这是<strong>开着冷层的 DuckDB</strong>那一轮的数字；<strong>在同一轮里，同样的一百万次访问在历史还没折进冷层之前占的是 121.4 MB</strong> —— 所以如果你的历史还在DuckDB 自己的文件里，第三列要乘 2.4 而不是乘 1。<strong>冷层被关掉的实例才是这个样子</strong>（<code>SUMIMI_COLD_INTERVAL_SECS=0</code>；默认是 <code>3600</code>，所以新装的实例是小的那个数）。另外它只算行 —— 索引和操作系统自己占的文件不在里面。
 </p>
 <p>
-  <strong>每次页面浏览大约 21 字节的话，一个普通站的历史装在一块你再也不用想的盘上 —— 把盘写满的是爬虫和机器人循环，不是博客。</strong>
+<strong>每次页面浏览大约 21 字节的话，一个普通站的历史装在一块你再也不用想的盘上 ——把盘写满的是爬虫和机器人循环，不是博客。</strong>
 </p>
-
 <h2>记住这六句</h2>
 <p>
-  如果你只记住六句，是这六句：
+如果你只记住六句，是这六句：
 </p>
 <ol>
-  <li>事件数据只增不改 —— 这是列存能赢的<strong>前提</strong>，不是可以随便放弃的假设。</li>
-  <li>想省盘，先看<strong>顺序</strong>（换一把键，Parquet 上 8.5%，DuckDB 自己的文件上 1.6%）和<strong>时间列的单位</strong>（整个实例 9.2%），再考虑别的。</li>
-  <li>想省盘，<strong>别为某一个分析去改形状</strong>；把发散的需求交给索引。</li>
-  <li>事件行里的属性，<strong>放三列 map 里</strong>比放自己的表省 97.3% 的盘，代价是那种过滤慢十倍。</li>
-  <li>想换引擎，<strong>别重写</strong> —— 形状只写一次的时候，迁移就是换个后端。而如果你根本不换引擎，同一件事反过来读就是：<strong>升级只是升级，不是迁移</strong>。</li>
-  <li>想写快，<strong>SQLite 比 DuckDB 快 3.2–4.2 倍</strong>；把热数据留在行存、历史交给 Parquet，是一条能走的路。</li>
+<li>事件数据只增不改 —— 这是列存能赢的<strong>前提</strong>，不是可以随便放弃的假设。</li>
+<li>想省盘，先看<strong>顺序</strong>（换一把键，Parquet 上 8.5%，DuckDB 自己的文件上 1.6%）和<strong>时间列的单位</strong>（整个实例 9.2%），再考虑别的。</li>
+<li>想省盘，<strong>别为某一个分析去改形状</strong>；把发散的需求交给索引。</li>
+<li>事件行里的属性，<strong>放三列 map 里</strong>比放自己的表省 97.3% 的盘，代价是那种过滤慢十倍。</li>
+<li>想换引擎，<strong>别重写</strong> —— 形状只写一次的时候，迁移就是换个后端。而如果你根本不换引擎，同一件事反过来读就是：<strong>升级只是升级，不是迁移</strong>。</li>
+<li>想写快，<strong>SQLite 比 DuckDB 快 3.2–4.2 倍</strong>；把热数据留在行存、历史交给 Parquet，是一条能走的路。</li>
 </ol>
 <p>
-  想看某一条的完整实验 —— 怎么搭的、量了几轮、哪里翻车了、亏在哪儿 —— 从上面那张表的最后一列进去。
+想看某一条的完整实验 —— 怎么搭的、量了几轮、哪里翻车了、亏在哪儿 —— 从上面那张表的最后一列进去。
 </p>
 <p>
-  <strong>事件数据只增不改；决定字节的是顺序、单位和形状，决定查询速度的是索引，决定能不能换引擎的是那一份只写一次的形状。</strong>
+<strong>事件数据只增不改；决定字节的是顺序、单位和形状，决定查询速度的是索引，决定能不能换引擎的是那一份只写一次的形状。</strong>
 </p>
-
 <h2>你现在就能自己查什么</h2>
 <p>
-  三件你现在就能在自己的机器上查的事，用的全是已经装好的东西。
+三件你现在就能在自己的机器上查的事，用的全是已经装好的东西。
 </p>
 <ol>
-  <li>
-    <strong>你的历史到底占了多少盘。</strong><em>这一条只在你已经装好、并且已经有了一点流量之后
-    才有意义</em> —— 在那之前没什么可量的。数据是一个目录、一个站一个文件。
-    那些站文件<strong>平铺</strong>在同一个目录里，名字是
-    <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> —— 底下没有子目录：
-    <pre><code class="language-bash">du -sh /var/lib/sumimi/
-du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
-    <p>
-      把第二个数除以 <code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的<strong>页面浏览数</strong>，你就有
-      自己的<strong>每次页面浏览多少字节</strong> —— 这一整篇讲的就是这个数。我们开着冷层是 21 字节；
-      如果你的是三百，说明你的部署里存了比行更多的东西。
-    </p>
-  </li>
-  <li>
-    <strong>你的历史是在 Parquet 里，还是还在 DuckDB 自己的文件里</strong> —— 这决定了主张①对你
-    值 8.5% 还是 1.6%。<em>同样，这需要一个已经跑起来的实例</em>：
-    <pre><code class="language-bash">find /var/lib/sumimi -name '*.parquet' | head
-ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
-    <p>
-      数据目录里有 Parquet 文件，说明冷层开着，你该按 8.5% 预期。如果全是一个
-      <code>.duckdb</code> 文件，你看到的是 DuckDB 自己的存储，同一个改动值 1.6%。
-      <a href="/zh/blog/the-sort-key/">排序键那篇</a>把两个数摆在一起。
-    </p>
-  </li>
-  <li>
-    <strong>属性是内联在行里的，还是在另一张表里</strong> —— 主张②那 37 倍的差别。向服务器要一条
-    原始事件。<em>这一条需要一个跑着的实例和一个 API token</em>：
-    <pre><code class="language-bash">curl -s https://你的域名/api/websites/&lt;site-id&gt;/events \
-  -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
-    <p>
-      如果每条事件回来就带着自己的属性（在 <code>data</code> 字段里），那是内联在行里的
-      （主张②小的那一头）。<strong>今天只有这一种形状</strong> —— 属性永远是内联在事件行里的，
-      一次调用就够。
-    </p>
-  </li>
+<li><strong>你的历史到底占了多少盘。</strong><em>这一条只在你已经装好、并且已经有了一点流量之后 才有意义</em> —— 在那之前没什么可量的。数据是一个目录、一个站一个文件。 那些站文件<strong>平铺</strong>在同一个目录里，名字是 <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> —— 底下没有子目录：</li>
 </ol>
+<pre><code class="language-bash">du -sh /var/lib/sumimi/
+du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
 <p>
-  这三件事查完要做的一个决定：<strong>你要不要设保留窗口</strong>。默认是全都留着
-  （<code>SUMIMI_RETENTION_DAYS=0</code> 的意思是永远留着）；设成天数，<code>sumimi prune</code>
-  就会按它执行。按上面那些数，一个普通站点不需要；被爬虫爬的站点需要，而盘就是被那些撑满的。
+把第二个数除以 <code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的<strong>页面浏览数</strong>，你就有自己的<strong>每次页面浏览多少字节</strong> ——这一整篇讲的就是这个数。我们开着冷层是 21 字节；如果你的是三百，说明你的部署里存了比行更多的东西。
+</p>
+<ol>
+<li><strong>你的历史是在 Parquet 里，还是还在 DuckDB 自己的文件里</strong> —— 这决定了主张①对你值 8.5% 还是 1.6%。<em>同样，这需要一个已经跑起来的实例</em>：</li>
+</ol>
+<pre><code class="language-bash">find /var/lib/sumimi -name '*.parquet' | head
+ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
+<p>
+数据目录里有 Parquet 文件，说明冷层开着，你该按 8.5% 预期。如果全是一个<code>.duckdb</code> 文件，你看到的是 DuckDB 自己的存储，同一个改动值 1.6%。<a href="/zh/blog/the-sort-key/">排序键那篇</a>把两个数摆在一起。
+</p>
+<ol>
+<li><strong>属性是内联在行里的，还是在另一张表里</strong> —— 主张②那 37 倍的差别。向服务器要一条 原始事件。<em>这一条需要一个跑着的实例和一个 API token</em>：</li>
+</ol>
+<pre><code class="language-bash">curl -s https://你的域名/api/websites/&lt;site-id&gt;/events \
+  -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
+<p>
+如果每条事件回来就带着自己的属性（在 <code>data</code> 字段里），那是内联在行里的（主张②小的那一头）。<strong>今天只有这一种形状</strong> —— 属性永远是内联在事件行里的，一次调用就够。
 </p>
 <p>
-  还想往下读：<a href="/zh/storage/">六条原则的完整版本</a>（每一条一页，展开讲机制）·
-  <a href="/zh/blog/">全部文章</a> ·
-  <a href="/zh/blog/version-by-version/">存储是怎么一版一版变的</a>（每一版动了什么、动了多少）·
-  <a href="/zh/blog/after-the-migration/">把 umami 的库搬过来</a>（别人的库搬进来之后有多重）。
+这三件事查完要做的一个决定：<strong>你要不要设保留窗口</strong>。默认是全都留着（<code>SUMIMI_RETENTION_DAYS=0</code> 的意思是永远留着）；设成天数，<code>sumimi prune</code>就会按它执行。按上面那些数，一个普通站点不需要；被爬虫爬的站点需要，而盘就是被那些撑满的。
 </p>
 <p>
-  <strong>要是你还没装：</strong>先装上，让它收一点流量，然后跑上面第一个检查 ——
-  <code>du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code> —— 再除以
-  <code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的页面浏览数。<strong>大约 21 字节</strong>
-  就说明部署是对的；如果出来是好几倍，说明你的设置里存了比行更多的东西 —— 而上面那六条主张讲的就是这一件事。
+还想往下读：<a href="/zh/storage/">六条原则的完整版本</a>（每一条一页，展开讲机制）·<a href="/zh/blog/">全部文章</a> ·<a href="/zh/blog/version-by-version/">存储是怎么一版一版变的</a>（每一版动了什么、动了多少）·<a href="/zh/blog/after-the-migration/">把 umami 的库搬过来</a>（别人的库搬进来之后有多重）。
+</p>
+<p>
+<strong>要是你还没装：</strong>先装上，让它收一点流量，然后跑上面第一个检查 —— <code>du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code> —— 再除以<code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的页面浏览数。<strong>大约 21 字节</strong>就说明部署是对的；如果出来是好几倍，说明你的设置里存了比行更多的东西 —— 而上面那六条主张讲的就是这一件事。
 </p>
     </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
   </div>
@@ -388,11 +244,11 @@ ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
       <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
       Sumimi 数咪咪
     </p>
-    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <p>Apache-2.0 许可。自托管、无 cookie、无遥测。</p>
     <ul>
-      <li><a href="../../">首页</a></li>
-      <li><a href="../../docs/">文档</a></li>
-      <li><a href="../../blog/">博客</a></li>
+      <li><a href="../../../">首页</a></li>
+      <li><a href="../../../docs/">文档</a></li>
+      <li><a href="../../../blog/">博客</a></li>
       <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
     </ul>
   </div>
