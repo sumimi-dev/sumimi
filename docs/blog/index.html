@@ -127,12 +127,22 @@
     <a href="where-the-properties-live/">where event properties live</a>,
     <a href="version-by-version/">how the storage changed version by version</a>,
     <a href="sumimi-lite/">the SQLite mode we measured and did not ship</a>,
-    <a href="the-macos-floor/">the macOS floor we support, and how we check it</a>.
+    <a href="the-macos-floor/">the macOS floor we support, and how we check it</a>,
+    <a href="the-linux-floor/">the Linux floor, and the three ways out of it</a>.
   </p>
 </div>
 
-<h2>All thirteen posts</h2>
+<h2>All fourteen posts</h2>
 <ul class="post-list">
+  <li class="post-item">
+    <p class="post-meta"><time datetime="2027-01-01">1 January 2027</time><span>9 min read</span></p>
+    <h2><a href="the-linux-floor/">Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols</a></h2>
+    <p>
+      <strong>After reading it you will know</strong> whether this affects you at all, why a
+      program built against our published engine refuses to start on an older Linux, what
+      the floor costs, and the one command that checks your own binary.
+    </p>
+  </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>9 min read</span></p>
     <h2><a href="the-macos-floor/">Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime, and that one lacks a symbol</a></h2>

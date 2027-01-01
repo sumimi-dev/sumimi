@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号</title>
+<meta name="description" content="链了预编译 C++ 引擎的二进制，会继承那个引擎编译时的 glibc。我们的 Linux 二进制要 glibc 2.38，于是 Debian 11、Debian 12 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响，因为容器自带 glibc。这里给你两条命令，判断你自己的二进制有没有事，底线要多少代价，以及三条出路。"">
+<link rel="canonical" href="https://sumimi.dev/zh/blog/the-linux-floor/"/>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sumimi 数咪咪">
+<meta property="og:title" content="Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号">
+<meta property="og:description" content="链了预编译 C++ 引擎的二进制，会继承那个引擎编译时的 glibc。我们的 Linux 二进制要 glibc 2.38，于是 Debian 11、Debian 12 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响，因为容器自带 glibc。这里给你两条命令，判断你自己的二进制有没有事，底线要多少代价，以及三条出路。"">
+<meta property="og:url" content="https://sumimi.dev/zh/blog/the-linux-floor/">
+<meta property="og:image" content="https://sumimi.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
+<meta property="article:published_time" content="2027-01-01">
+<meta property="article:author" content="Sumimi 数咪咪">
+<meta property="article:publisher" content="Sumimi 数咪咪">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号">
+<meta name="twitter:description" content="链了预编译 C++ 引擎的二进制，会继承那个引擎编译时的 glibc。我们的 Linux 二进制要 glibc 2.38，于是 Debian 11、Debian 12 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响，因为容器自带 glibc。这里给你两条命令，判断你自己的二进制有没有事，底线要多少代价，以及三条出路。">
+<meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号", "description": "链了预编译 C++ 引擎的二进制，会继承那个引擎编译时的 glibc。我们的 Linux 二进制要 glibc 2.38，于是 Debian 11、Debian 12 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响，因为容器自带 glibc。这里给你两条命令，判断你自己的二进制有没有事，底线要多少代价，以及三条出路。", "url": "https://sumimi.dev/zh/blog/the-linux-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-linux-floor/"}, "datePublished": "2027-01-01", "dateModified": "2027-01-01", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号", "item": "https://sumimi.dev/zh/blog/the-linux-floor/"}]}</script>
+
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-linux-floor/">
+<link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-linux-floor/">
+<link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-linux-floor/">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      <span>Sumimi</span>
+      <span class="brand-cn">数咪咪</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <ul>
+        <li><a href="../../">首页</a></li>
+        <li><a href="../../docs/">文档</a></li>
+        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <a class="lang-switch" href="../../../blog/the-macos-floor/" hreflang="en" aria-label="Switch to English">English</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+
+        <div class="post-head">
+      <p class="post-meta"><time datetime="2027-01-01">1 January 2027</time><span>9 min read</span></p>
+      <h1 class="page-title">Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号</h1>
+      <p class="page-lede">
+        <strong>在 Debian 11 上，一个程序可以在还没开始跑之前就失败，而报错指的是一个符号，不是你写错的那
+        一行。</strong>我们查清了原因、量出了底线，并给你两条命令，判断你自己的二进制有没有这个问题 —— 以及
+        跑它们之前要先装什么。
+      </p>
+    </div>
+
+    <article class="post-body">
+      <ul>
+        <li>
+          <strong>谁会受影响：</strong>下载我们的 Linux 二进制（<code>x86_64</code> 或 <code>aarch64</code>），
+          跑在 C 库比 glibc 2.38 老的机器上 ⇒ ⇒ 也就是 Debian 11 与 12、Ubuntu 18.04 / 20.04 / 22.04、
+          RHEL 8 与 9、CentOS 7。<strong>Alpine 是另一种失败</strong>：那边根本没有 glibc ⇒ ⇒ 缺的是加载器 ⇒ ⇒
+          报错是「not found」，不是一个版本号。
+        </li>
+        <li>
+          <strong>谁不受影响：</strong>容器镜像、macOS 与 Windows 的构建，以及 2024 年之后的 Linux 机器 ——
+          Ubuntu 24.04、Debian 13、Fedora 39 及更新。
+        </li>
+        <li>
+          <strong>状态：</strong>原因已确认，底线已量出。<strong>修法还没定</strong> ⇒ ⇒
+          三条路与各自的代价在下面 ⇒ ⇒ ⇒ ⇒ ⇒ 无论怎么定，底线都会写进
+          <a href="../../docs/install/">安装页</a> ⇒ ⇒ ⇒ ⇒ ⇒ 下一个版本就把它说明白。
+        </li>
+      </ul>
+
+      <h2>一条命令复现：跑不起来的程序长什么样</h2>
+      <p>
+        我们发布编好的 DuckDB 引擎是为了省编译时间：C++ 那一部分是
+        <strong>整个构建的 91–95%</strong> ⇒ ⇒ 16 核 Mac 上 2 分 24 秒，CI 里每个目标 11.5 到 20.8 分钟。
+        包里带着引擎的归档与链接说明，下游照着链就行。
+      </p>
+      <p>把我们发的 Linux 构建拿到一台 Debian 11 上跑。<strong>先装两个包</strong> —— 干净的 Debian 11 既没有解压
+      的工具，也没有读二进制的工具：</p>
+      <pre><code class="language-bash">apt-get install -y xz-utils binutils
+version=sumimi-v0.25.0-Linux-x86_64
+curl -sLO https://github.com/sumimi-dev/sumimi/releases/download/v0.25.0/$version.tar.xz
+tar xJf $version.tar.xz &amp;&amp; ./sumimi --version</code></pre>
+      <p>它没起来。加载器说：</p>
+      <pre><code class="language-text">./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by ./sumimi)
+./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.30' not found (required by ./sumimi)
+./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `CXXABI_1.3.13' not found (required by ./sumimi)
+./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.32' not found (required by ./sumimi)
+./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by ./sumimi)
+./sumimi: /lib/x86_64-linux-gnu/libc.so.6: weak version `GLIBC_2.39' not found (required by ./sumimi)</code></pre>
+      <p>
+        在 Debian 12（glibc 2.36）上，C++ 那几行没了，剩下的是一行：
+      </p>
+      <pre><code class="language-text">./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by ./sumimi)</code></pre>
+      <p>
+        <strong>这里头没有你的代码什么事。</strong>程序连第一条指令都没走到：动态加载器找不到它被链上的四个符号。
+        两个架构的表现一样 ⇒ ⇒ <code>aarch64</code> 那份要的是同样那几个库的同样几个版本。
+      </p>
+      <p>
+        <strong>当你看到程序还没打印任何东西就报 <code>version `GLIBC_2.3x' not found</code>，先看它是在什么系统上链
+        的，别先看你的代码。</strong>
+      </p>
+
+      <h2>两条底线：C 运行时与 C++ 运行时</h2>
+      <p>
+        报错里有两个库，它们有两条不同的底线。问二进制自己就是全部的检查 ⇒ ⇒ 一条命令，不靠猜：
+      </p>
+      <pre><code class="language-bash">objdump -T ./sumimi | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
+objdump -T ./sumimi | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -3</code></pre>
+      <p>我们的 Linux 二进制答：</p>
+      <pre><code class="language-text">GLIBC_2.39
+GLIBCXX_3.4.30
+CXXABI_1.3.13</code></pre>
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>库</th><th>是什么</th><th>我们要的</th><th>Debian 11 有</th><th>Debian 12 有</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>libc</code></td>
+            <td>C 运行时 —— 每个程序都链它</td>
+            <td><strong>glibc 2.38</strong>（还有 2.39 是弱的）</td>
+            <td>2.31</td>
+            <td>2.36</td>
+          </tr>
+          <tr>
+            <td><code>libstdc++</code></td>
+            <td>C++ 运行时 —— DuckDB 是 C++ 写的</td>
+            <td><strong>GLIBCXX_3.4.30</strong>（GCC 12）与 CXXABI_1.3.13</td>
+            <td>GLIBCXX_3.4.28（GCC 9）</td>
+            <td>GLIBCXX_3.4.30（GCC 12）</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+      <p>
+        ⇒ ⇒ **⇒ ⇒ 真正的底线不是一个数** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 而是一对** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+        **⇒ glibc 2.38 或更新，且 C++ 运行时来自 GCC 12 或更新** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+        **⇒ ⇒ ⇒ 也就是说 2023 年发布的 Debian 12 都不够格** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+        **⇒ ⇒ ⇒ 而 Debian 13（2025）与 Ubuntu 24.04（2024）够** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+      </p>
+      <p>
+        一个自托管产品的全部故事就在这一行里：<strong>我们支持的最新服务器，比大多数人还在跑的发行版还新。</strong>
+      </p>
+
+      <h2>为什么：链接的那个引擎是在更新的系统上编的</h2>
+      <p>
+        预编译的引擎是在 CI 的机器上编的，而那些机器比人们跑服务器的机器新。把一个静态归档链进程序，
+        你就把它的要求一并继承过来 —— 跟你继承一个头文件的版本要求一样。
+      </p>
+      <p>
+        这个症状在致命之前是看不见的：<code>ldd</code> 在库都够的机器上看不出什么不对，构建过了，测试过了，
+        二进制传上去了。而这个要求只在缺符号的机器上显形 —— 在那里它不是警告 ⇒ ⇒ 是加载器拒绝启动。
+      </p>
+      <p>
+        同一个机制在树的另一边也咬过我们，写在
+        <a href="../../zh/blog/the-macos-floor/">macOS 底线</a>那篇里：macOS 上引擎借的是系统的 C++ 运行时，
+        而 macOS 15 那份没有引擎要的符号。那边的修法是把运行时带进二进制里。
+        <strong>Linux 上的对应做法是：在你要支持的最老的系统上编译那个引擎</strong> ⇒ ⇒ 就是下面的第三条路。
+      </p>
+
+      <h2>容器不受影响，这不是碰巧</h2>
+      <p>
+        容器镜像<strong>在镜像里</strong>编那个引擎 ⇒ ⇒ 用的是 Debian bookworm ⇒ ⇒ ⇒ 所以镜像里那个二进制只要求
+        glibc 2.34（bookworm 自己提供 2.36），一个 <code>__isoc23_*</code> 符号也没有：
+      </p>
+      <pre><code class="language-bash">docker create --name sumimi ghcr.io/sumimi-dev/sumimi:0.25.0
+docker cp sumimi:/app/sumimi ./sumimi-in-image
+objdump -T ./sumimi-in-image | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
+# GLIBC_2.34</code></pre>
+      <p>
+        而容器不在乎宿主有多老：它自带 C 库，自带 C++ 运行时。<strong>跑在 Debian 11 宿主上的容器，跑的是同一个
+        在 Debian 11 上拒绝启动的二进制。</strong>
+      </p>
+      <p>
+        这就是那些我们够不着的机器的答案：<strong>容器是便携的那一种，单文件是快的那一种。</strong>我们也试过让
+        镜像也用那份预编译的引擎 ⇒ ⇒ ⇒ 镜像的构建能从 25 分钟降到 3 分钟 ⇒ ⇒ ⇒ 而它链不上，
+        原因正是这篇文章讲的：那份预编译要 glibc 2.38，而镜像的基础镜像是 2.36。
+      </p>
+
+      <h2>三条路的代价</h2>
+      <p>
+        底线是「我们支持谁」的决定，不只是技术问题。三条路，各自有各的代价：
+      </p>
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>路</th><th>做什么</th><th>代价</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>A · 把底线写进文档</strong></td>
+            <td>安装页里写明：Linux 二进制要 glibc 2.38 与 GCC 12 的 C++ 运行时。老机器用容器。</td>
+            <td>不用做任何东西。老机器需要 Docker。</td>
+          </tr>
+          <tr>
+            <td><strong>B · Linux 构建也自己编引擎</strong></td>
+            <td>像容器那样，在最老支持的基础镜像上编 amalgamation。底线随那个基础镜像走。</td>
+            <td>每个 Linux 目标的构建多约 20 分钟，而且构建要备着那个最老的基础镜像。</td>
+          </tr>
+          <tr>
+            <td><strong>C · 层 0 再发一份给老 glibc 的引擎</strong></td>
+            <td>层 0 在老基础镜像上再编一份发出来，Linux 构建链那一份。</td>
+            <td>层 0 的工作量，以及一份要一直维护的包。</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+      <p>
+        <strong>三条里有两条是同一件事</strong>：底线由引擎编译时所在的系统决定，别的都动不了它。A 不花钱，
+        把老机器交给 Docker；B 与 C 把单文件给老机器换回来，价钱是一个更慢的构建，或多一个包。
+      </p>
+
+      <h2>两条命令判断你的二进制有没有事</h2>
+      <p>
+        <strong>这个检查就一条命令，C 运行时与 C++ 运行时各问一次。</strong>
+      </p>
+
+      <p>
+        在发布一个链了预编译引擎的二进制之前，先问它要什么 —— 在将要跑它的那台机器上，以及在你支持的最老那台上：
+      </p>
+      <pre><code class="language-bash"># 二进制要什么（只算硬要求）
+objdump -T ./your-binary | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
+
+# 它要的 C++ 运行时
+objdump -T ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -1
+
+# 这台机器有什么
+ldd --version | head -1</code></pre>
+      <p>
+        第一个数跟最后一个数比：二进制要的<strong>硬</strong> glibc 这台机器没有，它在这里就起不来。
+        <code>grep &#x27; DF &#x27;</code> 是关键 —— 弱引用（清单里的 <code>w</code>）是偏好不是要求，而一个二进制
+        两种都带。
+      </p>
+      <p>
+        C++ 运行时是第二条底线，有它自己的版本号，也是大家会忘的：一台机器可以有 glibc 2.38，却缺
+        <code>GLIBCXX_3.4.30</code>。
+      </p>
+      <p>
+        同样的检查，在目标机器上是
+        <code>readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1</code>；C++ 运行时那条是
+        <code>strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -V | tail -1</code> ——
+        第二条是大家会忘的，因为 C++ 的符号是另一条底线，有它自己的版本号。
+      </p>
+
+      <h2>现在就能做：两条路，都不用等</h2>
+      <p>
+        如果你在跑服务器的机器比较老，今天有两个动作，两个都不用等我们：
+      </p>
+      <ul>
+        <li>
+          <strong>跑容器</strong> ⇒ ⇒ 它自带 C 库与 C++ 运行时，宿主多老就不重要了：
+          <pre><code class="language-bash">docker run -d --name sumimi \\
+  --restart unless-stopped \\
+  -p 3000:3000 -p 443:443 \\
+  -v sumimi-data:/data \\
+  ghcr.io/sumimi-dev/sumimi:latest</code></pre>
+          <p>
+            同一个标签下有 <code>linux/amd64</code> 与 <code>linux/arm64</code> 两个架构，而且每次发布都要过一遍检查：
+            拉下来、起起来、登录、建站、发一条事件、问出数字。管理员密码打在容器的日志里 ——
+            <code>docker logs sumimi</code> —— 因为新装的实例总得有一个。
+          </p>
+        </li>
+        <li>
+          <strong>在那台机器上从源码编</strong> ⇒ ⇒ 默认的构建会在你编的地方编那个引擎，于是二进制继承的是
+          <em>你的</em>系统的库：
+          <pre><code class="language-bash">git clone https://github.com/sumimi-dev/sumimi
+cd sumimi &amp;&amp; cargo build --release
+# 二进制在 target/release/sumimi</code></pre>
+          <p>
+            在小机器上大约二十分钟 —— C++ 那个引擎是整个构建的 91–95% —— 而结果能跑在那台机器上，也能跑在比它更老的
+            机器上。
+          </p>
+          <p>
+            如果你是在写自己的程序、用我们的引擎而不是跑我们这个产品，那么同一条底线是一个 feature：
+            <pre><code class="language-bash"># Cargo.toml
+duckdb = { package = "duckdbx", version = "0.1", features = ["bundled"] }</code></pre>
+          </p>
+        </li>
+      </ul>
+      <p>
+        如果你还是要用那份预编译的引擎：<strong>在你支持的最老的系统上构建</strong>，不是在你手边最新的那台上。
+        这个要求是由引擎在哪台机器上编出来的决定的，在新机器上测多久都测不出来。
+      </p>
+    </article>
+
+    <p class="footnote">
+      <strong>关于这篇。</strong>文里每个数都是在 v0.25.0 发布的产物与镜像上量的：Linux 二进制从发布页下载，
+      失败在 Debian 11（glibc 2.31）与 Debian 12（glibc 2.36）的容器里复现，而要求是用
+      <code>objdump -T</code> 从二进制里读出来的。跟踪在
+      <a href="https://github.com/sumimi-dev/mneme/issues/531">mneme #531</a>；引擎包在
+      <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a>；macOS 那一段是
+      <a href="../../zh/blog/the-macos-floor/">macOS 底线</a>。第三方的名字只是提及。
+    </p>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-mark">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
+      Sumimi 数咪咪
+    </p>
+    <p>Apache-2.0 许可。自托管、无 cookie、无遥测。</p>
+    <ul>
+      <li><a href="../../">首页</a></li>
+      <li><a href="../../docs/">文档</a></li>
+      <li><a href="../../blog/">博客</a></li>
+      <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

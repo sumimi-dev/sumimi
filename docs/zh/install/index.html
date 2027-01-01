@@ -173,6 +173,13 @@ docker run -d --name sumimi -p 3000:3000 -v sumimi-data:/data sumimi:local</code
     <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-linux-amd64.tar.xz | tar xJ
 ls -l</code></pre>
     <p>你现在应该能看到 <code>sumimi</code>、<code>sumimi-server</code> 和 <code>sumimi-client</code> 两个符号链接、<code>js/</code> 和 <code>docs/</code>。</p>
+    <p>
+      <strong>Linux 产物需要什么：</strong>glibc 2.38 或更新的 C 库，以及 GCC 12 或更新的 C++
+      运行时（<code>GLIBCXX_3.4.30</code>）⇒ ⇒ 也就是 Ubuntu 24.04、Debian 13、
+      Fedora 39 及更新。<strong>在更老的发行版上程序起不来</strong>，而且它会告诉你它要哪个版本 ⇒ ⇒
+      那台机器上用<a href="../../zh/blog/the-linux-floor/">容器镜像</a>吧，它自带那些库 ⇒ ⇒ ⇒
+      <a href="../../zh/blog/the-linux-floor/">底线那篇</a>里有查一个二进制的两条命令，以及三条出路。
+    </p>
 
     <h3>macOS（Apple silicon）</h3>
     <pre class="shell"><code>curl -fsSL https://github.com/sumimi-dev/sumimi/releases/latest/download/sumimi-macos-arm64.tar.xz | tar xJ</code></pre>
