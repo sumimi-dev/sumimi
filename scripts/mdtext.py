@@ -36,11 +36,31 @@ def visible(text):
     return text.strip(" *`[]()")
 
 
+# **The punctuation that hugs its neighbour** ⇒ ⇒ ⇒ — no space around it ⇒
+# ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+HUG = set("（）、。；：！？「」【】《》")
+
+
+def needs_space(before, after):
+    """Whether two words are separated by a space ⇒ ⇒ ⇒.
+
+    A Chinese sentence has no spaces in it ⇒ ⇒ ⇒ ⇒, but a Chinese word and a
+    Latin one do ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and the punctuation hugs whatever is next
+    to it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    """
+    if before in HUG or after in HUG:
+        return False
+    if is_cjk(before) and is_cjk(after):
+        return False
+    return True
+
+
 def join(parts):
     """The lines of one piece of text — joined the way the language wants.
 
-    A space goes between two words of the Latin kind ⇒ ⇒ ⇒ and nowhere else
-    ⇒ ⇒ ⇒ ⇒ — a Chinese sentence does not have spaces in it ⇒ ⇒ ⇒ ⇒ ⇒.
+    A space goes between a Chinese word and a Latin one ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ and
+    between two Latin words ⇒ ⇒ ⇒ ⇒ ⇒ ⇒; it does not go inside a Chinese
+    sentence ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
     """
     if isinstance(parts, str):
         parts = parts.split("\n")
@@ -58,7 +78,7 @@ def join(parts):
             # **An em dash** ⇒ ⇒ ⇒ — the house style puts a space after it
             # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
             out += " " + part
-        elif before and after and not is_cjk(before) and not is_cjk(after):
+        elif before and after and needs_space(before, after):
             out += " " + part
         else:
             out += part
@@ -82,6 +102,20 @@ def protect(text):
 def restore(text, store):
     """The links and the code spans — put back."""
     return re.sub(r"\x00(\d+)\x00", lambda m: store[int(m.group(1))], text)
+
+
+def space_cjk(text):
+    """The space between a Chinese word and a Latin one ⇒ ⇒ ⇒.
+
+    The Chinese pages put one space there ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — the whole site
+    does ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and the punctuation hugs its neighbour ⇒ ⇒ ⇒
+    ⇒ ⇒ ⇒.
+    """
+    text = re.sub(r"([\u4e00-\u9fff])([A-Za-z0-9`\[\(])", r"\1 \2", text)
+    text = re.sub(r"([A-Za-z0-9`\]\)])([\u4e00-\u9fff])", r"\1 \2", text)
+    text = re.sub(r"([（），。；：！？、「」【】])\s+", r"\1", text)
+    text = re.sub(r"\s+([），。；：！？、「」【】])", r"\1", text)
+    return text
 
 
 def wrap(text, width=WIDTH):

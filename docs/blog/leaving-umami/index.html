@@ -120,7 +120,10 @@ Two sentences, because you do not need the mechanism to make the decision. A row
 So my question stopped being "which analytics tool should I use" and became "which storage engine". If the same 20 GB disk could hold <strong>seventy-two years of history instead of 1.25 years</strong>, then the pruning chore would disappear — and something else would appear in its place: a history long enough to be worth reading.
 </p>
 <div class="callout tip">
-<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>One line: my PostgreSQL disk ÷ 50 is roughly what the same history weighs after the move.</strong></p>
+<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>What the number actually is</strong></p>
+<p>
+<strong>One line: my PostgreSQL disk ÷ 50 is roughly what the same history weighs after the move.</strong>
+</p>
 <p>
 <strong>On a 20 GB disk running a few small sites, the 1.25 years of history that used to fill it now take seventy-two years</strong> — 1.25 years times the 57.5× the whole database takes. The factor moves with how repetitive my URLs and titles are: <strong>50×</strong> at the conservative end, 85× at the other, and the sites in question sit at the conservative end. The point is not the multiplier; the point is that the disk stopped being the thing I think about.
 </p>

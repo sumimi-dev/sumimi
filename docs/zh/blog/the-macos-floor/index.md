@@ -12,7 +12,7 @@ lede: **在 macOS 15 上，程序可能连启动都做不到，而报错指向�
 - **不受影响：**Sumimi 自身、Linux 自托管、浏览器端。Sumimi 的 macOS 产物已在
   macOS 15.7.7 上实测通过：写库、读回、查询都正常。
 - **状态：**根因已确认、代价已量化、方案已定，**尚未进入任何发行版**；跟踪与验收
-  清单见[duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3)。
+  清单见 [duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3)。
 
 ## 一条命令就能复现：程序起不来时长什么样
 
@@ -44,13 +44,13 @@ dyld[8554]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
 链接同一个包时失败点更靠后 —— 该符号在这条路径上是延迟绑定，程序得以加载，随后
 在首次调用时崩溃。结局相同：跑不了。
 
-**看到 `std::__1::` 开头的 `Symbol not found`，先去看 C++运行时的版本，而不是回头翻自己的代码。**
+**看到 `std::__1::` 开头的 `Symbol not found`，先去看 C++ 运行时的版本，而不是回头翻自己的代码。**
 
 ## 三层原因：符号缺失、运行时借错了地方、底线失控
 
 ### 一、引擎依赖一个 macOS 15 未提供的符号
 
-DuckDB 以 C++ 实现。引擎归档里有 **66 处未定义引用**，全部指向`std::__1::__hash_memory` —— C++ 标准
+DuckDB 以 C++ 实现。引擎归档里有 **66 处未定义引用**，全部指向 `std::__1::__hash_memory` —— C++ 标准
 库的内部符号：
 
 ```bash
@@ -117,8 +117,8 @@ arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SD
 包增加 408 KB（两个归档各自压过后的和，单条 xz 流会更小），相对 13.6 MB 的包体
 积约 3%。链接后的产物体积基本不变：我们自己发的产物内部本就带一份 C++ 运行时。
 运行时进二进制本身也不是体积灾难 —— 同一个源程序两种链法，Apple 链接器链出来
-61,170,184 字节、zig 链出来 59,174,432 字节（两者不只差运行时，链接器与链接方式
-也不同，这个差值不能全算在运行时头上）。
+61,170,184 字节、zig 链出来 59,174,432 字节（两者不只差运行时，链接器与链接方
+式也不同，这个差值不能全算在运行时头上）。
 
 方案可验证：随包分发的运行时是构建工具链从 LLVM 的 libc++ 源码编出来的，那份
 `libc++.a` 里确实有这个符号 —— `nm -g libc++.a | grep -c __hash_memory` 得 63。不涉及许可：苹果的 SDK 一件也没有再分发。
@@ -148,7 +148,7 @@ otool -l your-binary | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
 
 - `LC_BUILD_VERSION` 里，`minos` 是编译器部署目标，也就是你声称支持的最老 macOS；`sdk` 是编译时用的
   SDK 版本。
-- 老的 Xcode 写的是 `LC_VERSION_MIN_MACOSX`，字段名不同（`version`与 `sdk`），别把空输出当成「没问题」。
+- 老的 Xcode 写的是 `LC_VERSION_MIN_MACOSX`，字段名不同（`version` 与 `sdk`），别把空输出当成「没问题」。
 
 dyld 那句「built for macOS 27.3 which is newer than running OS」说的是
 **minos**，不是 sdk；它只是提示，不是拒绝 —— 真正让程序起不来的，是缺失的运行
@@ -179,7 +179,7 @@ dyld 那句「built for macOS 27.3 which is newer than running OS」说的是
   我们发出去的 macOS 产物就是这么编的，sumimi 0.22.0 在 macOS 15.7.7 上实测跑通
   。
 
-修复进度与验收清单在[duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3)：下一版包会自带 C++ 运行时，并把七步检查做满。
+修复进度与验收清单在 [duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3)：下一版包会自带 C++ 运行时，并把七步检查做满。
 
 ---
 

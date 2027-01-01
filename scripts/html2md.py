@@ -25,7 +25,16 @@ import sys
 from html.parser import HTMLParser
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from mdtext import columns, is_cjk, join, protect, restore, visible, wrap  # noqa: E402
+from mdtext import (  # noqa: E402
+    columns,
+    is_cjk,
+    join,
+    protect,
+    restore,
+    space_cjk,
+    visible,
+    wrap,
+)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -102,6 +111,7 @@ def paragraph(text, indent=""):
     """A paragraph — folded, and indented."""
     protected, store = protect(text)
     text = restore(join(protected.split("\n")), store).strip()
+    text = space_cjk(text)
     if not text:
         return ""
     protected, store = protect(text)
@@ -217,7 +227,7 @@ def table_block(node, indent):
         for cell in row.children:
             if isinstance(cell, Node) and cell.tag in ("td", "th"):
                 cells.append(
-                    join(inline(cell)).strip().replace("|", "\\|")
+                    space_cjk(join(inline(cell)).strip()).replace("|", "\\|")
                 )
         if cells:
             rows.append(cells)

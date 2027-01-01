@@ -198,7 +198,7 @@ def render(lines):
             continue
         # **a callout** — a quote
         if line.startswith("> "):
-            block = []
+            block = [line[2:] if len(line) > 1 else ""]
             while index < len(lines) and (
                 lines[index].startswith("> ") or lines[index].strip() == ">"
             ):
@@ -216,7 +216,7 @@ def render(lines):
         # **a paragraph** — the lines until the next block
         para = [line.strip()]
         while index < len(lines) and lines[index].strip() and not re.match(
-            r"^(```|\||[-*] |\d+\. |#|---$)", lines[index]
+            r"^(```|\||[-*] |\d+\. |#|>|---$)", lines[index]
         ):
             para.append(lines[index].strip())
             index += 1

@@ -60,18 +60,18 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-03">2026 年 12 月 3 日</time><span>约 11 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 11 分钟</span></p>
       <h1 class="page-title">事件行从 44.44 字节缩到 16.26 字节（−63%）—— 我们发过的每一次存储改动，以及它的代价</h1>
       <p class="page-lede">
-<strong>从 v0.5 到 v0.8，每一版都只改了数据形状里的一件事（v0.8 一次改了不止一件），而每一件都在动手之前量过：同样的流量、同一块盘上，事件行从 44.44 字节缩到16.26 字节，−63%。</strong>这一篇是那笔累计的账：<strong>v0.5 → v0.8</strong>，五个版本，每次从盘上拿掉多少字节、又付了什么价钱 —— 包括那一次让事情变差的改动。<strong>你现在装的版本可以自己查</strong>：每一行都带着 <code>ver</code> 那一列（这一篇反复回到它）。
+<strong>从 v0.5 到 v0.8，每一版都只改了数据形状里的一件事（v0.8 一次改了不止一件），而每一件都在动手之前量过：同样的流量、同一块盘上，事件行从 44.44 字节缩到 16.26 字节，−63%。</strong>这一篇是那笔累计的账：<strong>v0.5 → v0.8</strong>，五个版本，每次从盘上拿掉多少字节、又付了什么价钱 —— 包括那一次让事情变差的改动。<strong>你现在装的版本可以自己查</strong>：每一行都带着 <code>ver</code> 那一列（这一篇反复回到它）。
       </p>
     </div>
 
     <article class="post-body">
 <ul>
 <li><strong>受影响：</strong>所有自托管并且盘不够用的人，尤其是「一个实例管很多站」（v0.5.4）与「报表要按属性筛」（v0.7）的那两类。从 v0.5 到 v0.8，数据的形状一共改了六次，每一次改动都在动手之前量过。</li>
-<li><strong>不受影响：</strong>只有一个站、又从不按属性筛的实例。v0.5.4 对它几乎没有影响—— 缓存只有在一个实例管很多站的时候才掉下来 —— 而 v0.7 那一处亏的（按属性筛的报表从0.6 ms 变成 6.5 ms）根本不会发生。盘与读都还够用的话，这一页上没有什么急事。</li>
-<li><strong>当前状态：</strong>v0.5 到 v0.8 都已发布、都量过；<strong>v0.9 还没有发布</strong>（最新的一版是v0.8.0），读这一侧有方向也有计划，但<strong>没有时间表，也没有可测的加速倍数</strong>。每一版自己的「改前对改后」可比，跨版本的绝对体积不可比。<strong>今天值得做的一件事是量一量自己的盘</strong> —— 末尾那三条命令。</li>
+<li><strong>不受影响：</strong>只有一个站、又从不按属性筛的实例。v0.5.4 对它几乎没有影响 —— 缓存只有在一个实例管很多站的时候才掉下来 —— 而 v0.7 那一处亏的（按属性筛的报表从 0.6 ms 变成 6.5 ms）根本不会发生。盘与读都还够用的话，这一页上没有什么急事。</li>
+<li><strong>当前状态：</strong>v0.5 到 v0.8 都已发布、都量过；<strong>v0.9 还没有发布</strong>（最新的一版是 v0.8.0），读这一侧有方向也有计划，但<strong>没有时间表，也没有可测的加速倍数</strong>。每一版自己的「改前对改后」可比，跨版本的绝对体积不可比。<strong>今天值得做的一件事是量一量自己的盘</strong> —— 末尾那三条命令。</li>
 </ul>
 <h2>这里的每个数只在同一轮里可比 —— 怎么读</h2>
 <p>
@@ -91,7 +91,7 @@
 </p>
 <h2>v0.5 —— 引擎赢了盘，输了内存</h2>
 <p>
-第一版决定的是事实数据由哪个引擎来存：DuckDB 对 SQLite，同一份三年历史（<strong>6,227,088 次浏览与 1,026,291 个事件</strong>），同一台机器各装一遍，同样的负载。<strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong> —— 那笔取舍不是「哪个引擎更好」，而是盘上与延迟换内存，而内存正是小机器最缺的那一样。<strong>这一节的四个数与完整的四个后端对照</strong>，在<a href="/zh/blog/why-four-backends/">四个存储后端</a>那一篇里讲得更细（那里还有 SQLite、PostgreSQL、ClickHouse），这一页不再重复。
+第一版决定的是事实数据由哪个引擎来存：DuckDB 对 SQLite，同一份三年历史（<strong>6,227,088 次浏览与 1,026,291 个事件</strong>），同一台机器各装一遍，同样的负载。<strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong> —— 那笔取舍不是「哪个引擎更好」，而是盘上与延迟换内存，而内存正是小机器最缺的那一样。<strong>这一节的四个数与完整的四个后端对照</strong>，在 <a href="/zh/blog/why-four-backends/">四个存储后端</a> 那一篇里讲得更细（那里还有 SQLite、PostgreSQL、ClickHouse），这一页不再重复。
 </p>
 <p>
 <strong>因为内存要一起管住，接下来几版动的都是数据的形状。</strong>
@@ -110,7 +110,7 @@
 </table>
 </div>
 <p>
-<strong>第三行是缓存，不是速度。</strong>「buffer manager」是数据库自己管缓存的那部分 —— 它把读过的数据留在内存里，下一次同一段数据就不用再从盘上读。<strong>那个 211 → 39 MB是这么来的</strong>：一个文件装所有站的时候，那份缓存里会攒下<strong>所有站的行</strong>（查一个站也把别的站读进来了）；一个站一个文件之后，<strong>每个站的缓存只装它自己那个站</strong>，而每个站的数据量小得多 —— 所以缓存总量掉到 39 MB。<strong>你只跑一个站的话，这一版对你几乎没有影响</strong>；它是给「一个实例管很多站」的人省内存的。
+<strong>第三行是缓存，不是速度。</strong>「buffer manager」是数据库自己管缓存的那部分 —— 它把读过的数据留在内存里，下一次同一段数据就不用再从盘上读。<strong>那个 211 → 39 MB 是这么来的</strong>：一个文件装所有站的时候，那份缓存里会攒下<strong>所有站的行</strong>（查一个站也把别的站读进来了）；一个站一个文件之后，<strong>每个站的缓存只装它自己那个站</strong>，而每个站的数据量小得多 —— 所以缓存总量掉到 39 MB。<strong>你只跑一个站的话，这一版对你几乎没有影响</strong>；它是给「一个实例管很多站」的人省内存的。
 </p>
 <p>
 <strong>而那个速度来自「表是按站的」，不是「实例是按站的」</strong>：<strong>一个实例把所有站都挂着，与一个站一个实例一样快</strong> —— 所以「每个站一个文件」不是一个站一个进程，仍然是<strong>一个进程</strong>。
@@ -138,7 +138,7 @@
 同一版还带来了<strong>归档</strong>（Parquet 冷层 · 报表就地读它 · 分片带着 Iceberg 要的字段 id，<strong>它是一张标准表，不是一个私有格式</strong>）与 <strong><code>ver</code> 那一列</strong>。
 </p>
 <p>
-<strong>整件事就是 id：同样的流量、同一块盘，每一行便宜了 63%。</strong>
+<strong>id 的布局改一次，这块盘上的每一行便宜 63%。</strong>
 </p>
 <h2>v0.7 —— 属性搬进事件行，盘上省 97.3%</h2>
 <p>
@@ -160,7 +160,7 @@
 <strong>三样里两样是赚的，那一样是亏的，而且那正是已知的那一样</strong>：属性表是窄的，在它上面过滤只读那张小表的两个列；在 map 上过滤要读事实表的那一列。
 </p>
 <p>
-<strong>那张表里的百分数是对着 EAV 属性表算的</strong> —— 同样的属性放在它们自己的一张表里。若对着 ClickHouse <strong>默认的 LZ4</strong> 那个形状算（2,355,659 B），三个 map 是<strong>559,022 B，−76.3%</strong>。两个分母，两个数；都是同一轮量出来的。
+<strong>那张表里的百分数是对着 EAV 属性表算的</strong> —— 同样的属性放在它们自己的一张表里。若对着 ClickHouse <strong>默认的 LZ4</strong> 那个形状算（2,355,659 B），三个 map 是 <strong>559,022 B，−76.3%</strong>。两个分母，两个数；都是同一轮量出来的。
 </p>
 <p>
 而<strong>写也从一个请求变成一个</strong>。
@@ -173,7 +173,7 @@
 三件事，都在数据的形状里，<strong>都在动手之前量过</strong>：
 </p>
 <ul>
-<li><strong><code>user_id</code> → <code>distinct_id</code></strong> —— 站主自己的那个 id<strong>按发来的样子存</strong>，不再存成它的哈希（Umami那个名字也照收）；</li>
+<li><strong><code>user_id</code> → <code>distinct_id</code></strong> —— 站主自己的那个 id <strong>按发来的样子存</strong>，不再存成它的哈希（Umami 那个名字也照收）；</li>
 <li><strong><code>country</code> / <code>region</code> → <code>region</code> / <code>subdivision</code></strong> —— 那几列地理列不再替地方下判断，<strong>码按地理库给的存</strong>；</li>
 <li><strong><code>has_props</code> 变成一个整数</strong> —— 属性在<strong>哪一层</strong>（0 没有 · 1 事件 · 2 会话 · 3 访问），外加一个 <code>props_mask</code> 列，给站自己的加速位留着。</li>
 </ul>
@@ -190,7 +190,7 @@
 </table>
 </div>
 <p>
-<strong>那个键值分片的十分之一左右</strong>。<strong>第一行与第三行量的是两样不同的东西</strong>：第一行是一个 Parquet 分片的字节，第三行是开了冷层的整个实例。那张表的三行都是改键那一轮的数，但<strong>它们量在不同的对象上，所以那两个百分数不是同一次量测，谁也不是谁</strong>。四后端对照里的 50.8 MB 又是另一轮，与它们都不能逐项比。那个故事的其余部分（<strong>为什么同一个键在 DuckDB 自己的存储里只值 1.6%</strong>）在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里。
+<strong>那个键值分片的十分之一左右</strong>。<strong>第一行与第三行量的是两样不同的东西</strong>：第一行是一个 Parquet 分片的字节，第三行是开了冷层的整个实例。那张表的三行都是改键那一轮的数，但<strong>它们量在不同的对象上，所以那两个百分数不是同一次量测，谁也不是谁</strong>。四后端对照里的 50.8 MB 又是另一轮，与它们都不能逐项比。那个故事的其余部分（<strong>为什么同一个键在 DuckDB 自己的存储里只值 1.6%</strong>）在 <a href="/zh/blog/the-sort-key/">排序键那一篇</a> 里。
 </p>
 <p>
 <strong>那个键值一个 Parquet 分片的十分之一左右，也把 99.9% 的访问变成一串；它量的却是另一个对象，两个百分数不能混着用。</strong>
@@ -206,10 +206,10 @@
 <strong>为什么是索引而不是别的办法，一句话：分析需求是发散的。</strong>你事先猜不出自己要问什么，所以不能把数据按某一种问法设计好（那是把一个查询固化进数据），于是每多一种问法就多配一个索引。<strong>数据该怎么存还是怎么存</strong>。
 </p>
 <p>
-<strong>对你意味着什么：</strong> 面板变快这件事有方向、有计划，但<strong>还没有时间表，也没有可测的加速倍数</strong>。<strong>今天能拿到的数仍然是这一页表里的那些</strong> —— 别拿某一版单独的那一对去推 v0.9 会是什么样。<strong>如果你现在就嫌读慢</strong>，能立刻做的是换 ClickHouse（summary 快 4.3 倍，代价是写入慢 12 倍），见<a href="/zh/blog/why-four-backends/">四个存储后端</a>那一篇。
+<strong>对你意味着什么：</strong> 面板变快这件事有方向、有计划，但<strong>还没有时间表，也没有可测的加速倍数</strong>。<strong>今天能拿到的数仍然是这一页表里的那些</strong> —— 别拿某一版单独的那一对去推 v0.9 会是什么样。<strong>如果你现在就嫌读慢</strong>，能立刻做的是换 ClickHouse（summary 快 4.3 倍，代价是写入慢 12 倍），见 <a href="/zh/blog/why-four-backends/">四个存储后端</a> 那一篇。
 </p>
 <p>
-<strong>别等 v0.9：它没有发布，也没有可测的加速倍数，今天能做的取舍是冷层或者ClickHouse，两件都是明码标价。</strong>
+<strong>别等 v0.9：它没有发布，也没有可测的加速倍数，今天能做的取舍是冷层或者 ClickHouse，两件都是明码标价。</strong>
 </p>
 <h2>累计的那笔账，一版一行</h2>
 <p>
@@ -229,10 +229,10 @@
 </p>
 <h2>盘上那些赢来自数据的形状，不是引擎</h2>
 <p>
-每一版的数都在<strong>它自己那一轮 · 它自己那份数据</strong>上量的 —— <strong>跨版本的体积不可比，只有每一版自己的改前对改后可比</strong>。方法写在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里，原始输出在公开仓的<a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里，每一版的发布说明里也带着它自己的数。
+每一版的数都在<strong>它自己那一轮 · 它自己那份数据</strong>上量的 —— <strong>跨版本的体积不可比，只有每一版自己的改前对改后可比</strong>。方法写在 <a href="/zh/blog/the-sort-key/">排序键那一篇</a> 里，原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里，每一版的发布说明里也带着它自己的数。
 </p>
 <p>
-而整张表有一句要记住：<strong>盘上那些赢，来自数据的形状，不是来自引擎。</strong>id 是 63%，属性是 97.3%，键是 8.5% —— <strong>换成另一个数据库引擎不会让你省下这些；是数据长什么样省下来的。</strong>
+而整张表有一句要记住：<strong>盘上那些赢，来自数据的形状，不是来自引擎。</strong>id 是 63% ，属性是 97.3%，键是 8.5% —— <strong>换成另一个数据库引擎不会让你省下这些；是数据长什么样省下来的。</strong>
 </p>
 <h2>今天量一量自己的盘 —— 三条命令</h2>
 <p>
@@ -247,7 +247,7 @@
 <strong>那就是你的行存储有多重。</strong>
 </p>
 <ul>
-<li><strong>把它换算成「每次页面浏览多少字节」</strong>：<code>sumimi summary &lt;site&gt; --from 365d</code>给你一年的页面浏览数 —— 取<strong>Pageviews</strong> 那一行，不是 <strong>Views</strong> 那一行（<code>sumimi websites</code> 先列站 id）。<strong>盘 ÷ 页面浏览数 = 你自己的「每浏览」。</strong>默认的 DuckDB + 冷层应该在 <strong>21 字节</strong>附近；<strong>不开冷层</strong>的话是<strong>50 字节</strong>附近 —— <strong>差的那一半就是冷层还没开</strong>。</li>
+<li><strong>把它换算成「每次页面浏览多少字节」</strong>：<code>sumimi summary &lt;site&gt; --from 365d</code> 给你一年的页面浏览数 —— 取 <strong>Pageviews</strong> 那一行，不是 <strong>Views</strong> 那一行（<code>sumimi websites</code> 先列站 id）。<strong>盘 ÷ 页面浏览数 = 你自己的「每浏览」。</strong>默认的 DuckDB + 冷层应该在 <strong>21 字节</strong>附近；<strong>不开冷层</strong>的话是 <strong>50 字节</strong>附近 —— <strong>差的那一半就是冷层还没开</strong>。</li>
 </ul>
 <pre><code class="language-bash">sumimi websites
 sumimi summary &lt;site&gt; --from 365d</code></pre>
@@ -260,14 +260,14 @@ sumimi summary &lt;site&gt; --from 365d</code></pre>
 </ul>
 <pre><code class="language-sql">SELECT ver, count(*) … GROUP BY ver</code></pre>
 <ul>
-<li><strong>档（tier）是你量测时的选择，不是产品里的一个开关</strong> —— 你在产品里看不到「我在full 档」。<strong>你能看到的是 <code>ver</code>，也就是你的行是什么时候写的。</strong></li>
+<li><strong>档（tier）是你量测时的选择，不是产品里的一个开关</strong> —— 你在产品里看不到「我在 full 档」。<strong>你能看到的是 <code>ver</code>，也就是你的行是什么时候写的。</strong></li>
 </ul>
 <h3>三 · 我该做什么决定</h3>
 <ul>
-<li><strong>盘紧：先开冷层</strong>（省 58% 的行存储），见<a href="/zh/blog/why-four-backends/">四个存储后端</a>那一篇的「怎么把冷层打开」。<strong>那通常比换引擎划算得多。</strong></li>
+<li><strong>盘紧：先开冷层</strong>（省 58% 的行存储），见 <a href="/zh/blog/why-four-backends/">四个存储后端</a> 那一篇的「怎么把冷层打开」。<strong>那通常比换引擎划算得多。</strong></li>
 <li><strong>要做按属性的筛选：记住 v0.7 那一处亏的</strong>：属性过滤从 0.6 ms 变成 6.5 ms（因为属性现在住在事实表那一列里）。<strong>不打算按属性筛的话，这一处对你没有影响。</strong></li>
 <li><strong>嫌读慢，就别等 v0.9</strong>：它还没发布，也没有可测的加速倍数。<strong>今天能立刻做的是换 ClickHouse</strong>（summary 快 4.3 倍，写入慢 12 倍），或者开冷层但接受读变慢 —— <strong>两件都是明码标价的交易。</strong></li>
-<li><strong>想知道每一版还欠什么</strong>：每一版的发布说明里都带着它自己的数，在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a>里。</li>
+<li><strong>想知道每一版还欠什么</strong>：每一版的发布说明里都带着它自己的数，在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a> 里。</li>
 </ul>
 <p>
 所以：今天就跑那三条命令，盘除以页面浏览数，拿结果与这一页的数比一比。

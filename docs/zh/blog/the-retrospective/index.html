@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-05">2026 年 12 月 5 日</time><span>约 6 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
       <h1 class="page-title">你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样</h1>
       <p class="page-lede">
 <strong>你的分析数据在盘上应该是每次页面浏览 21 字节左右，而下面六条主张，每一条都是把它压到这个数的实测。</strong>一个网站分析产品要存的东西是<strong>只增不改</strong>的 —— 这件事决定了后面几乎所有的选择：怎么排、怎么压、怎么查、什么时候敢删。下面六条是我们用实测定下来的，每一条后面都有数。
@@ -69,7 +69,7 @@
 
     <article class="post-body">
 <p>
-你在小 VPS 上跑 Sumimi 时，决定你半夜能不能睡着的那个数，是每次页面浏览要在盘上花多少字节。<strong>开着冷层，我们的是每次页面浏览 21 字节</strong> —— 而下面六条主张就是走到这个数的路。这个数背后要决定的是一件很具体的事：<strong>这些事件数据在你的盘上到底长什么样</strong>；这个决定往下会推出很多别的决定 —— 要不要加索引、能不能换引擎、备份要备什么、什么时候可以放心删热层。每一条主张都是一句能被检验的话、一个支撑它的数，以及一个写着完整实验的入口。你不需要读完那六篇才能用我们的产品；但如果你想判断我们某个设计是不是拍脑袋的，这六条就是答案。
+你在小 VPS 上跑 Sumimi 时，决定你半夜能不能睡着的那个数，是每次页面浏览要在盘上花多少字节。<strong>开着冷层，我们的是每次页面浏览 21 字节</strong> —— 而下面六条主张就是走到这个数的路。这个数背后要决定的是一件很具体的事：<strong>这些事件数据在你的盘上到底长什么样</strong>；这个决定定了，后面几件就跟着定了：要不要加索引、能不能换引擎、备份要备什么、什么时候可以放心删热层。每一条主张都是一句能被检验的话、一个支撑它的数，以及一个写着完整实验的入口。你不需要读完那六篇才能用我们的产品；但如果你想判断我们某个设计是不是拍脑袋的，这六条就是答案。
 </p>
 <ul>
 <li><strong>受影响的是谁：</strong>在小机器上跑这个产品的人 —— 512 MB 内存、20 GB 磁盘。如果你担心的是盘被写满，看<strong>存储</strong>那一行；如果你担心的是进程因为占内存太多被杀掉，看<strong>内存</strong>那一行 —— 而它恰恰是最容易被人忘掉的一行。</li>
@@ -98,7 +98,7 @@
 <strong>最后那一列要当成条件来读，不是当成来源。</strong>这四个数来自<strong>四轮不同的量测</strong>，每一轮各在一篇自己的文章里 —— 而这一页自己的规矩（下面就写）恰恰是<strong>跨行的体积不能直接比</strong>。所以存储那一行的数和查询那一行的数从来就没有被拿来互相量过，你也不该那样读。每一行给你的是<em>那一个</em>优先级的数，以及它出自哪一轮；数据集、机器和条件都在那一列指向的链接里。
 </p>
 <p>
-第一行里有两个词要先解释。<strong>冷层</strong>是历史数据待的那一层：老数据放在<strong>Parquet 分片</strong>里（Parquet 格式的表切出来的一个文件），<strong>热层</strong>是最近几天的数据，还在服务器写入的那个 DuckDB 文件里。而<strong>一百万次访问不等于一百万次页面浏览</strong>：那一轮的一百万次访问里有 <strong>2,439,233 次页面浏览</strong> —— 一次访问大约 2.44 次。<strong>这一篇的每一个字节数都是「每次页面浏览」的</strong>，所以按你的浏览数缩放，不是按访问数。
+第一行里有两个词要先解释。<strong>冷层</strong>是历史数据待的那一层：老数据放在 <strong>Parquet 分片</strong>里（Parquet 格式的表切出来的一个文件），<strong>热层</strong>是最近几天的数据，还在服务器写入的那个 DuckDB 文件里。而<strong>一百万次访问不等于一百万次页面浏览</strong>：那一轮的一百万次访问里有 <strong>2,439,233 次页面浏览</strong> —— 一次访问大约 2.44 次。<strong>这一篇的每一个字节数都是「每次页面浏览」的</strong>，所以按你的浏览数缩放，不是按访问数。
 </p>
 <div class="table-wrap">
 <table>
@@ -115,10 +115,10 @@
 <p>
 对跑在小 VPS 上的人来说，实用版的读法是：<strong>读第一行和第二行</strong>。第一行（存储）是你的历史要占多少盘；第二行（内存）是那个把你的进程杀掉的东西 —— 而它恰恰是最容易被人忘掉的一行。第三行和第四行（写入速度、查询速度）只在站点忙的时候才感觉得到，而在一台小机器上，无论走哪条路，服务器占的内存都是平的。
 </p>
+<h2>六条主张，每</h2>
 <p>
-<strong>小 VPS 上磁盘是第一堵墙，内存是杀掉进程的那一个 —— 所以先读第一行和第二行；另两行要等站点忙起来才管用。</strong>
+条背后都有一个数
 </p>
-<h2>六条主张，每条背后都有一个数</h2>
 <p>
 这六条是同一件事的六个面：<strong>一个网站分析产品该怎么存事件数据</strong>。每一行给的是一句能被检验的话、支撑它的那一个数，以及哪一篇写了完整实验 —— 先看第一列，再看第三列。
 </p>
@@ -150,7 +150,7 @@
 还有一件事要说明白：<strong>每个数背后都有一次亏掉的交易</strong>。属性内联省了 97.3% 的盘，换来的是过滤慢十倍；列存省了 21.9 倍的盘，换来的是小批写入慢十倍多。只报赚的那一半的不是量测，所以我们把亏的也写着。
 </p>
 <p>
-<strong>少了条件的数不是数，是印象 —— 这里每一个数都带着量它的那一轮。</strong>
+<strong>每一个数都带着量它的那一轮。</strong>
 </p>
 <h2>你的流量，你的盘：每次页面浏览 21 字节</h2>
 <p>
@@ -166,10 +166,10 @@
 </table>
 </div>
 <p>
-最后那几个数是故意写成这样的荒谬样子：它们是「什么都不删」的前提下算出来的，而这正是要说明的事。<strong>对一个普通站点来说，小 VPS 的盘不是问题</strong> —— 一个每天 500次浏览的个人博客一年写不到 4 MB。把盘写满的是爬虫、机器人循环，或者流量大一百倍的站。如果你的数在这张表的下半部分，半夜把你叫醒的不会是盘，只会是<a href="/zh/blog/how-much-traffic/">内存</a>。
+最后那几个数是故意写成这样的荒谬样子：它们是「什么都不删」的前提下算出来的，而这正是要说明的事。<strong>对一个普通站点来说，小 VPS 的盘不是问题</strong> —— 一个每天 500 次浏览的个人博客一年写不到 4 MB。把盘写满的是爬虫、机器人循环，或者流量大一百倍的站。如果你的数在这张表的下半部分，半夜把你叫醒的不会是盘，只会是 <a href="/zh/blog/how-much-traffic/">内存</a>。
 </p>
 <p>
-这个算术有两点前提。这是<strong>开着冷层的 DuckDB</strong>那一轮的数字；<strong>在同一轮里，同样的一百万次访问在历史还没折进冷层之前占的是 121.4 MB</strong> —— 所以如果你的历史还在DuckDB 自己的文件里，第三列要乘 2.4 而不是乘 1。<strong>冷层被关掉的实例才是这个样子</strong>（<code>SUMIMI_COLD_INTERVAL_SECS=0</code>；默认是 <code>3600</code>，所以新装的实例是小的那个数）。另外它只算行 —— 索引和操作系统自己占的文件不在里面。
+这个算术有两点前提。这是<strong>开着冷层的 DuckDB</strong>那一轮的数字；<strong>在同一轮里，同样的一百万次访问在历史还没折进冷层之前占的是 121.4 MB</strong> —— 所以如果你的历史还在 DuckDB 自己的文件里，第三列要乘 2.4 而不是乘 1。<strong>冷层被关掉的实例才是这个样子</strong>（<code>SUMIMI_COLD_INTERVAL_SECS=0</code>；默认是 <code>3600</code>，所以新装的实例是小的那个数）。另外它只算行 —— 索引和操作系统自己占的文件不在里面。
 </p>
 <p>
 <strong>每次页面浏览大约 21 字节的话，一个普通站的历史装在一块你再也不用想的盘上 —— 把盘写满的是爬虫和机器人循环，不是博客。</strong>
@@ -184,7 +184,7 @@
 <li>想省盘，<strong>别为某一个分析去改形状</strong>；把发散的需求交给索引。</li>
 <li>事件行里的属性，<strong>放三列 map 里</strong>比放自己的表省 97.3% 的盘，代价是那种过滤慢十倍。</li>
 <li>想换引擎，<strong>别重写</strong> —— 形状只写一次的时候，迁移就是换个后端。而如果你根本不换引擎，同一件事反过来读就是：<strong>升级只是升级，不是迁移</strong>。</li>
-<li>想写快，<strong>SQLite 比 DuckDB 快 3.2–4.2 倍</strong>；把热数据留在行存、历史交给 Parquet，是一条能走的路。</li>
+<li>想写快，<strong>SQLite 比 DuckDB 快 3.2–4.2 倍</strong>；把热数据留在行存、历史交给 Parquet ，是一条能走的路。</li>
 </ol>
 <p>
 想看某一条的完整实验 —— 怎么搭的、量了几轮、哪里翻车了、亏在哪儿 —— 从上面那张表的最后一列进去。
@@ -197,7 +197,7 @@
 三件你现在就能在自己的机器上查的事，用的全是已经装好的东西。
 </p>
 <ol>
-<li><strong>你的历史到底占了多少盘。</strong><em>这一条只在你已经装好、并且已经有了一点流量之后才有意义</em> —— 在那之前没什么可量的。数据是一个目录、一个站一个文件。那些站文件<strong>平铺</strong>在同一个目录里，名字是<code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> —— 底下没有子目录：</li>
+<li><strong>你的历史到底占了多少盘。</strong><em>这一条只在你已经装好、并且已经有了一点流量之后才有意义</em> —— 在那之前没什么可量的。数据是一个目录、一个站一个文件。那些站文件<strong>平铺</strong>在同一个目录里，名字是 <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> —— 底下没有子目录：</li>
 </ol>
 <pre><code class="language-bash">du -sh /var/lib/sumimi/
 du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
@@ -210,7 +210,7 @@ du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
 <pre><code class="language-bash">find /var/lib/sumimi -name '*.parquet' | head
 ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
 <p>
-数据目录里有 Parquet 文件，说明冷层开着，你该按 8.5% 预期。如果全是一个<code>.duckdb</code> 文件，你看到的是 DuckDB 自己的存储，同一个改动值 1.6%。<a href="/zh/blog/the-sort-key/">排序键那篇</a>把两个数摆在一起。
+数据目录里有 Parquet 文件，说明冷层开着，你该按 8.5% 预期。如果全是一个 <code>.duckdb</code> 文件，你看到的是 DuckDB 自己的存储，同一个改动值 1.6%。<a href="/zh/blog/the-sort-key/">排序键那篇</a> 把两个数摆在一起。
 </p>
 <ol>
 <li><strong>属性是内联在行里的，还是在另一张表里</strong> —— 主张②那 37 倍的差别。向服务器要一条原始事件。<em>这一条需要一个跑着的实例和一个 API token</em>：</li>
@@ -221,13 +221,13 @@ ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
 如果每条事件回来就带着自己的属性（在 <code>data</code> 字段里），那是内联在行里的（主张②小的那一头）。<strong>今天只有这一种形状</strong> —— 属性永远是内联在事件行里的，一次调用就够。
 </p>
 <p>
-这三件事查完要做的一个决定：<strong>你要不要设保留窗口</strong>。默认是全都留着（<code>SUMIMI_RETENTION_DAYS=0</code> 的意思是永远留着）；设成天数，<code>sumimi prune</code>就会按它执行。按上面那些数，一个普通站点不需要；被爬虫爬的站点需要，而盘就是被那些撑满的。
+这三件事查完要做的一个决定：<strong>你要不要设保留窗口</strong>。默认是全都留着（<code>SUMIMI_RETENTION_DAYS=0</code> 的意思是永远留着）；设成天数，<code>sumimi prune</code> 就会按它执行。按上面那些数，一个普通站点不需要；被爬虫爬的站点需要，而盘就是被那些撑满的。
 </p>
 <p>
-还想往下读：<a href="/zh/storage/">六条原则的完整版本</a>（每一条一页，展开讲机制）·<a href="/zh/blog/">全部文章</a> ·<a href="/zh/blog/version-by-version/">存储是怎么一版一版变的</a>（每一版动了什么、动了多少）·<a href="/zh/blog/after-the-migration/">把 umami 的库搬过来</a>（别人的库搬进来之后有多重）。
+还想往下读：<a href="/zh/storage/">六条原则的完整版本</a>（每一条一页，展开讲机制）· <a href="/zh/blog/">全部文章</a> · <a href="/zh/blog/version-by-version/">存储是怎么一版一版变的</a>（每一版动了什么、动了多少）· <a href="/zh/blog/after-the-migration/">把 umami 的库搬过来</a>（别人的库搬进来之后有多重）。
 </p>
 <p>
-<strong>要是你还没装：</strong>先装上，让它收一点流量，然后跑上面第一个检查 —— <code>du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code> —— 再除以<code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的页面浏览数。<strong>大约 21 字节</strong>就说明部署是对的；如果出来是好几倍，说明你的设置里存了比行更多的东西 —— 而上面那六条主张讲的就是这一件事。
+<strong>要是你还没装：</strong>先装上，让它收一点流量，然后跑上面第一个检查 —— <code>du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code> —— 再除以 <code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的页面浏览数。<strong>大约 21 字节</strong>就说明部署是对的；如果出来是好几倍，说明你的设置里存了比行更多的东西 —— 而上面那六条主张讲的就是这一件事。
 </p>
     </article>
 
