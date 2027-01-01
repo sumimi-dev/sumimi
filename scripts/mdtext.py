@@ -54,7 +54,11 @@ def join(parts):
             continue
         before = visible(out)[-1] if visible(out) else ""
         after = visible(part)[:1]
-        if before and after and not is_cjk(before) and not is_cjk(after):
+        if before == "—":
+            # **An em dash** ⇒ ⇒ ⇒ — the house style puts a space after it
+            # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+            out += " " + part
+        elif before and after and not is_cjk(before) and not is_cjk(after):
             out += " " + part
         else:
             out += part

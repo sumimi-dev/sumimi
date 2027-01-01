@@ -91,7 +91,7 @@
 </p>
 <h2>v0.5 —— 引擎赢了盘，输了内存</h2>
 <p>
-第一版决定的是事实数据由哪个引擎来存：DuckDB 对 SQLite，同一份三年历史（<strong>6,227,088 次浏览与 1,026,291 个事件</strong>），同一台机器各装一遍，同样的负载。<strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong> ——那笔取舍不是「哪个引擎更好」，而是盘上与延迟换内存，而内存正是小机器最缺的那一样。<strong>这一节的四个数与完整的四个后端对照</strong>，在<a href="/zh/blog/why-four-backends/">四个存储后端</a>那一篇里讲得更细（那里还有 SQLite、PostgreSQL、ClickHouse），这一页不再重复。
+第一版决定的是事实数据由哪个引擎来存：DuckDB 对 SQLite，同一份三年历史（<strong>6,227,088 次浏览与 1,026,291 个事件</strong>），同一台机器各装一遍，同样的负载。<strong>DuckDB 赢盘上（8 倍）与延迟（95~238 倍），输内存（6.6 倍）</strong> —— 那笔取舍不是「哪个引擎更好」，而是盘上与延迟换内存，而内存正是小机器最缺的那一样。<strong>这一节的四个数与完整的四个后端对照</strong>，在<a href="/zh/blog/why-four-backends/">四个存储后端</a>那一篇里讲得更细（那里还有 SQLite、PostgreSQL、ClickHouse），这一页不再重复。
 </p>
 <p>
 <strong>因为内存要一起管住，接下来几版动的都是数据的形状。</strong>
@@ -110,7 +110,7 @@
 </table>
 </div>
 <p>
-<strong>第三行是缓存，不是速度。</strong>「buffer manager」是数据库自己管缓存的那部分 ——它把读过的数据留在内存里，下一次同一段数据就不用再从盘上读。<strong>那个 211 → 39 MB是这么来的</strong>：一个文件装所有站的时候，那份缓存里会攒下<strong>所有站的行</strong>（查一个站也把别的站读进来了）；一个站一个文件之后，<strong>每个站的缓存只装它自己那个站</strong>，而每个站的数据量小得多 ——所以缓存总量掉到 39 MB。<strong>你只跑一个站的话，这一版对你几乎没有影响</strong>；它是给「一个实例管很多站」的人省内存的。
+<strong>第三行是缓存，不是速度。</strong>「buffer manager」是数据库自己管缓存的那部分 —— 它把读过的数据留在内存里，下一次同一段数据就不用再从盘上读。<strong>那个 211 → 39 MB是这么来的</strong>：一个文件装所有站的时候，那份缓存里会攒下<strong>所有站的行</strong>（查一个站也把别的站读进来了）；一个站一个文件之后，<strong>每个站的缓存只装它自己那个站</strong>，而每个站的数据量小得多 —— 所以缓存总量掉到 39 MB。<strong>你只跑一个站的话，这一版对你几乎没有影响</strong>；它是给「一个实例管很多站」的人省内存的。
 </p>
 <p>
 <strong>而那个速度来自「表是按站的」，不是「实例是按站的」</strong>：<strong>一个实例把所有站都挂着，与一个站一个实例一样快</strong> —— 所以「每个站一个文件」不是一个站一个进程，仍然是<strong>一个进程</strong>。
@@ -225,11 +225,11 @@
 </table>
 </div>
 <p>
-<strong>每一版都只动了一件事，而每一件都在这张表上</strong>，<strong>包括那一处亏的</strong> ——因为<strong>只报赚的那一半的不是量测</strong>。
+<strong>每一版都只动了一件事，而每一件都在这张表上</strong>，<strong>包括那一处亏的</strong> —— 因为<strong>只报赚的那一半的不是量测</strong>。
 </p>
 <h2>盘上那些赢来自数据的形状，不是引擎</h2>
 <p>
-每一版的数都在<strong>它自己那一轮 · 它自己那份数据</strong>上量的 ——<strong>跨版本的体积不可比，只有每一版自己的改前对改后可比</strong>。方法写在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里，原始输出在公开仓的<a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里，每一版的发布说明里也带着它自己的数。
+每一版的数都在<strong>它自己那一轮 · 它自己那份数据</strong>上量的 —— <strong>跨版本的体积不可比，只有每一版自己的改前对改后可比</strong>。方法写在<a href="/zh/blog/the-sort-key/">排序键那一篇</a>里，原始输出在公开仓的<a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里，每一版的发布说明里也带着它自己的数。
 </p>
 <p>
 而整张表有一句要记住：<strong>盘上那些赢，来自数据的形状，不是来自引擎。</strong>id 是 63%，属性是 97.3%，键是 8.5% —— <strong>换成另一个数据库引擎不会让你省下这些；是数据长什么样省下来的。</strong>
@@ -266,14 +266,14 @@ sumimi summary &lt;site&gt; --from 365d</code></pre>
 <ul>
 <li><strong>盘紧：先开冷层</strong>（省 58% 的行存储），见<a href="/zh/blog/why-four-backends/">四个存储后端</a>那一篇的「怎么把冷层打开」。<strong>那通常比换引擎划算得多。</strong></li>
 <li><strong>要做按属性的筛选：记住 v0.7 那一处亏的</strong>：属性过滤从 0.6 ms 变成 6.5 ms（因为属性现在住在事实表那一列里）。<strong>不打算按属性筛的话，这一处对你没有影响。</strong></li>
-<li><strong>嫌读慢，就别等 v0.9</strong>：它还没发布，也没有可测的加速倍数。<strong>今天能立刻做的是换 ClickHouse</strong>（summary 快 4.3 倍，写入慢 12 倍），或者开冷层但接受读变慢 ——<strong>两件都是明码标价的交易。</strong></li>
+<li><strong>嫌读慢，就别等 v0.9</strong>：它还没发布，也没有可测的加速倍数。<strong>今天能立刻做的是换 ClickHouse</strong>（summary 快 4.3 倍，写入慢 12 倍），或者开冷层但接受读变慢 —— <strong>两件都是明码标价的交易。</strong></li>
 <li><strong>想知道每一版还欠什么</strong>：每一版的发布说明里都带着它自己的数，在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a>里。</li>
 </ul>
 <p>
 所以：今天就跑那三条命令，盘除以页面浏览数，拿结果与这一页的数比一比。
 </p>
 <p>
-<strong>今天就跑那三条命令；如果开了冷层之后每次页面浏览仍然远高于 21 字节，先把冷层打开 ——省 58% 的行存储，比换引擎划算得多。</strong>
+<strong>今天就跑那三条命令；如果开了冷层之后每次页面浏览仍然远高于 21 字节，先把冷层打开 —— 省 58% 的行存储，比换引擎划算得多。</strong>
 </p>
     </article>
 

@@ -161,7 +161,7 @@ ldd --version | head -1
 C++ 运行时是第二条底线，有它自己的版本号，也是大家会忘的：一台机器可以有 glibc
 2.38，却缺`GLIBCXX_3.4.30`。
 
-同样的检查，在目标机器上是`readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1`；C++ 运行时那条是`strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -V | tail -1` ——第二条是大家会忘的，因为
+同样的检查，在目标机器上是`readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1`；C++ 运行时那条是`strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -V | tail -1` —— 第二条是大家会忘的，因为
 C++ 的符号是另一条底线，有它自己的版本号。
 
 ## 现在就能做：两条路，都不用等

@@ -233,20 +233,20 @@ and buys nothing measurable on the query side.
 
 So what it bought instead was **a cliff**, not speed:
 
-The reason the fact table carries no index
-
-Loading the same rows in bulk into a table *with* a primary key needs a **~1
-GB memory budget** — at 128 MB, 256 MB and 512 MB it runs out of memory, and
-chunking does not save it: it dies at the 13-millionth row. The same rows into
-a table *without* one need **128 MB**, which is the budget the server already
-uses. **That 1 GB is the peak of a bulk import, not the resident size** — a
-server taking requests one at a time does not sit at 1 GB.
-
-That is the whole argument. An index on a table that is only ever appended to
-buys no measurable speed, and it creates a path that only explodes on a 512 MB
-box, only at scale. It also costs **15% of the disk on synthetic data and 9.5%
-on real site data** — the same +10.5 bytes per page view, a bigger share of a
-smaller file. The index came out.
+> **The reason the fact table carries no index**
+>
+> Loading the same rows in bulk into a table *with* a primary key needs a **~1
+> GB memory budget** — at 128 MB, 256 MB and 512 MB it runs out of memory, and
+> chunking does not save it: it dies at the 13-millionth row. The same rows into
+> a table *without* one need **128 MB**, which is the budget the server already
+> uses. **That 1 GB is the peak of a bulk import, not the resident size** — a
+> server taking requests one at a time does not sit at 1 GB.
+>
+> That is the whole argument. An index on a table that is only ever appended to
+> buys no measurable speed, and it creates a path that only explodes on a 512 MB
+> box, only at scale. It also costs **15% of the disk on synthetic data and 9.5%
+> on real site data** — the same +10.5 bytes per page view, a bigger share of a
+> smaller file. The index came out.
 
 **Take away: the index cost 1 MB of disk and 9% of the write throughput,
 bought no measurable query speed, and put a ~1 GB memory cliff on a 512 MB box

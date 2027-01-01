@@ -157,8 +157,8 @@ segment, not for the whole column.** A segment is a chunk of a row group's
 values, and **each segment gets its own width from the range of the values
 inside that segment**. The ranges are small: a row group holds on the order of
 122,000 rows, and on this traffic one segment covers a few minutes of
-wall-clock time. A few minutes of microseconds is about 108 microseconds —
-roughly 27 bits — and a few minutes of milliseconds is about 105 milliseconds
+wall-clock time. A few minutes of microseconds is about 10⁸ microseconds —
+roughly 27 bits — and a few minutes of milliseconds is about 10⁵ milliseconds
 — roughly 17 bits. That is where the 31.8 bits and 21.2 bits in the table
 below come from, and it is why the width is not a property of the column but
 of the data inside each segment.

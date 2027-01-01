@@ -63,7 +63,7 @@
       <p class="post-meta"><time datetime="2026-12-03">2026 年 12 月 3 日</time><span>约 13 分钟</span></p>
       <h1 class="page-title">把事件属性内联，属性那份存储小 97% —— 而 EAV 表仍然赢下每一次读</h1>
       <p class="page-lede">
-<strong>把事件属性内联在事件行里，属性那份存储比单独一张 EAV 表小 97%，写起来也更快 ——但 EAV 表赢下每一次读。所以该选哪种形状，取决于你紧的是盘还是查询内存。</strong>属性放在哪儿，一次定三件事：它在盘上占多少、写花多少时间，以及读的时候要不要 join。下面把三种形状 —— EAV 表、map 列、平行数组 —— 放在同一批 100 万个事件、69 万条属性行上量过，再讲这个选择带出来的两件事：三种 map 的类型，以及那个必须自己一列的标志列。
+<strong>把事件属性内联在事件行里，属性那份存储比单独一张 EAV 表小 97%，写起来也更快 —— 但 EAV 表赢下每一次读。所以该选哪种形状，取决于你紧的是盘还是查询内存。</strong>属性放在哪儿，一次定三件事：它在盘上占多少、写花多少时间，以及读的时候要不要 join。下面把三种形状 —— EAV 表、map 列、平行数组 —— 放在同一批 100 万个事件、69 万条属性行上量过，再讲这个选择带出来的两件事：三种 map 的类型，以及那个必须自己一列的标志列。
       </p>
     </div>
 
@@ -92,13 +92,13 @@
 <li><strong>查询时不会内存爆，或者溢写不会变成慢查询。</strong></li>
 <li><strong>写的时候不能慢</strong> —— 收集器其实是以写为主。</li>
 <li><strong>磁盘不能大</strong> —— 热层没关系，<strong>冷层很重要</strong>（那是成本）。</li>
-<li><strong>将来要被筛的那个标志，必须是自己一列、取值范围要小。</strong>（「一列能取哪些值」——三个可能值的标志列取值范围就小；能取任意字符串的就不是。）</li>
+<li><strong>将来要被筛的那个标志，必须是自己一列、取值范围要小。</strong>（「一列能取哪些值」—— 三个可能值的标志列取值范围就小；能取任意字符串的就不是。）</li>
 </ol>
 <p>
 <strong>读不参与这个决定</strong> —— 即使 EAV 表赢下我们量过的每一个读。这里把实话写全：<strong>EAV 在读上完胜</strong>，而且那个差距很大 —— 七个问题里有些快一个数量级。<strong>而它还是输掉了这个决定</strong>，因为读不是你要为之付费的东西，也不是会把你弄爆的东西。盘是你要付的，而 join 的内存是会把你的查询弄爆的；两样都不是读。所以选 EAV 而不是内联那两种形状的判据<strong>不是「它读得更快」</strong> —— 它这一项赢，赢完还是输。判据是<strong>你付不付得起那份盘与那个 join</strong>：盘紧了，或者 join 才是撑爆你查询内存的那件事，那么内联那两种形状赢，哪怕每一次读都变慢。
 </p>
 <p>
-这里把推理写开。<strong>没有人能列出一个产品会被问到的所有报表。</strong> 用户会点哪些过滤、会要哪些分组、会想按哪些属性切片 —— 那个清单没法预先知道；而为一个特定的报表去设计存储形状，等于把那个报表冻进数据里，下一个报表依然无处可去。所以我们没有为任何一个读来设计形状，而是<strong>把存储固定下来</strong> —— 一张宽表，属性内联在里面 ——把读放到<strong>第二层</strong> —— 在事实表之上再挂一层派生出来的视图与聚合，以后要加就加，不必改数据是怎么存的。
+这里把推理写开。<strong>没有人能列出一个产品会被问到的所有报表。</strong> 用户会点哪些过滤、会要哪些分组、会想按哪些属性切片 —— 那个清单没法预先知道；而为一个特定的报表去设计存储形状，等于把那个报表冻进数据里，下一个报表依然无处可去。所以我们没有为任何一个读来设计形状，而是<strong>把存储固定下来</strong> —— 一张宽表，属性内联在里面 —— 把读放到<strong>第二层</strong> —— 在事实表之上再挂一层派生出来的视图与聚合，以后要加就加，不必改数据是怎么存的。
 </p>
 <p>
 <strong>所以你要问的不是「哪种形状读得最快」，而是「你实际会问哪五个问题」。</strong>把它写下来：面板跑得最多的五个报表、你真正用的五个过滤、你真正会切的五个属性。那个清单是有限的，而且是你自己的 —— 那就是你的第二层要伺候的那些读。下面那张表告诉你基座形状对每一类读要付多少，所以你看得出这个差距在你的量级上重不重要。
@@ -231,7 +231,7 @@ map 不是「一个装字符串的 map」：<strong>有三个</strong>，一个�
 </p>
 <ul>
 <li><strong>SQL 用户得知道那个类型。</strong> <code>props_number['price'] &gt; 100</code> 与<code>props_string['plan'] = 'pro'</code> 是两个问题，而跨两者的过滤得说清是哪一个。<strong>那是真的麻烦，而我们选了它。</strong></li>
-<li><strong>而那是一个不同时期的选择。</strong> Plausible 选的是 <code>varchar, varchar</code> ——<strong>值全是字符串，类型没了</strong>。那不是错，那是另一个时期：我们选三个 map 的时候，数据的主要消费者是 <strong>AI agent</strong>（它读形状，不读人写的 <code>WHERE</code> 子句），而 Plausible 那个选择是人写 SQL 的时候做的。</li>
+<li><strong>而那是一个不同时期的选择。</strong> Plausible 选的是 <code>varchar, varchar</code> —— <strong>值全是字符串，类型没了</strong>。那不是错，那是另一个时期：我们选三个 map 的时候，数据的主要消费者是 <strong>AI agent</strong>（它读形状，不读人写的 <code>WHERE</code> 子句），而 Plausible 那个选择是人写 SQL 的时候做的。</li>
 </ul>
 <pre><code class="language-sql">props_number['price'] &gt; 100     -- 数与数的比较
 props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
@@ -242,7 +242,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <strong>我们的取舍是类型</strong>：我们保住类型，所以 SQL 用户得知道类型，因为主要消费者是agent。<strong>他们的取舍是值</strong>：他们的值是字符串，所以 SQL 用户不用知道 —— 而 agent拿到的是字符串。
 </p>
 <p>
-<strong>而引擎之间对缺键并不一致。</strong> ClickHouse 返回 <strong>0</strong> 而不是 NULL，而这有一句要说准的话：<strong>缺 key 的行在数值比较下被正确排除</strong> —— 它回来是<code>0</code>，而 <code>0 &gt; 100</code> 是假 ——<strong>但在 <code>= 0</code>、<code>IS NULL</code> 以及任何存在性判断下会出错。</strong>所以在 ClickHouse 上过滤得先写<code>mapContains(props_number, 'price')</code>（那个有测试守着，所以它不会悄悄地坏掉）：
+<strong>而引擎之间对缺键并不一致。</strong> ClickHouse 返回 <strong>0</strong> 而不是 NULL，而这有一句要说准的话：<strong>缺 key 的行在数值比较下被正确排除</strong> —— 它回来是<code>0</code>，而 <code>0 &gt; 100</code> 是假 —— <strong>但在 <code>= 0</code>、<code>IS NULL</code> 以及任何存在性判断下会出错。</strong>所以在 ClickHouse 上过滤得先写<code>mapContains(props_number, 'price')</code>（那个有测试守着，所以它不会悄悄地坏掉）：
 </p>
 <pre><code class="language-sql">mapContains(props_number, 'price')</code></pre>
 <p>
@@ -306,13 +306,13 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 三个候选的对照：量的是 100 万事件 · 69 万属性行（读数表、盘上那张表与写上那张表都来自那一轮）；标志的三个布局：量的是 734 万行。产品的 DuckDB 2.0 · 限 128 MB · 两线程 · <strong>中位数 3×5</strong>。<strong>单跑一次的数不算数</strong>—— （我曾把「慢 25%」当结论，复量后是 6%）。
 </p>
 <p>
-<strong>一个我们留着的负结果</strong>：在 SQL 里直接点名那一列，<strong>两边都不剪枝</strong> ——筛得越窄时间是平的（EAV 29/31/31/30 ms，map 34/35/34/31 ms，跨 10% / 1% / 0.1% / 不筛），所以<strong>EAV 的筛选快 7~10 倍不是因为剪枝，是因为它只读那张窄表的两个列</strong>。
+<strong>一个我们留着的负结果</strong>：在 SQL 里直接点名那一列，<strong>两边都不剪枝</strong> —— 筛得越窄时间是平的（EAV 29/31/31/30 ms，map 34/35/34/31 ms，跨 10% / 1% / 0.1% / 不筛），所以<strong>EAV 的筛选快 7~10 倍不是因为剪枝，是因为它只读那张窄表的两个列</strong>。
 </p>
 <p>
 方法写在这一篇里；原始输出在公开仓的<a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a>目录里。
 </p>
 <p>
-<strong>带走这一句：这里每个数都来自 DuckDB 2.0、限 128 MB 的一轮实测，原始输出在仓里 ——要跟这些数争论之前，先去看那里。</strong>
+<strong>带走这一句：这里每个数都来自 DuckDB 2.0、限 128 MB 的一轮实测，原始输出在仓里 —— 要跟这些数争论之前，先去看那里。</strong>
 </p>
 <h2>现在就用：查清自己是哪一种形状</h2>
 <p>

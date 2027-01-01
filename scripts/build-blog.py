@@ -196,6 +196,16 @@ def render(lines):
                 break
             out.append(list_html(block))
             continue
+        # **a callout** — a quote
+        if line.startswith("> "):
+            block = []
+            while index < len(lines) and (
+                lines[index].startswith("> ") or lines[index].strip() == ">"
+            ):
+                block.append(lines[index][2:] if len(lines[index]) > 1 else "")
+                index += 1
+            out.append(callout_html(block))
+            continue
         # **a heading**
         if line.startswith("## "):
             out.append("<h2>%s</h2>" % inline(line[3:].strip()))
@@ -212,6 +222,39 @@ def render(lines):
             index += 1
         protected, store = protect("\n".join(para))
         out.append("<p>\n%s\n</p>" % inline(restore(join(protected.split("\n")), store)))
+    return "\n".join(out)
+
+
+# **The icon in a callout's title** —— the same one the hand-written pages
+# had ⇒ ⇒ ⇒ so the box looks the same ⇒ ⇒ ⇒ ⇒.
+CALLOUT_ICON = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
+    ' aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/>'
+    '<path d="M4 21h16"/></svg>'
+)
+
+
+def callout_html(block):
+    """A quote — as the callout box the site already has."""
+    paragraphs = []
+    current = []
+    for line in block:
+        if line.strip():
+            current.append(line.strip())
+        elif current:
+            paragraphs.append(" ".join(current))
+            current = []
+    if current:
+        paragraphs.append(" ".join(current))
+    if not paragraphs:
+        return ""
+    out = ['<div class="callout tip">']
+    out.append(
+        '<p class="callout-title">%s%s</p>' % (CALLOUT_ICON, inline(paragraphs[0]))
+    )
+    for paragraph in paragraphs[1:]:
+        out.append("<p>\n%s\n</p>" % inline(paragraph))
+    out.append("</div>")
     return "\n".join(out)
 
 

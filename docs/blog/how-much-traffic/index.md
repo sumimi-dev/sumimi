@@ -111,17 +111,17 @@ spare. **Read the machine in that sentence: these peaks come from a 2 vCPU
 box**, which is the machine the memory rule was measured on. The single-core
 numbers in this post are derived from it, not measured on it.
 
-The curve is flat
-
-110 MB at 5 000 a second, 115 MB at 10 000, and **182 MB whether you offer 20
-000 or 40 000**. The growth over that range is one megabyte per 1 000 requests
-a second — **seven times flatter** than the rule it replaced, and it stops at
-the ceiling.
-
-So the old rule was not a law that got more accurate. **It was a description
-of a bug**: the peak grew with the traffic because the allocator kept every
-request's pages, and because the queue moved itself every time it grew. Fix
-those and the growth goes away.
+> **The curve is flat**
+>
+> 110 MB at 5 000 a second, 115 MB at 10 000, and **182 MB whether you offer 20
+> 000 or 40 000**. The growth over that range is one megabyte per 1 000 requests
+> a second — **seven times flatter** than the rule it replaced, and it stops at
+> the ceiling.
+>
+> So the old rule was not a law that got more accurate. **It was a description
+> of a bug**: the peak grew with the traffic because the allocator kept every
+> request's pages, and because the queue moved itself every time it grew. Fix
+> those and the growth goes away.
 
 **And a word about the other tables in this post, because they do not agree
 with this one.** There are three tables of peaks, and they were measured under

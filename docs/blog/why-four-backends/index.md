@@ -299,13 +299,13 @@ or your machine has little memory and a lot of writes — SQLite holds 33 MB
 under load where DuckDB holds 214 MB. **Read-heavy means DuckDB; write-heavy
 and read-rarely, with a slower panel you can live with, means SQLite.**
 
-The one of those numbers to remember first
-
-**The 21.9× on disk should move your decision more than the 15× on reads
-does** — because a slow read is one extra second each time you open the panel,
-while the disk is money you have already spent and that never shrinks back.
-**If your disk is tight, read the "per page view" column, not the "summary"
-column.**
+> **The one of those numbers to remember first**
+>
+> **The 21.9× on disk should move your decision more than the 15× on reads
+> does** — because a slow read is one extra second each time you open the panel,
+> while the disk is money you have already spent and that never shrinks back.
+> **If your disk is tight, read the "per page view" column, not the "summary"
+> column.**
 
 **SQLite is the fastest writer and the smallest in memory; the price is a
 panel that reads 15× slower, and no knob takes that back.**

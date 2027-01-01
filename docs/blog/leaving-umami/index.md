@@ -111,31 +111,31 @@ of history instead of 1.25 years**, then the pruning chore would disappear —
 and something else would appear in its place: a history long enough to be
 worth reading.
 
-What the number actually is
-
-**One line: my PostgreSQL disk ÷ 50 is roughly what the same history weighs
-after the move.**
-
-**On a 20 GB disk running a few small sites, the 1.25 years of history that
-used to fill it now take seventy-two years** — 1.25 years times the 57.5× the
-whole database takes. The factor moves with how repetitive my URLs and titles
-are: **50×** at the conservative end, 85× at the other, and the sites in
-question sit at the conservative end. The point is not the multiplier; the
-point is that the disk stopped being the thing I think about.
-
-**Where the range comes from:** the 85× is the marginal cost of one more row
-with the fixed overhead removed; the 50× still carries some of it. The other
-thing that moves the number is how repetitive my data was — 36.8 bytes a view
-on synthetic data with 5 000 URLs, 81.4 on realistic data with 50 000 long
-URLs, and 204.6 in the worst case where every value is unique. **It is the URL
-and the title that decide which end I am at.** The section below tells you how
-to find out roughly where your own site sits.
-
-**These are three calibers, and none of them substitutes for another.** "1.25
-years became seventy-two years" is **the space factor applied to one disk** —
-how much history that disk holds; the 28× on the home page is the **whole
-database** against Umami; and the 50–85× here is the **marginal** cost of a
-row. Read each against the thing it measures.
+> **What the number actually is**
+>
+> **One line: my PostgreSQL disk ÷ 50 is roughly what the same history weighs
+> after the move.**
+>
+> **On a 20 GB disk running a few small sites, the 1.25 years of history that
+> used to fill it now take seventy-two years** — 1.25 years times the 57.5× the
+> whole database takes. The factor moves with how repetitive my URLs and titles
+> are: **50×** at the conservative end, 85× at the other, and the sites in
+> question sit at the conservative end. The point is not the multiplier; the
+> point is that the disk stopped being the thing I think about.
+>
+> **Where the range comes from:** the 85× is the marginal cost of one more row
+> with the fixed overhead removed; the 50× still carries some of it. The other
+> thing that moves the number is how repetitive my data was — 36.8 bytes a view
+> on synthetic data with 5 000 URLs, 81.4 on realistic data with 50 000 long
+> URLs, and 204.6 in the worst case where every value is unique. **It is the URL
+> and the title that decide which end I am at.** The section below tells you how
+> to find out roughly where your own site sits.
+>
+> **These are three calibers, and none of them substitutes for another.** "1.25
+> years became seventy-two years" is **the space factor applied to one disk** —
+> how much history that disk holds; the 28× on the home page is the **whole
+> database** against Umami; and the 50–85× here is the **marginal** cost of a
+> row. Read each against the thing it measures.
 
 Read that callout as three separate measurements, not as one:
 

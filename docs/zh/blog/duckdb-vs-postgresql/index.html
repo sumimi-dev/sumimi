@@ -71,7 +71,7 @@
 <ul>
 <li><strong>受影响：</strong>在一台小机器上跑网站分析、盘慢慢满了、面板慢慢慢了的自托管用户。每天 10 000 次访问时，同样一年的历史在<strong>PostgreSQL 上是 4 GB，在 DuckDB 上是 185 MB</strong> —— 在一台 40 GB 的 VPS 上，前者是问题，后者不是。</li>
 <li><strong>不受影响：</strong>每天大约 100 次访问的站 —— 在那个量级上，下面表里每个数都小到可以忽略，<strong>而盘不是你的约束，是你事件表的形状。</strong>而且谁也不用动自己的前端或采集脚本：Umami v2 的 HTTP API 已经实现了，同一段采集代码照旧能用。</li>
-<li><strong>状态：</strong>Sumimi 是 Apache-2.0 授权的开源项目，事件数据可以存在<strong>DuckDB、SQLite、PostgreSQL 或 ClickHouse</strong> 四个后端里 —— 一套 schema。<strong>冷层</strong>是把老的那几天从活动库里搬出来、变成旁边的 Parquet 文件的那一块，所以下面的 50.8 MB 是<strong>DuckDB 加那一层 Parquet 冷层</strong>。这里每个数都来自同一台机器上的一轮 —— 2026-12-01 那一轮 ——而那两个倍数是对着<strong>我们自己那个 PostgreSQL 后端</strong>比的：盘上 22 倍、summary 读慢 16 倍，不是对着一个理论上的行式存储。</li>
+<li><strong>状态：</strong>Sumimi 是 Apache-2.0 授权的开源项目，事件数据可以存在<strong>DuckDB、SQLite、PostgreSQL 或 ClickHouse</strong> 四个后端里 —— 一套 schema。<strong>冷层</strong>是把老的那几天从活动库里搬出来、变成旁边的 Parquet 文件的那一块，所以下面的 50.8 MB 是<strong>DuckDB 加那一层 Parquet 冷层</strong>。这里每个数都来自同一台机器上的一轮 —— 2026-12-01 那一轮 —— 而那两个倍数是对着<strong>我们自己那个 PostgreSQL 后端</strong>比的：盘上 22 倍、summary 读慢 16 倍，不是对着一个理论上的行式存储。</li>
 </ul>
 <p>
 你在一个小机器上跑一个网站分析产品。盘慢慢满了，面板慢慢慢了，于是你开始问那个最基本的问题：<strong>这里面多少是数据库的账，多少是数据的账？</strong>
@@ -115,13 +115,13 @@
 </table>
 </div>
 <p>
-有两点要说清楚，因为这样的表只值它的算术那么多。<strong>第一，单位是「访问」</strong> ——一次访问是一次页浏览加上你站上发的那些自定义事件；量出这些数的那一轮每次访问产生2.77 行事件，所以自定义事件发得多的站会更费盘。<strong>而且注意这张表除的是访问、第一张表除的是页浏览</strong>：999,890 次访问对 2,439,233 次页面浏览，所以同样的字节在这里落在更小的数上。<strong>第二，这张表算的是「留下来的历史」。</strong>它假设你什么都留着；保留窗口会把盘封在（你的流量 × 窗口长度）之内，而冷层只有在你让老的那些天封成 Parquet 时才省得下来。
+有两点要说清楚，因为这样的表只值它的算术那么多。<strong>第一，单位是「访问」</strong> —— 一次访问是一次页浏览加上你站上发的那些自定义事件；量出这些数的那一轮每次访问产生2.77 行事件，所以自定义事件发得多的站会更费盘。<strong>而且注意这张表除的是访问、第一张表除的是页浏览</strong>：999,890 次访问对 2,439,233 次页面浏览，所以同样的字节在这里落在更小的数上。<strong>第二，这张表算的是「留下来的历史」。</strong>它假设你什么都留着；保留窗口会把盘封在（你的流量 × 窗口长度）之内，而冷层只有在你让老的那些天封成 Parquet 时才省得下来。
 </p>
 <p>
 只看最后一列，决定并不难：每天 10 000 次访问，同样一年的历史在<strong>PostgreSQL 上是 4 GB，在 DuckDB 上是 185 MB</strong> —— 在一台 40 GB 的 VPS 上，前者是问题，后者不是。每天 100 次访问时，表里每个数都小到可以忽略，<strong>而在这个量级上你的约束不是盘，是你事件表的形状</strong> —— 下一节讲的就是这件事。
 </p>
 <p>
-这张表这样读：<strong>盘上</strong>是最后占了多少空间；<strong>每页浏览</strong>是那些字节除以数据里的页浏览数（页浏览比访问多 —— 一次访问是一次页浏览加上站上发的那些自定义事件），也就是随你的流量一起长的那个数；<strong>批量写</strong>与<strong>100 次小批写</strong>是同一批行装进去花了多久，一次一把与一百把 ——<strong>小批写就是真实流量来的样子</strong>：收集器攒一批就刷一次，所以一个活着的站是许多小批地写，不是一把灌进去；那一栏才是活着的站真正能感觉到的数。<strong>summary</strong> 与 <strong>top pages</strong>是两个典型报表查询答了多久。
+这张表这样读：<strong>盘上</strong>是最后占了多少空间；<strong>每页浏览</strong>是那些字节除以数据里的页浏览数（页浏览比访问多 —— 一次访问是一次页浏览加上站上发的那些自定义事件），也就是随你的流量一起长的那个数；<strong>批量写</strong>与<strong>100 次小批写</strong>是同一批行装进去花了多久，一次一把与一百把 —— <strong>小批写就是真实流量来的样子</strong>：收集器攒一批就刷一次，所以一个活着的站是许多小批地写，不是一把灌进去；那一栏才是活着的站真正能感觉到的数。<strong>summary</strong> 与 <strong>top pages</strong>是两个典型报表查询答了多久。
 </p>
 <p>
 那两个查询就是面板每次打开都要跑的。<strong>summary</strong> 是概览：页浏览 · 访客 ·访问 ·选中那段的时间序列。<strong>top pages</strong> 是按页面路径排名 —— <code>GROUP BY url_path ORDER BY count DESC</code>，过滤条件是那段日期。如果你面板上某个报表比这两个慢，它做的事这张表没有覆盖，下面那些数也预测不了它。
@@ -193,7 +193,7 @@ PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页�
 <li>小的那一种是<strong>一行一个事件</strong>，属性以内联的形式做成三个 map 列，会话从行里推出来。</li>
 </ul>
 <p>
-<strong>属性是大的那个。</strong> 我们自己的 v0.6 用的是那个分表的形状，<strong>v0.7 把它们搬回事件行，做成三个 map 列</strong>。把同样的属性在两种形状里量一遍，是 <strong>13.9 MB 对 375 KB</strong> —— 搬回事件行省了 <strong>97.3%</strong>。（那是另一次量测、另一份数据 ——量的是属性本身，不是整个数据库 —— 所以它不在上面那张表里。）这比任何两个引擎之间的差都大。
+<strong>属性是大的那个。</strong> 我们自己的 v0.6 用的是那个分表的形状，<strong>v0.7 把它们搬回事件行，做成三个 map 列</strong>。把同样的属性在两种形状里量一遍，是 <strong>13.9 MB 对 375 KB</strong> —— 搬回事件行省了 <strong>97.3%</strong>。（那是另一次量测、另一份数据 —— 量的是属性本身，不是整个数据库 —— 所以它不在上面那张表里。）这比任何两个引擎之间的差都大。
 </p>
 <p>
 <strong>那 3 倍里有多少是它？</strong><strong>全在它身上。</strong>两个 PostgreSQL 在盘上差 3 倍（1,110.6 MB 对 3,406.0 MB），而差就落在属性表上：分表的那一个是大的那个，而把属性搬回内联正是把它压下来的那一步。会话表是第二处差别，小得多。<strong>所以：同一个引擎、同一批行，属性这一项独自占掉了那个差距</strong> —— 这两个之间从来不是引擎在变。
@@ -231,7 +231,7 @@ PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页�
 </p>
 <h3>2 · 你的 id 列是哪种形状？</h3>
 <p>
-<strong>读一个 <code>session_id</code> 或 <code>visit_id</code> 的值。</strong> 每次都不一样的 UUID 或者十六进制字符串是贵的那一种（16 字节，压不动）；往上数的小整数是便宜的那一种（位打包到不到一个字节）。<strong>高位恒定、低位是稠密计数器的 UUID 也是便宜的那一种</strong> ——我们自己的 <code>visit_id</code> 就是这个。如果 id 是你自己写的，<strong>这一条你自己就能改</strong>—— 计数器不是随机数，它就是「下一个数」。
+<strong>读一个 <code>session_id</code> 或 <code>visit_id</code> 的值。</strong> 每次都不一样的 UUID 或者十六进制字符串是贵的那一种（16 字节，压不动）；往上数的小整数是便宜的那一种（位打包到不到一个字节）。<strong>高位恒定、低位是稠密计数器的 UUID 也是便宜的那一种</strong> —— 我们自己的 <code>visit_id</code> 就是这个。如果 id 是你自己写的，<strong>这一条你自己就能改</strong>—— 计数器不是随机数，它就是「下一个数」。
 </p>
 <h3>3 · 你现在到底占了多少盘，有多少是历史？</h3>
 <p>
@@ -242,7 +242,7 @@ PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页�
 <li><strong>流量</strong> —— 面板上自己那个「访问数」，取同一段时间；或者对着数据库的副本跑<code>sumimi summary &lt;website-id&gt; --from 365d</code>。<strong>那个数是访问数，不是页浏览数</strong> —— 而那正是上面第二张表用的单位，所以两边对得上。</li>
 </ul>
 <p>
-<strong>然后相除：</strong> 盘上的字节 ÷ 访问数。那就是你自己每次访问多少字节，拿它跟上面那张表的第二列比，就知道你站在哪一边、换过去要花多少。剩下的命令在<a href="/zh/cli/">CLI 那一份参考</a>里；<code>sumimi config</code> 会打印生效的配置 ——整份、多行的一份 dump，保留窗口、后端与 <code>cold_interval_secs</code> 都在里面。
+<strong>然后相除：</strong> 盘上的字节 ÷ 访问数。那就是你自己每次访问多少字节，拿它跟上面那张表的第二列比，就知道你站在哪一边、换过去要花多少。剩下的命令在<a href="/zh/cli/">CLI 那一份参考</a>里；<code>sumimi config</code> 会打印生效的配置 —— 整份、多行的一份 dump，保留窗口、后端与 <code>cold_interval_secs</code> 都在里面。
 </p>
 <h3>4 · 写路径的批大小在哪儿改</h3>
 <p>

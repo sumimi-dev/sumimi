@@ -161,6 +161,10 @@ def inline_tag(node):
         return "[%s](%s)" % (label, href)
     if tag == "br":
         return "\n"
+    if tag == "sup":
+        return text_of(node).translate(SUPERSCRIPT)
+    if tag == "sub":
+        return text_of(node).translate(SUBSCRIPT)
     return inline(node)
 
 
@@ -262,6 +266,30 @@ def split_item(item):
     return "".join(head).strip(), rest
 
 
+SUPERSCRIPT = str.maketrans("0123456789+-=()n", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿ")
+SUBSCRIPT = str.maketrans("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎")
+
+
+def callout_block(node, indent):
+    """A callout box —— as a quote, the first line being its title."""
+    lines = []
+    for child in node.children:
+        if not isinstance(child, Node):
+            continue
+        if child.tag == "p" and "callout-title" in child.attrs.get("class", ""):
+            title = inline(child).strip()
+            lines.append("> **%s**" % title)
+            lines.append(">")
+        elif child.tag == "p":
+            text = join(inline(child)).strip()
+            for piece in wrap(text).split("\n"):
+                lines.append("> " + piece)
+            lines.append(">")
+    while lines and lines[-1] == ">":
+        lines.pop()
+    return "\n".join(indent + line if line.strip() else "" for line in lines)
+
+
 def list_block(node, indent):
     """A `ul` or an `ol` — as a Markdown list, nested lists and all."""
     lines = []
@@ -305,6 +333,8 @@ def render_blocks(children, indent=""):
             out.append(table_block(child, indent))
         elif tag in ("ul", "ol"):
             out.append(list_block(child, indent))
+        elif tag == "div" and "callout" in child.attrs.get("class", ""):
+            out.append(callout_block(child, indent))
         elif tag == "br":
             continue
         else:

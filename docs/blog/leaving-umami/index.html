@@ -119,12 +119,8 @@ Two sentences, because you do not need the mechanism to make the decision. A row
 <p>
 So my question stopped being "which analytics tool should I use" and became "which storage engine". If the same 20 GB disk could hold <strong>seventy-two years of history instead of 1.25 years</strong>, then the pruning chore would disappear — and something else would appear in its place: a history long enough to be worth reading.
 </p>
-<p>
-What the number actually is
-</p>
-<p>
-<strong>One line: my PostgreSQL disk ÷ 50 is roughly what the same history weighs after the move.</strong>
-</p>
+<div class="callout tip">
+<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>One line: my PostgreSQL disk ÷ 50 is roughly what the same history weighs after the move.</strong></p>
 <p>
 <strong>On a 20 GB disk running a few small sites, the 1.25 years of history that used to fill it now take seventy-two years</strong> — 1.25 years times the 57.5× the whole database takes. The factor moves with how repetitive my URLs and titles are: <strong>50×</strong> at the conservative end, 85× at the other, and the sites in question sit at the conservative end. The point is not the multiplier; the point is that the disk stopped being the thing I think about.
 </p>
@@ -134,6 +130,7 @@ What the number actually is
 <p>
 <strong>These are three calibers, and none of them substitutes for another.</strong> "1.25 years became seventy-two years" is <strong>the space factor applied to one disk</strong> — how much history that disk holds; the 28× on the home page is the <strong>whole database</strong> against Umami; and the 50–85× here is the <strong>marginal</strong> cost of a row. Read each against the thing it measures.
 </p>
+</div>
 <p>
 Read that callout as three separate measurements, not as one:
 </p>

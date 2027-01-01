@@ -210,15 +210,12 @@ In plain words: the index costs 1 MB of disk and 9% of the write throughput, and
 <p>
 So what it bought instead was <strong>a cliff</strong>, not speed:
 </p>
-<p>
-The reason the fact table carries no index
-</p>
-<p>
-Loading the same rows in bulk into a table <em>with</em> a primary key needs a <strong>~1 GB memory budget</strong> — at 128 MB, 256 MB and 512 MB it runs out of memory, and chunking does not save it: it dies at the 13-millionth row. The same rows into a table <em>without</em> one need <strong>128 MB</strong>, which is the budget the server already uses. <strong>That 1 GB is the peak of a bulk import, not the resident size</strong> — a server taking requests one at a time does not sit at 1 GB.
-</p>
+<div class="callout tip">
+<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Loading the same rows in bulk into a table <em>with</em> a primary key needs a <strong>~1 GB memory budget</strong> — at 128 MB, 256 MB and 512 MB it runs out of memory, and chunking does not save it: it dies at the 13-millionth row. The same rows into a table <em>without</em> one need <strong>128 MB</strong>, which is the budget the server already uses. <strong>That 1 GB is the peak of a bulk import, not the resident size</strong> — a server taking requests one at a time does not sit at 1 GB.</p>
 <p>
 That is the whole argument. An index on a table that is only ever appended to buys no measurable speed, and it creates a path that only explodes on a 512 MB box, only at scale. It also costs <strong>15% of the disk on synthetic data and 9.5% on real site data</strong> — the same +10.5 bytes per page view, a bigger share of a smaller file. The index came out.
 </p>
+</div>
 <p>
 <strong>Take away: the index cost 1 MB of disk and 9% of the write throughput, bought no measurable query speed, and put a ~1 GB memory cliff on a 512 MB box — so the fact table carries no index.</strong>
 </p>

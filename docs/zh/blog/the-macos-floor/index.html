@@ -187,7 +187,7 @@ nm -u your-binary | grep __hash_memory  # 有输出：欠了那个符号，macOS
 dyld 那句「built for macOS 27.3 which is newer than running OS」说的是<strong>minos</strong>，不是 sdk；它只是提示，不是拒绝 —— 真正让程序起不来的，是缺失的运行时符号。显式写了 <code>-mmacosx-version-min=15.0</code> 的二进制连这句提示都没有。
 </p>
 <p>
-<strong>先看 <code>minos</code>，再看 <code>sdk</code>；然后在旧系统上真跑一次 ——一台虚拟机就够，那是我们找到这个问题用的机器。</strong>
+<strong>先看 <code>minos</code>，再看 <code>sdk</code>；然后在旧系统上真跑一次 —— 一台虚拟机就够，那是我们找到这个问题用的机器。</strong>
 </p>
 <h2>现在就用：今天有两条路，不用等</h2>
 <p>
