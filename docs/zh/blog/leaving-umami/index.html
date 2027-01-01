@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-05">2026年11月5日</time><span>约 7 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-11-05">2026 年 11 月 5 日</time><span>约 7 分钟</span></p>
       <h1 class="page-title">Postgres 的盘只写满不回收 —— 同一块盘现在装得下七十二年的历史</h1>
       <p class="page-lede">
 <strong>Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 它们是同一个问题，换一个存储引擎两样一起解决。</strong> 我是在一台 1 GB 内存、20 GB 盘的 VPS 上跑Umami 给几个小站点统计流量时遇到这两件事的，后来换成了编译进二进制的 DuckDB：同一块盘现在装得下七十二年的历史，原来只装得下 1.25 年。下面是实测、三条判断你自己站在哪一头的查询，以及维持这个状态的 cron。
@@ -69,12 +69,12 @@
 
     <article class="post-body">
 <ul>
-<li><strong>受影响：</strong>在一台小机器上跑 Umami（或者任何 Postgres 支撑的分析） 的人 —— 盘只增不减，每点一次面板就要把几个月的行聚合一遍。</li>
-<li><strong>不受影响：</strong>盘还好、面板打开也不卡的人；而且谁都不用动自己的前端 或者埋点脚本 —— Umami v2 的 HTTP API 是实现了的，官方面板和官方埋点脚本对着它 不用改就能用。</li>
-<li><strong>当前状态：</strong>Sumimi 是开源的，迁移命令就在那儿 （<code>sumimi migrate umami --pg &lt;url&gt;</code>）；下面每一个数都是在同一台 1 GB 内存 / 一个核 / 20 GB 盘的机器上量出来的，那个库长到了 12.96 GB， <strong>其中 83% 是索引</strong>。</li>
+<li><strong>受影响：</strong>在一台小机器上跑 Umami（或者任何 Postgres 支撑的分析）的人 —— 盘只增不减，每点一次面板就要把几个月的行聚合一遍。</li>
+<li><strong>不受影响：</strong>盘还好、面板打开也不卡的人；而且谁都不用动自己的前端或者埋点脚本—— Umami v2 的 HTTP API 是实现了的，官方面板和官方埋点脚本对着它不用改就能用。</li>
+<li><strong>当前状态：</strong>Sumimi 是开源的，迁移命令就在那儿（<code>sumimi migrate umami --pg &lt;url&gt;</code>）；下面每一个数都是在同一台 1 GB 内存 / 一个核 / 20 GB 盘的机器上量出来的，那个库长到了 12.96 GB，<strong>其中83% 是索引</strong>。</li>
 </ul>
 <p>
-这一篇说的是 <strong>Sumimi</strong> —— 我做出来的那个工具 —— 以及我为什么从 Umami和PostgreSQL 换过去：怎么办的、代价是什么，以及为什么那两个症状本来就是一个问题而不是两个。替我拍板的那条事实是：<strong>Sumimi 实现了 Umami v2 的 HTTP API</strong>。官方的 Umami 面板和官方的 Umami 埋点脚本，对着它<strong>不用改就能用</strong>—— 前端和埋点我原样留着，换掉的只是背后的东西。不用重写，已有的数据也有迁移命令（<code>sumimi migrate umami --pg &lt;url&gt;</code> —— 旧库的URL 是必填的）。下面讲的是存储引擎换掉之后，同样的活会变成什么样。
+这一篇说的是 <strong>Sumimi</strong> —— 我做出来的那个工具 —— 以及我为什么从 Umami 和PostgreSQL 换过去：怎么办的、代价是什么，以及为什么那两个症状本来就是一个问题而不是两个。替我拍板的那条事实是：<strong>Sumimi 实现了 Umami v2 的 HTTP API</strong>。官方的 Umami 面板和官方的 Umami 埋点脚本，对着它<strong>不用改就能用</strong>—— 前端和埋点我原样留着，换掉的只是背后的东西。不用重写，已有的数据也有迁移命令（<code>sumimi migrate umami --pg &lt;url&gt;</code> —— 旧库的URL 是必填的）。下面讲的是存储引擎换掉之后，同样的活会变成什么样。
 </p>
 <h2>事情发生的那台机器，以及在它上面跑 Umami 要什么</h2>
 <p>
@@ -166,7 +166,7 @@ Umami 是好软件，这一点值得说清楚，因为后面要说的不是它�
 一个粗糙但能用的方法，三步，用的都是你手头已经有的东西。它不会把 50 倍算到小数点后两位，但它能告诉你自己在保守的一头还是激进的一头，也能告诉你真正在意的那个数：换完之后你的盘长什么样。
 </p>
 <ol>
-<li><strong>查你的 PostgreSQL 有多少是索引。</strong>这部分整个消失，而每台机器上都是同样的 三分之二：</li>
+<li><strong>查你的 PostgreSQL 有多少是索引。</strong>这部分整个消失，而每台机器上都是同样的三分之二：</li>
 </ol>
 <pre><code class="language-bash">psql -c "SELECT relname,
        pg_size_pretty(pg_total_relation_size(relid)) AS total,
@@ -185,7 +185,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <strong>如果不同的 URL 只占浏览量的一小部分，你在保守的那一头</strong> —— 同一批 URL 被写了又写，压得很好。如果几乎每次浏览都带自己的 URL（带 query string、带着唯一标识），你在激进的那一头，省得也就少一些。
 </p>
 <ol>
-<li><strong>算一下，粗糙地算。</strong>把第一步的总数除以 <strong>50</strong> —— 那是换过去以后 同一批历史大概的重量。然后按你自己 URL 的重复度在 50–85 之间取：如果 URL 大多是唯一的 （第二步），就用 85 而不是 50；如果重复得多，就留在 50。 <strong>这是粗估，量纲混了</strong> ——盘上的总数除以一个边际口径的倍数 —— 所以误差可能 到几倍。</li>
+<li><strong>算一下，粗糙地算。</strong>把第一步的总数除以 <strong>50</strong> —— 那是换过去以后同一批历史大概的重量。然后按你自己 URL 的重复度在 50–85 之间取：如果 URL 大多是唯一的（第二步），就用 85 而不是 50；如果重复得多，就留在 50。<strong>这是粗估，量纲混了</strong> ——盘上的总数除以一个边际口径的倍数 —— 所以误差可能到几倍。</li>
 </ol>
 <p>
 <strong>具体一点：如果你的 PostgreSQL 占了 14 GB，攒了六个月的历史，同一批历史落到大约 170 MB 到 280 MB 之间</strong> —— 一块原来只装得下 1.25 年的 20 GB 盘，现在装得下七十二年。关键不是那个确切的数；关键的是那件剪数据的杂活没了，盘不再是你要操心的事。
@@ -204,10 +204,10 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 这个选择还顺带打开了几件事，它们本身不是存储引擎的事，但都是从这里长出来的：
 </p>
 <ul>
-<li><strong>一个二进制，一个目录。</strong> 发行包里就是一个可执行文件加一个目录。没有队列 要运维，没有缓存要调，没有对象存储，没有容器编排。把一个文件拷到机器上，跑一个systemd unit，就完事了。</li>
-<li><strong>面板变快了。</strong> 同样那些要花四分之一秒的查询现在是毫秒级，因为引擎只读它 需要的那一列，别的都不碰。<strong>这里要公平一点说清楚：多少是引擎的功劳，多少是数据量的功劳</strong> —— 卡顿主要是<em>在聚合半年的行</em>，所以更大的那一半收益来自我现在 要聚合的是两星期的行而不是六个月的，引擎换掉是另一部分。</li>
-<li><strong>历史变得值得留了。</strong> 有了保留窗口和滚动删除策略（<code>sumimi prune</code>）， 旧数据自己会走，数据永远长不失控。</li>
-<li><strong>备份变得很简单。</strong> 一个实例就是一个目录，所以备份就是拷一次这个目录； 一个每晚的 cron 加上一份机器外的副本，容灾这件事就做完了。</li>
+<li><strong>一个二进制，一个目录。</strong> 发行包里就是一个可执行文件加一个目录。没有队列要运维，没有缓存要调，没有对象存储，没有容器编排。把一个文件拷到机器上，跑一个systemd unit，就完事了。</li>
+<li><strong>面板变快了。</strong> 同样那些要花四分之一秒的查询现在是毫秒级，因为引擎只读它需要的那一列，别的都不碰。<strong>这里要公平一点说清楚：多少是引擎的功劳，多少是数据量的功劳</strong> —— 卡顿主要是<em>在聚合半年的行</em>，所以更大的那一半收益来自我现在要聚合的是两星期的行而不是六个月的，引擎换掉是另一部分。</li>
+<li><strong>历史变得值得留了。</strong> 有了保留窗口和滚动删除策略（<code>sumimi prune</code>），旧数据自己会走，数据永远长不失控。</li>
+<li><strong>备份变得很简单。</strong> 一个实例就是一个目录，所以备份就是拷一次这个目录；一个每晚的 cron 加上一份机器外的副本，容灾这件事就做完了。</li>
 </ul>
 <p>
 <strong>换引擎这件事，把「要装一个数据库」变成「拷一个文件」—— 面板也快到值得把每一行都留下。</strong>
@@ -220,8 +220,8 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 所以，这一篇开头的那两个症状：
 </p>
 <ul>
-<li><strong>盘。</strong> 它不再是我要操心的事了。1.25 年的位置现在能装下七十二年，剪数据的 那件杂活也跟着没了。</li>
-<li><strong>卡顿。</strong> 没有了，理由有两个：面板读的是一列，不再是在行式存储上聚合； 而且要聚合的历史只剩下原来的一小部分。</li>
+<li><strong>盘。</strong> 它不再是我要操心的事了。1.25 年的位置现在能装下七十二年，剪数据的那件杂活也跟着没了。</li>
+<li><strong>卡顿。</strong> 没有了，理由有两个：面板读的是一列，不再是在行式存储上聚合；而且要聚合的历史只剩下原来的一小部分。</li>
 </ul>
 <p>
 <strong>一件可以记住的事：数据只会变大的时候，该选的是存储模型，不是工具</strong> ——这里那两个症状本来就是一个问题。
@@ -231,8 +231,8 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 这份清单，按最能免掉意外的顺序排。
 </p>
 <ol>
-<li><strong>把已有的历史搬过去。</strong>你不用从零开始：<code>sumimi migrate umami --pg &lt;url&gt;</code> 读旧的 PostgreSQL 库并写进我们这边，而 <a href="/zh/blog/after-the-migration/">别人的库搬进来之后有多重</a>那一篇有实测。 <em>在</em>你把旧的东西停掉<em>之前</em>做这一步，而且旧库一直留着，直到新的跑上了几天。</li>
-<li><strong>把保留窗口设好。</strong>这是你每周都会想一次的设置，所以值得明明白白设一次， 而不是留着默认值。环境文件里的 <code>SUMIMI_RETENTION_DAYS</code> 给新站设默认 （<code>0</code> 的意思是永远留着），每个站可以用自己的 <code>retentionDays</code> 覆盖。 然后由 <code>sumimi prune</code> 去执行它 —— 旧数据自己会走。 <strong>没有 cron、也不剪数据的话，历史照样只增不减</strong>，你只是换了一个慢慢变满的盘。</li>
+<li><strong>把已有的历史搬过去。</strong>你不用从零开始：<code>sumimi migrate umami --pg &lt;url&gt;</code>读旧的 PostgreSQL 库并写进我们这边，而<a href="/zh/blog/after-the-migration/">别人的库搬进来之后有多重</a>那一篇有实测。<em>在</em>你把旧的东西停掉<em>之前</em>做这一步，而且旧库一直留着，直到新的跑上了几天。</li>
+<li><strong>把保留窗口设好。</strong>这是你每周都会想一次的设置，所以值得明明白白设一次，而不是留着默认值。环境文件里的 <code>SUMIMI_RETENTION_DAYS</code> 给新站设默认（<code>0</code> 的意思是永远留着），每个站可以用自己的 <code>retentionDays</code> 覆盖。然后由 <code>sumimi prune</code> 去执行它 —— 旧数据自己会走。<strong>没有 cron、也不剪数据的话，历史照样只增不减</strong>，你只是换了一个慢慢变满的盘。</li>
 <li><strong>把 cron 改掉。</strong>两件事，这就是备份的全部：</li>
 </ol>
 <pre><code class="language-bash"># prune：执行保留窗口
@@ -247,7 +247,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 一个实例就是一个目录，所以备份就是把它拷一份 —— 而<strong>拷在同一台机器上不叫备份</strong>。<strong>拷之前要先停服务</strong>：DuckDB 的预写日志会让一个不停机时拷出来的文件不完整；<code>prune</code> 也是一样，它直接作用在文件上，绝不能作用在服务器正开着的文件上。<a href="/zh/self-host/">自托管那篇</a>里有完整的脚本，也就十行。留一份在机器外面，旧库就留到你不需要那段历史为止。
 </p>
 <p>
-而有一件事你<em>不用</em>做：<strong>改你的前端或者埋点脚本</strong>。Umami v2 的 HTTP API是实现了的，所以官方面板和官方埋点脚本对着它不用改就能用。
+而有一件事你<em>不用</em>做：<strong>改你的前端或者埋点脚本</strong>。Umami v2 的 HTTP API 是实现了的，所以官方面板和官方埋点脚本对着它不用改就能用。
 </p>
 <p>
 <strong>三件事，按这个顺序：搬历史、设保留窗口、加上那两个 cron —— 少了最后一件，你只是换了一个慢慢变满的盘。</strong>
@@ -257,8 +257,8 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 决定之前，三件事。
 </p>
 <ol>
-<li><strong>你的 PostgreSQL 有多少是索引</strong> —— 上面那两条查询。那是整个消失掉的部分， 也是账单上最大的一行。</li>
-<li><strong>你的 URL 有多重复</strong> —— 第二条查询。它决定你落在 50 倍那一头还是 85 倍 那一头。</li>
+<li><strong>你的 PostgreSQL 有多少是索引</strong> —— 上面那两条查询。那是整个消失掉的部分，也是账单上最大的一行。</li>
+<li><strong>你的 URL 有多重复</strong> —— 第二条查询。它决定你落在 50 倍那一头还是 85 倍那一头。</li>
 <li><strong>你的盘现在到底装着什么</strong>：</li>
 </ol>
 <pre><code class="language-bash">du -sh /var/lib/postgresql/

@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-12-02">2026 年 12 月 2 日</time><span>约 10 分钟</span></p>
       <h1 class="page-title">同一批行装进四个数据库：DuckDB 的盘比 PostgreSQL 少 21.9 倍</h1>
       <p class="page-lede">
 <strong>同一批行装进 DuckDB 是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB —— 21.9 倍的盘 —— 所以你选哪个后端，决定的是存储要花多少钱、面板答得有多快，而不是你的代码长什么样。</strong>Sumimi 发四个后端：一个默认，三个在你有别的理由时用。下面每个数都是实测的。
@@ -85,10 +85,10 @@
 这一篇里出现了四个读者第一次见会卡住的词。先给它们的定义，后面就可以直接用：
 </p>
 <ul>
-<li><strong>冷层（cold tier）</strong>：历史数据单独存成 Parquet 分片（Parquet 格式的一个文件）的那一层。 <strong>热层</strong>是最近几天的数据，它住在一个 DuckDB 文件里。<strong>冷层默认是开的</strong> —— 到期的那几天 就封成分片，所以默认安装里历史是以小的那一份留在盘上。</li>
-<li><strong>档（tier）</strong>：量测的时候用哪一套配置与数据集。这篇文章的数来自<strong>一轮</strong>（一轮= 同一批行、 同一台机器、同一套配置量一遍）；「full 档」「default 档」「aligned 档」是三轮不同的配置，<strong>彼此不可比</strong>。</li>
-<li><strong>小批写 / 100 次小批写</strong>：模拟真实流量的写法 —— 把同一批事件<strong>拆成 100 次小批量的写</strong>。 它代表你的站被访问时真实的写入形态（访问来一批、落一次盘），而不是一次把百万行灌进去。</li>
-<li><strong>conformance 测试</strong>：每个后端跑同一套报表，把结果<strong>逐条跟一份真值比</strong> —— 而那份真值是数据集<strong>用普通 Rust 算出来的</strong>。<strong>每个后端是各自跟真值比，不是后端之间互比</strong> —— 只比两个后端只能证明它们一致，而它们可能一致地错。所以「换后端不重写」这句话是测过的，不是说的。</li>
+<li><strong>冷层（cold tier）</strong>：历史数据单独存成 Parquet 分片（Parquet 格式的一个文件）的那一层。<strong>热层</strong>是最近几天的数据，它住在一个 DuckDB 文件里。<strong>冷层默认是开的</strong> —— 到期的那几天就封成分片，所以默认安装里历史是以小的那一份留在盘上。</li>
+<li><strong>档（tier）</strong>：量测的时候用哪一套配置与数据集。这篇文章的数来自<strong>一轮</strong>（一轮= 同一批行、同一台机器、同一套配置量一遍）；「full 档」「default 档」「aligned档」是三轮不同的配置，<strong>彼此不可比</strong>。</li>
+<li><strong>小批写 / 100 次小批写</strong>：模拟真实流量的写法 —— 把同一批事件<strong>拆成 100 次小批量的写</strong>。它代表你的站被访问时真实的写入形态（访问来一批、落一次盘），而不是一次把百万行灌进去。</li>
+<li><strong>conformance 测试</strong>：每个后端跑同一套报表，把结果<strong>逐条跟一份真值比</strong> ——而那份真值是数据集<strong>用普通 Rust 算出来的</strong>。<strong>每个后端是各自跟真值比，不是后端之间互比</strong> ——只比两个后端只能证明它们一致，而它们可能一致地错。所以「换后端不重写」这句话是测过的，不是说的。</li>
 </ul>
 <p>
 <strong>这四个词足够你把这一篇的每个数读对 —— 包括哪两个数可以放在一起比。</strong>
@@ -293,7 +293,7 @@ SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想�
 <h2>你能带走的四件事</h2>
 <ol>
 <li><strong>默认是 DuckDB。</strong> 一个文件、不用起服务、盘上最省、小批写最快；绝大多数站点不需要别的。</li>
-<li><strong>该换的信号是「读慢」，不是「磁盘不够」。</strong> 磁盘不够就用冷层（省 58% 的行存储）—— <strong>它默认就是开的</strong>，所以那已经是你的现状；设 <code>SUMIMI_COLD_INTERVAL_SECS=0</code> 才关掉它； 那通常就够了；换 ClickHouse 是等查询真的开始被感觉到的时候。</li>
+<li><strong>该换的信号是「读慢」，不是「磁盘不够」。</strong> 磁盘不够就用冷层（省 58% 的行存储）——<strong>它默认就是开的</strong>，所以那已经是你的现状；设 <code>SUMIMI_COLD_INTERVAL_SECS=0</code> 才关掉它；那通常就够了；换 ClickHouse 是等查询真的开始被感觉到的时候。</li>
 <li><strong>PostgreSQL 的 21.9 倍是这笔交易的全貌</strong>，不是它的缺陷 —— 它换来的是「你不用再装一个数据库」。你的盘紧不紧，决定了这笔交易对你值不值。</li>
 <li><strong>SQLite 的代价是读，不是写。</strong> 它是最快的写者、最省内存的那个，但报表读慢 15倍，而那修不了。</li>
 </ol>
@@ -316,22 +316,22 @@ SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想�
 </p>
 <h3>一 · 我怎么知道我属于哪一种</h3>
 <ul>
-<li><strong>我用的哪个后端</strong> —— 最快的办法是看服务的启动参数：默认是 <code>--backend duckdb</code>， <code>--backend sqlite</code> / <code>--backend postgres</code> / <code>--backend clickhouse</code> 是那三个备选。 要是记不清那个参数，就看进程的环境变量：<code>SUMIMI_BACKEND</code> 存的是同一个选择，默认值是 <code>duckdb</code>。 用 <code>sumimi serve --help</code> 与<a href="/zh/install/">安装指南</a>那一页对一下。</li>
-<li><strong>我的冷层开着没有</strong> —— 看环境变量 <code>SUMIMI_COLD_INTERVAL_SECS</code>： <strong>设成 <code>0</code> 就是关着的</strong>；没设就走默认值 <code>3600</code>，那是开着的。</li>
-<li><strong>我的数据有多重</strong> —— 数据文件在你的实例目录里，默认是 <code>sumimi/data.duckdb</code>， 事件本身在它旁边的 <code>sumimi/data.duckdb.sites/</code> 里（一个站一个文件）。<code>du -sh</code> 一下那个目录就知道。</li>
+<li><strong>我用的哪个后端</strong> —— 最快的办法是看服务的启动参数：默认是 <code>--backend duckdb</code>，<code>--backend sqlite</code> / <code>--backend postgres</code> / <code>--backend clickhouse</code> 是那三个备选。要是记不清那个参数，就看进程的环境变量：<code>SUMIMI_BACKEND</code> 存的是同一个选择，默认值是 <code>duckdb</code>。用 <code>sumimi serve --help</code> 与<a href="/zh/install/">安装指南</a>那一页对一下。</li>
+<li><strong>我的冷层开着没有</strong> —— 看环境变量 <code>SUMIMI_COLD_INTERVAL_SECS</code>：<strong>设成 <code>0</code> 就是关着的</strong>；没设就走默认值 <code>3600</code>，那是开着的。</li>
+<li><strong>我的数据有多重</strong> —— 数据文件在你的实例目录里，默认是 <code>sumimi/data.duckdb</code>，事件本身在它旁边的<code>sumimi/data.duckdb.sites/</code> 里（一个站一个文件）。<code>du -sh</code> 一下那个目录就知道。</li>
 </ul>
 <h3>二 · 用什么查</h3>
 <ul>
-<li><strong>看你的站有多少页面浏览</strong>：<code>sumimi summary &lt;site&gt; --from 365d</code>（<code>sumimi websites</code> 先列出站 id）—— 取 <strong>Pageviews</strong> 那一行，不是 <strong>Views</strong> 那一行（一次 view 是一次访问，一次 page view 是一页）。 那个页面浏览数乘上 50 字节，就是你一年要占的盘（开冷层则是 21 字节）。</li>
-<li><strong>看盘上到底有多重</strong>：<code>du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code>。 <strong>开着冷层的话，Parquet 分片在另一个目录里</strong>（<code>sumimi/data.duckdb.cold/</code>）—— 那个目录也要算进去。</li>
-<li><strong>看你面板有多快</strong>：<code>sumimi summary &lt;site&gt; --from 90d</code> 的耗时就是那个报表的读时间， 拿它和本文的 87 ms（只热层）/ 114 ms（热 + 冷）比。</li>
-<li><strong>看你会不会撑满盘</strong>：把上面那个页面浏览数 ÷ 365 = 每天的浏览，乘 50（或 21）字节 × 365， 就是一年。这正是上面那张换算表的算法。</li>
+<li><strong>看你的站有多少页面浏览</strong>：<code>sumimi summary &lt;site&gt; --from 365d</code>（<code>sumimi websites</code> 先列出站 id）——取 <strong>Pageviews</strong> 那一行，不是 <strong>Views</strong> 那一行（一次 view 是一次访问，一次 page view 是一页）。那个页面浏览数乘上 50 字节，就是你一年要占的盘（开冷层则是 21 字节）。</li>
+<li><strong>看盘上到底有多重</strong>：<code>du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code>。<strong>开着冷层的话，Parquet 分片在另一个目录里</strong>（<code>sumimi/data.duckdb.cold/</code>）—— 那个目录也要算进去。</li>
+<li><strong>看你面板有多快</strong>：<code>sumimi summary &lt;site&gt; --from 90d</code> 的耗时就是那个报表的读时间，拿它和本文的 87 ms（只热层）/ 114 ms（热 + 冷）比。</li>
+<li><strong>看你会不会撑满盘</strong>：把上面那个页面浏览数 ÷ 365 = 每天的浏览，乘 50（或 21）字节 × 365，就是一年。这正是上面那张换算表的算法。</li>
 </ul>
 <h3>三 · 我该做什么决定</h3>
 <ul>
-<li><strong>盘紧：先开冷层。</strong>它默认就是开的 —— 要写明确就设 <code>SUMIMI_COLD_INTERVAL_SECS=3600</code> 然后重启服务，省 58% 的行存储，什么都不用改。 <strong>这不是换后端，是加一个环境变量。</strong></li>
-<li><strong>面板慢：才考虑 ClickHouse</strong>，而且要先看你的写入量：ClickHouse 的小批写慢 12倍， 拿的是写入换读取。</li>
-<li><strong>要留多久：<code>SUMIMI_RETENTION_DAYS</code></strong>（默认 <code>0</code>，意思是永远保留）。 设成天数之后，<code>sumimi prune</code> 会把比它老的数据删掉。<strong>它只给新建的站定默认值</strong> —— 已经存在的站，保留窗口存在它自己那一列里，只能在面板里改；读它用 <code>SELECT id, retention_days FROM website</code>。<strong>不设保留窗口， 数据就是只涨不落的</strong> —— 设一个，<code>sumimi prune</code> 会把两层的旧数据都清掉。</li>
+<li><strong>盘紧：先开冷层。</strong>它默认就是开的 —— 要写明确就设 <code>SUMIMI_COLD_INTERVAL_SECS=3600</code>然后重启服务，省 58% 的行存储，什么都不用改。<strong>这不是换后端，是加一个环境变量。</strong></li>
+<li><strong>面板慢：才考虑 ClickHouse</strong>，而且要先看你的写入量：ClickHouse 的小批写慢 12倍，拿的是写入换读取。</li>
+<li><strong>要留多久：<code>SUMIMI_RETENTION_DAYS</code></strong>（默认 <code>0</code>，意思是永远保留）。设成天数之后，<code>sumimi prune</code> 会把比它老的数据删掉。<strong>它只给新建的站定默认值</strong> ——已经存在的站，保留窗口存在它自己那一列里，只能在面板里改；读它用<code>SELECT id, retention_days FROM website</code>。<strong>不设保留窗口，数据就是只涨不落的</strong> —— 设一个，<code>sumimi prune</code> 会把两层的旧数据都清掉。</li>
 </ul>
 <p>
 今天按这个顺序跑一遍，这些数就是你的，而不是我们的：

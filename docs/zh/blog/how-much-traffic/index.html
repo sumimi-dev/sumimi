@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-07">2026年11月9日</time><span>约 9 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-11-07">2026 年 11 月 9 日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑</h1>
       <p class="page-lede">
 <strong>一台 512 MB、1 vCPU 的机器走真实网络能接大约每秒 8 千个请求，用掉的内存是承诺的256 MB 里的 182 MB。</strong>那个 182 MB 是在一台 2 vCPU 的 Linux 机器上每秒 2 万个请求时量到的，那条曲线到那儿就平了：每秒 5 000 时 110 MB，10 000 时 115 MB，20 000 时 182 MB，40 000 时还是 182 MB。单核的天花板是从这个实测推出来的 —— 大约 10 000/s；网络还要吃掉大约五分之一的内存，这就是为什么该跑的数是 8 000/s。下面是每个数怎么来的、各值多少，以及第一次把答案弄错的那两个坑。
@@ -71,10 +71,10 @@
 <ul>
 <li><strong>谁受影响：</strong>你 —— 如果 Sumimi 跑在一台单核机器上（1 vCPU，512 MB 或 1 GB 内存），你想知道它能接多少流量、要设什么。在那台机器上，限制来自 CPU 和网络，不是内存。</li>
 <li><strong>谁不受影响：</strong>普通的小站。一个每天 500 次访问的个人博客要的是每秒 0.006 个请求，大约是天花板的百分之一百五十万；多核的机器则由它自己的核数说了算，能跑到每秒 4 万个请求以上。</li>
-<li><strong>现在的状态：</strong>内存那些数是在一台 2 vCPU 的 Linux 机器上量出来的；单核的 8 000/s 是从两个量到的天花板推出来的，不是直接量出来的；下面每一张表都在开头写着自己的 条件。闸门在最小档上默认是 20 000/s，<strong>在单核机器上把它设成 8 000，是这一篇里 最值得你自己动手做的一个数</strong>。</li>
+<li><strong>现在的状态：</strong>内存那些数是在一台 2 vCPU 的 Linux 机器上量出来的；单核的 8 000/s 是从两个量到的天花板推出来的，不是直接量出来的；下面每一张表都在开头写着自己的条件。闸门在最小档上默认是 20 000/s，<strong>在单核机器上把它设成 8 000，是这一篇里最值得你自己动手做的一个数</strong>。</li>
 </ul>
 <p>
-<strong>一个请求就是浏览器发过来的一个统计上报</strong> —— 你的页面往统计接口发的一个beacon。靠后的一张表把你的站每天多少浏览换算成每秒多少请求。
+<strong>一个请求就是浏览器发过来的一个统计上报</strong> —— 你的页面往统计接口发的一个 beacon。靠后的一张表把你的站每天多少浏览换算成每秒多少请求。
 </p>
 <p>
 <strong>先说两个词，下面每张表都在用它们。</strong><strong>档</strong>是服务器给自己定的内存预算，只有两档：<strong>最小档</strong>（1 vCPU / 512 MB 的机器，整个进程待在 256 MB 以内）和<strong>推荐档</strong>（1 vCPU / 1 GB 的机器，待在 512 MB 以内）。说白了：<strong>内存 ≤ 512 MB 的机器落在最小档，≤ 1 GB 的落在推荐档</strong>。服务器按自己看得见的内存选档，所以<strong>如果你什么都没设，你落在的就是这台机器的内存对应的那一档</strong> ——而你可以改掉它。<strong>在 512 MB的 VPS 上你不用设什么</strong>：怎么算它都落在某一档里。<strong>闸门</strong>是采集口前那道速率限制：每秒放行那么多请求，其余的用一个<code>503</code> 打回去。
@@ -97,8 +97,8 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 三条规矩让这些数可以互相比：
 </p>
 <ul>
-<li><strong>服务器自己报自己的峰值。</strong> 确切的最高水位线来自 <code>/proc/self/status</code>（<code>VmHWM</code>）—— 进程自己的数，不是父进程对它的 猜测。每份报告都会写明是在哪台机器上量的，所以脱离机器的数不算数。</li>
-<li><strong>每一行都用一台新服务器。</strong> 承诺说的是峰值，所以每个点都是<em>那个</em> 点自己的峰值。</li>
+<li><strong>服务器自己报自己的峰值。</strong> 确切的最高水位线来自<code>/proc/self/status</code>（<code>VmHWM</code>）—— 进程自己的数，不是父进程对它的猜测。每份报告都会写明是在哪台机器上量的，所以脱离机器的数不算数。</li>
+<li><strong>每一行都用一台新服务器。</strong> 承诺说的是峰值，所以每个点都是<em>那个</em>点自己的峰值。</li>
 <li><strong>每个点跑两遍。</strong> 这个数不是一遍走运的结果。</li>
 </ul>
 <p>
@@ -124,13 +124,13 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 </table>
 </div>
 <p>
-说成人话：最小档承诺的那 256 MB，在这张表的每一个速率上都够；而在这一档的默认值每秒20 000 请求上，还剩下 74 MB 余量。<strong>那句话里要看清机器：这些峰值来自一台2 vCPU 的机器</strong>，内存那条规则就是在它上面量的。这一篇里单核的那些数是从它推出来的，不是在单核机器上量出来的。
+说成人话：最小档承诺的那 256 MB，在这张表的每一个速率上都够；而在这一档的默认值每秒 20 000 请求上，还剩下 74 MB 余量。<strong>那句话里要看清机器：这些峰值来自一台2 vCPU 的机器</strong>，内存那条规则就是在它上面量的。这一篇里单核的那些数是从它推出来的，不是在单核机器上量出来的。
 </p>
 <p>
 曲线是平的
 </p>
 <p>
-每秒 5 000 时 110 MB，每秒 10 000 时 115 MB，而<strong>不管你给 20 000 还是 40 000，都是182 MB</strong>。这一段里，速率每多给 1 000 请求每秒，峰值只涨 1 MB —— 比它取代的那条规则<strong>平了七倍</strong>，而且到顶就停。
+每秒 5 000 时 110 MB，每秒 10 000 时 115 MB，而<strong>不管你给 20 000 还是 40 000，都是 182 MB</strong>。这一段里，速率每多给 1 000 请求每秒，峰值只涨 1 MB —— 比它取代的那条规则<strong>平了七倍</strong>，而且到顶就停。
 </p>
 <p>
 所以那条老规则不是一条变得更准的规律。<strong>它是一个 bug 的描述</strong>：峰值随着流量涨，是因为分配器把每个请求的页都留着，也是因为队列每次一涨就整个搬一遍。把这两处修掉，增长就没有了。
@@ -139,9 +139,9 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 <strong>还有一句关于本文其它几张表的话，因为它们跟这张表对不上。</strong>这里有三张峰值的表，而它们是在三种不同条件下量的，所以<strong>不能横着比</strong>：
 </p>
 <ul>
-<li><strong>这张表</strong>是当前的版本，设上了分配器那一行，量于一台 2 vCPU 的 Linux 机器。 部署要照着估的是它。</li>
-<li><strong>那台两台机器的对照表</strong>是同一个版本，但<em>没有</em>设分配器那一行 —— 所以它的每秒 5 000 那一行是 138 MB，而这张表是 110 MB。</li>
-<li><strong>那张拒绝的表</strong>来自 <strong>v0.4.0</strong>，在五处修复之前，所以峰值是老的那批。 那张表要看的是拒绝，不是峰值。</li>
+<li><strong>这张表</strong>是当前的版本，设上了分配器那一行，量于一台 2 vCPU 的 Linux 机器。部署要照着估的是它。</li>
+<li><strong>那台两台机器的对照表</strong>是同一个版本，但<em>没有</em>设分配器那一行 ——所以它的每秒 5 000 那一行是 138 MB，而这张表是 110 MB。</li>
+<li><strong>那张拒绝的表</strong>来自 <strong>v0.4.0</strong>，在五处修复之前，所以峰值是老的那批。那张表要看的是拒绝，不是峰值。</li>
 </ul>
 <p>
 每张表开头都写着自己的条件。要比两个数，先确认它们来自同一张表。
@@ -154,20 +154,20 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 这一节是来龙去脉，不是你要照着估的规则 —— 规则是上面那张表。<strong>如果你只想要结论，就是这句：内存不再跟着流量涨了，五处修复做到的，最大的一处不在任何人会猜的地方。</strong>第一台机器给出的是一条干净的直线：<strong>峰值 ≈ 68 MB + 每秒 1 000 个请求 7.8 MB</strong>。引擎只占其中 2–12 MB。剩下的是采集路径和分配器。
 </p>
 <p>
-一台机器是一个观察，不是一条规律 —— 两个点证明不了一条规则，那两点也可能是巧合。在三台CPU 不同的机器上量了，这条规则在三台上都成立。同样的速率下，它们占一样的内存。CPU 更强不等于内存更少；它意味着<strong>同样的内存能顶更高的速率</strong>。
+一台机器是一个观察，不是一条规律 —— 两个点证明不了一条规则，那两点也可能是巧合。在三台 CPU 不同的机器上量了，这条规则在三台上都成立。同样的速率下，它们占一样的内存。CPU 更强不等于内存更少；它意味着<strong>同样的内存能顶更高的速率</strong>。
 </p>
 <p>
 然后开始找内存到底去哪了，找到了五处。最大的一处不在任何人会猜的地方：
 </p>
 <ul>
-<li><strong>队列每次都要搬动里面所有的行。</strong> 往一个 <code>VecDeque</code> 里追加会 把整个队列复制一遍，所以队列越长，每个请求分配的就越多 —— 而队列长度恰恰是流量速率 决定的。往一个 1 000 行的队列里 push 一条要 <strong>10 331 字节</strong>；往新的那个里 只要 <strong>1 054</strong>。</li>
-<li><strong>没有批量。</strong> 写入方只在队列空的时候才等，所以通常一个请求就是一个 DuckDB 事务。现在它等攒满一批：<strong>1 000 个请求是 3 个事务，不是 1 000 个</strong> —— 多出来的那17% 吞吐就是这么来的，因为天花板一直就是 CPU。</li>
-<li><strong>请求体是一棵树。</strong> body 先被解析成一棵 <code>serde_json::Value</code> 树， 再拷进一个 map，然后每个字段又从里面拷出来一次：每个请求 <strong>697 字节</strong>的树， 现在是 <strong>49</strong>。</li>
+<li><strong>队列每次都要搬动里面所有的行。</strong> 往一个 <code>VecDeque</code> 里追加会把整个队列复制一遍，所以队列越长，每个请求分配的就越多 —— 而队列长度恰恰是流量速率决定的。往一个 1 000行的队列里 push 一条要 <strong>10 331 字节</strong>；往新的那个里只要 <strong>1 054</strong>。</li>
+<li><strong>没有批量。</strong> 写入方只在队列空的时候才等，所以通常一个请求就是一个 DuckDB 事务。现在它等攒满一批：<strong>1 000 个请求是 3 个事务，不是 1 000 个</strong> ——多出来的那17% 吞吐就是这么来的，因为天花板一直就是 CPU。</li>
+<li><strong>请求体是一棵树。</strong> body 先被解析成一棵 <code>serde_json::Value</code> 树，再拷进一个 map，然后每个字段又从里面拷出来一次：每个请求 <strong>697 字节</strong>的树，现在是 <strong>49</strong>。</li>
 <li><strong>查渠道的那一步，每个域名都要把 referrer 转一次小写</strong> —— 同一个字符串被转了一百多次。每个请求 <strong>1 731 字节</strong>，现在是零。</li>
 <li><strong>分配器把拿到的页留下了</strong>，没还给系统。</li>
 </ul>
 <p>
-<strong>那条往上爬的曲线是五处 bug，最大的一处是队列每次都要搬自己：往 1 000 行的队列里push 一条要 10 331 字节，现在只要 1 054。</strong>
+<strong>那条往上爬的曲线是五处 bug，最大的一处是队列每次都要搬自己：往 1 000 行的队列里 push 一条要 10 331 字节，现在只要 1 054。</strong>
 </p>
 <h2>环境文件里的一行，能换回 23% 的峰值</h2>
 <p>
@@ -193,11 +193,11 @@ glibc 会把释放掉的<em>大块</em>内存的页留着，而不是还给操�
 在 macOS 上这个设置一点用都没有 —— 那是 Apple 的分配器，不是 glibc 的 —— 而服务器在那边跑得好好的，只是不需要这个帮手。这也是为什么<strong>那张表只信 Linux</strong>：macOS 上的峰值是内核的 <code>ru_maxrss</code>，它把共享页也算进去，同一个二进制在每秒 5 000 请求下，这一轮量到 104 MB，下一轮量到 133 MB。Linux 上的重复测量误差在 ±2 MB。
 </p>
 <p>
-<strong>裸机的 Linux 机器上设上 <code>MALLOC_MMAP_THRESHOLD_=65536</code>：峰值从 274 MB降到 210 MB，代价是大约 5% 的吞吐。</strong>
+<strong>裸机的 Linux 机器上设上 <code>MALLOC_MMAP_THRESHOLD_=65536</code>：峰值从 274 MB 降到 210 MB，代价是大约 5% 的吞吐。</strong>
 </p>
 <h2>一样的内存，不同的天花板：机器决定你能接多少流量</h2>
 <p>
-同一轮扫描，同一个版本，同一个工具，连着跑 —— 在一台 2 vCPU 的 AMD EPYC 上和一台 10 核Apple M5 上。两边都没有分配器那一行，所以两者是同一个变体，可以互相比。把两列对着看；最后一行是每台机器实际能跑多少。
+同一轮扫描，同一个版本，同一个工具，连着跑 —— 在一台 2 vCPU 的 AMD EPYC 上和一台 10 核 Apple M5 上。两边都没有分配器那一行，所以两者是同一个变体，可以互相比。把两列对着看；最后一行是每台机器实际能跑多少。
 </p>
 <div class="table-wrap">
 <table>
@@ -285,11 +285,11 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
 </p>
 <h3>那个以为自己有 7.7 GB 的容器</h3>
 <p>
-服务器按自己看得见的内存来给自己定规格。在容器里它读的是 <code>/proc/meminfo</code> ——那是<strong>宿主机</strong>的内存，不是容器的。一个限死 512 MB 的容器以为自己有 7.7 GB，于是把引擎定在256 MB，把闸门设到 40 000/s，然后被 OOM killer 干掉了。v0.4.1 修了：cgroup的限制也一起读，取两者里小的那个。
+服务器按自己看得见的内存来给自己定规格。在容器里它读的是 <code>/proc/meminfo</code> ——那是<strong>宿主机</strong>的内存，不是容器的。一个限死 512 MB 的容器以为自己有 7.7 GB，于是把引擎定在256 MB，把闸门设到 40 000/s，然后被 OOM killer 干掉了。v0.4.1 修了：cgroup 的限制也一起读，取两者里小的那个。
 </p>
 <h3>那个不是服务器的峰值</h3>
 <p>
-Linux 上的 <code>ru_maxrss</code> <strong>不是</strong>子进程的峰值：Linux 在<code>exec</code> 时不会把它清零，所以子进程的最高水位线里还带着 fork 那一刻父进程的常驻集。第三次实测时压测工具已经是个大进程了，于是它的内存被报成了服务器的。同一个速率量到<strong>418 MB，接着 831 MB</strong> ——而服务器自己的 <code>VmHWM</code> 全程停在130–140 MB。
+Linux 上的 <code>ru_maxrss</code> <strong>不是</strong>子进程的峰值：Linux 在<code>exec</code> 时不会把它清零，所以子进程的最高水位线里还带着 fork 那一刻父进程的常驻集。第三次实测时压测工具已经是个大进程了，于是它的内存被报成了服务器的。同一个速率量到<strong>418 MB，接着 831 MB</strong> ——而服务器自己的 <code>VmHWM</code> 全程停在 130–140 MB。
 </p>
 <p>
 于是定下的规矩是：<strong>服务器自己报自己的峰值</strong>，报在<code>/api/heartbeat</code> 里，那个数才是该信的。
@@ -302,7 +302,7 @@ Linux 上的 <code>ru_maxrss</code> <strong>不是</strong>子进程的峰值：
 三条命令，在你自己的机器上跑，告诉你上面的数适不适用于你。什么都不用装。
 </p>
 <ol>
-<li><strong>服务器自己的峰值，一行命令。</strong> 峰值才是该信的数，而服务器把它记在自己的 <code>/proc</code>条目里：</li>
+<li><strong>服务器自己的峰值，一行命令。</strong> 峰值才是该信的数，而服务器把它记在自己的<code>/proc</code>条目里：</li>
 </ol>
 <pre><code class="language-bash">cat /proc/$(pidof sumimi | awk '{print $1}')/status | grep VmHWM</code></pre>
 <p>
@@ -314,7 +314,7 @@ Linux 上的 <code>ru_maxrss</code> <strong>不是</strong>子进程的峰值：
 <pre><code class="language-bash">sumimi service status
 cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep VmHWM</code></pre>
 <ol>
-<li><strong>同一个数，走 HTTP 拿，不用碰进程。</strong> 服务器会把自己的计数器发出来， 而队列深度是要盯的那个：</li>
+<li><strong>同一个数，走 HTTP 拿，不用碰进程。</strong> 服务器会把自己的计数器发出来，而队列深度是要盯的那个：</li>
 </ol>
 <pre><code class="language-bash">curl -s https://你的域名/api/heartbeat</code></pre>
 <p>
@@ -324,7 +324,7 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 同一个 heartbeat 里也带着内存本身：<strong><code>peakRssBytes</code> 是峰值</strong> ——跟内存预算对着断言的就是它，那个该信的数；而 <code>rssBytes</code> 是进程现在正占着多少。在 Linux 上 <code>peakRssBytes</code> 是 <code>/proc</code> 里的精确值，别的平台它是一个下界。
 </p>
 <ol>
-<li><strong>你是不是已经贴着天花板了 —— 不用量什么。</strong> 超过闸门的请求，服务器用一个 <code>503</code>加一个 <code>Retry-After</code> 打回去：</li>
+<li><strong>你是不是已经贴着天花板了 —— 不用量什么。</strong> 超过闸门的请求，服务器用一个<code>503</code>加一个 <code>Retry-After</code> 打回去：</li>
 </ol>
 <pre><code class="language-bash">journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
 <p>
@@ -357,7 +357,7 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 </table>
 </div>
 <p>
-<strong>一个普通的小站离天花板远得很。</strong>一个每天 500 次浏览的个人博客要的是每秒0.006个请求，摊在二十四小时里；就算它们全部挤在同一秒到，服务器也只用掉预算的一个四舍五入误差。8 000/s 这个数不是你够不着的目标 —— 它是机器开始拒绝的那一点，而你的站和那一点之间隔着四到六个数量级。
+<strong>一个普通的小站离天花板远得很。</strong>一个每天 500 次浏览的个人博客要的是每秒 0.006个请求，摊在二十四小时里；就算它们全部挤在同一秒到，服务器也只用掉预算的一个四舍五入误差。8 000/s 这个数不是你够不着的目标 —— 它是机器开始拒绝的那一点，而你的站和那一点之间隔着四到六个数量级。
 </p>
 <p>
 <em>不</em>远的是盘。每天 500 次访问的行，开着冷层是一年 9 MB，不开是一年 22 MB（这个算术在<a href="/zh/blog/the-retrospective/">那六条主张</a>里），所以小站也不会把盘撑满。真正会把小机器撑满的是爬虫和机器人循环—— 而这两样在盘满之前，先在 <code>queued</code> 和<code>dropped</code> 这两个计数器上露出来。
@@ -370,11 +370,11 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 完整答案，连着所有的注意事项：
 </p>
 <ul>
-<li><strong>一台 512 MB / 1 vCPU 的机器</strong>光靠内存就能扛每秒 20 000 个请求 —— 实测（在一台 2 vCPU 的机器上）占掉 182 MB —— 承诺给它的 256 MB 里还剩 74 MB。 单核走真实网络的话，跑 <strong>8 000/s</strong>。</li>
+<li><strong>一台 512 MB / 1 vCPU 的机器</strong>光靠内存就能扛每秒 20 000 个请求 ——实测（在一台2 vCPU 的机器上）占掉 182 MB —— 承诺给它的 256 MB 里还剩 74 MB。单核走真实网络的话，跑 <strong>8 000/s</strong>。</li>
 <li><strong>一台 1 GB / 1 vCPU 的机器</strong>内存预算翻倍，所以内存那一侧的天花板也翻倍到 40 000/s —— 但它还是一个核，所以走真实网络时跟 512 MB 那台一样是 <strong>8 000/s</strong>。<strong>30 000/s 只在多核机器上成立。</strong></li>
-<li><strong>限制是 CPU，不是内存。</strong> 一台 2 vCPU 的 EPYC 大约跑到 19 700 请求每秒 就把上面的都拒了；10 核的 M5 跑过了 40 000。<strong>单核 —— 那正是大多数人买的机器 —— 算出来大约 10 000/s，走真实网络大约 8 000/s</strong>（从那两个量到的天花板推出来的， 不是直接量到的）。而闸门必须设在这台机器天花板<em>下面</em>，不是上面。</li>
-<li><strong>你自己的站离这些数远得很。</strong> 每天 500 次访问是每秒 0.006 个请求 —— 天花板的大约一百五十万分之一。一个普通站点和「机器开始拒绝」那一点之间，隔着四到六个数量级。</li>
-<li><strong>先满的是盘。</strong> 每秒 15 000 次浏览是一天 <strong>13 亿次</strong> —— 按开着冷层 把历史折进Parquet 之后每浏览 21 字节算（同样的流量按 23 字节算是每天 30 GB）， 那是<strong>一天大约 27 GB</strong> 的行，一年 10 TB。 想留的历史留着，剩下的交给保留窗口和 <code>sumimi prune</code>，另外记得做备份。</li>
+<li><strong>限制是 CPU，不是内存。</strong> 一台 2 vCPU 的 EPYC 大约跑到 19 700 请求每秒就把上面的都拒了；10 核的 M5 跑过了 40 000。<strong>单核 —— 那正是大多数人买的机器 ——算出来大约 10 000/s，走真实网络大约 8 000/s</strong>（从那两个量到的天花板推出来的，不是直接量到的）。而闸门必须设在这台机器天花板<em>下面</em>，不是上面。</li>
+<li><strong>你自己的站离这些数远得很。</strong> 每天 500 次访问是每秒 0.006 个请求 ——天花板的大约一百五十万分之一。一个普通站点和「机器开始拒绝」那一点之间，隔着四到六个数量级。</li>
+<li><strong>先满的是盘。</strong> 每秒 15 000 次浏览是一天 <strong>13 亿次</strong> —— 按开着冷层把历史折进Parquet 之后每浏览 21 字节算（同样的流量按 23 字节算是每天 30 GB），那是<strong>一天大约 27 GB</strong> 的行，一年 10 TB。想留的历史留着，剩下的交给保留窗口和 <code>sumimi prune</code>，另外记得做备份。</li>
 </ul>
 <p>
 一句话记住：<strong>限制从内存换成了 CPU</strong> —— 五处修复把一条往上爬的曲线压成了平的。

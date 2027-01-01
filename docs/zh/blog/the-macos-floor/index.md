@@ -9,15 +9,15 @@ lede: **在 macOS 15 上，程序可能连启动都做不到，而报错指向�
 ---
 
 - **受影响：**在 macOS 上用我们发布的 DuckDB 引擎包构建应用的下游开发者。
-- **不受影响：**Sumimi 自身、Linux 自托管、浏览器端。Sumimi 的 macOS 产物 已在
+- **不受影响：**Sumimi 自身、Linux 自托管、浏览器端。Sumimi 的 macOS 产物已在
   macOS 15.7.7 上实测通过：写库、读回、查询都正常。
-- **状态：**根因已确认、代价已量化、方案已定， **尚未进入任何发行版**；跟踪与验
-  收清单见 [duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3)。
+- **状态：**根因已确认、代价已量化、方案已定，**尚未进入任何发行版**；跟踪与验收
+  清单见[duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3)。
 
 ## 一条命令就能复现：程序起不来时长什么样
 
 我们发布编好的 DuckDB 引擎，为的是省下编译时间：DuckDB 的 C++ 编译占整个构建的
-**91% 到 95%**，16 核 Mac 上要 2 分 24 秒，CI 里每个 target 要 11.5 到20.8 分
+**91% 到 95%**，16 核 Mac 上要 2 分 24 秒，CI 里每个 target 要 11.5 到 20.8 分
 钟。包里带着引擎归档与链接说明，下游照着说明链接即可。
 
 拿发布版 `duckdb-2.0.1` 的 arm64 包复现（部署目标显式写成 15.0）：
@@ -64,7 +64,7 @@ arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SD
 
 ### 二、链接配置借的是宿主那一份运行时
 
-包内 `link.txt` 只列两个归档，C++ 运行时由 crate 的 build script 补上（macOS平台为
+包内 `link.txt` 只列两个归档，C++ 运行时由 crate 的 build script 补上（macOS 平台为
 `cargo:rustc-link-lib=dylib=c++`），也就是**动态链接宿主机的系统运行时**。
 
 这不是「少了一行」—— 上面那条复现命令里 `-lc++` 本来就在，照样崩。真正的问题是那份
@@ -95,10 +95,10 @@ arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SD
 
 两个细节造成了误判：
 
-- **版本号跳号。**macOS 16 到 25 从未存在。15 与 26 实为相邻两代，数字却让 它们
-  看起来相隔十一代 —— 我们自己就因此差点把底线抬到 26。
-- **内核另有编号。**macOS 15 对应 Darwin 24，macOS 26 对应 Darwin 25。工具 打印
-  出「25.5」时，那是 macOS 26 的内核版本，并不存在所谓的 macOS 25。
+- **版本号跳号。**macOS 16 到 25 从未存在。15 与 26 实为相邻两代，数字却让它们看
+  起来相隔十一代 —— 我们自己就因此差点把底线抬到 26。
+- **内核另有编号。**macOS 15 对应 Darwin 24，macOS 26 对应 Darwin 25。工具打印出
+  「25.5」时，那是 macOS 26 的内核版本，并不存在所谓的 macOS 25。
 
 **所以版本号会骗人 —— 我们支持到哪一版是查出来写下来的，不是从数字大小推的。**
 我们支持 macOS 15 及更新版本，macOS 14 及更早不在支持范围内。
@@ -117,7 +117,7 @@ arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SD
 包增加 408 KB（两个归档各自压过后的和，单条 xz 流会更小），相对 13.6 MB 的包体
 积约 3%。链接后的产物体积基本不变：我们自己发的产物内部本就带一份 C++ 运行时。
 运行时进二进制本身也不是体积灾难 —— 同一个源程序两种链法，Apple 链接器链出来
-61,170,184 字节、zig 链出来59,174,432 字节（两者不只差运行时，链接器与链接方式
+61,170,184 字节、zig 链出来 59,174,432 字节（两者不只差运行时，链接器与链接方式
 也不同，这个差值不能全算在运行时头上）。
 
 方案可验证：随包分发的运行时是构建工具链从 LLVM 的 libc++ 源码编出来的，那份
@@ -126,7 +126,7 @@ macOS 26 与 27 上的行为保持不变。
 
 配套的流水线改进同步推进。每个包的发布要过七步检查清单，其中两步要真跑引擎：
 `c-run`（C 程序写出 Parquet 文件并读回）与 `rust-run`（Rust 程序在断网下运行，证明可用能
-力随包分发而非依赖网络）。Linux 构建机跑不了 mac 二进制，所以两个macOS 包此前
+力随包分发而非依赖网络）。Linux 构建机跑不了 mac 二进制，所以两个 macOS 包此前
 只完成七步中的五步。现在有 macOS 15.7 虚拟机可以跑这两步，下一版 macOS 包将是
 首个完成全部七步的版本。
 
@@ -146,9 +146,9 @@ nm -u your-binary | grep __hash_memory  # 有输出：欠了那个符号，macOS
 otool -l your-binary | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
 ```
 
-- `LC_BUILD_VERSION` 里，`minos` 是编译器部署目标，也就是你声称支持的 最老 macOS；`sdk` 是编译时用的
+- `LC_BUILD_VERSION` 里，`minos` 是编译器部署目标，也就是你声称支持的最老 macOS；`sdk` 是编译时用的
   SDK 版本。
-- 老的 Xcode 写的是 `LC_VERSION_MIN_MACOSX`，字段名不同（`version` 与 `sdk`），别把空输出当成「没问题」。
+- 老的 Xcode 写的是 `LC_VERSION_MIN_MACOSX`，字段名不同（`version`与 `sdk`），别把空输出当成「没问题」。
 
 dyld 那句「built for macOS 27.3 which is newer than running OS」说的是
 **minos**，不是 sdk；它只是提示，不是拒绝 —— 真正让程序起不来的，是缺失的运行
@@ -179,7 +179,7 @@ dyld 那句「built for macOS 27.3 which is newer than running OS」说的是
   我们发出去的 macOS 产物就是这么编的，sumimi 0.22.0 在 macOS 15.7.7 上实测跑通
   。
 
-修复进度与验收清单在[duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3)：下一版包会自带C++ 运行时，并把七步检查做满。
+修复进度与验收清单在[duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3)：下一版包会自带 C++ 运行时，并把七步检查做满。
 
 ---
 

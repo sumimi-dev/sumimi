@@ -264,7 +264,11 @@ sumimi summary &lt;site&gt; --from 365d</code></pre>
 </ul>
 <h3>Three · what I should decide</h3>
 <ul>
-<li><strong>A tight disk: turn the cold tier on first</strong> (58% off the row storage); see "How to turn the cold tier on" in <a href="/blog/why-four-backends/">the four storage backends</a>. <strong>That is almost always a better trade than changing the engine.</strong></li>
+<li><strong>A tight disk: turn the cold tier on first</strong> (58% off the row storage); see "How to turn the cold tier on" in [the four storage than changing the engine.**
+<p>
+backends](/blog/why-four-backends/). **That is almost always a better trade
+</p>
+</li>
 <li><strong>If you intend to filter by a property: remember v0.7's one loss</strong>: the property filter goes from 0.6 ms to 6.5 ms (the properties now live in a column of the fact table). <strong>If you are not going to filter by properties, this does not affect you.</strong></li>
 <li><strong>If the reads are too slow, do not wait for v0.9</strong>: it is not released and there is no measured speed-up. <strong>What you can do today is switch to ClickHouse</strong> (a summary 4.3× faster, writes 12× slower), or turn the cold tier on and accept slower reads — <strong>both are trades with the price on them.</strong></li>
 <li><strong>If you want to know what each release still owes</strong>: every release note carries its own numbers, in the <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a> of the public repository.</li>

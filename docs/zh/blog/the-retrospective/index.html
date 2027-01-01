@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-05">2026年12月5日</time><span>约 6 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-12-05">2026 年 12 月 5 日</time><span>约 6 分钟</span></p>
       <h1 class="page-title">你的分析数据应该是每次页面浏览 21 字节：三个检查告诉你是不是这样</h1>
       <p class="page-lede">
 <strong>你的分析数据在盘上应该是每次页面浏览 21 字节左右，而下面六条主张，每一条都是把它压到这个数的实测。</strong>一个网站分析产品要存的东西是<strong>只增不改</strong>的 —— 这件事决定了后面几乎所有的选择：怎么排、怎么压、怎么查、什么时候敢删。下面六条是我们用实测定下来的，每一条后面都有数。
@@ -197,7 +197,7 @@
 三件你现在就能在自己的机器上查的事，用的全是已经装好的东西。
 </p>
 <ol>
-<li><strong>你的历史到底占了多少盘。</strong><em>这一条只在你已经装好、并且已经有了一点流量之后 才有意义</em> —— 在那之前没什么可量的。数据是一个目录、一个站一个文件。 那些站文件<strong>平铺</strong>在同一个目录里，名字是 <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> —— 底下没有子目录：</li>
+<li><strong>你的历史到底占了多少盘。</strong><em>这一条只在你已经装好、并且已经有了一点流量之后才有意义</em> —— 在那之前没什么可量的。数据是一个目录、一个站一个文件。那些站文件<strong>平铺</strong>在同一个目录里，名字是<code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> —— 底下没有子目录：</li>
 </ol>
 <pre><code class="language-bash">du -sh /var/lib/sumimi/
 du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
@@ -213,7 +213,7 @@ ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
 数据目录里有 Parquet 文件，说明冷层开着，你该按 8.5% 预期。如果全是一个<code>.duckdb</code> 文件，你看到的是 DuckDB 自己的存储，同一个改动值 1.6%。<a href="/zh/blog/the-sort-key/">排序键那篇</a>把两个数摆在一起。
 </p>
 <ol>
-<li><strong>属性是内联在行里的，还是在另一张表里</strong> —— 主张②那 37 倍的差别。向服务器要一条 原始事件。<em>这一条需要一个跑着的实例和一个 API token</em>：</li>
+<li><strong>属性是内联在行里的，还是在另一张表里</strong> —— 主张②那 37 倍的差别。向服务器要一条原始事件。<em>这一条需要一个跑着的实例和一个 API token</em>：</li>
 </ol>
 <pre><code class="language-bash">curl -s https://你的域名/api/websites/&lt;site-id&gt;/events \
   -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>

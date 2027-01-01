@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-11-29">2026 年 11 月 29 日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">引擎自己的压法赢过了你能点的每一种方法（51 列全部量过）—— 唯一剩下的杠杆是时间列的单位，整个实例省下 9.2%</h1>
       <p class="page-lede">
 <strong>点名一个 DuckDB 压法一次都没赢过引擎 —— 能比的 51 列上没有一次例外。</strong>在字符串那几列上，引擎自己的自动选择<strong>比你能写的另一个选择小 8 倍</strong>；在时间戳与 UUID 那几列上，你能点名的最好方法只能追平它。真正管用的那一个杠杆是<strong>时间列的单位</strong>：用 <code>TIMESTAMP_MS</code> 替掉<code>TIMESTAMP</code>，整个实例省下 9.2%，而且没有一条查询变慢。
@@ -69,9 +69,9 @@
 
     <article class="post-body">
 <ul>
-<li><strong>受影响：</strong>你在调一张 DuckDB 事件表的压缩，或者你的时间列不在 正确的单位上。两件事不管那张表是谁的都是你的：<strong>别花时间去调压缩参数， 也别为了省空间去截短时间戳</strong> —— 截短值一点都省不下来。</li>
-<li><strong>不受影响：</strong>你的时间戳已经是毫秒的人，或者表很小的人；而且 谁都不用改一张表就能守住上面那两条禁止项。那张表不是你的，单位也不是你的 —— 属于你的是保留多少历史，那比这一篇里任何一个数都大。</li>
-<li><strong>当前状态：</strong>量测已经做完，而且可复现 —— 一张 <strong>2,767,665 行</strong>的 56 列事件表里能比的 51 列，DuckDB 2.0.1 （macOS / arm64），数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 目录里。最后一节里有一条查询，能查出你自己的时间戳是哪个单位。</li>
+<li><strong>受影响：</strong>你在调一张 DuckDB 事件表的压缩，或者你的时间列不在正确的单位上。两件事不管那张表是谁的都是你的：<strong>别花时间去调压缩参数，也别为了省空间去截短时间戳</strong> —— 截短值一点都省不下来。</li>
+<li><strong>不受影响：</strong>你的时间戳已经是毫秒的人，或者表很小的人；而且谁都不用改一张表就能守住上面那两条禁止项。那张表不是你的，单位也不是你的 ——属于你的是保留多少历史，那比这一篇里任何一个数都大。</li>
+<li><strong>当前状态：</strong>量测已经做完，而且可复现 —— 一张<strong>2,767,665 行</strong>的 56 列事件表里能比的 51 列，DuckDB 2.0.1（macOS / arm64），数与原始输出在公开仓的<a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a>目录里。最后一节里有一条查询，能查出你自己的时间戳是哪个单位。</li>
 </ul>
 <p>
 <strong>这一篇写给两类人。</strong>如果你是<strong>跑产品的人</strong>，这一篇里只有两件事是你的，其余都不是：<strong>别花时间去调压缩参数，也别为了省空间去截短时间戳</strong> —— 截短值一点都省不下来。真正管用的那个杠杆 —— 时间戳存毫秒而不是微秒 —— 需要一张你不拥有的表，所以<a href="#what-you-can-check-yourself">最后一节</a>说的是：怎么查出你现在是哪个单位，以及改不了的时候该怎么办。如果你是<strong>写引擎的人</strong>，机制与量测都在这一段之后的几节里。
@@ -85,7 +85,7 @@ DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 读起来像是表太大时缺的那把扳手。下面的量测说的是一件没那么顺耳的事：<strong>每一个能选的列上，引擎自己的自动选择都比你点名的任何方法好。</strong>
 </p>
 <p>
-数据是一张事件表 —— <strong>56 列</strong>，有字符串（路径、标题、referrer）、UUID、时间戳、几个double 与几个 map —— 共 <strong>2,767,665 行</strong>，一台机器，DuckDB 2.0.1（macOS / arm64）。56 列里有 <strong>51 列能接受不止一种可写的压法</strong>，所以能比的只有这 51 列。
+数据是一张事件表 —— <strong>56 列</strong>，有字符串（路径、标题、referrer）、UUID、时间戳、几个 double 与几个 map —— 共 <strong>2,767,665 行</strong>，一台机器，DuckDB 2.0.1（macOS / arm64）。56 列里有 <strong>51 列能接受不止一种可写的压法</strong>，所以能比的只有这 51 列。
 </p>
 <h3>这里的「基线」是什么意思</h3>
 <p>
@@ -99,7 +99,7 @@ DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 </p>
 <h2>字符串那几列上引擎自己的选择小 8 倍，其余的列上只是追平</h2>
 <p>
-每一列单独落一个文件，每种可写的压法落一次，量出每种压法占的字节。下面那张表是<strong>能比的51 列里挑出来的 8 列代表</strong>；完整的 51 列在公开仓的<a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a>目录里。
+每一列单独落一个文件，每种可写的压法落一次，量出每种压法占的字节。下面那张表是<strong>能比的 51 列里挑出来的 8 列代表</strong>；完整的 51 列在公开仓的<a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a>目录里。
 </p>
 <div class="table-wrap">
 <table>
@@ -155,7 +155,7 @@ DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>那一段里值的区间跨度</strong>。机制就这一句，而它带来两个你能动手的后果。
 </p>
 <p>
-<strong>有一处细节要说准：位宽是逐段算的，不是整列算一次。</strong>段是行组里的一段值，<strong>每一段按它自己那一段里的值域定自己的位宽</strong>。段很小：一个行组大约是 122,000 行，在这份流量上一段覆盖的是几分钟的墙上时间。几分钟的微秒大约是 108 微秒 ——差不多27 位；几分钟的毫秒大约是 105 毫秒 —— 差不多 17 位。下面那张表里的31.8 位与21.2 位就是这么来的，而这就是为什么位宽不是列的性质，而是每一段里数据的性质。
+<strong>有一处细节要说准：位宽是逐段算的，不是整列算一次。</strong>段是行组里的一段值，<strong>每一段按它自己那一段里的值域定自己的位宽</strong>。段很小：一个行组大约是 122,000 行，在这份流量上一段覆盖的是几分钟的墙上时间。几分钟的微秒大约是 108 微秒 ——差不多27 位；几分钟的毫秒大约是 105 毫秒 —— 差不多 17 位。下面那张表里的 31.8 位与21.2 位就是这么来的，而这就是为什么位宽不是列的性质，而是每一段里数据的性质。
 </p>
 <p>
 <strong>单位是杠杆。</strong> 一毫秒跨的区间比一微秒小一千倍，所以用毫秒存的一列，每个值少要整整十位。
@@ -176,13 +176,13 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 </table>
 </div>
 <p>
-这张表里有两个比较。第一行与第四行说的是<strong>值不要紧</strong>：把值截到毫秒或截到秒，那一列仍然是3.98 B/行，因为位宽看的是区间，而截短并不缩小区间。第一行与第二行说的是<strong>单位要紧</strong>：<code>TIMESTAMP_MS</code> 是 2.65 B/行，窄了整整十位，因为毫秒的区间比微秒小一千倍。
+这张表里有两个比较。第一行与第四行说的是<strong>值不要紧</strong>：把值截到毫秒或截到秒，那一列仍然是 3.98 B/行，因为位宽看的是区间，而截短并不缩小区间。第一行与第二行说的是<strong>单位要紧</strong>：<code>TIMESTAMP_MS</code> 是 2.65 B/行，窄了整整十位，因为毫秒的区间比微秒小一千倍。
 </p>
 <p>
 <code>TIMESTAMP_S</code> 更省（9.1 位），<strong>但它把毫秒丢了</strong>。如果毫秒精度是你答应过用户的，那么<strong><code>TIMESTAMP_MS</code> 就是与那个承诺相容的那一档</strong>。
 </p>
 <p>
-<strong>改单位，不要改值：<code>TIMESTAMP_MS</code> 是 2.65 B/行，<code>TIMESTAMP</code> 是3.98 B/行，而截短值一个字节都省不下来。</strong>
+<strong>改单位，不要改值：<code>TIMESTAMP_MS</code> 是 2.65 B/行，<code>TIMESTAMP</code> 是 3.98 B/行，而截短值一个字节都省不下来。</strong>
 </p>
 <h2>只换单位，整个实例省下 9.2%，查询一条都没变慢</h2>
 <p>
@@ -217,7 +217,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 <strong>这一句对 DuckDB 不成立。</strong> 那些列是位打包的，位宽就是区间，单位才是杠杆 ——这就是上面那张表里位宽跟着单位变、而不跟着值变的原因。那句话对 PostgreSQL 与SQLite 成立，那两个是定宽的。
 </p>
 <p>
-这个错有一个机制值得点出来，因为它很容易再犯：把从 PostgreSQL 与 SQLite 那里知道的定宽行为搬到了DuckDB 上，没有先问 DuckDB 到底怎么存这一列。<strong>在推一列有多大之前，先弄清楚那个引擎具体怎么存它。</strong>
+这个错有一个机制值得点出来，因为它很容易再犯：把从 PostgreSQL 与 SQLite 那里知道的定宽行为搬到了 DuckDB 上，没有先问 DuckDB 到底怎么存这一列。<strong>在推一列有多大之前，先弄清楚那个引擎具体怎么存它。</strong>
 </p>
 <p>
 保留毫秒这个承诺不受影响：<code>TIMESTAMP_MS</code> <em>就是</em>毫秒。变的是<strong>怎么存</strong>—— 而它顺带与ClickHouse 的 <code>DateTime64(3)</code> 对齐了。
@@ -251,7 +251,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 <strong>单位是页面浏览，不是访问。</strong>我们那份数据是 999,890 次访问与 2,439,233 次页面浏览 ——一次访问 2.44 次页面浏览 —— 所以这些数要乘的是你自己的页面浏览次数。Umami 那一列是整库口径：2,439,233 次页面浏览占 3 406.0 MB，也就是每次 1 396 字节。
 </p>
 <p>
-这也是时间列单位那件事换个说法：<strong>9.2%</strong>，就整个实例而言。而每次页面浏览 21 字节与50 字节之间的差距，是一个比压法更大的杠杆 —— 并且它不需要你改一张表。
+这也是时间列单位那件事换个说法：<strong>9.2%</strong>，就整个实例而言。而每次页面浏览 21 字节与 50 字节之间的差距，是一个比压法更大的杠杆 —— 并且它不需要你改一张表。
 </p>
 <p>
 <strong>另外两个杠杆在另外两篇里。</strong>行的顺序能省多少盘，在<a href="/zh/blog/the-sort-key/">排序键那篇</a>；事件属性放哪儿 —— 那通常是一个事件表里更大的那一块 ——在<a href="/zh/blog/where-the-properties-live/">属性放哪那篇</a>。

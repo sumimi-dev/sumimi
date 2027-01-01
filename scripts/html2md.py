@@ -257,7 +257,9 @@ def split_item(item):
         paragraph_node = Node("p")
         paragraph_node.children.append("".join(tail))
         rest.append(paragraph_node)
-    return re.sub(r"\s+", " ", "".join(head)).strip(), rest
+    # **The line breaks stay** ⇒ ⇒ ⇒ — the paragraph folds them the way
+    # the language wants ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    return "".join(head).strip(), rest
 
 
 def list_block(node, indent):
@@ -269,7 +271,7 @@ def list_block(node, indent):
         marker = "%d. " % number if node.tag == "ol" else "- "
         head, rest = split_item(item)
         body = render_blocks(rest, indent)
-        text = paragraph(join(head), indent + "  ")
+        text = paragraph(head, indent + "  ")
         text = text[len(indent) + 2:] if text.startswith(indent + "  ") else text
         lines.append("%s%s%s" % (indent, marker, text))
         if body:
