@@ -38,7 +38,7 @@ def visible(text):
 
 # **The punctuation that hugs its neighbour** ⇒ ⇒ ⇒ — no space around it ⇒
 # ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
-HUG = set("（）、。；：！？「」【】《》")
+HUG = set("（），、。；：！？「」【】《》～")
 
 
 def needs_space(before, after):
@@ -96,6 +96,7 @@ def protect(text):
 
     text = LINK.sub(keep, text)
     text = CODE.sub(keep, text)
+    text = re.sub(r"\*\*", keep, text)
     return text, store
 
 
@@ -111,11 +112,46 @@ def space_cjk(text):
     does ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ — and the punctuation hugs its neighbour ⇒ ⇒ ⇒
     ⇒ ⇒ ⇒.
     """
-    text = re.sub(r"([\u4e00-\u9fff])([A-Za-z0-9`\[\(])", r"\1 \2", text)
-    text = re.sub(r"([A-Za-z0-9`\]\)])([\u4e00-\u9fff])", r"\1 \2", text)
+    text = re.sub(r"([\u4e00-\u9fff])([A-Za-z0-9\x00`\[\(])", r"\1 \2", text)
+    text = re.sub(r"([A-Za-z0-9\x00`\]\)])([\u4e00-\u9fff])", r"\1 \2", text)
     text = re.sub(r"([（），。；：！？、「」【】])\s+", r"\1", text)
-    text = re.sub(r"\s+([），。；：！？、「」【】])", r"\1", text)
+    text = re.sub(r"(?<=\S)\s+([），。；：！？、「」【】])", r"\1", text)
     return text
+
+
+# **The pieces that are one word** ⇒ ⇒ ⇒ — a code span, a bold run ⇒ ⇒ ⇒
+# ⇒ ⇒ ⇒ ⇒. A space goes outside them, never inside ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+ATOM = re.compile(r"`[^`]*`|\*\*[^*]+\*\*")
+
+
+def space_markdown(text):
+    """The space between a Chinese word and a Latin one, in Markdown.
+
+    A code span and a bold run are one word ⇒ ⇒ ⇒ — the space goes next to
+    them, not inside them ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+    """
+    out = []
+    pos = 0
+    for match in ATOM.finditer(text):
+        out.append(space_cjk(text[pos : match.start()]))
+        atom = match.group(0)
+        content = atom[2:-2] if atom.startswith("**") else atom[1:-1]
+        before = text[match.start() - 1] if match.start() else ""
+        after = text[match.end()] if match.end() < len(text) else ""
+        first = content[0] if content else ""
+        last = content[-1] if content else ""
+        latin_first = first.isascii() and first.isalnum()
+        latin_last = last.isascii() and last.isalnum()
+        prefix = (
+            " " if before and before not in HUG and is_cjk(before) and latin_first else ""
+        )
+        suffix = (
+            " " if after and after not in HUG and is_cjk(after) and latin_last else ""
+        )
+        out.append(prefix + atom + suffix)
+        pos = match.end()
+    out.append(space_cjk(text[pos:]))
+    return "".join(out)
 
 
 def wrap(text, width=WIDTH):

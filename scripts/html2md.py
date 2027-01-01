@@ -31,7 +31,7 @@ from mdtext import (  # noqa: E402
     join,
     protect,
     restore,
-    space_cjk,
+    space_markdown,
     visible,
     wrap,
 )
@@ -111,7 +111,7 @@ def paragraph(text, indent=""):
     """A paragraph — folded, and indented."""
     protected, store = protect(text)
     text = restore(join(protected.split("\n")), store).strip()
-    text = space_cjk(text)
+    text = space_markdown(text)
     if not text:
         return ""
     protected, store = protect(text)
@@ -227,7 +227,7 @@ def table_block(node, indent):
         for cell in row.children:
             if isinstance(cell, Node) and cell.tag in ("td", "th"):
                 cells.append(
-                    space_cjk(join(inline(cell)).strip()).replace("|", "\\|")
+                    space_markdown(join(inline(cell)).strip()).replace("|", "\\|")
                 )
         if cells:
             rows.append(cells)

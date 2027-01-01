@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-07">2026年11月9日</time><span>约 9 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-11-07">2026 年 11 月 9 日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑</h1>
       <p class="page-lede">
 <strong>一台 512 MB、1 vCPU 的机器走真实网络能接大约每秒 8 千个请求，用掉的内存是承诺的 256 MB 里的 182 MB。</strong>那个 182 MB 是在一台 2 vCPU 的 Linux 机器上每秒 2 万个请求时量到的，那条曲线到那儿就平了：每秒 5 000 时 110 MB，10 000 时 115 MB，20 000 时 182 MB，40 000 时还是 182 MB。单核的天花板是从这个实测推出来的 —— 大约 10 000/s；网络还要吃掉大约五分之一的内存，这就是为什么该跑的数是 8 000/s。下面是每个数怎么来的、各值多少，以及第一次把答案弄错的那两个坑。
@@ -77,7 +77,7 @@
 <strong>一个请求就是浏览器发过来的一个统计上报</strong> —— 你的页面往统计接口发的一个 beacon。靠后的一张表把你的站每天多少浏览换算成每秒多少请求。
 </p>
 <p>
-<strong>先说两个词，下面每张表都在用它们。</strong><strong>档</strong>是服务器给自己定的内存预算，只有两档：<strong>最小档</strong>（1 vCPU / 512 MB 的机器，整个进程待在 256 MB 以内）和<strong>推荐档</strong>（1 vCPU / 1 GB 的机器，待在 512 MB 以内）。说白了：<strong>内存 ≤ 512 MB 的机器落在最小档，≤ 1 GB 的落在推荐档</strong>。服务器按自己看得见的内存选档，所以<strong>如果你什么都没设，你落在的就是这台机器的内存对应的那一档</strong> —— 而你可以改掉它。<strong>在 512 MB 的 VPS 上你不用设什么</strong>：怎么算它都落在某一档里。<strong>闸门</strong>是采集口前那道速率限制：每秒放行那么多请求，其余的用一个 <code>503</code> 打回去。
+<strong>先说两个词，下面每张表都在用它们。</strong><strong>档</strong>是服务器给自己定的内存预算，只有两档：<strong>最小档</strong>（1 vCPU / 512 MB 的机器，整个进程待在 256 MB 以内）和<strong> 推荐档</strong>（1 vCPU / 1 GB 的机器，待在 512 MB 以内）。说白了：<strong>内存 ≤ 512 MB 的机器落在最小档，≤ 1 GB 的落在推荐档</strong>。服务器按自己看得见的内存选档，所以 <strong>如果你什么都没设，你落在的就是这台机器的内存对应的那一档</strong> —— 而你可以改掉它。<strong>在 512 MB 的 VPS 上你不用设什么</strong>：怎么算它都落在某一档里。<strong>闸门</strong>是采集口前那道速率限制：每秒放行那么多请求，其余的用一个 <code>503</code> 打回去。
 </p>
 <h2>那个问题，换成你用得上的数</h2>
 <p>
@@ -109,7 +109,7 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 </p>
 <h2>曲线是平的：部署时照着估的那张表</h2>
 <p>
-先给结论，因为这就是你部署时要照着估的那一条：<strong>峰值不再跟着流量速率往上爬了</strong>。下面这张表量于一台 <strong>2 vCPU 的 Linux 机器</strong>，峰值取自 <code>/proc/self/status</code>（<code>VmHWM</code>），而且<strong>每一行都是一台全新的服务器</strong> —— 所以每一行都是那个点自己的峰值，不是跑出来的平均值。看第二列是开销，最后一列是它装得下什么。<strong>下一节讲这条规则是怎么来的</strong> —— 它原来是什么样子，以及改了哪五处。
+先给结论，因为这就是你部署时要照着估的那一条：<strong>峰值不再跟着流量速率往上爬了 </strong>。下面这张表量于一台 <strong>2 vCPU 的 Linux 机器</strong>，峰值取自 <code>/proc/self/status</code>（<code>VmHWM</code>），而且 <strong>每一行都是一台全新的服务器</strong> —— 所以每一行都是那个点自己的峰值，不是跑出来的平均值。看第二列是开销，最后一列是它装得下什么。<strong>下一节讲这条规则是怎么来的</strong> —— 它原来是什么样子，以及改了哪五处。
 </p>
 <p>
 第三列「引擎占着」是 <strong>DuckDB 自己占的那部分内存</strong> —— 它手里握着的缓冲，不是整个进程。在小机器上，峰值的大部分根本不是引擎：是采集口的队列，和分配器留下的那些页。
@@ -132,8 +132,14 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 每秒 5 000 时 110 MB，每秒 10 000 时 115 MB，而<strong>不管你给 20 000 还是 40 000， 都是 182 MB</strong>。这一段里，速率每多给 1 000 请求每秒，峰值只涨 1 MB —— 比它取代 的那条规则<strong>平缓七倍</strong>，而且到顶就停。
 </p>
 <p>
-所以那条老规则不是一条变得更准的规律。<strong>它是一个 bug 的描述</strong>：峰值随着流量涨 ，是因为分配器把每个请求的页都留着，也是因为队列每次一涨就整个搬一遍。把这两处 修掉，增长就没有了。
+所以那条老规则不是一条变得更准的规律。<strong>它是一个 bug 的描述</strong>：峰值随着流量涨
 </p>
+</div>
+<p>
+&gt;，是因为分配器把每个请求的页都留着，也是因为队列每次一涨就整个搬一遍。把这两处
+</p>
+<div class="callout tip">
+<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>修掉，增长就没有了。</p>
 </div>
 <p>
 <strong>还有一句关于本文其它几张表的话，因为它们跟这张表对不上。</strong>这里有三张峰值的表，而它们是在三种不同条件下量的，所以<strong>不能横着比</strong>：
@@ -277,7 +283,7 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
 给一台限死在每秒 20 000 请求的服务器灌进去每秒 30 000，会得到 180 313 次拒绝 —— 而内存一点不涨。机器被护住了。越过一台机器的天花板也是一样：EPYC 跑到 19 700/s 就把其余的拒了，内存不涨了，而不是继续往上爬。
 </p>
 <p>
-<strong>护住机器的是这道闸门：单核机器上把 <code>SUMIMI_MAX_ADMIT_RPS</code> 设成 8 000，一次流量冲高就是几个 503 ，而不是内存耗尽被杀。</strong>
+<strong>护住机器的是这道闸门：单核机器上把 <code>SUMIMI_MAX_ADMIT_RPS</code> 设成 8 000，一次流量冲高就是几个 503，而不是内存耗尽被杀。</strong>
 </p>
 <h2>先把第一个答案弄错的那两个坑</h2>
 <p>
@@ -285,7 +291,7 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
 </p>
 <h3>那个以为自己有 7.7 GB 的容器</h3>
 <p>
-服务器按自己看得见的内存来给自己定规格。在容器里它读的是 <code>/proc/meminfo</code> —— 那是<strong>宿主机</strong>的内存，不是容器的。一个限死 512 MB 的容器以为自己有 7.7 GB，于是把引擎定在 256 MB，把闸门设到 40 000/s，然后被 OOM killer 干掉了。v0.4.1 修了：cgroup 的限制也一起读，取两者里小的那个。
+服务器按自己看得见的内存来给自己定规格。在容器里它读的是 <code>/proc/meminfo</code> —— 那是<strong>宿主机 </strong> 的内存，不是容器的。一个限死 512 MB 的容器以为自己有 7.7 GB，于是把引擎定在 256 MB，把闸门设到 40 000/s，然后被 OOM killer 干掉了。v0.4.1 修了：cgroup 的限制也一起读，取两者里小的那个。
 </p>
 <h3>那个不是服务器的峰值</h3>
 <p>

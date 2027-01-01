@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-29">2026年11月29日</time><span>约 9 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-11-29">2026 年 11 月 29 日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">引擎自己的压法赢过了你能点的每一种方法（51 列全部量过）—— 唯一剩下的杠杆是时间列的单位，整个实例省下 9.2%</h1>
       <p class="page-lede">
 <strong>点名一个 DuckDB 压法一次都没赢过引擎 —— 能比的 51 列上没有一次例外。</strong>在字符串那几列上，引擎自己的自动选择<strong>比你能写的另一个选择小 8 倍</strong>；在时间戳与 UUID 那几列上，你能点名的最好方法只能追平它。真正管用的那一个杠杆是<strong>时间列的单位</strong>：用 <code>TIMESTAMP_MS</code> 替掉 <code>TIMESTAMP</code>，整个实例省下 9.2%，而且没有一条查询变慢。
@@ -74,7 +74,7 @@
 <li><strong>当前状态：</strong>量测已经做完，而且可复现 —— 一张 <strong>2,767,665 行</strong>的 56 列事件表里能比的 51 列，DuckDB 2.0.1（macOS / arm64），数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 目录里。最后一节里有一条查询，能查出你自己的时间戳是哪个单位。</li>
 </ul>
 <p>
-<strong>这一篇写给两类人。</strong>如果你是<strong>跑产品的人</strong>，这一篇里只有两件事是你的，其余都不是：<strong>别花时间去调压缩参数，也别为了省空间去截短时间戳</strong> —— 截短值一点都省不下来。真正管用的那个杠杆 —— 时间戳存毫秒而不是微秒 —— 需要一张你不拥有的表，所以 <a href="#what-you-can-check-yourself">最后一节</a> 说的是：怎么查出你现在是哪个单位，以及改不了的时候该怎么办。如果你是<strong>写引擎的人</strong>，机制与量测都在这一段之后的几节里。
+<strong>这一篇写给两类人。</strong>如果你是<strong>跑产品的人</strong>，这一篇里只有两件事是你的，其余都不是：<strong>别花时间去调压缩参数，也别为了省空间去截短时间戳</strong> —— 截短值一点都省不下来。真正管用的那个杠杆 —— 时间戳存毫秒而不是微秒 —— 需要一张你不拥有的表，所以 <a href="#what-you-can-check-yourself">最后一节</a> 说的是：怎么查出你现在是哪个单位，以及改不了的时候该怎么办。如果你是<strong> 写引擎的人</strong>，机制与量测都在这一段之后的几节里。
 </p>
 <h2>DuckDB 2.0 让你逐列点名一个压法 —— 51 列上点名一次都没赢</h2>
 <p>
@@ -99,7 +99,7 @@ DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 </p>
 <h2>字符串那几列上引擎自己的选择小 8 倍，其余的列上只是追平</h2>
 <p>
-每一列单独落一个文件，每种可写的压法落一次，量出每种压法占的字节。下面那张表是<strong>能比的 51 列里挑出来的 8 列代表</strong>；完整的 51 列在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 目录里。
+每一列单独落一个文件，每种可写的压法落一次，量出每种压法占的字节。下面那张表是 <strong>能比的 51 列里挑出来的 8 列代表</strong>；完整的 51 列在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 目录里。
 </p>
 <div class="table-wrap">
 <table>
@@ -111,13 +111,13 @@ DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 </table>
 </div>
 <p>
-中间那两列是一个比较：左边是白拿的，右边是你能点名的任何方法里最好的一个，两边都是每行多少字节。在字符串那几列上，引擎的自动选择比<strong>你唯一能写的那个替代方案</strong>小 <strong>8 倍</strong>；在时间戳与 UUID 那几列上，最好的方法只能追平它。
+中间那两列是一个比较：左边是白拿的，右边是你能点名的任何方法里最好的一个，两边都是每行多少字节。在字符串那几列上，引擎的自动选择比<strong>你唯一能写的那个替代方案 </strong>小 <strong>8 倍</strong>；在时间戳与 UUID 那几列上，最好的方法只能追平它。
 </p>
 <p>
 <strong>那四行上，点名最好的方法只能追平引擎 —— 因为引擎用的就是它。</strong>时间戳与 UUID 那一列「你能点名的最好方法」是 <code>bitpacking</code>，而引擎自己在那些列上选的就是位打包。所以那里没有差距可追：点它买到的正是你本来就有的东西。而在字符串那几列上，你能点名的最好是 <code>zstd</code>，引擎自己的选择是 <code>DICT_FSST</code> —— 一个你根本没法手写的压法。
 </p>
 <p>
-<strong>显式指定的压法一次都没赢</strong> —— 51 列里一次都没有。而 <code>zstd_min_string_length = 0</code> <strong>一个字节都不改</strong>：你强制 zstd 的时候，那个门槛根本不被看。
+<strong>显式指定的压法一次都没赢</strong> —— 51 列里一次都没有。而 <code>zstd_min_string_length = 0</code> <strong>一个字节都不改 </strong>：你强制 zstd 的时候，那个门槛根本不被看。
 </p>
 <p>
 <strong>所以逐列的压缩旋钮不是旋钮。</strong> 它只能把事情弄坏，或者什么都不做。选择权在引擎手里，而它选得好。
@@ -145,7 +145,7 @@ DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 </table>
 </div>
 <p>
-<code>dictionary</code> · <code>fsst</code> · <code>chimp</code> · <code>patas</code> 会被拒，理由是<em>「deprecated and only has decompress support」</em> —— <strong>只读不写</strong>。而 <strong><code>DICT_FSST</code> —— 文档里那个自动选择 —— 根本没法手写</strong>：那是引擎挑的，你要求不来。
+<code>dictionary</code> · <code>fsst</code> · <code>chimp</code> · <code>patas</code> 会被拒，理由是<em>「deprecated and only has decompress support」</em> —— <strong>只读不写</strong>。而 <strong><code>DICT_FSST</code> —— 文档里那个自动选择 —— 根本没法手写 </strong>：那是引擎挑的，你要求不来。
 </p>
 <p>
 最后这一条值得停一下，因为它解释了结果：<strong>引擎替你自己挑的那个方法，不在你拿到的那张菜单上。</strong>
@@ -201,7 +201,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 </table>
 </div>
 <p>
-<strong>盘上</strong>是文件的大小。<strong>真的用了</strong>是扣掉死块之后的那个数 —— 死块是文件里写过、现在没有被数据占用的空间。<strong>两个百分数，两个分母：</strong>按文件大小，119.8 MB 到 108.8 MB 是<strong>少 11.0 MB，−9.2%</strong>；按数据本身，93.6 MB 到 84.9 MB 是<strong>少 8.7 MB ，−9.3%</strong>。那个 9.2% 是<strong>含死块</strong>的口径，也是你要买盘时该看的那个。而查询没有变慢 —— summary 67/70 ms 对 66/62 ms，pages 7/7 对 7/6，sessions 25/24 对 24/22，都在这台机器的噪声之内。
+<strong>盘上</strong>是文件的大小。<strong>真的用了</strong>是扣掉死块之后的那个数 —— 死块是文件里写过、现在没有被数据占用的空间。<strong>两个百分数，两个分母：</strong>按文件大小，119.8 MB 到 108.8 MB 是<strong>少 11.0 MB，−9.2%</strong>；按数据本身，93.6 MB 到 84.9 MB 是<strong>少 8.7 MB，−9.3%</strong>。那个 9.2% 是<strong>含死块</strong>的口径，也是你要买盘时该看的那个。而查询没有变慢 —— summary 67/70 ms 对 66/62 ms，pages 7/7 对 7/6，sessions 25/24 对 24/22，都在这台机器的噪声之内。
 </p>
 <p>
 那张表里的死块长在<strong>每个站自己的文件</strong>上 —— 就是写路径一直追加的那几份。主文件只有站清单与账本，几乎不写。
@@ -273,7 +273,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 </p>
 <h2>现在就用：一条查询查出你的时间戳是哪个单位</h2>
 <p>
-<strong>我的时间戳是哪个单位？</strong>这一篇里只有这件事值得你去查，因为它是唯一真正能改变结果的杠杆。对着自己的文件跑一条查询就行 —— 但要留意是哪个文件：事件行<strong>不在</strong>主文件里。主文件（<code>sumimi/data.duckdb</code>）只有站清单与账本；事件行住在 <code>sumimi/data.duckdb.sites/</code> 里每个站一份的文件中。挑一个，对着它跑：
+<strong>我的时间戳是哪个单位？</strong>这一篇里只有这件事值得你去查，因为它是唯一真正能改变结果的杠杆。对着自己的文件跑一条查询就行 —— 但要留意是哪个文件：事件行<strong>不在</strong> 主文件里。主文件（<code>sumimi/data.duckdb</code>）只有站清单与账本；事件行住在 <code>sumimi/data.duckdb.sites/</code> 里每个站一份的文件中。挑一个，对着它跑：
 </p>
 <p>
 <strong>把表名换成你自己的事件表名。</strong>下面那条查询问的是 <code>website_event</code>；如果你的事件表叫别的名字，就把 <code>table_name</code> 那个条件换成它。
@@ -289,7 +289,7 @@ duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duc
 <strong><code>TIMESTAMP</code> 就是微秒</strong> —— DuckDB 默认的时间戳类型，Sumimi 的 schema 用的也是它。<code>TIMESTAMP_MS</code> 是毫秒类型，那一列会小大约三分之一。<code>information_schema</code> 里的那个类型名就是单位：一条查询就告诉你自己站在这条线的哪一边。
 </p>
 <p>
-<strong>如果你跑的是一个产品、改不了 schema 呢？</strong>那诚实的回答是：这个杠杆不属于你。但<em>属于</em>你的那两件事照样成立。特别是：<strong>如果你跑的是 Sumimi，那个时间列已经是最差的那一档</strong> —— 它是 <code>TIMESTAMP</code>，微秒 —— <strong>而 Sumimi 里没有任何设置能改它。</strong>这一篇对你有用的是下面那两条禁止项，不是换单位这件事。
+<strong>如果你跑的是一个产品、改不了 schema 呢？</strong>那诚实的回答是：这个杠杆不属于你。但<em>属于</em>你的那两件事照样成立。特别是：<strong>如果你跑的是 Sumimi，那个时间列已经是最差的那一档</strong> —— 它是 <code>TIMESTAMP</code>，微秒 —— <strong>而 Sumimi 里没有任何设置能改它。</strong> 这一篇对你有用的是下面那两条禁止项，不是换单位这件事。
 </p>
 <ul>
 <li><strong>别在压缩参数上花时间。</strong>量测没有含糊：每一个能选的列上，引擎自己的选择都是最好的。没有哪个设置等着你去找到。</li>

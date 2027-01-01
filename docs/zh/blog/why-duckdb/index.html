@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-06">2026年11月6日</time><span>约 9 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-11-06">2026 年 11 月 6 日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</h1>
       <p class="page-lede">
 <strong>你的分析盘能留多少历史，是存储引擎决定的：多一次页面浏览，在 PostgreSQL 上要 4 750 字节，在列式引擎上只要 55.6 字节 —— 合成数据上 85 倍，真实站点上大约 50 倍。</strong>换成列式引擎不用改你的前端与埋点脚本 —— 我们实现了 Umami 的接口，同一段脚本照样能用。变的是空间，而这个差别决定了小块盘上是装一年的历史还是装一个月。它既不是压缩带来的，也不单是列式布局带来的。行是同样的行，26 个字段也是同样的字段，换的只是存储。
@@ -193,7 +193,7 @@ SQLite 在这里不是反派 —— 它是同一个取舍的另一头。它是�
 DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min 和一份 max —— 而且它跟着数据白送。zonemap 是让引擎整段跳过数据的东西：如果你要的行都在 10:00 之后，那么每个 max 早于 10:00 的行组连打开都不用打开就跳过了。在这张表上它已经够了：查询计划跟 PostgreSQL 的一模一样，扫描时间也一模一样（2 000 000 行，0.005 s）。
 </p>
 <p>
-但 schema 里有 <code>website_event.event_id BIGINT PRIMARY KEY</code>，而 DuckDB 2.0 会把它变成一个<strong>ART 索引</strong> —— 一棵键的平衡树，写进文件里，一次查一个键 —— 而且是<strong>在盘上</strong>的。在真实的 42 列 schema 上量， 100 000 次浏览，一种表的形态一行。名字后面那三列是索引的三项开销：盘、写入、查询时间。
+但 schema 里有 <code>website_event.event_id BIGINT PRIMARY KEY</code>，而 DuckDB 2.0 会把它变成一个 <strong>ART 索引</strong> —— 一棵键的平衡树，写进文件里，一次查一个键 —— 而且是<strong>在盘上</strong>的。在真实的 42 列 schema 上量，100 000 次浏览，一种表的形态一行。名字后面那三列是索引的三项开销：盘、写入、查询时间。
 </p>
 <div class="table-wrap">
 <table>
@@ -213,8 +213,14 @@ DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min �
 <div class="callout tip">
 <p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>事实表为什么不带索引</strong></p>
 <p>
-把同样的行批量灌进一张<em>带</em>主键的表，需要<strong>大约 1 GB 的内存预算</strong> —— 在 128 MB 、256 MB、512 MB 上都会内存不够，而且分批也救不了：它死在第 1300 万行。同样的 行进一张<em>不带</em>主键的表，只要 <strong>128 MB</strong>，正好是服务器本来就在用的预算。<strong>那 1 GB 是批量导入的峰值，不是常驻占用</strong> —— 一个一次接一个请求的服务器不会一直待在 1 GB 上。
+把同样的行批量灌进一张<em>带</em>主键的表，需要<strong>大约 1 GB 的内存预算</strong> —— 在 128 MB
 </p>
+</div>
+<p>
+&gt;、256 MB、512 MB 上都会内存不够，而且分批也救不了：它死在第 1300 万行。同样的
+</p>
+<div class="callout tip">
+<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>行进一张<em>不带</em>主键的表，只要 <strong>128 MB</strong>，正好是服务器本来就在用的预算。<strong>那 1 GB 是批量导入的峰值，不是常驻占用</strong> —— 一个一次接一个请求的服务器不会一直待在 1 GB 上。</p>
 <p>
 整个论证就是这些。在一张只追加的表上挂索引，买不到能量出来的速度，却造出一条只 有在一台 512 MB 的机器上、而且只有到量之后才会爆的路。它还多吃掉<strong>合成数据上 15%、真实站点数据上 9.5% 的盘</strong> —— 都是每次页面浏览多 10.5 字节，在更小的文件 上是更大的份额。索引拿掉了。
 </p>
@@ -235,7 +241,7 @@ DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min �
 三个决定加起来：<strong>每天一百万次浏览，一年占 18 GB 而不是 510 GB</strong>；面板也用毫秒回答。
 </p>
 <p>
-一句话记住：<strong>85 倍是列存与索引一起给的</strong> —— 不是压缩，也不是单靠列式布局。<strong>在固定数据集上，索引占 PostgreSQL 空间的 68%</strong>；边际成本那一轮的索引占比没有单独量。
+一句话记住：<strong>85 倍是列存与索引一起给的</strong> —— 不是压缩，也不是单靠列式布局。<strong> 在固定数据集上，索引占 PostgreSQL 空间的 68%</strong>；边际成本那一轮的索引占比没有单独量。
 </p>
 <p>
 还有一件可以照着做的：量边际成本，不要量文件大小。在每个引擎上各取一个小数据集和一个大数据集，把文件大小对着行数画一下，读那个斜率。固定开销就是这样被消掉的，也是这样两个数才可比。
@@ -254,7 +260,7 @@ DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min �
 <strong>你的流量到底在盘上花多少钱。</strong>每天的页面浏览次数乘上每次页面浏览的字节数就是答案。下面这些是这一篇里量过的每次页面浏览成本 —— Umami + PostgreSQL 1 396 字节，Sumimi + DuckDB 50 字节：
 </p>
 <p>
-<strong>那两个数有两件事要说清。</strong>它们是<strong>整库口径</strong>（盘上占的字节除以里面的页面浏览数），不是这一篇前面那个 4 750 B 与 55.6 B 的<strong>边际成本</strong>。而单位是<strong>页面浏览</strong>：我们那份数据是 999,890 次访问与 2,439,233 次页面浏览 —— 一次访问 2.44 次页面浏览 —— 所以这些数要乘的是你自己的页面浏览次数。
+<strong>那两个数有两件事要说清。</strong>它们是<strong>整库口径</strong>（盘上占的字节除以里面的页面浏览数），不是这一篇前面那个 4 750 B 与 55.6 B 的<strong>边际成本</strong>。而单位是<strong>页面浏览 </strong>：我们那份数据是 999,890 次访问与 2,439,233 次页面浏览 —— 一次访问 2.44 次页面浏览 —— 所以这些数要乘的是你自己的页面浏览次数。
 </p>
 <div class="table-wrap">
 <table>

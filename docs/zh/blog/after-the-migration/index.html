@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 9 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-12-03">2026 年 12 月 3 日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍</h1>
       <p class="page-lede">
 <strong>umami 的历史能一起搬过来，而且落到盘上小 41.8 倍 —— 一条命令，55 秒，迁移期间 umami 照常服务。</strong>实测取自一个真的三年半 umami 实例：八个站，7,344,377 个事件，一个 12,963,655,015 B 的 PostgreSQL 15.20 活库，落进我们的冷层之后是 310,253,706 B 的 Parquet 分片。
@@ -94,7 +94,7 @@
 </div>
 <h2>决定重量的是三个杠杆，按它们起作用的顺序</h2>
 <p>
-下面全是<strong>同一批 7,344,377 行</strong>，导成 Parquet（ZSTD）。四行是同一份数据的四种状态，依次是<strong>三步改造</strong>：<strong>第一步：形状</strong>（换成我们的表结构）、<strong>第二步：行序</strong>（按时间排序）、<strong>第三步：id</strong>（换成我们那种 id）。下面三节的编号就是这三步的编号。
+下面全是<strong>同一批 7,344,377 行</strong>，导成 Parquet（ZSTD）。四行是同一份数据的四种状态，依次是<strong>三步改造</strong>：<strong>第一步：形状</strong>（换成我们的表结构）、<strong>第二步：行序 </strong>（按时间排序）、<strong>第三步：id</strong>（换成我们那种 id）。下面三节的编号就是这三步的编号。
 </p>
 <div class="table-wrap">
 <table>
@@ -124,10 +124,10 @@
 </p>
 <h3>第二步 · 行序：它把钱拿回来</h3>
 <p>
-同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−18.1 B/行（−133 MB， −23.7%）</strong>。什么都没删，什么都没加，<strong>只是把行换了个顺序摆</strong>。
+同样的数据 · 同样的列 · 同样的 id —— <strong>按时间排序</strong>：<strong>−18.1 B/行（−133 MB，−23.7%）</strong>。什么都没删，什么都没加，<strong>只是把行换了个顺序摆</strong>。
 </p>
 <p>
-<strong>那个 23.7% 是与前一步比</strong> —— 与改形状之后剩下的 560.7 MB 比 —— <strong>所以它是行序在搬过来的库上拿回来的那一份</strong>。同样的道理在我们的 Parquet 分片上值 <strong>8.5%</strong> ，但那是另一个对象上的另一次量测，两个百分数说的不是同一件事。
+<strong>那个 23.7% 是与前一步比</strong> —— 与改形状之后剩下的 560.7 MB 比 —— <strong>所以它是行序在搬过来的库上拿回来的那一份</strong>。同样的道理在我们的 Parquet 分片上值 <strong>8.5%</strong>，但那是另一个对象上的另一次量测，两个百分数说的不是同一件事。
 </p>
 <p>
 <strong>一列就解释了大半</strong>：<code>page_title</code> 那一列自己就差 8.5 B/行。<strong>同样的标题挨在一起，才是 ZSTD 压得动的东西</strong> —— 一个高基数的文本列，只有那些会重复的值挨在一起时才压得动。<strong>而那个套用在我们的冷层分片上一样成立</strong>。
@@ -152,10 +152,10 @@
 </table>
 </div>
 <p>
-<strong>我们的 id 不是随机 uuid</strong>。<code>event_id</code> 与 <code>visit_id</code> 是「<strong>实例的随机半 + 只增的稠密计数器</strong>」的 v8 uuid：<strong>随机半每行都一样</strong>（字典吃得下），<strong>计数器是稠密的</strong>（引擎的差分码吃得下）。umami 那三个是随机 uuid，<strong>而随机 uuid 压不动</strong>。
+<strong>我们的 id 不是随机 uuid</strong>。<code>event_id</code> 与 <code>visit_id</code> 是「<strong>实例的随机半 + 只增的稠密计数器 </strong>」的 v8 uuid：<strong>随机半每行都一样</strong>（字典吃得下），<strong>计数器是稠密的</strong>（引擎的差分码吃得下）。umami 那三个是随机 uuid，<strong>而随机 uuid 压不动</strong>。
 </p>
 <p>
-<strong>这里有一个数跟上面那张表对不上，值得说清楚。</strong> 三列 id 单独看每行省下 <strong>29.59 字节</strong>，乘上 7,344,377 行是 <strong>217 MB</strong>。<strong>而第三步实际只兑现了 202 MB</strong> —— 中间那 15 MB 不是四舍五入。<strong>这两个数量的是不同的东西</strong>：id 表量的是三列各自占的字节，第三步量的是整个文件，所以文件那一头省下来的更少。<strong>要问「文件小了多少」用 202 MB，要问「id 小了多少」用每行 29.59 字节。</strong>
+<strong>这里有一个数跟上面那张表对不上，值得说清楚。</strong> 三列 id 单独看每行省下 <strong>29.59 字节</strong>，乘上 7,344,377 行是 <strong>217 MB</strong>。<strong>而第三步实际只兑现了 202 MB</strong> —— 中间那 15 MB 不是四舍五入。<strong>这两个数量的是不同的东西</strong>：id 表量的是三列各自占的字节，第三步量的是整个文件，所以文件那一头省下来的更少。<strong> 要问「文件小了多少」用 202 MB，要问「id 小了多少」用每行 29.59 字节。</strong>
 </p>
 <h3>净结果：比 umami 小 43%，而列数是 51 对 26</h3>
 <p>
@@ -177,7 +177,7 @@
 </p>
 <h2>导进来的行落在哪 —— 冷层，不是那个热层文件</h2>
 <p>
-先认两个词：<strong>热层</strong>是最近几天的数据（住在一个 DuckDB 文件里），<strong>冷层</strong>是历史数据（单独存成 Parquet 分片，就是 Parquet 格式的一个文件）。<strong>导入的行落在冷层里</strong> —— 它们不是被塞进那个热层文件的，而是跟老行放在同一个地方。<strong>Iceberg 是一种表格式的标准</strong>（像 Parquet 之于数据文件那样，它规定的是「表」长什么样：有哪些列、每列的字段 id 是多少）；落成标准的 Iceberg 表意味着<strong>不是我们的私有格式</strong>，别的工具也读得动。
+先认两个词：<strong>热层</strong>是最近几天的数据（住在一个 DuckDB 文件里），<strong>冷层</strong>是历史数据（单独存成 Parquet 分片，就是 Parquet 格式的一个文件）。<strong>导入的行落在冷层里</strong> —— 它们不是被塞进那个热层文件的，而是跟老行放在同一个地方。<strong>Iceberg 是一种表格式的标准</strong>（像 Parquet 之于数据文件那样，它规定的是「表」长什么样：有哪些列、每列的字段 id 是多少）；落成标准的 Iceberg 表意味着<strong>不是我们的私有格式 </strong>，别的工具也读得动。
 </p>
 <p>
 <strong>具体落在哪：</strong><code>sumimi/data.duckdb.cold/v20/&lt;站&gt;/iceberg/website_event/data/</code> —— 冷层里那个站自己的目录下面，Iceberg 表的 <code>data/</code> 文件夹里，元数据在旁边。<strong>最上面那层版本（<code>v20</code>）是 schema 版本</strong>，所以将来 schema 一变，冷层另起一层，而不是把两套 schema 混在一个目录里。
@@ -190,7 +190,7 @@
 </p>
 <h2>同一批数据对着 umami 那个活的库量 —— 小 41.8 倍</h2>
 <p>
-下面三行是<strong>同一批 7,344,377 行的三种字节数，而它们量的是不同的东西</strong>：盘上的冷层、umami 那个活的 PostgreSQL 库、以及同一份数据的 ZSTD Parquet 文件。<strong>每一行的倍数都是跟第二行比</strong>（umami 那个活的库，12.96 GB）。
+下面三行是<strong>同一批 7,344,377 行的三种字节数，而它们量的是不同的东西</strong>：盘上的冷层、umami 那个活的 PostgreSQL 库、以及同一份数据的 ZSTD Parquet 文件。<strong> 每一行的倍数都是跟第二行比</strong>（umami 那个活的库，12.96 GB）。
 </p>
 <div class="table-wrap">
 <table>
@@ -225,7 +225,7 @@
 <li><strong>重写后的 id 与 umami 的不再一一对应</strong>。三个里有两个能自己对回去，一个不能：
 <ul>
 <li><strong><code>session_id</code> 是能重算出来的</strong> —— 它是 umami 那个 <code>session_id</code> 的 md5 的前 8 个字节，所以拿着 umami 的原值就能算出我们的值，两边自己对得上。</li>
-<li><strong><code>event_id</code> 与 <code>visit_id</code> 不能</strong>。它们是为这个实例重新编号的计数器，<strong>umami 的原值没有留下</strong>，也没有可重算的东西。</li>
+<li><strong><code>event_id</code> 与 <code>visit_id</code> 不能</strong>。它们是为这个实例重新编号的计数器，<strong>umami 的原值没有留下 </strong>，也没有可重算的东西。</li>
 </ul>
 </li>
 <li><strong>导入命令不产出那两张对照表。</strong> <code>sumimi migrate umami</code> 写完行、打印一份摘要，它<strong>不会导出访客对访客、会话对会话的表</strong>。<strong>所以你要跟 umami 的账对上，映射得自己从 umami 那一边造出来</strong> —— 而且只有 <code>session_id</code> 那一半能造（重算那个 md5）。</li>
@@ -247,10 +247,10 @@
 <strong>只有一样东西要下载，而且只在第一次：</strong>DuckDB 的 <code>postgres</code> 扩展 —— 第一次跑、第一次用到它时会被取下来。之后它就在机器上了，这条命令要用的别的东西也都已经在。
 </p>
 <p>
-<strong>要停多久？</strong> 我们量过的这份库是<strong>八个站 · 730 万行 · 55 秒</strong>搬完（读源库、算形状、写 Iceberg 表，全都在这 55 秒里）。<strong>你的库多大，时间就按那个量级走</strong> —— 百万行那个量级是<strong>十几秒到一分钟</strong>，不是几小时。<strong>umami 的服务在这段时间里可以继续跑</strong>；要拿一份完全静止的快照，就先自己停一下 umami。
+<strong>要停多久？</strong> 我们量过的这份库是<strong>八个站 · 730 万行 · 55 秒</strong>搬完（读源库、算形状、写 Iceberg 表，全都在这 55 秒里）。<strong>你的库多大，时间就按那个量级走 </strong> —— 百万行那个量级是<strong>十几秒到一分钟</strong>，不是几小时。<strong>umami 的服务在这段时间里可以继续跑</strong>；要拿一份完全静止的快照，就先自己停一下 umami。
 </p>
 <p>
-<strong>迁移是单向的</strong>：id 被重写了，所以<strong>没有「退回去」这一步</strong> —— 退路是<strong>umami 自己那份快照</strong>（迁移前先备份）。
+<strong>迁移是单向的</strong>：id 被重写了，所以<strong>没有「退回去」这一步</strong> —— 退路是 <strong>umami 自己那份快照</strong>（迁移前先备份）。
 </p>
 <p>
 <strong>整件事就是一条命令，它直接去读你的 umami 库 —— 但先拿一份 umami 自己的快照，因为 id 被重写了，没有退路。</strong>
@@ -262,7 +262,7 @@
 <h3>一 · 我怎么知道我的库会落在哪</h3>
 <ul>
 <li><strong>导入的行落在冷层</strong>，是一张标准的 Iceberg 表；<strong>热层那个文件里没有它们</strong>。所以<strong>你的报表要跨两个地方读</strong>。</li>
-<li><strong>你的冷层开着没有</strong> —— 看 <code>SUMIMI_COLD_INTERVAL_SECS</code>（默认 <code>0</code>，也就是关）。<strong>不过迁移这条路不受它管</strong>：导进来的行落在冷层里，与封口作业无关。</li>
+<li><strong>你的冷层开着没有</strong> —— 看 <code>SUMIMI_COLD_INTERVAL_SECS</code>（默认 <code>0</code>，也就是关）。<strong>不过迁移这条路不受它管 </strong>：导进来的行落在冷层里，与封口作业无关。</li>
 <li><strong>你有多少行</strong> —— 你的 umami 库里 <code>session</code> 表与 <code>website_event</code> 表的行数，乘一下就是它会变成多大。</li>
 </ul>
 <h3>二 · 搬完拿什么验</h3>

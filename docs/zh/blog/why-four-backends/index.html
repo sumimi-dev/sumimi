@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-02">2026年12月2日</time><span>约 10 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-12-02">2026 年 12 月 2 日</time><span>约 10 分钟</span></p>
       <h1 class="page-title">同一批行装进四个数据库：DuckDB 的盘比 PostgreSQL 少 21.9 倍</h1>
       <p class="page-lede">
 <strong>同一批行装进 DuckDB 是 50.8 MB，装进 PostgreSQL 是 1,110.6 MB —— 21.9 倍的盘 —— 所以你选哪个后端，决定的是存储要花多少钱、面板答得有多快，而不是你的代码长什么样。</strong>Sumimi 发四个后端：一个默认，三个在你有别的理由时用。下面每个数都是实测的。
@@ -120,14 +120,14 @@
 读这张表，先读两列：<strong>「每次页面浏览」是盘上的价钱，「100 次小批写」是产品的体感</strong>。一个站点装得下与点一下就出来，是两件事 —— 你可以省掉一个，但省不掉另一个。
 </p>
 <p>
-再说清那两个写列，因为它们最容易被读错。<strong>「批量写」是一次把整批行灌进去花了多久</strong>；<strong>「100 次小批写」是把同一批行拆成 100 次小批量的写、100 次总共花了多久 </strong> —— 不是「每次写多久」，也不是「每 100 次写一次」。<strong>1,025 秒是 ClickHouse 那 100 次写加在一起的时间</strong>，拆开来平均每次约 10 秒。这两个数在<strong>同一轮</strong>里量，所以它们能比。
+再说清那两个写列，因为它们最容易被读错。<strong>「批量写」是一次把整批行灌进去花了多久</strong>；<strong>「100 次小批写」是把同一批行拆成 100 次小批量的写、100 次总共花了多久 </strong> —— 不是「每次写多久」，也不是「每 100 次写一次」。<strong>1,025 秒是 ClickHouse 那 100 次写加在一起的时间</strong>，拆开来平均每次约 10 秒。这两个数在<strong> 同一轮</strong>里量，所以它们能比。
 </p>
 <p>
 把四个后端摊开成一句话：
 </p>
 <ul>
 <li><strong>DuckDB</strong> —— 默认。一个文件，不用起服务，盘上最省，小批写最快。</li>
-<li><strong>ClickHouse</strong> —— 站点大到读成为痛的时候换过去；盘上更小，summary <strong>快 4.3 倍</strong>（而 top pages 反而<strong>慢 1.9 倍</strong>）。</li>
+<li><strong>ClickHouse</strong> —— 站点大到读成为痛的时候换过去；盘上更小，summary <strong>快 4.3 倍 </strong>（而 top pages 反而<strong>慢 1.9 倍</strong>）。</li>
 <li><strong>PostgreSQL</strong> —— 你已经在跑一个集群，为了不让你再装一个数据库而提供的。</li>
 <li><strong>SQLite</strong> —— 想要一个普通数据库文件、能被别的工具直接打开的时候用；也管着我们的管理元数据。</li>
 </ul>
@@ -196,7 +196,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 </table>
 </div>
 <p>
-算的是<strong>行本身占的盘</strong>，不含索引、不含 SQLite 的管理元数据、不含日志，也<strong>不含你自己写的那些不算浏览的浏览量</strong>。你现在有多少页面浏览，面板上就有那个数；乘上去就是一年。<strong>40 GB 的盘、按每浏览 50 字节算，撑得住一年 220 万次页面浏览的流量</strong>（每天约 6 000 次）<strong>（不开冷层）</strong>，开冷层则是约 520 万次。
+算的是<strong>行本身占的盘</strong>，不含索引、不含 SQLite 的管理元数据、不含日志，也<strong> 不含你自己写的那些不算浏览的浏览量</strong>。你现在有多少页面浏览，面板上就有那个数；乘上去就是一年。<strong>40 GB 的盘、按每浏览 50 字节算，撑得住一年 220 万次页面浏览的流量</strong>（每天约 6 000 次）<strong>（不开冷层）</strong>，开冷层则是约 520 万次。
 </p>
 <p>
 <strong>买盘之前先算这笔账：你自己的页面浏览数乘 50 字节（开着冷层是 21 字节），就是一年要花的存储。</strong>

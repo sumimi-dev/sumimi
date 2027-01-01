@@ -60,10 +60,10 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-26">2026年11月26日</time><span>约 9 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-11-26">2026 年 11 月 26 日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB</h1>
       <p class="page-lede">
-<strong>同一份流量，装进 PostgreSQL 要多花 22 倍的盘 —— 同样那 2,767,665 行事件， DuckDB 是 50.8 MB，PostgreSQL 是 1,110.6 MB；一个 summary 查询一边 114 ms、一边 1,860 ms。</strong> 一个数据集 · 七种存储 · 同一台机器 · 一轮量完。这笔取舍只有一个例外，而且是面板感觉不到的那个：批量写 PostgreSQL 快 3 倍。这一篇讲那笔差从哪儿来，好让你在选存储之前，先能按自己的流量估出它。
+<strong>同一份流量，装进 PostgreSQL 要多花 22 倍的盘 —— 同样那 2,767,665 行事件，DuckDB 是 50.8 MB，PostgreSQL 是 1,110.6 MB；一个 summary 查询一边 114 ms、一边 1,860 ms。</strong> 一个数据集 · 七种存储 · 同一台机器 · 一轮量完。这笔取舍只有一个例外，而且是面板感觉不到的那个：批量写 PostgreSQL 快 3 倍。这一篇讲那笔差从哪儿来，好让你在选存储之前，先能按自己的流量估出它。
       </p>
     </div>
 
@@ -84,7 +84,7 @@
 一个数据集：<strong>三个站 · 45 天 · 100 万次访问 · 2,767,665 行事件 · 56 列</strong>。同一批行装进七种存储，同一台机器，一轮量完。<strong>这一篇里的每个数都来自那一轮</strong> —— 2026-12-01 那一轮，「default」档（记分牌那一档：地址与 agent 哈希 · vitals 关）。别的轮次量出不一样的数时，本文会写明。下面那张表是这一轮的全貌，七种存储里的五种：
 </p>
 <p>
-<strong>有一个单位要分清楚，因为下面两张表的除数不一样。</strong>那一轮里有 <strong>999,890 次访问与 2,439,233 次页面浏览</strong> —— 约<strong>每次访问 2.44 次页面浏览</strong>（一次访问是一次页浏览加上你站上发的那些自定义事件）。<strong>「每页浏览」</strong>那一列除的是那 <strong>2,439,233 次页面浏览</strong>；第二张表的<strong>「每次访问的字节」</strong>除的是<strong>999,890 次访问</strong>。拿你自己的访问数去算，就要用第二列；拿你自己的页浏览数去算，就要用第一列。
+<strong>有一个单位要分清楚，因为下面两张表的除数不一样。</strong>那一轮里有 <strong>999,890 次访问与 2,439,233 次页面浏览</strong> —— 约<strong>每次访问 2.44 次页面浏览</strong>（一次访问是一次页浏览加上你站上发的那些自定义事件）。<strong>「每页浏览」</strong>那一列除的是那 <strong>2,439,233 次页面浏览</strong>；第二张表的<strong>「每次访问的字节」</strong>除的是 <strong>999,890 次访问</strong>。拿你自己的访问数去算，就要用第二列；拿你自己的页浏览数去算，就要用第一列。
 </p>
 <div class="table-wrap">
 <table>
@@ -121,7 +121,7 @@
 只看最后一列，决定并不难：每天 10 000 次访问，同样一年的历史在 <strong>PostgreSQL 上是 4 GB，在 DuckDB 上是 185 MB</strong> —— 在一台 40 GB 的 VPS 上，前者是问题，后者不是。每天 100 次访问时，表里每个数都小到可以忽略，<strong>而在这个量级上你的约束不是盘，是你事件表的形状</strong> —— 下一节讲的就是这件事。
 </p>
 <p>
-这张表这样读：<strong>盘上</strong>是最后占了多少空间；<strong>每页浏览</strong>是那些字节除以数据里的页浏览数（页浏览比访问多 —— 一次访问是一次页浏览加上站上发的那些自定义事件），也就是随你的流量一起长的那个数；<strong>批量写</strong>与 <strong>100 次小批写</strong>是同一批行装进去花了多久，一次一把与一百把 —— <strong>小批写就是真实流量来的样子</strong>：收集器攒一批就刷一次，所以一个活着的站是许多小批地写，不是一把灌进去；那一栏才是活着的站真正能感觉到的数。<strong>summary</strong> 与 <strong>top pages</strong>是两个典型报表查询答了多久。
+这张表这样读：<strong>盘上</strong>是最后占了多少空间；<strong>每页浏览</strong>是那些字节除以数据里的页浏览数（页浏览比访问多 —— 一次访问是一次页浏览加上站上发的那些自定义事件），也就是随你的流量一起长的那个数；<strong>批量写</strong>与 <strong>100 次小批写</strong>是同一批行装进去花了多久，一次一把与一百把 —— <strong>小批写就是真实流量来的样子</strong>：收集器攒一批就刷一次，所以一个活着的站是许多小批地写，不是一把灌进去；那一栏才是活着的站真正能感觉到的数。<strong>summary</strong> 与 <strong>top pages</strong> 是两个典型报表查询答了多久。
 </p>
 <p>
 那两个查询就是面板每次打开都要跑的。<strong>summary</strong> 是概览：页浏览 · 访客 · 访问 · 选中那段的时间序列。<strong>top pages</strong> 是按页面路径排名 —— <code>GROUP BY url_path ORDER BY count DESC</code>，过滤条件是那段日期。如果你面板上某个报表比这两个慢，它做的事这张表没有覆盖，下面那些数也预测不了它。
@@ -137,13 +137,13 @@
 PostgreSQL 最后落在<strong>每次页面浏览 455 字节</strong>。DuckDB 装着同样的行、同样的表，最后落在每页浏览 21 字节。这个差不是调优出来的，也不是报表造成的 —— 它是每个引擎<strong>拿一行怎么办</strong>的差别。
 </p>
 <p>
-<strong>那 22 倍是两件事。</strong>对着 DuckDB 自己的文件（121.4 MB，只有热层），PostgreSQL 大 <strong>9.1 倍</strong> —— 那<strong>只是引擎的差</strong>，同样的行、同样的表。标题里那个 <strong>22 倍</strong>还包含了<strong>把历史搬进 Parquet</strong>这一项，而那是格式的决定，不是引擎的：121.4 MB 到 50.8 MB 是冷层在干活。<strong>所以 9.1 倍是引擎，另一个大约 2.4 倍的因子是格式。</strong>
+<strong>那 22 倍是两件事。</strong>对着 DuckDB 自己的文件（121.4 MB，只有热层），PostgreSQL 大 <strong>9.1 倍</strong> —— 那<strong>只是引擎的差</strong>，同样的行、同样的表。标题里那个 <strong>22 倍</strong> 还包含了<strong>把历史搬进 Parquet</strong> 这一项，而那是格式的决定，不是引擎的：121.4 MB 到 50.8 MB 是冷层在干活。<strong>所以 9.1 倍是引擎，另一个大约 2.4 倍的因子是格式。</strong>
 </p>
 <p>
 PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页堆一页。跟着来三件后果，三件都在上面那张表的数上看得见。
 </p>
 <ol>
-<li><strong>每一行都带自己的开销。</strong> 一行有头部、有空值位图、有对齐。没有按列的字典（字典就是一张对照表：每个不同的值只存一遍，其它地方指过去），也没有按列的压缩。同一列里重复的值就再存一遍 —— 这就是 id 列最贵的原因：<strong>UUID 是 16 字节且压不动</strong>。</li>
+<li><strong>每一行都带自己的开销。</strong> 一行有头部、有空值位图、有对齐。没有按列的字典（字典就是一张对照表：每个不同的值只存一遍，其它地方指过去），也没有按列的压缩。同一列里重复的值就再存一遍 —— 这就是 id 列最贵的原因：<strong>UUID 是 16 字节且压不动 </strong>。</li>
 <li><strong>宽列就按原样存。</strong> 事件那一行有页面标题 · referrer 路径 · agent · 三个放属性的 map 列。在行式存储里它们是内联的，堆页就被它们填满。</li>
 <li><strong>行不被聚起来。</strong> 没有「同一个字符串，四万次」那样的列段（列段就是某一列的一段值，列式存储压的就是它）—— 只有「一行，按顺序」那样的堆页。</li>
 </ol>
@@ -206,14 +206,14 @@ PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页�
 <li><strong>数据的形状比引擎的形状更值钱。</strong> 两个 PostgreSQL 在同一批行上差 3 倍，原因是那张属性表，不是版本。</li>
 <li><strong>引擎比调优值钱。</strong> 同样的行、同样的表、同一套报表：光引擎这一项，行式存储与列式存储之间盘上就差 <strong>9.1 倍</strong>；算上 Parquet 冷层那一层，是 <strong>22 倍</strong>。</li>
 <li><strong>把行式存储当列式存储用，两头都付钱</strong> —— 一次是每行的开销，一次是扫描。</li>
-<li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 35.1 s）<strong>而那是对仪表盘来说错的优势</strong>：<strong>慢 16 倍的读才是手感</strong>。</li>
+<li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 35.1 s）<strong>而那是对仪表盘来说错的优势 </strong>：<strong>慢 16 倍的读才是手感</strong>。</li>
 </ol>
 <p>
 <strong>先看事件表的形状，再看 id 列的形状，引擎放在第三个 —— 只有最后那一样是改一个表结构改不动的。</strong>
 </p>
 <h2>这些数的边界：一轮 · 一台机器（macOS/arm64）· 那 22 倍的算术</h2>
 <p>
-一轮，一台机器（macOS / arm64）：100 万次访问（实得 999,890 次）· 2,767,665 行 · 2,439,233 次页面浏览 · 56 列。DuckDB 那一格<strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 MB（每页浏览 50 B），<strong>仍然比我们的 PostgreSQL 后端小 9 倍</strong>。那 22 倍是 1,110.6 ÷ 50.8 = 21.9，四舍五入到整数。方法写在这一篇里，原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里。
+一轮，一台机器（macOS / arm64）：100 万次访问（实得 999,890 次）· 2,767,665 行 · 2,439,233 次页面浏览 · 56 列。DuckDB 那一格<strong>带着 Parquet 冷层</strong>；不带的话热库自己扛是 121.4 MB（每页浏览 50 B），<strong>仍然比我们的 PostgreSQL 后端小 9 倍 </strong>。那 22 倍是 1,110.6 ÷ 50.8 = 21.9，四舍五入到整数。方法写在这一篇里，原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里。
 </p>
 <p>
 <strong>所以那 22 倍要读成「同样那批行上两个引擎之间的量级」，而上面那些条件就是那一轮跑的条件。</strong>
@@ -224,7 +224,7 @@ PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页�
 </p>
 <h3>1 · 你的事件表是哪种形状？</h3>
 <p>
-<strong>看你的表结构，不是看上面那些数。</strong> 如果事件的属性住在<strong>它们自己的一张表</strong>里 —— 一行一个属性，键与值各占列 —— 你付的是 umami 那个价，而这个价比这一篇里任何两个引擎之间的差都大。如果属性<strong>内联在事件行里</strong>，你已经在便宜的那一边。在我们这个产品里，属性是事件行上的三个 map 列：<code>props_string</code>、<code>props_number</code>、<code>props_date</code>。
+<strong>看你的表结构，不是看上面那些数。</strong> 如果事件的属性住在<strong>它们自己的一张表 </strong>里 —— 一行一个属性，键与值各占列 —— 你付的是 umami 那个价，而这个价比这一篇里任何两个引擎之间的差都大。如果属性<strong>内联在事件行里</strong>，你已经在便宜的那一边。在我们这个产品里，属性是事件行上的三个 map 列：<code>props_string</code>、<code>props_number</code>、<code>props_date</code>。
 </p>
 <p>
 <strong>怎么查：</strong> 把你的表列一遍，逐个问「这一行是不是只属于一个事件？」是 —— 那就是内联的；它属于某个事件、但好几个行可以属于同一个事件 —— 那就是分开的表。

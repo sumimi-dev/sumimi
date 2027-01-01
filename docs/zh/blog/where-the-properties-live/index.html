@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-03">2026年12月3日</time><span>约 13 分钟</span></p>
+      <p class="post-meta"><time datetime="2026-12-03">2026 年 12 月 3 日</time><span>约 13 分钟</span></p>
       <h1 class="page-title">把事件属性内联，属性那份存储小 97% —— 而 EAV 表仍然赢下每一次读</h1>
       <p class="page-lede">
 <strong>把事件属性内联在事件行里，属性那份存储比单独一张 EAV 表小 97%，写起来也更快 —— 但 EAV 表赢下每一次读。所以该选哪种形状，取决于你紧的是盘还是查询内存。</strong>属性放在哪儿，一次定三件事：它在盘上占多少、写花多少时间，以及读的时候要不要 join。下面把三种形状 —— EAV 表、map 列、平行数组 —— 放在同一批 100 万个事件、69 万条属性行上量过，再讲这个选择带出来的两件事：三种 map 的类型，以及那个必须自己一列的标志列。
@@ -168,7 +168,7 @@ EAV 表有一个非常好的性质：<strong>它是窄的。</strong> 读一个�
 <strong>「我只有一两个属性值，一个月也就几百个事件，这样值得吗？」</strong> 短答：<strong>在你那个量级上，省盘不是重点，形状才是。</strong> 按上面那些数，EAV 表与 map 列之间的全部差别是 <strong>13.9 MB 对 375 KB</strong> —— 放在几百个事件上就是几 KB，无关紧要。
 </p>
 <p>
-在你的量级上仍然要紧的是下面那张语义表的<strong>第三行</strong>：单独一张属性表意味着<strong>每次读都要 join</strong>，而 join 就是内存爆掉的地方。哪怕只有几百行，那个 join 也是你每次写报表都要想一遍的东西 —— 而避开它的形状（属性内联在事件行里）恰好也是省盘那个形状。<strong>所以：把属性内联，别建第二张表，然后这件事就不要再花时间了。</strong>唯一要定的是类型有几种：如果你的属性今天全是字符串，一个字符串 map 就够；等你写出「价格与某个数比一比」那种报表时，再加数字 map。
+在你的量级上仍然要紧的是下面那张语义表的<strong>第三行</strong>：单独一张属性表意味着<strong> 每次读都要 join</strong>，而 join 就是内存爆掉的地方。哪怕只有几百行，那个 join 也是你每次写报表都要想一遍的东西 —— 而避开它的形状（属性内联在事件行里）恰好也是省盘那个形状。<strong>所以：把属性内联，别建第二张表，然后这件事就不要再花时间了。</strong> 唯一要定的是类型有几种：如果你的属性今天全是字符串，一个字符串 map 就够；等你写出「价格与某个数比一比」那种报表时，再加数字 map。
 </p>
 <p>
 <strong>写</strong>（产品的写路径 · 100 万事件 + 45 万属性）。<strong>appender</strong> 是 DuckDB 的写入通道：打开一个，把行推进去，然后关掉。两个 appender 就是同时开着两个通道，也就是同时写两批行，而不是一批：
@@ -195,7 +195,7 @@ EAV 表有一个非常好的性质：<strong>它是窄的。</strong> 读一个�
 <strong>所以写这一项 map 赢了，而且赢了两回。</strong> 对另一个 map 形状，它快 33%（13.17 s 对 8.82 s）；对 EAV 表，它也仍然更快（8.82 s 对 9.43 s）—— 不过 EAV 那一行是同时开两个 appender 写出来的，那正是上面第三条。
 </p>
 <p>
-<strong>数组就是 Plausible 的形状</strong>（<code>meta.key[]</code> + <code>meta.value[]</code>，它在生产里跑着），而<strong>在 ClickHouse 上数组比 map 小 2.5 倍</strong>（946,181 B 对 2,355,659 B）。那是数组唯一赢的一栏。<strong>但一个带着 ZSTD(3) 的 map</strong>（map 的默认 codec 是 LZ4）那是 <strong>559,022 B</strong>，所以<strong>配对了 codec，map 在 ClickHouse 上也比数组小 1.7 倍</strong>。
+<strong>数组就是 Plausible 的形状</strong>（<code>meta.key[]</code> + <code>meta.value[]</code>，它在生产里跑着），而<strong>在 ClickHouse 上数组比 map 小 2.5 倍</strong>（946,181 B 对 2,355,659 B）。那是数组唯一赢的一栏。<strong> 但一个带着 ZSTD(3) 的 map</strong>（map 的默认 codec 是 LZ4）那是 <strong>559,022 B</strong>，所以 <strong>配对了 codec，map 在 ClickHouse 上也比数组小 1.7 倍 </strong>。
 </p>
 <p>
 <strong>而数组输在要紧的地方。</strong> 我们自己 API 的那两问更慢（取一页 11.6 对 9.0 ms · 整页读 12.7 对 8.4 ms），因为它们要读六个列表而不是三个 map。
@@ -256,7 +256,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 </p>
 <h2>一个整数答两个问题，而取值范围是 0–3</h2>
 <p>
-<strong>如果你还没有第二层，这一节可以跳过。</strong> 它讲的是一列说<strong>这一行有没有属性</strong>的列，外加一列<strong>现在恒为 0</strong>的列。这两列的存在是为了让一个<em>派生出来的</em>视图跑得快 —— 而如果你还没有派生视图，它们两个都不划算。
+<strong>如果你还没有第二层，这一节可以跳过。</strong> 它讲的是一列说<strong>这一行有没有属性 </strong>的列，外加一列<strong>现在恒为 0</strong> 的列。这两列的存在是为了让一个<em>派生出来的</em>视图跑得快 —— 而如果你还没有派生视图，它们两个都不划算。
 </p>
 <p>
 事实表那一列是一个整数，而且它说<strong>在哪一层</strong>：<strong>0 没有 · 1 事件 · 2 会话 · 3 访问</strong>。另一列 <strong><code>props_mask</code></strong> 是<strong>站自己的加速位</strong> —— 每个想要跑得快的派生视图上的那个属性占一位。
@@ -280,7 +280,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <strong>还有一条机制定了那个布局</strong>：<strong>被筛的那一维必须自己一列、取值范围要小</strong>。把它打包进别的列的位里，过滤就退化成<strong>位测试</strong>，而行组跳不掉：<code>(x &amp; 3) = 2</code> 要 1.42 ms，<code>x = 2</code> 要 1.03 ms —— <strong>慢 38%</strong>。
 </p>
 <p>
-<strong>两个不同的比较，不是同一个数。</strong>那个 25.5% 是<strong>一条过滤对两条过滤</strong>，在同一个布局里 —— 一条能对着一个列表达出来的过滤。那个 38% 是<strong>同一个过滤的两种写法</strong>，<code>x = 2</code> 对 <code>(x &amp; 3) = 2</code>，在打包那个布局里。一个说的是你问几个问题，另一个说的是那一列怎么摆。
+<strong>两个不同的比较，不是同一个数。</strong>那个 25.5% 是<strong>一条过滤对两条过滤</strong>，在同一个布局里 —— 一条能对着一个列表达出来的过滤。那个 38% 是<strong>同一个过滤的两种写法 </strong>，<code>x = 2</code> 对 <code>(x &amp; 3) = 2</code>，在打包那个布局里。一个说的是你问几个问题，另一个说的是那一列怎么摆。
 </p>
 <p>
 <strong>而 <code>props_mask</code> 为什么现在就加（它还空着）</strong>：以后加的列在旧分片上是 <strong>NULL</strong>，而 <strong><code>NULL &amp; 8</code> 是 NULL 不是 0</strong>，所以<strong>那个加速的位测试会把历史行悄悄漏掉</strong>。所以现在就加，不是等它有话说的时候才加。<strong>这个理由只在你已经有第二层时才适用</strong> —— 一个派生视图，或者一个你会重建的聚合 —— 因为那些位就是为它准备的。一个单文件、没有派生视图的站，没有任何东西要加速。
@@ -306,7 +306,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 三个候选的对照：量的是 100 万事件 · 69 万属性行（读数表、盘上那张表与写上那张表都来自那一轮）；标志的三个布局：量的是 734 万行。产品的 DuckDB 2.0 · 限 128 MB · 两线程 · <strong>中位数 3×5</strong>。<strong>单跑一次的数不算数</strong> —— （我曾把「慢 25%」当结论，复量后是 6%）。
 </p>
 <p>
-<strong>一个我们留着的负结果</strong>：在 SQL 里直接点名那一列，<strong>两边都不剪枝</strong> —— 筛得越窄时间是平的（EAV 29/31/31/30 ms，map 34/35/34/31 ms，跨 10% / 1% / 0.1% / 不筛），所以 <strong>EAV 的筛选快 7~10 倍不是因为剪枝，是因为它只读那张窄表的两个列</strong>。
+<strong>一个我们留着的负结果</strong>：在 SQL 里直接点名那一列，<strong>两边都不剪枝</strong> —— 筛得越窄时间是平的（EAV 29/31/31/30 ms，map 34/35/34/31 ms，跨 10% / 1% / 0.1% / 不筛），所以 <strong>EAV 的筛选快 7~10 倍不是因为剪枝，是因为它只读那张窄表的两个列 </strong>。
 </p>
 <p>
 方法写在这一篇里；原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里。
