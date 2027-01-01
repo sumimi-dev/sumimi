@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Same rows, four databases: DuckDB needs 21.9× less disk than PostgreSQL</title>
-<meta name="description" content="The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), a summary 4.3x faster against 15x slower. What each backend costs you, and when switching is worth it.">
+<meta name="description" content="The same rows in four engines: 50.8 MB against 1,110.6 MB on disk (21.9×), a summary 4.3× faster against 15× slower. What each backend costs.">
 <link rel="canonical" href="https://sumimi.dev/blog/why-four-backends/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Same rows, four databases: DuckDB needs 21.9× less disk than PostgreSQL">
-<meta property="og:description" content="The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), a summary 4.3x faster against 15x slower. What each backend costs you, and when switching is worth it.">
+<meta property="og:description" content="The same rows in four engines: 50.8 MB against 1,110.6 MB on disk (21.9×), a summary 4.3× faster against 15× slower. What each backend costs.">
 <meta property="og:url" content="https://sumimi.dev/blog/why-four-backends/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Same rows, four databases: DuckDB needs 21.9× less disk than PostgreSQL">
-<meta name="twitter:description" content="The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), a summary 4.3x faster against 15x slower. What each backend costs you, and when switching is worth it.">
+<meta name="twitter:description" content="The same rows in four engines: 50.8 MB against 1,110.6 MB on disk (21.9×), a summary 4.3× faster against 15× slower. What each backend costs.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Same rows, four databases: DuckDB needs 21.9× less disk than PostgreSQL", "description": "The same rows in DuckDB, ClickHouse, PostgreSQL and SQLite: 50.8 MB against 1,110.6 MB on disk (21.9x), a summary 4.3x faster against 15x slower. What each backend costs you, and when switching is worth it.", "url": "https://sumimi.dev/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Same rows, four databases: DuckDB needs 21.9× less disk than PostgreSQL", "description": "The same rows in four engines: 50.8 MB against 1,110.6 MB on disk (21.9×), a summary 4.3× faster against 15× slower. What each backend costs.", "url": "https://sumimi.dev/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Same rows, four databases: DuckDB needs 21.9× less disk than PostgreSQL", "item": "https://sumimi.dev/blog/why-four-backends/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-four-backends/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-four-backends/">

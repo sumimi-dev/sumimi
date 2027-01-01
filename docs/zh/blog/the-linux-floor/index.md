@@ -1,6 +1,6 @@
 ---
 title: Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号
-description: 我们的 Linux 二进制要 glibc 2.38，于是 Debian 11、Debian 12 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。
+description: 我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。
 date: 2027-01-01
 date_label: 1 January 2027
 read: 9 min read

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>同一批行装进四个数据库：DuckDB 的盘比 PostgreSQL 少 21.9 倍</title>
-<meta name="description" content="同一批行装进 DuckDB、ClickHouse、PostgreSQL、SQLite：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端要你付什么代价。">
+<meta name="description" content="同一批行装进四个引擎：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端要你付什么代价。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/why-four-backends/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="同一批行装进四个数据库：DuckDB 的盘比 PostgreSQL 少 21.9 倍">
-<meta property="og:description" content="同一批行装进 DuckDB、ClickHouse、PostgreSQL、SQLite：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端要你付什么代价。">
+<meta property="og:description" content="同一批行装进四个引擎：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端要你付什么代价。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/why-four-backends/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="同一批行装进四个数据库：DuckDB 的盘比 PostgreSQL 少 21.9 倍">
-<meta name="twitter:description" content="同一批行装进 DuckDB、ClickHouse、PostgreSQL、SQLite：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端要你付什么代价。">
+<meta name="twitter:description" content="同一批行装进四个引擎：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端要你付什么代价。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "同一批行装进四个数据库：DuckDB 的盘比 PostgreSQL 少 21.9 倍", "description": "同一批行装进 DuckDB、ClickHouse、PostgreSQL、SQLite：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端要你付什么代价。", "url": "https://sumimi.dev/zh/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "同一批行装进四个数据库：DuckDB 的盘比 PostgreSQL 少 21.9 倍", "description": "同一批行装进四个引擎：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端要你付什么代价。", "url": "https://sumimi.dev/zh/blog/why-four-backends/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-four-backends/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "同一批行装进四个数据库：DuckDB 的盘比 PostgreSQL 少 21.9 倍", "item": "https://sumimi.dev/zh/blog/why-four-backends/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-four-backends/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-four-backends/">

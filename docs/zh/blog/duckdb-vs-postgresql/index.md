@@ -1,6 +1,6 @@
 ---
 title: 同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB
-description: 同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms，而批量写 PostgreSQL 快 3 倍。那 22 倍的差别在哪。
+description: 同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms。差别在哪。
 date: 2026-11-26
 date_label: 2026年11月26日
 read: 约 9 分钟
