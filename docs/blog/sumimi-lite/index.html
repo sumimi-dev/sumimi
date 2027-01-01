@@ -78,7 +78,7 @@
 If your site writes a lot and reads little, or your machine has little memory and a tight disk, <strong>the write is always the bill you pay first.</strong> We measured SQLite writing 3.2–4.2× faster than DuckDB while holding six times less memory under load — and reading 15× slower. Put those two numbers next to each other and one idea follows naturally.
 </p>
 <p>
-<strong>And the most valuable thing about it was not the mode itself, but the sentence it gave us: the storage layer can be solved by Parquet-ifying it</strong> — which later became the cold tier you are running today.
+<strong>The sentence the experiment gave us: the storage layer can be solved by Parquet-ifying it.</strong> — which later became the cold tier you are running today.
 </p>
 <p>
 This post covers three things: what that setup looks like, what we measured, and why we did not put it into production.
@@ -106,7 +106,7 @@ This post covers three things: what that setup looks like, what we measured, and
 And the reason it could work at all: <strong>DuckDB's SQLite extension is already in our binary.</strong> <code>sqlite_scanner</code> is one of DuckDB 2.0's core extensions, so <strong>nothing to install, nothing to ship, and the join is one DuckDB query.</strong>
 </p>
 <p>
-<strong>The setup is three rows — SQLite writes, a batch job exports Parquet, DuckDB queries both — and it needs nothing installed, because DuckDB's SQLite extension is already in the binary.</strong>
+<strong>Nothing has to be installed: DuckDB's SQLite extension is already in the binary.</strong>
 </p>
 <h2>What we measured: the fastest writer, the cheapest history, and why the export is the checkpoint</h2>
 <h3>① SQLite is the fastest writer of the four</h3>
@@ -143,7 +143,7 @@ The same 2,767,665 rows, as Parquet, read by DuckDB:
 </p>
 <h3>③ The mechanism: <strong>the export <em>is</em> the checkpoint</strong></h3>
 <p>
-This is the part worth reading twice — it is the actual technical content of the design.
+<strong>This section is the mechanism the rest of the design hangs on.</strong>
 </p>
 <p>
 <strong>Two words first, because the whole section rests on them.</strong> A <strong>checkpoint</strong> is the moment an engine takes what it has buffered in memory and writes it out as a finished, compressed block — the flush that turns loose rows into stored data. <strong>A row group</strong> is that block: DuckDB stores a column store in chunks of rows (about 122,880 rows each), and each chunk is compressed as a unit. So "compress the row groups" means "write out the buffered rows, compressed".
@@ -186,7 +186,7 @@ Every knob on DuckDB's side of the mode, and what it buys per row. <strong>This 
 <strong>And the same arithmetic, in this round's numbers:</strong> SQLite's write at <strong>5.3 µs/row</strong> plus the export at <strong>3.8 µs/row</strong> is <strong>9.1 µs/row</strong> — against DuckDB's <strong>19.6 µs/row</strong> today. That is the whole trade in one line: <strong>the two roads together are less than half of today's one.</strong> <strong>This is the second round's account (19.6 → 9.1); the one in section ③ is the first round's (30 → 9.5).</strong>
 </p>
 <p>
-<strong>SQLite is the fastest writer of the four, the Parquet history is the cheapest half, and the mechanism behind both is the same sentence — the export is the checkpoint — which takes the write path from 30 µs/row to 9.5 µs/row in the first round and from 19.6 µs/row to 9.1 µs/row in the second.</strong>
+<strong>The mechanism behind both is the same sentence — the export is the checkpoint.</strong>
 </p>
 <h2>Why we did not put it into production: the checkpoint's dials and SQLite's slow custom queries</h2>
 <p>
@@ -198,9 +198,6 @@ Every knob on DuckDB's side of the mode, and what it buys per row. <strong>This 
 </ol>
 <p>
 There are two engineering matters on top of those: <strong>the setup has to export the history to Parquet continuously</strong>, which is not free; and SQLite is <strong>a single writer</strong> — fine for one collector, not for many, so a deployment hosting many sites is not obviously this shape. And <strong>the timings are built on "a lot of data arriving in a short time"</strong>, which the real data flow may not look like.
-</p>
-<p>
-<strong>So today's DuckDB is a good balance — not necessarily the best one — and the hybrid setup is not what we put into production.</strong>
 </p>
 <p>
 <strong>We did not ship it because of the shape of the design, not its speed — the checkpoint has several dials and each one is a decision, and a report is a custom query, which SQLite's indexes cannot accelerate.</strong>
@@ -243,7 +240,7 @@ The experiment is where the sentence came from: <strong>the storage problem can 
 And SQLite stayed in the product for the thing it was actually good at: <strong>our management metadata</strong>, plus the observation that it is the <strong>fastest writer we have</strong> — which is a fact worth knowing, whatever we build on it.
 </p>
 <p>
-<strong>The setup did not go into production, the idea did — the DuckDB + Parquet cold tier you run today is the landed version of it, with DuckDB still on the hot side.</strong>
+<strong>That is the cold tier you run today, with DuckDB still on the hot side.</strong>
 </p>
 <h2>The limits of these numbers: four rounds, and each comparison holds only inside its own round</h2>
 <p>

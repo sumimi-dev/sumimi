@@ -137,9 +137,8 @@ three different conditions, so **they are not comparable side by side**:
 Each table says its own conditions at the top. If you are comparing two
 numbers, check that they come from the same table first.
 
-**Size your deployment from this table: the peak stops climbing with the
-traffic rate, and at the tier's default 20 000/s it sits at 182 MB with 74 MB
-to spare.**
+**Size your deployment from this table — each row is that point's own peak,
+taken from a fresh server.**
 
 ## How the flat curve was built: five fixes and the rule they replaced
 
@@ -172,13 +171,8 @@ biggest was not where anyone would have guessed:
   request, now **49**.
 - **The channel lookup lowercased the referrer once per domain** — over a
   hundred times over the same string. **1 731 bytes** per request, now nothing.
-- **The allocator kept the pages it took** instead of giving them back.
-
-**The rising curve was a bug in five places, and the biggest one was the queue
-moving itself: a push into a 1 000-row queue cost 10 331 bytes and now costs 1
-054.**
-
-## One line of the environment file gives back 23% of the peak
+- **The allocator kept the pages it took** instead of giving them back.## One
+  line of the environment file gives back 23% of the peak
 
 glibc keeps the pages of a freed *large* block instead of returning them to
 the operating system: it expects to be asked for the same size again, which is
@@ -249,9 +243,8 @@ about a fifth more, **about 8 000/s**. Treat that as a number to plan with,
 not a measured one: the way to find your own is to set the gate below it and
 read the refusals.
 
-**A request costs the same memory on every machine; what changes is the
-ceiling — and one core works out at about 10 000/s, about 8 000/s over a real
-network.**
+**One core works out at about 10 000 requests a second, and about 8 000/s over
+a real network.**
 
 ## The network takes about a fifth of the memory
 
@@ -281,7 +274,7 @@ loopback, so they carry no margin, and the network takes about a fifth of it.
 the same 8 000/s as a 512 MB one.
 
 **Over a real network the memory costs about a fifth more, so run 8 000/s on a
-single-core box — 30 000/s only holds on a multi-core box.**
+single-core box.**
 
 ## Refusing traffic is a feature: 180 313 refusals and no memory growth
 
@@ -471,9 +464,7 @@ a small box are a crawler hitting you thousands of times an hour, and a bot
 loop — and both of those show up in the `queued` and `dropped` counters before they show
 up on the disk.
 
-**An ordinary small site sits four to six orders of magnitude below the
-ceiling; what fills a small box is the disk and the bots, not the request
-rate.**
+**What fills a small box is the disk and the bots, not the request rate.**
 
 ## What you can take away from this
 
@@ -500,12 +491,8 @@ Here is the whole thing, with the caveats attached:
   — at the 21 bytes a view our DuckDB tier needs (with the cold tier folding the
   history into Parquet; the same traffic was 30 GB a day at 23 bytes), that is
   **about 27 GB a day** of rows, or 10 TB a year. Keep the history you want, let
-  the retention window and `sumimi prune` do the rest, and keep a backup.
-
-One sentence to keep: **the memory stopped being the limit, and the CPU took
-over** — five fixes turned a rising curve into a flat one.
-
-The full method, the four limits and the tables are in the [memory and capacity](/memory/) reference; the
+  the retention window and `sumimi prune` do the rest, and keep a backup.The full method,
+  the four limits and the tables are in the [memory and capacity](/memory/) reference; the
 raw reports are published in [benchmarks/](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) — including the ones that did not come out
 the way we expected.
 

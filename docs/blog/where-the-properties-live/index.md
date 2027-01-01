@@ -78,13 +78,12 @@ a wide table with the properties inline — and put the reads in a **second
 layer** — a layer of views and aggregates derived on top of the fact table,
 which can be added later without touching how the data is stored.
 
-**So the question is: which five questions will you actually ask?** It is not
-"which five questions do you actually ask".** Go and write them down: the five
-reports your panel runs most, the five filters you actually use, the five
-properties you slice by. That list is finite, and it is yours. Those are the
-reads your second layer has to serve. The measurement below tells you what the
-base shape costs for each kind of read, so you can see whether the gap matters
-at your scale.
+**So the question is: which five questions will you actually ask?**** Go and
+write them down: the five reports your panel runs most, the five filters you
+actually use, the five properties you slice by. That list is finite, and it is
+yours. Those are the reads your second layer has to serve. The measurement
+below tells you what the base shape costs for each kind of read, so you can
+see whether the gap matters at your scale.
 
 **What that list looks like in practice.** For a small shop, the five pages
 might be `/`, `/pricing`, `/cart`, `/checkout` and `/thank-you`; the five filters might be `country`, `device`, `referrer`,
@@ -94,9 +93,8 @@ that the list is short enough to write down.
 
 Everything below is measured against 1, 2 and 3.
 
-**Take-away: the shape is not chosen by the read it makes fastest — it is
-chosen by whether you can afford the disk and the join, and the reads you
-actually need are the five questions you write down.**
+**Choose the shape by what you pay for — the disk and the join's memory — and
+write down the five questions you will actually ask.**
 
 ## The EAV table wins every read and loses everything else
 
@@ -134,8 +132,8 @@ And it has three prices:
 later** (which is what umami does with `event_data_pivot_mv`) — except that ours would have to
 **keep the types**, which umami's does not.
 
-**Take-away: the EAV table is not the storage layer — it is a view to derive
-later, and the disk and the join's memory are what it costs you.**
+**The EAV table becomes a view you derive later; what it costs you is the disk
+and the join's memory.**
 
 ## On the disk the map and the arrays tie; on the write the map wins
 
@@ -228,9 +226,8 @@ slower (a page of events 11.6 against 9.0 ms; a whole page read 12.7 against
 | **map** | NULL (**ClickHouse: 0**) | **an error** (one key, one value) |
 | **arrays** | NULL (the position is not found) | **both are kept** |
 
-**Take-away: the map and the arrays are the same on disk and the map is faster
-to write — write a NULL rather than an empty map, and on ClickHouse give the
-map ZSTD(3) and it is 1.7× smaller than the arrays too.**
+**Write NULL rather than an empty map, and on ClickHouse give the map ZSTD(3):
+then the map is 1.7× smaller than the arrays as well.**
 
 ## Why three types of map, and what it costs the SQL user
 
@@ -297,9 +294,8 @@ containment, **not comparisons of values** — that is PostgreSQL's price, and
 it is the price of the one backend that stores the properties as a single JSON
 document rather than as three typed columns.
 
-**Take-away: three typed maps cost the SQL user some friction, and they buy a
-number that compares as a number — which is the reason that survives when the
-reader is you, agent or not.**
+**The types cost the SQL writer some friction and buy a number that compares
+as a number; the agent is the second reason, not the first.**
 
 ## One integer answers two questions, and the range of values is 0–3
 
@@ -355,9 +351,8 @@ noise). So **the criterion is not "how many values can it take", it is "will
 it grow"**, and the migration is lossless (TRUE → 1, FALSE → 0), so the type
 can change whenever.
 
-**Take-away: a flag that will be filtered on belongs in its own column with a
-small range of values, and the column that will hold bits has to exist before
-the bits do — otherwise `NULL & 8` quietly loses your history.**
+**Give the filterable flag its own column with a small range of values, and
+add `props_mask` before it has any bits to set.**
 
 ## Four things to take away
 
@@ -376,8 +371,7 @@ the bits do — otherwise `NULL & 8` quietly loses your history.**
   — otherwise `NULL & 8` quietly loses your history. **Both of those only pay off once
   you have a second layer to accelerate.**
 
-**Take-away: inline the properties, keep the types, and give the flag its own
-column — the EAV table is a view you derive later, not the table you store.**
+**Inline the properties, keep the types, and give the flag its own column.**
 
 ## What these numbers do and do not cover
 
@@ -395,13 +389,7 @@ on either side — the narrower the filter, the flatter the time (EAV
 two columns of a narrow table.**
 
 The method is written out in this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder
-of the public repository.
-
-**Take-away: every number here comes from one measured round on DuckDB 2.0
-with a 128 MB limit, and the raw output is in the repository — check the
-numbers there before you argue with them.**
-
-## Start now: check which shape you have
+of the public repository.## Start now: check which shape you have
 
 Three checks, and each one has a command behind it.
 

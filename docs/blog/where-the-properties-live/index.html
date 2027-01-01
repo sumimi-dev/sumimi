@@ -101,7 +101,7 @@ This article measures all three on the same 1,000,000 events, and then covers tw
 Here is the reasoning, spelled out. <strong>Nobody can enumerate the reports a product will be asked for.</strong> The filters a user clicks, the groupings they ask for, the properties they will want to slice by — that list is not knowable in advance, and a storage shape designed for one particular report freezes that report into the data while the next one still has nowhere to go. So we did not design the shape for any read. What we did instead is keep the storage fixed — a wide table with the properties inline — and put the reads in a <strong>second layer</strong> — a layer of views and aggregates derived on top of the fact table, which can be added later without touching how the data is stored.
 </p>
 <p>
-<strong>So the question is: which five questions will you actually ask?</strong> It is not "which five questions do you actually ask".** Go and write them down: the five reports your panel runs most, the five filters you actually use, the five properties you slice by. That list is finite, and it is yours. Those are the reads your second layer has to serve. The measurement below tells you what the base shape costs for each kind of read, so you can see whether the gap matters at your scale.
+<strong>So the question is: which five questions will you actually ask?</strong>** Go and write them down: the five reports your panel runs most, the five filters you actually use, the five properties you slice by. That list is finite, and it is yours. Those are the reads your second layer has to serve. The measurement below tells you what the base shape costs for each kind of read, so you can see whether the gap matters at your scale.
 </p>
 <p>
 <strong>What that list looks like in practice.</strong> For a small shop, the five pages might be <code>/</code>, <code>/pricing</code>, <code>/cart</code>, <code>/checkout</code> and <code>/thank-you</code>; the five filters might be <code>country</code>, <code>device</code>, <code>referrer</code>, <code>plan</code> and a date range; and the five properties might be <code>price</code>, <code>plan</code>, <code>variant</code>, <code>coupon</code> and <code>order_id</code>. Write your own five of each — the point is not the ones above, it is that the list is short enough to write down.
@@ -110,7 +110,7 @@ Here is the reasoning, spelled out. <strong>Nobody can enumerate the reports a p
 Everything below is measured against 1, 2 and 3.
 </p>
 <p>
-<strong>Take-away: the shape is not chosen by the read it makes fastest — it is chosen by whether you can afford the disk and the join, and the reads you actually need are the five questions you write down.</strong>
+<strong>Choose the shape by what you pay for — the disk and the join's memory — and write down the five questions you will actually ask.</strong>
 </p>
 <h2>The EAV table wins every read and loses everything else</h2>
 <p>
@@ -140,7 +140,7 @@ And it has three prices:
 <strong>It was not thrown away.</strong> The EAV table stays as a <strong>view to be derived later</strong> (which is what umami does with <code>event_data_pivot_mv</code>) — except that ours would have to <strong>keep the types</strong>, which umami's does not.
 </p>
 <p>
-<strong>Take-away: the EAV table is not the storage layer — it is a view to derive later, and the disk and the join's memory are what it costs you.</strong>
+<strong>The EAV table becomes a view you derive later; what it costs you is the disk and the join's memory.</strong>
 </p>
 <h2>On the disk the map and the arrays tie; on the write the map wins</h2>
 <p>
@@ -213,7 +213,7 @@ The fastest row is <code>map (NULL)</code> at 8.82 s; the slowest is the empty m
 </table>
 </div>
 <p>
-<strong>Take-away: the map and the arrays are the same on disk and the map is faster to write — write a NULL rather than an empty map, and on ClickHouse give the map ZSTD(3) and it is 1.7× smaller than the arrays too.</strong>
+<strong>Write NULL rather than an empty map, and on ClickHouse give the map ZSTD(3): then the map is 1.7× smaller than the arrays as well.</strong>
 </p>
 <h2>Why three types of map, and what it costs the SQL user</h2>
 <p>
@@ -252,7 +252,7 @@ props_string['price'] &gt; '100'   -- a comparison of text</code></pre>
 And PostgreSQL's <code>JSONB</code> <strong>drops the type</strong> and its GIN index only helps containment, <strong>not comparisons of values</strong> — that is PostgreSQL's price, and it is the price of the one backend that stores the properties as a single JSON document rather than as three typed columns.
 </p>
 <p>
-<strong>Take-away: three typed maps cost the SQL user some friction, and they buy a number that compares as a number — which is the reason that survives when the reader is you, agent or not.</strong>
+<strong>The types cost the SQL writer some friction and buy a number that compares as a number; the agent is the second reason, not the first.</strong>
 </p>
 <h2>One integer answers two questions, and the range of values is 0–3</h2>
 <p>
@@ -289,7 +289,7 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 <strong>And a note on the range of values</strong>: it stopped at {0, 1} for a while — boolean wins on the disk (0.109 against 0.216 B/row in the hot tier) and the integer only wins on the filter (1.10 against 1.50 ms, at the edge of the noise). So <strong>the criterion is not "how many values can it take", it is "will it grow"</strong>, and the migration is lossless (TRUE → 1, FALSE → 0), so the type can change whenever.
 </p>
 <p>
-<strong>Take-away: a flag that will be filtered on belongs in its own column with a small range of values, and the column that will hold bits has to exist before the bits do — otherwise <code>NULL &amp; 8</code> quietly loses your history.</strong>
+<strong>Give the filterable flag its own column with a small range of values, and add <code>props_mask</code> before it has any bits to set.</strong>
 </p>
 <h2>Four things to take away</h2>
 <ol>
@@ -299,7 +299,7 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 <li><strong>A flag that will be filtered on must be its own column with a small range of values</strong>, and the column that will hold bits <strong>must exist before the bits do</strong> — otherwise <code>NULL &amp; 8</code> quietly loses your history. <strong>Both of those only pay off once you have a second layer to accelerate.</strong></li>
 </ol>
 <p>
-<strong>Take-away: inline the properties, keep the types, and give the flag its own column — the EAV table is a view you derive later, not the table you store.</strong>
+<strong>Inline the properties, keep the types, and give the flag its own column.</strong>
 </p>
 <h2>What these numbers do and do not cover</h2>
 <p>
@@ -309,12 +309,8 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 <strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em> prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so <strong>EAV's filter is 7–10× faster not because of pruning, but because it reads two columns of a narrow table.</strong>
 </p>
 <p>
-The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.
+The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.## Start now: check which shape you have
 </p>
-<p>
-<strong>Take-away: every number here comes from one measured round on DuckDB 2.0 with a 128 MB limit, and the raw output is in the repository — check the numbers there before you argue with them.</strong>
-</p>
-<h2>Start now: check which shape you have</h2>
 <p>
 Three checks, and each one has a command behind it.
 </p>

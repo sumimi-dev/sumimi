@@ -53,8 +53,8 @@ wanted was **one binary and one directory**: no database server, no cache, no
 queue, no object store, no container orchestration. Copy one file to the box,
 run one systemd unit.
 
-**So this is not good software against bad software: it is one binary and one
-directory against a database server, a cache and a queue.**
+**One binary and one directory, against a database server, a cache and a
+queue.**
 
 ## Symptom one: the disk fills up, and 83% of it is indexes
 
@@ -83,12 +83,8 @@ of rows on every click, over a network connection to a database that was
 itself busy.
 
 The two symptoms look unrelated. They are the same problem seen from two
-sides: a storage model that is a bad fit for data that only ever grows.
-
-**Both symptoms are one problem — a storage model that does not fit data that
-only ever grows.**
-
-## Why a row store is the wrong shape for data that only grows
+sides: a storage model that is a bad fit for data that only ever grows.## Why
+a row store is the wrong shape for data that only grows
 
 Two sentences, because you do not need the mechanism to make the decision. A
 row store keeps a whole record together because records get read whole — and
@@ -105,8 +101,8 @@ mostly-repeated short strings. And the **URL and the title** are stored in
 full on every row, so the same page path is written out again and again. Those
 are the three places the space goes; the mechanism behind it is in [why a columnar engine](/blog/why-duckdb/).
 
-So my question stopped being "which analytics tool should I use" and became
-"which storage engine". If the same 20 GB disk could hold **seventy-two years
+**The question stopped being which analytics tool to use and became which
+storage engine to use.** If the same 20 GB disk could hold **seventy-two years
 of history instead of 1.25 years**, then the pruning chore would disappear —
 and something else would appear in its place: a history long enough to be
 worth reading.
@@ -120,8 +116,8 @@ worth reading.
 > used to fill it now take seventy-two years** — 1.25 years times the 57.5× the
 > whole database takes. The factor moves with how repetitive my URLs and titles
 > are: **50×** at the conservative end, 85× at the other, and the sites in
-> question sit at the conservative end. The point is not the multiplier; the
-> point is that the disk stopped being the thing I think about.
+> question sit at the conservative end.
+> **The disk stopped being the thing I think about.**
 >
 > **Where the range comes from:** the 85× is the marginal cost of one more row
 > with the fixed overhead removed; the 50× still carries some of it. The other
@@ -152,7 +148,9 @@ is the row cost per page view:
 | --- | --- |
 | Synthetic data with 5 000 URLs | **36.8 B** |
 | Realistic data with 50 000 long URLs | **81.4 B** |
-| Worst case — every value unique | **204.6 B** |## How to judge for yourself how much you would save — three queries
+| Worst case — every value unique | **204.6 B** |
+
+## How to judge for yourself how much you would save — three queries
 
 A rough method, in three steps, using what you already have. It will not give
 you the 50× to two decimal places; it will tell you whether you are at the
@@ -193,9 +191,8 @@ care about: what your disk would look like afterwards.
 
   **Concretely: if your PostgreSQL is 14 GB and you have six months of history,
   the same history lands somewhere between 170 MB and 280 MB** — and a 20 GB
-  disk that held 1.25 years now holds seventy-two years. The point is not the
-  exact figure; the point is that the pruning chore disappears and the disk
-  stops being a thing you think about.
+  disk that held 1.25 years now holds seventy-two years. **The pruning chore
+  disappears, and with it the disk.**
 
 And if you would rather not do the arithmetic at all: **migrate a copy and
 look.** The `sumimi migrate umami --pg <url>` command reads your existing database without changing it, and
@@ -232,8 +229,7 @@ itself but came out of it:
   directory copy; a nightly cron job and an off-box copy are the whole
   disaster-recovery story.
 
-**Switching the engine is what turns "one database to install" into "one file
-to copy" — and it is what makes the panels fast enough to keep every row.**
+**One file to copy, and panels fast enough to keep every row.**
 
 ## Where the two symptoms stand now: a status monitor, not a chore
 
@@ -254,8 +250,7 @@ So, the two symptoms this post opened with:
   instead of aggregating a row store, and there is a fraction as much history
   left to aggregate.
 
-**When the data only ever grows, the storage model is the thing to choose —
-not the tool. Both symptoms here were one problem.**
+**When the data only ever grows, the storage model is the thing to choose.**
 
 ## Three things to do after you switch
 
@@ -294,13 +289,8 @@ The checklist, in the order that saves you the most surprises.
 
 And the one thing you do *not* have to do: **change your frontend or your
 tracking script**. The Umami v2 HTTP API is implemented, so the official
-dashboard and the official tracker work against it unchanged.
-
-**Three things, in this order: migrate the history, set the retention window,
-put the two cron jobs in — skip the last one and you have only traded one slow
-disk for another.**
-
-## What you can check yourself before you decide
+dashboard and the official tracker work against it unchanged.## What you can
+check yourself before you decide
 
 Three things, before you decide.
 

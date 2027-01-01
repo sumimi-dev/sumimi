@@ -50,12 +50,7 @@ write path, on one machine running DuckDB 2.0.1 (macOS / arm64).
 one.** That dataset is **999,890 visits and 2,439,233 page views** — one visit
 is **2.44 page views** on average. Every cost below is **per page view**, not
 per visit. Multiply your own traffic accordingly: if you are counting visits,
-multiply by 2.44 first.
-
-**Every cost in this post is per page view, not per visit — multiply by 2.44
-if you count visits.**
-
-## The number to start with: 8.5% of a Parquet shard
+multiply by 2.44 first.## The number to start with: 8.5% of a Parquet shard
 
 The baseline is a Parquet shard written `ORDER BY created_at` — the arrival order, which is what
 you get for free from a write path that appends. The change is to write it `ORDER BY (day, visit_id, event_id)`
@@ -104,8 +99,7 @@ Put the entity you will filter by first, then the entity you will aggregate
 by, then a tiebreaker. For web analytics that entity is usually the session or
 the visit.
 
-**The shard got 8.5% smaller and a visit's rows went from scattered 76% of the
-time to together 99.9% of the time — same rows, same schema, same format.**
+**Same rows, same schema, same format — only the order of the rows changed.**
 
 ## How much the key is worth on each side — and which round each number comes from
 
@@ -170,8 +164,8 @@ bytes/row** on the same rows — its own storage, with its own key already in
 place, is **65% bigger** than the same rows written by our writer under
 ClickHouse's own key.
 
-**Two different keys land on the same 17.5 bytes per row — the gain is the
-key, not the format and not the engine.**
+**Two different keys land on the same 17.5 bytes per row, so the key is what
+you changed.**
 
 ## The exception: the same key is worth 1.6% in DuckDB's own files
 
@@ -214,12 +208,8 @@ above is that only the run-length encoding rewards adjacency — but we did not
 measure how many bytes each of the three encodings occupies, so we cannot say
 what share of the 8.5% came from run-lengths and what share came from the
 other encodings reading their column segment differently. **The mechanism is
-an explanation, not a measurement**; the measurement is the 8.5%.
-
-**Sorting is a Parquet-sized lever: the same order that buys 8.5% in Parquet
-buys 1.6% in DuckDB's own file.**
-
-## Where the difference sits, column by column
+an explanation, not a measurement**; the measurement is the 8.5%.## Where the
+difference sits, column by column
 
 The same run, broken down per column, in bytes per row. The last column is the
 difference; a negative number means the left side is smaller.
@@ -347,9 +337,8 @@ comes from, and it is the one that matters for a panel. The storage side is
 settled. The query side is where the work went, and for a column store the way
 to buy it back is an index.
 
-**Storage down by more than half (121.4 MB → 50.8 MB, −58%) and the panel's
-top-pages query 2.5× slower (10 ms → 25 ms) — that is the trade, stated
-plainly.**
+**Storage down by more than half (121.4 MB → 50.8 MB, −58%); the top-pages
+query 2.5× slower (10 ms → 25 ms).**
 
 ## What to do with this
 
@@ -483,8 +472,7 @@ figures are what you multiply your own page views by.
 
 A 40 GB disk with 10 000 page views a day holds about **eight years** of Umami
 + PostgreSQL. On Sumimi it is **decades** — the disk stops being the thing
-that ends your subscription. That is the whole argument of this post in one
-table.
+that ends your subscription. That is the disk argument, in one table.
 
 **Two commands tell you which format holds your history, one tells you how
 much of your disk is dead space, and the table above turns both into the disk

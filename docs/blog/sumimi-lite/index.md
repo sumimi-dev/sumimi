@@ -34,9 +34,8 @@ SQLite writing 3.2–4.2× faster than DuckDB while holding six times less memor
 under load — and reading 15× slower. Put those two numbers next to each other
 and one idea follows naturally.
 
-**And the most valuable thing about it was not the mode itself, but the
-sentence it gave us: the storage layer can be solved by Parquet-ifying it** —
-which later became the cold tier you are running today.
+**The sentence the experiment gave us: the storage layer can be solved by
+Parquet-ifying it.** — which later became the cold tier you are running today.
 
 This post covers three things: what that setup looks like, what we measured,
 and why we did not put it into production.
@@ -65,9 +64,8 @@ And the reason it could work at all: **DuckDB's SQLite extension is already in
 our binary.** `sqlite_scanner` is one of DuckDB 2.0's core extensions, so **nothing to
 install, nothing to ship, and the join is one DuckDB query.**
 
-**The setup is three rows — SQLite writes, a batch job exports Parquet, DuckDB
-queries both — and it needs nothing installed, because DuckDB's SQLite
-extension is already in the binary.**
+**Nothing has to be installed: DuckDB's SQLite extension is already in the
+binary.**
 
 ## What we measured: the fastest writer, the cheapest history, and why the export is the checkpoint
 
@@ -107,8 +105,7 @@ in doubt.
 
 ### ③ The mechanism: **the export *is* the checkpoint**
 
-This is the part worth reading twice — it is the actual technical content of
-the design.
+**This section is the mechanism the rest of the design hangs on.**
 
 **Two words first, because the whole section rests on them.** A **checkpoint**
 is the moment an engine takes what it has buffered in memory and writes it out
@@ -178,10 +175,8 @@ roads together are less than half of today's one.** **This is the second
 round's account (19.6 → 9.1); the one in section ③ is the first round's (30 →
 9.5).**
 
-**SQLite is the fastest writer of the four, the Parquet history is the
-cheapest half, and the mechanism behind both is the same sentence — the export
-is the checkpoint — which takes the write path from 30 µs/row to 9.5 µs/row in
-the first round and from 19.6 µs/row to 9.1 µs/row in the second.**
+**The mechanism behind both is the same sentence — the export is the
+checkpoint.**
 
 ## Why we did not put it into production: the checkpoint's dials and SQLite's slow custom queries
 
@@ -208,8 +203,6 @@ hosting many sites is not obviously this shape. And **the timings are built on
 "a lot of data arriving in a short time"**, which the real data flow may not
 look like.
 
-**So today's DuckDB is a good balance — not necessarily the best one — and the
-hybrid setup is not what we put into production.**
 
 **We did not ship it because of the shape of the design, not its speed — the
 checkpoint has several dials and each one is a decision, and a report is a
@@ -278,9 +271,7 @@ And SQLite stayed in the product for the thing it was actually good at: **our
 management metadata**, plus the observation that it is the **fastest writer we
 have** — which is a fact worth knowing, whatever we build on it.
 
-**The setup did not go into production, the idea did — the DuckDB + Parquet
-cold tier you run today is the landed version of it, with DuckDB still on the
-hot side.**
+**That is the cold tier you run today, with DuckDB still on the hot side.**
 
 ## The limits of these numbers: four rounds, and each comparison holds only inside its own round
 

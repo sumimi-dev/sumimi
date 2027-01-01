@@ -103,9 +103,9 @@ later one. The schema has grown again since (it is wider today), but no number
 in this post depends on the current column count. Where a number comes from
 the later round, the text says so.
 
-**Take away: the number that decides your disk is the cost of one more row — 4
-750 bytes against 55.6 bytes, which is 85× on synthetic data and about 50× on
-a real site.**
+**The number that decides your disk is the cost of one more row — 4 750 bytes
+against 55.6 bytes, which is 85× on synthetic data and about 50× on a real
+site.**
 
 ## Two thirds of PostgreSQL's space is indexes — and compression is not the reason
 
@@ -143,9 +143,9 @@ on it. So 23× is not our multiplier against Umami — it is the row data of one
 schema against the row data of another, before indexes are counted on either
 side. The 85× is the number this post is about.
 
-**Take away: on this fixed dataset, indexes are 68% of PostgreSQL's space (the
-marginal-cost round did not measure the index share on its own) — a row store
-pays for its indexes whether the values in them repeat or not.**
+**On this fixed dataset, indexes are 68% of PostgreSQL's space** — the
+marginal-cost round did not measure the index share on its own, and a row
+store pays for its indexes whether the values in them repeat or not.
 
 ## Compression on its own is worth 2.2–5.6× — and that is not where the 85× comes from
 
@@ -164,8 +164,6 @@ then costs.
 "Highly repetitive data compresses well" is worth **2.2–5.6×** on its own. So
 it is a real effect — just not the one the 85× comes from.
 
-**Take away: repetition is worth 2.2–5.6× by itself — a real effect, and not
-the source of the 85×.**
 
 ## Once the file is small, the panels answer in milliseconds
 
@@ -204,9 +202,9 @@ database file. But for a table like the fact table above — 42 columns in that
 round, only ever appended to and read one column at a time — DuckDB is the
 right shape.
 
-**Take away: on the panels DuckDB answers in milliseconds and the file
-underneath is 11× smaller — while SQLite stays the faster choice for the two
-point-lookup cases, sessions and the event log.**
+**On the panels DuckDB answers in milliseconds and the file underneath is 11×
+smaller — while SQLite stays the faster choice for the two point-lookup cases,
+sessions and the event log.**
 
 ## The fact table carries no index, because the index bought a cliff instead of speed
 
@@ -248,9 +246,8 @@ So what it bought instead was **a cliff**, not speed:
 > on real site data** — the same +10.5 bytes per page view, a bigger share of a
 > smaller file. The index came out.
 
-**Take away: the index cost 1 MB of disk and 9% of the write throughput,
-bought no measurable query speed, and put a ~1 GB memory cliff on a 512 MB box
-— so the fact table carries no index.**
+**And it put a ~1 GB memory cliff on a 512 MB box — so the fact table carries
+no index.**
 
 ## Three decisions, each measured rather than assumed
 
@@ -260,8 +257,7 @@ Three decisions, each measured rather than assumed. This is the list:
   drops from 4 750 B to 55.6 B per page view. It is also where most of the 68%
   of PostgreSQL's space that goes to indexes comes from, because a row store
   needs the indexes and a column store does not. **That 68% is the fixed
-  dataset's index share**; the index share of the marginal-cost round was not
-  measured on its own.
+  dataset's index share**.
 - **No indexes on the fact table.** DuckDB's zonemaps already prune the scan,
   the query plans were identical to PostgreSQL's, and the index cost disk, write
   throughput, and a ~1 GB memory budget on a 512 MB box.
@@ -277,10 +273,9 @@ together** — not the compression, and not the layout alone. **On the fixed
 dataset, indexes are 68% of PostgreSQL's space**; the index share of the
 marginal-cost round was not measured on its own.
 
-And one thing to reproduce it: measure the marginal cost, not the file size.
-Take a small dataset and a large one on each engine, plot the file size
-against the row count, and read the slope. That is how the fixed overhead gets
-out of the way, and it is the only way the two numbers are comparable.
+And one thing to reproduce it: take a small dataset and a large one on each
+engine, plot the file size against the row count, and read the slope. That is
+how the fixed overhead gets out of the way.
 
 More on the same subject: [how much traffic a 512 MB / 1 vCPU server can take](/blog/how-much-traffic/) is the other measurement — the memory rule,
 three machines and the measurement traps. The [memory and capacity](/memory/) reference has the tables
@@ -294,8 +289,6 @@ with the archive job on (61×). The panels followed the storage — a summary
 took 996 ms on PostgreSQL and 55 ms on DuckDB. The [home page](/) quotes that round; this
 post quotes the marginal cost, because that is the question it answers.
 
-**Take away: measure the marginal cost, not the file size — the slope is the
-only way two stores' numbers are comparable.**
 
 ## Check the numbers on your own box now
 
@@ -318,9 +311,9 @@ visit — so these figures are what you multiply your own page views by.
 | 10 000 page views a day | 5.1 GB a year | 183 MB a year |
 | 100 000 page views a day | 51 GB a year | 1.8 GB a year |
 
-A 40 GB disk with 10 000 page views a day holds about **eight years** of Umami
-+ PostgreSQL. On Sumimi it is **decades** — the disk stops being the thing
-that ends your subscription.
+A 40 GB disk holds **eight years** of Umami + PostgreSQL at 10 000 page views
+a day, and **decades** on Sumimi — the disk stops being the thing that ends
+your subscription.
 
 **How much traffic will your box take?** That is a different measurement — it
 is about memory, not disk — and it is in [how much traffic a 512 MB / 1 vCPU server can take](/blog/how-much-traffic/), with the numbers in the [memory and capacity](/memory/)
@@ -328,9 +321,7 @@ reference.
 
 **And how do you check the marginal cost on your own data?** Take a small
 dataset and a large one, plot the file size against the row count, and read
-the slope. That is how the fixed overhead gets out of the way, and it is the
-only way two stores' numbers are comparable. On Sumimi the file is right
-there:
+the slope. On Sumimi the file is right there:
 
 ```bash
 ls -la /var/lib/sumimi/sumimi/

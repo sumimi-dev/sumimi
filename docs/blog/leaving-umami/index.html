@@ -87,7 +87,7 @@ Umami is good software, and that is worth saying plainly. What follows is not an
 <strong>What it takes to install, so the comparison is fair:</strong> Umami wants <strong>PostgreSQL and Redis</strong> — a database server, a cache, and the queue between them, each one something to install, secure, back up and upgrade. What I wanted was <strong>one binary and one directory</strong>: no database server, no cache, no queue, no object store, no container orchestration. Copy one file to the box, run one systemd unit.
 </p>
 <p>
-<strong>So this is not good software against bad software: it is one binary and one directory against a database server, a cache and a queue.</strong>
+<strong>One binary and one directory, against a database server, a cache and a queue.</strong>
 </p>
 <h2>Symptom one: the disk fills up, and 83% of it is indexes</h2>
 <p>
@@ -104,12 +104,8 @@ And here is what made it impossible to plan around: analytics data is <strong>ap
 The second symptom is the dashboard. Every time I opened a panel there was a stutter — a beat of delay before the numbers appear. After six months of history, the stutter had become a wait: the page was aggregating half a year of rows on every click, over a network connection to a database that was itself busy.
 </p>
 <p>
-The two symptoms look unrelated. They are the same problem seen from two sides: a storage model that is a bad fit for data that only ever grows.
+The two symptoms look unrelated. They are the same problem seen from two sides: a storage model that is a bad fit for data that only ever grows.## Why a row store is the wrong shape for data that only grows
 </p>
-<p>
-<strong>Both symptoms are one problem — a storage model that does not fit data that only ever grows.</strong>
-</p>
-<h2>Why a row store is the wrong shape for data that only grows</h2>
 <p>
 Two sentences, because you do not need the mechanism to make the decision. A row store keeps a whole record together because records get read whole — and analytics records do not get read whole: a panel reads <em>one column</em> across millions of rows and ignores the rest. And it carries a cost per row — a header, a null bitmap, alignment — plus <strong>thirty indexes</strong>, where a column store needs none of them.
 </p>
@@ -117,7 +113,7 @@ Two sentences, because you do not need the mechanism to make the decision. A row
 <strong>Where the waste actually is:</strong> not evenly spread, but in three places. The <strong>indexes</strong> are two thirds of the space. The <strong>session attributes</strong> — the referrer, the browser, the screen, the country — are kept in a <strong>separate key-value table</strong>, one row per attribute per session, which is a table of mostly-repeated short strings. And the <strong>URL and the title</strong> are stored in full on every row, so the same page path is written out again and again. Those are the three places the space goes; the mechanism behind it is in <a href="/blog/why-duckdb/">why a columnar engine</a>.
 </p>
 <p>
-So my question stopped being "which analytics tool should I use" and became "which storage engine". If the same 20 GB disk could hold <strong>seventy-two years of history instead of 1.25 years</strong>, then the pruning chore would disappear — and something else would appear in its place: a history long enough to be worth reading.
+<strong>The question stopped being which analytics tool to use and became which storage engine to use.</strong> If the same 20 GB disk could hold <strong>seventy-two years of history instead of 1.25 years</strong>, then the pruning chore would disappear — and something else would appear in its place: a history long enough to be worth reading.
 </p>
 <div class="callout tip">
 <p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>What the number actually is</strong></p>
@@ -125,7 +121,7 @@ So my question stopped being "which analytics tool should I use" and became "whi
 <strong>One line: my PostgreSQL disk ÷ 50 is roughly what the same history weighs after the move.</strong>
 </p>
 <p>
-<strong>On a 20 GB disk running a few small sites, the 1.25 years of history that used to fill it now take seventy-two years</strong> — 1.25 years times the 57.5× the whole database takes. The factor moves with how repetitive my URLs and titles are: <strong>50×</strong> at the conservative end, 85× at the other, and the sites in question sit at the conservative end. The point is not the multiplier; the point is that the disk stopped being the thing I think about.
+<strong>On a 20 GB disk running a few small sites, the 1.25 years of history that used to fill it now take seventy-two years</strong> — 1.25 years times the 57.5× the whole database takes. The factor moves with how repetitive my URLs and titles are: <strong>50×</strong> at the conservative end, 85× at the other, and the sites in question sit at the conservative end. <strong>The disk stopped being the thing I think about.</strong>
 </p>
 <p>
 <strong>Where the range comes from:</strong> the 85× is the marginal cost of one more row with the fixed overhead removed; the 50× still carries some of it. The other thing that moves the number is how repetitive my data was — 36.8 bytes a view on synthetic data with 5 000 URLs, 81.4 on realistic data with 50 000 long URLs, and 204.6 in the worst case where every value is unique. <strong>It is the URL and the title that decide which end I am at.</strong> The section below tells you how to find out roughly where your own site sits.
@@ -155,9 +151,10 @@ The second thing that moves the number is how repetitive your data is — that i
 <tr><th>Your data</th><th>Bytes a page view</th></tr>
 </thead>
 <tbody>
-<tr><td>Synthetic data with 5 000 URLs</td><td><strong>36.8 B</strong></td></tr><tr><td>Realistic data with 50 000 long URLs</td><td><strong>81.4 B</strong></td></tr><tr><td>Worst case — every value unique</td><td><strong>204.6 B</strong></td><td>## How to judge for yourself how much you would save — three queries</td></tr></tbody>
+<tr><td>Synthetic data with 5 000 URLs</td><td><strong>36.8 B</strong></td></tr><tr><td>Realistic data with 50 000 long URLs</td><td><strong>81.4 B</strong></td></tr><tr><td>Worst case — every value unique</td><td><strong>204.6 B</strong></td></tr></tbody>
 </table>
 </div>
+<h2>How to judge for yourself how much you would save — three queries</h2>
 <p>
 A rough method, in three steps, using what you already have. It will not give you the 50× to two decimal places; it will tell you whether you are at the conservative end or the aggressive one, and it will tell you the number you care about: what your disk would look like afterwards.
 </p>
@@ -184,7 +181,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <li><strong>Do the arithmetic, roughly.</strong> Take the total from step one and divide it by <strong>50</strong> — that gives a rough estimate of what the same history weighs after the move. Then, if your URLs are mostly unique (step two), use <strong>85</strong> instead of 50; if they repeat a lot, stay at 50. <strong>This is a rough estimate: two different calibers are being mixed</strong> — the total on your disk divided by a marginal-cost ratio — so the error can be a factor of several either way.</li>
 </ol>
 <p>
-<strong>Concretely: if your PostgreSQL is 14 GB and you have six months of history, the same history lands somewhere between 170 MB and 280 MB</strong> — and a 20 GB disk that held 1.25 years now holds seventy-two years. The point is not the exact figure; the point is that the pruning chore disappears and the disk stops being a thing you think about.
+<strong>Concretely: if your PostgreSQL is 14 GB and you have six months of history, the same history lands somewhere between 170 MB and 280 MB</strong> — and a 20 GB disk that held 1.25 years now holds seventy-two years. <strong>The pruning chore disappears, and with it the disk.</strong>
 </p>
 <p>
 And if you would rather not do the arithmetic at all: <strong>migrate a copy and look.</strong> The <code>sumimi migrate umami --pg &lt;url&gt;</code> command reads your existing database without changing it, and <a href="/blog/after-the-migration/">what a migrated database weighs</a> has the measurements.
@@ -206,7 +203,7 @@ This choice also opened up a few things that are not about the storage engine it
 <li><strong>Backups became trivial.</strong> An instance is one directory, so a backup is one directory copy; a nightly cron job and an off-box copy are the whole disaster-recovery story.</li>
 </ul>
 <p>
-<strong>Switching the engine is what turns "one database to install" into "one file to copy" — and it is what makes the panels fast enough to keep every row.</strong>
+<strong>One file to copy, and panels fast enough to keep every row.</strong>
 </p>
 <h2>Where the two symptoms stand now: a status monitor, not a chore</h2>
 <p>
@@ -220,7 +217,7 @@ So, the two symptoms this post opened with:
 <li><strong>The stutter.</strong> It is gone, for two reasons at once: the panels read a column instead of aggregating a row store, and there is a fraction as much history left to aggregate.</li>
 </ul>
 <p>
-<strong>When the data only ever grows, the storage model is the thing to choose — not the tool. Both symptoms here were one problem.</strong>
+<strong>When the data only ever grows, the storage model is the thing to choose.</strong>
 </p>
 <h2>Three things to do after you switch</h2>
 <p>
@@ -243,12 +240,8 @@ The checklist, in the order that saves you the most surprises.
 An instance is one directory, so the backup is a copy of it — and a copy on the same box is not a backup. <strong>Stop the service before you copy</strong>: DuckDB's write-ahead log means a live copy can otherwise come out incomplete, and the same is true of <code>prune</code> — it works on the file directly, never on a file the server has open. The <a href="/self-host/">self-host guide</a> has the whole script, and it is about ten lines. Keep one copy off the box, and keep the old database for as long as you want the old history.
 </p>
 <p>
-And the one thing you do <em>not</em> have to do: <strong>change your frontend or your tracking script</strong>. The Umami v2 HTTP API is implemented, so the official dashboard and the official tracker work against it unchanged.
+And the one thing you do <em>not</em> have to do: <strong>change your frontend or your tracking script</strong>. The Umami v2 HTTP API is implemented, so the official dashboard and the official tracker work against it unchanged.## What you can check yourself before you decide
 </p>
-<p>
-<strong>Three things, in this order: migrate the history, set the retention window, put the two cron jobs in — skip the last one and you have only traded one slow disk for another.</strong>
-</p>
-<h2>What you can check yourself before you decide</h2>
 <p>
 Three things, before you decide.
 </p>

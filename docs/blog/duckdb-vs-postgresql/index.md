@@ -36,12 +36,12 @@ the panel gets slow, and you start asking the obvious question: **how much of
 this is the database, and how much is the data?**
 
 This article answers it with one round of measurements on one dataset. The
-short version: **look at the shape first, then at the engine.** The shape of
-your event table is worth more than the choice of engine, and the choice of
-engine is worth more than any tuning — the same rows, the same schema and the
-same report code take 22 times the disk in a row store, and read 16 times
-slower. Below are the numbers, the mechanism behind them, a table that turns
-them into *your* disk usage, and the two numbers that will decide your case.
+short version: **Look at the shape of your event table first, then at the
+engine.** The shape is worth more than the choice of engine, and the engine is
+worth more than any tuning. — the same rows, the same schema and the same
+report code take 22 times the disk in a row store, and read 16 times slower.
+Below are the numbers, the mechanism behind them, a table that turns them into
+*your* disk usage, and the two numbers that will decide your case.
 
 ## One dataset, seven stores, one round — every number below comes from it
 
@@ -230,12 +230,11 @@ several columns, and it reads all of them; what it does not do is walk the
 rows one at a time, pulling a value out of each row and carrying a row header
 along with it.**
 
-**So the trade is one line long: a row store writes your rows and reads them
-one at a time; a column store reads them in columns and writes them in
-batches. For an analytics product — where the write is small and rare, and the
-read is wide and often — the second one wins.** That is why the DuckDB number
-is the one to look at when you are sizing a disk, and the 11.0 s bulk load is
-the one to look at only if you are loading in one enormous batch.
+**A row store reads your rows one at a time; a column store reads them in
+columns. For an analytics product — where the write is small and rare, and the
+read is wide and often — the column store wins.** That is why the DuckDB
+number is the one to look at when you are sizing a disk, and the 11.0 s bulk
+load is the one to look at only if you are loading in one enormous batch.
 
 ## The shape of the data is worth more than the engine: 3× between two PostgreSQL installs
 
@@ -257,13 +256,13 @@ saving from the move. (That is a separate measurement, on a separate dataset —
 the properties themselves, not the whole database — which is why it is not in
 the table above.) That saving is larger than any difference between engines.
 
-**How much of the 3× is that?** **The properties are the whole of it.** The
-two PostgreSQL stores differ by 3× on the disk (1,110.6 MB against 3,406.0
-MB), and the property table is where that difference sits: the separate
-properties table is the large one, and moving the properties inline is what
-took it down. The session table is the second difference, and it is much
-smaller. **So: same engine, same rows, and the properties alone account for
-the gap** — the engine was never the variable between these two.
+**The properties are the whole of it.** The two PostgreSQL stores differ by 3×
+on the disk (1,110.6 MB against 3,406.0 MB), and the property table is where
+that difference sits: the separate properties table is the large one, and
+moving the properties inline is what took it down. The session table is the
+second difference, and it is much smaller. **So: same engine, same rows, and
+the properties alone account for the gap** — the engine was never the variable
+between these two.
 
 **Before you blame the engine, check what your events look like: a separate
 properties table is the single biggest size mistake available to an analytics
@@ -284,9 +283,8 @@ measured against each other.
   the wrong advantage for a dashboard**: 16× slower reads is what a panel
   actually feels.
 
-**Take the shape of your event table first, the shape of your id column
-second, and the engine third — the last one is the only one you cannot change
-by editing a schema.**
+**Change the shape of your event table first and the shape of your id column
+second; the engine is the one you cannot change by editing a schema.**
 
 ## Caveats: one round, one machine (macOS/arm64), and where 22× comes from
 
@@ -297,8 +295,8 @@ view) — still 9× smaller than our PostgreSQL backend. The 22× is 1,110.6 ÷
 50.8 = 21.9, rounded to the nearest whole number. The method is written out in
 this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder of the public repository.
 
-**So read the 22× as the scale between two engines on the same rows, and read
-the conditions above as the ones that round ran under.**
+**The 22× is the scale between two engines on the same rows, measured under
+the conditions above.**
 
 ## What you can check yourself: four checks, then one command
 
@@ -381,10 +379,9 @@ sumimi summary <website-id> --from 365d   # your visits for the last year (run i
 sumimi config                      # backend, retention window, cold_interval_secs, max_batch
 ```
 
-**Bytes on the disk ÷ visits is your own bytes per visit — run those four
-commands today, compare the result with the second column of the table above,
-and you know whether the disk is your constraint and whether the shape of your
-event table or the shape of your id column is the thing to fix first.**
+**Bytes on the disk ÷ visits is your own bytes per visit. Compare it with the
+second column of the table above and you know whether the disk is your
+constraint.**
 
 ---
 

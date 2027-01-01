@@ -75,10 +75,10 @@
 </ul>
 <h2>Every number here compares inside one round — how to read it</h2>
 <p>
-Every number below comes from a before-and-after measured in one round, on one fixture, on one machine. That means <strong>each version's own pair is comparable</strong>, and <strong>the absolute sizes across versions are not</strong>. Reading 372 MB next to 16.26 bytes/row as one series would be a mistake, and we made it once ourselves: one round measured the <code>full</code> tier and another the <code>default</code> one, and the gap between them looked like a product change.
+Every number below comes from a before-and-after measured in one round, on one fixture, on one machine. That means <strong>each version's own pair is comparable</strong>. Reading 372 MB next to 16.26 bytes/row as one series would be a mistake, and we made it once ourselves: one round measured the <code>full</code> tier and another the <code>default</code> one, and the gap between them looked like a product change.
 </p>
 <p>
-<strong>What "tier" means here</strong>: <strong>a tier is which configuration and dataset a measurement was taken with</strong>. The <code>full</code> tier fills every column, the <code>default</code> tier is the scoreboard's default setup, and the <code>aligned</code> tier gives several systems the same set of fields. <strong>The three use different datasets and configurations, so their absolute sizes cannot be compared with each other</strong> — only the before-and-after pair inside one tier can.
+<strong>What "tier" means here</strong>: <strong>a tier is which configuration and dataset a measurement was taken with</strong>. The <code>full</code> tier fills every column, the <code>default</code> tier is the scoreboard's default setup, and the <code>aligned</code> tier gives several systems the same set of fields. <strong>The three use different datasets and configurations, so their absolute sizes cannot be compared with each other.</strong>
 </p>
 <p>
 There is a second reason each release can be checked on its own. Since v0.6 the event row carries the version string of the deployment that wrote it — <strong><code>ver</code></strong>, exactly as the client reports it — so a number that moved can be read next to the version that moved it.
@@ -116,7 +116,7 @@ Until then one database file held every site's facts, so a query for one site re
 <strong>And the speed comes from the table being per site, not from the instance being per site</strong>: one instance carrying every site is as fast as a dedicated instance — so "one file per site" is not "one process per site", it is still <strong>one process</strong>.
 </p>
 <p>
-<strong>One file per site is still one process: the win is a smaller cache, and it only shows when one instance carries many sites.</strong>
+<strong>The win is a smaller cache, and it only shows when one instance carries many sites.</strong>
 </p>
 <h2>v0.6 — the event row shrinks from 44.44 to 16.26 bytes</h2>
 <p>
@@ -138,7 +138,7 @@ Two columns were the reason, and both were ids. The last column is the mechanism
 The same release brought the <strong>archive</strong> — the Parquet cold tier, which the reports read in place, and whose shards carry the field ids Iceberg asks for, so it is a standard table and not a private format — and the <strong><code>ver</code> column</strong>.
 </p>
 <p>
-<strong>The ids were the whole story: the same traffic on the same disk costs 63% less per row.</strong>
+<strong>The ids were the whole story.</strong>
 </p>
 <h2>v0.7 — the properties move into the row and shrink 97.3%</h2>
 <p>
@@ -193,7 +193,7 @@ And then, after the release, the <strong>sort key</strong>: the cold tier's shar
 <strong>The key is worth about a tenth of the shard.</strong> <strong>The first row and the third row are two different things</strong>: the first is the bytes of one Parquet shard, the third is the whole instance with the cold tier on. All three rows are the key-change round, but they are measured on different objects — so the two percentages are not the same measurement and neither one is the other. The 50.8 MB of the four-way comparison is a different round again and is not comparable with any of them. The rest of that story — including why the same key is worth 1.6% in DuckDB's own storage — is in <a href="/blog/the-sort-key/">the sort key article</a>.
 </p>
 <p>
-<strong>The sort key is worth about a tenth of a Parquet shard and puts 99.9% of the visits in one piece — but that is a different object from the whole instance, so the two percentages must not be mixed.</strong>
+<strong>The sort key is worth about a tenth of a Parquet shard — the shard and the whole instance are different objects.</strong>
 </p>
 <h2>v0.9 — the reads, not released yet</h2>
 <p>
@@ -209,7 +209,7 @@ The cold tier is a trade made on purpose: <strong>about half the storage for slo
 <strong>What that means for you:</strong> the panel getting faster has a direction and a plan, but <strong>there is no timetable and no measured speed-up yet</strong>. <strong>The numbers you can count on today are still the ones in the table on this page</strong> — do not take any single version's pair and extrapolate v0.9 from it. <strong>If the reads are too slow right now</strong>, the thing you can do today is switch to ClickHouse (a summary 4.3× faster, writes 12× slower) — see <a href="/blog/why-four-backends/">the four storage backends</a>.
 </p>
 <p>
-<strong>Do not wait for v0.9: it is not released and has no measured speed-up, so today's trade is the cold tier or ClickHouse, each with its price on it.</strong>
+<strong>Do not wait for v0.9 — today's trade is the cold tier or ClickHouse, each with its price on it.</strong>
 </p>
 <h2>The whole ledger, one line per version</h2>
 <p>
@@ -227,12 +227,12 @@ One row per version, with the number it moved. The middle column is what changed
 <p>
 <strong>Every version moved one thing, and every change is on this list</strong>, <strong>including the loss</strong> — because a version that only lists its wins is not a measurement.
 </p>
-<h2>The wins came from the shape of the data, not from the engine</h2>
+<h2>Where the wins came from</h2>
 <p>
-Each version's numbers were measured in its own round, on its own fixture — <strong>the sizes are not comparable across versions, only each version's before-and-after is.</strong> The method is written up in <a href="/blog/the-sort-key/">the sort key article</a>, and the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository, along with the release notes of each version.
+The method is written up in <a href="/blog/the-sort-key/">the sort key article</a>, and the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository, along with the release notes of each version.
 </p>
 <p>
-And one thing to carry away from the whole list: <strong>the wins on disk came from the shape of the data, not from the engine.</strong> The ids were 63%, the properties were 97.3%, the key was 8.5%. <strong>Swapping the database engine will not save you any of that — it is what the data looks like that saves it.</strong>
+And one thing to carry away from the whole list: <strong>the wins on disk came from the shape of the data.</strong> The ids were 63%, the properties were 97.3%, the key was 8.5%. <strong>Swapping the database engine will not save you any of that — it is what the data looks like that saves it.</strong>
 </p>
 <h2>Measure your own disk today — three commands</h2>
 <p>

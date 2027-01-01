@@ -48,7 +48,9 @@ in the table you are about to read.
 | **visitors / visits** | 2,307,917 distinct `session_id` · 4,600,970 distinct `visit_id` |
 | **the period** | 2023-03-09 → 2026-11-27 |
 | **the properties and the revenue** | **zero rows** — the property mapping cannot be checked on this data (it needs another sample) |
-| **a hole in the session table** | 60,957 of the visitors in the events (2.6%) have **no** session row — their dimensions are empty after the import |## What decides the weight: three levers, in the order they apply
+| **a hole in the session table** | 60,957 of the visitors in the events (2.6%) have **no** session row — their dimensions are empty after the import |
+
+## What decides the weight: three levers, in the order they apply
 
 Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD.
 The four rows are four states of the same data, in three steps: **step one,
@@ -66,8 +68,9 @@ the three steps is the numbering of the three sections below.
 Read it as a budget. The reshape **adds** 163 MB, the row order **takes back
 133 MB of that** (82% of the 163), and the id rewrite **takes back more than
 the reshape cost** — 202 MB. **All three are computed from the four states in
-that table** (397.6 → 560.7 → 427.7 → 225.6 MB), not measured one at a
-time.### Step one, the shape: it makes the database bigger
+that table** (397.6 → 560.7 → 427.7 → 225.6 MB), not measured one at a time.
+
+### Step one, the shape: it makes the database bigger
 
 **Step one is +22.2 bytes a row (+163 MB, +41.0%).** That is not a mistake —
 it is the price of our shape:
@@ -144,12 +147,8 @@ two. **Use the 202 MB when you ask "how much smaller is the file", and the
 **225.6 MB against umami's 397.6 MB — 43% smaller**, and ours has **51
 columns** against umami's 26. That is table against table, both sides exported
 as Parquet, which is the only comparison in this article where the two sides
-hold the same thing.
-
-**Same rows, same format, and we carry more of them: 43% smaller with 51
-columns against umami's 26.**
-
-## The id rewrite costs 8.4 seconds — the shape is what costs
+hold the same thing.## The id rewrite costs 8.4 seconds — the shape is what
+costs
 
 **The rewrite that produces the 202 MB saving takes 8.4 seconds** for
 7,344,377 rows — the implementation is two `row_number()`s and the first 8 bytes of an
@@ -166,7 +165,7 @@ never have to reach for a second table. So the useful question is never "can
 we afford to rewrite the ids" — it is "should the shape have been different".
 
 **The expensive part of a migration is the shape, not the rewrite — 8.4
-seconds for 7.3M rows means the rewrite is never the thing that stops you.**
+seconds for 7,344,377 rows.**
 
 ## Where the imported rows land — the cold tier, not the hot file
 
@@ -190,13 +189,8 @@ step**: the imported rows go where old rows go — the cold tier — and the hot
 tier's file does not hold them. **What that means for you: your reports read
 across two places** (the hot tier and the cold tier), so a read is slower than
 it would be with everything in the hot tier — **the reads of the cold tier
-measure slower** (a summary goes from 87 ms to 114 ms).
-
-**The imported rows sit in the cold tier as a standard Iceberg table — so your
-reports read across two places, and the cold-tier reads measure slower (a
-summary goes from 87 ms to 114 ms).**
-
-## What the same data weighs against umami's live database — 41.8× smaller
+measure slower** (a summary goes from 87 ms to 114 ms).## What the same data
+weighs against umami's live database — 41.8× smaller
 
 The three rows below are **three byte counts of the same 7,344,377 rows, and
 they measure different things**: the cold tier on the disk, umami's live
@@ -224,19 +218,16 @@ the question and leaves what the shape and the format are worth on their own.
 **the same as umami's**.
 
 **Four kinds of reader can open it**: our own reports (the command line too:
-`sumimi summary <site> --from 2023-01-01 --to 2026-12-31` → 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg.
+`sumimi summary <site> --from 2023-01-01 --to 2026-12-31` → 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg.## Expect
+about 310 MB — there is no surcharge
 
-**Against umami's live database the same rows weigh 41.8× less in our cold
-tier and 57.5× less as a Parquet file — and the panel numbers come out
-identical item by item.**
+**The 310 MB is what the import produces, because the import path writes ZSTD
+too.** The cold tier row's 310 MB is computed with ZSTD, and **the import path
+writes ZSTD too** (level 9): the Iceberg tables the import produces are
+compressed the same way the shards we write ourselves are. **So expect roughly
+310 MB for that database, not more.**
 
-## Expect about 310 MB — there is no surcharge
-
-**About the number above — no surcharge.** The cold tier row's 310 MB is
-computed with ZSTD, and **the import path writes ZSTD too** (level 9): the
-Iceberg tables the import produces are compressed the same way the shards we
-write ourselves are. **So expect roughly 310 MB for that database, not
-more.**## What the rewrite costs, said plainly
+## What the rewrite costs, said plainly
 
 Four things to know before you rely on the rewritten ids.
 
@@ -383,13 +374,7 @@ command.**
 - **The imported rows land at** `<data file>.cold/v<schema version>/<site>/iceberg/website_event/data/` — the Iceberg table's data files, under the
   site's own directory in the cold tier.
 - The method is written up in [version by version](/blog/version-by-version/); the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder of the
-  public repository.
-
-**Three different comparisons, not one: 43% is table against table, 41.8× and
-57.5× are live database against live database — read each number against the
-thing it measures.**
-
-## Start now — move a copy and weigh the result
+  public repository.## Start now — move a copy and weigh the result
 
 If you would rather have the number for your own database than for mine, the
 fastest way to get it is to move a copy and weigh the result. Take umami's own
@@ -412,8 +397,7 @@ serving throughout. The disk number you get afterwards is the number you will
 keep.
 
 **Start now: take umami's snapshot, run the migration against a copy, and
-weigh the two — 55 seconds on the database measured here, and umami keeps
-serving while it runs.**
+weigh the two.**
 
 ---
 

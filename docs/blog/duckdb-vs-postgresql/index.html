@@ -77,7 +77,7 @@
 You are running a website analytics product on a small box. The disk fills up, the panel gets slow, and you start asking the obvious question: <strong>how much of this is the database, and how much is the data?</strong>
 </p>
 <p>
-This article answers it with one round of measurements on one dataset. The short version: <strong>look at the shape first, then at the engine.</strong> The shape of your event table is worth more than the choice of engine, and the choice of engine is worth more than any tuning — the same rows, the same schema and the same report code take 22 times the disk in a row store, and read 16 times slower. Below are the numbers, the mechanism behind them, a table that turns them into <em>your</em> disk usage, and the two numbers that will decide your case.
+This article answers it with one round of measurements on one dataset. The short version: <strong>Look at the shape of your event table first, then at the engine.</strong> The shape is worth more than the choice of engine, and the engine is worth more than any tuning. — the same rows, the same schema and the same report code take 22 times the disk in a row store, and read 16 times slower. Below are the numbers, the mechanism behind them, a table that turns them into <em>your</em> disk usage, and the two numbers that will decide your case.
 </p>
 <h2>One dataset, seven stores, one round — every number below comes from it</h2>
 <p>
@@ -182,7 +182,7 @@ The same stores with the disk column left out, so the write and read columns can
 <strong>And it reads 16× slower.</strong> The summary takes 1,860 ms against 114 ms, because a summary over a row store has to touch every row, while a column store reads <strong>one column's values as a continuous run</strong> — the values of one column sit next to each other in the file, so the engine reads them in one sweep, and each run can be compressed as a unit. <strong>A summary query reads several columns, and it reads all of them; what it does not do is walk the rows one at a time, pulling a value out of each row and carrying a row header along with it.</strong>
 </p>
 <p>
-<strong>So the trade is one line long: a row store writes your rows and reads them one at a time; a column store reads them in columns and writes them in batches. For an analytics product — where the write is small and rare, and the read is wide and often — the second one wins.</strong> That is why the DuckDB number is the one to look at when you are sizing a disk, and the 11.0 s bulk load is the one to look at only if you are loading in one enormous batch.
+<strong>A row store reads your rows one at a time; a column store reads them in columns. For an analytics product — where the write is small and rare, and the read is wide and often — the column store wins.</strong> That is why the DuckDB number is the one to look at when you are sizing a disk, and the 11.0 s bulk load is the one to look at only if you are loading in one enormous batch.
 </p>
 <h2>The shape of the data is worth more than the engine: 3× between two PostgreSQL installs</h2>
 <p>
@@ -196,7 +196,7 @@ Here is the part that is not about the database at all. Two of the stores in the
 <strong>The properties are the big one.</strong> Our own v0.6 used that separate-table shape, and v0.7 moved them into the event row as three map columns. Measured on the same properties in both shapes: <strong>13.9 MB against 375 KB</strong> — a 97.3% saving from the move. (That is a separate measurement, on a separate dataset — the properties themselves, not the whole database — which is why it is not in the table above.) That saving is larger than any difference between engines.
 </p>
 <p>
-<strong>How much of the 3× is that?</strong> <strong>The properties are the whole of it.</strong> The two PostgreSQL stores differ by 3× on the disk (1,110.6 MB against 3,406.0 MB), and the property table is where that difference sits: the separate properties table is the large one, and moving the properties inline is what took it down. The session table is the second difference, and it is much smaller. <strong>So: same engine, same rows, and the properties alone account for the gap</strong> — the engine was never the variable between these two.
+<strong>The properties are the whole of it.</strong> The two PostgreSQL stores differ by 3× on the disk (1,110.6 MB against 3,406.0 MB), and the property table is where that difference sits: the separate properties table is the large one, and moving the properties inline is what took it down. The session table is the second difference, and it is much smaller. <strong>So: same engine, same rows, and the properties alone account for the gap</strong> — the engine was never the variable between these two.
 </p>
 <p>
 <strong>Before you blame the engine, check what your events look like: a separate properties table is the single biggest size mistake available to an analytics schema, and it is invisible until you measure it.</strong> <a href="/blog/where-the-properties-live/">Where the properties live</a> has the three shapes measured against each other.
@@ -209,14 +209,14 @@ Here is the part that is not about the database at all. Two of the stores in the
 <li><strong>PostgreSQL's write advantage is real</strong> (11.0 s against 35.1 s) <strong>and it is the wrong advantage for a dashboard</strong>: 16× slower reads is what a panel actually feels.</li>
 </ol>
 <p>
-<strong>Take the shape of your event table first, the shape of your id column second, and the engine third — the last one is the only one you cannot change by editing a schema.</strong>
+<strong>Change the shape of your event table first and the shape of your id column second; the engine is the one you cannot change by editing a schema.</strong>
 </p>
 <h2>Caveats: one round, one machine (macOS/arm64), and where 22× comes from</h2>
 <p>
 One round, one machine (macOS/arm64): 1,000,000 visits (999,890 measured), 2,767,665 rows, 2,439,233 page views, 56 columns. The DuckDB figure includes the Parquet cold tier; without it the hot tier alone is 121.4 MB (50 B a page view) — still 9× smaller than our PostgreSQL backend. The 22× is 1,110.6 ÷ 50.8 = 21.9, rounded to the nearest whole number. The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.
 </p>
 <p>
-<strong>So read the 22× as the scale between two engines on the same rows, and read the conditions above as the ones that round ran under.</strong>
+<strong>The 22× is the scale between two engines on the same rows, measured under the conditions above.</strong>
 </p>
 <h2>What you can check yourself: four checks, then one command</h2>
 <p>
@@ -263,7 +263,7 @@ du -sh  sumimi/data.duckdb.cold/    # the cold tier: the sealed Parquet shards
 sumimi summary &lt;website-id&gt; --from 365d   # your visits for the last year (run it against a copy of the database)
 sumimi config                      # backend, retention window, cold_interval_secs, max_batch</code></pre>
 <p>
-<strong>Bytes on the disk ÷ visits is your own bytes per visit — run those four commands today, compare the result with the second column of the table above, and you know whether the disk is your constraint and whether the shape of your event table or the shape of your id column is the thing to fix first.</strong>
+<strong>Bytes on the disk ÷ visits is your own bytes per visit. Compare it with the second column of the table above and you know whether the disk is your constraint.</strong>
 </p>
     </article>
 

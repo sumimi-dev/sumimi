@@ -118,8 +118,10 @@ gap, because a 16-byte identifier compresses less well than a short string
 does. A VARCHAR column of the same values lands closer to the `browser` and `country` rows
 — a bigger gap, not a different conclusion. **The conclusion is about the
 knob, not about the column type: you cannot name a method that beats the
-engine.****Same conclusion as above: no compression setting is worth tuning,
-and there is no gap to chase.**## The menu you can actually write is shorter
+engine.** **No compression setting is worth tuning, and there is no gap to
+chase.**
+
+## The menu you can actually write is shorter
 than the syntax suggests — that is why the knob could never have worked
 
 The reason is the menu. The syntax is there; the accepted list of methods the
@@ -191,8 +193,8 @@ times less range than a microsecond.
 millisecond resolution is what you promised your users, **`TIMESTAMP_MS` is the shape
 that fits that promise**.
 
-**Change the unit, not the values: `TIMESTAMP_MS` is 2.65 B/row against 3.98 B/row for
-`TIMESTAMP`, and truncating the values saves nothing at all.**
+**`TIMESTAMP_MS` stores 2.65 B/row against 3.98 B/row for `TIMESTAMP`; truncating the values
+changes nothing.**
 
 ## One unit of change saved 9.2% of the instance and made no query slower
 
@@ -218,12 +220,8 @@ write path appends to. The main file holds only the site list and the
 bookkeeping, and it is barely written at all.
 
 So: pick the unit before you pick the codec, and pick the unit your users
-actually asked for.
-
-**Pick the unit before you pick the codec: the unit is worth 9.2% of the
-instance, and no query got slower for it.**
-
-## The correction: DuckDB timestamps are not fixed-width 8 bytes
+actually asked for.## The correction: DuckDB timestamps are not fixed-width 8
+bytes
 
 A claim that used to circulate in this project was: *"DuckDB's timestamp
 columns are fixed-width 8 bytes, so truncating to seconds does not change the
@@ -242,9 +240,8 @@ about a column's size, find out how that particular engine stores it.**
 A promise of millisecond resolution is unaffected: `TIMESTAMP_MS` *is* milliseconds. What
 changes is how it is stored — and it happens to line up with ClickHouse's `DateTime64(3)`.
 
-**The fixed-width rule from PostgreSQL and SQLite does not carry over to
-DuckDB — find out how the engine stores the column before you reason about its
-size.**
+**PostgreSQL and SQLite store timestamps in fixed-width fields; DuckDB
+bit-packs them, so the unit decides the width.**
 
 ## Three things to do about it
 
@@ -258,8 +255,8 @@ size.**
   syntax.** In 2.0 the methods `dictionary`, `fsst`, `chimp` and `patas` are read-only, and `DICT_FSST` —
   the choice you see in the docs — cannot be written by hand at all.
 
-**Do not tune the codec, change the unit instead, and read the writable method
-list before you design around the syntax.**
+**The codec is not worth tuning; the unit is, and the writable method list is
+worth reading before you design around the syntax.**
 
 ## What you can still control: how much history you keep
 
@@ -298,8 +295,8 @@ bytes per page view against 50, and it needs no schema change.**
   they cannot be written.
 - The numbers and the raw output are in the [`benchmarks/duckdb-compression-2026-11-29`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29) folder of the public repository.
 
-**One dataset, one machine, one engine version — and the read-only methods
-could not be measured because they cannot be written.**
+**Every number here comes from one dataset on one machine; the read-only
+methods were not measured because they cannot be written.**
 
 ## Start now: one query tells you which unit your timestamps are on
 
@@ -343,8 +340,7 @@ article is the two prohibitions below, not the unit change.
   precision your users were promised.
 
 **Start now: run that one query against one of your per-site files and read
-the unit out of the type name — one command, and it tells you whether the only
-lever in this post is yours to pull.**
+the unit out of the type name.**
 
 ---
 

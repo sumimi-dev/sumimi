@@ -49,18 +49,13 @@ Four words in this post catch people out the first time. Here they are, once:
   dataset computes for itself in plain Rust. **Each backend is compared with
   that truth on its own, not with the other backends** — a test that only
   compared two backends would prove they agree, and both could be wrong the same
-  way. So "changing the backend is not a rewrite" is measured, not asserted.
-
-**Those four words are enough to read every number in this post correctly —
-including which two numbers you are allowed to compare.**
-
-## Your box is small, your disk is tight, and the panel has to be fast
+  way. So "changing the backend is not a rewrite" is measured, not asserted.##
+  Your box is small, your disk is tight, and the panel has to be fast
 
 Your VPS is small, your disk is tight, your dashboard has to be fast — and
-when all three of those are true at once, the answer is not "pick the
-strongest engine", it is **pick the one whose cost you can afford.** That is
-why Sumimi ships four backends: **one default, three for when you have a
-reason.**
+when all three of those are true at once, so **pick the one whose cost you can
+afford.** That is why Sumimi ships four backends: **one default, three for
+when you have a reason.**
 
 All four store **the same tables**, run **the same reports** and answer with
 **the same numbers** (the conformance tests compare each of them, field by
@@ -261,14 +256,13 @@ append-only data.** In a row store every row carries its own overhead (header,
 null bitmap, alignment), and the same value repeated in a column is stored
 again and again. In a column store the repetition is what the compressor
 eats.**An event table is append-only by nature**, so **the flexibility of a
-general-purpose engine is not something we use, and we pay for it
-anyway.****When to use it:** you already run a PostgreSQL, and "one fewer
-component" matters more to you than "21.9× less disk". If your disk is tight,
-**that 21.9× is the whole trade** — the same 2.44 million page views, **1.1 GB
-where DuckDB needs 50.8 MB**.
+general-purpose engine is not something we use, and we pay for it anyway.**
+**When to use it:** you already run a PostgreSQL, and "one fewer component"
+matters more to you than "21.9× less disk". If your disk is tight, **that
+21.9× is the whole trade** — the same 2.44 million page views, **1.1 GB where
+DuckDB needs 50.8 MB**.
 
-**PostgreSQL's 21.9× is the entire price of the convenience of not running a
-second database — and it is the one number that should move your decision.**
+**PostgreSQL's 21.9× is the whole price of not running a second database.**
 
 ## SQLite: an ordinary file, and the price is on the read side
 
@@ -297,11 +291,12 @@ or your machine has little memory and a lot of writes — SQLite holds 33 MB
 under load where DuckDB holds 214 MB. **Read-heavy means DuckDB; write-heavy
 and read-rarely, with a slower panel you can live with, means SQLite.**
 
-> **The one of those numbers to remember first**
+**Two numbers, and the one to remember first:**
 >
-> **The 21.9× on disk should move your decision more than the 15× on reads
-> does** — because a slow read is one extra second each time you open the panel,
-> while the disk is money you have already spent and that never shrinks back.
+> **If your disk is tight, read the "per page view" column, not the "summary"
+> column** — because a slow read is one extra second each time you open the
+> panel, while the disk is money you have already spent and that never shrinks
+> back.
 > **If your disk is tight, read the "per page view" column, not the "summary"
 > column.**
 
@@ -343,8 +338,7 @@ field by field), and the cold tier's Parquet shards are a standard format that
 either engine reads. **So "start on DuckDB, move to ClickHouse when the reads
 start to hurt" is an ordinary path, not a rebuild.**
 
-**Find your row, take its number, and you have your answer — because moving
-between the four is a path, not a rebuild.**
+**Find your row, take its number, and you have your answer.**
 
 ## What you can take away
 
@@ -377,8 +371,7 @@ from another.
 The method is written out in this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder
 of the public repository.
 
-**Every number here belongs to one round of one machine, so compare a number
-only with the numbers from the same round.**
+**Compare a number only with numbers from the same round.**
 
 ## What you can check yourself, and what to do today
 

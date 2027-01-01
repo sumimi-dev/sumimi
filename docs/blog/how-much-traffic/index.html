@@ -147,7 +147,7 @@ So the old rule was not a law that got more accurate. <strong>It was a descripti
 Each table says its own conditions at the top. If you are comparing two numbers, check that they come from the same table first.
 </p>
 <p>
-<strong>Size your deployment from this table: the peak stops climbing with the traffic rate, and at the tier's default 20 000/s it sits at 182 MB with 74 MB to spare.</strong>
+<strong>Size your deployment from this table — each row is that point's own peak, taken from a fresh server.</strong>
 </p>
 <h2>How the flat curve was built: five fixes and the rule they replaced</h2>
 <p>
@@ -164,12 +164,8 @@ Then the search for where the memory actually went turned up five things. The bi
 <li><strong>There was no batch.</strong> The writer only waited when the queue was empty, so one request was usually one DuckDB transaction. Now it waits for a full batch: <strong>1 000 requests are 3 transactions, not 1 000</strong> — and that is where the 17% of extra throughput came from, because the ceiling had been the CPU all along.</li>
 <li><strong>The payload was a tree.</strong> The body was parsed into a <code>serde_json::Value</code> tree, copied into a map, and every field copied out of it again: <strong>697 bytes</strong> of tree per request, now <strong>49</strong>.</li>
 <li><strong>The channel lookup lowercased the referrer once per domain</strong> — over a hundred times over the same string. <strong>1 731 bytes</strong> per request, now nothing.</li>
-<li><strong>The allocator kept the pages it took</strong> instead of giving them back.</li>
+<li><strong>The allocator kept the pages it took</strong> instead of giving them back.## One line of the environment file gives back 23% of the peak</li>
 </ul>
-<p>
-<strong>The rising curve was a bug in five places, and the biggest one was the queue moving itself: a push into a 1 000-row queue cost 10 331 bytes and now costs 1 054.</strong>
-</p>
-<h2>One line of the environment file gives back 23% of the peak</h2>
 <p>
 glibc keeps the pages of a freed <em>large</em> block instead of returning them to the operating system: it expects to be asked for the same size again, which is usually true and is not true here. The peak was therefore a high-water mark that <strong>never came back down</strong>, even after the burst that caused it was over.
 </p>
@@ -218,7 +214,7 @@ Above the small box's ceiling the two columns stop being comparable: it never se
 <strong>And what about one core — the machine most people buy?</strong> We did not measure a single-core box directly, so here is the honest derivation: the ceiling is set by how fast the CPU can parse requests, and the two measured ceilings are <strong>about 19 700/s on two cores</strong> and <strong>more than 40 000/s on ten cores</strong> — which is 19 700/s for two cores and about 4 000/s per core, with the ten-core box reaching its own limit before the CPU does. <strong>One core is therefore about 10 000 requests a second</strong>, and over a real network, where the memory costs about a fifth more, <strong>about 8 000/s</strong>. Treat that as a number to plan with, not a measured one: the way to find your own is to set the gate below it and read the refusals.
 </p>
 <p>
-<strong>A request costs the same memory on every machine; what changes is the ceiling — and one core works out at about 10 000/s, about 8 000/s over a real network.</strong>
+<strong>One core works out at about 10 000 requests a second, and about 8 000/s over a real network.</strong>
 </p>
 <h2>The network takes about a fifth of the memory</h2>
 <p>
@@ -240,7 +236,7 @@ Every number above was loopback traffic. The controlled measurement — the same
 This is why the numbers to run are <strong>8 000/s on a 1 vCPU box</strong> — for the minimum tier and for the recommended one alike, because both are single-core machines and the limit is the core: the memory figures were taken over loopback, so they carry no margin, and the network takes about a fifth of it. <strong>30 000/s only holds on a multi-core box</strong>; a 1 GB / 1 vCPU machine runs at the same 8 000/s as a 512 MB one.
 </p>
 <p>
-<strong>Over a real network the memory costs about a fifth more, so run 8 000/s on a single-core box — 30 000/s only holds on a multi-core box.</strong>
+<strong>Over a real network the memory costs about a fifth more, so run 8 000/s on a single-core box.</strong>
 </p>
 <h2>Refusing traffic is a feature: 180 313 refusals and no memory growth</h2>
 <p>
@@ -363,7 +359,7 @@ And if you want the memory the server reports rather than the one the kernel see
 What is <em>not</em> far away is the disk. At 500 visits a day the rows are 9 MB a year with the cold tier on and 22 MB a year without it (the arithmetic is in <a href="/blog/the-retrospective/">the six claims</a>), so a small site will not fill a disk either. The two things that do fill a small box are a crawler hitting you thousands of times an hour, and a bot loop — and both of those show up in the <code>queued</code> and <code>dropped</code> counters before they show up on the disk.
 </p>
 <p>
-<strong>An ordinary small site sits four to six orders of magnitude below the ceiling; what fills a small box is the disk and the bots, not the request rate.</strong>
+<strong>What fills a small box is the disk and the bots, not the request rate.</strong>
 </p>
 <h2>What you can take away from this</h2>
 <p>
@@ -374,13 +370,10 @@ Here is the whole thing, with the caveats attached:
 <li><strong>A 1 GB / 1 vCPU box</strong> has twice the memory budget, so the ceiling doubles to 40 000/s on the memory side — but it is still one core, so over a real network it runs at the same <strong>8 000/s</strong> as the 512 MB box. <strong>30 000/s only holds on a multi-core machine.</strong></li>
 <li><strong>The CPU is the limit, not the memory.</strong> A 2 vCPU EPYC box served about 19 700 requests a second and refused everything above it; the 10-core M5 served more than 40 000. <strong>One core — the machine most people buy — works out at about 10 000/s, and about 8 000/s over a real network</strong> (derived from the two measured ceilings, not measured directly). The gate has to be set <em>below</em> the machine's ceiling, not above it.</li>
 <li><strong>Your own site is far below all of these.</strong> 500 views a day is 0.006 requests a second — about a one-and-a-half-millionth of the ceiling. The distance between an ordinary site and the point where the machine starts refusing is four to six orders of magnitude.</li>
-<li><strong>The disk fills first.</strong> 15 000 page views a second is 1.3 <strong>billion</strong> a day — at the 21 bytes a view our DuckDB tier needs (with the cold tier folding the history into Parquet; the same traffic was 30 GB a day at 23 bytes), that is <strong>about 27 GB a day</strong> of rows, or 10 TB a year. Keep the history you want, let the retention window and <code>sumimi prune</code> do the rest, and keep a backup.</li>
+<li><strong>The disk fills first.</strong> 15 000 page views a second is 1.3 <strong>billion</strong> a day — at the 21 bytes a view our DuckDB tier needs (with the cold tier folding the history into Parquet; the same traffic was 30 GB a day at 23 bytes), that is <strong>about 27 GB a day</strong> of rows, or 10 TB a year. Keep the history you want, let the retention window and <code>sumimi prune</code> do the rest, and keep a backup.The full method, the four limits and the tables are in the <a href="/memory/">memory and capacity</a> reference; the</li>
 </ul>
 <p>
-One sentence to keep: <strong>the memory stopped being the limit, and the CPU took over</strong> — five fixes turned a rising curve into a flat one.
-</p>
-<p>
-The full method, the four limits and the tables are in the <a href="/memory/">memory and capacity</a> reference; the raw reports are published in <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a> — including the ones that did not come out the way we expected.
+raw reports are published in <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a> — including the ones that did not come out the way we expected.
 </p>
 <p>
 <strong>The memory stopped being the limit and the CPU took over; the number to run on a single-core box is 8 000 requests a second.</strong>

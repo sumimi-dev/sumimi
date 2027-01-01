@@ -90,12 +90,8 @@ Two words you will meet more than once. The <strong>cold tier</strong> is histor
 Everything below was measured on one dataset: <strong>three sites, 45 days, 1,000,000 visits, 2,767,665 event rows, 56 columns</strong>, written by a production write path, on one machine running DuckDB 2.0.1 (macOS / arm64).
 </p>
 <p>
-<strong>One unit, said out loud, because every per-view number in this post is one.</strong> That dataset is <strong>999,890 visits and 2,439,233 page views</strong> — one visit is <strong>2.44 page views</strong> on average. Every cost below is <strong>per page view</strong>, not per visit. Multiply your own traffic accordingly: if you are counting visits, multiply by 2.44 first.
+<strong>One unit, said out loud, because every per-view number in this post is one.</strong> That dataset is <strong>999,890 visits and 2,439,233 page views</strong> — one visit is <strong>2.44 page views</strong> on average. Every cost below is <strong>per page view</strong>, not per visit. Multiply your own traffic accordingly: if you are counting visits, multiply by 2.44 first.## The number to start with: 8.5% of a Parquet shard
 </p>
-<p>
-<strong>Every cost in this post is per page view, not per visit — multiply by 2.44 if you count visits.</strong>
-</p>
-<h2>The number to start with: 8.5% of a Parquet shard</h2>
 <p>
 The baseline is a Parquet shard written <code>ORDER BY created_at</code> — the arrival order, which is what you get for free from a write path that appends. The change is to write it <code>ORDER BY (day, visit_id, event_id)</code> instead. The rows, the schema and the file format are identical; only the order of the rows inside the file changes.
 </p>
@@ -133,7 +129,7 @@ Three columns, in this order, and each one earns its place:
 Put the entity you will filter by first, then the entity you will aggregate by, then a tiebreaker. For web analytics that entity is usually the session or the visit.
 </p>
 <p>
-<strong>The shard got 8.5% smaller and a visit's rows went from scattered 76% of the time to together 99.9% of the time — same rows, same schema, same format.</strong>
+<strong>Same rows, same schema, same format — only the order of the rows changed.</strong>
 </p>
 <h2>How much the key is worth on each side — and which round each number comes from</h2>
 <p>
@@ -178,7 +174,7 @@ Before trusting any of this, hold everything else fixed. The table below takes t
 Read the last row as the counter-example: ClickHouse's own file is <strong>28.9 bytes/row</strong> on the same rows — its own storage, with its own key already in place, is <strong>65% bigger</strong> than the same rows written by our writer under ClickHouse's own key.
 </p>
 <p>
-<strong>Two different keys land on the same 17.5 bytes per row — the gain is the key, not the format and not the engine.</strong>
+<strong>Two different keys land on the same 17.5 bytes per row, so the key is what you changed.</strong>
 </p>
 <h2>The exception: the same key is worth 1.6% in DuckDB's own files</h2>
 <p>
@@ -206,12 +202,8 @@ So the rule that falls out of this is not "sort your table" in general. It is: <
 The three encodings that make that true, in one line each: a <strong>dictionary</strong> replaces each value with an index into a list of the distinct values, so it is cheap exactly when the same values repeat; <strong>bit-packing</strong> stores a whole number in the fewest bits its range needs; <strong>run-length</strong> encoding stores "this value, this many times", so it is cheap exactly when the same value sits next to itself. Only the third one cares about what is adjacent — which is why the ordering bought almost nothing in DuckDB's file and 8.5% in Parquet.
 </p>
 <p>
-<strong>There is one thing in that explanation we have not worked out.</strong> The claim above is that only the run-length encoding rewards adjacency — but we did not measure how many bytes each of the three encodings occupies, so we cannot say what share of the 8.5% came from run-lengths and what share came from the other encodings reading their column segment differently. <strong>The mechanism is an explanation, not a measurement</strong>; the measurement is the 8.5%.
+<strong>There is one thing in that explanation we have not worked out.</strong> The claim above is that only the run-length encoding rewards adjacency — but we did not measure how many bytes each of the three encodings occupies, so we cannot say what share of the 8.5% came from run-lengths and what share came from the other encodings reading their column segment differently. <strong>The mechanism is an explanation, not a measurement</strong>; the measurement is the 8.5%.## Where the difference sits, column by column
 </p>
-<p>
-<strong>Sorting is a Parquet-sized lever: the same order that buys 8.5% in Parquet buys 1.6% in DuckDB's own file.</strong>
-</p>
-<h2>Where the difference sits, column by column</h2>
 <p>
 The same run, broken down per column, in bytes per row. The last column is the difference; a negative number means the left side is smaller.
 </p>
@@ -298,7 +290,7 @@ Two things to read out of it. <strong>Column stores read fast and write slowly; 
 That is the trade in one line: <strong>storage down by more than half, and the queries pay for it — but not all of them by the same amount.</strong> The summary query went from 87 ms to 114 ms, which is <strong>1.3× slower</strong>. The top-pages query went from 10 ms to 25 ms, which is <strong>2.5× slower</strong> — that is where the 2.5× comes from, and it is the one that matters for a panel. The storage side is settled. The query side is where the work went, and for a column store the way to buy it back is an index.
 </p>
 <p>
-<strong>Storage down by more than half (121.4 MB → 50.8 MB, −58%) and the panel's top-pages query 2.5× slower (10 ms → 25 ms) — that is the trade, stated plainly.</strong>
+<strong>Storage down by more than half (121.4 MB → 50.8 MB, −58%); the top-pages query 2.5× slower (10 ms → 25 ms).</strong>
 </p>
 <h2>What to do with this</h2>
 <ol>
@@ -386,7 +378,7 @@ Multiply your daily page views by the per-page-view cost and you have the disk y
 </table>
 </div>
 <p>
-A 40 GB disk with 10 000 page views a day holds about <strong>eight years</strong> of Umami + PostgreSQL. On Sumimi it is <strong>decades</strong> — the disk stops being the thing that ends your subscription. That is the whole argument of this post in one table.
+A 40 GB disk with 10 000 page views a day holds about <strong>eight years</strong> of Umami + PostgreSQL. On Sumimi it is <strong>decades</strong> — the disk stops being the thing that ends your subscription. That is the disk argument, in one table.
 </p>
 <p>
 <strong>Two commands tell you which format holds your history, one tells you how much of your disk is dead space, and the table above turns both into the disk you need to buy.</strong>

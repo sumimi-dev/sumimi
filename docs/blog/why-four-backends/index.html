@@ -88,14 +88,10 @@ Four words in this post catch people out the first time. Here they are, once:
 <li><strong>The cold tier</strong> — the layer where the older history is stored as Parquet shards (a Parquet shard is one file in the Parquet format). <strong>The hot tier</strong> is the recent days, living in one DuckDB file. <strong>The cold tier is on by default</strong> — the days that are due become shards, so a default install keeps the history at the small size.</li>
 <li><strong>A tier</strong> — which configuration and dataset a measurement was taken with. The numbers in this post come from <strong>one round</strong> (one round = the same rows, the same machine, the same configuration, measured once); "full", "default" and "aligned" are three different configurations, and <strong>they are not comparable with each other</strong>.</li>
 <li><strong>Small batches / 100 small batches</strong> — a way of writing that imitates real traffic: <strong>the same batch of events split into 100 small writes</strong>. That is what your site looks like when it is being visited (a burst of traffic arrives, one write lands), not one bulk load of a million rows.</li>
-<li><strong>The conformance tests</strong> — the tests where each backend runs the same reports and the answers are compared field by field <strong>against the truth</strong>, which the dataset computes for itself in plain Rust. <strong>Each backend is compared with that truth on its own, not with the other backends</strong> — a test that only compared two backends would prove they agree, and both could be wrong the same way. So "changing the backend is not a rewrite" is measured, not asserted.</li>
+<li><strong>The conformance tests</strong> — the tests where each backend runs the same reports and the answers are compared field by field <strong>against the truth</strong>, which the dataset computes for itself in plain Rust. <strong>Each backend is compared with that truth on its own, not with the other backends</strong> — a test that only compared two backends would prove they agree, and both could be wrong the same way. So "changing the backend is not a rewrite" is measured, not asserted.## Your box is small, your disk is tight, and the panel has to be fast</li>
 </ul>
 <p>
-<strong>Those four words are enough to read every number in this post correctly — including which two numbers you are allowed to compare.</strong>
-</p>
-<h2>Your box is small, your disk is tight, and the panel has to be fast</h2>
-<p>
-Your VPS is small, your disk is tight, your dashboard has to be fast — and when all three of those are true at once, the answer is not "pick the strongest engine", it is <strong>pick the one whose cost you can afford.</strong> That is why Sumimi ships four backends: <strong>one default, three for when you have a reason.</strong>
+Your VPS is small, your disk is tight, your dashboard has to be fast — and when all three of those are true at once, so <strong>pick the one whose cost you can afford.</strong> That is why Sumimi ships four backends: <strong>one default, three for when you have a reason.</strong>
 </p>
 <p>
 All four store <strong>the same tables</strong>, run <strong>the same reports</strong> and answer with <strong>the same numbers</strong> (the conformance tests compare each of them, field by field, against the truth the dataset computes for itself in plain Rust). So changing backend is not a rewrite — it is another engine reading the same rows.
@@ -222,10 +218,10 @@ That is <strong>the rows themselves</strong> — no indexes, no SQLite managemen
 <strong>But the numbers say what it costs:</strong> our PostgreSQL backend is 1,110.6 MB against our DuckDB tier's 50.8 MB, so <strong>21.9× the storage</strong>; and the reads are 16× slower (a summary in 1,860 ms against 114 ms).
 </p>
 <p>
-<strong>That gap is the columnar dividend, and it comes from one property: append-only data.</strong> In a row store every row carries its own overhead (header, null bitmap, alignment), and the same value repeated in a column is stored again and again. In a column store the repetition is what the compressor eats.<strong>An event table is append-only by nature</strong>, so <strong>the flexibility of a general-purpose engine is not something we use, and we pay for it anyway.</strong><strong>When to use it:</strong> you already run a PostgreSQL, and "one fewer component" matters more to you than "21.9× less disk". If your disk is tight, <strong>that 21.9× is the whole trade</strong> — the same 2.44 million page views, <strong>1.1 GB where DuckDB needs 50.8 MB</strong>.
+<strong>That gap is the columnar dividend, and it comes from one property: append-only data.</strong> In a row store every row carries its own overhead (header, null bitmap, alignment), and the same value repeated in a column is stored again and again. In a column store the repetition is what the compressor eats.<strong>An event table is append-only by nature</strong>, so <strong>the flexibility of a general-purpose engine is not something we use, and we pay for it anyway.</strong> <strong>When to use it:</strong> you already run a PostgreSQL, and "one fewer component" matters more to you than "21.9× less disk". If your disk is tight, <strong>that 21.9× is the whole trade</strong> — the same 2.44 million page views, <strong>1.1 GB where DuckDB needs 50.8 MB</strong>.
 </p>
 <p>
-<strong>PostgreSQL's 21.9× is the entire price of the convenience of not running a second database — and it is the one number that should move your decision.</strong>
+<strong>PostgreSQL's 21.9× is the whole price of not running a second database.</strong>
 </p>
 <h2>SQLite: an ordinary file, and the price is on the read side</h2>
 <p>
@@ -252,11 +248,14 @@ The per-row numbers say the same thing. The table below puts the write and the m
 <p>
 <strong>When to use it:</strong> you want an ordinary database file that any tool can open, or your machine has little memory and a lot of writes — SQLite holds 33 MB under load where DuckDB holds 214 MB. <strong>Read-heavy means DuckDB; write-heavy and read-rarely, with a slower panel you can live with, means SQLite.</strong>
 </p>
-<div class="callout tip">
-<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>The one of those numbers to remember first</strong></p>
 <p>
-<strong>The 21.9× on disk should move your decision more than the 15× on reads does</strong> — because a slow read is one extra second each time you open the panel, while the disk is money you have already spent and that never shrinks back. <strong>If your disk is tight, read the "per page view" column, not the "summary" column.</strong>
+<strong>Two numbers, and the one to remember first:</strong>
 </p>
+<p>
+&gt;
+</p>
+<div class="callout tip">
+<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>If your disk is tight, read the "per page view" column, not the "summary" column</strong> — because a slow read is one extra second each time you open the panel, while the disk is money you have already spent and that never shrinks back. <strong>If your disk is tight, read the "per page view" column, not the "summary" column.</strong></p>
 </div>
 <p>
 <strong>SQLite is the fastest writer and the smallest in memory; the price is a panel that reads 15× slower, and no knob takes that back.</strong>
@@ -285,7 +284,7 @@ Put SQLite's write and memory numbers next to each other and one idea follows na
 <strong>Switching backends is itself cheap.</strong> All four store the same tables and run the same reports (the conformance tests hold each of them to the same truth, field by field), and the cold tier's Parquet shards are a standard format that either engine reads. <strong>So "start on DuckDB, move to ClickHouse when the reads start to hurt" is an ordinary path, not a rebuild.</strong>
 </p>
 <p>
-<strong>Find your row, take its number, and you have your answer — because moving between the four is a path, not a rebuild.</strong>
+<strong>Find your row, take its number, and you have your answer.</strong>
 </p>
 <h2>What you can take away</h2>
 <ol>
@@ -305,7 +304,7 @@ The four-backend table is <strong>one round on one machine</strong>: 999,890 vis
 The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.
 </p>
 <p>
-<strong>Every number here belongs to one round of one machine, so compare a number only with the numbers from the same round.</strong>
+<strong>Compare a number only with numbers from the same round.</strong>
 </p>
 <h2>What you can check yourself, and what to do today</h2>
 <p>

@@ -117,7 +117,7 @@ That comparison is only worth anything if the two sides hold the same data, so w
 <strong>One thing about the field counts, because two of them appear below.</strong> The <strong>26 fields</strong> are the event table as it stood in the comparison round: the columns Umami's <code>website_event</code> and ours had in common. The <strong>42 columns</strong> are the product's own schema in a later round — the same table, with the web vitals, the properties and the geography added since. They are <strong>the same table at two points in its life</strong>, not two different tables, and the 42-column round is the later one. The schema has grown again since (it is wider today), but no number in this post depends on the current column count. Where a number comes from the later round, the text says so.
 </p>
 <p>
-<strong>Take away: the number that decides your disk is the cost of one more row — 4 750 bytes against 55.6 bytes, which is 85× on synthetic data and about 50× on a real site.</strong>
+<strong>The number that decides your disk is the cost of one more row — 4 750 bytes against 55.6 bytes, which is 85× on synthetic data and about 50× on a real site.</strong>
 </p>
 <h2>Two thirds of PostgreSQL's space is indexes — and compression is not the reason</h2>
 <p>
@@ -142,7 +142,7 @@ The other half of it is structural: Umami stores session attributes in a key-val
 That 23× and the 85× are two different measurements, and they are not two answers to the same question. The 85× is the <em>marginal cost</em> — the price of one more row, with the fixed overhead removed. The 23× is the <em>table data</em> on a fixed dataset, so it still carries that overhead. It also compares two schemas that are not the same: Umami keeps session attributes in a separate key-value table and maintains thirty indexes, while Sumimi keeps one <strong>fact table</strong> — the single table the events themselves live in, <code>website_event</code> — and no index on it. So 23× is not our multiplier against Umami — it is the row data of one schema against the row data of another, before indexes are counted on either side. The 85× is the number this post is about.
 </p>
 <p>
-<strong>Take away: on this fixed dataset, indexes are 68% of PostgreSQL's space (the marginal-cost round did not measure the index share on its own) — a row store pays for its indexes whether the values in them repeat or not.</strong>
+<strong>On this fixed dataset, indexes are 68% of PostgreSQL's space</strong> — the marginal-cost round did not measure the index share on its own, and a row store pays for its indexes whether the values in them repeat or not.
 </p>
 <h2>Compression on its own is worth 2.2–5.6× — and that is not where the 85× comes from</h2>
 <p>
@@ -159,9 +159,6 @@ Compression is real, and it is worth measuring rather than assuming. These three
 </div>
 <p>
 "Highly repetitive data compresses well" is worth <strong>2.2–5.6×</strong> on its own. So it is a real effect — just not the one the 85× comes from.
-</p>
-<p>
-<strong>Take away: repetition is worth 2.2–5.6× by itself — a real effect, and not the source of the 85×.</strong>
 </p>
 <h2>Once the file is small, the panels answer in milliseconds</h2>
 <p>
@@ -186,7 +183,7 @@ In plain words: the panels answer in milliseconds on DuckDB and in tens to hundr
 SQLite is not the villain here — it is the other end of the same trade-off. It is a row store with a page cache, it is a fine database, and it is not what a columnar engine is for. It ships alongside, for the teams who want an ordinary database file. But for a table like the fact table above — 42 columns in that round, only ever appended to and read one column at a time — DuckDB is the right shape.
 </p>
 <p>
-<strong>Take away: on the panels DuckDB answers in milliseconds and the file underneath is 11× smaller — while SQLite stays the faster choice for the two point-lookup cases, sessions and the event log.</strong>
+<strong>On the panels DuckDB answers in milliseconds and the file underneath is 11× smaller — while SQLite stays the faster choice for the two point-lookup cases, sessions and the event log.</strong>
 </p>
 <h2>The fact table carries no index, because the index bought a cliff instead of speed</h2>
 <p>
@@ -220,14 +217,14 @@ That is the whole argument. An index on a table that is only ever appended to bu
 </p>
 </div>
 <p>
-<strong>Take away: the index cost 1 MB of disk and 9% of the write throughput, bought no measurable query speed, and put a ~1 GB memory cliff on a 512 MB box — so the fact table carries no index.</strong>
+<strong>And it put a ~1 GB memory cliff on a 512 MB box — so the fact table carries no index.</strong>
 </p>
 <h2>Three decisions, each measured rather than assumed</h2>
 <p>
 Three decisions, each measured rather than assumed. This is the list:
 </p>
 <ul>
-<li><strong>A columnar engine instead of a row store.</strong> This is where the marginal cost drops from 4 750 B to 55.6 B per page view. It is also where most of the 68% of PostgreSQL's space that goes to indexes comes from, because a row store needs the indexes and a column store does not. <strong>That 68% is the fixed dataset's index share</strong>; the index share of the marginal-cost round was not measured on its own.</li>
+<li><strong>A columnar engine instead of a row store.</strong> This is where the marginal cost drops from 4 750 B to 55.6 B per page view. It is also where most of the 68% of PostgreSQL's space that goes to indexes comes from, because a row store needs the indexes and a column store does not. <strong>That 68% is the fixed dataset's index share</strong>.</li>
 <li><strong>No indexes on the fact table.</strong> DuckDB's zonemaps already prune the scan, the query plans were identical to PostgreSQL's, and the index cost disk, write throughput, and a ~1 GB memory budget on a 512 MB box.</li>
 <li><strong>Files instead of a server.</strong> The engine is a file on disk, so there is nothing to install, secure, back up, or run out of memory.</li>
 </ul>
@@ -238,16 +235,13 @@ Together they are why <strong>a year of a million page views <em>a day</em> take
 One sentence to keep: <strong>the 85× is the columnar layout and the indexes together</strong> — not the compression, and not the layout alone. <strong>On the fixed dataset, indexes are 68% of PostgreSQL's space</strong>; the index share of the marginal-cost round was not measured on its own.
 </p>
 <p>
-And one thing to reproduce it: measure the marginal cost, not the file size. Take a small dataset and a large one on each engine, plot the file size against the row count, and read the slope. That is how the fixed overhead gets out of the way, and it is the only way the two numbers are comparable.
+And one thing to reproduce it: take a small dataset and a large one on each engine, plot the file size against the row count, and read the slope. That is how the fixed overhead gets out of the way.
 </p>
 <p>
 More on the same subject: <a href="/blog/how-much-traffic/">how much traffic a 512 MB / 1 vCPU server can take</a> is the other measurement — the memory rule, three machines and the measurement traps. The <a href="/memory/">memory and capacity</a> reference has the tables without the story.
 </p>
 <p>
 <strong>A later round, in a different caliber.</strong> The numbers above are the marginal cost; a later round (2026-12-01, v0.7.0) measured the <strong>whole database</strong> instead, with one million visits on one machine: the same traffic took 3 406 MB on Umami v3 + PostgreSQL, <strong>121.9 MB on DuckDB</strong> (28×), and <strong>55.6 MB</strong> with the archive job on (61×). The panels followed the storage — a summary took 996 ms on PostgreSQL and 55 ms on DuckDB. The <a href="/">home page</a> quotes that round; this post quotes the marginal cost, because that is the question it answers.
-</p>
-<p>
-<strong>Take away: measure the marginal cost, not the file size — the slope is the only way two stores' numbers are comparable.</strong>
 </p>
 <h2>Check the numbers on your own box now</h2>
 <p>
@@ -266,13 +260,13 @@ More on the same subject: <a href="/blog/how-much-traffic/">how much traffic a 5
 </table>
 </div>
 <p>
-A 40 GB disk with 10 000 page views a day holds about <strong>eight years</strong> of Umami + PostgreSQL. On Sumimi it is <strong>decades</strong> — the disk stops being the thing that ends your subscription.
+A 40 GB disk holds <strong>eight years</strong> of Umami + PostgreSQL at 10 000 page views a day, and <strong>decades</strong> on Sumimi — the disk stops being the thing that ends your subscription.
 </p>
 <p>
 <strong>How much traffic will your box take?</strong> That is a different measurement — it is about memory, not disk — and it is in <a href="/blog/how-much-traffic/">how much traffic a 512 MB / 1 vCPU server can take</a>, with the numbers in the <a href="/memory/">memory and capacity</a> reference.
 </p>
 <p>
-<strong>And how do you check the marginal cost on your own data?</strong> Take a small dataset and a large one, plot the file size against the row count, and read the slope. That is how the fixed overhead gets out of the way, and it is the only way two stores' numbers are comparable. On Sumimi the file is right there:
+<strong>And how do you check the marginal cost on your own data?</strong> Take a small dataset and a large one, plot the file size against the row count, and read the slope. On Sumimi the file is right there:
 </p>
 <pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
 # data.duckdb          ← the file that holds the site list and the settings
