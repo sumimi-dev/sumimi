@@ -141,10 +141,10 @@ The key order is worth <strong>about a tenth</strong> of the file it applies to 
 </p>
 <ul>
 <li><strong>8.5% on the Parquet shard</strong> — 19.1 → 17.5 bytes/row;</li>
-<li><strong>1.58× on the ClickHouse side</strong> — its own file at 80.0 MB against our Parquet cold tier's 50.6 MB, on the same rows.</li>
+<li><strong>1.58× on the ClickHouse side</strong> — its own file at 80.0 MB against our Parquet cold tier's 50.6 MB, on the same rows.**Those two numbers come from different rounds. Every number below says which</li>
 </ul>
 <p>
-<strong>Those two numbers are not the same measurement, and this is where the two sets of numbers in this post come from.</strong> The 80.0 MB and the 50.6 MB are the <strong>current-schema round</strong>: the column store measured with the product's <a href="#where-the-difference-sits-column-by-column">current column layout</a> and the archive job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first table are the <strong>four-way comparison round</strong> — the same instance measured again in a later round, on the current product schema, with the archive job's own Parquet shards. The later round's numbers are the smaller ones, because the schema changed between the two rounds. Anywhere a number appears below, the round it came from is named.
+round it came from.<strong> The 80.0 MB and the 50.6 MB are the </strong>current-schema round<strong>: the column store measured with the product's <a href="#where-the-difference-sits-column-by-column">current column layout</a> and the archive job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first table are the </strong>four-way comparison round** — the same instance measured again in a later round, on the current product schema, with the archive job's own Parquet shards. The later round's numbers are the smaller ones, because the schema changed between the two rounds. Anywhere a number appears below, the round it came from is named.
 </p>
 <p>
 That number is what the trick is worth, and applying it to the Parquet side is what closed the storage gap: <strong>50.8 MB against 65.7 MB</strong> for ClickHouse, and against 92.3 MB for the same engine driven by another product. Not by switching engines — by giving the rows the same key.
@@ -206,7 +206,7 @@ So the rule that falls out of this is not "sort your table" in general. It is: <
 The three encodings that make that true, in one line each: a <strong>dictionary</strong> replaces each value with an index into a list of the distinct values, so it is cheap exactly when the same values repeat; <strong>bit-packing</strong> stores a whole number in the fewest bits its range needs; <strong>run-length</strong> encoding stores "this value, this many times", so it is cheap exactly when the same value sits next to itself. Only the third one cares about what is adjacent — which is why the ordering bought almost nothing in DuckDB's file and 8.5% in Parquet.
 </p>
 <p>
-<strong>One honest gap in that explanation.</strong> The claim above is that only the run-length encoding rewards adjacency — but we did not measure how many bytes each of the three encodings occupies, so we cannot say what share of the 8.5% came from run-lengths and what share came from the other encodings reading their column segment differently. <strong>The mechanism is an explanation, not a measurement</strong>; the measurement is the 8.5%.
+<strong>There is one thing in that explanation we have not worked out.</strong> The claim above is that only the run-length encoding rewards adjacency — but we did not measure how many bytes each of the three encodings occupies, so we cannot say what share of the 8.5% came from run-lengths and what share came from the other encodings reading their column segment differently. <strong>The mechanism is an explanation, not a measurement</strong>; the measurement is the 8.5%.
 </p>
 <p>
 <strong>Sorting is a Parquet-sized lever: the same order that buys 8.5% in Parquet buys 1.6% in DuckDB's own file.</strong>

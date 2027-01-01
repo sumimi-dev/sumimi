@@ -48,12 +48,7 @@ in the table you are about to read.
 | **visitors / visits** | 2,307,917 distinct `session_id` · 4,600,970 distinct `visit_id` |
 | **the period** | 2023-03-09 → 2026-11-27 |
 | **the properties and the revenue** | **zero rows** — the property mapping cannot be checked on this data (it needs another sample) |
-| **a hole in the session table** | 60,957 of the visitors in the events (2.6%) have **no** session row — their dimensions are empty after the import |
-
-**That snapshot has two gaps in it and both are named: zero property rows, and
-60,957 visitors (2.6%) with no session row at all.**
-
-## What decides the weight: three levers, in the order they apply
+| **a hole in the session table** | 60,957 of the visitors in the events (2.6%) have **no** session row — their dimensions are empty after the import |## What decides the weight: three levers, in the order they apply
 
 Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD.
 The four rows are four states of the same data, in three steps: **step one,
@@ -70,15 +65,9 @@ the three steps is the numbering of the three sections below.
 
 Read it as a budget. The reshape **adds** 163 MB, the row order **takes back
 133 MB of that** (82% of the 163), and the id rewrite **takes back more than
-the reshape cost** — 202 MB. The three numbers are the article. **All three
-are computed from the four states in that table** (397.6 → 560.7 → 427.7 →
-225.6 MB), not measured one at a time.
-
-**Those three numbers are the whole answer: the shape adds 163 MB, the row
-order takes 133 MB of it back, and the id rewrite takes back 202 MB — more
-than the reshape ever cost.**
-
-### Step one, the shape: it makes the database bigger
+the reshape cost** — 202 MB. **All three are computed from the four states in
+that table** (397.6 → 560.7 → 427.7 → 225.6 MB), not measured one at a
+time.### Step one, the shape: it makes the database bigger
 
 **Step one is +22.2 bytes a row (+163 MB, +41.0%).** That is not a mistake —
 it is the price of our shape:
@@ -246,12 +235,8 @@ identical item by item.**
 **About the number above — no surcharge.** The cold tier row's 310 MB is
 computed with ZSTD, and **the import path writes ZSTD too** (level 9): the
 Iceberg tables the import produces are compressed the same way the shards we
-write ourselves are. **So expect roughly 310 MB for that database, not more.**
-
-**Expect roughly 310 MB for that database, not more — the import path writes
-ZSTD (level 9), exactly like the shards we write ourselves.**
-
-## What the rewrite costs, said plainly
+write ourselves are. **So expect roughly 310 MB for that database, not
+more.**## What the rewrite costs, said plainly
 
 Four things to know before you rely on the rewritten ids.
 

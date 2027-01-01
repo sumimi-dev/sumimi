@@ -137,7 +137,7 @@ worth reading.
 > database** against Umami; and the 50–85× here is the **marginal** cost of a
 > row. Read each against the thing it measures.
 
-Read that callout as three separate measurements, not as one:
+Those numbers are three separate measurements, not one:
 
 | The number | What it measures | Where it comes from |
 | --- | --- | --- |
@@ -152,13 +152,7 @@ is the row cost per page view:
 | --- | --- |
 | Synthetic data with 5 000 URLs | **36.8 B** |
 | Realistic data with 50 000 long URLs | **81.4 B** |
-| Worst case — every value unique | **204.6 B** |
-
-**The waste is not spread evenly: the indexes are two thirds of it, the
-session attributes are a table of repeated short strings, and the URL and the
-title are written out again on every row.**
-
-## How to judge for yourself how much you would save — three queries
+| Worst case — every value unique | **204.6 B** |## How to judge for yourself how much you would save — three queries
 
 A rough method, in three steps, using what you already have. It will not give
 you the 50× to two decimal places; it will tell you whether you are at the

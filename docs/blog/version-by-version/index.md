@@ -305,7 +305,7 @@ SELECT ver, count(*) … GROUP BY ver
 
 - **A tight disk: turn the cold tier on first** (58% off the row storage); see
   "How to turn the cold tier on" in [the four storage
-          backends](/blog/why-four-backends/). **That is almost always a better trade
+  backends](/blog/why-four-backends/). **That is almost always a better trade
   than changing the engine.**
 - **If you intend to filter by a property: remember v0.7's one loss**: the
   property filter goes from 0.6 ms to 6.5 ms (the properties now live in a

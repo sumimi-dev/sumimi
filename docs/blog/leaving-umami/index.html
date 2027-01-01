@@ -135,7 +135,7 @@ So my question stopped being "which analytics tool should I use" and became "whi
 </p>
 </div>
 <p>
-Read that callout as three separate measurements, not as one:
+Those numbers are three separate measurements, not one:
 </p>
 <div class="table-wrap">
 <table>
@@ -155,13 +155,9 @@ The second thing that moves the number is how repetitive your data is — that i
 <tr><th>Your data</th><th>Bytes a page view</th></tr>
 </thead>
 <tbody>
-<tr><td>Synthetic data with 5 000 URLs</td><td><strong>36.8 B</strong></td></tr><tr><td>Realistic data with 50 000 long URLs</td><td><strong>81.4 B</strong></td></tr><tr><td>Worst case — every value unique</td><td><strong>204.6 B</strong></td></tr></tbody>
+<tr><td>Synthetic data with 5 000 URLs</td><td><strong>36.8 B</strong></td></tr><tr><td>Realistic data with 50 000 long URLs</td><td><strong>81.4 B</strong></td></tr><tr><td>Worst case — every value unique</td><td><strong>204.6 B</strong></td><td>## How to judge for yourself how much you would save — three queries</td></tr></tbody>
 </table>
 </div>
-<p>
-<strong>The waste is not spread evenly: the indexes are two thirds of it, the session attributes are a table of repeated short strings, and the URL and the title are written out again on every row.</strong>
-</p>
-<h2>How to judge for yourself how much you would save — three queries</h2>
 <p>
 A rough method, in three steps, using what you already have. It will not give you the 50× to two decimal places; it will tell you whether you are at the conservative end or the aggressive one, and it will tell you the number you care about: what your disk would look like afterwards.
 </p>

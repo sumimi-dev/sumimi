@@ -78,8 +78,8 @@ a wide table with the properties inline — and put the reads in a **second
 layer** — a layer of views and aggregates derived on top of the fact table,
 which can be added later without touching how the data is stored.
 
-**So the question for you is not "which shape reads fastest" — it is "which
-five questions do you actually ask".** Go and write them down: the five
+**So the question is: which five questions will you actually ask?** It is not
+"which five questions do you actually ask".** Go and write them down: the five
 reports your panel runs most, the five filters you actually use, the five
 properties you slice by. That list is finite, and it is yours. Those are the
 reads your second layer has to serve. The measurement below tells you what the
@@ -130,9 +130,9 @@ And it has three prices:
 3. **It is big**: the properties' part is **13,880,845 B** against **375,063 B**
   for the same properties in three map columns — **97% smaller**.
 
-**And the decision was not to throw it away**: the EAV table stays as a **view
-to be derived later** (which is what umami does with `event_data_pivot_mv`) — except that ours
-would have to **keep the types**, which umami's does not.
+**It was not thrown away.** The EAV table stays as a **view to be derived
+later** (which is what umami does with `event_data_pivot_mv`) — except that ours would have to
+**keep the types**, which umami's does not.
 
 **Take-away: the EAV table is not the storage layer — it is a view to derive
 later, and the disk and the join's memory are what it costs you.**

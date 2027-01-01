@@ -227,11 +227,11 @@ read is a person waiting for a page.
 
 **So the trade is: the write path is allowed to be slow, and the read path is
 not.** A visitor's event can take 30 µs to write; nobody notices. A panel's
-summary cannot take 1,860 ms (the PostgreSQL figure); everybody notices.
-**That is why the answer is DuckDB and not SQLite** — SQLite writes 3.7×
-faster (against DuckDB as it runs today) and holds six times less memory, and
-its read is 15× slower, and on a site where people open the panel all day
-long, 15× slower on the read is the one that shows up.
+summary cannot take 1,860 ms (the PostgreSQL figure); everybody notices. **The
+answer is DuckDB rather than SQLite, and the reason is the read** — SQLite
+writes 3.7× faster (against DuckDB as it runs today) and holds six times less
+memory, and its read is 15× slower, and on a site where people open the panel
+all day long, 15× slower on the read is the one that shows up.
 
 **And here is where your site may be different, in both directions.**
 

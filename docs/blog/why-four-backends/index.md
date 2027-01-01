@@ -259,15 +259,13 @@ against our DuckDB tier's 50.8 MB, so **21.9× the storage**; and the reads are
 **That gap is the columnar dividend, and it comes from one property:
 append-only data.** In a row store every row carries its own overhead (header,
 null bitmap, alignment), and the same value repeated in a column is stored
-again and again. In a column store the repetition is what the compressor eats.
-**An event table is append-only by nature**, so **we are not wasting anything
-on a general-purpose engine's flexibility — we are paying for the flexibility
-we do not use.**
-
-**When to use it:** you already run a PostgreSQL, and "one fewer component"
-matters more to you than "21.9× less disk". If your disk is tight, **that
-21.9× is the whole trade** — the same 2.44 million page views, **1.1 GB where
-DuckDB needs 50.8 MB**.
+again and again. In a column store the repetition is what the compressor
+eats.**An event table is append-only by nature**, so **the flexibility of a
+general-purpose engine is not something we use, and we pay for it
+anyway.****When to use it:** you already run a PostgreSQL, and "one fewer
+component" matters more to you than "21.9× less disk". If your disk is tight,
+**that 21.9× is the whole trade** — the same 2.44 million page views, **1.1 GB
+where DuckDB needs 50.8 MB**.
 
 **PostgreSQL's 21.9× is the entire price of the convenience of not running a
 second database — and it is the one number that should move your decision.**

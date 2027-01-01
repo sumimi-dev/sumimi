@@ -213,7 +213,7 @@ This is the fair question, and it deserved an answer. Here it is.
 <strong>The balance is tuned for a panel that is read often and written all the time.</strong> Every visitor is a write; the panel is opened a few dozen times a day by a few dozen people. That is a write-heavy, read-light workload in the sense that matters — but with a <em>hard ceiling</em> on what a read may cost, because a read is a person waiting for a page.
 </p>
 <p>
-<strong>So the trade is: the write path is allowed to be slow, and the read path is not.</strong> A visitor's event can take 30 µs to write; nobody notices. A panel's summary cannot take 1,860 ms (the PostgreSQL figure); everybody notices. <strong>That is why the answer is DuckDB and not SQLite</strong> — SQLite writes 3.7× faster (against DuckDB as it runs today) and holds six times less memory, and its read is 15× slower, and on a site where people open the panel all day long, 15× slower on the read is the one that shows up.
+<strong>So the trade is: the write path is allowed to be slow, and the read path is not.</strong> A visitor's event can take 30 µs to write; nobody notices. A panel's summary cannot take 1,860 ms (the PostgreSQL figure); everybody notices. <strong>The answer is DuckDB rather than SQLite, and the reason is the read</strong> — SQLite writes 3.7× faster (against DuckDB as it runs today) and holds six times less memory, and its read is 15× slower, and on a site where people open the panel all day long, 15× slower on the read is the one that shows up.
 </p>
 <p>
 <strong>And here is where your site may be different, in both directions.</strong>

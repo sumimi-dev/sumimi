@@ -222,10 +222,7 @@ That is <strong>the rows themselves</strong> — no indexes, no SQLite managemen
 <strong>But the numbers say what it costs:</strong> our PostgreSQL backend is 1,110.6 MB against our DuckDB tier's 50.8 MB, so <strong>21.9× the storage</strong>; and the reads are 16× slower (a summary in 1,860 ms against 114 ms).
 </p>
 <p>
-<strong>That gap is the columnar dividend, and it comes from one property: append-only data.</strong> In a row store every row carries its own overhead (header, null bitmap, alignment), and the same value repeated in a column is stored again and again. In a column store the repetition is what the compressor eats. <strong>An event table is append-only by nature</strong>, so <strong>we are not wasting anything on a general-purpose engine's flexibility — we are paying for the flexibility we do not use.</strong>
-</p>
-<p>
-<strong>When to use it:</strong> you already run a PostgreSQL, and "one fewer component" matters more to you than "21.9× less disk". If your disk is tight, <strong>that 21.9× is the whole trade</strong> — the same 2.44 million page views, <strong>1.1 GB where DuckDB needs 50.8 MB</strong>.
+<strong>That gap is the columnar dividend, and it comes from one property: append-only data.</strong> In a row store every row carries its own overhead (header, null bitmap, alignment), and the same value repeated in a column is stored again and again. In a column store the repetition is what the compressor eats.<strong>An event table is append-only by nature</strong>, so <strong>the flexibility of a general-purpose engine is not something we use, and we pay for it anyway.</strong><strong>When to use it:</strong> you already run a PostgreSQL, and "one fewer component" matters more to you than "21.9× less disk". If your disk is tight, <strong>that 21.9× is the whole trade</strong> — the same 2.44 million page views, <strong>1.1 GB where DuckDB needs 50.8 MB</strong>.
 </p>
 <p>
 <strong>PostgreSQL's 21.9× is the entire price of the convenience of not running a second database — and it is the one number that should move your decision.</strong>

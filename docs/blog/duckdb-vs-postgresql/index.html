@@ -137,7 +137,7 @@ Every one of these stores answers the same questions with the same numbers: <str
 PostgreSQL ends up at <strong>455 bytes a page view</strong>. DuckDB, with the same rows and the same schema, ends up at 21 bytes a page view. The difference is not tuning, and it is not the reports. It is what each engine does with a row.
 </p>
 <p>
-<strong>Two numbers, because the 22× is two things.</strong> Against DuckDB's own file (121.4 MB, hot tier only) PostgreSQL is <strong>9.1×</strong> bigger — that is the engine difference alone, on the same rows and the same schema. The <strong>22×</strong> in the headline also includes <strong>moving the history into Parquet</strong>, which is a format decision rather than an engine one: 121.4 MB to 50.8 MB is the cold tier doing its work. <strong>So 9.1× is the engine, and the other factor of about 2.4 is the format.</strong>
+<strong>Those 22× are two things.</strong> Against DuckDB's own file (121.4 MB, hot tier only) PostgreSQL is <strong>9.1×</strong> bigger — that is the engine difference alone, on the same rows and the same schema. The <strong>22×</strong> in the headline also includes <strong>moving the history into Parquet</strong>, which is a format decision rather than an engine one: 121.4 MB to 50.8 MB is the cold tier doing its work. <strong>So 9.1× is the engine, and the other factor of about 2.4 is the format.</strong>
 </p>
 <p>
 PostgreSQL is a <strong>row store</strong>: it stores rows the way rows are stored, one page of rows at a time. Three consequences follow, and all three are visible in the numbers above.

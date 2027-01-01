@@ -7,8 +7,7 @@ read: 9 min read
 lede: **Naming a DuckDB compression method never beat the engine — on all
                 51 columns where a comparison was possible.** On the string
                 columns the engine's own automatic pick was
-                **8× smaller than the only alternative you are allowed to
-                write**, and on the timestamps and the UUIDs the best method you
+                **8× smaller than the only one you can write by hand**, and on the timestamps and the UUIDs the best method you
                 can name only tied it. The one lever that works is
                 **the unit of your timestamps**: `TIMESTAMP_MS`
                 instead of `TIMESTAMP` takes 9.2% off the instance, and no
@@ -119,12 +118,9 @@ gap, because a 16-byte identifier compresses less well than a short string
 does. A VARCHAR column of the same values lands closer to the `browser` and `country` rows
 — a bigger gap, not a different conclusion. **The conclusion is about the
 knob, not about the column type: you cannot name a method that beats the
-engine.**
-
-**On 51 of the 51 columns the explicit method never won, so there is no
-compression setting to find and no gap to close.**
-
-## The menu you can actually write is shorter than the syntax suggests — that is why the knob could never have worked
+engine.****Same conclusion as above: no compression setting is worth tuning,
+and there is no gap to chase.**## The menu you can actually write is shorter
+than the syntax suggests — that is why the knob could never have worked
 
 The reason is the menu. The syntax is there; the accepted list of methods the
 engine will actually write is short:

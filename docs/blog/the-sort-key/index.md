@@ -114,17 +114,16 @@ tenth is roughly the same on both sides of the comparison:
 
 - **8.5% on the Parquet shard** — 19.1 → 17.5 bytes/row;
 - **1.58× on the ClickHouse side** — its own file at 80.0 MB against our Parquet
-  cold tier's 50.6 MB, on the same rows.
-
-**Those two numbers are not the same measurement, and this is where the two
-sets of numbers in this post come from.** The 80.0 MB and the 50.6 MB are the
-**current-schema round**: the column store measured with the product's [current column layout](#where-the-difference-sits-column-by-column) and
-the archive job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first
-table are the **four-way comparison round** — the same instance measured again
-in a later round, on the current product schema, with the archive job's own
-Parquet shards. The later round's numbers are the smaller ones, because the
-schema changed between the two rounds. Anywhere a number appears below, the
-round it came from is named.
+  cold tier's 50.6 MB, on the same rows.**Those two numbers come from different
+  rounds. Every number below says which
+round it came from.** The 80.0 MB and the 50.6 MB are the **current-schema
+round**: the column store measured with the product's [current column layout](#where-the-difference-sits-column-by-column) and the archive
+job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first table are
+the **four-way comparison round** — the same instance measured again in a
+later round, on the current product schema, with the archive job's own Parquet
+shards. The later round's numbers are the smaller ones, because the schema
+changed between the two rounds. Anywhere a number appears below, the round it
+came from is named.
 
 That number is what the trick is worth, and applying it to the Parquet side is
 what closed the storage gap: **50.8 MB against 65.7 MB** for ClickHouse, and
@@ -210,12 +209,12 @@ number in the fewest bits its range needs; **run-length** encoding stores
 next to itself. Only the third one cares about what is adjacent — which is why
 the ordering bought almost nothing in DuckDB's file and 8.5% in Parquet.
 
-**One honest gap in that explanation.** The claim above is that only the
-run-length encoding rewards adjacency — but we did not measure how many bytes
-each of the three encodings occupies, so we cannot say what share of the 8.5%
-came from run-lengths and what share came from the other encodings reading
-their column segment differently. **The mechanism is an explanation, not a
-measurement**; the measurement is the 8.5%.
+**There is one thing in that explanation we have not worked out.** The claim
+above is that only the run-length encoding rewards adjacency — but we did not
+measure how many bytes each of the three encodings occupies, so we cannot say
+what share of the 8.5% came from run-lengths and what share came from the
+other encodings reading their column segment differently. **The mechanism is
+an explanation, not a measurement**; the measurement is the 8.5%.
 
 **Sorting is a Parquet-sized lever: the same order that buys 8.5% in Parquet
 buys 1.6% in DuckDB's own file.**
