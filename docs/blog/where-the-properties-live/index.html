@@ -132,7 +132,7 @@ Read it row by row: <strong>on all seven questions the EAV table is the fastest 
 And it has three prices:
 </p>
 <ol>
-<li><strong>It is a second table</strong>, so there is a join, and a join's memory is the thing we were trying to protect: at 4 million rows the EAV join peaked at <strong>133.2 MiB</strong> in the process, against <strong>39.0 MiB</strong> for the same question without the join. (The 128 MB limit and the 1 GB limit were equally fast — 50 ms — so the spill threshold is not in reach at this scale yet.)</li>
+<li><strong>It is a second table</strong>, so there is a join, and a join's memory is the thing we were trying to protect: at 4 million rows the EAV join peaked at <strong>133.2 MiB</strong> in the process, against <strong>39.0 MiB</strong> for the same question without the join. (The 128 MB limit and the 1 GB limit were equally fast — 50 ms — so the peak went past the 128 MB line, and the spill did not make it slower.)</li>
 <li><strong>It is written twice</strong> — the event row <em>and</em> the property row.</li>
 <li><strong>It is big</strong>: the properties' part is <strong>13,880,845 B</strong> against <strong>375,063 B</strong> for the same properties in three map columns — <strong>97% smaller</strong>.</li>
 </ol>
@@ -274,7 +274,7 @@ The fact table's column is an integer, and it says <strong>which level</strong>:
 </table>
 </div>
 <p>
-The middle row is the winner on both sizes and both filters. <strong>One integer answers two questions</strong> — "has properties" is <code>&gt; 0</code>, "which level" is <code>= 2</code> — and <strong>that is 25.5% faster than two filters</strong> (one filter against two) when the properties are scattered. (When they are clustered, the two are equal.) The price: <code>has_props</code> is no longer a boolean, and the docs have to fix the 0-3 range of values.
+The middle row is the winner on both sizes and both filters. <strong>One integer answers two questions</strong> — "has properties" is <code>&gt; 0</code>, "which level" is <code>= 2</code> — and <strong>that one filter is 25.5% faster</strong> (1.61 ms against 1.20 ms), and the two together are 17% faster (2.70 ms against 2.23 ms) when the properties are scattered. (When they are clustered, the two are equal.) The price: <code>has_props</code> is no longer a boolean, and the docs have to fix the 0-3 range of values.
 </p>
 <p>
 <strong>And one mechanism that decided the layout</strong>: the dimension being filtered must be <strong>its own column, with a small range of values</strong>. Pack it into another column's bits and the filter degrades into a <strong>bit test</strong>, which the row groups cannot skip: <code>(x &amp; 3) = 2</code> took 1.42 ms against <code>x = 2</code>'s 1.03 ms — <strong>38% slower</strong>.

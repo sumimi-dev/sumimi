@@ -149,7 +149,7 @@
 <strong>先说两个词，整节都压在它们上面。</strong> <strong>checkpoint</strong> 是引擎把内存里缓冲的东西写出去、落成一块压好的数据的那个时刻 —— 也就是把散着的行变成存下来的数据的那一次落盘。<strong>行组</strong>就是那块数据：列式存储是一块一块存的（DuckDB 一块大约 122 880 行），每一块各自压。所以「把行组压一遍」的意思是「把缓冲的行写出去，压好」。
 </p>
 <p>
-<strong>今天</strong>：DuckDB 既是热库也是查询引擎，所以<strong>每批写都要付 checkpoint 的一部分 </strong>（WAL 到 16 MB 就 checkpoint，把行组压一遍）—— <strong>14~30 µs/行</strong>。
+<strong>今天</strong>：DuckDB 既是热库也是查询引擎，所以<strong>每批写都要付 checkpoint 的一部分 </strong>（WAL 到 16 MB 就 checkpoint —— 那是 <code>checkpoint_threshold</code> 的默认值 —— 把行组压一遍）—— <strong>14~30 µs/行</strong>。
 </p>
 <p>
 <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong> —— 所以是 <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列式存储的、只追加的分片）。<strong>它是批作业，不在写路径上</strong>，所以<strong>写路径一次都不付 checkpoint 的钱</strong>。
@@ -176,14 +176,14 @@
 <tr><th>量的是什么</th><th>µs/行</th><th>别的</th></tr>
 </thead>
 <tbody>
-<tr><td><strong>DuckDB 今天这样</strong>（WAL 16 MB · 压）</td><td>19.6</td><td>每批写都要付 checkpoint 的一部分</td></tr><tr><td><strong>同一个，调了 WAL 那个旋钮</strong>（WAL 可以涨到 256 MB 才 checkpoint）</td><td><strong>14.4</strong></td><td><strong>快 27%，盘上还小 8%</strong></td></tr><tr><td><strong>同一个，关掉压缩</strong></td><td>19.4</td><td><strong>写的时间一点没变 —— 而盘上大了 7.6 倍</strong></td></tr><tr><td><strong>换成 SQLite</strong>（是另一种存法，不是一个旋钮）</td><td>5.3</td><td>写只是 WAL 追加</td></tr></tbody>
+<tr><td><strong>DuckDB 今天这样</strong>（WAL 16 MB · 压）</td><td>19.6</td><td>每批写都要付 checkpoint 的一部分</td></tr><tr><td><strong>同一个，调了 WAL 那个旋钮</strong>（<code>checkpoint_threshold</code> 调到 256 MB，WAL 可以涨到 256 MB 才 checkpoint）</td><td><strong>14.4</strong></td><td><strong>快 27%，盘上还小 8%</strong></td></tr><tr><td><strong>同一个，关掉压缩</strong></td><td>19.4</td><td><strong>写的时间一点没变 —— 而盘上大了 7.6 倍</strong></td></tr><tr><td><strong>换成 SQLite</strong>（是另一种存法，不是一个旋钮）</td><td>5.3</td><td>写只是 WAL 追加</td></tr></tbody>
 </table>
 </div>
 <p>
 <strong>压缩不是那笔账</strong>，<strong>而旋钮最多买 27%</strong> —— 所以 <strong>SQLite 还是比今天的 DuckDB 快 3.7 倍</strong>（5.3 对 19.6 µs/行），比调完 WAL 那个旋钮的那一行快 <strong>2.7 倍</strong>（5.3 对 14.4）。<strong>要再快，就得把 checkpoint 挪出写路径</strong> —— 而导出正是它。
 </p>
 <p>
-<strong>用这一轮的数，同样那道算术：</strong>SQLite 的写 <strong>5.3 µs/行</strong>加上导出的 <strong>3.8 µs/ 行</strong>，是 <strong>9.1 µs/行</strong> —— 而今天 DuckDB 是 <strong>19.6 µs/行</strong>。整笔交易就是这一行：<strong>两条路加起来，还不到今天一条路的一半。</strong><strong>这是第二轮的那笔账（19.6 → 9.1）；③ 节里那一笔是第一轮的（30 → 9.5）。</strong>
+<strong>这一笔是把两轮的数加在一起：</strong>SQLite 的写 <strong>5.3 µs/行</strong>是这一轮的数，导出的 <strong>3.8 µs/ 行</strong>来自量导出本身的那一轮 —— 加出来的 <strong>9.1 µs/行</strong>是个估计，不是同一次量测。 —— 而今天 DuckDB 是 <strong>19.6 µs/行</strong>。整笔交易就是这一行：<strong>两条路加起来，还不到今天一条路的一半。</strong><strong>这是第二轮的那笔账（19.6 → 9.1）；③ 节里那一笔是第一轮的（30 → 9.5）。</strong>
 </p>
 <p>
 <strong>SQLite 是四个引擎里最快的写者，历史那一半是最省的，而两件事背后是同一句话 —— 导出就是 checkpoint —— 它把写路径从 30 µs/行 拉到 9.5 µs/行（第一轮），从 19.6 µs/行 拉到 9.1 µs/行（第二轮）。</strong>

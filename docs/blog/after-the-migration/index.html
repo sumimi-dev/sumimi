@@ -247,7 +247,7 @@ This post is for people about to do it, so here are three things: <strong>how to
 <h3>One · where my database will land</h3>
 <ul>
 <li><strong>The imported rows land in the cold tier</strong>, as a standard Iceberg table; <strong>the hot tier's file does not hold them</strong>. So <strong>your reports read across two places</strong>.</li>
-<li><strong>Whether your cold tier is on</strong> — look at <code>SUMIMI_COLD_INTERVAL_SECS</code> (default <code>0</code>, i.e. off). <strong>The migration path does not depend on it</strong>: the imported rows go into the cold tier regardless of the sealing job.</li>
+<li><strong>Whether your cold tier is on</strong> — look at <code>SUMIMI_COLD_INTERVAL_SECS</code> (default <code>3600</code>, i.e. on). <strong>The migration path does not depend on it</strong>: the imported rows go into the cold tier regardless of the sealing job.</li>
 <li><strong>How many rows you have</strong> — the row counts of your umami <code>session</code> and <code>website_event</code> tables are what it will weigh.</li>
 </ul>
 <h3>Two · what to verify afterwards</h3>

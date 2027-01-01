@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DuckDB&#x27;s own compression beat every method you can name on all 51 columns — the only lever left is your timestamp unit, worth 9.2% of the instance</title>
+<title>DuckDB&#x27;s own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more</title>
 <meta name="description" content="DuckDB compression, measured on 51 columns: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
 <link rel="canonical" href="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="DuckDB&#x27;s own compression beat every method you can name on all 51 columns — the only lever left is your timestamp unit, worth 9.2% of the instance">
+<meta property="og:title" content="DuckDB&#x27;s own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more">
 <meta property="og:description" content="DuckDB compression, measured on 51 columns: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
 <meta property="og:url" content="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DuckDB&#x27;s own compression beat every method you can name on all 51 columns — the only lever left is your timestamp unit, worth 9.2% of the instance">
+<meta name="twitter:title" content="DuckDB&#x27;s own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more">
 <meta name="twitter:description" content="DuckDB compression, measured on 51 columns: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB's own compression beat every method you can name on all 51 columns — the only lever left is your timestamp unit, worth 9.2% of the instance", "description": "DuckDB compression, measured on 51 columns: naming a method never beat the engine's own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB's own compression beat every method you can name on all 51 columns — the only lever left is your timestamp unit, worth 9.2% of the instance", "item": "https://sumimi.dev/blog/duckdb-compression/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB's own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more", "description": "DuckDB compression, measured on 51 columns: naming a method never beat the engine's own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB's own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more", "item": "https://sumimi.dev/blog/duckdb-compression/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-compression/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-compression/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-compression/">
@@ -61,7 +61,7 @@
   <div class="wrap">
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">DuckDB&#x27;s own compression beat every method you can name on all 51 columns — the only lever left is your timestamp unit, worth 9.2% of the instance</h1>
+      <h1 class="page-title">DuckDB&#x27;s own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more</h1>
       <p class="page-lede">
 <strong>Naming a DuckDB compression method never beat the engine — on all 51 columns where a comparison was possible.</strong> On the string columns the engine's own automatic pick was <strong>8× smaller than the only one you can write by hand</strong>, and on the timestamps and the UUIDs the best method you can name only tied it. The one lever that works is <strong>the unit of your timestamps</strong>: <code>TIMESTAMP_MS</code> instead of <code>TIMESTAMP</code> takes 9.2% off the instance, and no query got slower.
       </p>
@@ -155,7 +155,7 @@ That last point is worth sitting with, because it explains the result: the metho
 DuckDB's timestamp columns are <strong>bit-packed</strong>, and the width of a segment is <strong>the range of values inside it</strong>. That is the whole mechanism, and it has two consequences you can act on.
 </p>
 <p>
-<strong>One detail worth being precise about: the width is computed segment by segment, not for the whole column.</strong> A segment is a chunk of a row group's values, and <strong>each segment gets its own width from the range of the values inside that segment</strong>. The ranges are small: a row group holds on the order of 122,000 rows, and on this traffic one segment covers a few minutes of wall-clock time. A few minutes of microseconds is about 10⁸ microseconds — roughly 27 bits — and a few minutes of milliseconds is about 10⁵ milliseconds — roughly 17 bits. That is where the 31.8 bits and 21.2 bits in the table below come from, and it is why the width is not a property of the column but of the data inside each segment.
+<strong>One detail worth being precise about: the width is computed segment by segment, not for the whole column.</strong> A segment is a chunk of a row group's values, and <strong>each segment gets its own width from the range of the values inside that segment</strong>. The ranges are small: a row group holds on the order of 122,000 rows, and on this traffic one segment covers a few minutes of wall-clock time. A few minutes of microseconds is about 10⁸ microseconds — roughly 27 bits — and a few minutes of milliseconds is about 10⁵ milliseconds — roughly 17 bits. The 31.8 bits and 21.2 bits in the table below come from the range of the <strong>whole history</strong>, which is far wider than a few minutes — and that is why the width is not a property of the column but of the data inside each segment.
 </p>
 <p>
 <strong>The unit is the lever.</strong> A millisecond spans a thousand times less range than a microsecond, so a column stored in milliseconds needs ten whole bits less per value.

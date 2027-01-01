@@ -110,7 +110,7 @@ The two symptoms look unrelated. They are the same problem seen from two sides: 
 Two sentences, because you do not need the mechanism to make the decision. A row store keeps a whole record together because records get read whole — and analytics records do not get read whole: a panel reads <em>one column</em> across millions of rows and ignores the rest. And it carries a cost per row — a header, a null bitmap, alignment — plus <strong>thirty indexes</strong>, where a column store needs none of them.
 </p>
 <p>
-<strong>Where the waste actually is:</strong> not evenly spread, but in three places. The <strong>indexes</strong> are two thirds of the space. The <strong>session attributes</strong> — the referrer, the browser, the screen, the country — are kept in a <strong>separate key-value table</strong>, one row per attribute per session, which is a table of mostly-repeated short strings. And the <strong>URL and the title</strong> are stored in full on every row, so the same page path is written out again and again. Those are the three places the space goes; the mechanism behind it is in <a href="/blog/why-duckdb/">why a columnar engine</a>.
+<strong>Where the waste actually is:</strong> not evenly spread, but in three places. The <strong>indexes</strong> are most of the space — 83% on the database we measured. The <strong>session attributes</strong> — the referrer, the browser, the screen, the country — are kept in a <strong>separate key-value table</strong>, one row per attribute per session, which is a table of mostly-repeated short strings. And the <strong>URL and the title</strong> are stored in full on every row, so the same page path is written out again and again. Those are the three places the space goes; the mechanism behind it is in <a href="/blog/why-duckdb/">why a columnar engine</a>.
 </p>
 <p>
 <strong>The question stopped being which analytics tool to use and became which storage engine to use.</strong> If the same 20 GB disk could hold <strong>seventy-two years of history instead of 1.25 years</strong>, then the pruning chore would disappear — and something else would appear in its place: a history long enough to be worth reading.
@@ -127,7 +127,7 @@ Two sentences, because you do not need the mechanism to make the decision. A row
 <strong>Where the range comes from:</strong> the 85× is the marginal cost of one more row with the fixed overhead removed; the 50× still carries some of it. The other thing that moves the number is how repetitive my data was — 36.8 bytes a view on synthetic data with 5 000 URLs, 81.4 on realistic data with 50 000 long URLs, and 204.6 in the worst case where every value is unique. <strong>It is the URL and the title that decide which end I am at.</strong> The section below tells you how to find out roughly where your own site sits.
 </p>
 <p>
-<strong>These are three calibers, and none of them substitutes for another.</strong> "1.25 years became seventy-two years" is <strong>the space factor applied to one disk</strong> — how much history that disk holds; the 28× on the home page is the <strong>whole database</strong> against Umami; and the 50–85× here is the <strong>marginal</strong> cost of a row. Read each against the thing it measures.
+<strong>These are three calibers, and none of them substitutes for another.</strong> "1.25 years became seventy-two years" is <strong>the space factor applied to one disk</strong> — how much history that disk holds; the 57.5× on the home page is the <strong>whole database</strong> against Umami; and the 50–85× here is the <strong>marginal</strong> cost of a row. Read each against the thing it measures.
 </p>
 </div>
 <p>
@@ -139,7 +139,7 @@ Those numbers are three separate measurements, not one:
 <tr><th>The number</th><th>What it measures</th><th>Where it comes from</th></tr>
 </thead>
 <tbody>
-<tr><td><strong>1.25 years → seventy-two years</strong></td><td>The space factor applied to one disk — how much history that disk holds</td><td>1.25 years × the 57.5× the whole database takes</td></tr><tr><td><strong>28×</strong></td><td>The whole database against Umami</td><td>the 28× on the home page</td></tr><tr><td><strong>50× – 85×</strong></td><td>The marginal cost of a row</td><td>85× is one more row with the fixed overhead removed; 50× still carries some of it</td></tr></tbody>
+<tr><td><strong>1.25 years → seventy-two years</strong></td><td>The space factor applied to one disk — how much history that disk holds</td><td>1.25 years × the 57.5× the whole database takes</td></tr><tr><td><strong>57.5×</strong></td><td>The whole database against Umami</td><td>the 57.5× on the home page</td></tr><tr><td><strong>50× – 85×</strong></td><td>The marginal cost of a row</td><td>85× is one more row with the fixed overhead removed; 50× still carries some of it</td></tr></tbody>
 </table>
 </div>
 <p>
@@ -159,7 +159,7 @@ The second thing that moves the number is how repetitive your data is — that i
 A rough method, in three steps, using what you already have. It will not give you the 50× to two decimal places; it will tell you whether you are at the conservative end or the aggressive one, and it will tell you the number you care about: what your disk would look like afterwards.
 </p>
 <ol>
-<li><strong>Find out how much of your PostgreSQL space is indexes.</strong> That is the part that goes away entirely, and it is the same two thirds on every installation:</li>
+<li><strong>Find out how much of your PostgreSQL space is indexes.</strong> That is the part that goes away entirely, and on the database we measured it was 83%:</li>
 </ol>
 <pre><code class="language-bash">psql -c "SELECT relname,
        pg_size_pretty(pg_total_relation_size(relid)) AS total,

@@ -86,7 +86,7 @@ server.**
 ## The curve is flat: the table you size a deployment from
 
 Here is the rule first, because it is the one you size a deployment from:
-**the peak stops climbing with the traffic rate**. The table below was
+**the peak stops climbing with the traffic rate above 20 000/s**. The table below was
 measured on a **2 vCPU Linux machine**, with the peak taken from `/proc/self/status` (`VmHWM`),
 and **every row is a brand-new server** — so each row is that point's own
 peak, not a running average. Read the second column for the cost and the last
@@ -236,7 +236,7 @@ because it finished less — not because it was more frugal.
 a single-core box directly, so here is the honest derivation: the ceiling is
 set by how fast the CPU can parse requests, and the two measured ceilings are
 **about 19 700/s on two cores** and **more than 40 000/s on ten cores** —
-which is 19 700/s for two cores and about 4 000/s per core, with the ten-core
+which is 19 700/s for two cores, or about 10 000/s per core, with the ten-core
 box reaching its own limit before the CPU does. **One core is therefore about
 10 000 requests a second**, and over a real network, where the memory costs
 about a fifth more, **about 8 000/s**. Treat that as a number to plan with,

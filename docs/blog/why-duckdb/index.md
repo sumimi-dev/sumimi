@@ -284,8 +284,8 @@ without the story.
 **A later round, in a different caliber.** The numbers above are the marginal
 cost; a later round (2026-12-01, v0.7.0) measured the **whole database**
 instead, with one million visits on one machine: the same traffic took 3 406
-MB on Umami v3 + PostgreSQL, **121.9 MB on DuckDB** (28×), and **55.6 MB**
-with the archive job on (61×). The panels followed the storage — a summary
+MB on Umami v3 + PostgreSQL, **121.4 MB on DuckDB** (28×), and **50.8 MB**
+with the archive job on (67×). The panels followed the storage — a summary
 took 996 ms on PostgreSQL and 55 ms on DuckDB. The [home page](/) quotes that round; this
 post quotes the marginal cost, because that is the question it answers.
 

@@ -132,7 +132,12 @@ EAV 表有一个非常好的性质：<strong>它是窄的。</strong> 读一个�
 而它要付三笔价钱：
 </p>
 <ol>
-<li><strong>它是第二张表</strong>，于是有 join，而 join 的内存正是我们要护的那件事：400 万行时 EAV 的 join 在进程里峰值 <strong>133.2 MiB</strong>，而同一个问在没有 join 时是 <strong>39.0 MiB</strong>。（限 128 MB 与限 1 GB 一样快 —— 都是 50 ms —— 落盘溢写的门槛在这个量级还没到。）</li>
+<li><strong>它是第二张表</strong>，于是有 join，而 join 的内存正是我们要护的那件事：400 万行时 EAV 的 join 在进程里峰值 <strong>133.2 MiB</strong>，而同一个问在没有 join 时是 <strong>39.0 MiB</strong>。（限 128 MB 与限 1 GB 一样快 —— 都是 50 ms —— 峰值越过了 128 MB 那一档，</li>
+</ol>
+<p>
+溢写没有让它变慢。）
+</p>
+<ol>
 <li><strong>它被写两遍</strong> —— 事件行与属性行。</li>
 <li><strong>它大</strong>：属性那部分是 <strong>13,880,845 B</strong>，而同样的属性放进三个 map 列是 <strong>375,063 B</strong> —— <strong>小 97%</strong>。</li>
 </ol>
@@ -274,7 +279,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 </table>
 </div>
 <p>
-中间那一行在两个体积与两个过滤上都赢。<strong>一个整数答两个问题</strong>（「有没有属性」= <code>&gt; 0</code>，「哪一层」= <code>= 2</code>）—— <strong>属性散着的时候，那比两条过滤快 25.5%</strong>（一条过滤对两条过滤）。（聚着的时候两者持平。）代价：<code>has_props</code> 不再是布尔，文档要写死 0-3 这个取值范围。
+中间那一行在两个体积与两个过滤上都赢。<strong>一个整数答两个问题</strong>（「有没有属性」= <code>&gt; 0</code>，「哪一层」= <code>= 2</code>）—— <strong>属性散着的时候，那一条「有没有属性」的过滤快 25.5%</strong>（1.61 ms 对 1.20 ms），<strong>两条过滤加起来快 17%</strong>（2.70 ms 对 2.23 ms）。（聚着的时候两者持平。）代价：<code>has_props</code> 不再是布尔，文档要写死 0-3 这个取值范围。
 </p>
 <p>
 <strong>还有一条机制定了那个布局</strong>：<strong>被筛的那一维必须自己一列、取值范围要小</strong>。把它打包进别的列的位里，过滤就退化成<strong>位测试</strong>，而行组跳不掉：<code>(x &amp; 3) = 2</code> 要 1.42 ms，<code>x = 2</code> 要 1.03 ms —— <strong>慢 38%</strong>。

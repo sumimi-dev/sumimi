@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</title>
+<title>一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</title>
 <meta name="description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
+<meta property="og:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
 <meta property="og:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
+<meta name="twitter:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
 <meta name="twitter:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
@@ -61,7 +61,7 @@
   <div class="wrap">
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-06">2026 年 11 月 6 日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</h1>
+      <h1 class="page-title">一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</h1>
       <p class="page-lede">
 <strong>你的分析盘能留多少历史，是存储引擎决定的：多一次页面浏览，在 PostgreSQL 上要 4 750 字节，在列式引擎上只要 55.6 字节 —— 合成数据上 85 倍，真实站点上大约 50 倍。</strong>换成列式引擎不用改你的前端与埋点脚本 —— 我们实现了 Umami 的接口，同一段脚本照样能用。变的是空间，而这个差别决定了小块盘上是装一年的历史还是装一个月。它既不是压缩带来的，也不单是列式布局带来的。行是同样的行，26 个字段也是同样的字段，换的只是存储。
       </p>
@@ -250,7 +250,7 @@ DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min �
 同一个题目下的另一篇：<a href="/zh/blog/how-much-traffic/">一台 512 MB / 1 vCPU 的服务器能接多少流量</a> 是另一次实测 —— 内存那条规则、三台机器，以及量测里的坑。要看表不要故事，翻 <a href="/zh/memory/">内存与容量</a> 那一份参考。
 </p>
 <p>
-<strong>后来还有一轮，量的是另一种口径。</strong>上面的数是边际成本；后来一轮实测（2026-12-01，v0.7.0）量的是<strong>整个数据库</strong>，在一台机器上灌了一百万次访问：同样的流量在 Umami v3 + PostgreSQL 上占 3 406 MB，在 DuckDB 上是 <strong>121.9 MB</strong>（28 倍），开了归档作业是 <strong>55.6 MB</strong>（61 倍）。面板跟着存储走 —— 一次汇总在 PostgreSQL 上要 996 ms，在 DuckDB 上 55 ms。<a href="/zh/">首页</a> 引的是那一轮；这一篇引的是边际成本，因为它回答的是这个问题。
+<strong>后来还有一轮，量的是另一种口径。</strong>上面的数是边际成本；后来一轮实测（2026-12-01，v0.7.0）量的是<strong>整个数据库</strong>，在一台机器上灌了一百万次访问：同样的流量在 Umami v3 + PostgreSQL 上占 3 406 MB，在 DuckDB 上是 <strong>121.4 MB</strong>（28 倍），开了归档作业是 <strong>50.8 MB</strong>（67 倍）。面板跟着存储走 —— 一次汇总在 PostgreSQL 上要 996 ms，在 DuckDB 上 55 ms。<a href="/zh/">首页</a> 引的是那一轮；这一篇引的是边际成本，因为它回答的是这个问题。
 </p>
 <p>
 <strong>记住这一句：要量的是边际成本，不是文件大小 —— 只有斜率，两个存储的数才可比。</strong>

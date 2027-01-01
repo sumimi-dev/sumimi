@@ -306,7 +306,7 @@ make.**
 - **The imported rows land in the cold tier**, as a standard Iceberg table;
   **the hot tier's file does not hold them**. So **your reports read across two
   places**.
-- **Whether your cold tier is on** — look at `SUMIMI_COLD_INTERVAL_SECS` (default `0`, i.e. off). **The
+- **Whether your cold tier is on** — look at `SUMIMI_COLD_INTERVAL_SECS` (default `3600`, i.e. on). **The
   migration path does not depend on it**: the imported rows go into the cold
   tier regardless of the sealing job.
 - **How many rows you have** — the row counts of your umami `session` and `website_event` tables

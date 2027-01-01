@@ -262,7 +262,7 @@
 <h3>一 · 我怎么知道我的库会落在哪</h3>
 <ul>
 <li><strong>导入的行落在冷层</strong>，是一张标准的 Iceberg 表；<strong>热层那个文件里没有它们</strong>。所以<strong>你的报表要跨两个地方读</strong>。</li>
-<li><strong>你的冷层开着没有</strong> —— 看 <code>SUMIMI_COLD_INTERVAL_SECS</code>（默认 <code>0</code>，也就是关）。<strong>不过迁移这条路不受它管 </strong>：导进来的行落在冷层里，与封口作业无关。</li>
+<li><strong>你的冷层开着没有</strong> —— 看 <code>SUMIMI_COLD_INTERVAL_SECS</code>（默认 <code>3600</code>，也就是开）。<strong>不过迁移这条路不受它管 </strong>：导进来的行落在冷层里，与封口作业无关。</li>
 <li><strong>你有多少行</strong> —— 你的 umami 库里 <code>session</code> 表与 <code>website_event</code> 表的行数，乘一下就是它会变成多大。</li>
 </ul>
 <h3>二 · 搬完拿什么验</h3>

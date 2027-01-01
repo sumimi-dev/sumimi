@@ -140,7 +140,7 @@ The key order is worth <strong>about a tenth</strong> of the file it applies to 
 <li><strong>1.58× on the ClickHouse side</strong> — its own file at 80.0 MB against our Parquet cold tier's 50.6 MB, on the same rows.**Those two numbers come from different rounds. Every number below says which</li>
 </ul>
 <p>
-round it came from.<strong> The 80.0 MB and the 50.6 MB are the </strong>current-schema round<strong>: the column store measured with the product's <a href="#where-the-difference-sits-column-by-column">current column layout</a> and the archive job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first table are the </strong>four-way comparison round** — the same instance measured again in a later round, on the current product schema, with the archive job's own Parquet shards. The later round's numbers are the smaller ones, because the schema changed between the two rounds. Anywhere a number appears below, the round it came from is named.
+round it came from.<strong> The 80.0 MB and the 50.6 MB are from the </strong>round that measured the key change<strong>: the column store measured with the product's <a href="#where-the-difference-sits-column-by-column">current column layout</a> and the archive job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first table are the </strong>key-change round** — the same instance measured again in a later round, on the current product schema, with the archive job's own Parquet shards. The later round's numbers are the smaller ones, because the schema changed between the two rounds. Anywhere a number appears below, the round it came from is named.
 </p>
 <p>
 That number is what the trick is worth, and applying it to the Parquet side is what closed the storage gap: <strong>50.8 MB against 65.7 MB</strong> for ClickHouse, and against 92.3 MB for the same engine driven by another product. Not by switching engines — by giving the rows the same key.
@@ -386,8 +386,8 @@ A 40 GB disk with 10 000 page views a day holds about <strong>eight years</stron
 <h2>What these numbers do and do not cover</h2>
 <ul>
 <li><strong>One dataset, one machine</strong>: 2,767,665 rows · 56 columns · three sites · DuckDB 2.0.1 (macOS / arm64).</li>
-<li><strong>Two rounds, and they are named where they appear</strong>: the four-way comparison (55.7 MB, 65.7 MB, 121.4 MB, 50.8 MB) and the current-schema run (80.0 MB against 50.6 MB, 28.9 B/row for ClickHouse). The second has the current schema and is not comparable with the first line by line.</li>
-<li>The Parquet side was written with ZSTD; the DuckDB side uses the engine's own per-column choices.</li>
+<li><strong>Two rounds, and they are named where they appear</strong>: the key-change round (55.7 MB → 50.6 MB, ClickHouse 80.0 MB at 28.9 B/row) and the four-way comparison (55.7 MB, 65.7 MB, 121.4 MB, 50.8 MB). The two share the dataset but not the schema, so they are not comparable line by line.</li>
+<li>The Parquet side was written with ZSTD at its default level (level 9 gives 47.6 MB, 0.9 MB smaller); the DuckDB side uses the engine's own per-column choices.</li>
 <li><strong>Which internal step frees the blocks, we did not establish</strong> — the appender's row-group handling, or the WAL checkpoint. What we do know: <strong>a rewrite gives them back and a bigger batch does not</strong>.</li>
 <li>The method is written up in <a href="/blog/version-by-version/">version by version</a>; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05"><code>benchmarks/duckdb-vs-clickhouse-sort-key-2026-12-05</code></a> folder of the public repository.</li>
 </ul>

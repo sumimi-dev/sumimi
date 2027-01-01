@@ -17,25 +17,26 @@ lede: **On an instance that is written all the time, the write path is where the
   dashboard you open once a day, a report you run from a cron job. For that
   shape the write side is where the time goes, and the write side is the faster
   half of the two engines.
-- **Who is not affected:** sites whose panel is read all day — a wallboard, or a
-  team watching it while they work — and small sites whose traffic is a steady
+- **Who is not affected:** sites whose panel is read all day — a wallboard, or
+  a team watching it while they work — and small sites whose traffic is a steady
   trickle rather than bursts. For the first group the read is what people feel;
   for the second, the difference between 5.3 and 19.6 µs a row is a rounding
   error next to the disk.
-- **Where it stands:** we built the setup, measured it, and did not put it into
-  production. The idea did land: it is the cold tier you are running today, and
-  **the write path is where the remaining knob is**.
+- **Where it stands:** we built the setup, measured it, and did not put it
+  into production. The idea did land: it is the cold tier you are running today,
+  and **the write path is where the remaining knob is**.
 
 ## The write is the bill you pay first: SQLite writes 3.2–4.2× faster and holds six times less memory
 
 If your site writes a lot and reads little, or your machine has little memory
-and a tight disk, **the write is always the bill you pay first.** We measured
-SQLite writing 3.2–4.2× faster than DuckDB while holding six times less memory
-under load — and reading 15× slower. Put those two numbers next to each other
-and one idea follows naturally.
+and a tight disk, **the write is always the bill you pay first.** We
+measured SQLite writing 3.2–4.2× faster than DuckDB while holding six times
+less memory under load — and reading 15× slower. Put those two numbers next to
+each other and one idea follows naturally.
 
 **The sentence the experiment gave us: the storage layer can be solved by
-Parquet-ifying it.** — which later became the cold tier you are running today.
+Parquet-ifying it.** — which later became the cold tier you are running
+today.
 
 This post covers three things: what that setup looks like, what we measured,
 and why we did not put it into production.
@@ -60,8 +61,8 @@ engine reading a columnar file" (that road — a SQLite virtual table over
 Parquet — we measured and dropped); it is **a columnar engine reading a row
 store's file.**
 
-And the reason it could work at all: **DuckDB's SQLite extension is already in
-our binary.** `sqlite_scanner` is one of DuckDB 2.0's core extensions, so **nothing to
+And the reason it could work at all: **DuckDB's SQLite extension is already
+in our binary.** `sqlite_scanner` is one of DuckDB 2.0's core extensions, so **nothing to
 install, nothing to ship, and the join is one DuckDB query.**
 
 **Nothing has to be installed: DuckDB's SQLite extension is already in the
@@ -72,8 +73,8 @@ binary.**
 ### ① SQLite is the fastest writer of the four
 
 The same data, the same machine. This is the *aligned tier* — **the tier is
-the measurement setup**: a set of data and a set of knobs that every engine is
-given identically, so their numbers can be read side by side. ("Tier" here
+the measurement setup**: a set of data and a set of knobs that every engine
+is given identically, so their numbers can be read side by side. ("Tier" here
 means "which measurement configuration", not "a level of service" — there are
 three of them across this blog: full, default and aligned.) This is the
 aligned one, where the engines were all given the same shape of work:
@@ -85,12 +86,12 @@ aligned one, where the engines were all given the same shape of work:
 | DuckDB | 19,352 ms | 78,837 ms | 98,189 ms |
 | ClickHouse | 30,858 ms | 914,723 ms | 945,581 ms |
 
-**SQLite writes 3.2–4.2× faster than DuckDB** (4.2× on the bulk load, 3.2× on
-the small batches), and it holds **six times less memory** under load — the
-write peak at 20,000/s is **33 MB against DuckDB's 214 MB**. **The history is
-a different row of the same ledger: three years of history on the disk is 372
-MB against DuckDB's 3,086 MB.** **"Push the write down as far as it goes" —
-SQLite already had that half.**
+**SQLite writes 3.2–4.2× faster than DuckDB** (4.2× on the bulk load, 3.2×
+on the small batches), and it holds **six times less memory** under load —
+the write peak at 20,000/s is **33 MB against DuckDB's 214 MB**. **The
+history is a different row of the same ledger: three years of history on the
+disk is 372 MB against DuckDB's 3,086 MB.** **"Push the write down as far as
+it goes" — SQLite already had that half.**
 
 ### ② The history half is the cheapest we have
 
@@ -107,37 +108,39 @@ in doubt.
 
 **This section is the mechanism the rest of the design hangs on.**
 
-**Two words first, because the whole section rests on them.** A **checkpoint**
-is the moment an engine takes what it has buffered in memory and writes it out
-as a finished, compressed block — the flush that turns loose rows into stored
-data. **A row group** is that block: DuckDB stores a column store in chunks of
-rows (about 122,880 rows each), and each chunk is compressed as a unit. So
-"compress the row groups" means "write out the buffered rows, compressed".
+**Two words first, because the whole section rests on them.** A
+**checkpoint** is the moment an engine takes what it has buffered in memory
+and writes it out as a finished, compressed block — the flush that turns loose
+rows into stored data. **A row group** is that block: DuckDB stores a column
+store in chunks of rows (about 122,880 rows each), and each chunk is
+compressed as a unit. So "compress the row groups" means "write out the
+buffered rows, compressed".
 
 **Today**: DuckDB is both the hot store and the query engine, so every batch
 pays part of a checkpoint (the write-ahead log reaches 16 MB, then the engine
 checkpoints, which compresses the row groups) — **14–30 µs a row.**
 
-**In the mode**: SQLite is the hot store — the write is a WAL append, **no row
-groups are compressed** — so it is **5.7 µs a row**, and **exporting to
-Parquet *is* the checkpoint** (the rows are compressed into columnar,
-append-only shards). **It is a batch job, not on the write path**, so **the
-write path never pays the checkpoint's cost at all.**
+**In the mode**: SQLite is the hot store — the write is a WAL append, **no
+row groups are compressed** — so it is **5.7 µs a row**, and **exporting
+to Parquet *is* the checkpoint** (the rows are compressed into columnar,
+append-only shards). **It is a batch job, not on the write path**, so
+**the write path never pays the checkpoint's cost at all.**
 
-**The two accounts line up**: the write path goes from **30 µs/row** down to
-**5.7 µs/row**, and the checkpoint moves into a batch job at **3.8 µs/row**
-(measured: sealing 2,767,665 rows into the cold tier took 10.4 s). **Both
-roads together come to 9.5 µs/row — less than a third of today's 30 µs/row.**
+**The two accounts line up**: the write path goes from **30 µs/row** down
+to **5.7 µs/row**, and the checkpoint moves into a batch job at **3.8
+µs/row** (measured: sealing 2,767,665 rows into the cold tier took 10.4 s).
+**Both roads together come to 9.5 µs/row — less than a third of today's 30
+µs/row.**
 
 **One note on the numbers, because they come from two different rounds, and
-this is the one place a reader can trip.** The `14–30 µs` and `5.7 µs` in this section are
-from the round that measured the mode itself, and the account above is **that
-round's 30 → 9.5**. The table of knobs further down is from a **separate
-round** that measured the write path on its own (five runs, median of each),
-and its account is **19.6 → 9.1**. The same quantity lands close in both —
-DuckDB's write at **19.6 µs/row** there, SQLite at **5.3** — but they are not
-the same measurement, so do not subtract one from the other, and do not mix
-the two rounds' numbers in one sum.
+this is the one place a reader can trip.** The `14–30 µs` and `5.7 µs` in this section
+are from the round that measured the mode itself, and the account above is
+**that round's 30 → 9.5**. The table of knobs further down is from a
+**separate round** that measured the write path on its own (five runs,
+median of each), and its account is **19.6 → 9.1**. The same quantity lands
+close in both — DuckDB's write at **19.6 µs/row** there, SQLite at
+**5.3** — but they are not the same measurement, so do not subtract one
+from the other, and do not mix the two rounds' numbers in one sum.
 
 And there is a second consequence, which is the deeper one: **the shards are
 Parquet** — real storage, 52.9 MB for 2.77M rows — so **the hot copy is
@@ -149,8 +152,8 @@ And the reads have **one** path: DuckDB reads both sides in one query, so
 
 ### And the knobs on DuckDB's side
 
-Every knob on DuckDB's side of the mode, and what it buys per row. **This is a
-separate round from the section above** — it measures the write path on its
+Every knob on DuckDB's side of the mode, and what it buys per row. **This is
+a separate round from the section above** — it measures the write path on its
 own, with the same 2,767,665 rows and the product's own write path, five runs
 each with the median taken, one process per variant. The unit is
 **microseconds per row written**: lower is faster.
@@ -158,22 +161,23 @@ each with the median taken, one process per variant. The unit is
 | what is being measured | µs/row | what else it did |
 | --- | --- | --- |
 | **DuckDB as it runs today** (write-ahead log 16 MB, compression on) | 19.6 | every batch pays part of a checkpoint |
-| **the same, with the WAL's knob turned** (the log may grow to 256 MB before it checkpoints) | **14.4** | **27% faster, and 8% smaller on the disk** |
+| **the same, with the WAL's knob turned** (`checkpoint_threshold` at 256 MB, so the log may grow to 256 MB before it checkpoints) | **14.4** | **27% faster, and 8% smaller on the disk** |
 | **the same, with compression turned off** | 19.4 | **the write time does not change at all — and the file is 7.6× bigger** |
 | **SQLite instead** (a different store, not a different knob) | 5.3 | the write is just a WAL append |
 
 **Compression is not that account**, and **the knobs only buy 27%** — so
-**SQLite is still 3.7× faster** than DuckDB as it runs today (19.6 against 5.3
-µs/row), or **2.7× faster** than the WAL knob turned (14.4 against 5.3). **To
-get faster you have to move the checkpoint off the write path**, which is
-exactly what the export is.
+**SQLite is still 3.7× faster** than DuckDB as it runs today (19.6 against
+5.3 µs/row), or **2.7× faster** than the WAL knob turned (14.4 against 5.3).
+**To get faster you have to move the checkpoint off the write path**, which
+is exactly what the export is.
 
-**And the same arithmetic, in this round's numbers:** SQLite's write at **5.3
-µs/row** plus the export at **3.8 µs/row** is **9.1 µs/row** — against
-DuckDB's **19.6 µs/row** today. That is the whole trade in one line: **the two
-roads together are less than half of today's one.** **This is the second
-round's account (19.6 → 9.1); the one in section ③ is the first round's (30 →
-9.5).**
+**This one adds two rounds together:** SQLite's write at **5.3 µs/row** is
+this round's number and the export's **3.8 µs/row** comes from the round
+that measured the export — so the **9.1 µs/row** is an estimate, not one
+measurement. — against DuckDB's **19.6 µs/row** today. That is the whole
+trade in one line: **the two roads together are less than half of today's
+one.** **This is the second round's account (19.6 → 9.1); the one in
+section ③ is the first round's (30 → 9.5).**
 
 **The mechanism behind both is the same sentence — the export is the
 checkpoint.**
@@ -183,25 +187,25 @@ checkpoint.**
 **There are two reasons, and neither of them is about performance — they are
 about the shape of the design.**
 
-1. **The checkpoint choice matters a lot.** Every knob on DuckDB's side buys 27%
-  at most, and the export frequency, the hot copy's size and the sealing's cost
-  all have to line up. **It is a design with several dials, and each one is a
-  decision** — so **in this mode the write performance's headroom is eaten by
-  the checkpoint's design.**
-2. **SQLite's shortcomings are too obvious for hot data and for custom queries.**
-  Its reads are **15× slower** (a summary: 1,714 ms against DuckDB's 114 ms),
-  and **that is not fixable with a knob**: indexes cover the **regular**
-  queries, but **a custom query is very hard to accelerate with indexes** — and
-  **reports *are* custom queries** (any combination of filters and groupings).
-  **That is the price of assuming we cannot know in advance what people will
-  ask.**
+1. **The checkpoint choice matters a lot.** Every knob on DuckDB's side buys
+  27% at most, and the export frequency, the hot copy's size and the sealing's
+  cost all have to line up. **It is a design with several dials, and each one
+  is a decision** — so **in this mode the write performance's headroom is
+  eaten by the checkpoint's design.**
+2. **SQLite's shortcomings are too obvious for hot data and for custom
+  queries.** Its reads are **15× slower** (a summary: 1,714 ms against
+  DuckDB's 114 ms), and **that is not fixable with a knob**: indexes cover the
+  **regular** queries, but **a custom query is very hard to accelerate with
+  indexes** — and **reports *are* custom queries** (any combination of
+  filters and groupings). **That is the price of assuming we cannot know in
+  advance what people will ask.**
 
 There are two engineering matters on top of those: **the setup has to export
 the history to Parquet continuously**, which is not free; and SQLite is **a
 single writer** — fine for one collector, not for many, so a deployment
-hosting many sites is not obviously this shape. And **the timings are built on
-"a lot of data arriving in a short time"**, which the real data flow may not
-look like.
+hosting many sites is not obviously this shape. And **the timings are built
+on "a lot of data arriving in a short time"**, which the real data flow may
+not look like.
 
 
 **We did not ship it because of the shape of the design, not its speed — the
@@ -220,27 +224,27 @@ read is a person waiting for a page.
 
 **So the trade is: the write path is allowed to be slow, and the read path is
 not.** A visitor's event can take 30 µs to write; nobody notices. A panel's
-summary cannot take 1,860 ms (the PostgreSQL figure); everybody notices. **The
-answer is DuckDB rather than SQLite, and the reason is the read** — SQLite
-writes 3.7× faster (against DuckDB as it runs today) and holds six times less
-memory, and its read is 15× slower, and on a site where people open the panel
-all day long, 15× slower on the read is the one that shows up.
+summary cannot take 1,860 ms (the PostgreSQL figure); everybody notices.
+**The answer is DuckDB rather than SQLite, and the reason is the read** —
+SQLite writes 3.7× faster (against DuckDB as it runs today) and holds six
+times less memory, and its read is 15× slower, and on a site where people open
+the panel all day long, 15× slower on the read is the one that shows up.
 
 **And here is where your site may be different, in both directions.**
 
-- **If your panel is read rarely and written steadily** — a dashboard you check
-  once a day, a report you run from a cron job — then **the 15× barely
+- **If your panel is read rarely and written steadily** — a dashboard you
+  check once a day, a report you run from a cron job — then **the 15× barely
   registers**, and the write side's 4× and the six times less memory are the
   whole story. That is the regime this mode was built for, and it is why the
   numbers are good.
 - **If your panel is read constantly** — a wallboard, or a team looking at it
   while they work — the read side dominates and DuckDB's advantage widens.
-- **If your traffic is a steady trickle rather than bursts**, the write timings
-  in this article do not apply to you as written: they were measured with a lot
-  of data arriving in a short time. **A small, steady site is not obviously a
-  case where either engine is the wrong one** — at that scale the difference
-  between 5.3 and 19.6 µs a row is a rounding error next to the disk you are
-  reading from.
+- **If your traffic is a steady trickle rather than bursts**, the write
+  timings in this article do not apply to you as written: they were measured
+  with a lot of data arriving in a short time. **A small, steady site is not
+  obviously a case where either engine is the wrong one** — at that scale the
+  difference between 5.3 and 19.6 µs a row is a rounding error next to the disk
+  you are reading from.
 
 **One more thing this changes:** the mode needs the export to run on a
 schedule, and that schedule is a decision you have to make and keep. Every
@@ -264,12 +268,12 @@ tier**, and **the hybrid was the road to it.**
 
 **In other words, the DuckDB + Parquet cold tier you use today is the landed
 version of that idea** — except the hot half is still DuckDB rather than
-SQLite. The experiment did not save you anything by itself; **it turned "which
-costs can be deferred" into a rule.**
+SQLite. The experiment did not save you anything by itself; **it turned
+"which costs can be deferred" into a rule.**
 
 And SQLite stayed in the product for the thing it was actually good at: **our
-management metadata**, plus the observation that it is the **fastest writer we
-have** — which is a fact worth knowing, whatever we build on it.
+management metadata**, plus the observation that it is the **fastest writer
+we have** — which is a fact worth knowing, whatever we build on it.
 
 **That is the cold tier you run today, with DuckDB still on the hot side.**
 
@@ -287,9 +291,9 @@ identical.
 The method is written out in this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder
 of the public repository.
 
-**Four separate rounds, and every comparison in this post is valid only inside
-its own round — which is why the write path reads 14–30 µs/row in one section
-and 19.6 µs/row in another.**
+**Four separate rounds, and every comparison in this post is valid only
+inside its own round — which is why the write path reads 14–30 µs/row in one
+section and 19.6 µs/row in another.**
 
 ## What you can check yourself: three checks on your own instance
 
@@ -314,25 +318,25 @@ sumimi config
 ### 2 · Does every write flush on its own?
 
 **The check:** look at how often your collector flushes. `SUMIMI_FLUSH_INTERVAL_SECS` and `SUMIMI_MAX_BATCH` in the
-environment file set it. **Where that file is depends on how you run Sumimi**:
-under systemd it is the unit's `EnvironmentFile=` line — the shipped deployment points it at
-`/etc/sumimi/sumimi.env` — and under Docker Compose it is the service's `environment:` block. **The mechanism
-here says that the cost of a write is partly a fixed per-batch cost** — the
-engine's own flush of what it has buffered. If your batches are very small,
-you pay that fixed cost very often. That is the knob this article is really
-about, and it is worth measuring on your own traffic before you change
-anything else.
+environment file set it. **Where that file is depends on how you run
+Sumimi**: under systemd it is the unit's `EnvironmentFile=` line — the shipped deployment
+points it at `/etc/sumimi/sumimi.env` — and under Docker Compose it is the service's `environment:` block.
+**The mechanism here says that the cost of a write is partly a fixed
+per-batch cost** — the engine's own flush of what it has buffered. If your
+batches are very small, you pay that fixed cost very often. That is the knob
+this article is really about, and it is worth measuring on your own traffic
+before you change anything else.
 
 ### 3 · What is your read/write ratio, in numbers?
 
 **The check:** two numbers from your own panel:
 
-- **the writes** — the events per day, or the requests per second your collector
-  handles. Run `sumimi summary <website-id> --from 7d` against a copy of the database and it gives you the visits;
-  **the events are not in the main file** — they are in the site's own file
-  under `sumimi/data.duckdb.sites/` (`s_<id>_<hash>.duckdb`), so pick that file and count its rows.
-- **the reads** — how many people open the panel, and how often. This one is not
-  in the product, because the product cannot see it. Count it yourself: the
+- **the writes** — the events per day, or the requests per second your
+  collector handles. Run `sumimi summary <website-id> --from 7d` against a copy of the database and it gives you the
+  visits; **the events are not in the main file** — they are in the site's own
+  file under `sumimi/data.duckdb.sites/` (`s_<id>_<hash>.duckdb`), so pick that file and count its rows.
+- **the reads** — how many people open the panel, and how often. This one is
+  not in the product, because the product cannot see it. Count it yourself: the
   panel's own access log, or the reverse proxy's.
 
 ```bash
@@ -346,19 +350,19 @@ dashboard you check once a day, a report from a cron job — then **the write
 side is where the time goes, and the 4× and the six times less memory are
 worth having.** If your panel is open all day, then the read is what people
 feel, and that is what today's setup is tuned for. **Neither of those two
-answers needs the hybrid setup** — it needs the right knob, and the knob is on
-the write path.
+answers needs the hybrid setup** — it needs the right knob, and the knob is
+on the write path.
 
-**One thing to check before you trust any of it:** the timings in this article
-were measured with a lot of data arriving in a short time. **Measure yours
-with your own traffic** before you conclude that the write path is your
+**One thing to check before you trust any of it:** the timings in this
+article were measured with a lot of data arriving in a short time. **Measure
+yours with your own traffic** before you conclude that the write path is your
 problem. The [CLI reference](/cli/) has the commands; [the four backends](/blog/why-four-backends/) has the per-backend numbers, if what
 you need is to change the engine rather than the shape.
 
 **Now, on your own instance:** run the three checks above — start with `sumimi config`,
 then count your events against a copy of the database, then count your panel
-opens in the panel's own access log or the reverse proxy's. **That ratio tells
-you which side to fix, and the knob is on the write path.**
+opens in the panel's own access log or the reverse proxy's. **That ratio
+tells you which side to fix, and the knob is on the write path.**
 
 ---
 

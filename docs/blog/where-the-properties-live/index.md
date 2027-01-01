@@ -123,7 +123,7 @@ And it has three prices:
   we were trying to protect: at 4 million rows the EAV join peaked at **133.2
   MiB** in the process, against **39.0 MiB** for the same question without the
   join. (The 128 MB limit and the 1 GB limit were equally fast — 50 ms — so the
-  spill threshold is not in reach at this scale yet.)
+  peak went past the 128 MB line, and the spill did not make it slower.)
 2. **It is written twice** — the event row *and* the property row.
 3. **It is big**: the properties' part is **13,880,845 B** against **375,063 B**
   for the same properties in three map columns — **97% smaller**.
@@ -320,7 +320,8 @@ properties, the properties scattered):
 
 The middle row is the winner on both sizes and both filters. **One integer
 answers two questions** — "has properties" is `> 0`, "which level" is `= 2` — and
-**that is 25.5% faster than two filters** (one filter against two) when the
+**that one filter is 25.5% faster** (1.61 ms against 1.20 ms), and the two
+together are 17% faster (2.70 ms against 2.23 ms) when the
 properties are scattered. (When they are clustered, the two are equal.) The
 price: `has_props` is no longer a boolean, and the docs have to fix the 0-3 range of
 values.

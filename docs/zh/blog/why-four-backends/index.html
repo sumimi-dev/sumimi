@@ -196,6 +196,24 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 </table>
 </div>
 <p>
+<em>（这张表的数是 MiB；别的文章里写成 1.8 MB 与 77 MB 的是同一个数换算成 MB 之后的样子。）</em>
+</p>
+<p>
+| --- | --- | --- |
+</p>
+<p>
+| <strong>100 次</strong> | <strong>约 1.7 MB</strong> | <strong>约 0.73 MB</strong> |
+</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th><strong>10 000 次</strong></th><th><strong>约 174 MB</strong></th><th><strong>约 73 MB</strong></th></tr>
+</thead>
+<tbody>
+</tbody>
+</table>
+</div>
+<p>
 算的是<strong>行本身占的盘</strong>，不含索引、不含 SQLite 的管理元数据、不含日志，也<strong> 不含你自己写的那些不算浏览的浏览量</strong>。你现在有多少页面浏览，面板上就有那个数；乘上去就是一年。<strong>40 GB 的盘、按每浏览 50 字节算，撑得住一年 220 万次页面浏览的流量</strong>（每天约 6 000 次）<strong>（不开冷层）</strong>，开冷层则是约 520 万次。
 </p>
 <p>

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost</title>
+<title>The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost</title>
 <meta name="description" content="Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.">
 <link rel="canonical" href="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost">
+<meta property="og:title" content="The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost">
 <meta property="og:description" content="Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.">
 <meta property="og:url" content="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost">
+<meta name="twitter:title" content="The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost">
 <meta name="twitter:description" content="Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost", "description": "Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost", "description": "Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/version-by-version/">
@@ -61,7 +61,7 @@
   <div class="wrap">
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
-      <h1 class="page-title">The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost</h1>
+      <h1 class="page-title">The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost</h1>
       <p class="page-lede">
 <strong>Between v0.5 and v0.8 every release changed one thing about the shape of the data (v0.8 changed more than one), and each change was measured before it was made: on the same traffic and the same disk the event row went from 44.44 bytes to 16.26 bytes, −63%.</strong> This is the running ledger of that: <strong>v0.5 → v0.8</strong>, five versions, the bytes each one took off the disk and the price each one charged — including the change that made things worse. <strong>The version you are running today you can look up yourself</strong>: every row carries it in the <code>ver</code> column (the same column this page keeps coming back to).
       </p>
@@ -145,7 +145,7 @@ The same release brought the <strong>archive</strong> — the Parquet cold tier,
 The properties had been a table of their own: one row per property, with the key and the value in columns. v0.7 put them in the event row as <strong>three map columns</strong> (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>) and deleted the table.
 </p>
 <p>
-The same 100 million events, the same properties, the same machine. Read the last row: it is the one that got worse.
+The same 1 million events, the same properties, the same machine. Read the last row: it is the one that got worse.
 </p>
 <div class="table-wrap">
 <table>

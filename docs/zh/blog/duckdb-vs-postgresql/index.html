@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB</title>
+<title>同一份流量在 PostgreSQL 上要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB</title>
 <meta name="description" content="同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms。差别在哪。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB">
+<meta property="og:title" content="同一份流量在 PostgreSQL 上要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB">
 <meta property="og:description" content="同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms。差别在哪。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB">
+<meta name="twitter:title" content="同一份流量在 PostgreSQL 上要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB">
 <meta name="twitter:description" content="同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms。差别在哪。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB", "description": "同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms。差别在哪。", "url": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}, "datePublished": "2026-11-26", "dateModified": "2026-11-26", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB", "item": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "同一份流量在 PostgreSQL 上要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB", "description": "同一批 2,767,665 行事件：DuckDB 50.8 MB，PostgreSQL 1,110.6 MB；summary 114 ms 对 1,860 ms。差别在哪。", "url": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}, "datePublished": "2026-11-26", "dateModified": "2026-11-26", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "同一份流量在 PostgreSQL 上要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB", "item": "https://sumimi.dev/zh/blog/duckdb-vs-postgresql/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-vs-postgresql/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-vs-postgresql/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-vs-postgresql/">
@@ -61,7 +61,7 @@
   <div class="wrap">
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-26">2026 年 11 月 26 日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">同一份流量，PostgreSQL 要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB</h1>
+      <h1 class="page-title">同一份流量在 PostgreSQL 上要多花 22 倍的盘 —— 每天 10 000 次访问，一年历史在 DuckDB 是 185 MB，在 PostgreSQL 是 4 GB</h1>
       <p class="page-lede">
 <strong>同一份流量，装进 PostgreSQL 要多花 22 倍的盘 —— 同样那 2,767,665 行事件，DuckDB 是 50.8 MB，PostgreSQL 是 1,110.6 MB；一个 summary 查询一边 114 ms、一边 1,860 ms。</strong> 一个数据集 · 七种存储 · 同一台机器 · 一轮量完。这笔取舍只有一个例外，而且是面板感觉不到的那个：批量写 PostgreSQL 快 3 倍。这一篇讲那笔差从哪儿来，好让你在选存储之前，先能按自己的流量估出它。
       </p>
@@ -148,7 +148,7 @@ PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页�
 <li><strong>行不被聚起来。</strong> 没有「同一个字符串，四万次」那样的列段（列段就是某一列的一段值，列式存储压的就是它）—— 只有「一行，按顺序」那样的堆页。</li>
 </ol>
 <p>
-最能说明问题的那个数，说的是<strong>那一列 id</strong> —— 也就是「这一行属于哪个会话、哪一次访问」的那一列。写它有两种写法，体积不一样。写成<strong>随机的 UUID</strong>（36 个字符，按字节存是 16 字节）它压不动，因为每次都不一样。写成<strong>计数器</strong> —— 一个往上数的数，1、2、3…… —— 它就压得动，因为这一列里反复是那几个值。
+最能说明问题的那个数，说的是<strong>那一列 id</strong> —— 也就是「这一行属于哪个会话、哪一次访问」的那一列。写它有两种写法，体积不一样。写成<strong>随机的 UUID</strong>（36 个字符，按字节存是 16 字节）它压不动，因为每次都不一样。写成<strong>计数器</strong> —— 一个往上数的数，1、2、3…… —— 它就压得动，因为值是连续的，位打包用不了几个位。
 </p>
 <p>
 <strong>怎么知道自己有没有它：</strong> 看自己表结构里那一列 id。如果它是 UUID、十六进制字符串，或者别的看起来随机的东西（<code>3f9a2c81-…</code>），那是贵的那一种；如果是一个往上数的小整数 —— <code>1</code>、<code>2</code>、<code>3</code>，同一个会话里连着一串 <code>4</code> —— 那是便宜的那一种。在我们这个产品里那两列 id 是 <code>session_id</code> 与 <code>visit_id</code>。<strong><code>visit_id</code> 就是一个 UUID</strong> —— 但不是随机的那个：<strong>它的高位每一行都一样，低位是一个稠密计数器</strong>，而这个形状正是列式存储压得动的。<code>session_id</code> 是 8 字节的 blob。DuckDB 那一行数能这么低，靠的就是这个形状。

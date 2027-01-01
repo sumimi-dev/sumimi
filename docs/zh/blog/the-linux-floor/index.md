@@ -1,9 +1,9 @@
 ---
-title: Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号
+title: Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号
 description: 我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。
 date: 2027-01-01
-date_label: 1 January 2027
-read: 9 min read
+date_label: 2027 年 1 月 1 日
+read: 约 9 分钟
 lede: **在 Debian 11 上，一个程序可以在还没开始跑之前就失败，而报错指的是一个符号，不是你写错的那
                 一行。**下面说清原因、量出底线，并给你两条命令，判断你自己的二进制有没有这个问题。
 ---
@@ -63,14 +63,14 @@ tar xJf $version.tar.xz && ./sumimi --version
 不靠猜：
 
 ```bash
-objdump -T ./sumimi | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
+objdump -T ./sumimi | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
 objdump -T ./sumimi | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -3
 ```
 
 我们的 Linux 二进制答：
 
 ```text
-GLIBC_2.39
+GLIBC_2.38
 GLIBCXX_3.4.30
 CXXABI_1.3.13
 ```

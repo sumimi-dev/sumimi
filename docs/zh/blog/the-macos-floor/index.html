@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号</title>
+<title>macOS 15 上程序起不来？引擎包借来的系统 C++ 运行时缺一个符号</title>
 <meta name="description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-macos-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号">
+<meta property="og:title" content="macOS 15 上程序起不来？引擎包借来的系统 C++ 运行时缺一个符号">
 <meta property="og:description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-macos-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号">
+<meta name="twitter:title" content="macOS 15 上程序起不来？引擎包借来的系统 C++ 运行时缺一个符号">
 <meta name="twitter:description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号", "description": "在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。", "url": "https://sumimi.dev/zh/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号", "item": "https://sumimi.dev/zh/blog/the-macos-floor/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "macOS 15 上程序起不来？引擎包借来的系统 C++ 运行时缺一个符号", "description": "在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。", "url": "https://sumimi.dev/zh/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "macOS 15 上程序起不来？引擎包借来的系统 C++ 运行时缺一个符号", "item": "https://sumimi.dev/zh/blog/the-macos-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-macos-floor/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-macos-floor/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-macos-floor/">
@@ -60,8 +60,8 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">macOS 15 上程序起不来？引擎包借了系统的 C++ 运行时，那份缺一个符号</h1>
+      <p class="post-meta"><time datetime="2026-12-25">2026 年 12 月 25 日</time><span>约 9 分钟</span></p>
+      <h1 class="page-title">macOS 15 上程序起不来？引擎包借来的系统 C++ 运行时缺一个符号</h1>
       <p class="page-lede">
 <strong>在 macOS 15 上，程序可能连启动都做不到，而报错指向的并不是你写错的那行代码。</strong>原因我们查到了，修法的代价也量出来了，顺带给你两条能自己查的命令。
       </p>

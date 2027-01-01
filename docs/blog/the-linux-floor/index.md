@@ -1,5 +1,5 @@
 ---
-title: Your program won't start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols
+title: Your program won't start on Debian 11 — the engine was compiled against a newer glibc that lacks the symbols
 description: Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.
 date: 2027-01-01
 date_label: 1 January 2027
@@ -70,14 +70,14 @@ The error names two libraries, and they have two different floors. Asking the
 binary itself is the whole check — one command, no guesswork:
 
 ```bash
-objdump -T ./sumimi | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
+objdump -T ./sumimi | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
 objdump -T ./sumimi | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -3
 ```
 
 Our Linux binaries answer:
 
 ```text
-GLIBC_2.39
+GLIBC_2.38
 GLIBCXX_3.4.30
 CXXABI_1.3.13
 ```

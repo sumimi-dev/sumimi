@@ -176,14 +176,14 @@ Every knob on DuckDB's side of the mode, and what it buys per row. <strong>This 
 <tr><th>what is being measured</th><th>µs/row</th><th>what else it did</th></tr>
 </thead>
 <tbody>
-<tr><td><strong>DuckDB as it runs today</strong> (write-ahead log 16 MB, compression on)</td><td>19.6</td><td>every batch pays part of a checkpoint</td></tr><tr><td><strong>the same, with the WAL's knob turned</strong> (the log may grow to 256 MB before it checkpoints)</td><td><strong>14.4</strong></td><td><strong>27% faster, and 8% smaller on the disk</strong></td></tr><tr><td><strong>the same, with compression turned off</strong></td><td>19.4</td><td><strong>the write time does not change at all — and the file is 7.6× bigger</strong></td></tr><tr><td><strong>SQLite instead</strong> (a different store, not a different knob)</td><td>5.3</td><td>the write is just a WAL append</td></tr></tbody>
+<tr><td><strong>DuckDB as it runs today</strong> (write-ahead log 16 MB, compression on)</td><td>19.6</td><td>every batch pays part of a checkpoint</td></tr><tr><td><strong>the same, with the WAL's knob turned</strong> (<code>checkpoint_threshold</code> at 256 MB, so the log may grow to 256 MB before it checkpoints)</td><td><strong>14.4</strong></td><td><strong>27% faster, and 8% smaller on the disk</strong></td></tr><tr><td><strong>the same, with compression turned off</strong></td><td>19.4</td><td><strong>the write time does not change at all — and the file is 7.6× bigger</strong></td></tr><tr><td><strong>SQLite instead</strong> (a different store, not a different knob)</td><td>5.3</td><td>the write is just a WAL append</td></tr></tbody>
 </table>
 </div>
 <p>
 <strong>Compression is not that account</strong>, and <strong>the knobs only buy 27%</strong> — so <strong>SQLite is still 3.7× faster</strong> than DuckDB as it runs today (19.6 against 5.3 µs/row), or <strong>2.7× faster</strong> than the WAL knob turned (14.4 against 5.3). <strong>To get faster you have to move the checkpoint off the write path</strong>, which is exactly what the export is.
 </p>
 <p>
-<strong>And the same arithmetic, in this round's numbers:</strong> SQLite's write at <strong>5.3 µs/row</strong> plus the export at <strong>3.8 µs/row</strong> is <strong>9.1 µs/row</strong> — against DuckDB's <strong>19.6 µs/row</strong> today. That is the whole trade in one line: <strong>the two roads together are less than half of today's one.</strong> <strong>This is the second round's account (19.6 → 9.1); the one in section ③ is the first round's (30 → 9.5).</strong>
+<strong>This one adds two rounds together:</strong> SQLite's write at <strong>5.3 µs/row</strong> is this round's number and the export's <strong>3.8 µs/row</strong> comes from the round that measured the export — so the <strong>9.1 µs/row</strong> is an estimate, not one measurement. — against DuckDB's <strong>19.6 µs/row</strong> today. That is the whole trade in one line: <strong>the two roads together are less than half of today's one.</strong> <strong>This is the second round's account (19.6 → 9.1); the one in section ③ is the first round's (30 → 9.5).</strong>
 </p>
 <p>
 <strong>The mechanism behind both is the same sentence — the export is the checkpoint.</strong>

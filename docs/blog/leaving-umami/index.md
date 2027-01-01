@@ -94,7 +94,7 @@ header, a null bitmap, alignment — plus **thirty indexes**, where a column
 store needs none of them.
 
 **Where the waste actually is:** not evenly spread, but in three places. The
-**indexes** are two thirds of the space. The **session attributes** — the
+**indexes** are most of the space — 83% on the database we measured. The **session attributes** — the
 referrer, the browser, the screen, the country — are kept in a **separate
 key-value table**, one row per attribute per session, which is a table of
 mostly-repeated short strings. And the **URL and the title** are stored in
@@ -129,7 +129,7 @@ worth reading.
 >
 > **These are three calibers, and none of them substitutes for another.** "1.25
 > years became seventy-two years" is **the space factor applied to one disk** —
-> how much history that disk holds; the 28× on the home page is the **whole
+> how much history that disk holds; the 57.5× on the home page is the **whole
 > database** against Umami; and the 50–85× here is the **marginal** cost of a
 > row. Read each against the thing it measures.
 
@@ -138,7 +138,7 @@ Those numbers are three separate measurements, not one:
 | The number | What it measures | Where it comes from |
 | --- | --- | --- |
 | **1.25 years → seventy-two years** | The space factor applied to one disk — how much history that disk holds | 1.25 years × the 57.5× the whole database takes |
-| **28×** | The whole database against Umami | the 28× on the home page |
+| **57.5×** | The whole database against Umami | the 57.5× on the home page |
 | **50× – 85×** | The marginal cost of a row | 85× is one more row with the fixed overhead removed; 50× still carries some of it |
 
 The second thing that moves the number is how repetitive your data is — that
@@ -158,7 +158,7 @@ conservative end or the aggressive one, and it will tell you the number you
 care about: what your disk would look like afterwards.
 
 1. **Find out how much of your PostgreSQL space is indexes.** That is the part
-  that goes away entirely, and it is the same two thirds on every installation:
+  that goes away entirely, and on the database we measured it was 83%:
 
   ```bash
   psql -c "SELECT relname,

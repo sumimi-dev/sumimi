@@ -206,6 +206,9 @@ page views and 2,767,665 event rows**), on the default backend:
 | **100** | **about 1.7 MB** | **about 0.73 MB** |
 | **10 000** | **about 174 MB** | **about 73 MB** |
 
+*(These are MiB; the 1.8 MB and 77 MB in the other articles are the same numbers
+in MB.)*
+
 That is **the rows themselves** — no indexes, no SQLite management metadata,
 no log, and none of the custom events you write yourself. Your dashboard
 already holds the number of page views you have; multiply it and that is your

@@ -1,5 +1,5 @@
 ---
-title: The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost
+title: The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost
 description: Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.
 date: 2026-12-03
 date_label: 3 December 2026
@@ -131,7 +131,7 @@ The properties had been a table of their own: one row per property, with the
 key and the value in columns. v0.7 put them in the event row as **three map
 columns** (`props_string` · `props_number` · `props_date`) and deleted the table.
 
-The same 100 million events, the same properties, the same machine. Read the
+The same 1 million events, the same properties, the same machine. Read the
 last row: it is the one that got worse.
 
 | what | the property table | the three maps |

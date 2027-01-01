@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号</title>
+<title>Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号</title>
 <meta name="description" content="我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-linux-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号">
+<meta property="og:title" content="Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号">
 <meta property="og:description" content="我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-linux-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号">
+<meta name="twitter:title" content="Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号">
 <meta name="twitter:description" content="我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号", "description": "我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。", "url": "https://sumimi.dev/zh/blog/the-linux-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-linux-floor/"}, "datePublished": "2027-01-01", "dateModified": "2027-01-01", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号", "item": "https://sumimi.dev/zh/blog/the-linux-floor/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号", "description": "我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。", "url": "https://sumimi.dev/zh/blog/the-linux-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-linux-floor/"}, "datePublished": "2027-01-01", "dateModified": "2027-01-01", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号", "item": "https://sumimi.dev/zh/blog/the-linux-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-linux-floor/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-linux-floor/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-linux-floor/">
@@ -60,8 +60,8 @@
 <main id="main">
   <div class="wrap">
 <div class="post-head">
-      <p class="post-meta"><time datetime="2027-01-01">1 January 2027</time><span>9 min read</span></p>
-      <h1 class="page-title">Debian 11 上程序起不来？引擎是在更新的 glibc 上编的，那份缺符号</h1>
+      <p class="post-meta"><time datetime="2027-01-01">2027 年 1 月 1 日</time><span>约 9 分钟</span></p>
+      <h1 class="page-title">Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号</h1>
       <p class="page-lede">
 <strong>在 Debian 11 上，一个程序可以在还没开始跑之前就失败，而报错指的是一个符号，不是你写错的那一行。</strong>下面说清原因、量出底线，并给你两条命令，判断你自己的二进制有没有这个问题。
       </p>
@@ -107,12 +107,12 @@ tar xJf $version.tar.xz &amp;&amp; ./sumimi --version</code></pre>
 <p>
 报错里有两个库，它们有两条不同的底线。问二进制自己就是全部的检查 —— 一条命令，不靠猜：
 </p>
-<pre><code class="language-bash">objdump -T ./sumimi | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
+<pre><code class="language-bash">objdump -T ./sumimi | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
 objdump -T ./sumimi | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -3</code></pre>
 <p>
 我们的 Linux 二进制答：
 </p>
-<pre><code class="language-text">GLIBC_2.39
+<pre><code class="language-text">GLIBC_2.38
 GLIBCXX_3.4.30
 CXXABI_1.3.13</code></pre>
 <div class="table-wrap">

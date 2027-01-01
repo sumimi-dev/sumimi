@@ -147,7 +147,7 @@ Every number above was measured, not estimated. Three rules about how, and if yo
 <li><strong>The raw output is in the public repository's <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> directory</strong>, and the method is written in each article — you can run it yourself, or point it at your own data.</li>
 </ul>
 <p>
-One more thing is worth saying plainly: <strong>every number above sits on top of a trade that was lost somewhere</strong>. Inlining the properties saved 97.3% of the disk and cost a filter ten times slower; the column store saved 21.9× the disk and cost small-batch writes more than ten times slower. A measurement that only reports the winning half is not a measurement, so the losing half is written down too.
+One more thing is worth saying plainly: <strong>every number above sits on top of a trade that was lost somewhere</strong>. Inlining the properties saved 97.3% of the disk and cost a filter ten times slower; the column store saved 21.9× the disk and cost small-batch writes 1.5× slower (88.1 s against 58.3 s), while ClickHouse's summary is 4.3× faster at 11× the small-batch write cost (1,025 s against 88 s). A measurement that only reports the winning half is not a measurement, so the losing half is written down too.
 </p>
 <p>
 <strong>A number without its conditions is not a number, it is an impression — and every figure here comes with the round that produced it.</strong>

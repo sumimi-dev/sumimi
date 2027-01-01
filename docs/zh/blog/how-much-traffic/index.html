@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑</title>
+<title>512 MB 的 VPS 每秒大约能接 8 千个请求 —— 就按这个数跑</title>
 <meta name="description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/how-much-traffic/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑">
+<meta property="og:title" content="512 MB 的 VPS 每秒大约能接 8 千个请求 —— 就按这个数跑">
 <meta property="og:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/how-much-traffic/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑">
+<meta name="twitter:title" content="512 MB 的 VPS 每秒大约能接 8 千个请求 —— 就按这个数跑">
 <meta name="twitter:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑", "description": "实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。", "url": "https://sumimi.dev/zh/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/how-much-traffic/"}, "datePublished": "2026-11-07", "dateModified": "2026-11-07", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑", "item": "https://sumimi.dev/zh/blog/how-much-traffic/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "512 MB 的 VPS 每秒大约能接 8 千个请求 —— 就按这个数跑", "description": "实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。", "url": "https://sumimi.dev/zh/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/how-much-traffic/"}, "datePublished": "2026-11-07", "dateModified": "2026-11-07", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "512 MB 的 VPS 每秒大约能接 8 千个请求 —— 就按这个数跑", "item": "https://sumimi.dev/zh/blog/how-much-traffic/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/how-much-traffic/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/how-much-traffic/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/how-much-traffic/">
@@ -61,7 +61,7 @@
   <div class="wrap">
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-07">2026 年 11 月 9 日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">512 MB 的 VPS 每秒能接 8 千个请求 —— 就按这个数跑</h1>
+      <h1 class="page-title">512 MB 的 VPS 每秒大约能接 8 千个请求 —— 就按这个数跑</h1>
       <p class="page-lede">
 <strong>一台 512 MB、1 vCPU 的机器走真实网络能接大约每秒 8 千个请求，用掉的内存是承诺的 256 MB 里的 182 MB。</strong>那个 182 MB 是在一台 2 vCPU 的 Linux 机器上每秒 2 万个请求时量到的，那条曲线到那儿就平了：每秒 5 000 时 110 MB，10 000 时 115 MB，20 000 时 182 MB，40 000 时还是 182 MB。单核的天花板是从这个实测推出来的 —— 大约 10 000/s；网络还要吃掉大约五分之一的内存，这就是为什么该跑的数是 8 000/s。下面是每个数怎么来的、各值多少，以及第一次把答案弄错的那两个坑。
       </p>
@@ -109,7 +109,7 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 </p>
 <h2>曲线是平的：部署时照着估的那张表</h2>
 <p>
-先给结论，因为这就是你部署时要照着估的那一条：<strong>峰值不再跟着流量速率往上爬了 </strong>。下面这张表量于一台 <strong>2 vCPU 的 Linux 机器</strong>，峰值取自 <code>/proc/self/status</code>（<code>VmHWM</code>），而且 <strong>每一行都是一台全新的服务器</strong> —— 所以每一行都是那个点自己的峰值，不是跑出来的平均值。看第二列是开销，最后一列是它装得下什么。<strong>下一节讲这条规则是怎么来的</strong> —— 它原来是什么样子，以及改了哪五处。
+先给结论，因为这就是你部署时要照着估的那一条：<strong>峰值过了 20 000/s 就不再跟着流量速率往上爬了 </strong>。下面这张表量于一台 <strong>2 vCPU 的 Linux 机器</strong>，峰值取自 <code>/proc/self/status</code>（<code>VmHWM</code>），而且 <strong>每一行都是一台全新的服务器</strong> —— 所以每一行都是那个点自己的峰值，不是跑出来的平均值。看第二列是开销，最后一列是它装得下什么。<strong>下一节讲这条规则是怎么来的</strong> —— 它原来是什么样子，以及改了哪五处。
 </p>
 <p>
 第三列「引擎占着」是 <strong>DuckDB 自己占的那部分内存</strong> —— 它手里握着的缓冲，不是整个进程。在小机器上，峰值的大部分根本不是引擎：是采集口的队列，和分配器留下的那些页。
@@ -129,7 +129,7 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 <div class="callout tip">
 <p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>曲线是平的</strong></p>
 <p>
-每秒 5 000 时 110 MB，每秒 10 000 时 115 MB，而<strong>不管你给 20 000 还是 40 000， 都是 182 MB</strong>。这一段里，速率每多给 1 000 请求每秒，峰值只涨 1 MB —— 比它取代 的那条规则<strong>平缓七倍</strong>，而且到顶就停。
+每秒 5 000 时 110 MB，每秒 10 000 时 115 MB，而<strong>不管你给 20 000 还是 40 000， 都是 182 MB</strong>。从 5 000 到 10 000，速率每多给 1 000 请求每秒，峰值只涨 1 MB —— 比它取代 的那条规则<strong>平缓七倍</strong>，而且到顶就停。
 </p>
 <p>
 所以那条老规则不是一条变得更准的规律。<strong>它是一个 bug 的描述</strong>：峰值随着流量涨
@@ -153,7 +153,7 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 每张表开头都写着自己的条件。要比两个数，先确认它们来自同一张表。
 </p>
 <p>
-<strong>部署就照着这张表估：峰值不再跟着流量速率爬，在这一档默认的 20 000/s 上它是 182 MB，还剩 74 MB。</strong>
+<strong>部署就照着这张表估：过了 20 000/s 峰值就不再跟着速率爬，在这一档默认的 20 000/s 上它是 182 MB，还剩 74 MB。</strong>
 </p>
 <h2>曲线是怎么被压平的：五处修复，和它取代的那条规则</h2>
 <p>
@@ -221,7 +221,7 @@ glibc 会把释放掉的<em>大块</em>内存的页留着，而不是还给操�
 超过小机器的天花板之后，两列就没法比了：它从来没跑到过每秒 20 000 请求，所以干的活更少，峰值更低是因为它做得更少 —— 不是因为它更省。
 </p>
 <p>
-<strong>那么单核呢 —— 那正是大多数人买的机器？</strong>我们没有直接量过单核的机器，所以这里只能老实推：天花板是 CPU 解析请求的速度定下来的，而量到的两个天花板是<strong>两核上大约 19 700/s</strong> 和 <strong>十核上多于 40 000/s</strong> —— 两核是 19 700/s，也就是每核大约 4 000/s，而十核那台在自己的天花板之前还没把 CPU 用满。<strong>所以单核大约是每秒 10 000 个请求</strong>；走真实网络（内存要多花大约五分之一），<strong>大约 8 000/s</strong>。这个数拿来做规划可以，别当成量出来的数：想知道自己机器的那个数，就把闸门设在它下面，然后数拒绝。
+<strong>那么单核呢 —— 那正是大多数人买的机器？</strong>我们没有直接量过单核的机器，所以这里只能老实推：天花板是 CPU 解析请求的速度定下来的，而量到的两个天花板是<strong>两核上大约 19 700/s</strong> 和 <strong>十核上多于 40 000/s</strong> —— 两核是 19 700/s，也就是每核大约 10 000/s，而十核那台在自己的天花板之前还没把 CPU 用满。<strong>所以单核大约是每秒 10 000 个请求</strong>；走真实网络（内存要多花大约五分之一），<strong>大约 8 000/s</strong>。这个数拿来做规划可以，别当成量出来的数：想知道自己机器的那个数，就把闸门设在它下面，然后数拒绝。
 </p>
 <p>
 <strong>一个请求在任何机器上花掉的内存都一样；变的是天花板 —— 单核算出来大约 10 000/s，走真实网络大约 8 000/s。</strong>

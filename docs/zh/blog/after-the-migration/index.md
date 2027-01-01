@@ -260,7 +260,7 @@ sumimi migrate umami --pg postgresql://user:password@host/dbname
 
 - **导入的行落在冷层**，是一张标准的 Iceberg 表；**热层那个文件里没有它们**
   。所以**你的报表要跨两个地方读**。
-- **你的冷层开着没有** —— 看 `SUMIMI_COLD_INTERVAL_SECS`（默认 `0`，也就是关）。**不过迁移这条路不受
+- **你的冷层开着没有** —— 看 `SUMIMI_COLD_INTERVAL_SECS`（默认 `3600`，也就是开）。**不过迁移这条路不受
   它管 **：导进来的行落在冷层里，与封口作业无关。
 - **你有多少行** —— 你的 umami 库里 `session` 表与 `website_event` 表的行数，乘一下就是它会变成
   多大。
