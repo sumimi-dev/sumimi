@@ -63,19 +63,26 @@ title or the first screen is what changes.
 ## The pages that are not articles
 
 The documentation pages — install · api · cli · faq · memory · tracker ·
-self-host · privacy · telemetry · docs · storage — are **hand-written HTML**,
-not Markdown. The folding and the article checker do not apply to them; they
-are read, compared and edited in place.
+self-host · privacy · telemetry · docs · storage — are **Markdown too**;
+`scripts/build-pages.py` renders them. The homepage and the 404 stay
+hand-written HTML: they are the front door and the error page, and their
+layout is the design.
 
 Two rules that only apply to those pages:
 
 - **Before correcting a page about what the product does, read the code.**
   The privacy page said the query string was dropped; `config.rs` defaults
   `SUMIMI_KEEP_QUERY` to `true`. The page was wrong, and the code was right.
-- **The metadata copies.** The articles carry one string in six places; those
-  pages carry a short `description` and a longer `og:description`. Both
+- **The metadata copies.** The articles carry one string in six places; the
+  index pages carry a short `description` and a longer `og:description`. Both
   languages must say the same thing in their own words — and the page's own
   numbers must be the ones the article it links to uses.
+
+**After a change to one of those pages, compare the text with the version
+before it** — strip the whitespace and compare character by character. That
+is how the conversion was checked: sixty-four pages, and only five differ
+from the hand-written ones — and each of those five differs because it got
+better.
 
 ## What is never touched
 
