@@ -111,8 +111,7 @@ Put the entity you will filter by first, then the entity you will aggregate
 by, then a tiebreaker. For web analytics that entity is usually the session or
 the visit.
 
-**Same rows, same schema, same format — only the order of the rows
-changed.**
+
 
 ## How much the key is worth on each side — and which round each number comes from
 
@@ -529,7 +528,7 @@ you need to buy.**
   public repository.
 
 **One dataset, one machine, two named rounds — and the raw output is in the
-public repository, so every number in this post can be checked.**
+public repository; each number below names the round it came from.**
 
 ## Start now: three commands
 

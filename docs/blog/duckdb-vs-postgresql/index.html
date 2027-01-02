@@ -217,7 +217,7 @@ Here is the part that is not about the database at all. Two of the stores in the
 <li>the smaller one keeps <strong>one row per event</strong>, with the properties inline as three map columns, and derives the sessions from it.</li>
 </ul>
 <p>
-<strong>The properties are the big one.</strong> Our own v0.6 used that separate-table shape, and v0.7 moved them into the event row as three map columns. Measured on the same properties in both shapes: <strong>13.9 MB against 375 KB</strong> — a 97.3% saving from the move. (That is a separate measurement, on a separate dataset — the properties themselves, not the whole database — which is why it is not in the table above.) That saving is larger than any difference between engines.
+<strong>The properties are the big one.</strong> Our own v0.6 used that separate-table shape, and v0.7 moved them into the event row as three map columns. Measured on the same properties in both shapes: <strong>13.9 MB against 375 KB</strong> — a 97.3% saving from the move. (That is a separate measurement, on a separate dataset — the properties themselves, not the whole database — which is why it is not in the table above.) That saving is measured on the properties alone; it is not the same object as the whole-database figure in the table above.
 </p>
 <p>
 <strong>The properties are the whole of it.</strong> The two PostgreSQL stores differ by 3× on the disk (1,110.6 MB against 3,406.0 MB), and the property table is where that difference sits: the separate properties table is the large one, and moving the properties inline is what took it down. The session table is the second difference, and it is much smaller. <strong>So: same engine, same rows, and the properties alone account for the gap</strong> — the engine was never the variable between these two.
@@ -227,7 +227,7 @@ Here is the part that is not about the database at all. Two of the stores in the
 </p>
 <h2>What to take away</h2>
 <ol>
-<li><strong>The shape of the data matters more than the shape of the engine.</strong> Two PostgreSQL installations differ by 3× on the same rows, and the reason is the properties table, not the version.</li>
+<li><strong>The engine difference here is 22×; the shape difference is 3×.</strong> Two PostgreSQL installations differ by 3× on the same rows, and the reason is the properties table, not the version.</li>
 <li><strong>The engine is worth more than the tuning.</strong> The same rows, the same schema, the same reports: 9.1× on the disk between a row store and a column store on its own, and 22× once the Parquet cold tier is in the picture too.</li>
 <li><strong>A row store used as a column store pays for it twice</strong> — once in the per-row overhead, once in the scans.</li>
 <li><strong>PostgreSQL's write advantage is real</strong> (11.0 s against 35.1 s) <strong>and it is the wrong advantage for a dashboard</strong>: 16× slower reads is what a panel actually feels.</li>

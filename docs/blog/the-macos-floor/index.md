@@ -60,7 +60,7 @@ first call. Either way it does not run.
 **When you see a `Symbol not found` for a `std::__1::` symbol, look at the C++ runtime's version
 before you look at your own code.**
 
-## Three layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away
+## Four layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away
 
 #
 **Three layers, one cause: the package links the host's runtime, and the
@@ -144,9 +144,9 @@ Two details caused the misreading:
   Darwin 25. When a tool prints "25.5", that is the kernel of macOS 26; there is
   no macOS 25.
 
-**So version numbers mislead — which version we support was looked up and
-written down, not inferred from the size of the number.** We support macOS 15
-and newer; macOS 14 and older are not supported.
+**We support macOS 15 and newer; macOS 16 through 25 never existed, and macOS
+15 is Darwin 24.** We support macOS 15 and newer; macOS 14 and older are not
+supported.
 
 ## What the fix costs: 408 KB, and nothing else moves
 

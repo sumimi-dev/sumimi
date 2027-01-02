@@ -232,9 +232,8 @@ changed; the last column is the measurement that version was judged by.
 | **v0.8** | the vocabulary, then the key | the Parquet shard −8.5%, the instance 55.7 → 50.6 MB (−9.2%) |
 | **v0.9** | the reads (indexes) | **not released yet** |
 
-**Every version moved one thing, and every change is on this list**,
-**including the loss** — because a version that only lists its wins is not a
-measurement.
+**Every version moved the shape of the data, and every change is on this
+list** — including the loss.
 
 ## Where the wins came from
 
@@ -325,9 +324,10 @@ SELECT ver, count(*) … GROUP BY ver
 So: run the three commands today, divide the disk by the page views, and
 compare the result with the numbers on this page.
 
-**Run those commands today; if you are far above 21 bytes per page view with
-the cold tier on, turn the cold tier on first — 58% off the row storage, and a
-far better trade than changing the engine.**
+**Run those commands today; if you are far above 21 bytes per page view,
+check `SUMIMI_COLD_INTERVAL_SECS`** — the cold tier takes 58% off the row storage and is on by
+default the cold tier on, turn the cold tier on first — 58% off the row
+storage, and a far better trade than changing the engine.**
 
 ---
 

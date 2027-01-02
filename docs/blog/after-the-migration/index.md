@@ -90,8 +90,8 @@ it is the price of our shape:
   that time, so it is stored beside it and the reports use it as the start of
   the visit.
 
-**Our shape is bigger on purpose**: a report never has to reach for a second
-table. The price has to be paid back twice over, and it is.
+**Our shape is bigger**: a report never has to reach for a second table. The
+price has to be paid back twice over, and it is.
 
 #
 The expensive part of a migration is the shape, not the rewrite — 7.3 million
@@ -180,8 +180,7 @@ two sides hold the same thing.
 
 **The rewrite that produces the 202 MB saving takes 8.4 seconds** for
 7,344,377 rows — the implementation is two `row_number()`s and the first 8 bytes of an
-md5. **All you need to know if you are the one doing the migration: it does
-not get in the way, and it is not your downtime.**
+md5. **The rewrite does not get in the way; it is not your downtime.**
 
 ```text
 7,344,377 rows in 8.4 seconds

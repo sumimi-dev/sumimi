@@ -87,7 +87,7 @@
       <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
       <h1 class="page-title">Same rows, four databases: DuckDB needs 21.9× less disk than PostgreSQL</h1>
       <p class="page-lede">
-<strong>The same rows fit in 50.8 MB on DuckDB and take 1,110.6 MB on PostgreSQL — 21.9× the disk — so the backend you pick decides what storage costs you and how fast your panel answers, not what your code looks like.</strong> Sumimi ships four backends: one default, three for when you have a reason. Every number below was measured.
+<strong>The same rows fit in 50.8 MB on DuckDB and take 1,110.6 MB on PostgreSQL — 21.9× the disk — so the backend you pick decides what storage costs you and how fast your panel answers, not what your code looks like.</strong> Sumimi ships four backends: one default, three for when you have a reason.
       </p>
     </div>
 
@@ -150,7 +150,7 @@ And the two write columns, because they are the easiest to misread. <strong>"Bul
 The four backends in one line each:
 </p>
 <ul>
-<li><strong>DuckDB</strong> — the default. One file, no server to run, smallest on the disk, fastest on small batches.</li>
+<li><strong>DuckDB</strong> — the default. One file, no server to run, and the smallest on the disk.</li>
 <li><strong>ClickHouse</strong> — where to go when the site has grown and reads are the pain: smaller on the disk, and a summary that answers <strong>4.3× faster</strong> (though its top-pages report is <strong>1.9× slower</strong> than DuckDB's).</li>
 <li><strong>PostgreSQL</strong> — for when you already run a cluster, so you do not have to install a second database.</li>
 <li><strong>SQLite</strong> — for when you want an ordinary database file that other tools can open; it also holds our management metadata.</li>
@@ -158,9 +158,9 @@ The four backends in one line each:
 <p>
 <strong>Two columns decide the whole choice: what the disk costs you per page view, and how the product feels while your site is being visited.</strong>
 </p>
-<h2>DuckDB: the default, because it gets both hard things right</h2>
+<h2>DuckDB: the default</h2>
 <p>
-<strong>One file, no server to run.</strong> Installing it gives you an executable and a directory: no database process to babysit, no port to open, no connection string to configure. <strong>It is also the fastest on small batches</strong>: 100 small batches take 88 seconds against ClickHouse's 1,025 — and that column is what decides whether the product feels slow while your site is being visited.
+<strong>One file, no server to run.</strong> Installing it gives you an executable and a directory: no database process to babysit, no port to open, no connection string to configure. <strong>SQLite writes faster</strong>: 100 small batches take 23.7 seconds against DuckDB's 88 and ClickHouse's 1,025 — and that column is what decides whether the product feels slow while your site is being visited.
 </p>
 <p>
 <strong>It is also the smallest on the disk.</strong> The same 2,439,233 page views cost 121.4 MB (50 B per page view) with the hot tier alone; turn the cold tier on, seal the older days into Parquet, and it is <strong>50.8 MB (21 B per page view)</strong> — 58% less. The price is the read: a summary goes from 87 ms to 114 ms (1.3× slower), top pages from 10 ms to 25 ms (2.5× slower). <strong>That is half the disk for slower queries</strong>, and on a tight disk that is usually a good trade.
@@ -228,7 +228,7 @@ That is <strong>the rows themselves</strong> — no indexes, no SQLite managemen
 <p>
 <strong>Do this arithmetic before you buy the disk: your own page-view count times 50 bytes (or 21 with the cold tier on) is what a year of storage costs you.</strong>
 </p>
-<h2>ClickHouse: the expensive end, and the fast one</h2>
+<h2>ClickHouse: the fast one</h2>
 <p>
 <strong>The same rows in ClickHouse are 65.7 MB (27 B per page view), and the summary answers 4.3× faster</strong>: 20 ms against DuckDB's hot tier's 87 ms. <strong>But the top-pages report is the other way round</strong> — 19 ms against DuckDB's 10 ms, so on that one report ClickHouse is <strong>1.9× slower</strong>. If your site has grown until "opening the dashboard in the morning takes a few seconds" is true, this is the tier for you.
 </p>
@@ -319,7 +319,7 @@ Put SQLite's write and memory numbers next to each other and one idea follows na
 </p>
 <h2>What you can take away</h2>
 <ol>
-<li><strong>DuckDB is the default.</strong> One file, no server, the smallest on the disk, the fastest on small batches — most sites need nothing else.</li>
+<li><strong>DuckDB is the default.</strong> One file, no server, the smallest on the disk — most sites need nothing else.</li>
 <li><strong>The signal to switch is "the reads are slow", not "the disk is full".</strong> If the disk is full, the cold tier is the answer (58% less off the row storage) — <strong>it is on by default</strong>, so that is already the case; set <code>SUMIMI_COLD_INTERVAL_SECS=0</code> to turn it off. That is usually enough; ClickHouse is for when the queries really start to be felt.</li>
 <li><strong>PostgreSQL's 21.9× is the whole trade, not a defect</strong> — what it buys you is not having to run a second database. Whether that is worth it depends on how tight your disk is.</li>
 <li><strong>SQLite's cost is on the read side, not the write side.</strong> It is the fastest writer and the smallest in memory, but the reports read 15× slower, and that cannot be tuned away.</li>

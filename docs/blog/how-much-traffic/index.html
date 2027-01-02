@@ -111,9 +111,9 @@ Sumimi promises to stay inside <strong>256 MB on a 512 MB box</strong> and <stro
 The answer has to be a measurement, because the memory a request costs is not a property of the request. It is a property of the churn — how fast the allocator is asked for memory, and how much of that memory it keeps.
 </p>
 <p>
-<strong>The memory budget is the promise; the traffic ceiling is a measurement, and only the measurement tells you where the promise breaks.</strong>
+<strong>The traffic ceiling has to be measured: what a request costs in memory depends on the churn, not on the request.</strong>
 </p>
-<h2>How the numbers were measured, so you can trust them</h2>
+<h2>How the numbers were measured</h2>
 <p>
 The load generator and the probe live in a separate repository, <a href="https://github.com/sumimi-dev/sumimi-gotest">sumimi-gotest</a>. It is written in Go with the standard library only, so it runs on a machine that has nothing on it but the server. It is a <strong>second implementation of the API on purpose</strong>: a probe that shares code with the server cannot disagree with it, and a probe that cannot disagree cannot find anything.
 </p>
@@ -133,7 +133,7 @@ One thing to reproduce: measure the peak from <code>/proc/self/status</code> (<c
 </p>
 <h2>The curve is flat: the table you size a deployment from</h2>
 <p>
-Here is the rule first, because it is the one you size a deployment from: <strong>the peak stops climbing with the traffic rate above 20 000/s</strong>. The table below was measured on a <strong>2 vCPU Linux machine</strong>, with the peak taken from <code>/proc/self/status</code> (<code>VmHWM</code>), and <strong>every row is a brand-new server</strong> — so each row is that point's own peak, not a running average. Read the second column for the cost and the last column for what it fits. <strong>The section after this one is where the rule came from</strong> — what it used to be, and the five fixes that changed it.
+Here is the rule first, because it is the one you size a deployment from: <strong>the peak is the same at 20 000/s and at 40 000/s (182 MB)</strong>. The table below was measured on a <strong>2 vCPU Linux machine</strong>, with the peak taken from <code>/proc/self/status</code> (<code>VmHWM</code>), and <strong>every row is a brand-new server</strong> — so each row is that point's own peak, not a running average. Read the second column for the cost and the last column for what it fits. <strong>The section after this one is where the rule came from</strong> — what it used to be, and the five fixes that changed it.
 </p>
 <p>
 The third column, "the engine holds", is <strong>DuckDB's own share of the memory</strong> — the buffer it is holding, not the whole process. On a small box most of the peak is not the engine at all: it is the collector's queue and the pages the allocator kept.

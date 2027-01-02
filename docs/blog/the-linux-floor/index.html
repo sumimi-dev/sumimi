@@ -155,7 +155,7 @@ CXXABI_1.3.13</code></pre>
 <strong>The real floor is a pair, not a number: glibc 2.38 or newer, and a C++ runtime from GCC 12 or newer.</strong> Which means Debian 12 — released in 2023 — still does not qualify, while Debian 13 (2025) and Ubuntu 24.04 (2024) do.
 </p>
 <p>
-<strong>The newest servers we support are younger than the distributions most self-hosters still run.</strong>
+<strong>Debian 12, released in 2023, still does not qualify; Debian 13 (2025) and Ubuntu 24.04 (2024) do.</strong>
 </p>
 <h2>Why: the engine we link was built on a newer system</h2>
 <p>
@@ -167,7 +167,7 @@ The symptom is invisible until it is fatal: <code>ldd</code> on a machine with t
 <p>
 The same mechanism bit us on the other side of the tree, and it is written up in <a href="/blog/the-macos-floor/">the macOS floor</a>: on macOS the engine links the host's C++ runtime, and macOS 15's does not have the symbols the engine wants. There the fix was to carry the runtime inside the binary. <strong>On Linux the equivalent is to compile the engine against the oldest system you support</strong> — which is B, below.
 </p>
-<h2>The container is not affected, and that is not an accident</h2>
+<h2>The container is not affected</h2>
 <p>
 The container image compiles the engine <strong>inside the image</strong>, on Debian bookworm — so the binary it carries asks for glibc 2.34 and nothing newer (bookworm itself provides 2.36), and it carries no <code>__isoc23_*</code> symbol at all:
 </p>
@@ -181,7 +181,7 @@ And the container does not care how old the host is: it brings its own C library
 <p>
 That is the practical answer for the boxes we cannot reach: <strong>the container is the portable form</strong>, and the single file is the fast one. We tried to make the image use the prebuilt engine as well — it would have cut the image build from 25 minutes to 3 — and it does not link, for exactly the reason this article is about: the prebuilt wants glibc 2.38 and the image's base is 2.36.
 </p>
-<h2>We took A; here is what the other two would cost</h2>
+<h2>The fix we took, and what the two alternatives would cost</h2>
 <p>
 The floor is a decision about who we support, and it is not a technical question alone. <strong>We took A</strong>: the floor goes into the documentation and older machines run the container — it costs nothing, and the image is checked on every release (pulled, started, logged into, given a site and an event, asked for its numbers).
 </p>
@@ -197,7 +197,7 @@ The floor is a decision about who we support, and it is not a technical question
 <p>
 <strong>B and C are about the same thing</strong>: the floor is set by the system the engine was compiled on, and nothing else moves it — they only put the cost in different places. <strong>B</strong> is about 20 minutes more per Linux target per release; <strong>C</strong> is the work in layer 0 plus a package to keep publishing. Whether to pay either depends on whether older machines hard-need the <strong>single file</strong>. They do not today, so we do not pay it yet.
 </p>
-<h2>Two commands tell you whether your binary is affected</h2>
+<h2>Three commands tell you whether your binary is affected</h2>
 <p>
 Before you ship a binary that links a prebuilt engine, ask it what it needs — on the machine that will run it, and on the oldest one you support:
 </p>

@@ -227,7 +227,7 @@ PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页�
 </p>
 <h2>能带走的东西</h2>
 <ol>
-<li><strong>数据的形状比引擎的形状更值钱。</strong> 两个 PostgreSQL 在同一批行上差 3 倍，原因是那张属性表，不是版本。</li>
+<li><strong>这里引擎那一项差 22 倍，形状那一项差 3 倍。</strong> 两个 PostgreSQL 在同一批行上差 3 倍，原因是那张属性表，不是版本。</li>
 <li><strong>引擎比调优值钱。</strong> 同样的行、同样的表、同一套报表：光引擎这一项，行式存储与列式存储之间盘上就差 <strong>9.1 倍</strong>；算上 Parquet 冷层那一层，是 <strong>22 倍</strong>。</li>
 <li><strong>把行式存储当列式存储用，两头都付钱</strong> —— 一次是每行的开销，一次是扫描。</li>
 <li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 35.1 s）<strong>而那是对仪表盘来说错的优势 </strong>：<strong>慢 16 倍的读才是手感</strong>。</li>

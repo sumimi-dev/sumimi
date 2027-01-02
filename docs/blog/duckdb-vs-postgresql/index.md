@@ -258,7 +258,8 @@ shape, and v0.7 moved them into the event row as three map columns. Measured
 on the same properties in both shapes: **13.9 MB against 375 KB** — a 97.3%
 saving from the move. (That is a separate measurement, on a separate dataset —
 the properties themselves, not the whole database — which is why it is not in
-the table above.) That saving is larger than any difference between engines.
+the table above.) That saving is measured on the properties alone; it is not
+the same object as the whole-database figure in the table above.
 
 **The properties are the whole of it.** The two PostgreSQL stores differ by
 3× on the disk (1,110.6 MB against 3,406.0 MB), and the property table is
@@ -275,7 +276,7 @@ measured against each other.
 
 ## What to take away
 
-1. **The shape of the data matters more than the shape of the engine.** Two
+1. **The engine difference here is 22×; the shape difference is 3×.** Two
   PostgreSQL installations differ by 3× on the same rows, and the reason is the
   properties table, not the version.
 2. **The engine is worth more than the tuning.** The same rows, the same

@@ -30,12 +30,12 @@ lede: **Your analytics disk decides how much history you can keep, and the stora
   marginal-cost round in this post and the whole-database round of 2026-12-01
   (v0.7.0). The file to check is already on your own box: `sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb`.
 
-**Which number should you take away?** The **85×** on synthetic data and
-the **about 50×** on a real site — the marginal cost of one more page view.
-The other multiples in this post (50, 23, 28, 61) are the same finding cut at
-different edges: the same traffic, the same rows, the same two stores. If you
-are sizing a disk, the slope is the number that matters, because that is what
-your next month of traffic adds. The [last section](#what-you-can-check-yourself) turns it into your own number.
+The **85×** on synthetic data and the **about 50×** on a real site — the
+marginal cost of one more page view. The other multiples in this post (50, 23,
+28, 61) are the same finding cut at different edges: the same traffic, the
+same rows, the same two stores. If you are sizing a disk, the slope is the
+number that matters, because that is what your next month of traffic adds. The
+[last section](#what-you-can-check-yourself) turns it into your own number.
 
 **One more thing before the numbers, because it is what you are actually
 deciding.** If you are moving from Umami: Umami's fact table is called `website_event`,
@@ -204,11 +204,10 @@ trade in the other direction: a row store wins on point lookups, a column
 store wins on aggregates over many rows.
 
 SQLite is not the villain here — it is the other end of the same trade-off. It
-is a row store with a page cache, it is a fine database, and it is not what a
-columnar engine is for. It ships alongside, for the teams who want an ordinary
-database file. But for a table like the fact table above — 42 columns in that
-round, only ever appended to and read one column at a time — DuckDB is the
-right shape.
+is a row store with a page cache, and it is not what a columnar engine is for.
+It ships alongside, for the teams who want an ordinary database file. But for
+a table like the fact table above — 42 columns in that round, only ever
+appended to and read one column at a time — DuckDB is the right shape.
 
 **On the panels DuckDB answers in milliseconds and the file underneath is 11×
 smaller — while SQLite stays the faster choice for the two point-lookup cases,
@@ -273,8 +272,8 @@ Three decisions, each measured rather than assumed. This is the list:
   nothing to install, secure, back up, or run out of memory.
 
 Together they are why **a year of a million page views *a day* takes 18 GB
-instead of 510 GB** — and why the panels answer in milliseconds instead of
-seconds.
+instead of 510 GB** — and why the panels answer in 8.3 ms against SQLite's
+234.7 ms.
 
 One sentence to keep: **the 85× is the columnar layout and the indexes
 together** — not the compression, and not the layout alone. **On the fixed

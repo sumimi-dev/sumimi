@@ -128,8 +128,7 @@ each one is manageable on its own.**
 
 ## How every number was measured, and how to read it
 
-Every number above was measured, not estimated. Three rules about how, and if
-you follow them you will not misread a figure.
+Three rules about how, and if you follow them you will not misread a figure.
 
 - **Each set of numbers was measured in its own round**, so sizes do not
   compare across rows — a number only compares against the numbers in the same
@@ -187,7 +186,7 @@ not in it.
 you will never think about again — what fills a disk is a crawler or a bot
 loop, not a blog.**
 
-## Six sentences to remember
+## The six sentences, in one place
 
 If you remember six sentences, these are the six:
 

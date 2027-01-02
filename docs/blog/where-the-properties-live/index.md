@@ -57,17 +57,17 @@ numbers here are the ones to argue with.
   of values.** ("The range of values a column can take" — a flag column with
   three possible values has a small range; one that can be any string does not.)
 
-**Reading does not take part in this decision — even though the EAV table
-wins every read we measured.** Here is the whole truth in one paragraph.
-**EAV wins the reads outright**, and the gap is large: an order of magnitude
-on some of the seven questions. **And it still loses the decision**, because
-a read is not what you are sizing for and not what you are paying for. The
-disk is what you pay for, and the join's memory is what breaks your queries;
-neither is a read. So the criterion for choosing EAV over the inline shapes is
-**not "it reads faster"** — it wins that, and it still loses. The criterion
-is **whether you can afford the disk and the join**: if the disk is tight,
-or if the join is what blows up your query memory, the inline shapes win even
-though every read gets slower.
+**Reading is not one of the four lines — even though the EAV table wins every
+read we measured.** Here is the whole truth in one paragraph. **EAV wins the
+reads outright**, and the gap is large: an order of magnitude on some of the
+seven questions. **And it still loses the decision**, because a read is not
+what you are sizing for and not what you are paying for. The disk is what you
+pay for, and the join's memory is what breaks your queries; neither is a read.
+So the criterion for choosing EAV over the inline shapes is **not "it reads
+faster"** — it wins that, and it still loses. The criterion is **whether you
+can afford the disk and the join**: if the disk is tight, or if the join is
+what blows up your query memory, the inline shapes win even though every read
+gets slower.
 
 Here is the reasoning, spelled out. **Nobody can enumerate the reports a
 product will be asked for.** The filters a user clicks, the groupings they
@@ -363,10 +363,10 @@ add `props_mask` before it has any bits to set.**
 
 1. **The EAV table wins every read question and loses on everything else** — it
   is not the storage layer; it is **a view to derive later**.
-2. **Three maps beat six arrays** — the same on the disk, faster to write,
-  faster for a full-page read — and on ClickHouse they win **1.7×** once the
-  codec is right. **The arrays are Plausible's shape**, which is why we
-  measured them rather than guessing.
+2. **Three maps match six arrays on the disk and beat them on the write** — the
+  same on the disk, faster to write, faster for a full-page read — and on
+  ClickHouse they win **1.7×** once the codec is right. **The arrays are
+  Plausible's shape**, which is why we measured them rather than guessing.
 3. **The types are worth their friction** — a report should not have to turn a
   number into text to compare it, and `'9' > '100'` is a comparison of text, not of
   numbers. **Plausible chose strings, in a different period, for a different
@@ -396,7 +396,7 @@ two columns of a narrow table.**
 The method is written out in this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder
 of the public repository. Take this one: every number here comes from one
 measured round on DuckDB 2.0 with a 128 MB limit, and the raw output is in the
-repository — go there before you argue with these numbers.
+repository —
 
 
 ## Start now: check which shape you have

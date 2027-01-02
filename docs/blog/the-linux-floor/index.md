@@ -95,8 +95,8 @@ CXXABI_1.3.13
 runtime from GCC 12 or newer.** Which means Debian 12 — released in 2023 —
 still does not qualify, while Debian 13 (2025) and Ubuntu 24.04 (2024) do.
 
-**The newest servers we support are younger than the distributions most
-self-hosters still run.**
+**Debian 12, released in 2023, still does not qualify; Debian 13 (2025) and
+Ubuntu 24.04 (2024) do.**
 
 ## Why: the engine we link was built on a newer system
 
@@ -116,7 +116,7 @@ not have the symbols the engine wants. There the fix was to carry the runtime
 inside the binary. **On Linux the equivalent is to compile the engine against
 the oldest system you support** — which is B, below.
 
-## The container is not affected, and that is not an accident
+## The container is not affected
 
 The container image compiles the engine **inside the image**, on Debian
 bookworm — so the binary it carries asks for glibc 2.34 and nothing newer
@@ -139,7 +139,7 @@ the image use the prebuilt engine as well — it would have cut the image build
 from 25 minutes to 3 — and it does not link, for exactly the reason this
 article is about: the prebuilt wants glibc 2.38 and the image's base is 2.36.
 
-## We took A; here is what the other two would cost
+## The fix we took, and what the two alternatives would cost
 
 The floor is a decision about who we support, and it is not a technical
 question alone. **We took A**: the floor goes into the documentation and
@@ -160,7 +160,7 @@ release; **C** is the work in layer 0 plus a package to keep publishing.
 Whether to pay either depends on whether older machines hard-need the
 **single file**. They do not today, so we do not pay it yet.
 
-## Two commands tell you whether your binary is affected
+## Three commands tell you whether your binary is affected
 
 Before you ship a binary that links a prebuilt engine, ask it what it needs —
 on the machine that will run it, and on the oldest one you support:

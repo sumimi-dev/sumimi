@@ -150,7 +150,7 @@
 把四个后端摊开成一句话：
 </p>
 <ul>
-<li><strong>DuckDB</strong> —— 默认。一个文件，不用起服务，盘上最省，小批写最快。</li>
+<li><strong>DuckDB</strong> —— 默认。一个文件，不用起服务，盘上最省。</li>
 <li><strong>ClickHouse</strong> —— 站点大到读成为痛的时候换过去；盘上更小，summary <strong>快 4.3 倍 </strong>（而 top pages 反而<strong>慢 1.9 倍</strong>）。</li>
 <li><strong>PostgreSQL</strong> —— 你已经在跑一个集群，为了不让你再装一个数据库而提供的。</li>
 <li><strong>SQLite</strong> —— 想要一个普通数据库文件、能被别的工具直接打开的时候用；也管着我们的管理元数据。</li>
@@ -158,9 +158,9 @@
 <p>
 <strong>整篇的选择由两列决定：每次页面浏览的盘价，以及你的站被访问时产品的体感。</strong>
 </p>
-<h2>DuckDB：默认，因为它把两件难的事都做对了</h2>
+<h2>DuckDB：默认</h2>
 <p>
-<strong>一个文件，不用起服务。</strong> 装完就是一个可执行文件加一个目录，没有数据库进程要守护、没有端口要开、没有连接串要配。<strong>小批写是最快的</strong>：100 次小批写 88 秒，而 ClickHouse 是 1,025 秒 —— 这不是快一点，是快一个数量级，而这一列决定的正是「你的站被访问时，产品感觉慢不慢」。
+<strong>一个文件，不用起服务。</strong> 装完就是一个可执行文件加一个目录，没有数据库进程要守护、没有端口要开、没有连接串要配。<strong>小批写最快的是 SQLite</strong>：100 次小批写它 23.7 秒、DuckDB 88 秒，而 ClickHouse 是 1,025 秒 —— 这不是快一点，是快一个数量级，而这一列决定的正是「你的站被访问时，产品感觉慢不慢」。
 </p>
 <p>
 <strong>盘上也最省。</strong> 同样那 2,439,233 次页面浏览，单靠热库是 121.4 MB（每浏览 50 B）；把冷层打开、老的那些天封成 Parquet 之后是 <strong>50.8 MB（每浏览 21 B）</strong>，省掉 58%。代价是读：summary 从 87 ms 变成 114 ms（慢 1.3 倍），top pages 从 10 ms 变成 25 ms（慢 2.5 倍）。<strong>那是拿慢一些的查询换一半的盘</strong>，在小盘上这笔买卖通常很划算。
@@ -243,7 +243,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 <p>
 <strong>买盘之前先算这笔账：你自己的页面浏览数乘 50 字节（开着冷层是 21 字节），就是一年要花的存储。</strong>
 </p>
-<h2>ClickHouse：读最贵也最快的那一头</h2>
+<h2>ClickHouse：最快的那一头</h2>
 <p>
 <strong>同一批行进 ClickHouse 是 65.7 MB（每浏览 27 B），summary 快 4.3 倍</strong>：20 ms 对 DuckDB 热库的 87 ms。<strong>但 top pages 那个报表是反过来的</strong> —— 19 ms 对 DuckDB 的 10 ms，所以在那一个报表上 ClickHouse <strong>反而慢 1.9 倍</strong>。如果你的站点已经大到「每天早上打开面板要等几秒」，这一档是给你的。
 </p>
@@ -334,7 +334,7 @@ SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想�
 </p>
 <h2>你能带走的四件事</h2>
 <ol>
-<li><strong>默认是 DuckDB。</strong> 一个文件、不用起服务、盘上最省、小批写最快；绝大多数站点不需要别的。</li>
+<li><strong>默认是 DuckDB。</strong> 一个文件、不用起服务、盘上最省；绝大多数站点不需要别的。</li>
 <li><strong>该换的信号是「读慢」，不是「磁盘不够」。</strong> 磁盘不够就用冷层（省 58% 的行存储）—— <strong>它默认就是开的</strong>，所以那已经是你的现状；设 <code>SUMIMI_COLD_INTERVAL_SECS=0</code> 才关掉它；那通常就够了；换 ClickHouse 是等查询真的开始被感觉到的时候。</li>
 <li><strong>PostgreSQL 的 21.9 倍是这笔交易的全貌</strong>，不是它的缺陷 —— 它换来的是「你不用再装一个数据库」。你的盘紧不紧，决定了这笔交易对你值不值。</li>
 <li><strong>SQLite 的代价是读，不是写。</strong> 它是最快的写者、最省内存的那个，但报表读慢 15 倍，而那修不了。</li>

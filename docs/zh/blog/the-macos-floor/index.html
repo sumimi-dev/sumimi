@@ -126,7 +126,7 @@ clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
 <p>
 <strong>看到 <code>std::__1::</code> 开头的 <code>Symbol not found</code>，先去看 C++ 运行时的版本，而不是回头翻自己的代码。</strong>
 </p>
-<h2>三层原因：符号缺失、运行时借错了地方、底线失控</h2>
+<h2>四层原因：符号缺失、运行时借错了地方、底线失控</h2>
 <h3>一、引擎依赖一个 macOS 15 未提供的符号</h3>
 <p>
 DuckDB 以 C++ 实现。引擎归档里有 <strong>66 处未定义引用</strong>，全部指向 <code>std::__1::__hash_memory</code> —— C++ 标准库的内部符号：
@@ -172,7 +172,7 @@ arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SD
 <li><strong>内核另有编号。</strong>macOS 15 对应 Darwin 24，macOS 26 对应 Darwin 25。工具打印出「25.5」时，那是 macOS 26 的内核版本，并不存在所谓的 macOS 25。</li>
 </ul>
 <p>
-<strong>所以版本号会骗人 —— 我们支持到哪一版是查出来写下来的，不是从数字大小推的。</strong> 我们支持 macOS 15 及更新版本，macOS 14 及更早不在支持范围内。
+<strong>我们支持 macOS 15 及更新版本；16 到 25 那几个号从来没存在过，而 macOS 15 是 Darwin 24。</strong> 我们支持 macOS 15 及更新版本，macOS 14 及更早不在支持范围内。
 </p>
 <h2>修起来要花多少：408 KB，其他一切不变</h2>
 <p>

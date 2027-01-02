@@ -98,7 +98,7 @@
 <li><strong>现在的状态：</strong>Sumimi 是 Apache-2.0 授权的开源项目，这一篇里每一个数都是在同样的行、两个引擎上量出来的 —— 这一篇的边际成本那一轮，以及 2026-12-01（v0.7.0）那一轮整库口径的量。要查的文件已经在你自己的机器上：<code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code>。</li>
 </ul>
 <p>
-<strong>你该记住哪一个数？</strong><strong>合成数据上的 85 倍</strong>，<strong>真实站点上大约 50 倍</strong> —— 每多一次浏览的边际成本。这一篇里别的倍数（50、23、28、61）是同一件事的不同切法：同样的流量、同样的行、同样的两个存储。如果你在给盘算账，斜率才是要紧的那个数，因为那是你的下一个月流量要加上的东西。<a href="#what-you-can-check-yourself">最后一节</a> 把它变成你自己的数。
+<strong>合成数据上的 85 倍</strong>，<strong>真实站点上大约 50 倍</strong> —— 每多一次浏览的边际成本。这一篇里别的倍数（50、23、28、61）是同一件事的不同切法：同样的流量、同样的行、同样的两个存储。如果你在给盘算账，斜率才是要紧的那个数，因为那是你的下一个月流量要加上的东西。<a href="#what-you-can-check-yourself">最后一节</a> 把它变成你自己的数。
 </p>
 <p>
 <strong>在数字之前还有一件事，因为那才是你要做的决定。</strong>如果你要从 Umami 搬过来：Umami 的事实表叫 <code>website_event</code>，我们的也叫这个 —— 同一个名字指同一件东西，所以从 Umami 过来的一行能直接放进我们这张表，两张表可以当一张读。<a href="/zh/blog/leaving-umami/">离开 Umami</a> 那一篇是这一篇的另一半：一个越用越大的 Umami 装在机器上，看起来是什么样子。

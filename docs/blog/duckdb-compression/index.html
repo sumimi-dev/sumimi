@@ -121,9 +121,6 @@ Every measurement below is compared against <strong>the engine's own automatic c
 <p>
 So the question these numbers answer is not "is zstd small". It is <strong>"does naming a method ever beat what the engine would have picked?"</strong> For 51 columns, the answer was no, every time.
 </p>
-<p>
-<strong>The syntax is real and the knob is not: on all 51 columns where a comparison was possible, the engine's own pick was the best one available.</strong>
-</p>
 <h2>The engine's own choice was 8× smaller on string columns and equal everywhere else</h2>
 <p>
 Each column was written into its own file, once per writable method, and the bytes each method produced were measured. The table below shows <strong>8 representative columns of the 51</strong>; the complete 51-column table is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> folder of the public repository.
@@ -147,7 +144,7 @@ Read the two middle columns as one comparison: the left is what you get for free
 <strong>The explicit method never won once</strong> — not on any of the 51. And <code>zstd_min_string_length = 0</code> changes not one byte: when you force zstd, that threshold is not even looked at.
 </p>
 <p>
-<strong>So the per-column compression knob is not a knob.</strong> It can only make things worse, or do nothing. The choice is the engine's, and it is a good one.
+It can only make things worse, or do nothing. The choice is the engine's.
 </p>
 <p>
 <strong>"But my <code>session_id</code> is VARCHAR, not BLOB — does the conclusion still hold?"</strong> Yes, and for a slightly better reason than the one in the table. <code>VARCHAR</code> and <code>BLOB</code> are given <strong>the same two writable methods</strong> — <code>uncompressed</code> and <code>zstd</code> — so they are on the same menu and the same comparison applies: the engine's automatic pick beats the only alternative you are allowed to write. The one number that differs is the size: the <code>session_id</code> column measured here was a BLOB at 4.93 B/row with a 1.8× gap, because a 16-byte identifier compresses less well than a short string does. A VARCHAR column of the same values lands closer to the <code>browser</code> and <code>country</code> rows — a bigger gap, not a different conclusion. <strong>The conclusion is about the knob, not about the column type: you cannot name a method that beats the engine.</strong> <strong>No compression setting is worth tuning, and there is no gap to chase.</strong> On strings you are offered a menu of two methods, and the one the engine really uses is not on the menu — that is why naming a method never won.

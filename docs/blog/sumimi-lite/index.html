@@ -169,15 +169,12 @@ The same 2,767,665 rows, as Parquet, read by DuckDB:
 </table>
 </div>
 <p>
-<strong>Columnar for the history, vectorized for the reads</strong> — that half was never in doubt.
+<strong>Columnar for the history, vectorized for the reads.</strong>
 </p>
 <p>
 # And this is where your site may be different — in both directions.
 </p>
 <h3>③ The mechanism: <strong>the export <em>is</em> the checkpoint</strong></h3>
-<p>
-<strong>This section is the mechanism the rest of the design hangs on.</strong>
-</p>
 <p>
 <strong>Two words first, because the whole section rests on them.</strong> A <strong>checkpoint</strong> is the moment an engine takes what it has buffered in memory and writes it out as a finished, compressed block — the flush that turns loose rows into stored data. <strong>A row group</strong> is that block: DuckDB stores a column store in chunks of rows (about 122,880 rows each), and each chunk is compressed as a unit. So "compress the row groups" means "write out the buffered rows, compressed".
 </p>
@@ -273,7 +270,7 @@ The experiment is where the sentence came from: <strong>the storage problem can 
 <strong>In other words, the DuckDB + Parquet cold tier you use today is the landed version of that idea</strong> — except the hot half is still DuckDB rather than SQLite. The experiment did not save you anything by itself; <strong>it turned "which costs can be deferred" into a rule.</strong>
 </p>
 <p>
-And SQLite stayed in the product for the thing it was actually good at: <strong>our management metadata</strong>, plus the observation that it is the <strong>fastest writer we have</strong> — which is a fact worth knowing, whatever we build on it.
+And SQLite stayed in the product for the thing it was actually good at: <strong>our management metadata</strong>, plus the observation that it is the <strong>fastest writer we have</strong> — whatever we build on it.
 </p>
 <p>
 <strong>That is the cold tier you run today, with DuckDB still on the hot side.</strong>

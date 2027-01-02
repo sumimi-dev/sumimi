@@ -5,7 +5,7 @@ nav: The four backends
 date: 2026-12-02
 date_label: 2 December 2026
 read: 10 min read
-lede: **The same rows fit in 50.8 MB on DuckDB and take 1,110.6 MB on PostgreSQL — 21.9× the disk — so the backend you pick decides what storage costs you and how fast your panel answers, not what your code looks like.** Sumimi ships four backends: one default, three for when you have a reason. Every number below was measured.
+lede: **The same rows fit in 50.8 MB on DuckDB and take 1,110.6 MB on PostgreSQL — 21.9× the disk — so the backend you pick decides what storage costs you and how fast your panel answers, not what your code looks like.** Sumimi ships four backends: one default, three for when you have a reason. 
 ---
 
 ## Who this is for, and what it decides
@@ -110,8 +110,8 @@ averages about 10 seconds each. Both write columns were measured in the
 
 The four backends in one line each:
 
-- **DuckDB** — the default. One file, no server to run, smallest on the disk,
-  fastest on small batches.
+- **DuckDB** — the default. One file, no server to run, and the smallest on
+  the disk.
 - **ClickHouse** — where to go when the site has grown and reads are the pain:
   smaller on the disk, and a summary that answers **4.3× faster** (though its
   top-pages report is **1.9× slower** than DuckDB's).
@@ -123,12 +123,12 @@ The four backends in one line each:
 **Two columns decide the whole choice: what the disk costs you per page view,
 and how the product feels while your site is being visited.**
 
-## DuckDB: the default, because it gets both hard things right
+## DuckDB: the default
 
 **One file, no server to run.** Installing it gives you an executable and a
 directory: no database process to babysit, no port to open, no connection
-string to configure. **It is also the fastest on small batches**: 100 small
-batches take 88 seconds against ClickHouse's 1,025 — and that column is what
+string to configure. **SQLite writes faster**: 100 small batches take 23.7
+seconds against DuckDB's 88 and ClickHouse's 1,025 — and that column is what
 decides whether the product feels slow while your site is being visited.
 
 **It is also the smallest on the disk.** The same 2,439,233 page views cost
@@ -226,7 +226,7 @@ page views** (about 6 000 a day) **with the cold tier off**, and about
 **Do this arithmetic before you buy the disk: your own page-view count times
 50 bytes (or 21 with the cold tier on) is what a year of storage costs you.**
 
-## ClickHouse: the expensive end, and the fast one
+## ClickHouse: the fast one
 
 **The same rows in ClickHouse are 65.7 MB (27 B per page view), and the
 summary answers 4.3× faster**: 20 ms against DuckDB's hot tier's 87 ms.
@@ -354,8 +354,8 @@ when the reads start to hurt" is an ordinary path, not a rebuild.**
 
 ## What you can take away
 
-1. **DuckDB is the default.** One file, no server, the smallest on the disk,
-  the fastest on small batches — most sites need nothing else.
+1. **DuckDB is the default.** One file, no server, the smallest on the disk —
+  most sites need nothing else.
 2. **The signal to switch is "the reads are slow", not "the disk is full".** If
   the disk is full, the cold tier is the answer (58% less off the row storage) —
   **it is on by default**, so that is already the case; set `SUMIMI_COLD_INTERVAL_SECS=0` to turn it

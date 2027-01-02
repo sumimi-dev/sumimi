@@ -144,7 +144,7 @@ Read it as a budget. The reshape <strong>adds</strong> 163 MB, the row order <st
 <li>and we carry one more column, <code>session_start</code> — <strong>the moment the visit started</strong>. Its job is <strong>to anchor the visit's duration</strong>: the id of a visit has no room for that time, so it is stored beside it and the reports use it as the start of the visit.</li>
 </ul>
 <p>
-<strong>Our shape is bigger on purpose</strong>: a report never has to reach for a second table. The price has to be paid back twice over, and it is.
+<strong>Our shape is bigger</strong>: a report never has to reach for a second table. The price has to be paid back twice over, and it is.
 </p>
 <p>
 # The expensive part of a migration is the shape, not the rewrite — 7.3 million rows in 8.4 seconds, so the rewrite is never what stops you.
@@ -196,7 +196,7 @@ The same three id columns, before and after: how many bytes each one takes on a 
 </p>
 <h2>The id rewrite takes 8.4 seconds — the shape is what costs</h2>
 <p>
-<strong>The rewrite that produces the 202 MB saving takes 8.4 seconds</strong> for 7,344,377 rows — the implementation is two <code>row_number()</code>s and the first 8 bytes of an md5. <strong>All you need to know if you are the one doing the migration: it does not get in the way, and it is not your downtime.</strong>
+<strong>The rewrite that produces the 202 MB saving takes 8.4 seconds</strong> for 7,344,377 rows — the implementation is two <code>row_number()</code>s and the first 8 bytes of an md5. <strong>The rewrite does not get in the way; it is not your downtime.</strong>
 </p>
 <pre><code class="language-text">7,344,377 rows in 8.4 seconds</code></pre>
 <p>

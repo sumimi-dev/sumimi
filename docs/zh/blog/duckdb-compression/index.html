@@ -144,7 +144,7 @@ DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 <strong>显式指定的压法一次都没赢</strong> —— 51 列里一次都没有。而 <code>zstd_min_string_length = 0</code> <strong>一个字节都不改 </strong>：你强制 zstd 的时候，那个门槛根本不被看。
 </p>
 <p>
-<strong>所以逐列的压缩旋钮不是旋钮。</strong> 它只能把事情弄坏，或者什么都不做。选择权在引擎手里，而它选得好。
+它只能把事情弄坏，或者什么都不做。选择权在引擎手里。
 </p>
 <p>
 <strong>「我的 <code>session_id</code> 是 VARCHAR 不是 BLOB，结论还成立吗？」</strong>成立，而且理由比表里那个还好一点。<code>VARCHAR</code> 与 <code>BLOB</code> 拿到的是<strong>同样两种可写的压法</strong> —— <code>uncompressed</code> 与 <code>zstd</code> —— 也就是说它们在同一张菜单上，同一个比较也适用：引擎的自动选择赢过你能手写的那一种。不一样的只是大小：这里量到的 <code>session_id</code> 是 BLOB，4.93 B/行、差 1.8 倍，因为 16 字节的标识符比短字符串更难压。同样的值做成 VARCHAR 列，会更靠近 <code>browser</code> 与 <code>country</code> 那两行 —— 差距更大，不是结论不同。<strong>这个结论讲的是那个旋钮，不是列的类型：你点不出一个能赢过引擎的压法。</strong>

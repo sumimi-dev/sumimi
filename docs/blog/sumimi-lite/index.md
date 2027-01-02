@@ -116,8 +116,7 @@ The same 2,767,665 rows, as Parquet, read by DuckDB:
 | --- | --- | --- |
 | **DuckDB · `read_parquet`** | **52.9 MB** | **0.03 s** |
 
-**Columnar for the history, vectorized for the reads** — that half was never
-in doubt.
+**Columnar for the history, vectorized for the reads.**
 
 #
 And this is where your site may be different — in both directions.
@@ -125,7 +124,7 @@ And this is where your site may be different — in both directions.
 
 ### ③ The mechanism: **the export *is* the checkpoint**
 
-**This section is the mechanism the rest of the design hangs on.**
+
 
 **Two words first, because the whole section rests on them.** A
 **checkpoint** is the moment an engine takes what it has buffered in memory
@@ -296,7 +295,7 @@ SQLite. The experiment did not save you anything by itself; **it turned
 
 And SQLite stayed in the product for the thing it was actually good at: **our
 management metadata**, plus the observation that it is the **fastest writer
-we have** — which is a fact worth knowing, whatever we build on it.
+we have** — whatever we build on it.
 
 **That is the cold tier you run today, with DuckDB still on the hot side.**
 

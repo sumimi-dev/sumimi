@@ -126,7 +126,7 @@ Both architectures behaved the same way: arm64 failed natively, x86_64 failed un
 <p>
 <strong>When you see a <code>Symbol not found</code> for a <code>std::__1::</code> symbol, look at the C++ runtime's version before you look at your own code.</strong>
 </p>
-<h2>Three layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away</h2>
+<h2>Four layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away</h2>
 <p>
 # <strong>Three layers, one cause: the package links the host's runtime, and the host's runtime decides the oldest macOS it runs on.</strong> The <code>minos 15.0</code> the package writes is not the version it can actually run on — a build machine is newer than the user's, and that hides a whole class of defects.
 </p>
@@ -184,7 +184,7 @@ Two details caused the misreading:
 <li><strong>The kernel has its own numbering.</strong> macOS 15 is Darwin 24, macOS 26 is Darwin 25. When a tool prints "25.5", that is the kernel of macOS 26; there is no macOS 25.</li>
 </ul>
 <p>
-<strong>So version numbers mislead — which version we support was looked up and written down, not inferred from the size of the number.</strong> We support macOS 15 and newer; macOS 14 and older are not supported.
+<strong>We support macOS 15 and newer; macOS 16 through 25 never existed, and macOS 15 is Darwin 24.</strong> We support macOS 15 and newer; macOS 14 and older are not supported.
 </p>
 <h2>What the fix costs: 408 KB, and nothing else moves</h2>
 <p>

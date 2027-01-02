@@ -1,5 +1,5 @@
 ---
-title: Your Postgres disk fills up and never gives the space back; the same disk now holds seventy-two years of history
+title: Your Postgres disk fills up and never gives the space back; the same disk now holds 50–85× the history
 description: Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds seventy-two years of history.
 nav: Leaving umami
 date: 2026-11-05
@@ -9,7 +9,7 @@ lede: **Your Postgres disk fills up and never gives the space back, and every
                 panel opens with a stutter — they are one problem, and one storage engine fixes
                 both.** I hit both on a 1 GB VPS with a 20 GB disk running Umami for a
                 few small sites, then moved to DuckDB compiled into a single binary: the same
-                disk now holds seventy-two years of history where 1.25 years used to fit. Below
+                disk now holds 50–85× the history where 1.25 years used to fit. Below
                 are the measurements, the three queries that tell you where your own site
                 sits, and the two cron jobs that keep it that way.
 ---
@@ -43,9 +43,8 @@ static site, a couple of side projects. It is not a big machine and it was
 never meant to be one. It was the box I already paid for, and the sites were
 small.
 
-Umami is good software, and that is worth saying plainly. What follows is not
-an argument against it — it is about what a *different storage engine* does to
-the same workload.
+What follows is not an argument against it — it is about what a *different
+storage engine* does to the same workload.
 
 **What it takes to install, so the comparison is fair:** Umami wants
 **PostgreSQL and Redis** — a database server, a cache, and the queue between

@@ -74,8 +74,7 @@ So the question these numbers answer is not "is zstd small". It is **"does
 naming a method ever beat what the engine would have picked?"** For 51
 columns, the answer was no, every time.
 
-**The syntax is real and the knob is not: on all 51 columns where a
-comparison was possible, the engine's own pick was the best one available.**
+
 
 ## The engine's own choice was 8× smaller on string columns and equal everywhere else
 
@@ -112,8 +111,7 @@ engine's own choice is `DICT_FSST` — a method you cannot write by hand at all.
 changes not one byte: when you force zstd, that threshold is not even looked
 at.
 
-**So the per-column compression knob is not a knob.** It can only make
-things worse, or do nothing. The choice is the engine's, and it is a good one.
+It can only make things worse, or do nothing. The choice is the engine's.
 
 **"But my `session_id` is VARCHAR, not BLOB — does the conclusion still hold?"** Yes,
 and for a slightly better reason than the one in the table. `VARCHAR` and `BLOB` are

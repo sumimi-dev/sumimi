@@ -98,7 +98,7 @@
 <li><strong>Where it stands:</strong> Sumimi is open source under the Apache-2.0 licence, and every number below was measured on the same rows in two engines — the marginal-cost round in this post and the whole-database round of 2026-12-01 (v0.7.0). The file to check is already on your own box: <code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code>.</li>
 </ul>
 <p>
-<strong>Which number should you take away?</strong> The <strong>85×</strong> on synthetic data and the <strong>about 50×</strong> on a real site — the marginal cost of one more page view. The other multiples in this post (50, 23, 28, 61) are the same finding cut at different edges: the same traffic, the same rows, the same two stores. If you are sizing a disk, the slope is the number that matters, because that is what your next month of traffic adds. The <a href="#what-you-can-check-yourself">last section</a> turns it into your own number.
+The <strong>85×</strong> on synthetic data and the <strong>about 50×</strong> on a real site — the marginal cost of one more page view. The other multiples in this post (50, 23, 28, 61) are the same finding cut at different edges: the same traffic, the same rows, the same two stores. If you are sizing a disk, the slope is the number that matters, because that is what your next month of traffic adds. The <a href="#what-you-can-check-yourself">last section</a> turns it into your own number.
 </p>
 <p>
 <strong>One more thing before the numbers, because it is what you are actually deciding.</strong> If you are moving from Umami: Umami's fact table is called <code>website_event</code>, and so is ours — the same name for the same thing, so a row that came from Umami sits in ours and the two tables can be read as one. The <a href="/blog/leaving-umami/">leaving Umami</a> post is the other half of this one: what it looks like from the inside a growing Umami install.
@@ -204,7 +204,7 @@ In plain words: the panels answer in milliseconds on DuckDB and in tens to hundr
 <strong>The last two rows are the exceptions, and they are worth stating.</strong> Sessions and the event log are the two places where <strong>SQLite is faster</strong> — a row store answers a small keyed lookup without scanning a column. That is the trade in the other direction: a row store wins on point lookups, a column store wins on aggregates over many rows.
 </p>
 <p>
-SQLite is not the villain here — it is the other end of the same trade-off. It is a row store with a page cache, it is a fine database, and it is not what a columnar engine is for. It ships alongside, for the teams who want an ordinary database file. But for a table like the fact table above — 42 columns in that round, only ever appended to and read one column at a time — DuckDB is the right shape.
+SQLite is not the villain here — it is the other end of the same trade-off. It is a row store with a page cache, and it is not what a columnar engine is for. It ships alongside, for the teams who want an ordinary database file. But for a table like the fact table above — 42 columns in that round, only ever appended to and read one column at a time — DuckDB is the right shape.
 </p>
 <p>
 <strong>On the panels DuckDB answers in milliseconds and the file underneath is 11× smaller — while SQLite stays the faster choice for the two point-lookup cases, sessions and the event log.</strong>
@@ -253,7 +253,7 @@ Three decisions, each measured rather than assumed. This is the list:
 <li><strong>Files instead of a server.</strong> The engine is a file on disk, so there is nothing to install, secure, back up, or run out of memory.</li>
 </ul>
 <p>
-Together they are why <strong>a year of a million page views <em>a day</em> takes 18 GB instead of 510 GB</strong> — and why the panels answer in milliseconds instead of seconds.
+Together they are why <strong>a year of a million page views <em>a day</em> takes 18 GB instead of 510 GB</strong> — and why the panels answer in 8.3 ms against SQLite's 234.7 ms.
 </p>
 <p>
 One sentence to keep: <strong>the 85× is the columnar layout and the indexes together</strong> — not the compression, and not the layout alone. <strong>On the fixed dataset, indexes are 68% of PostgreSQL's space</strong>; the index share of the marginal-cost round was not measured on its own.

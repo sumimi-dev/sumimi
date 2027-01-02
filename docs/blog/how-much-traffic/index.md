@@ -56,10 +56,10 @@ The answer has to be a measurement, because the memory a request costs is not
 a property of the request. It is a property of the churn — how fast the
 allocator is asked for memory, and how much of that memory it keeps.
 
-**The memory budget is the promise; the traffic ceiling is a measurement, and
-only the measurement tells you where the promise breaks.**
+**The traffic ceiling has to be measured: what a request costs in memory
+depends on the churn, not on the request.**
 
-## How the numbers were measured, so you can trust them
+## How the numbers were measured
 
 The load generator and the probe live in a separate repository, [sumimi-gotest](https://github.com/sumimi-dev/sumimi-gotest). It is
 written in Go with the standard library only, so it runs on a machine that has
@@ -88,7 +88,7 @@ server.**
 ## The curve is flat: the table you size a deployment from
 
 Here is the rule first, because it is the one you size a deployment from:
-**the peak stops climbing with the traffic rate above 20 000/s**. The table
+**the peak is the same at 20 000/s and at 40 000/s (182 MB)**. The table
 below was measured on a **2 vCPU Linux machine**, with the peak taken from
 `/proc/self/status` (`VmHWM`), and **every row is a brand-new server** — so each row is that
 point's own peak, not a running average. Read the second column for the cost
