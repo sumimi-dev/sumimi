@@ -224,7 +224,7 @@ EAV 表有一个非常好的性质：<strong>它是窄的。</strong> 读一个�
 <strong>所以写这一项 map 赢了，而且赢了两回。</strong> 对另一个 map 形状，它快 33%（13.17 s 对 8.82 s）；对 EAV 表，它也仍然更快（8.82 s 对 9.43 s）—— 不过 EAV 那一行是同时开两个 appender 写出来的，那正是上面第三条。
 </p>
 <p>
-<strong>数组就是 Plausible 的形状</strong>（<code>meta.key[]</code> + <code>meta.value[]</code>，它在生产里跑着），而<strong>在 ClickHouse 上数组比 map 小 2.5 倍</strong>（946,181 B 对 2,355,659 B）。那是数组唯一赢的一栏。<strong> 但一个带着 ZSTD(3) 的 map</strong>（map 的默认 codec 是 LZ4）那是 <strong>559,022 B</strong>，所以 <strong>配对了 codec，map 在 ClickHouse 上也比数组小 1.7 倍 </strong>。
+<strong>数组就是 Plausible 的形状</strong>（<code>meta.key[]</code> + <code>meta.value[]</code>，它在生产里跑着），而<strong>在 ClickHouse 上数组比 map 小 2.5 倍</strong>（946,181 B 对 2,355,659 B）。那是数组唯一赢的一栏。<strong>但一个带着 ZSTD(3) 的 map</strong>（map 的默认 codec 是 LZ4）那是 <strong>559,022 B</strong>，所以 <strong>配对了 codec，map 在 ClickHouse 上也比数组小 1.7 倍 </strong>。
 </p>
 <p>
 <strong>而数组输在要紧的地方。</strong> 我们自己 API 的那两问更慢（取一页 11.6 对 9.0 ms · 整页读 12.7 对 8.4 ms），因为它们要读六个列表而不是三个 map。
@@ -278,7 +278,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <strong>为什么只有 ClickHouse：</strong> 它的 <code>Map</code> 列每一列的值类型是定死的，而 map 在 key 不存在时总得<em>返回点什么</em>，而且得是那个类型的。一个数字列没有「什么都没有」可返回，于是它返回那个类型的零 —— <code>0</code>，或者字符串 map 的 <code>''</code>。另外三个都有办法说「没有」：DuckDB 的 <code>MAP</code> 与 SQLite 的 <code>TEXT</code> 返回 NULL，PostgreSQL 的 <code>JSONB</code> 返回 JSON 的 <code>null</code>。ClickHouse 的 map 取值接口没有这个选项。
 </p>
 <p>
-而 PostgreSQL 的 <code>JSONB</code> <strong>丢掉类型</strong>，GIN 索引只帮 containment，<strong>帮不了值的比较 </strong> —— 那是 PG 的价钱，也是「把属性存成一份 JSON 文档、而不是三个带类型的列」这一件事的价钱。
+而 PostgreSQL 的 <code>JSONB</code> <strong>丢掉类型</strong>，GIN 索引只帮 containment，<strong>帮不了值的比较</strong> —— 那是 PG 的价钱，也是「把属性存成一份 JSON 文档、而不是三个带类型的列」这一件事的价钱。
 </p>
 <p>
 <strong>带走这一句：三个带类型的 map 要让 SQL 用户费点劲，而它换来的是一个「按数比较」的数字 —— 不管读者是 agent 还是你，这条理由都站得住。</strong>
@@ -309,7 +309,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <strong>还有一条机制定了那个布局</strong>：<strong>被筛的那一维必须自己一列、取值范围要小</strong>。把它打包进别的列的位里，过滤就退化成<strong>位测试</strong>，而行组跳不掉：<code>(x &amp; 3) = 2</code> 要 1.42 ms，<code>x = 2</code> 要 1.03 ms —— <strong>慢 38%</strong>。
 </p>
 <p>
-<strong>两个不同的比较，不是同一个数。</strong>那个 25.5% 是<strong>一条过滤对两条过滤</strong>，在同一个布局里 —— 一条能对着一个列表达出来的过滤。那个 38% 是<strong>同一个过滤的两种写法 </strong>，<code>x = 2</code> 对 <code>(x &amp; 3) = 2</code>，在打包那个布局里。一个说的是你问几个问题，另一个说的是那一列怎么摆。
+<strong>两个不同的比较，不是同一个数。</strong>那个 25.5% 是<strong>一条过滤对两条过滤</strong>，在同一个布局里 —— 一条能对着一个列表达出来的过滤。那个 38% 是<strong>同一个过滤的两种写法</strong>，<code>x = 2</code> 对 <code>(x &amp; 3) = 2</code>，在打包那个布局里。一个说的是你问几个问题，另一个说的是那一列怎么摆。
 </p>
 <p>
 <strong>而 <code>props_mask</code> 为什么现在就加（它还空着）</strong>：以后加的列在旧分片上是 <strong>NULL</strong>，而 <strong><code>NULL &amp; 8</code> 是 NULL 不是 0</strong>，所以<strong>那个加速的位测试会把历史行悄悄漏掉</strong>。所以现在就加，不是等它有话说的时候才加。<strong>这个理由只在你已经有第二层时才适用</strong> —— 一个派生视图，或者一个你会重建的聚合 —— 因为那些位就是为它准备的。一个单文件、没有派生视图的站，没有任何东西要加速。
@@ -335,7 +335,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 三个候选的对照：量的是 100 万事件 · 69 万属性行（读数表、盘上那张表与写上那张表都来自那一轮）；标志的三个布局：量的是 734 万行。产品的 DuckDB 2.0 · 限 128 MB · 两线程 · <strong>中位数 3×5</strong>。<strong>单跑一次的数不算数</strong> —— （我曾把「慢 25%」当结论，复量后是 6%）。
 </p>
 <p>
-<strong>一个我们留着的负结果</strong>：在 SQL 里直接点名那一列，<strong>两边都不剪枝</strong> —— 筛得越窄时间是平的（EAV 29/31/31/30 ms，map 34/35/34/31 ms，跨 10% / 1% / 0.1% / 不筛），所以 <strong>EAV 的筛选快 7~10 倍不是因为剪枝，是因为它只读那张窄表的两个列 </strong>。
+<strong>一个我们留着的负结果</strong>：在 SQL 里直接点名那一列，<strong>两边都不剪枝</strong> —— 筛得越窄时间是平的（EAV 29/31/31/30 ms，map 34/35/34/31 ms，跨 10% / 1% / 0.1% / 不筛），所以 <strong>EAV 的筛选更快（29/31/31/30 ms 对 map 的 34/35/34/31 ms）不是因为剪枝，是因为它只读那张窄表的两个列 </strong>。
 </p>
 <p>
 方法写在这一篇里；原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里。

@@ -241,10 +241,8 @@ The method is written up in [the sort key article](/blog/the-sort-key/), and the
 the public repository, along with the release notes of each version.
 
 And one thing to carry away from the whole list: **the engine is worth 22× on
-the same rows and the shape 3× — the ids were 63%, the properties were 97.3%,
-the key was 8.5%. **The engine is worth 22× on the same rows and the shape 3×
-— the ids and the properties are where the rest came from.** is what the data
-looks like that saves it.**
+the same rows and the shape 3× — the ids and the properties are where the rest
+came from. It is what the data looks like that saves it.**
 
 ## Measure your own disk today — three commands
 

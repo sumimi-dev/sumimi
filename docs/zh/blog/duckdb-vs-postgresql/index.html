@@ -167,7 +167,7 @@ PostgreSQL 最后落在<strong>每次页面浏览 455 字节</strong>。DuckDB �
 PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页堆一页。跟着来三件后果，三件都在上面那张表的数上看得见。
 </p>
 <ol>
-<li><strong>每一行都带自己的开销。</strong> 一行有头部、有空值位图、有对齐。没有按列的字典（字典就是一张对照表：每个不同的值只存一遍，其它地方指过去），也没有按列的压缩。同一列里重复的值就再存一遍 —— 这就是 id 列最贵的原因：<strong>UUID 是 16 字节且压不动 </strong>。</li>
+<li><strong>每一行都带自己的开销。</strong> 一行有头部、有空值位图、有对齐。没有按列的字典（字典就是一张对照表：每个不同的值只存一遍，其它地方指过去），也没有按列的压缩。同一列里重复的值就再存一遍 —— 这就是 id 列最贵的原因：<strong>UUID 是 16 字节且压不动</strong>。</li>
 <li><strong>宽列就按原样存。</strong> 事件那一行有页面标题 · referrer 路径 · agent · 三个放属性的 map 列。在行式存储里它们是内联的，堆页就被它们填满。</li>
 <li><strong>行不被聚起来。</strong> 没有「同一个字符串，四万次」那样的列段（列段就是某一列的一段值，列式存储压的就是它）—— 只有「一行，按顺序」那样的堆页。</li>
 </ol>
@@ -230,7 +230,7 @@ PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页�
 <li><strong>这里引擎那一项差 22 倍，形状那一项差 3 倍。</strong> 两个 PostgreSQL 在同一批行上差 3 倍，原因是那张属性表，不是版本。</li>
 <li><strong>引擎比调优值钱。</strong> 同样的行、同样的表、同一套报表：光引擎这一项，行式存储与列式存储之间盘上就差 <strong>9.1 倍</strong>；算上 Parquet 冷层那一层，是 <strong>22 倍</strong>。</li>
 <li><strong>把行式存储当列式存储用，两头都付钱</strong> —— 一次是每行的开销，一次是扫描。</li>
-<li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 35.1 s）<strong>而那是对仪表盘来说错的优势 </strong>：<strong>慢 16 倍的读才是手感</strong>。</li>
+<li><strong>PostgreSQL 的写优势是真的</strong>（11.0 s 对 35.1 s）<strong>而那是对仪表盘来说错的优势</strong>：<strong>慢 16 倍的读才是手感</strong>。</li>
 </ol>
 <p>
 <strong>先看事件表的形状，再看 id 列的形状，引擎放在第三个 —— 只有最后那一样是改一个表结构改不动的。</strong>

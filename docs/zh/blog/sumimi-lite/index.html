@@ -135,7 +135,7 @@
 <h2 id="我们量到的三件事最快的写者最省的历史以及为什么导出就是-checkpoint">我们量到的三件事：最快的写者、最省的历史，以及为什么「导出就是 checkpoint」</h2>
 <h3 id="①-sqlite-是四个引擎里最快的写者">① SQLite 是四个引擎里最快的写者</h3>
 <p>
-同一份数据 · 同一台机器。这是 <strong>aligned 档</strong> —— <strong>「档」说的是量测的那一套设置 </strong>：一份数据加一套旋钮，每个引擎拿到的是同一份，所以它们的数可以并排着看。（这里的「档」是「哪一套量测配置」，不是「服务等级」—— 这个博客里一共有三档：full · default · aligned。）这一档是 aligned，各引擎拿到的是同一形状的活：
+同一份数据 · 同一台机器。这是 <strong>aligned 档</strong> —— <strong>「档」说的是量测的那一套设置</strong>：一份数据加一套旋钮，每个引擎拿到的是同一份，所以它们的数可以并排着看。（这里的「档」是「哪一套量测配置」，不是「服务等级」—— 这个博客里一共有三档：full · default · aligned。）这一档是 aligned，各引擎拿到的是同一形状的活：
 </p>
 <div class="table-wrap">
 <table>
@@ -147,7 +147,7 @@
 </table>
 </div>
 <p>
-<strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍），而它负载下<strong>内存少六倍</strong> —— 20,000/s 时的写入峰值是 <strong>33 MB 对 DuckDB 的 214 MB</strong>。<strong> 历史是同一笔账的另两行：三年历史在盘上是 372 MB 对 DuckDB 的 3,086 MB。</strong><strong>「把写压到极低」这件事，SQLite 那一半已经有了。</strong>
+<strong>SQLite 写得比 DuckDB 快 3.2~4.2 倍</strong>（批量 4.2 倍 · 小批 3.2 倍），而它负载下<strong>内存少六倍</strong> —— 20,000/s 时的写入峰值是 <strong>33 MB 对 DuckDB 的 214 MB</strong>。<strong>历史是同一笔账的另两行：三年历史在盘上是 372 MB 对 DuckDB 的 3,086 MB。</strong><strong>「把写压到极低」这件事，SQLite 那一半已经有了。</strong>
 </p>
 <h3 id="②-历史那一半是最省的一组">② 历史那一半是最省的一组</h3>
 <p>
@@ -173,7 +173,7 @@
 <strong>先说两个词，整节都压在它们上面。</strong> <strong>checkpoint</strong> 是引擎把内存里缓冲的东西写出去、落成一块压好的数据的那个时刻 —— 也就是把散着的行变成存下来的数据的那一次落盘。<strong>行组</strong>就是那块数据：列式存储是一块一块存的（DuckDB 一块大约 122 880 行），每一块各自压。所以「把行组压一遍」的意思是「把缓冲的行写出去，压好」。
 </p>
 <p>
-<strong>今天</strong>：DuckDB 既是热库也是查询引擎，所以<strong>每批写都要付 checkpoint 的一部分 </strong>（WAL 到 16 MB 就 checkpoint —— 那是 <code>checkpoint_threshold</code> 的默认值 —— 把行组压一遍）—— <strong>14~30 µs/行</strong>。
+<strong>今天</strong>：DuckDB 既是热库也是查询引擎，所以<strong>每批写都要付 checkpoint 的一部分</strong>（WAL 到 16 MB 就 checkpoint —— 那是 <code>checkpoint_threshold</code> 的默认值 —— 把行组压一遍）—— <strong>14~30 µs/行</strong>。
 </p>
 <p>
 <strong>那个模式里</strong>：SQLite 当热库 —— 写只是 WAL 追加，<strong>不压行组</strong> —— 所以是 <strong>5.7 µs/行</strong> —— 而<strong>导出成 Parquet 就是 checkpoint</strong>（把行压成列式存储的、只追加的分片）。<strong>它是批作业，不在写路径上</strong>，所以<strong>写路径一次都不付 checkpoint 的钱</strong>。
@@ -182,13 +182,13 @@
 <strong>两笔账正好对上</strong>：写路径从 <strong>30 µs/行</strong>降到 <strong>5.7 µs/行</strong>，checkpoint 挪进批作业，<strong>3.8 µs/行</strong>（实测：冷层封口 2,767,665 行 10.4 s）。<strong>两条路加起来是 9.5 µs/行 —— 不到今天 30 µs/行的三分之一。</strong>
 </p>
 <p>
-<strong>关于这些数，有一点要说明，因为它们来自两轮不同的量测，而这里是读者最容易绊一下的地方。</strong>这一节里的 <code>14~30 µs</code> 与 <code>5.7 µs</code> 来自量那个模式本身的那一轮，上面那道账就是<strong> 那一轮的 30 → 9.5</strong>。下面那张旋钮表来自<strong>另一轮</strong> —— 它单独量写路径（每个变体 5 轮取中位），而它的账是 <strong>19.6 → 9.1</strong>。同一个量在两轮里落得挺近 —— DuckDB 的写在那一轮是 <strong>19.6 µs/行</strong>，SQLite 是 <strong>5.3</strong> —— 但它们不是同一次量测，所以<strong> 不要拿一个去减另一个，也不要把两轮的数混进同一道加法 </strong>。
+<strong>关于这些数，有一点要说明，因为它们来自两轮不同的量测，而这里是读者最容易绊一下的地方。</strong>这一节里的 <code>14~30 µs</code> 与 <code>5.7 µs</code> 来自量那个模式本身的那一轮，上面那道账就是<strong>那一轮的 30 → 9.5</strong>。下面那张旋钮表来自<strong>另一轮</strong> —— 它单独量写路径（每个变体 5 轮取中位），而它的账是 <strong>19.6 → 9.1</strong>。同一个量在两轮里落得挺近 —— DuckDB 的写在那一轮是 <strong>19.6 µs/行</strong>，SQLite 是 <strong>5.3</strong> —— 但它们不是同一次量测，所以<strong>不要拿一个去减另一个，也不要把两轮的数混进同一道加法 </strong>。
 </p>
 <p>
 还有第二层意思，比上面那层更深：<strong>分片是 Parquet</strong> —— 那是真正的存储（2.77 M 行 52.9 MB）—— 所以<strong>热的那一份是临时的</strong>，而这就是「以 Parquet 为核心存储」那句话的意思：热数据占的空间是临时的，所以写的时候可以少压一点。
 </p>
 <p>
-而读<strong>只有一条路</strong>：DuckDB 一次查询读两边，所以<strong>报表从头到尾只跑在一个引擎上 </strong>。
+而读<strong>只有一条路</strong>：DuckDB 一次查询读两边，所以<strong>报表从头到尾只跑在一个引擎上</strong>。
 </p>
 <h3 id="顺带duckdb-那一侧的旋钮">顺带：DuckDB 那一侧的旋钮</h3>
 <p>
@@ -218,8 +218,11 @@
 </p>
 <ol>
 <li><strong>checkpoint 的选择很要紧。</strong> DuckDB 那一侧的旋钮最多买 27%，而导出的频率 · 热库的大小 · 封口的代价都得对上。<strong>那是一个有好几个旋钮的设计，而每一个旋钮都是一个决定</strong> —— <strong>所以在这个方案里，写性能的余量被那个 checkpoint 的设计吃掉了。</strong></li>
-<li><strong>热数据查询与自定义查询，SQLite 的短板太明显。</strong> 它的读<strong>慢 15 倍</strong>（summary 1,714 ms 对 DuckDB 的 114 ms），而<strong>那不是一个旋钮能修的</strong>：<strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong> —— <strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）。<strong>那是「我们无法知道数据分析的需求」这句话的价钱。</strong></li>
+<li><strong>热数据查询与自定义查询，SQLite 的短板太明显。</strong> 它的读<strong>慢 15 倍</strong>（summary 1,714 ms 对 DuckDB 的 114 ms），而<strong>那不是一个旋钮能修的</strong>：<strong>索引能覆盖常规查询，自定义查询很难用索引加速</strong> —— <strong>而报表恰恰是自定义查询</strong>（任意组合的过滤与分组）。**那是「我们无法知道数据分析的需求」这句话的价钱。</li>
 </ol>
+<p>
+**
+</p>
 <p>
 还有两件工程上的事：<strong>那个写法要不停地把历史导出成 Parquet</strong>，这不是免费的；而 SQLite 是<strong>单写者</strong> —— 一个采集口够，很多个就不够，托管多个站点的部署未必是这个形状。而且<strong>那些时间是建立在「短时间大量数据进来」上的</strong> —— 真实的数据流可能不是这样。
 </p>
@@ -292,7 +295,7 @@
 # 打成一份多行的 dump</code></pre>
 <h3 id="2-你的写是不是每次都自己落一次盘">2 · 你的写是不是每次都自己落一次盘？</h3>
 <p>
-<strong>怎么查：</strong> 看你的收集器多久刷一次。环境文件里的 <code>SUMIMI_FLUSH_INTERVAL_SECS</code> 与 <code>SUMIMI_MAX_BATCH</code> 定这件事。<strong>那个环境文件在哪，取决于你怎么跑 Sumimi</strong>：systemd 底下是 unit 里的 <code>EnvironmentFile=</code> 那一行（随包发的那份部署指向 <code>/etc/sumimi/sumimi.env</code>），Docker Compose 底下是那个服务的 <code>environment:</code> 那一块。<strong> 这一篇的机制说的是：一次写的代价里有一部分是每批都要付的固定开销</strong> —— 引擎把自己缓冲的东西落盘。你的批越小，那个固定开销付得越勤。<strong>这才是这一篇真正在讲的那个旋钮 </strong>，而它在改别的任何东西之前，值得先在你自己的流量上量一量。
+<strong>怎么查：</strong> 看你的收集器多久刷一次。环境文件里的 <code>SUMIMI_FLUSH_INTERVAL_SECS</code> 与 <code>SUMIMI_MAX_BATCH</code> 定这件事。<strong>那个环境文件在哪，取决于你怎么跑 Sumimi</strong>：systemd 底下是 unit 里的 <code>EnvironmentFile=</code> 那一行（随包发的那份部署指向 <code>/etc/sumimi/sumimi.env</code>），Docker Compose 底下是那个服务的 <code>environment:</code> 那一块。<strong> 这一篇的机制说的是：一次写的代价里有一部分是每批都要付的固定开销</strong> —— 引擎把自己缓冲的东西落盘。你的批越小，那个固定开销付得越勤。<strong>这才是这一篇真正在讲的那个旋钮</strong>，而它在改别的任何东西之前，值得先在你自己的流量上量一量。
 </p>
 <h3 id="3-你的读写比是多少写成数">3 · 你的读写比是多少，写成数？</h3>
 <p>
@@ -312,7 +315,7 @@
 <strong>在相信这些数之前，有一件事要先查：</strong> 这一篇里的时间都是量在「短时间大量数据进来」上的。<strong>用你自己的流量量一遍</strong>，再下「写路径是你的问题」这个结论。命令在 <a href="/zh/cli/">CLI 那一份参考</a> 里；如果你要换的是引擎而不是形状，<a href="/zh/blog/why-four-backends/">四个后端</a> 有逐后端的数。
 </p>
 <p>
-<strong>现在就去你自己的实例上跑一遍：</strong> 上面三项检查，从 <code>sumimi config</code> 开始，再对着数据库的副本数你的事件，最后数面板被打开的次数（面板自己的访问日志，或者反向代理的）。<strong> 那个比值告诉你该修哪一头，而旋钮在写路径上。</strong>
+<strong>现在就去你自己的实例上跑一遍：</strong> 上面三项检查，从 <code>sumimi config</code> 开始，再对着数据库的副本数你的事件，最后数面板被打开的次数（面板自己的访问日志，或者反向代理的）。<strong>那个比值告诉你该修哪一头，而旋钮在写路径上。</strong>
 </p>
     </article>
 

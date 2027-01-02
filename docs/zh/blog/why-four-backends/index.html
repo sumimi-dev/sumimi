@@ -109,7 +109,7 @@
 这一篇里出现了四个读者第一次见会卡住的词。先给它们的定义，后面就可以直接用：
 </p>
 <ul>
-<li><strong>冷层（cold tier）</strong>：历史数据单独存成 Parquet 分片（Parquet 格式的一个文件）的那一层。<strong>热层</strong>是最近几天的数据，它住在一个 DuckDB 文件里。<strong>冷层默认是开的 </strong> —— 到期的那几天就封成分片，所以默认安装里历史是以小的那一份留在盘上。</li>
+<li><strong>冷层（cold tier）</strong>：历史数据单独存成 Parquet 分片（Parquet 格式的一个文件）的那一层。<strong>热层</strong>是最近几天的数据，它住在一个 DuckDB 文件里。<strong>冷层默认是开的</strong> —— 到期的那几天就封成分片，所以默认安装里历史是以小的那一份留在盘上。</li>
 <li><strong>档（tier）</strong>：量测的时候用哪一套配置与数据集。这篇文章的数来自<strong>一轮</strong>（一轮 = 同一批行、同一台机器、同一套配置量一遍）；「full 档」「default 档」「aligned 档」是三轮不同的配置，<strong>彼此不可比</strong>。</li>
 <li><strong>小批写 / 100 次小批写</strong>：模拟真实流量的写法 —— 把同一批事件<strong>拆成 100 次小批量的写</strong>。它代表你的站被访问时真实的写入形态（访问来一批、落一次盘），而不是一次把百万行灌进去。</li>
 <li><strong>conformance 测试</strong>：每个后端跑同一套报表，把结果<strong>逐条跟一份真值比</strong> —— 而那份真值是数据集<strong>用普通 Rust 算出来的</strong>。<strong>每个后端是各自跟真值比，不是后端之间互比</strong> —— 只比两个后端只能证明它们一致，而它们可能一致地错。所以「换后端不重写」这句话是测过的，不是说的。</li>
@@ -144,14 +144,14 @@
 读这张表，先读两列：<strong>「每次页面浏览」是盘上的价钱，「100 次小批写」是产品的体感</strong>。一个站点装得下与点一下就出来，是两件事 —— 你可以省掉一个，但省不掉另一个。
 </p>
 <p>
-再说清那两个写列，因为它们最容易被读错。<strong>「批量写」是一次把整批行灌进去花了多久</strong>；<strong>「100 次小批写」是把同一批行拆成 100 次小批量的写、100 次总共花了多久 </strong> —— 不是「每次写多久」，也不是「每 100 次写一次」。<strong>1,025 秒是 ClickHouse 那 100 次写加在一起的时间</strong>，拆开来平均每次约 10 秒。这两个数在<strong> 同一轮</strong>里量，所以它们能比。
+再说清那两个写列，因为它们最容易被读错。<strong>「批量写」是一次把整批行灌进去花了多久</strong>；<strong>「100 次小批写」是把同一批行拆成 100 次小批量的写、100 次总共花了多久</strong> —— 不是「每次写多久」，也不是「每 100 次写一次」。<strong>1,025 秒是 ClickHouse 那 100 次写加在一起的时间</strong>，拆开来平均每次约 10 秒。这两个数在<strong> 同一轮</strong>里量，所以它们能比。
 </p>
 <p>
 把四个后端摊开成一句话：
 </p>
 <ul>
 <li><strong>DuckDB</strong> —— 默认。一个文件，不用起服务，盘上最省。</li>
-<li><strong>ClickHouse</strong> —— 站点大到读成为痛的时候换过去；盘上更小，summary <strong>快 4.3 倍 </strong>（而 top pages 反而<strong>慢 1.9 倍</strong>）。</li>
+<li><strong>ClickHouse</strong> —— 站点大到读成为痛的时候换过去；盘上更小，summary <strong>快 4.3 倍</strong>（而 top pages 反而<strong>慢 1.9 倍</strong>）。</li>
 <li><strong>PostgreSQL</strong> —— 你已经在跑一个集群，为了不让你再装一个数据库而提供的。</li>
 <li><strong>SQLite</strong> —— 想要一个普通数据库文件、能被别的工具直接打开的时候用；也管着我们的管理元数据。</li>
 </ul>
