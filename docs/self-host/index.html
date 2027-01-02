@@ -92,7 +92,7 @@
           <tr><td>vCPU</td><td>1</td><td>Plenty. The server is idle between flushes.</td></tr>
           <tr><td>RAM</td><td>512 MB</td><td>DuckDB is capped at 256 MB by default so the OOM killer stays away.</td></tr>
           <tr><td>Disk</td><td>10 GB</td><td>The database is small; page views are a few dozen bytes each.</td></tr>
-          <tr><td>OS</td><td>Debian 12 / Ubuntu 22.04+</td><td>Any Linux works. Alpine needs <code>libstdc++</code> and <code>libgcc</code>.</td></tr>
+          <tr><td>OS</td><td>Debian 13 / Ubuntu 24.04+</td><td>Any Linux works. Alpine needs <code>libstdc++</code> and <code>libgcc</code>.</td></tr>
           <tr><td>Programs</td><td>one executable</td><td><code>sumimi</code> — the server and the analysis CLI in one program. Self-contained: DuckDB is compiled in.</td></tr>
         </tbody>
       </table>
@@ -466,9 +466,9 @@ curl -s http://127.0.0.1:$SUMIMI_PORT/api/heartbeat</code></pre>
 
     <h2>Option C: let systemd manage it</h2>
     <p>
-      Some boxes are better left to the system. A systemd unit is four lines of configuration
+      Some boxes are better left to the system. A systemd unit gives you the log in journalctl and the restart policy in one place
       and it gives you the log in <code>journalctl</code> and the restart policy in one place.
-      The server does not care which of the two you choose.
+      
     </p>
     <h3>The environment file</h3>
     <p>

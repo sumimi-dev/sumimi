@@ -294,12 +294,13 @@ sumimi.pageview();</code></pre>
         <code>credentials: 'omit'</code> 发的。</li>
       <li><strong>不用 localStorage。</strong> 不往访客的存储里写任何东西，所以同一个浏览器上
         两次访问之间什么都不会留下。</li>
-      <li><strong>尊重 DNT 与 GPC。</strong> 如果 <code>navigator.doNotTrack</code> 是
-        <code>"1"</code> 或 <code>"yes"</code>，或者
+      <li><strong>要的话，DNT 与 GPC 会被尊重。</strong> 脚本标签上带
+        <code>data-do-not-track="true"</code> 时，<code>navigator.doNotTrack</code> 是
+        <code>"1"</code> 或 <code>"yes"</code>、或者
         <code>navigator.globalPrivacyControl</code> 是 <code>true</code>，采集器什么都不发，
         连 API 都不会去加载。</li>
-      <li><strong>没有 IP 地址。</strong> 采集器不发，服务器也不存。取而代之的是从一个粗粒度的
-        IP 前缀推出来的不可逆 id。</li>
+      <li><strong>没有 IP 地址。</strong> 采集器不发，服务器也不存。取而代之的是从访客地址
+        的哈希（IPv4 是整个地址，IPv6 是 /64）推出来的不可逆 id。</li>
       <li><strong>查询串是会发的</strong>，因为服务器要从里面解析 UTM 参数和广告点击 id。里面
         没有做指纹采集，也不会从它推出任何标识符。</li>
     </ul>

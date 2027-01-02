@@ -81,7 +81,7 @@
       Sumimi takes the OpenTelemetry signals over OTLP — the addresses a collector already knows,
       in JSON or in protobuf, over HTTP or over gRPC. A collector, an agent, or any OTLP client
       can send its logs, its metrics, its traces and its profiles without knowing anything about
-      Sumimi: the paths are the standard's own, and the rows that land are the standard's own.
+      Sumimi: the paths are the standard's own; the rows land in Sumimi's own tables — <code>otel_log</code>, <code>otel_metric</code>, <code>otel_span</code> and <code>otel_profile</code>.
     </p>
 
     <h2>The four receivers</h2>

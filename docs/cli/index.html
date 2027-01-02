@@ -161,9 +161,8 @@ sumimi summary --url http://127.0.0.1:3000 --username admin --password '...' 3f2
 sumimi summary --url http://127.0.0.1:3000 --token eyJhbGciOi... 3f2a...</code></pre>
     <p>
       In HTTP mode the command asks the server for the numbers; in local mode it runs the
-      <em>same</em> queries against the file directly. The two are not approximations of each
-      other — they are the same query code, so the numbers agree by construction rather than
-      by convention.
+      <em>same</em> queries against the file directly. They are the same query code, so the
+      numbers agree.
     </p>
 
     <h2>Common flags</h2>
@@ -623,7 +622,7 @@ log:       /home/you/sumimi/service/log</code></pre>
       one when it did not. This is the health check of a container.
     </p>
     <pre class="shell"><code>$ sumimi ping --url http://127.0.0.1:3000
-http://127.0.0.1:3000 is up (version 0.8.0)</code></pre>
+http://127.0.0.1:3000 is up (version 0.25.0)</code></pre>
 
     <h2>The MCP server</h2>
     <p>

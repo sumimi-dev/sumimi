@@ -305,13 +305,14 @@ sumimi.pageview();</code></pre>
         sent with <code>credentials: 'omit'</code>.</li>
       <li><strong>No localStorage.</strong> Nothing is written to the visitor's storage, so
         nothing survives between visits on the same browser.</li>
-      <li><strong>DNT and GPC are honoured.</strong> If
-        <code>navigator.doNotTrack</code> is <code>"1"</code> or <code>"yes"</code>, or
-        <code>navigator.globalPrivacyControl</code> is <code>true</code>, the tracker sends
+      <li><strong>DNT and GPC are honoured when you ask for it.</strong> With
+        <code>data-do-not-track="true"</code> on the script tag, a
+        <code>navigator.doNotTrack</code> of <code>"1"</code> or <code>"yes"</code>, or a
+        <code>navigator.globalPrivacyControl</code> of <code>true</code>, means the tracker sends
         nothing at all and does not even load the API.</li>
       <li><strong>No IP address.</strong> The tracker does not send one, and the server does not
-        store one. A non-reversible id derived from a coarse IP prefix is used
-        instead.</li>
+        store one. A non-reversible id derived from a hash of the visitor's address (the whole
+        IPv4 address, or the /64 of an IPv6 address) is used instead.</li>
       <li><strong>The query string is sent</strong>, because the server parses the UTM
         parameters and the ad click ids out of it. Nothing is fingerprinted and no
         identifier is derived from it.</li>

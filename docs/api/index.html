@@ -202,7 +202,7 @@
         <pre class="shell"><code>curl -s https://analytics.example.com/api/heartbeat</code></pre>
         <pre class="shell"><code>{
   "ok": true,
-  "version": "0.8.0",
+  "version": "0.25.0",
   "uptimeSeconds": 86400,
   "queued": 12,
   "dropped": 0,
@@ -558,7 +558,7 @@ curl -X POST https://analytics.example.com/api/websites \
           <code>tags</code>, <code>query-parameters</code> and <code>urls</code>.
           <br><br>
           The <strong>channel</strong> is where the visit came from: direct, search, social,
-          email or ads. It is worked out once, when the event is collected, and stored with
+          email, paidAds, referral, affiliate, sms, llm, shopping or video. It is worked out once, when the event is collected, and stored with
           it — so the report does not have to guess it from the referrer every time.
           <br><br>
           The <strong>query parameters</strong> are the ones of the visited pages, counted
@@ -742,7 +742,7 @@ curl -X POST https://analytics.example.com/api/websites \
               "startAt": 1772323200000, "endAt": 1772409600000 }
   }'</code></pre>
         <p>
-          <code>report</code> is one of the eighteen reports — <code>summary</code>,
+          <code>report</code> is one of the sixteen reports — <code>summary</code>,
           <code>timeseries</code>, <code>pages</code>, <code>referrers</code>,
           <code>browsers</code>, <code>os</code>, <code>devices</code>,
           <code>regions</code>, <code>subdivisions</code>, <code>cities</code>,
@@ -788,8 +788,7 @@ curl -X POST https://analytics.example.com/api/websites \
         <p>
           Ask a question, get an answer. The question is turned into a report — the same
           report the dashboard asks for — the report is run, and the answer is written from
-          the numbers that came back. So the answer cannot disagree with the dashboard,
-          it cannot invent a number, and it needs no API key: nothing leaves the box.
+          the numbers that came back. The answer needs no API key: nothing leaves the box.
         </p>
         <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/chat/sessions/9f1c.../ask \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \

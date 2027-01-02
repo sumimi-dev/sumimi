@@ -106,7 +106,7 @@
           <tr><td>导入 Search Console 的行</td><td><code>sumimi gsc import gsc.csv --website &lt;id&gt;</code>、<code>sumimi gsc list --website &lt;id&gt;</code></td></tr>
           <tr><td>存下某个服务器的凭据</td><td><code>sumimi login &lt;url&gt;</code></td></tr>
           <tr><td>把别的系统的数据搬进来</td><td><code>sumimi migrate umami --pg postgresql://…</code>、<code>sumimi migrate plausible --clickhouse http://… --pg postgresql://…</code></td></tr>
-          <tr><td>把一份 Parquet 文件的语料装进来</td><td><code>sumimi import --dir &lt;目录&gt;</code></td></tr>
+          <tr><td>把一份 Parquet 文件的语料装进来</td><td><code>sumimi import --dir &lt;directory&gt;</code></td></tr>
         </tbody>
       </table>
     </div>
@@ -140,7 +140,7 @@
       </table>
     </div>
     <p>
-      有六个子命令只能本地跑，因为它们动的是数据库文件本身，不是文件里的数据：
+      有五个子命令只能本地跑，因为它们动的是数据库文件本身，不是文件里的数据：
       <code>seed</code>（写入演示流量）、<code>prune</code>
       （执行保留窗口）、<code>erase</code>（删掉一个站点）、
       <code>compact</code>（把文件复制一份再换上去）、
@@ -539,7 +539,7 @@ server:    41572
 uptime:    3602s
 restarts:  0
 port:      3000
-domain:    https://stats.example.com/
+dashboard: https://stats.example.com/
 instance:  /home/you/sumimi
 log:       /home/you/sumimi/service/log</code></pre>
     <p>

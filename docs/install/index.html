@@ -134,7 +134,7 @@
       (<code>SUMIMI_APP_URL=/app</code>), so the whole thing works with no outbound request
       at all. And the allocator is already set
       (<code>MALLOC_MMAP_THRESHOLD_=65536</code>), which is worth
-      <strong>12% to 21% of the peak</strong> — more than any other setting in this file.
+      <strong>12% to 21% of the peak</strong>.
     </p>
     <div class="callout tip">
       <p class="callout-title">
@@ -262,7 +262,7 @@ sudo cp -r js docs /opt/sumimi/</code></pre>
       <code>sumimi service start</code> runs the server under a <strong>supervisor</strong>: a
       second process that owns the server and restarts it when it dies. Two processes, because
       a process that the kernel kills — the OOM killer, a segfault — cannot restart itself, and
-      the whole point of the promise is that a traffic spike does not take the box with it.
+      
     </p>
     <p>
       There is nothing to install for it. No systemd unit, no init script, no root: the
@@ -516,7 +516,7 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
         DuckDB's memory limit, in bytes. A 512&nbsp;MB box gets 256&nbsp;MB, a 1&nbsp;GB box
         gets 512&nbsp;MB. It is a ceiling, not an allocation: the whole process stays under
         512&nbsp;MB on the smallest supported machine, and under 1&nbsp;GB on a 1&nbsp;GB one
-        — both are asserted on every CI run. You can set it yourself; the lowest limit we
+        — both are asserted by the daily memory-budget job. You can set it yourself; the lowest limit we
         recommend is 128&nbsp;MB, and how much you need depends on how much history you
         have.</li>
       <li><code>SUMIMI_MAX_QUEUE</code> (default <code>100000</code>) — how many events may be
@@ -530,7 +530,7 @@ password: 8f3c1b9d0e7a4f26b5c8d1e3a9f7b2c4
           new names win when both are set. Rename them the next time you touch the file.
         </p>
       </li>
-      <li><code>SUMIMI_UPTIME_INTERVAL_SECS</code> (default <code>300</code>) — how often the
+      <li><code>SUMIMI_UPTIME_INTERVAL_SECS</code> (default <code>60</code>) — how often the
         uptime of the websites is checked. <code>0</code> turns the checker off.</li>
       <li><code>SUMIMI_UPTIME_TIMEOUT_SECS</code> (default <code>10</code>) — how long a website
         has to answer before it counts as down.</li>

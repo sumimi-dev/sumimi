@@ -91,7 +91,7 @@
           <tr><td>vCPU</td><td>1</td><td>够用。两次刷盘之间服务器是闲着的。</td></tr>
           <tr><td>RAM</td><td>512 MB</td><td>DuckDB 默认卡在 128 MB，这样 OOM killer 就不会来。</td></tr>
           <tr><td>磁盘</td><td>10 GB</td><td>数据库很小；一次浏览也就几十个字节。</td></tr>
-          <tr><td>操作系统</td><td>Debian 12 / Ubuntu 22.04+</td><td>任何 Linux 都行。Alpine 需要 <code>libstdc++</code> 和 <code>libgcc</code>。</td></tr>
+          <tr><td>操作系统</td><td>Debian 13 / Ubuntu 24.04+</td><td>任何 Linux 都行。Alpine 需要 <code>libstdc++</code> 和 <code>libgcc</code>。</td></tr>
           <tr><td>程序</td><td>一个可执行文件</td><td><code>sumimi</code> —— 服务器和分析用的 CLI 在同一个程序里。自包含：DuckDB 已经编进去了。</td></tr>
         </tbody>
       </table>
