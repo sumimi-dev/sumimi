@@ -8,7 +8,8 @@ lede: **Your umami history comes with you, and it lands 41.8Ã— smaller on disk â
                 command, 55 seconds, and umami keeps serving while it runs.** Measured on
                 a real three-and-a-half-year umami instance: eight sites, 7,344,377 events, a live
                 PostgreSQL 15.20 database of 12,963,655,015 B that became 310,253,706 B of Parquet
-                shards in our cold tier.
+                shards (one file in the Parquet format) in our cold tier (the layer the history
+                lives in).
 ---
 
 - **Who is affected:** self-hosters running umami on PostgreSQL who want their

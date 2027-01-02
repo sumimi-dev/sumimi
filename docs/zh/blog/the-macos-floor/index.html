@@ -73,6 +73,9 @@
 <li><strong>不受影响：</strong>Sumimi 自身、Linux 自托管、浏览器端。Sumimi 的 macOS 产物已在 macOS 15.7.7 上实测通过：写库、读回、查询都正常。</li>
 <li><strong>状态：</strong>根因已确认、代价已量化、方案已定，<strong>尚未进入任何发行版</strong>；跟踪与验收清单见 <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>。</li>
 </ul>
+<p>
+<strong>这一篇写给下游</strong> —— 链我们那份预编译引擎包的人。你要是自己跑服务，Sumimi 自己的 macOS 产物已经验过（上面第三条），这篇对你没有用。
+</p>
 <h2>一条命令就能复现：程序起不来时长什么样</h2>
 <p>
 我们发布编好的 DuckDB 引擎，为的是省下编译时间：DuckDB 的 C++ 编译占整个构建的 <strong>91% 到 95%</strong>，16 核 Mac 上要 2 分 24 秒，CI 里每个 target 要 11.5 到 20.8 分钟。包里带着引擎归档与链接说明，下游照着说明链接即可。
@@ -167,7 +170,19 @@ arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SD
 方案可验证：随包分发的运行时是构建工具链从 LLVM 的 libc++ 源码编出来的，那份 <code>libc++.a</code> 里确实有这个符号 —— <code>nm -g libc++.a | grep -c __hash_memory</code> 得 63。不涉及许可：苹果的 SDK 一件也没有再分发。macOS 26 与 27 上的行为保持不变。
 </p>
 <p>
-配套的流水线改进同步推进。每个包的发布要过七步检查清单，其中两步要真跑引擎：<code>c-run</code>（C 程序写出 Parquet 文件并读回）与 <code>rust-run</code>（Rust 程序在断网下运行，证明可用能力随包分发而非依赖网络）。Linux 构建机跑不了 mac 二进制，所以两个 macOS 包此前只完成七步中的五步。现在有 macOS 15.7 虚拟机可以跑这两步，下一版 macOS 包将是首个完成全部七步的版本。
+配套的流水线改进同步推进。<strong>每个包的发布要过七步检查清单</strong>：
+</p>
+<ol>
+<li><code>files</code> —— 产品要用的文件都在包里</li>
+<li><code>c-link</code> —— C 探针能链上（包说清了它要什么，那些就够了）</li>
+<li><code>c-run</code> —— C 探针能跑：写出 Parquet 文件，再读回来</li>
+<li><code>rust-link</code> —— Rust 探针能链上（产品那一侧：rustc 的链接与 C 的不是一回事）</li>
+<li><code>rust-run</code> —— Rust 探针在断网下能跑（证明可用的能力随包分发，不靠网络）</li>
+<li><code>archive</code> —— 归档是那个平台的链接器读得懂的格式</li>
+<li><code>size</code> —— 链这个包的产品没有超过体积上限</li>
+</ol>
+<p>
+<strong>哪台机器做得了哪一步，是机器决定的</strong>：有目标平台工具链的机器能<em>链</em>（第 2、4、6 步），只有目标平台那台机器能<em>跑</em>（第 3、5 步）。Linux 构建机跑不了 mac 二进制，所以两个 macOS 包此前只完成七步中的五步。现在有 macOS 15.7 虚拟机可以跑这两步，下一版 macOS 包将是首个完成全部七步的版本。
 </p>
 <p>
 <strong>自带运行时的代价是包上 408 KB（约 3%），产物不变，许可不沾，用户侧的旧系统重新可用。</strong>

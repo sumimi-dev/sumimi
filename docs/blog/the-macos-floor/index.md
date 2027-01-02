@@ -9,21 +9,26 @@ lede: **On macOS 15 a program can fail before it starts, and the error does not 
                 decide whether your own binary is affected.
 ---
 
-- **Who is affected:** downstream developers building macOS applications on the
-  DuckDB engine package we publish.
+- **Who is affected:** downstream developers building macOS applications on
+  the DuckDB engine package we publish.
 - **Who is not affected:** Sumimi itself, Linux self-hosting, and the browser.
   Sumimi's macOS build was exercised on macOS 15.7.7: it wrote a database, read
   it back and answered queries.
-- **Where it stands:** the cause is confirmed, the cost is measured, the fix is
-  decided, and **none of it is in a release yet**; the tracking issue and the
-  acceptance list are in [duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3).
+- **Where it stands:** the cause is confirmed, the cost is measured, the fix
+  is decided, and **none of it is in a release yet**; the tracking issue and
+  the acceptance list are in [duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3).
+
+**This one is written for downstream linkers** — the people who link our
+prebuilt engine package. If you are running the product yourself, our own
+macOS build is already verified (the third bullet above) and this article does
+not apply to you.
 
 ## One command reproduces it: what a program that will not start looks like
 
 We publish a built DuckDB engine to save compilation time: the C++ build is
-**91–95% of the whole build** — 2 minutes 24 seconds on a 16-core Mac, 11.5 to
-20.8 minutes per target in CI. The package carries the engine archive and the
-link instructions, and a downstream developer links it as written.
+**91–95% of the whole build** — 2 minutes 24 seconds on a 16-core Mac, 11.5
+to 20.8 minutes per target in CI. The package carries the engine archive and
+the link instructions, and a downstream developer links it as written.
 
 Reproduce with the arm64 package from the `duckdb-2.0.1` release, with the deployment
 target written out explicitly:
@@ -146,14 +151,25 @@ sources by the build toolchain, and that `libc++.a` does export the symbol — `
 gives 63. No licence comes with it: no Apple SDK is redistributed. macOS 26
 and 27 behave exactly as they do now.
 
-The pipeline improvement goes with it. Every package passes a seven-step
-release checklist, and two of the steps run the engine for real: `c-run` (a C
-program writes a Parquet file and reads it back) and `rust-run` (a Rust program runs
-with the network taken away, showing that what works travels with the package
-rather than over the network). A Linux builder cannot run macOS binaries, so
-the two macOS packages shipped with five of the seven steps done. A macOS 15.7
-virtual machine now runs both, and the next release of the macOS packages is
-the first to complete all seven.
+The pipeline improvement goes with it. **Every package passes a seven-step
+release checklist**:
+
+1. `files` — every file a product needs is in the package
+2. `c-link` — the C probe links: the package says what it needs, and that is enough
+3. `c-run` — the C probe runs: it writes a Parquet file and reads it back
+4. `rust-link` — the Rust probe links: the product's side, and rustc's link is not the C
+  one
+5. `rust-run` — the Rust probe runs with the network taken away, so what works travels
+  with the package
+6. `archive` — the archive is in the format the platform's linker reads
+7. `size` — the product that links the package is within its size limit
+
+**The machine decides how much of it it can do**: a machine with the
+target's toolchain can *link* (steps 2, 4, 6); only the target's machine can
+*run* it (steps 3, 5). A Linux builder cannot run macOS binaries, so the two
+macOS packages shipped with five of the seven steps done. A macOS 15.7 virtual
+machine now runs both, and the next release of the macOS packages is the first
+to complete all seven.
 
 **Shipping the runtime costs 408 KB on the package (about three percent),
 leaves the product unchanged, involves no licence, and puts the older systems
@@ -179,9 +195,9 @@ otool -l your-binary | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
   output is not "no problem".
 
 dyld's "built for macOS 27.3 which is newer than running OS" names the
-**minos**, not the sdk, and it is a note rather than a refusal — what stopped
-the program was the missing runtime symbol. A binary built with an explicit
-`-mmacosx-version-min=15.0` does not get that note at all.
+**minos**, not the sdk, and it is a note rather than a refusal — what
+stopped the program was the missing runtime symbol. A binary built with an
+explicit `-mmacosx-version-min=15.0` does not get that note at all.
 
 **Read `minos` first, then `sdk`; then run the binary once on an old system — a
 virtual machine is enough, and that is the machine we found this on.**

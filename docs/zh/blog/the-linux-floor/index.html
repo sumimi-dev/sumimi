@@ -73,6 +73,9 @@
 <li><strong>谁不受影响：</strong>容器镜像、macOS 与 Windows 的构建，以及 2024 年之后的 Linux 机器 —— Ubuntu 24.04、Debian 13、Fedora 39 及更新。</li>
 <li><strong>当前状态：</strong>原因已确认，底线已量出，<strong>修法还没定</strong>。下面有三条路与各自的代价。无论怎么定，底线都会写进 <a href="/zh/install/">安装页</a>，下一个版本就把它说明白。</li>
 </ul>
+<p>
+<strong>这一篇写给下游</strong> —— 下载我们那份 Linux 二进制、或者链我们预编译引擎包的人。你自己搭 PostgreSQL 跑分析的话，这篇与你无关。
+</p>
 <h2>一条命令复现：跑不起来的程序长什么样</h2>
 <p>
 我们发布编好的 DuckDB 引擎，是为了省编译时间：C++ 那一部分是<strong>整个构建的 91–95%</strong>。16 核 Mac 上 2 分 24 秒，CI 里每个目标 11.5 到 20.8 分钟。包里带着引擎的归档与链接说明，下游照着链就行。

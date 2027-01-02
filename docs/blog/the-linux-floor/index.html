@@ -73,6 +73,9 @@
 <li><strong>Who is not affected:</strong> the container image, the macOS and Windows builds, and any Linux host from 2024 on: Ubuntu 24.04, Debian 13, Fedora 39 and newer.</li>
 <li><strong>Where it stands:</strong> the cause is confirmed and the floor is measured, but <strong>the fix is not decided yet</strong>. The three ways out and what each of them costs are below. Whatever we decide, the floor goes into the <a href="/install/">install page</a>, so the next release says it out loud.</li>
 </ul>
+<p>
+<strong>This one is written for downstream linkers</strong> — the people who download our Linux binary or link our prebuilt engine package. If you run your own PostgreSQL for analytics, this article does not apply to you.
+</p>
 <h2>One command reproduces it: what a program that will not start looks like</h2>
 <p>
 We publish a built DuckDB engine to save compilation time: the C++ build is <strong>91–95% of the whole build</strong> — 2 minutes 24 seconds on a 16-core Mac, 11.5 to 20.8 minutes per target in CI. The package carries the engine archive and the link instructions, and a downstream developer links it as written.

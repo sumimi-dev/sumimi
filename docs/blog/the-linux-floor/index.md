@@ -21,6 +21,10 @@ lede: **On Debian 11 a program can fail before it starts, and the error names a 
   are below. Whatever we decide, the floor goes into the [install page](/install/), so the next
   release says it out loud.
 
+**This one is written for downstream linkers** — the people who download our
+Linux binary or link our prebuilt engine package. If you run your own
+PostgreSQL for analytics, this article does not apply to you.
+
 ## One command reproduces it: what a program that will not start looks like
 
 We publish a built DuckDB engine to save compilation time: the C++ build is

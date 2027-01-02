@@ -6,12 +6,12 @@ date_label: 4 December 2026
 read: 12 min read
 lede: **A sort key is the cheapest thing in a database to change** — it is one clause in
                 `CREATE TABLE`, not a migration. On the same rows it is worth **8.5% of a Parquet
-                shard** and **1.6% of a DuckDB file**, and that difference decides where your
+                shard** (one file in the Parquet format) and **1.6% of a DuckDB file**, and that difference decides where your
                 history should live. Three commands tell you which of the two you have.
 ---
 
 - **Who is affected** — you, if your history is held in Parquet: on object
-  storage, in an Iceberg table, or in Sumimi's cold tier. A sort key is worth
+  storage, in an Iceberg table, or in Sumimi's cold tier (the layer the history lives in). A sort key is worth
   about 8% there.
 - **Who is not affected** — you, if all of it sits in DuckDB's own file.
   Reordering buys about 1.6% there, and there is nothing to chase.

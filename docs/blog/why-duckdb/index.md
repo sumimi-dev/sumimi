@@ -6,7 +6,7 @@ date_label: 6 November 2026
 read: 9 min read
 lede: **Your analytics disk decides how much history you can keep, and the storage
                 engine decides the disk: one more page view costs 4 750 bytes on PostgreSQL and
-                55.6 bytes on a columnar engine — 85× on synthetic data, about 50× on a
+                55.6 bytes on a columnar engine (one that stores by column) — 85× on synthetic data, about 50× on a
                 real site.**
                 Switching to a columnar engine does not change your frontend or your tracking
                 script — we implement the Umami API, so the same snippet keeps working. What it does

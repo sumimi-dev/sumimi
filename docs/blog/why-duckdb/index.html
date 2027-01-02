@@ -63,7 +63,7 @@
       <p class="post-meta"><time datetime="2026-11-06">6 November 2026</time><span>9 min read</span></p>
       <h1 class="page-title">One page view costs 4 750 bytes on PostgreSQL and 55.6 on DuckDB — 50–85× more history on the same disk</h1>
       <p class="page-lede">
-<strong>Your analytics disk decides how much history you can keep, and the storage engine decides the disk: one more page view costs 4 750 bytes on PostgreSQL and 55.6 bytes on a columnar engine — 85× on synthetic data, about 50× on a real site.</strong> Switching to a columnar engine does not change your frontend or your tracking script — we implement the Umami API, so the same snippet keeps working. What it does change is the space, and that difference is what decides whether a small disk holds a year of history or a month. It comes from neither the compression nor the columnar layout alone. The rows are the same and the 26 fields are the same; only the storage is different.
+<strong>Your analytics disk decides how much history you can keep, and the storage engine decides the disk: one more page view costs 4 750 bytes on PostgreSQL and 55.6 bytes on a columnar engine (one that stores by column) — 85× on synthetic data, about 50× on a real site.</strong> Switching to a columnar engine does not change your frontend or your tracking script — we implement the Umami API, so the same snippet keeps working. What it does change is the space, and that difference is what decides whether a small disk holds a year of history or a month. It comes from neither the compression nor the columnar layout alone. The rows are the same and the 26 fields are the same; only the storage is different.
       </p>
     </div>
 

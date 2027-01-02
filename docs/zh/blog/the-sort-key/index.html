@@ -63,13 +63,13 @@
       <p class="post-meta"><time datetime="2026-12-04">2026 年 12 月 4 日</time><span>约 12 分钟</span></p>
       <h1 class="page-title">一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%</h1>
       <p class="page-lede">
-<strong>排序键是数据库里最便宜的一样东西</strong> —— 它是 <code>CREATE TABLE</code> 里的一个从句，不是一次迁移。同一批行，它在 <strong>Parquet 分片上值 8.5%</strong>，在 <strong>DuckDB 自己的文件上值 1.6%</strong>。这两个数差了五倍，而它们决定你的历史数据该放在哪一边。三条命令告诉你自己属于哪一种。
+<strong>排序键是数据库里最便宜的一样东西</strong> —— 它是 <code>CREATE TABLE</code> 里的一个从句，不是一次迁移。同一批行，它在 <strong>Parquet 分片（Parquet 格式的一个文件）上值 8.5%</strong>，在 <strong>DuckDB 自己的文件上值 1.6%</strong>。这两个数差了五倍，而它们决定你的历史数据该放在哪一边。三条命令告诉你自己属于哪一种。
       </p>
     </div>
 
     <article class="post-body">
 <ul>
-<li><strong>受影响的是你</strong> —— 你的历史数据在 Parquet 里的时候：对象存储上、Iceberg 表里，或者 Sumimi 的冷层里。那儿一把排序键值大约 8%。</li>
+<li><strong>受影响的是你</strong> —— 你的历史数据在 Parquet 里的时候：对象存储上、Iceberg 表里，或者 Sumimi 的冷层（历史数据待的那一层）里。那儿一把排序键值大约 8%。</li>
 <li><strong>不受影响的是你</strong> —— 你的历史全在 DuckDB 自己的文件里的时候。在那儿重排只买到大约 1.6%，没什么可追的。</li>
 <li><strong>当前状态</strong> —— 下面每一个数都量在同一份生产数据集的 2,767,665 行上，最后一节给你三条命令，告诉你自己属于哪一种。</li>
 </ul>

@@ -73,6 +73,9 @@
 <li><strong>Who is not affected:</strong> Sumimi itself, Linux self-hosting, and the browser. Sumimi's macOS build was exercised on macOS 15.7.7: it wrote a database, read it back and answered queries.</li>
 <li><strong>Where it stands:</strong> the cause is confirmed, the cost is measured, the fix is decided, and <strong>none of it is in a release yet</strong>; the tracking issue and the acceptance list are in <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>.</li>
 </ul>
+<p>
+<strong>This one is written for downstream linkers</strong> — the people who link our prebuilt engine package. If you are running the product yourself, our own macOS build is already verified (the third bullet above) and this article does not apply to you.
+</p>
 <h2>One command reproduces it: what a program that will not start looks like</h2>
 <p>
 We publish a built DuckDB engine to save compilation time: the C++ build is <strong>91–95% of the whole build</strong> — 2 minutes 24 seconds on a 16-core Mac, 11.5 to 20.8 minutes per target in CI. The package carries the engine archive and the link instructions, and a downstream developer links it as written.
@@ -167,7 +170,19 @@ The package grows by 408 KB — the sum of the two archives compressed on their 
 The fix is verifiable: the runtime we would ship is built from LLVM's libc++ sources by the build toolchain, and that <code>libc++.a</code> does export the symbol — <code>nm -g libc++.a | grep -c __hash_memory</code> gives 63. No licence comes with it: no Apple SDK is redistributed. macOS 26 and 27 behave exactly as they do now.
 </p>
 <p>
-The pipeline improvement goes with it. Every package passes a seven-step release checklist, and two of the steps run the engine for real: <code>c-run</code> (a C program writes a Parquet file and reads it back) and <code>rust-run</code> (a Rust program runs with the network taken away, showing that what works travels with the package rather than over the network). A Linux builder cannot run macOS binaries, so the two macOS packages shipped with five of the seven steps done. A macOS 15.7 virtual machine now runs both, and the next release of the macOS packages is the first to complete all seven.
+The pipeline improvement goes with it. <strong>Every package passes a seven-step release checklist</strong>:
+</p>
+<ol>
+<li><code>files</code> — every file a product needs is in the package</li>
+<li><code>c-link</code> — the C probe links: the package says what it needs, and that is enough</li>
+<li><code>c-run</code> — the C probe runs: it writes a Parquet file and reads it back</li>
+<li><code>rust-link</code> — the Rust probe links: the product's side, and rustc's link is not the C one</li>
+<li><code>rust-run</code> — the Rust probe runs with the network taken away, so what works travels with the package</li>
+<li><code>archive</code> — the archive is in the format the platform's linker reads</li>
+<li><code>size</code> — the product that links the package is within its size limit</li>
+</ol>
+<p>
+<strong>The machine decides how much of it it can do</strong>: a machine with the target's toolchain can <em>link</em> (steps 2, 4, 6); only the target's machine can <em>run</em> it (steps 3, 5). A Linux builder cannot run macOS binaries, so the two macOS packages shipped with five of the seven steps done. A macOS 15.7 virtual machine now runs both, and the next release of the macOS packages is the first to complete all seven.
 </p>
 <p>
 <strong>Shipping the runtime costs 408 KB on the package (about three percent), leaves the product unchanged, involves no licence, and puts the older systems back in reach.</strong>
