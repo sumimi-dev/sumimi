@@ -121,7 +121,7 @@ Every measurement below is compared against <strong>the engine's own automatic c
 <p>
 So the question these numbers answer is not "is zstd small". It is <strong>"does naming a method ever beat what the engine would have picked?"</strong> For 51 columns, the answer was no, every time.
 </p>
-<h2 id="the-engines-own-choice-was-8-smaller-on-string-columns-and-equal-everywhere-else">The engine's own choice was 8× smaller on string columns and equal everywhere else</h2>
+<h2 id="the-engines-own-choice-was-8-smaller-on-the-best-string-column-and-tied-on-the-timestamps-and-the-uuids">The engine's own choice was 8× smaller on the best string column, and tied on the timestamps and the UUIDs</h2>
 <p>
 Each column was written into its own file, once per writable method, and the bytes each method produced were measured. The table below shows <strong>8 representative columns of the 51</strong>; the complete 51-column table is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> folder of the public repository.
 </p>

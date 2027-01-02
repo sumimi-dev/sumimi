@@ -169,7 +169,7 @@ on the machine that will run it, and on the oldest one you support:
 objdump -T ./your-binary | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
 
 # the C++ runtime it needs
-objdump -T ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -1
+objdump -T ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -3
 
 # what this machine has
 ldd --version | head -1

@@ -35,9 +35,9 @@ measured SQLite writing 3.2–4.2× faster than DuckDB while holding six times
 less memory under load — and reading 15× slower. Put those two numbers next to
 each other and one idea follows naturally.
 
-**The sentence the experiment gave us: the storage layer can be solved by
-Parquet-ifying it.** — which later became the cold tier you are running
-today.
+**The most valuable thing about it was not the mode itself, but the sentence
+it gave us: the storage layer can be solved by Parquet-ifying it** — which
+later became the cold tier you are running today.
 
 This post covers three things: what that setup looks like, what we measured,
 and why we did not put it into production.

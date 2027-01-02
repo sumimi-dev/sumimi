@@ -176,7 +176,7 @@
 <strong>我们的 id 不是随机 uuid</strong>。<code>event_id</code> 与 <code>visit_id</code> 是「<strong>实例的随机半 + 只增的稠密计数器 </strong>」的 v8 uuid：<strong>随机半每行都一样</strong>（字典吃得下），<strong>计数器是稠密的</strong>（引擎的差分码吃得下）。umami 那三个是随机 uuid，<strong>而随机 uuid 压不动</strong>。
 </p>
 <p>
-<strong>这里有一个数跟上面那张表对不上，值得说清楚。</strong> 三列 id 单独看每行省下 <strong>29.59 字节</strong>，乘上 7,344,377 行是 <strong>217 MB</strong>。<strong>而第三步实际只兑现了 202 MB</strong> —— 中间那 15 MB 不是四舍五入。<strong>这两个数量的是不同的东西</strong>：id 表量的是三列各自占的字节，第三步量的是整个文件，所以文件那一头省下来的更少。<strong> 要问「文件小了多少」用 202 MB，要问「id 小了多少」用每行 29.59 字节。</strong>
+<strong>这里有一个数跟上面那张表对不上，值得说清楚。</strong> 三列 id 单独看每行省下 <strong>29.59 字节</strong>，乘上 7,344,377 行是 <strong>217 MB</strong>。<strong>而第三步实际只兑现了 202 MB</strong> —— 中间那 15 MB 不是四舍五入。<strong>这两个数量量的是不同的东西</strong>：id 表量的是三列各自占的字节，第三步量的是整个文件，所以文件那一头省下来的更少。<strong> 要问「文件小了多少」用 202 MB，要问「id 小了多少」用每行 29.59 字节。</strong>
 </p>
 <h3 id="净结果比-umami-小-43而列数是-51-对-26">净结果：比 umami 小 43%，而列数是 51 对 26</h3>
 <p>

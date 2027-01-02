@@ -136,7 +136,7 @@ Here is what that one change did to the same rows, and to the instances holding 
 In words: the shard got <strong>8.5% smaller</strong>, and a visit's rows went from being scattered 76% of the time to being together <strong>99.9%</strong> of the time. Nothing about the data changed. Only its order.
 </p>
 <p>
-<strong>Read the two rows separately — they come from two different rounds.</strong> The first two rows are the <strong>key experiment round</strong>: the same writer, the same format, one change to the row order, on the key dataset. The third row — the whole instance — is the <strong>four-way comparison round</strong>, which re-measured the same instance later on the product's current schema, with the archive job's own Parquet shards in the picture. <strong>The two rounds share the dataset but not the schema, so the instance row cannot be subtracted from the shard rows.</strong> In particular, <strong>55.7 MB to 50.6 MB is −9.2%</strong>, and it is <em>not</em> the same thing as the shard's 8.5%: the shard number is the key change alone, while the instance number also carries the schema change between the rounds.
+<strong>Read the two rows separately — they come from two different rounds.</strong> The first two rows are the <strong>key experiment round</strong>: the same writer, the same format, one change to the row order, on the key dataset. The third row — the whole instance — is the <strong>same key change, measured on the product's current schema</strong>, with the archive job's own Parquet shards in the picture. <strong>The shard rows and the instance row come from different schemas, so the instance row cannot be subtracted from the shard rows.</strong> In particular, <strong>55.7 MB to 50.6 MB is −9.2%</strong>, and it is <em>not</em> the same thing as the shard's 8.5%: the shard number is the key change alone, while the instance number also carries the schema change between the rounds.
 </p>
 <p>
 The instance row is the one to notice: <strong>55.7 MB against 50.6 MB</strong> — the storage question closes there. ClickHouse is not in this table because it is not comparable with it: ClickHouse's own file in the round that measured the key change was <strong>80.0 MB</strong>, and that round has its own place below.
@@ -320,7 +320,7 @@ That is the trade in one line: <strong>storage down by more than half, and the q
 </p>
 <h2 id="what-to-do-with-this">What to do with this</h2>
 <ol>
-<li><strong>Find out what is holding your history</strong> — one directory listing answers it, and the <a href="#what-you-can-check-yourself">next section</a> has the command.</li>
+<li><strong>Find out what is holding your history</strong> — one directory listing answers it, and the <a href="#start-now-three-commands">last section</a> has the command.</li>
 <li><strong>If it is Parquet — on object storage, in an Iceberg table, as a cold tier — the sort key is worth about 8%.</strong> Put one entity's rows next to each other and measure it; the measurement is cheap.</li>
 <li><strong>If it is DuckDB's own file, do not expect much.</strong> Reordering buys about 1.6% there. Moving the same history to Parquet buys far more — 30.5 against 17.5 bytes/row in our numbers.</li>
 <li><strong>Measure the file, not the row count.</strong> <code>pragma_database_size()</code> shows the dead blocks; a row count does not. The hot file was 30% bigger than its contents and no amount of counting rows would have said so. Run it on a per-site file — that is where the dead blocks are.</li>

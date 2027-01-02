@@ -126,7 +126,10 @@ clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
 <p>
 <strong>看到 <code>std::__1::</code> 开头的 <code>Symbol not found</code>，先去看 C++ 运行时的版本，而不是回头翻自己的代码。</strong>
 </p>
-<h2 id="四层原因符号缺失运行时借错了地方底线失控">四层原因：符号缺失、运行时借错了地方、底线失控</h2>
+<h2 id="三层原因一个根符号缺失运行时借错了地方底线失控">三层原因，一个根：符号缺失、运行时借错了地方、底线失控</h2>
+<p>
+<strong>三层原因，一个根：这个包动态链接宿主机的运行时，而宿主机的运行时决定它能跑多旧的 macOS。</strong>
+</p>
 <h3 id="一引擎依赖一个-macos-15-未提供的符号">一、引擎依赖一个 macOS 15 未提供的符号</h3>
 <p>
 DuckDB 以 C++ 实现。引擎归档里有 <strong>66 处未定义引用</strong>，全部指向 <code>std::__1::__hash_memory</code> —— C++ 标准库的内部符号：

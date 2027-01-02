@@ -330,7 +330,7 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 1,000,000 events and 690,000 property rows for the three-way comparison (the read table, the disk table and the write table are all from that one round); 7,340,000 rows for the flag layouts. Our DuckDB 2.0, a 128 MB limit, two threads, the median of 3×5 runs. <strong>A single run is not a number</strong> — and we once called "25% slower" a conclusion that turned out to be 6% when we re-measured.
 </p>
 <p>
-<strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em> prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so <strong>EAV's filter is 7–10× faster not because of pruning, but because it reads two columns of a narrow table.</strong>
+<strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em> prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so <strong>EAV's filter is faster — 29/31/31/30 ms against the map's 34/35/34/31 ms — not because of pruning, but because it reads two columns of a narrow table.</strong>
 </p>
 <p>
 The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository. Take this one: every number here comes from one measured round on DuckDB 2.0 with a 128 MB limit, and the raw output is in the repository —

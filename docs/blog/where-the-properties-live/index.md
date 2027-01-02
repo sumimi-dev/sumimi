@@ -390,8 +390,8 @@ re-measured.
 **A negative result we kept**: naming the column in the SQL does *not* prune
 on either side — the narrower the filter, the flatter the time (EAV
 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so
-**EAV's filter is 7–10× faster not because of pruning, but because it reads
-two columns of a narrow table.**
+**EAV's filter is faster — 29/31/31/30 ms against the map's 34/35/34/31 ms —
+not because of pruning, but because it reads two columns of a narrow table.**
 
 The method is written out in this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder
 of the public repository. Take this one: every number here comes from one

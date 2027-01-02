@@ -32,7 +32,7 @@ lede: **Your analytics disk decides how much history you can keep, and the stora
 
 The **85×** on synthetic data and the **about 50×** on a real site — the
 marginal cost of one more page view. The other multiples in this post (50, 23,
-28, 61) are the same finding cut at different edges: the same traffic, the
+28, 67) are the same finding cut at different edges: the same traffic, the
 same rows, the same two stores. If you are sizing a disk, the slope is the
 number that matters, because that is what your next month of traffic adds. The
 [last section](#check-the-numbers-on-your-own-box-now) turns it into your own number.

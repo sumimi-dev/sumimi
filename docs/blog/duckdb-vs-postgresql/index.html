@@ -151,7 +151,7 @@ Read it like this: <strong>on the disk</strong> is how much space the store ende
 Those two queries are the ones a panel runs on every page load. The <strong>summary</strong> is the overview: page views, visitors, visits, and the time series for the selected range. The <strong>top pages</strong> is the ranking by page path — <code>GROUP BY url_path ORDER BY count DESC</code>, with the date range as the filter. If a report on your panel is slower than these, it is doing something this table does not cover, and the measurement below will not predict it.
 </p>
 <p>
-Every one of these stores answers the same questions with the same numbers: <strong>846,147 page views, 284,908 visitors, 347,013 visits.</strong> That is what makes the sizes comparable — same rows, same answers, so the only thing that differs is the storage.
+Every one of these stores answers the same questions with the same numbers: <strong>999,890 visits and 2,439,233 page views.</strong> That is what makes the sizes comparable — same rows, same answers, so the only thing that differs is the storage.
 </p>
 <p>
 <strong>The span across the table is wide: the smallest store holds the dataset in 50.8 MB (21 B a page view), the largest in 3,406.0 MB (1,396 B a page view) — a factor of 67 between them, on the same rows.</strong>

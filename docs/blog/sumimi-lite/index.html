@@ -102,7 +102,7 @@
 If your site writes a lot and reads little, or your machine has little memory and a tight disk, <strong>the write is always the bill you pay first.</strong> We measured SQLite writing 3.2–4.2× faster than DuckDB while holding six times less memory under load — and reading 15× slower. Put those two numbers next to each other and one idea follows naturally.
 </p>
 <p>
-<strong>The sentence the experiment gave us: the storage layer can be solved by Parquet-ifying it.</strong> — which later became the cold tier you are running today.
+<strong>The most valuable thing about it was not the mode itself, but the sentence it gave us: the storage layer can be solved by Parquet-ifying it</strong> — which later became the cold tier you are running today.
 </p>
 <p>
 This post covers three things: what that setup looks like, what we measured, and why we did not put it into production.

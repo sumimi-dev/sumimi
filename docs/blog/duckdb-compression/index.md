@@ -76,7 +76,7 @@ columns, the answer was no, every time.
 
 
 
-## The engine's own choice was 8× smaller on string columns and equal everywhere else
+## The engine's own choice was 8× smaller on the best string column, and tied on the timestamps and the UUIDs
 
 Each column was written into its own file, once per writable method, and the
 bytes each method produced were measured. The table below shows **8

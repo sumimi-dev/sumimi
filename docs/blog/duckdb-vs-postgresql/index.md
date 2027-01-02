@@ -133,9 +133,9 @@ than these, it is doing something this table does not cover, and the
 measurement below will not predict it.
 
 Every one of these stores answers the same questions with the same numbers:
-**846,147 page views, 284,908 visitors, 347,013 visits.** That is what makes
-the sizes comparable — same rows, same answers, so the only thing that differs
-is the storage.
+**999,890 visits and 2,439,233 page views.** That is what makes the sizes
+comparable — same rows, same answers, so the only thing that differs is the
+storage.
 
 **The span across the table is wide: the smallest store holds the dataset in
 50.8 MB (21 B a page view), the largest in 3,406.0 MB (1,396 B a page view) —

@@ -462,8 +462,8 @@ stands.**
 "Eight thousand requests a second" is not a thing you can picture. Here is the
 translation, and it is worth doing before you buy a bigger box.
 
-**The table assumes one visit carries 2.44 page views on average** — the
-ratio in the measurement dataset — and spreads the day's traffic evenly over
+**The table counts one request per visit** — a visit that carries page views
+asks for proportionally more — and spreads the day's traffic evenly over
 twenty-four hours.
 
 | Your site | How many visits a day | That is, in requests a second | Against the 8 000/s ceiling |

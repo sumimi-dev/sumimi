@@ -145,7 +145,7 @@ One more thing is worth saying plainly: **every number above sits on top of a
 trade that was lost somewhere**. Inlining the properties saved 97.3% of the
 disk and cost a filter ten times slower; the column store saved 21.9× the disk
 and cost small-batch writes 1.5× slower (88.1 s against 58.3 s), while
-ClickHouse's summary is 4.3× faster at 11× the small-batch write cost (1,025 s
+ClickHouse's summary is 5.7× faster at 11× the small-batch write cost (1,025 s
 against 88 s). A measurement that only reports the winning half is not a
 measurement, so the losing half is written down too.
 

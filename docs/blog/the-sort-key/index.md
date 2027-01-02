@@ -77,13 +77,13 @@ about the data changed. Only its order.
 **Read the two rows separately — they come from two different rounds.** The
 first two rows are the **key experiment round**: the same writer, the same
 format, one change to the row order, on the key dataset. The third row — the
-whole instance — is the **four-way comparison round**, which re-measured the
-same instance later on the product's current schema, with the archive job's
-own Parquet shards in the picture. **The two rounds share the dataset but not
-the schema, so the instance row cannot be subtracted from the shard rows.**
-In particular, **55.7 MB to 50.6 MB is −9.2%**, and it is *not* the same
-thing as the shard's 8.5%: the shard number is the key change alone, while the
-instance number also carries the schema change between the rounds.
+whole instance — is the **same key change, measured on the product's current
+schema**, with the archive job's own Parquet shards in the picture. **The
+shard rows and the instance row come from different schemas, so the instance
+row cannot be subtracted from the shard rows.** In particular, **55.7 MB to
+50.6 MB is −9.2%**, and it is *not* the same thing as the shard's 8.5%: the
+shard number is the key change alone, while the instance number also carries
+the schema change between the rounds.
 
 The instance row is the one to notice: **55.7 MB against 50.6 MB** — the
 storage question closes there. ClickHouse is not in this table because it is
@@ -360,7 +360,7 @@ query 2.5× slower (10 ms → 25 ms).**
 ## What to do with this
 
 1. **Find out what is holding your history** — one directory listing answers
-  it, and the [next section](#what-you-can-check-yourself) has the command.
+  it, and the [last section](#start-now-three-commands) has the command.
 2. **If it is Parquet — on object storage, in an Iceberg table, as a cold tier —
   the sort key is worth about 8%.** Put one entity's rows next to each other
   and measure it; the measurement is cheap.
