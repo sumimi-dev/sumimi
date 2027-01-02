@@ -104,7 +104,7 @@
 <p>
 DuckDB 2.0 added a per-column compression clause. The syntax is inviting:
 </p>
-<pre><code class="language-sql">CREATE TABLE t (c VARCHAR USING COMPRESSION zstd);</code></pre>
+<pre class="shell"><code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd);</code></pre>
 <p>
 It reads like the handle you need when a table is too big. The measurements below say something less convenient: on every column where a choice was possible, the engine's own automatic pick was better than anything you could name.
 </p>
@@ -293,13 +293,13 @@ Which is another way of saying what the timestamp unit is worth: <strong>9.2%</s
 <p>
 <strong>Replace the table name with your own event table's name.</strong> The query below asks about <code>website_event</code>; if your event table is called something else, put that name in the <code>table_name</code> clause instead.
 </p>
-<pre><code class="language-bash">ls /var/lib/sumimi/sumimi/data.duckdb.sites/
-# s_&lt;site&gt;_&lt;hash&gt;.duckdb
+<pre class="shell"><code>ls /var/lib/sumimi/sumimi/data.duckdb.sites/
+<span class="cmt"># s_&lt;site&gt;_&lt;hash&gt;.duckdb</span>
 
 duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duckdb
-# D SELECT column_name, data_type FROM information_schema.columns
-#   WHERE table_name = 'website_event' AND column_name = 'created_at';
-#   created_at  TIMESTAMP</code></pre>
+<span class="cmt"># D SELECT column_name, data_type FROM information_schema.columns</span>
+<span class="cmt">#   WHERE table_name = 'website_event' AND column_name = 'created_at';</span>
+<span class="cmt">#   created_at  TIMESTAMP</span></code></pre>
 <p>
 <strong><code>TIMESTAMP</code> means microseconds</strong> — DuckDB's default timestamp type, and what Sumimi's schema uses. <code>TIMESTAMP_MS</code> is the millisecond type, and it is about a third smaller for that column. The type name in <code>information_schema</code> is the unit: one query tells you which side of that line you are on.
 </p>

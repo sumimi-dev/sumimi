@@ -223,7 +223,7 @@ Three things you can look at on your own box, right now, with what you already h
 <ol>
 <li><strong>How much disk your history is actually taking.</strong> <em>This one is only useful once you have installed Sumimi and have some traffic in it</em> — before that there is nothing to measure. The data is one directory and one file per site. The site files sit <strong>flat</strong> in one directory, named <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> — there are no subdirectories under it:</li>
 </ol>
-<pre><code class="language-bash">du -sh /var/lib/sumimi/
+<pre class="shell"><code>du -sh /var/lib/sumimi/
 du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
 <p>
 Divide the second number by the number of <strong>page views</strong> in <code>sumimi summary &lt;site-id&gt; --from 30d</code> and you have your own <strong>bytes per page view</strong> — the number this whole article is about. Ours is 21 bytes with the cold tier on; if yours is three hundred, something in your deployment is storing more than the rows.
@@ -231,7 +231,7 @@ Divide the second number by the number of <strong>page views</strong> in <code>s
 <ol>
 <li><strong>Whether your history is in Parquet or still in DuckDB's own file</strong> — because that decides whether claim ① is worth 8.5% or 1.6% to you. <em>Again, this needs an instance that has been running</em>:</li>
 </ol>
-<pre><code class="language-bash">find /var/lib/sumimi -name '*.parquet' | head
+<pre class="shell"><code>find /var/lib/sumimi -name '*.parquet' | head
 ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
 <p>
 Parquet files under the data directory mean the cold tier is on and 8.5% is the number to expect. If everything is one <code>.duckdb</code> file, you are looking at DuckDB's own storage and the same change is worth 1.6%. The <a href="/blog/the-sort-key/">sort key article</a> has the two side by side.
@@ -239,7 +239,7 @@ Parquet files under the data directory mean the cold tier is on and 8.5% is the 
 <ol>
 <li><strong>Whether the properties are inlined or in a table of their own</strong> — claim ②'s 37× difference. Ask the server for one raw event. <em>This one needs a running instance and an API token</em>:</li>
 </ol>
-<pre><code class="language-bash">curl -s https://your-analytics.example.com/api/websites/&lt;site-id&gt;/events \
+<pre class="shell"><code>curl -s https://your-analytics.example.com/api/websites/&lt;site-id&gt;/events \
   -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
 <p>
 If each event comes back with its properties already attached in a <code>data</code> object, they are inlined in the row (the small side of claim ②). <strong>That is the only shape there is today</strong> — the properties are always inlined in the event row, so one call is all it takes.

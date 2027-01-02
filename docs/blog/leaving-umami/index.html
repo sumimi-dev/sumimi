@@ -186,7 +186,7 @@ A rough method, in three steps, using what you already have. It will not give yo
 <ol>
 <li><strong>Find out how much of your PostgreSQL space is indexes.</strong> That is the part that goes away entirely, and on the database we measured it was 83%:</li>
 </ol>
-<pre><code class="language-bash">psql -c "SELECT relname,
+<pre class="shell"><code>psql -c "SELECT relname,
        pg_size_pretty(pg_total_relation_size(relid)) AS total,
        pg_size_pretty(pg_indexes_size(relid)) AS indexes
 FROM pg_stat_user_tables
@@ -197,7 +197,7 @@ ORDER BY pg_total_relation_size(relid) DESC;"</code></pre>
 <ol>
 <li><strong>Count your views and your pages.</strong> The saving depends on how repetitive your URLs and titles are:</li>
 </ol>
-<pre><code class="language-bash">psql -c "SELECT count(*) AS events FROM website_event;"
+<pre class="shell"><code>psql -c "SELECT count(*) AS events FROM website_event;"
 psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</code></pre>
 <p>
 <strong>If the number of distinct URLs is a small fraction of the views, you are at the conservative end</strong> — the same URLs written out over and over compress well. If almost every view has its own URL (query strings, unique identifiers), you are at the aggressive end and the saving is smaller.
@@ -256,13 +256,13 @@ The checklist, in the order that saves you the most surprises.
 <li><strong>Set the retention window.</strong> This is the setting you will think about every week, so it is worth setting explicitly rather than leaving the default. <code>SUMIMI_RETENTION_DAYS</code> in the environment file sets it for new sites (<code>0</code> means keep forever); each site can override it with its own <code>retentionDays</code>. Then <code>sumimi prune</code> enforces it — old data leaves on its own. <strong>Without a cron job and without pruning, the history still only grows</strong>, and you have traded one slow disk for another.</li>
 <li><strong>Change the cron.</strong> Two jobs, and this is the whole backup story:</li>
 </ol>
-<pre><code class="language-bash"># prune: enforce the retention window
-# stop the service first — the CLI must not open a file the server has open
+<pre class="shell"><code><span class="cmt"># prune: enforce the retention window</span>
+<span class="cmt"># stop the service first — the CLI must not open a file the server has open</span>
 15 3 * * *  sumimi service stop --dir /var/lib/sumimi &amp;&amp; \
              sumimi prune --db /var/lib/sumimi/data.duckdb &amp;&amp; \
              sumimi service start --dir /var/lib/sumimi
 
-# backup: stop the service, copy the instance directory, start it again
+<span class="cmt"># backup: stop the service, copy the instance directory, start it again</span>
 30 3 * * *  /usr/local/bin/sumimi-backup</code></pre>
 <p>
 An instance is one directory, so the backup is a copy of it — and a copy on the same box is not a backup. <strong>Stop the service before you copy</strong>: DuckDB's write-ahead log means a live copy can otherwise come out incomplete, and the same is true of <code>prune</code> — it works on the file directly, never on a file the server has open. The <a href="/self-host/">self-host guide</a> has the whole script, and it is about ten lines. Keep one copy off the box, and keep the old database for as long as you want the old history.
@@ -279,7 +279,7 @@ Three things, before you decide.
 <li><strong>How repetitive your URLs are</strong> — the second query. It decides whether you land at the 50× end or the 85× end of the range.</li>
 <li><strong>What your current disk actually holds</strong>:</li>
 </ol>
-<pre><code class="language-bash">du -sh /var/lib/postgresql/
+<pre class="shell"><code>du -sh /var/lib/postgresql/
 df -h /</code></pre>
 <p>
 That is the number you divide by 50 (or by 85 if your URLs repeat a lot) to get a rough estimate of the weight after the move. And if the answer is "my disk is fine, actually", then the case for switching is the other symptom: the panel that stops when you click it.
@@ -294,7 +294,7 @@ The measurement behind the number is in <a href="/blog/why-duckdb/">why a column
 <p>
 If you would rather have the number for your own data than an estimate, the fastest way to get it is to move a copy and weigh it:
 </p>
-<pre><code class="language-bash">sumimi migrate umami --pg &lt;url&gt;</code></pre>
+<pre class="shell"><code>sumimi migrate umami --pg &lt;url&gt;</code></pre>
 <p>
 It reads the old database without changing it, and <a href="/blog/after-the-migration/">what a migrated database weighs</a> has the measurements. Do it before you turn anything off, and keep the old database until the new one has been running for a few days.
 </p>

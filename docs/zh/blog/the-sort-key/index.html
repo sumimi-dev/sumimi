@@ -261,7 +261,7 @@
 <p>
 <strong>死块</strong>是文件里写过、现在没有用了的一段空间 —— 里面的数据被删掉或重写过，但那份空间没有还给文件系统。一个被追加过的 DuckDB 文件会攒下很多死块：块被引擎放出来了，却从不还给文件系统。<code>pragma_database_size()</code> 把它摆出来：
 </p>
-<pre><code class="language-text">total_blocks  used_blocks  free_blocks  block_size
+<pre class="shell"><code>total_blocks  used_blocks  free_blocks  block_size
 453           339          114          262144</code></pre>
 <p>
 <strong>total_blocks 是这个文件被分成的块数；free_blocks 是已经用不上、但还没有还给文件系统的那一部分。</strong>所以<strong>四分之一的块是空的</strong>。同一批行，一次写进一个新文件只要 322 块、空的 0 个。
@@ -344,10 +344,10 @@
 <p>
 你的实例是一个目录。在主 <code>.duckdb</code> 文件旁边有两个目录，它们不靠这一篇的理论就能告诉你答案：
 </p>
-<pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
-# data.duckdb          ← 热层：最近几天
-# data.duckdb.sites/   ← 每个站一个文件，还是热层
-# data.duckdb.cold/    ← 冷层：Parquet 分片</code></pre>
+<pre class="shell"><code>ls -la /var/lib/sumimi/sumimi/
+<span class="cmt"># data.duckdb          ← 热层：最近几天</span>
+<span class="cmt"># data.duckdb.sites/   ← 每个站一个文件，还是热层</span>
+<span class="cmt"># data.duckdb.cold/    ← 冷层：Parquet 分片</span></code></pre>
 <p>
 这两个名字是默认值：实例目录是 <code>sumimi/</code>（由 <code>SUMIMI_DIR</code> 或 <code>--dir</code> 定），里面的数据文件叫 <code>data.duckdb</code>。如果你的文件另有名字，那两个目录就跟着它走 —— <code>&lt;你的文件&gt;.sites/</code> 与 <code>&lt;你的文件&gt;.cold/</code>。
 </p>
@@ -357,11 +357,11 @@
 <p>
 里面的路径比「一天一个目录」还深一层：是<strong>一站一天一个目录</strong>，上面还有一层 schema 版本：
 </p>
-<pre><code class="language-text">data.duckdb.cold/v20/&lt;站&gt;/part=&lt;日期&gt;/&lt;表&gt;.sumimi.&lt;起&gt;.&lt;止&gt;.parquet</code></pre>
+<pre class="shell"><code>data.duckdb.cold/v20/&lt;站&gt;/part=&lt;日期&gt;/&lt;表&gt;.sumimi.&lt;起&gt;.&lt;止&gt;.parquet</code></pre>
 <p>
 <code>v20</code> 是 schema 版本，它作为路径的一层是有意的：同一版本的那些分片共用一套 schema。所以找它们的命令是：
 </p>
-<pre><code class="language-bash">find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
+<pre class="shell"><code>find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
 <p>
 <strong>如果那个目录不在、或者是空的，你的全部历史都在 DuckDB 自己的文件里</strong>，重排只买到大约 1.6% —— 那一侧没什么可追的。冷层开没开可以用 <code>sumimi config</code> 看：它把整份配置按 Rust 的调试格式打出来 —— 几十行 —— 要读的是 <code>cold_interval_secs</code> 那一行，它是封分片的时钟。它是 <code>0</code> 就是关着的，而默认是 <code>3600</code>，所以冷层是开着的。
 </p>
@@ -369,9 +369,9 @@
 <p>
 回答这件事就一条命令 —— <code>sumimi compact</code> —— 它量文件，跟里面的数据比，然后告诉你值不值得收。只有值得的时候它才重写：
 </p>
-<pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
-# data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain
-# data.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</code></pre>
+<pre class="shell"><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+<span class="cmt"># data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain</span>
+<span class="cmt"># data.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</span></code></pre>
 <p>
 第一行就是检查：<strong>「nothing to gain」</strong>就是说你的文件是紧的，没有死空间可收。第二行是重写 —— 唯一能把死块要回来的那件事。
 </p>
@@ -381,9 +381,9 @@
 <p>
 不重写也能看到同样的数，用 DuckDB 自己就能看 —— 记住死块长在<strong>每个站自己的文件</strong>上，所以要跑在那一类文件上：
 </p>
-<pre><code class="language-bash">duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duckdb
-# D SELECT total_blocks, used_blocks, free_blocks, block_size
-#   FROM pragma_database_size();</code></pre>
+<pre class="shell"><code>duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duckdb
+<span class="cmt"># D SELECT total_blocks, used_blocks, free_blocks, block_size</span>
+<span class="cmt">#   FROM pragma_database_size();</span></code></pre>
 <p>
 <strong>free_blocks 就是死空间</strong>，而这是数多少行都永远不会告诉你的那个数。
 </p>
@@ -430,12 +430,12 @@
 <p>
 动手之前先跑这几条。前两条告诉你属于哪一种，第三条告诉你盘上有多少是死空间。
 </p>
-<pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
+<pre class="shell"><code>ls -la /var/lib/sumimi/sumimi/
 find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
 <p>
 第二条命令打印出 Parquet 文件，说明你的历史在 Parquet 里，一把排序键在那儿值大约 8%。它什么也没打印，说明你的历史在 DuckDB 自己的文件里，重排只买到大约 1.6% —— 那一侧没什么可追的。
 </p>
-<pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code></pre>
+<pre class="shell"><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code></pre>
 <p>
 那一条把文件跟里面的数据比一比，只在有东西可收的时候才重写。键、冷层与批的大小都在 <a href="#现在就用三条命令">最后一节</a>。
 </p>

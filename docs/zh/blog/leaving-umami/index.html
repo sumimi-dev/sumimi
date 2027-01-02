@@ -189,7 +189,7 @@
 <ol>
 <li><strong>查你的 PostgreSQL 有多少是索引。</strong>这部分整个消失，在我们量的那个库上是 83%：</li>
 </ol>
-<pre><code class="language-bash">psql -c "SELECT relname,
+<pre class="shell"><code>psql -c "SELECT relname,
        pg_size_pretty(pg_total_relation_size(relid)) AS total,
        pg_size_pretty(pg_indexes_size(relid)) AS indexes
 FROM pg_stat_user_tables
@@ -200,7 +200,7 @@ ORDER BY pg_total_relation_size(relid) DESC;"</code></pre>
 <ol>
 <li><strong>数一数你的浏览量和页面数。</strong>能省多少，取决于你的 URL 和标题重复到什么程度：</li>
 </ol>
-<pre><code class="language-bash">psql -c "SELECT count(*) AS events FROM website_event;"
+<pre class="shell"><code>psql -c "SELECT count(*) AS events FROM website_event;"
 psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</code></pre>
 <p>
 <strong>如果不同的 URL 只占浏览量的一小部分，你在保守的那一头</strong> —— 同一批 URL 被写了又写，压得很好。如果几乎每次浏览都带自己的 URL（带 query string、带着唯一标识），你在激进的那一头，省得也就少一些。
@@ -259,13 +259,13 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <li><strong>把保留窗口设好。</strong>这是你每周都会想一次的设置，所以值得明明白白设一次，而不是留着默认值。环境文件里的 <code>SUMIMI_RETENTION_DAYS</code> 给新站设默认（<code>0</code> 的意思是永远留着），每个站可以用自己的 <code>retentionDays</code> 覆盖。然后由 <code>sumimi prune</code> 去执行它 —— 旧数据自己会走。<strong>没有 cron、也不剪数据的话，历史照样只增不减</strong>，你只是换了一个慢慢变满的盘。</li>
 <li><strong>把 cron 改掉。</strong>两件事，这就是备份的全部：</li>
 </ol>
-<pre><code class="language-bash"># prune：执行保留窗口
-# 先停服务 —— CLI 不能打开服务器正开着的那个文件
+<pre class="shell"><code><span class="cmt"># prune：执行保留窗口</span>
+<span class="cmt"># 先停服务 —— CLI 不能打开服务器正开着的那个文件</span>
 15 3 * * *  sumimi service stop --dir /var/lib/sumimi &amp;&amp; \
              sumimi prune --db /var/lib/sumimi/data.duckdb &amp;&amp; \
              sumimi service start --dir /var/lib/sumimi
 
-# backup：停服务、拷实例目录、再启动
+<span class="cmt"># backup：停服务、拷实例目录、再启动</span>
 30 3 * * *  /usr/local/bin/sumimi-backup</code></pre>
 <p>
 一个实例就是一个目录，所以备份就是把它拷一份 —— 而<strong>拷在同一台机器上不叫备份 </strong>。<strong>拷之前要先停服务</strong>：DuckDB 的预写日志会让一个不停机时拷出来的文件不完整；<code>prune</code> 也是一样，它直接作用在文件上，绝不能作用在服务器正开着的文件上。<a href="/zh/self-host/">自托管那篇</a> 里有完整的脚本，也就十行。留一份在机器外面，旧库就留到你不需要那段历史为止。
@@ -285,7 +285,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <li><strong>你的 URL 有多重复</strong> —— 第二条查询。它决定你落在 50 倍那一头还是 85 倍那一头。</li>
 <li><strong>你的盘现在到底装着什么</strong>：</li>
 </ol>
-<pre><code class="language-bash">du -sh /var/lib/postgresql/
+<pre class="shell"><code>du -sh /var/lib/postgresql/
 df -h /</code></pre>
 <p>
 这个数就是要拿去除以 50（或 85，如果你的 URL 大多重复）的那个数。而如果答案是「其实我的盘还好」，那你换过去的理由就是另一个症状：点开面板会停的那一下。
@@ -300,7 +300,7 @@ df -h /</code></pre>
 <p>
 如果你更想要自己数据上的那个数，而不是估算，最快的办法是搬一份过去称一称：
 </p>
-<pre><code class="language-bash">sumimi migrate umami --pg &lt;url&gt;</code></pre>
+<pre class="shell"><code>sumimi migrate umami --pg &lt;url&gt;</code></pre>
 <p>
 它读旧库，不会改它，而 <a href="/zh/blog/after-the-migration/">别人的库搬进来之后有多重</a> 那一篇有实测。在你把旧的东西停掉之前做这一步，旧库一直留着，直到新的跑上了几天。
 </p>

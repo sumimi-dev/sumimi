@@ -279,7 +279,7 @@ glibc 会把释放掉的<em>大块</em>内存的页留着，而不是还给操�
 <p>
 <strong>设它的那份环境变量是 <code>SUMIMI_MAX_ADMIT_RPS</code></strong>，而且默认就是开的：服务器按自己看得见的内存算出来，<strong>每 512 MB 的机器内存对应每秒 20 000 个请求</strong>。所以 512 MB 的机器什么都不用设就是 20 000/s，1 GB 的是 40 000/s。<strong>单核的机器，请设成 8 000</strong> —— 那是走真实网络还站得住的数，也是这一篇里最值得你自己动手设的一个数：
 </p>
-<pre><code class="language-bash"># /etc/sumimi/sumimi.env —— systemd 那条路
+<pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env —— systemd 那条路</span>
 SUMIMI_MAX_ADMIT_RPS=8000
 MALLOC_MMAP_THRESHOLD_=65536</code></pre>
 <p>
@@ -334,19 +334,19 @@ Linux 上的 <code>ru_maxrss</code> <strong>不是</strong>子进程的峰值：
 <ol>
 <li><strong>服务器自己的峰值，一行命令。</strong> 峰值才是该信的数，而服务器把它记在自己的 <code>/proc</code> 条目里：</li>
 </ol>
-<pre><code class="language-bash">cat /proc/$(pidof sumimi | awk '{print $1}')/status | grep VmHWM</code></pre>
+<pre class="shell"><code>cat /proc/$(pidof sumimi | awk '{print $1}')/status | grep VmHWM</code></pre>
 <p>
 <code>VmHWM</code> 是最高水位线 —— 这个进程占过的最大内存。最小档上它应该<strong>低于 256 MB</strong>，推荐档低于 512 MB。如果比这高，多出来的那部分是你机器上的别的东西，不是服务器的。<strong>不要用 <code>ps</code> 或 <code>top</code> 读这个数</strong> —— 那正是上面那个坑，它会给你一个父进程的数。
 </p>
 <p>
 <strong>一个坑：<code>pidof sumimi</code> 可能返回两个进程。</strong>在 <code>sumimi service start</code> 底下有一个监管进程和一个服务器，两个都叫 <code>sumimi</code> —— 所以第一个 pid 可能是监管进程的，它的 <code>VmHWM</code> 偏低，什么也说明不了服务器的。<strong>服务器的 pid 要从 <code>sumimi service status</code> 里拿</strong>，它打印成 <code>server:</code> 那一行：
 </p>
-<pre><code class="language-bash">sumimi service status
+<pre class="shell"><code>sumimi service status
 cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep VmHWM</code></pre>
 <ol>
 <li><strong>同一个数，走 HTTP 拿，不用碰进程。</strong> 服务器会把自己的计数器发出来，而队列深度是要盯的那个：</li>
 </ol>
-<pre><code class="language-bash">curl -s https://你的域名/api/heartbeat</code></pre>
+<pre class="shell"><code>curl -s https://你的域名/api/heartbeat</code></pre>
 <p>
 回来的字段是 <code>ok</code>、<code>version</code>、<code>uptimeSeconds</code>、<code>queued</code>、<code>dropped</code> 和 <code>websites</code>。<strong><code>queued</code> 那个计数器应该贴近零</strong> —— 它是等着被写的事件数。<strong><code>dropped</code> 那个应该是零</strong>：不是零就意味着队列满了，服务器把最老的那些缓冲事件扔了，也就是说它被压垮了。如果 <code>dropped</code> 在往上走，就把 <code>SUMIMI_MAX_ADMIT_RPS</code> 调小。
 </p>
@@ -356,14 +356,14 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 <ol>
 <li><strong>你是不是已经贴着天花板了 —— 不用量什么。</strong> 超过闸门的请求，服务器用一个 <code>503</code> 加一个 <code>Retry-After</code> 打回去：</li>
 </ol>
-<pre><code class="language-bash">journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
+<pre class="shell"><code>journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
 <p>
 <strong>拒绝不是故障</strong> —— 那是闸门在干活。如果你看到了拒绝，说明流量超过了你告诉服务器预期的数：机器还有余量就把 <code>SUMIMI_MAX_ADMIT_RPS</code> 调高，否则就留着，接受这些拒绝。
 </p>
 <p>
 <strong>上面那条命令是 systemd 那条路上的。</strong>默认的 <code>sumimi service start</code> 把服务器的输出写进文件 —— <code>&lt;实例目录&gt;/service/log</code> —— 所以在那边读：
 </p>
-<pre><code class="language-bash">grep -i '503\|refused\|retry-after' /var/lib/sumimi/service/log | tail -20</code></pre>
+<pre class="shell"><code>grep -i '503\|refused\|retry-after' /var/lib/sumimi/service/log | tail -20</code></pre>
 <p>
 如果你想要的是服务器报出来的内存，而不是内核看到的，同一个 heartbeat 返回里的 <code>duckdbMemoryBytes</code> 字段就是引擎自己占的那一份。它<strong>不是</strong>整个进程 —— 它是引擎正握着的那部分，而它跟进程峰值之间的差就是 DuckDB 自己的工作内存。
 </p>
@@ -416,13 +416,13 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 <p>
 单核的机器，把这两行写进服务器启动时读的那个环境文件 —— systemd 底下是 <code>/etc/sumimi/sumimi.env</code>，也就是那个 unit 的 <code>EnvironmentFile=</code>；Docker Compose 底下是 <code>environment:</code> 那一块 —— 然后重启服务器，因为这些变量是启动时读的，不是每个请求读一次：
 </p>
-<pre><code class="language-bash"># /etc/sumimi/sumimi.env —— systemd 那条路
+<pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env —— systemd 那条路</span>
 SUMIMI_MAX_ADMIT_RPS=8000
 MALLOC_MMAP_THRESHOLD_=65536</code></pre>
 <p>
 然后用两条什么都不用装的命令查一次这台机器：
 </p>
-<pre><code class="language-bash">curl -s https://你的域名/api/heartbeat
+<pre class="shell"><code>curl -s https://你的域名/api/heartbeat
 journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
 <p>
 <code>queued</code> 贴近零、<code>dropped</code> 是零，说明这台机器站在它该站的位置；日志里有拒绝，说明闸门在干活；而 heartbeat 里的 <code>peakRssBytes</code> 才是该信的峰值 —— 最小档上低于 256 MB，推荐档上低于 512 MB。

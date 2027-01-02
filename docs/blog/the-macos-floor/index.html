@@ -108,7 +108,7 @@ We publish a built DuckDB engine to save compilation time: the C++ build is <str
 <p>
 Reproduce with the arm64 package from the <code>duckdb-2.0.1</code> release, with the deployment target written out explicitly:
 </p>
-<pre><code class="language-bash">pkg=duckdb-2.0.1-aarch64-apple-darwin
+<pre class="shell"><code>pkg=duckdb-2.0.1-aarch64-apple-darwin
 curl -sLO https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-2.0.1/$pkg.tar.xz
 tar xJf $pkg.tar.xz
 clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
@@ -118,7 +118,7 @@ clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
 <p>
 It did not start. dyld said:
 </p>
-<pre><code class="language-text">dyld[8554]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
+<pre class="shell"><code>dyld[8554]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
   Referenced from:  /private/tmp/vmchk/cprog_min15
   Expected in:      /usr/lib/libc++.1.dylib</code></pre>
 <p>
@@ -135,8 +135,8 @@ Both architectures behaved the same way: arm64 failed natively, x86_64 failed un
 <p>
 DuckDB is written in C++. The engine archive carries <strong>66 undefined references</strong>, all of them to <code>std::__1::__hash_memory</code>, an internal symbol of the C++ standard library:
 </p>
-<pre><code class="language-bash">nm -u libduckdb_static.a | grep __hash_memory | wc -l
-# 66</code></pre>
+<pre class="shell"><code>nm -u libduckdb_static.a | grep __hash_memory | wc -l
+<span class="cmt"># 66</span></code></pre>
 <p>
 Both the arm64 and the x86_64 archive have 66. The macOS 26 and 27 SDKs export the symbol; the macOS 15 runtime does not. Being an internal symbol of libc++, it draws no complaint at compile time — the copy is missing at run time.
 </p>
@@ -219,12 +219,12 @@ The pipeline improvement goes with it. <strong>Every package passes a seven-step
 <strong>The package grows by 408 KB — 3,181,174 B of archives, 408,040 B after xz — about 3% of a 13.6 MB package, and the product that links it barely moves; no licence is involved and the older systems come back into reach.</strong>
 </p>
 <h2 id="two-commands-tell-you-whether-your-binary-is-affected">Two commands tell you whether your binary is affected</h2>
-<pre><code class="language-bash">otool -L your-binary | grep libc++      # output: it borrows the system C++ runtime
+<pre class="shell"><code>otool -L your-binary | grep libc++      # output: it borrows the system C++ runtime
 nm -u your-binary | grep __hash_memory  # output: it owes the symbol, and will not start on macOS 15</code></pre>
 <p>
 Only when both commands print nothing is the runtime inside the binary. Then check which system you targeted:
 </p>
-<pre><code class="language-bash">otool -l your-binary | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"</code></pre>
+<pre class="shell"><code>otool -l your-binary | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"</code></pre>
 <ul>
 <li>In <code>LC_BUILD_VERSION</code>, <code>minos</code> is the compiler deployment target — the oldest macOS you claim to support — and <code>sdk</code> is the SDK the binary was compiled against.</li>
 <li>Older Xcodes write <code>LC_VERSION_MIN_MACOSX</code> with different field names (<code>version</code> and <code>sdk</code>); an empty output is not "no problem".</li>
@@ -245,12 +245,12 @@ If you build on the DuckDB engine package we publish, do not ship to macOS 15 to
 <ul>
 <li><strong>Build the engine yourself</strong> — the <code>bundled</code> feature, where the symbols match the SDK on your own machine:</li>
 </ul>
-<pre><code class="language-bash"># Cargo.toml
+<pre class="shell"><code><span class="cmt"># Cargo.toml</span>
 duckdb = { package = "duckdbx", version = "0.1", features = ["bundled"] }</code></pre>
 <ul>
 <li><strong>Link with zig</strong> — zig links its own libc++ statically, so the runtime ends up inside the binary:</li>
 </ul>
-<pre><code class="language-bash">cargo zigbuild --release --target aarch64-apple-darwin</code></pre>
+<pre class="shell"><code>cargo zigbuild --release --target aarch64-apple-darwin</code></pre>
 <p>
 That is how we build the macOS products we ship; sumimi 0.22.0 was exercised on macOS 15.7.7.
 </p>

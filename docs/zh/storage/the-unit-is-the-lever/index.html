@@ -15,41 +15,41 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta property="article:published_time" content="2026-12-05">
-<meta property="article:author" content="Sumimi 数咪咪">
-<meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="时间列的单位是杠杆">
 <meta name="twitter:description" content="DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "时间列的单位是杠杆", "description": "DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。", "url": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "时间列的单位是杠杆", "item": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-unit-is-the-lever/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-unit-is-the-lever/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-unit-is-the-lever/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "description": "DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。", "url": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}, "headline": "时间列的单位是杠杆"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "存储", "item": "https://sumimi.dev/zh/storage/"}, {"@type": "ListItem", "position": 3, "name": "时间列的单位是杠杆", "item": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-unit-is-the-lever/">
+<link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-unit-is-the-lever/">
+<link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-unit-is-the-lever/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link" href="#main">跳到正文</a>
 
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="../../../">
+    <a class="brand" href="../../">
       <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
       <span>Sumimi</span>
       <span class="brand-cn">数咪咪</span>
     </a>
-    <nav class="site-nav" aria-label="Main">
+    <nav class="site-nav" aria-label="主导航">
       <ul>
         <li><a href="../../">首页</a></li>
         <li><a href="../../docs/">文档</a></li>
-        <li><a href="../../blog/" aria-current="page">博客</a></li>
+        <li><a href="../../blog/">博客</a></li>
         <li><a href="https://github.com/sumimi-dev/sumimi">GitHub</a></li>
       </ul>
     </nav>
     <div class="head-tools">
-      <a class="lang-switch" href="../../../storage/the-unit-is-the-lever/" hreflang="en" aria-label="Switch to English">English</a>
+      <a class="lang-switch" href="../../storage/the-unit-is-the-lever/" hreflang="en" aria-label="Switch to English">English</a>
     </div>
   </div>
 </header>
@@ -69,98 +69,70 @@
 <a href="../the-unit-is-the-lever/" aria-current="page">时间列的单位是杠杆</a>
 </nav>
 </aside>
-
-    <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-05">2026 年 12 月 5 日</time><span>约 4 分钟</span></p>
-      <h1 class="page-title">时间列的单位是杠杆</h1>
-      <p class="page-lede">
-        把时间戳截到毫秒，<strong>一个字节都省不下</strong>；把它的<strong>单位</strong>换成毫秒，省掉那列的三分之一。差别在于位打包量的是什么
-      </p>
-    </div>
+    <h1 class="page-title">时间列的单位是杠杆</h1>
+    <p class="page-lede">
+把时间戳截到毫秒，<strong>一个字节都省不下</strong>；把它的<strong>单位</strong>换成毫秒，省掉那列的三分之一。差别在于位打包量的是什么
+    </p>
 
     <article class="post-body">
-      <h2>那条原理</h2>
-      <p>
-        DuckDB 的时间列是<strong>位打包</strong>的 —— 值按位存，用多少位取决于这些值需要多少 ——
-        而<strong>一段</strong>的位宽是<strong>里面的区间</strong>。
-        一段就是引擎一次压缩的那一块：某一列的几千个值，打包在一起
-      </p>
-      <p>
-        区间是这一段里最小值到最大值的跨度，<strong>抖动</strong>是相邻的值上下起伏多少。这是两件事，而只有第一件决定位宽。
-        看一组具体的数：1 700 000 000 000 与 1 710 000 000 000 这两个毫秒值，区间是一百亿，引擎要大约 34 位才装得下；
-        同样这两个值写成微秒，区间是一千万亿，要大约 44 位。
-        而两个相邻的值只差一毫秒、却各自落在一个很大的基数两边 —— 有抖动而区间不大 —— 花的还是区间说的那些位，一个字也不多
-      </p>
-      <p>
-        <strong>所以截短值买不到任何东西</strong>：本来就是毫秒精度的值不会把区间变窄。<strong>换单位才会</strong>：微秒到毫秒是小一千倍的区间，位宽整整少十位
-      </p>
-      <h2>那个数</h2>
-      <p>
-        两个时间列，一共量了五种形状：<code>created_at</code> 量了三种，<code>session_start</code> 量了两种。
-        第三列是一行多少字节，第四列是一段打包后的位宽。第一行与第三行是这一页的全部：它们差在截断，不在单位
-      </p>
-      <p>
-        这两列是 <code>created_at</code> —— 事件发生的时间 —— 与 <code>session_start</code> —— 会话开始的时间
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>列</th><th>形状</th><th>B/行</th><th>位宽</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><code>created_at</code></td><td><code>TIMESTAMP</code>（微秒）</td><td>3.98</td><td>31.8</td></tr>
-            <tr><td><code>created_at</code></td><td><strong><code>TIMESTAMP_MS</code></strong></td><td><strong>2.65</strong></td><td><strong>21.2</strong></td></tr>
-            <tr><td><code>created_at</code></td><td><code>TIMESTAMP</code>（值截到毫秒）</td><td>3.98</td><td>31.8</td></tr>
-            <tr><td><code>session_start</code></td><td><code>TIMESTAMP</code>（微秒）</td><td>4.74</td><td>37.9</td></tr>
-            <tr><td><code>session_start</code></td><td><strong><code>TIMESTAMP_MS</code></strong></td><td><strong>3.13</strong></td><td><strong>25.0</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        第一行与第三行是同一个量的两次写法：同一列、同样的值，截不截一样 —— 两次都是 3.98 字节、31.8 位。位宽是一段打包后占多少位，字节是那段打包在盘上占多少。<strong>少 10.6 位，大约等于少 0.17 字节</strong> —— <strong>10.6 位 ÷ 64 位一个字 ≈ 0.166 字节</strong>；实际省下 1.33 字节，是因为打包的段边界对齐到字。所以 <code>created_at</code> 从 31.8 位到 21.2 位，同时从 3.98 字节到 2.65 字节
-      </p>
-      <p>
-        整个实例是<strong>盘上 −9.2%</strong>，而查询的时间没有变
-      </p>
-      <h2>它在产品里落在哪</h2>
-      <p>
-        两个时间列都存成毫秒，而这本身是一个关于形状的承诺：报表按秒或按分钟分组时，存储不必替谁保留一个没人要的精度。如果你自己的时间列是微秒，而你对用户承诺的是毫秒精度，<code>TIMESTAMP_MS</code> 才是那个对得上承诺的形状 —— <strong>秒更小，但毫秒就被扔掉了</strong>
-      </p>
-      <h2>作为使用者，这条对你意味着什么</h2>
-      <p>
-        六条里最容易自己动手的一条：一个下午就能用上，而且不用迁移 —— 它只是关于你写什么类型的一个决定
-      </p>
-      <ul>
-        <li>
-          <strong>怎么看</strong>：你自己那个时间列是什么类型。在 DuckDB 里，<code>DESCRIBE my_table</code> 打印每一列的类型；
-          <code>TIMESTAMP</code> 是微秒，<code>TIMESTAMP_MS</code> 是毫秒
-        </li>
-        <li>
-          <strong>怎么查那一列多少字节</strong>：<code>PRAGMA storage_info('my_table')</code> 给出每一列压缩后的大小，<code>PRAGMA database_size</code> 给出整个文件
-        </li>
-        <li>
-          <strong>该做什么决定</strong>：按你对外承诺的精度选单位。按分钟报表就选秒，按秒报表就选毫秒，真的需要才选微秒。
-          而在一个微秒列里截断值，一个字节也省不下 —— 表里第三行说的就是这件事
-        </li>
-      </ul>
-      <h2>想看完整实验</h2>
-      <p>
-        整张表，以及引擎拒绝写的那几种压法，在
-        <a href="../../blog/duckdb-compression/">《引擎自己的压法赢过了你能点的每一种方法（51 列全部量过）—— 唯一剩下的杠杆是时间列的单位，整个实例省下 9.2%》</a>那一篇。
-        这一页只讲单位那条规矩与背后的那个数；量法与逐列那张对照表，在那一篇里
-      </p>
-
-      <p class="post-foot">
-        六条原理。上一条是<a href="../parquet-ifies-the-storage/">存储的问题可以用 Parquet 化解决</a>；
-        下一条是<a href="../order-is-the-lever/">顺序是压缩的杠杆</a>
-      </p>
+<h2 id="那条原理">那条原理</h2>
+<p>
+DuckDB 的时间列是<strong>位打包</strong>的 —— 值按位存，用多少位取决于这些值需要多少 —— 而<strong>一段</strong>的位宽是<strong>里面的区间</strong>。一段就是引擎一次压缩的那一块：某一列的几千个值，打包在一起
+</p>
+<p>
+区间是这一段里最小值到最大值的跨度，<strong>抖动</strong>是相邻的值上下起伏多少。这是两件事，而只有第一件决定位宽。看一组具体的数：1 700 000 000 000 与 1 710 000 000 000 这两个毫秒值，区间是一百亿，引擎要大约 34 位才装得下；同样这两个值写成微秒，区间是一千万亿，要大约 44 位。而两个相邻的值只差一毫秒、却各自落在一个很大的基数两边 —— 有抖动而区间不大 —— 花的还是区间说的那些位，一个字也不多
+</p>
+<p>
+<strong>所以截短值买不到任何东西</strong>：本来就是毫秒精度的值不会把区间变窄。<strong>换单位才会</strong>：微秒到毫秒是小一千倍的区间，位宽整整少十位
+</p>
+<h2 id="那个数">那个数</h2>
+<p>
+两个时间列，一共量了五种形状：<code>created_at</code> 量了三种，<code>session_start</code> 量了两种。第三列是一行多少字节，第四列是一段打包后的位宽。第一行与第三行是这一页的全部：它们差在截断，不在单位
+</p>
+<p>
+这两列是 <code>created_at</code> —— 事件发生的时间 —— 与 <code>session_start</code> —— 会话开始的时间
+</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>列</th><th>形状</th><th>B/行</th><th>位宽</th></tr>
+</thead>
+<tbody>
+<tr><td><code>created_at</code></td><td><code>TIMESTAMP</code>（微秒）</td><td>3.98</td><td>31.8</td></tr><tr><td><code>created_at</code></td><td><strong><code>TIMESTAMP_MS</code></strong></td><td><strong>2.65</strong></td><td><strong>21.2</strong></td></tr><tr><td><code>created_at</code></td><td><code>TIMESTAMP</code>（值截到毫秒）</td><td>3.98</td><td>31.8</td></tr><tr><td><code>session_start</code></td><td><code>TIMESTAMP</code>（微秒）</td><td>4.74</td><td>37.9</td></tr><tr><td><code>session_start</code></td><td><strong><code>TIMESTAMP_MS</code></strong></td><td><strong>3.13</strong></td><td><strong>25.0</strong></td></tr></tbody>
+</table>
+</div>
+<p>
+第一行与第三行是同一个量的两次写法：同一列、同样的值，截不截一样 —— 两次都是 3.98 字节、31.8 位。位宽是一段打包后占多少位，字节是那段打包在盘上占多少。<strong> 少 10.6 位，大约等于少 0.17 字节</strong> —— <strong>10.6 位 ÷ 64 位一个字 ≈ 0.166 字节 </strong>；实际省下 1.33 字节，是因为打包的段边界对齐到字。所以 <code>created_at</code> 从 31.8 位到 21.2 位，同时从 3.98 字节到 2.65 字节
+</p>
+<p>
+整个实例是<strong>盘上 −9.2%</strong>，而查询的时间没有变
+</p>
+<h2 id="它在产品里落在哪">它在产品里落在哪</h2>
+<p>
+两个时间列都存成毫秒，而这本身是一个关于形状的承诺：报表按秒或按分钟分组时，存储不必替谁保留一个没人要的精度。如果你自己的时间列是微秒，而你对用户承诺的是毫秒精度，<code>TIMESTAMP_MS</code> 才是那个对得上承诺的形状 —— <strong>秒更小，但毫秒就被扔掉了</strong>
+</p>
+<h2 id="作为使用者这条对你意味着什么">作为使用者，这条对你意味着什么</h2>
+<p>
+六条里最容易自己动手的一条：一个下午就能用上，而且不用迁移 —— 它只是关于你写什么类型的一个决定
+</p>
+<ul>
+<li><strong>怎么看</strong>：你自己那个时间列是什么类型。在 DuckDB 里，<code>DESCRIBE my_table</code> 打印每一列的类型；<code>TIMESTAMP</code> 是微秒，<code>TIMESTAMP_MS</code> 是毫秒</li>
+<li><strong>怎么查那一列多少字节</strong>：<code>PRAGMA storage_info('my_table')</code> 给出每一列压缩后的大小，<code>PRAGMA database_size</code> 给出整个文件</li>
+<li><strong>该做什么决定</strong>：按你对外承诺的精度选单位。按分钟报表就选秒，按秒报表就选毫秒，真的需要才选微秒。而在一个微秒列里截断值，一个字节也省不下 —— 表里第三行说的就是这件事</li>
+</ul>
+<h2 id="想看完整实验">想看完整实验</h2>
+<p>
+整张表，以及引擎拒绝写的那几种压法，在 <a href="../../blog/duckdb-compression/">《引擎自己的压法赢过了你能点的每一种方法（51 列全部量过）—— 唯一剩下的杠杆是时间列的单位，整个实例省下 9.2%》</a> 那一篇。这一页只讲单位那条规矩与背后的那个数；量法与逐列那张对照表，在那一篇里
+</p>
+<p>
+六条原理。上一条是 <a href="../parquet-ifies-the-storage/">存储的问题可以用 Parquet 化解决</a>；下一条是 <a href="../order-is-the-lever/">顺序是压缩的杠杆</a>
+</p>
     </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
+Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
-  </div>
     </div>
   </div>
 </main>
@@ -171,7 +143,7 @@
       <svg viewBox="0 0 32 32" role="img" aria-label="Sumimi"><g class="paw" fill="currentColor"><ellipse class="paw-toe paw-toe-1" cx="7.4" cy="13.2" rx="2.9" ry="3.9" transform="rotate(-20 7.4 13.2)"/><ellipse class="paw-toe paw-toe-2" cx="12.8" cy="8.8" rx="2.8" ry="3.9" transform="rotate(-7 12.8 8.8)"/><ellipse class="paw-toe paw-toe-3" cx="19.2" cy="8.8" rx="2.8" ry="3.9" transform="rotate(7 19.2 8.8)"/><ellipse class="paw-toe paw-toe-4" cx="24.6" cy="13.2" rx="2.9" ry="3.9" transform="rotate(20 24.6 13.2)"/><path class="paw-pad" d="M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z"/></g></svg>
       Sumimi 数咪咪
     </p>
-    <p>Apache-2.0 授权。自托管，无 Cookie，不回传任何遥测。</p>
+    <p>Apache-2.0 许可。自托管、无 cookie、无遥测。</p>
     <ul>
       <li><a href="../../">首页</a></li>
       <li><a href="../../docs/">文档</a></li>

@@ -104,7 +104,7 @@
 <p>
 DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 </p>
-<pre><code class="language-sql">CREATE TABLE t (c VARCHAR USING COMPRESSION zstd);</code></pre>
+<pre class="shell"><code>CREATE TABLE t (c VARCHAR USING COMPRESSION zstd);</code></pre>
 <p>
 读起来像是表太大时缺的那把扳手。下面的量测说的是一件没那么顺耳的事：<strong>每一个能选的列上，引擎自己的自动选择都比你点名的任何方法好。</strong>
 </p>
@@ -299,13 +299,13 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 <p>
 <strong>把表名换成你自己的事件表名。</strong>下面那条查询问的是 <code>website_event</code>；如果你的事件表叫别的名字，就把 <code>table_name</code> 那个条件换成它。
 </p>
-<pre><code class="language-bash">ls /var/lib/sumimi/sumimi/data.duckdb.sites/
-# s_&lt;站&gt;_&lt;哈希&gt;.duckdb
+<pre class="shell"><code>ls /var/lib/sumimi/sumimi/data.duckdb.sites/
+<span class="cmt"># s_&lt;站&gt;_&lt;哈希&gt;.duckdb</span>
 
 duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;站&gt;_&lt;哈希&gt;.duckdb
-# D SELECT column_name, data_type FROM information_schema.columns
-#   WHERE table_name = 'website_event' AND column_name = 'created_at';
-#   created_at  TIMESTAMP</code></pre>
+<span class="cmt"># D SELECT column_name, data_type FROM information_schema.columns</span>
+<span class="cmt">#   WHERE table_name = 'website_event' AND column_name = 'created_at';</span>
+<span class="cmt">#   created_at  TIMESTAMP</span></code></pre>
 <p>
 <strong><code>TIMESTAMP</code> 就是微秒</strong> —— DuckDB 默认的时间戳类型，Sumimi 的 schema 用的也是它。<code>TIMESTAMP_MS</code> 是毫秒类型，那一列会小大约三分之一。<code>information_schema</code> 里的那个类型名就是单位：一条查询就告诉你自己站在这条线的哪一边。
 </p>

@@ -62,6 +62,19 @@ def fold_body(text):
             out.append(line)
             index += 1
             continue
+        if line.startswith(":::"):
+            # **A directive** — its own block, folded as a body ⇒ ⇒ ⇒.
+            out.append(line)
+            index += 1
+            inner = []
+            while index < len(lines) and lines[index].strip() != ":::":
+                inner.append(lines[index])
+                index += 1
+            out.extend(fold_body("\n".join(inner)).split("\n"))
+            if index < len(lines):
+                out.append(lines[index])
+                index += 1
+            continue
         match = re.match(r"^(\s*)([-*] |\d+\. )(.*)$", line)
         if match:
             indent, marker, first = match.group(1), match.group(2), match.group(3)
@@ -96,7 +109,7 @@ def fold_body(text):
         block = [line.strip()]
         index += 1
         while index < len(lines) and lines[index].strip() and not lines[index].startswith(
-            ("|", ">", "#", "---")
+            ("|", ">", "#", "---", ":::")
         ) and not re.match(r"^\s*([-*] |\d+\. )", lines[index]):
             block.append(lines[index].strip())
             index += 1

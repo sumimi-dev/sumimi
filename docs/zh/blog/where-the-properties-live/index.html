@@ -265,7 +265,7 @@ map 不是「一个装字符串的 map」：<strong>有三个</strong>，一个�
 <li><strong>SQL 用户得知道那个类型。</strong> <code>props_number['price'] &gt; 100</code> 与 <code>props_string['plan'] = 'pro'</code> 是两个问题，而跨两者的过滤得说清是哪一个。<strong>那是真的麻烦，而我们选了它。</strong></li>
 <li><strong>而那是一个不同时期的选择。</strong> Plausible 选的是 <code>varchar, varchar</code> —— <strong>值全是字符串，类型没了</strong>。那不是错，那是另一个时期：我们选三个 map 的时候，数据的主要消费者是 <strong>AI agent</strong>（它读形状，不读人写的 <code>WHERE</code> 子句），而 Plausible 那个选择是人写 SQL 的时候做的。</li>
 </ul>
-<pre><code class="language-sql">props_number['price'] &gt; 100     -- 数与数的比较
+<pre class="shell"><code>props_number['price'] &gt; 100     -- 数与数的比较
 props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <p>
 <strong>如果你自己手写 SQL，这条理由才是决定性的：</strong> 存成数字的数才能与数字比。<code>props_number['price'] &gt; 100</code> 是一次真的比较 —— 它会把价格写成 <code>"100,00"</code> 或 <code>"100 USD"</code> 的那些行排除掉，而字符串比较根本做不到这件事。用一个装字符串的 map 时，<code>props_string['price'] &gt; '100'</code> 比的是<em>文本</em>，而且会把 <code>"9"</code> 和 <code>"1000"</code> 一起算进来，以一种你没想到的方式。<strong>保住类型就是这么个道理 —— 不管那个查询是人写的还是 agent 写的。agent 是一个理由，「类型比较」是那个在读者是你的时候仍然站得住的理由。</strong>
@@ -276,7 +276,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <p>
 <strong>而引擎之间对缺键并不一致。</strong> ClickHouse 返回 <strong>0</strong> 而不是 NULL，而这有一句要说准的话：<strong>缺 key 的行在数值比较下被正确排除</strong> —— 它回来是 <code>0</code>，而 <code>0 &gt; 100</code> 是假 —— <strong>但在 <code>= 0</code>、<code>IS NULL</code> 以及任何存在性判断下会出错。</strong>所以在 ClickHouse 上过滤得先写 <code>mapContains(props_number, 'price')</code>（那个有测试守着，所以它不会悄悄地坏掉）：
 </p>
-<pre><code class="language-sql">mapContains(props_number, 'price')</code></pre>
+<pre class="shell"><code>mapContains(props_number, 'price')</code></pre>
 <p>
 <strong>为什么只有 ClickHouse：</strong> 它的 <code>Map</code> 列每一列的值类型是定死的，而 map 在 key 不存在时总得<em>返回点什么</em>，而且得是那个类型的。一个数字列没有「什么都没有」可返回，于是它返回那个类型的零 —— <code>0</code>，或者字符串 map 的 <code>''</code>。另外三个都有办法说「没有」：DuckDB 的 <code>MAP</code> 与 SQLite 的 <code>TEXT</code> 返回 NULL，PostgreSQL 的 <code>JSONB</code> 返回 JSON 的 <code>null</code>。ClickHouse 的 map 取值接口没有这个选项。
 </p>
@@ -373,7 +373,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <p>
 <strong>怎么查：</strong> DuckDB 那一份，看数据库文件与数据目录：
 </p>
-<pre><code class="language-bash">ls -lh                              # 数据库文件
+<pre class="shell"><code>ls -lh                              # 数据库文件
 du -sh sumimi/data.duckdb.sites/    # 数据目录：每个站一个文件</code></pre>
 <p>
 <strong>但事件不在那个文件里</strong> —— 主文件只有站点表与账本，事件在每个站自己的文件里：<code>sumimi/data.duckdb.sites/</code>（文件名是 <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>），所以挑一个站的文件，在它里面看列的体积：
@@ -385,7 +385,7 @@ du -sh sumimi/data.duckdb.sites/    # 数据目录：每个站一个文件</code
 <p>
 <strong>要做的决定：</strong> 如果你已经是 EAV 形状，而盘不是你的约束，<strong>那就别动它</strong> —— 它是最快的读法，那是真的资产。当下面任何一条成立时，把属性搬回内联：盘紧了；join 的内存是把你查询弄爆的那件事；或者同一个事件行你要写不止一次。命令在 <a href="/zh/cli/">CLI 那一份参考</a> 里；<code>sumimi events</code> 看原始行，<code>sumimi config</code> 打印整份生效的配置 —— 表结构、后端与保留窗口都在那一份 dump 里：
 </p>
-<pre><code class="language-bash">sumimi events
+<pre class="shell"><code>sumimi events
 sumimi config</code></pre>
 <p>
 <strong><code>sumimi events</code> 看原始行，<code>sumimi config</code> 打印生效的表结构 —— 属性要是已经是内联的，就没有什么可搬的。现在就跑：对着自己的实例跑那两条命令，再看一眼自己的表结构，然后决定你的属性表是一张你要查的表，还是一张你不再查的表。</strong>

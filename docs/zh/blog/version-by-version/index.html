@@ -269,14 +269,14 @@
 <ul>
 <li><strong>看文件</strong>：数据文件在实例目录里，默认 <code>sumimi/data.duckdb</code>，事件本身在旁边的 <code>sumimi/data.duckdb.sites/</code>（一个站一个文件）。</li>
 </ul>
-<pre><code class="language-bash">du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code></pre>
+<pre class="shell"><code>du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code></pre>
 <p>
 <strong><code>du -sh</code> 在 <code>sumimi/data.duckdb.sites/</code> 上跑出来的就是你的行存储有多重；主文件只放着站清单与账本。</strong>
 </p>
 <ul>
 <li><strong>把它换算成「每次页面浏览多少字节」</strong>：<code>sumimi summary &lt;site&gt; --from 365d</code> 给你一年的页面浏览数 —— 取 <strong>Pageviews</strong> 那一行，不是 <strong>Views</strong> 那一行（<code>sumimi websites</code> 先列站 id）。<strong>盘 ÷ 页面浏览数 = 你自己的「每浏览」。</strong>默认的 DuckDB + 冷层应该在 <strong>21 字节</strong>附近；<strong>不开冷层</strong>的话是 <strong>50 字节</strong>附近 —— <strong>差的那一半就是冷层还没开</strong>。</li>
 </ul>
-<pre><code class="language-bash">sumimi websites
+<pre class="shell"><code>sumimi websites
 sumimi summary &lt;site&gt; --from 365d</code></pre>
 <ul>
 <li><strong>对照这一页的数</strong>：v0.8 的形状下，<strong>244 万次页面浏览约 50.8 MB</strong>（四后端对照里「我们的 DuckDB + Parquet 冷层」那一行）。<strong>你的数如果比它大很多，多半是冷层没开或者历史里还有旧形状的行。</strong></li>
@@ -285,7 +285,7 @@ sumimi summary &lt;site&gt; --from 365d</code></pre>
 <ul>
 <li><strong>事件行里有一列 <code>ver</code></strong> —— 从 v0.6 起，它带着写下这一行的那个版本的版本号。<strong>你要知道自己的数据是哪个形状长成的，看这一列就知道。</strong>它在站自己的文件里（<code>sumimi/data.duckdb.sites/</code>），对那个文件跑一次查询就能答一个站。</li>
 </ul>
-<pre><code class="language-sql">SELECT ver, count(*) … GROUP BY ver</code></pre>
+<pre class="shell"><code>SELECT ver, count(*) … GROUP BY ver</code></pre>
 <ul>
 <li><strong>档（tier）是你量测时的选择，不是产品里的一个开关</strong> —— 你在产品里看不到「我在 full 档」。<strong>你能看到的是 <code>ver</code>，也就是你的行是什么时候写的。</strong></li>
 </ul>

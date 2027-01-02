@@ -223,7 +223,7 @@
 <ol>
 <li><strong>你的历史到底占了多少盘。</strong><em>这一条只在你已经装好、并且已经有了一点流量之后才有意义</em> —— 在那之前没什么可量的。数据是一个目录、一个站一个文件。那些站文件<strong>平铺</strong>在同一个目录里，名字是 <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code> —— 底下没有子目录：</li>
 </ol>
-<pre><code class="language-bash">du -sh /var/lib/sumimi/
+<pre class="shell"><code>du -sh /var/lib/sumimi/
 du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
 <p>
 把第二个数除以 <code>sumimi summary &lt;site-id&gt; --from 30d</code> 里的<strong>页面浏览数</strong>，你就有自己的<strong>每次页面浏览多少字节 </strong> —— 这一整篇讲的就是这个数。我们开着冷层是 21 字节；如果你的是三百，说明你的部署里存了比行更多的东西。
@@ -231,7 +231,7 @@ du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb</code></pre>
 <ol>
 <li><strong>你的历史是在 Parquet 里，还是还在 DuckDB 自己的文件里</strong> —— 这决定了主张①对你值 8.5% 还是 1.6%。<em>同样，这需要一个已经跑起来的实例</em>：</li>
 </ol>
-<pre><code class="language-bash">find /var/lib/sumimi -name '*.parquet' | head
+<pre class="shell"><code>find /var/lib/sumimi -name '*.parquet' | head
 ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
 <p>
 数据目录里有 Parquet 文件，说明冷层开着，你该按 8.5% 预期。如果全是一个 <code>.duckdb</code> 文件，你看到的是 DuckDB 自己的存储，同一个改动值 1.6%。<a href="/zh/blog/the-sort-key/">排序键那篇</a> 把两个数摆在一起。
@@ -239,7 +239,7 @@ ls -R /var/lib/sumimi/data.duckdb.sites/ | head -30</code></pre>
 <ol>
 <li><strong>属性是内联在行里的，还是在另一张表里</strong> —— 主张②那 37 倍的差别。向服务器要一条原始事件。<em>这一条需要一个跑着的实例和一个 API token</em>：</li>
 </ol>
-<pre><code class="language-bash">curl -s https://你的域名/api/websites/&lt;site-id&gt;/events \
+<pre class="shell"><code>curl -s https://你的域名/api/websites/&lt;site-id&gt;/events \
   -H "authorization: Bearer $TOKEN" | head -c 400</code></pre>
 <p>
 如果每条事件回来就带着自己的属性（在 <code>data</code> 字段里），那是内联在行里的（主张②小的那一头）。<strong>今天只有这一种形状</strong> —— 属性永远是内联在事件行里的，一次调用就够。

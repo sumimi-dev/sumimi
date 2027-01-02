@@ -258,7 +258,7 @@ The last row is the sum of the columns, <strong>17.40 against 28.31</strong>. Th
 <p>
 A <strong>dead block</strong> is a piece of the file that was written once and is no longer used — the data in it was deleted or rewritten, but the space was not returned to the filesystem. A DuckDB file that has been appended to accumulates them: the blocks are released by the engine but never handed back. <code>pragma_database_size()</code> shows it:
 </p>
-<pre><code class="language-text">total_blocks  used_blocks  free_blocks  block_size
+<pre class="shell"><code>total_blocks  used_blocks  free_blocks  block_size
 453           339          114          262144</code></pre>
 <p>
 <strong>total_blocks is the number of blocks the file is divided into; free_blocks is the part that is no longer used but has not been given back to the filesystem.</strong> So a quarter of the blocks are free. The same rows, written once into a fresh file, take 322 blocks with none free.
@@ -344,10 +344,10 @@ Three things: <strong>which format is holding your history</strong>, <strong>how
 <p>
 Your instance is one directory. Beside the main <code>.duckdb</code> file there are two directories, and they tell you the answer without any of this post's theory:
 </p>
-<pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
-# data.duckdb          ← the hot tier: the recent days
-# data.duckdb.sites/   ← one file per site, still the hot tier
-# data.duckdb.cold/    ← the cold tier: Parquet shards</code></pre>
+<pre class="shell"><code>ls -la /var/lib/sumimi/sumimi/
+<span class="cmt"># data.duckdb          ← the hot tier: the recent days</span>
+<span class="cmt"># data.duckdb.sites/   ← one file per site, still the hot tier</span>
+<span class="cmt"># data.duckdb.cold/    ← the cold tier: Parquet shards</span></code></pre>
 <p>
 Those names are the defaults: the instance directory is <code>sumimi/</code> (set by <code>SUMIMI_DIR</code> or <code>--dir</code>) and the data file inside it is <code>data.duckdb</code>. If you named your file something else, the two directories are named after it — <code>&lt;your file&gt;.sites/</code> and <code>&lt;your file&gt;.cold/</code>.
 </p>
@@ -357,11 +357,11 @@ Those names are the defaults: the instance directory is <code>sumimi/</code> (se
 <p>
 The path inside it is deeper than one directory per day: it is <strong>one directory per site per day</strong>, under a schema version level:
 </p>
-<pre><code class="language-text">data.duckdb.cold/v20/&lt;site&gt;/part=&lt;date&gt;/&lt;table&gt;.sumimi.&lt;start&gt;.&lt;end&gt;.parquet</code></pre>
+<pre class="shell"><code>data.duckdb.cold/v20/&lt;site&gt;/part=&lt;date&gt;/&lt;table&gt;.sumimi.&lt;start&gt;.&lt;end&gt;.parquet</code></pre>
 <p>
 <code>v20</code> is the schema version, and it is a level of the path on purpose: the shards of one version share one schema. So the command that finds them is:
 </p>
-<pre><code class="language-bash">find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
+<pre class="shell"><code>find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
 <p>
 <strong>If that directory is missing or empty, all of your history is in DuckDB's own file</strong>, and reordering buys about 1.6% — there is nothing to chase there. You can check whether the cold tier is switched on with <code>sumimi config</code>: it prints the whole configuration as a Rust debug dump — dozens of lines — and the one to read is <code>cold_interval_secs</code>, the sealing clock. It is <code>0</code> when the cold tier is off; the default is <code>3600</code>, so the tier runs.
 </p>
@@ -372,9 +372,9 @@ The path inside it is deeper than one directory per day: it is <strong>one direc
 <p>
 The single command that answers it — <code>sumimi compact</code> — measures the file, compares it with the data inside it, and tells you whether there is anything to gain. It rewrites the file only when there is:
 </p>
-<pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
-# data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain
-# data.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</code></pre>
+<pre class="shell"><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+<span class="cmt"># data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain</span>
+<span class="cmt"># data.duckdb: 118.4 MB → 88.0 MB (30.4 MB given back)</span></code></pre>
 <p>
 The first line is the check: <strong>"nothing to gain"</strong> means your file is tight and there is no dead space to reclaim. The second is the rewrite — the one thing that gives dead blocks back.
 </p>
@@ -384,9 +384,9 @@ The first line is the check: <strong>"nothing to gain"</strong> means your file 
 <p>
 The same numbers are visible without rewriting anything, through DuckDB itself — and remember that the dead blocks are on the <strong>per-site files</strong>, so run it on one of those:
 </p>
-<pre><code class="language-bash">duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duckdb
-# D SELECT total_blocks, used_blocks, free_blocks, block_size
-#   FROM pragma_database_size();</code></pre>
+<pre class="shell"><code>duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duckdb
+<span class="cmt"># D SELECT total_blocks, used_blocks, free_blocks, block_size</span>
+<span class="cmt">#   FROM pragma_database_size();</span></code></pre>
 <p>
 <strong>free_blocks is the dead space</strong>, and it is the number no row count would ever show you.
 </p>
@@ -433,12 +433,12 @@ A 40 GB disk with 10 000 page views a day holds about <strong>eight years</stron
 <p>
 Run these before you change anything. The first two name your case, the third tells you how much of your disk is dead space.
 </p>
-<pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
+<pre class="shell"><code>ls -la /var/lib/sumimi/sumimi/
 find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></pre>
 <p>
 If the second command prints a Parquet file, your history is in Parquet and a sort key is worth about 8% there. If it prints nothing, your history is in DuckDB's own file and reordering buys about 1.6% — there is nothing to chase there.
 </p>
-<pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code></pre>
+<pre class="shell"><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code></pre>
 <p>
 That one measures the file against the data inside it, and rewrites it only when there is something to take. The key, the cold tier and the batch size are all in <a href="#start-now-three-commands">the last section</a>.
 </p>

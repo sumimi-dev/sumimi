@@ -290,9 +290,9 @@
 <p>
 <strong>怎么查：</strong> <code>sumimi config</code> 把整份生效的配置打成一份多行的 dump —— 后端、保留窗口与 <code>cold_interval_secs</code> 都在里面。默认的 DuckDB 装法，实例目录是 <code>sumimi/</code>，里面一个文件 <code>sumimi/data.duckdb</code>；开了冷层的话，它旁边还有一个 Parquet 分片的目录（<code>sumimi/data.duckdb.cold/</code>）。无论哪种，热的那一份都是临时的、历史都是 Parquet —— <strong>这正是这一篇的想法，已经落地了。</strong>
 </p>
-<pre><code class="language-bash">sumimi config
-# 后端、保留窗口与 cold_interval_secs，
-# 打成一份多行的 dump</code></pre>
+<pre class="shell"><code>sumimi config
+<span class="cmt"># 后端、保留窗口与 cold_interval_secs，</span>
+<span class="cmt"># 打成一份多行的 dump</span></code></pre>
 <h3 id="2-你的写是不是每次都自己落一次盘">2 · 你的写是不是每次都自己落一次盘？</h3>
 <p>
 <strong>怎么查：</strong> 看你的收集器多久刷一次。环境文件里的 <code>SUMIMI_FLUSH_INTERVAL_SECS</code> 与 <code>SUMIMI_MAX_BATCH</code> 定这件事。<strong>那个环境文件在哪，取决于你怎么跑 Sumimi</strong>：systemd 底下是 unit 里的 <code>EnvironmentFile=</code> 那一行（随包发的那份部署指向 <code>/etc/sumimi/sumimi.env</code>），Docker Compose 底下是那个服务的 <code>environment:</code> 那一块。<strong> 这一篇的机制说的是：一次写的代价里有一部分是每批都要付的固定开销</strong> —— 引擎把自己缓冲的东西落盘。你的批越小，那个固定开销付得越勤。<strong>这才是这一篇真正在讲的那个旋钮</strong>，而它在改别的任何东西之前，值得先在你自己的流量上量一量。
@@ -305,9 +305,9 @@
 <li><strong>写</strong> —— 每天的事件数，或者收集口每秒处理多少请求。对着数据库的副本跑 <code>sumimi summary &lt;website-id&gt; --from 7d</code> 给你访问数；<strong>事件不在主文件里</strong> —— 它们在站自己的文件里：<code>sumimi/data.duckdb.sites/</code>（<code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>），所以挑那个文件数它的行。</li>
 <li><strong>读</strong> —— 有多少人打开面板、多久一次。这个数产品里没有，因为产品看不见它 —— 自己数：面板自己的访问日志，或者反向代理的。</li>
 </ul>
-<pre><code class="language-bash">sumimi summary &lt;website-id&gt; --from 7d
-# 对着数据库的副本跑；
-# 事件在 sumimi/data.duckdb.sites/s_&lt;id&gt;_&lt;hash&gt;.duckdb 里数</code></pre>
+<pre class="shell"><code>sumimi summary &lt;website-id&gt; --from 7d
+<span class="cmt"># 对着数据库的副本跑；</span>
+<span class="cmt"># 事件在 sumimi/data.duckdb.sites/s_&lt;id&gt;_&lt;hash&gt;.duckdb 里数</span></code></pre>
 <p>
 <strong>你的读写比决定该修哪一头；如果写占大头，旋钮就是 <code>SUMIMI_FLUSH_INTERVAL_SECS</code> 与 <code>SUMIMI_MAX_BATCH</code>。</strong> 如果你的读相对你的写很少 —— 一天看一次的面板、cron 跑的报表 —— 那么<strong>时间花在写这一侧，而那 4 倍与内存少六倍是值得要的</strong>。如果你的面板整天开着，那么读才是人们感觉到的，而那正是今天这套设置所配的负载。<strong>这两个答案都不需要那个混合写法</strong> —— 需要的是对的旋钮，而那个旋钮在写路径上。
 </p>

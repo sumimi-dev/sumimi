@@ -269,14 +269,14 @@ This page is about the past, but you can use it for three things today: <strong>
 <ul>
 <li><strong>Look at the files</strong>: the data file is in the instance directory, <code>sumimi/data.duckdb</code> by default, and the events themselves sit beside it in <code>sumimi/data.duckdb.sites/</code> (one file per site).</li>
 </ul>
-<pre><code class="language-bash">du -sh &lt;instance directory&gt;/sumimi/data.duckdb.sites/</code></pre>
+<pre class="shell"><code>du -sh &lt;instance directory&gt;/sumimi/data.duckdb.sites/</code></pre>
 <p>
 <strong><code>du -sh</code> on <code>sumimi/data.duckdb.sites/</code> is your row storage; the main file holds only the site list and the bookkeeping.</strong>
 </p>
 <ul>
 <li><strong>Turn it into "bytes per page view"</strong>: <code>sumimi summary &lt;site&gt; --from 365d</code> gives you a year of page views — the <strong>Pageviews</strong> line, not the <strong>Views</strong> one (<code>sumimi websites</code> lists the site ids first). <strong>Disk ÷ page views = your own "per page view".</strong> The default DuckDB with the cold tier on should land near <strong>21 bytes</strong>; <strong>with the cold tier off</strong> it is near <strong>50 bytes</strong> — <strong>and the difference is the cold tier not being on</strong>.</li>
 </ul>
-<pre><code class="language-bash">sumimi websites
+<pre class="shell"><code>sumimi websites
 sumimi summary &lt;site&gt; --from 365d</code></pre>
 <ul>
 <li><strong>Compare it with the numbers on this page</strong>: in the v0.8 shape, <strong>2.44 million page views is about 50.8 MB</strong> (the DuckDB + cold tier row of the four-backend comparison). <strong>If yours is much bigger, it is usually because the cold tier is switched off, or because old rows of an older shape are still in there.</strong></li>
@@ -285,7 +285,7 @@ sumimi summary &lt;site&gt; --from 365d</code></pre>
 <ul>
 <li><strong>The event row carries a <code>ver</code> column</strong> — since v0.6 it holds the version string of the deployment that wrote the row. <strong>To know which shape your data grew into, read that column.</strong> It lives in the site's own file under <code>sumimi/data.duckdb.sites/</code>, so one query over that file answers it for one site.</li>
 </ul>
-<pre><code class="language-sql">SELECT ver, count(*) … GROUP BY ver</code></pre>
+<pre class="shell"><code>SELECT ver, count(*) … GROUP BY ver</code></pre>
 <ul>
 <li><strong>A tier is a choice you make when you measure, not a switch in the product</strong> — there is no "I am in the full tier" inside your instance. <strong>What you can see is <code>ver</code>, which is when your rows were written.</strong></li>
 </ul>

@@ -190,9 +190,9 @@ The four backends in one line each:
 <p>
 To change it, set <code>SUMIMI_COLD_INTERVAL_SECS</code> to <code>0</code> in the service process and restart it. <strong>Put it where the service reads its environment</strong> — in a systemd unit that is a <code>Environment=SUMIMI_COLD_INTERVAL_SECS=0</code> line under <code>[Service]</code>; in a compose file it is the <code>environment:</code> key of the service:
 </p>
-<pre><code class="language-ini">[Service]
+<pre class="shell"><code>[Service]
 Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
-<pre><code class="language-yaml">environment:
+<pre class="shell"><code>environment:
   SUMIMI_COLD_INTERVAL_SECS: "0"</code></pre>
 <p>
 <strong>Then restart the service</strong> — the setting is read at start-up, so editing the file alone does nothing. <strong>It is a background job, not a command</strong> — there is nothing to remember to run, and the data does not wait for you. Once it is on: the older days become Parquet shards, those days' rows leave the hot tier, and <strong>the reports keep reading both sides together</strong> — no row is lost and none is counted twice.
@@ -366,14 +366,14 @@ The thing to take from this post is <strong>measuring your own database</strong>
 <p>
 Run these today, in this order, and the numbers are yours rather than ours:
 </p>
-<pre><code class="language-bash">sumimi websites
+<pre class="shell"><code>sumimi websites
 sumimi summary &lt;site&gt; --from 365d
 sumimi summary &lt;site&gt; --from 90d
 du -sh &lt;instance directory&gt;/sumimi/data.duckdb.sites/</code></pre>
 <p>
 The retention window is read straight out of the database:
 </p>
-<pre><code class="language-sql">SELECT id, retention_days FROM website;</code></pre>
+<pre class="shell"><code>SELECT id, retention_days FROM website;</code></pre>
 <p>
 <strong><code>du -sh &lt;instance&gt;/sumimi/data.duckdb.sites/</code> first; then <code>sumimi summary &lt;site&gt; --from 90d</code> for the read time — 87 ms hot, 114 ms with the cold tier.</strong>
 </p>

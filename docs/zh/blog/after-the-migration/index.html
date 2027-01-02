@@ -189,7 +189,7 @@
 <p>
 <strong>形状这一次花掉 163 MB；拿回那 202 MB 的 rewrite 只要 8.4 秒，7,344,377 行。</strong> —— 实现上是两个 <code>row_number()</code> 加一个 md5 的前 8 字节。<strong>对要迁移的你来说，只需要知道这一句：它不构成阻碍，不构成停机时间。</strong>
 </p>
-<pre><code class="language-text">7,344,377 rows in 8.4 seconds</code></pre>
+<pre class="shell"><code>7,344,377 rows in 8.4 seconds</code></pre>
 <p>
 <strong>改形状是入场费：报表永远不用去够第二张表，而行序加上 id rewrite 拿回 335 MB，对上改形状花掉的 163 MB。</strong>
 </p>
@@ -263,7 +263,7 @@
 <p>
 <strong>然后是一条命令，也不需要在机器上装第二个数据库</strong> —— 产品自己的引擎直接去问你的源库（PostgreSQL 走 DuckDB 的 PostgreSQL 扩展，ClickHouse 走它的 HTTP 接口），读出来、算好形状、写进实例的冷层：
 </p>
-<pre><code class="language-bash">sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
+<pre class="shell"><code>sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
 <p>
 <strong>只有一样东西要下载，而且只在第一次：</strong>DuckDB 的 <code>postgres</code> 扩展 —— 第一次跑、第一次用到它时会被取下来。之后它就在机器上了，这条命令要用的别的东西也都已经在。
 </p>
@@ -322,12 +322,12 @@
 <p>
 与其要我的那个数，不如要你自己库上的那个数；最快的办法是搬一份副本，然后称一称。先拿一份 umami 自己的快照，然后跑：
 </p>
-<pre><code class="language-bash">sumimi migrate umami --pg postgresql://user:password@host/dbname
+<pre class="shell"><code>sumimi migrate umami --pg postgresql://user:password@host/dbname
 
-# 称一称
+<span class="cmt"># 称一称</span>
 du -sh &lt;实例目录&gt;/data.duckdb.cold
 
-# 拿数字与 umami 面板对一遍
+<span class="cmt"># 拿数字与 umami 面板对一遍</span>
 sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code></pre>
 <p>
 它读你的源库、算好形状、把行写成实例冷层里的 Iceberg 表，再打印一份摘要 —— 我们量过的那份库是<strong>八个站、730 万行、55 秒</strong>，而 umami 在整个过程中照常服务。搬完你在盘上看到的那个数，就是你以后要一直带着的那个数。

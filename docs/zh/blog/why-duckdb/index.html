@@ -304,18 +304,18 @@ DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min �
 <p>
 <strong>怎么在自己的数据上量边际成本？</strong>取一个小数据集和一个大数据集，把文件大小对着行数画一下，读那个斜率。固定开销就是这样被消掉的，也是这样两个存储的数才可比。在 Sumimi 上文件就在那儿：
 </p>
-<pre><code class="language-bash">ls -la /var/lib/sumimi/sumimi/
-# data.duckdb          ← 记站点信息和设置的文件
-# data.duckdb.sites/   ← 每个站的事件数据在这里，
-#                        你要找的多半是这个</code></pre>
+<pre class="shell"><code>ls -la /var/lib/sumimi/sumimi/
+<span class="cmt"># data.duckdb          ← 记站点信息和设置的文件</span>
+<span class="cmt"># data.duckdb.sites/   ← 每个站的事件数据在这里，</span>
+<span class="cmt">#                        你要找的多半是这个</span></code></pre>
 <p>
 这两个名字是默认值：实例目录是 <code>sumimi/</code>（<code>SUMIMI_DIR</code> 或 <code>--dir</code>），里面的数据文件叫 <code>data.duckdb</code>。如果你的文件另有名字，那个目录就跟着它走。
 </p>
 <p>
 两个文件、两个大小、两个行数 —— 这就是斜率。而 <code>sumimi compact</code> 是那条告诉你「文件是不是比它里面的内容大」的命令，也就是「边际成本」之外的那一半：
 </p>
-<pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
-# data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain</code></pre>
+<pre class="shell"><code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
+<span class="cmt"># data.duckdb: 86.4 MB on the disk, 86.1 MB of data — nothing to gain</span></code></pre>
 <p>
 <strong>「nothing to gain」</strong>是说文件是紧的：<code>sumimi compact</code> 在死空间不到 1 MB 而且不到文件的 5% 时才打这一句，并且原样放过。死块本身长在<strong>每个站自己的文件</strong>上 —— 写路径一直追加的那几份。
 </p>

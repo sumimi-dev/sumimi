@@ -108,14 +108,14 @@ We publish a built DuckDB engine to save compilation time: the C++ build is <str
 <p>
 Take the Linux build we ship, put it on a Debian 11 box, and run it. <strong>Install the two packages first</strong> — a bare Debian 11 has neither the decompressor nor the binary reader:
 </p>
-<pre><code class="language-bash">apt-get install -y xz-utils binutils
+<pre class="shell"><code>apt-get install -y xz-utils binutils
 version=sumimi-v0.25.0-Linux-x86_64
 curl -sLO https://github.com/sumimi-dev/sumimi/releases/download/v0.25.0/$version.tar.xz
 tar xJf $version.tar.xz &amp;&amp; ./sumimi --version</code></pre>
 <p>
 It did not start. The loader said:
 </p>
-<pre><code class="language-text">./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by ./sumimi)
+<pre class="shell"><code>./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by ./sumimi)
 ./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.30' not found (required by ./sumimi)
 ./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `CXXABI_1.3.13' not found (required by ./sumimi)
 ./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.32' not found (required by ./sumimi)
@@ -124,7 +124,7 @@ It did not start. The loader said:
 <p>
 On Debian 12 — glibc 2.36 — the C++ lines go away and one line is left:
 </p>
-<pre><code class="language-text">./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by ./sumimi)</code></pre>
+<pre class="shell"><code>./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by ./sumimi)</code></pre>
 <p>
 <strong>Nothing here is about your code.</strong> The program never reached its first instruction: the dynamic loader could not find the symbols it was linked against. Both architectures behaved the same way — the <code>aarch64</code> build wants the same versions of the same libraries.
 </p>
@@ -135,12 +135,12 @@ On Debian 12 — glibc 2.36 — the C++ lines go away and one line is left:
 <p>
 The error names two libraries, and they have two different floors. Asking the binary itself is the whole check — one command, no guesswork:
 </p>
-<pre><code class="language-bash">objdump -T ./sumimi | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
+<pre class="shell"><code>objdump -T ./sumimi | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
 objdump -T ./sumimi | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -3</code></pre>
 <p>
 Our Linux binaries answer:
 </p>
-<pre><code class="language-text">GLIBC_2.38
+<pre class="shell"><code>GLIBC_2.38
 GLIBCXX_3.4.30
 CXXABI_1.3.13</code></pre>
 <div class="table-wrap">
@@ -172,10 +172,10 @@ The same mechanism bit us on the other side of the tree, and it is written up in
 <p>
 The container image compiles the engine <strong>inside the image</strong>, on Debian bookworm — so the binary it carries asks for glibc 2.34 and nothing newer (bookworm itself provides 2.36), and it carries no <code>__isoc23_*</code> symbol at all:
 </p>
-<pre><code class="language-bash">docker create --name sumimi ghcr.io/sumimi-dev/sumimi:0.25.0
+<pre class="shell"><code>docker create --name sumimi ghcr.io/sumimi-dev/sumimi:0.25.0
 docker cp sumimi:/app/sumimi ./sumimi-in-image
 objdump -T ./sumimi-in-image | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
-# GLIBC_2.34</code></pre>
+<span class="cmt"># GLIBC_2.34</span></code></pre>
 <p>
 And the container does not care how old the host is: it brings its own C library and its own C++ runtime with it. <strong>A container on a Debian 11 host runs the same binary that refuses to run on Debian 11.</strong>
 </p>
@@ -202,13 +202,13 @@ The floor is a decision about who we support, and it is not a technical question
 <p>
 Before you ship a binary that links a prebuilt engine, ask it what it needs — on the machine that will run it, and on the oldest one you support:
 </p>
-<pre><code class="language-bash"># what the binary needs, hard requirement only
+<pre class="shell"><code><span class="cmt"># what the binary needs, hard requirement only</span>
 objdump -T ./your-binary | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
 
-# the C++ runtime it needs
+<span class="cmt"># the C++ runtime it needs</span>
 objdump -T ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -3
 
-# what this machine has
+<span class="cmt"># what this machine has</span>
 ldd --version | head -1</code></pre>
 <p>
 Compare the first number with the last one: if the binary needs a <strong>hard</strong> glibc the machine does not have, it will not start here. The <code>grep ' DF '</code> matters — a weak reference (<code>w</code> in the listing) is a preference, not a requirement, and a binary may carry both.
@@ -229,7 +229,7 @@ If you run servers on an older distribution, you have two moves today, and neith
 <ul>
 <li><strong>Run the container</strong> — it carries its own C library and its own C++ runtime, so the age of the host stops mattering:</li>
 </ul>
-<pre><code class="language-bash">docker run -d --name sumimi \\
+<pre class="shell"><code>docker run -d --name sumimi \\
   --restart unless-stopped \\
   -p 3000:3000 -p 443:443 \\
   -v sumimi-data:/data \\
@@ -240,9 +240,9 @@ The image is published for <code>linux/amd64</code> and <code>linux/arm64</code>
 <ul>
 <li><strong>Build from source on that machine</strong> — the default build compiles the engine where you build, so the binary inherits <em>your</em> system's libraries:</li>
 </ul>
-<pre><code class="language-bash">git clone https://github.com/sumimi-dev/sumimi
+<pre class="shell"><code>git clone https://github.com/sumimi-dev/sumimi
 cd sumimi &amp;&amp; cargo build --release
-# the binary is at target/release/sumimi</code></pre>
+<span class="cmt"># the binary is at target/release/sumimi</span></code></pre>
 <p>
 It takes about twenty minutes on a small box — the C++ engine is 91–95% of the build — and the result runs on that box and on anything older than it.
 </p>

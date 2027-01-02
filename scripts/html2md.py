@@ -25,6 +25,7 @@ import sys
 from html.parser import HTMLParser
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import icons  # noqa: E402
 from mdtext import (  # noqa: E402
     columns,
     is_cjk,
@@ -280,6 +281,66 @@ SUPERSCRIPT = str.maketrans("0123456789+-=()n", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺�
 SUBSCRIPT = str.maketrans("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎")
 
 
+def card_block(item, indent, style):
+    """A card — as the `::: card` the renderer knows.
+
+    **The icon is the SVG the page already drew** ⇒ ⇒ ⇒ — the name comes
+    from `icons.py` ⇒ ⇒ ⇒ ⇒.
+
+    **Two kinds** ⇒ ⇒ ⇒ — the tile in a grid (`grid`) and the row in a
+    list (`list`) ⇒ ⇒ ⇒ ⇒.
+    """
+    title_node = item.find("div")
+    icon = ""
+    heading = ""
+    level = "h3"
+    if title_node is not None:
+        svg = title_node.find("svg")
+        if svg is not None:
+            icon = icons.name_of(raw_of(svg))
+        for child in title_node.children:
+            if isinstance(child, Node) and child.tag == "h3":
+                heading = join(inline(child)).strip()
+    else:
+        for child in item.children:
+            if isinstance(child, Node) and child.tag in ("h2", "h3"):
+                heading = join(inline(child)).strip()
+                level = child.tag
+                break
+    rest = [
+        child
+        for child in item.children
+        if child is not title_node
+        and not (
+            isinstance(child, Node)
+            and child.tag in ("h2", "h3")
+            and join(inline(child)).strip() == heading
+        )
+    ]
+    # **The date and the reading time** — the post-list shows them.
+    meta = ""
+    for child in rest:
+        if isinstance(child, Node) and "post-meta" in child.attrs.get("class", ""):
+            when = child.find("time")
+            date = when.attrs.get("datetime", "") if when else ""
+            label = join(inline(when)).strip() if when else ""
+            read = join(inline(child.find("span"))).strip() if child.find("span") else ""
+            meta = "%s | %s | %s" % (date, label, read)
+            rest.remove(child)
+            break
+    body = "\n\n".join(render_blocks(rest, indent))
+    if meta:
+        body = "::: meta %s\n\n%s" % (meta, body)
+    if style == "list":
+        lines = ["%s::: card list %s | %s" % (indent, level, heading)]
+    else:
+        lines = ["%s::: card %s %s | %s" % (indent, style, icon, heading)]
+    for block in body.split("\n\n"):
+        lines.append(indent + block if block.strip() else "")
+    lines.append(indent + ":::")
+    return "\n".join(lines)
+
+
 def callout_block(node, indent):
     """A callout box —— as a quote, the first line being its title."""
     lines = []
@@ -287,17 +348,47 @@ def callout_block(node, indent):
         if not isinstance(child, Node):
             continue
         if child.tag == "p" and "callout-title" in child.attrs.get("class", ""):
+            # **The title keeps the emphasis it had** ⇒ ⇒ ⇒ — a bold title
+            # comes back as `**…**` ⇒ ⇒ ⇒ ⇒ and a plain one as text ⇒ ⇒ ⇒ ⇒.
             title = inline(child).strip()
-            lines.append("> **%s**" % title)
+            lines.append("> " + title)
             lines.append(">")
         elif child.tag == "p":
             text = join(inline(child)).strip()
             for piece in wrap(text).split("\n"):
                 lines.append("> " + piece)
             lines.append(">")
+        elif child.tag == "pre":
+            lines.append("> ```")
+            for piece in text_of_raw(child).split("\n"):
+                lines.append("> " + piece)
+            lines.append("> ```")
+            lines.append(">")
     while lines and lines[-1] == ">":
         lines.pop()
     return "\n".join(indent + line if line.strip() else "" for line in lines)
+
+
+def endpoint_block(node, indent):
+    """An endpoint card — as the `::: endpoint` the renderer knows."""
+    summary = node.find("summary")
+    method = ""
+    path = ""
+    for span in summary.items("span") if summary else []:
+        label = inline(span).strip()
+        if "endpoint-path" in span.attrs.get("class", ""):
+            path = label
+        else:
+            method = label
+    body = node.find("div")
+    inner = render_blocks(body.children if body else [], indent)
+    return "\n".join(
+        [
+            "%s::: endpoint %s %s" % (indent, method, path),
+            "\n\n".join(inner),
+            indent + ":::",
+        ]
+    )
 
 
 def list_block(node, indent):
@@ -307,6 +398,15 @@ def list_block(node, indent):
     for item in node.items("li"):
         number += 1
         marker = "%d. " % number if node.tag == "ol" else "- "
+        title_div = item.find("div")
+        if title_div is not None and "card-title" in title_div.attrs.get("class", ""):
+            lines.append(card_block(item, indent, "grid"))
+            lines.append("")
+            continue
+        if "post-item" in item.attrs.get("class", ""):
+            lines.append(card_block(item, indent, "list"))
+            lines.append("")
+            continue
         head, rest = split_item(item)
         body = render_blocks(rest, indent)
         text = paragraph(head, indent + "  ")
@@ -323,6 +423,40 @@ def indent_text(text, indent):
     return "\n".join(indent + line if line.strip() else "" for line in text.split("\n"))
 
 
+def raw_of(node):
+    """The markup of a node — for the small shapes (an icon's paths)."""
+    out = []
+    for child in node.children:
+        if not isinstance(child, Node):
+            continue
+        attrs = "".join(
+            ' %s="%s"' % (key, value) for key, value in child.attrs.items()
+        )
+        out.append("<%s%s/>" % (child.tag, attrs))
+    return "".join(out)
+
+
+def strip_heading(node):
+    """The title and the lede — they are the front matter, not the body."""
+    kept = []
+    for child in node.children:
+        if isinstance(child, Node):
+            if (
+                (child.tag == "h1" and "page-title" in child.attrs.get("class", ""))
+                or (child.tag == "p" and "page-lede" in child.attrs.get("class", ""))
+            ):
+                continue
+            strip_heading(child)
+        kept.append(child)
+    node.children = kept
+
+
+def heading_id(title):
+    """The id a heading would have — the way GitHub makes one."""
+    out = re.sub(r"[^\w\s-]", "", title.lower())
+    return re.sub(r"\s+", "-", out.strip())
+
+
 def render_blocks(children, indent=""):
     """The blocks of a node — as Markdown, one chunk per block."""
     out = []
@@ -336,15 +470,30 @@ def render_blocks(children, indent=""):
         if tag == "p":
             out.append(paragraph(join(inline(child)), indent))
         elif tag in ("h2", "h3", "h4"):
-            out.append(indent + "#" * int(tag[1]) + " " + join(inline(child)).strip())
+            title = join(inline(child)).strip()
+            # **The id the page already had** ⇒ ⇒ ⇒ — the links between the
+            # pages were written by hand ⇒ ⇒ ⇒ ⇒ ⇒.
+            ident = child.attrs.get("id", "")
+            if ident and ident != heading_id(title):
+                title = "%s {#%s}" % (title, ident)
+            out.append(indent + "#" * int(tag[1]) + " " + title)
         elif tag == "pre":
             out.append(code_block(child, indent))
         elif tag == "table":
             out.append(table_block(child, indent))
         elif tag in ("ul", "ol"):
+            classes = child.attrs.get("class", "")
+            if "card-grid" in classes:
+                out.append("%s::: card-grid %s" % (indent, classes))
+                out.append("")
+            elif "post-list" in classes:
+                out.append("%s::: post-list" % indent)
+                out.append("")
             out.append(list_block(child, indent))
         elif tag == "div" and "callout" in child.attrs.get("class", ""):
             out.append(callout_block(child, indent))
+        elif tag == "details" and "endpoint" in child.attrs.get("class", ""):
+            out.append(endpoint_block(child, indent))
         elif tag == "br":
             continue
         else:
@@ -379,6 +528,33 @@ def convert(path):
         "description",
         html.unescape(description).strip().rstrip("\"'").replace('"', "'"),
     )
+    og_description = meta(r'<meta property="og:description" content="(.*?)">')
+    if og_description:
+        field(
+            "og_description",
+            html.unescape(og_description).strip().rstrip("\"'").replace('"', "'"),
+        )
+    og_type = meta(r'<meta property="og:type" content="(.*?)">')
+    if og_type:
+        field("og_type", og_type.strip())
+    # **The kind of thing the page is** — the json-ld says it.
+    kind = meta(r'"@type":\s*"([A-Za-z]+)"')
+    if kind:
+        field("json_type", kind.strip())
+    name = meta(r'"name":\s*"((?:[^"\\]|\\.)*)"')
+    if name:
+        field("json_name", html.unescape(name).replace('"', "'"))
+    # **Which part of the site this page is** — the navigation item that is
+    # the current one.
+    nav = re.search(
+        r'<nav class="site-nav".*?</nav>', page, re.S
+    )
+    if nav:
+        current = re.search(
+            r'<a href="[^"]*" aria-current="page">(.*?)</a>', nav.group(0), re.S
+        )
+        if current:
+            field("section", inline_of_fragment(current.group(1)))
     field("date", meta(r'<meta property="article:published_time" content="(.*?)">'))
     label = re.search(r'<p class="post-meta"><time[^>]*>(.*?)</time><span>(.*?)</span>', page, re.S)
     if label:
@@ -387,16 +563,44 @@ def convert(path):
     lede = re.search(r'<p class="page-lede">(.*?)</p>', page, re.S)
     if lede:
         field("lede", inline_of_fragment(lede.group(1)))
+    heading = re.search(r'<h1 class="page-title">(.*?)</h1>', page, re.S)
+    if heading:
+        field("heading", inline_of_fragment(heading.group(1)))
+    # **The name the left rail gives this page** — the link that is the
+    # current one, inside the rail and not in the site's own navigation.
+    rail = re.search(r'<aside class="docs-rail">(.*?)</aside>', page, re.S)
+    if rail:
+        current = re.search(
+            r'<a href="[^"]*" aria-current="page">(.*?)</a>', rail.group(1), re.S
+        )
+        if current:
+            field("nav", inline_of_fragment(current.group(1)))
+    else:
+        # **A page with no rail of its own** — its own name is the title.
+        field("nav", html.unescape(title).replace('"', "'"))
+    # **The body** — the page's own content, without the rail (the build
+    # draws that) and without the title and the lede (they are the front
+    # matter).
+    main_block = re.search(r"<main.*?</main>", page, re.S)
+    inner_html = main_block.group(0) if main_block else page
+    inner_html = re.sub(
+        r'<aside class="docs-rail">.*?</aside>', "", inner_html, flags=re.S
+    )
+    article = re.search(
+        r'<article class="([^"]*)">(.*?)</article>', inner_html, re.S
+    )
+    field("article", article.group(1) if article else "none")
+    if article:
+        inner_html = article.group(2)
+
     out.append("---")
     out.append("")
-
-    article = re.search(r'<article class="post-body">(.*?)</article>', page, re.S)
-    if article:
-        inner = Builder()
-        inner.feed(article.group(1))
-        body = "\n\n".join(render_blocks(inner.root.children))
-        out.append(body)
-        out.append("")
+    inner = Builder()
+    inner.feed(inner_html)
+    strip_heading(inner.root)
+    body = "\n\n".join(render_blocks(inner.root.children))
+    out.append(body)
+    out.append("")
     footnote = re.search(r'<p class="footnote">(.*?)</p>', page, re.S)
     if footnote:
         out.append("---")

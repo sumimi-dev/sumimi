@@ -198,7 +198,7 @@ The same three id columns, before and after: how many bytes each one takes on a 
 <p>
 <strong>The shape costs 163 MB once; the rewrite that recovers 202 MB takes 8.4 seconds for 7,344,377 rows.</strong> The implementation is two <code>row_number()</code>s and the first 8 bytes of an md5. <strong>The rewrite does not get in the way; it is not your downtime.</strong>
 </p>
-<pre><code class="language-text">7,344,377 rows in 8.4 seconds</code></pre>
+<pre class="shell"><code>7,344,377 rows in 8.4 seconds</code></pre>
 <p>
 <strong>The reshape is the price of admission: a report never has to reach for a second table, and the row order plus the id rewrite take 335 MB back against the 163 MB the reshape cost.</strong>
 </p>
@@ -263,7 +263,7 @@ Four things to know before you rely on the rewritten ids.
 <p>
 <strong>Then one command, and no second database to install on the machine</strong> — the product's own engine asks your source database directly (PostgreSQL through DuckDB's PostgreSQL extension, ClickHouse over its HTTP interface), reads it, computes the shape and writes it into the instance's cold tier:
 </p>
-<pre><code class="language-bash">sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
+<pre class="shell"><code>sumimi migrate umami --pg postgresql://user:password@host/dbname</code></pre>
 <p>
 <strong>One thing is downloaded, and only the first time:</strong> DuckDB's <code>postgres</code> extension, which is fetched on the first run that needs it. After that the extension is on the machine, and everything else the command needs is already there.
 </p>
@@ -319,12 +319,12 @@ This post is for people about to do it, so here are three things: <strong>how to
 <p>
 If you would rather have the number for your own database than for mine, the fastest way to get it is to move a copy and weigh the result. Take umami's own snapshot first, then run:
 </p>
-<pre><code class="language-bash">sumimi migrate umami --pg postgresql://user:password@host/dbname
+<pre class="shell"><code>sumimi migrate umami --pg postgresql://user:password@host/dbname
 
-# weigh it
+<span class="cmt"># weigh it</span>
 du -sh &lt;instance dir&gt;/data.duckdb.cold
 
-# check the numbers against umami's panel
+<span class="cmt"># check the numbers against umami's panel</span>
 sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code></pre>
 <p>
 It reads your source database, computes the shape, writes the rows into the instance's cold tier as Iceberg tables and prints a summary — on the database measured here that was <strong>eight sites, 7.3M rows, 55 seconds</strong>, and umami kept serving throughout. The disk number you get afterwards is the number you will keep.

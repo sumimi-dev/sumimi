@@ -282,7 +282,7 @@ PostgreSQL 是<strong>行式存储</strong>：它按行的方式存行，一页�
 <p>
 <strong>在你已经跑着的那台机器上跑这几条：</strong>
 </p>
-<pre><code class="language-bash">ls -lh  sumimi/data.duckdb         # 热库文件：还在活动的那几天
+<pre class="shell"><code>ls -lh  sumimi/data.duckdb         # 热库文件：还在活动的那几天
 du -sh  sumimi/data.duckdb.cold/    # 冷层：已经封成 Parquet 的分片
 sumimi summary &lt;website-id&gt; --from 365d   # 你最近一年的访问数（对着数据库的副本跑）
 sumimi config                      # 后端 · 保留窗口 · cold_interval_secs · max_batch</code></pre>

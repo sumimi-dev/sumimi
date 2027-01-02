@@ -9,23 +9,23 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Append-only data is where the column store wins">
-<meta property="og:description" content="In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats — and event data is append-only.">
+<meta property="og:description" content="In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats.">
 <meta property="og:url" content="https://sumimi.dev/storage/append-only-is-the-dividend/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta property="article:published_time" content="2026-12-05">
-<meta property="article:author" content="Sumimi 数咪咪">
-<meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Append-only data is where the column store wins">
-<meta name="twitter:description" content="In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats — and event data is append-only.">
+<meta name="twitter:description" content="In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Append-only data is where the column store wins", "description": "In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats — and event data is append-only.", "url": "https://sumimi.dev/storage/append-only-is-the-dividend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/storage/append-only-is-the-dividend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Append-only data is where the column store wins", "item": "https://sumimi.dev/storage/append-only-is-the-dividend/"}]}</script>
-<link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/append-only-is-the-dividend/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/append-only-is-the-dividend/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/append-only-is-the-dividend/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "description": "In a row store every row carries its own overhead and a repeated value is stored again and again. In a column store the repetition is what the compressor eats.", "url": "https://sumimi.dev/storage/append-only-is-the-dividend/", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}, "headline": "Append-only data is where the column store wins"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Storage", "item": "https://sumimi.dev/storage/"}, {"@type": "ListItem", "position": 3, "name": "Append-only data is where the column store wins", "item": "https://sumimi.dev/storage/append-only-is-the-dividend/"}]}</script>
+<link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/append-only-is-the-dividend/">
+<link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/append-only-is-the-dividend/">
+<link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/append-only-is-the-dividend/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f97316'%3E%3Cellipse cx='7.4' cy='13.2' rx='2.9' ry='3.9' transform='rotate(-20 7.4 13.2)'/%3E%3Cellipse cx='12.8' cy='8.8' rx='2.8' ry='3.9' transform='rotate(-7 12.8 8.8)'/%3E%3Cellipse cx='19.2' cy='8.8' rx='2.8' ry='3.9' transform='rotate(7 19.2 8.8)'/%3E%3Cellipse cx='24.6' cy='13.2' rx='2.9' ry='3.9' transform='rotate(20 24.6 13.2)'/%3E%3Cpath d='M9.3 21.2c0-2.8 3-5 6.7-5s6.7 2.2 6.7 5c0 2.5-2.1 4.2-4.4 4.2-.9 0-1.6-.3-2.3-.3s-1.4.3-2.3.3c-2.3 0-4.4-1.7-4.4-4.2z'/%3E%3C/g%3E%3C/svg%3E">
@@ -69,157 +69,78 @@
 <a href="../the-unit-is-the-lever/">The unit of a timestamp is the lever</a>
 </nav>
 </aside>
-
-    <div class="post-head">
-      <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>4 min read</span></p>
-      <h1 class="page-title">Append-only data is where the column store wins</h1>
-      <p class="page-lede">
-        For the same rows, our PostgreSQL backend is <strong>larger than our DuckDB one</strong>: 1,110.6 MB against 50.8 MB with the cold tier on, and 121.4 MB with only the hot tier. The reason is not a missing feature: event data is <strong>append-only</strong>, and only a column store can exploit that.
-      </p>
-    </div>
+    <h1 class="page-title">Append-only data is where the column store wins</h1>
+    <p class="page-lede">
+For the same rows, our PostgreSQL backend is <strong>larger than our DuckDB one</strong>: 1,110.6 MB against 50.8 MB with the cold tier on, and 121.4 MB with only the hot tier. The reason is not a missing feature: event data is <strong>append-only</strong>, and only a column store can exploit that.
+    </p>
 
     <article class="post-body">
-      <h2>The principle</h2>
-      <p>
-        In a row store, every row carries its own overhead — a header, a null
-        bitmap, alignment — and a value that repeats in a column is stored
-        again and again. A <strong>header</strong> is the few bytes at the front
-        of each row that say how the row is laid out: how long it is, which
-        columns are present. The null bitmap says which columns have no value.
-        Alignment pads the row so the next one starts on a round boundary. In a
-        column store, the repetition is exactly what the compressor is built to
-        take.
-      </p>
-      <p>
-        That advantage only exists for data that is <strong>append-only</strong>.
-        An event table never updates a row and never deletes one (the cold
-        tier takes the old ones away wholesale). So the shape of our data is
-        the shape a column store is built for.
-      </p>
-      <h2>The number</h2>
-      <p>
-        The same rows — <strong>2,767,665 event rows over 1,000,000 visits</strong>,
-        one machine, one round — written to four backends. The second column is
-        the whole file on the disk; the third is what one page view costs.
-        Read the first column: the column store and the row store are not
-        close.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>The backend</th><th>On the disk</th><th>Per page view</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>DuckDB + cold tier</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td></tr>
-            <tr><td colspan="3"><em>(this row has the cold tier on; the others do not)</em></td></tr>
-            <tr><td>ClickHouse</td><td>65.7 MB</td><td>27 B</td></tr>
-            <tr><td>PostgreSQL</td><td>1,110.6 MB</td><td>455 B</td></tr>
-            <tr><td>umami v3 (PostgreSQL)</td><td>3,406.0 MB</td><td>1,396 B</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>Read the first row with the rest of the table in mind:</strong>
-        that row has the <strong>cold tier on</strong> — the older days written
-        out as Parquet shards — while the other rows do not. DuckDB on its own,
-        with only the hot tier, takes 121.4 MB and 50 B a page view. So the row
-        above is the best case, not the like-for-like one.
-      </p>
-      <p>
-        <strong>The unit is a page view, and the visits are not the same thing.</strong>
-        Those 1,000,000 visits carried <strong>2,439,233 page views</strong> — about
-        2.44 each. Multiply your own page views by the third column; multiplying by
-        your visits instead overstates the disk by that same factor.
-      </p>
-      <p>
-        Same rows, same machine, one round. <strong>Our data does not use what a
-        general-purpose engine is for</strong> — and we are simply paying for
-        the flexibility we do not use.
-      </p>
-      <h2>Where it lands in the product</h2>
-      <p>
-        The event table is append-only by design: a row is written once and
-        never touched again. When it leaves the hot tier it does not get
-        updated or deleted either — it is moved wholesale into the cold tier's
-        Parquet shards, which are append-only files by format. That is why the
-        whole tiering story is safe to build on a column store:
-        <strong>nothing in the product ever needs a row update</strong>.
-      </p>
-      <h2>What if you do have rows that change?</h2>
-      <p>
-        Some data does change — a page's view counter that is rewritten every
-        day, for instance. Two answers, and the second is the one the product
-        takes:
-      </p>
-      <ul>
-        <li>
-          <strong>Keep the changing value out of the event table.</strong> An
-          event table holds what happened; a counter is not an event, it is a
-          current state. A product that needs both normally keeps the events
-          append-only and holds the state somewhere else.
-        </li>
-        <li>
-          <strong>Or accept that the row store's advantage is gone for that
-          table.</strong> The rule is not "column stores are better" — it is
-          "a column store wins on data it never has to rewrite". A table you
-          update every hour is a table where the row store's overhead is
-          buying you something.
-        </li>
-      </ul>
-      <p>
-        Sumimi's answer is the first one: the event tables are append-only and
-        anything that needs a current value is computed from them or kept
-        outside them.
-      </p>
-      <h2>What this means for you</h2>
-      <p>
-        <strong>The test is one question:</strong> does your data ever get
-        updated or deleted? If not, a column store is the right shape and the
-        saving is real. If part of it does, keep that part out of the event
-        rows — you keep the 50 B a page view that the hot tier costs, and you lose nothing.
-      </p>
-      <ul>
-        <li>
-          <strong>To look:</strong> <code>sumimi events --db &lt;path&gt;
-          &lt;site&gt;</code> prints the raw event rows — the shape the whole
-          saving depends on.
-        </li>
-        <li>
-          <strong>To check the size:</strong> the site file on disk, next to
-          your database, holds the hot tier. Its size divided by your page
-          views is your own "bytes a page view" — the number in this table,
-          measured on your data instead of ours.
-        </li>
-        <li>
-          <strong>To decide:</strong> if you are writing your own events into
-          Sumimi's tables, write them and never touch them. The moment you
-          start updating rows, you are paying a row store's bill for a column
-          store's file.
-        </li>
-      </ul>
-      <h2>Where the full experiment is</h2>
-      <p>
-        The comparison, including the write times that PostgreSQL wins, is in
-        <a href="../../blog/duckdb-vs-postgresql/">The same traffic costs 22× the disk in PostgreSQL — a year of history at 10 000 visits a day is 185 MB on DuckDB, 4 GB on PostgreSQL</a>.
-        This page states the rule and the size gap; the experiment there shows
-        the round, the dataset and the read times.
-      </p>
-
-      <p class="post-foot">
-        Six principles. The previous one is
-        <a href="../the-shape-is-written-once/">the shape is written once</a>;
-        the next one is
-        <a href="../parquet-ifies-the-storage/">the storage problem can be solved by Parquet-ifying it</a>.
-      </p>
+<h2 id="the-principle">The principle</h2>
+<p>
+In a row store, every row carries its own overhead — a header, a null bitmap, alignment — and a value that repeats in a column is stored again and again. A <strong>header</strong> is the few bytes at the front of each row that say how the row is laid out: how long it is, which columns are present. The null bitmap says which columns have no value. Alignment pads the row so the next one starts on a round boundary. In a column store, the repetition is exactly what the compressor is built to take.
+</p>
+<p>
+That advantage only exists for data that is <strong>append-only</strong>. An event table never updates a row and never deletes one (the cold tier takes the old ones away wholesale). So the shape of our data is the shape a column store is built for.
+</p>
+<h2 id="the-number">The number</h2>
+<p>
+The same rows — <strong>2,767,665 event rows over 1,000,000 visits</strong>, one machine, one round — written to four backends. The second column is the whole file on the disk; the third is what one page view costs. Read the first column: the column store and the row store are not close.
+</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>The backend</th><th>On the disk</th><th>Per page view</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>DuckDB + cold tier</strong></td><td><strong>50.8 MB</strong></td><td><strong>21 B</strong></td></tr><tr><td><em>(this row has the cold tier on; the others do not)</em></td><td></td><td></td></tr><tr><td>ClickHouse</td><td>65.7 MB</td><td>27 B</td></tr><tr><td>PostgreSQL</td><td>1,110.6 MB</td><td>455 B</td></tr><tr><td>umami v3 (PostgreSQL)</td><td>3,406.0 MB</td><td>1,396 B</td></tr></tbody>
+</table>
+</div>
+<p>
+<strong>Read the first row with the rest of the table in mind:</strong> that row has the <strong>cold tier on</strong> — the older days written out as Parquet shards — while the other rows do not. DuckDB on its own, with only the hot tier, takes 121.4 MB and 50 B a page view. So the row above is the best case, not the like-for-like one.
+</p>
+<p>
+<strong>The unit is a page view, and the visits are not the same thing.</strong> Those 1,000,000 visits carried <strong>2,439,233 page views</strong> — about 2.44 each. Multiply your own page views by the third column; multiplying by your visits instead overstates the disk by that same factor.
+</p>
+<p>
+Same rows, same machine, one round. <strong>Our data does not use what a general-purpose engine is for</strong> — and we are simply paying for the flexibility we do not use.
+</p>
+<h2 id="where-it-lands-in-the-product">Where it lands in the product</h2>
+<p>
+The event table is append-only by design: a row is written once and never touched again. When it leaves the hot tier it does not get updated or deleted either — it is moved wholesale into the cold tier's Parquet shards, which are append-only files by format. That is why the whole tiering story is safe to build on a column store: <strong>nothing in the product ever needs a row update</strong>.
+</p>
+<h2 id="what-if-you-do-have-rows-that-change">What if you do have rows that change?</h2>
+<p>
+Some data does change — a page's view counter that is rewritten every day, for instance. Two answers, and the second is the one the product takes:
+</p>
+<ul>
+<li><strong>Keep the changing value out of the event table.</strong> An event table holds what happened; a counter is not an event, it is a current state. A product that needs both normally keeps the events append-only and holds the state somewhere else.</li>
+<li><strong>Or accept that the row store's advantage is gone for that table.</strong> The rule is not "column stores are better" — it is "a column store wins on data it never has to rewrite". A table you update every hour is a table where the row store's overhead is buying you something.</li>
+</ul>
+<p>
+Sumimi's answer is the first one: the event tables are append-only and anything that needs a current value is computed from them or kept outside them.
+</p>
+<h2 id="what-this-means-for-you">What this means for you</h2>
+<p>
+<strong>The test is one question:</strong> does your data ever get updated or deleted? If not, a column store is the right shape and the saving is real. If part of it does, keep that part out of the event rows — you keep the 50 B a page view that the hot tier costs, and you lose nothing.
+</p>
+<ul>
+<li><strong>To look:</strong> <code>sumimi events --db &lt;path&gt; &lt;site&gt;</code> prints the raw event rows — the shape the whole saving depends on.</li>
+<li><strong>To check the size:</strong> the site file on disk, next to your database, holds the hot tier. Its size divided by your page views is your own "bytes a page view" — the number in this table, measured on your data instead of ours.</li>
+<li><strong>To decide:</strong> if you are writing your own events into Sumimi's tables, write them and never touch them. The moment you start updating rows, you are paying a row store's bill for a column store's file.</li>
+</ul>
+<h2 id="where-the-full-experiment-is">Where the full experiment is</h2>
+<p>
+The comparison, including the write times that PostgreSQL wins, is in <a href="../../blog/duckdb-vs-postgresql/">The same traffic costs 22× the disk in PostgreSQL — a year of history at 10 000 visits a day is 185 MB on DuckDB, 4 GB on PostgreSQL</a>. This page states the rule and the size gap; the experiment there shows the round, the dataset and the read times.
+</p>
+<p>
+Six principles. The previous one is <a href="../the-shape-is-written-once/">the shape is written once</a>; the next one is <a href="../parquet-ifies-the-storage/">the storage problem can be solved by Parquet-ifying it</a>.
+</p>
     </article>
 
     <p class="footnote">
-      Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to
-      Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
-      Apache-2.0 licence. Third-party names are referenced nominatively.
+Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the Apache-2.0 licence. Third-party names are referenced nominatively.
     </p>
 
-  </div>
     </div>
   </div>
 </main>

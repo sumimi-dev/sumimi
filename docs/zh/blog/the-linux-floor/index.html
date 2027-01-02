@@ -108,14 +108,14 @@
 <p>
 把我们发的 Linux 构建拿到一台 Debian 11 上跑。<strong>先装两个包</strong> —— 干净的 Debian 11 既没有解压的工具，也没有读二进制的工具：
 </p>
-<pre><code class="language-bash">apt-get install -y xz-utils binutils
+<pre class="shell"><code>apt-get install -y xz-utils binutils
 version=sumimi-v0.25.0-Linux-x86_64
 curl -sLO https://github.com/sumimi-dev/sumimi/releases/download/v0.25.0/$version.tar.xz
 tar xJf $version.tar.xz &amp;&amp; ./sumimi --version</code></pre>
 <p>
 它没起来。加载器说：
 </p>
-<pre><code class="language-text">./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by ./sumimi)
+<pre class="shell"><code>./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by ./sumimi)
 ./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.30' not found (required by ./sumimi)
 ./sumimi: /usr/lib/x86_64-linux-gnu/libstdc++.so.6: version `CXXABI_1.3.13' not found (required by ./sumimi)
 ./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.32' not found (required by ./sumimi)
@@ -124,7 +124,7 @@ tar xJf $version.tar.xz &amp;&amp; ./sumimi --version</code></pre>
 <p>
 在 Debian 12（glibc 2.36）上，C++ 那几行没了，剩下的是一行：
 </p>
-<pre><code class="language-text">./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by ./sumimi)</code></pre>
+<pre class="shell"><code>./sumimi: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by ./sumimi)</code></pre>
 <p>
 <strong>这里头没有你的代码什么事。</strong>程序连第一条指令都没走到：动态加载器找不到它被链上的那几个符号。两个架构的表现一样，<code>aarch64</code> 那份要的是同样那几个库的同样几个版本。
 </p>
@@ -135,12 +135,12 @@ tar xJf $version.tar.xz &amp;&amp; ./sumimi --version</code></pre>
 <p>
 报错里有两个库，它们有两条不同的底线。问二进制自己就是全部的检查 —— 一条命令，不靠猜：
 </p>
-<pre><code class="language-bash">objdump -T ./sumimi | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
+<pre class="shell"><code>objdump -T ./sumimi | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
 objdump -T ./sumimi | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -3</code></pre>
 <p>
 我们的 Linux 二进制答：
 </p>
-<pre><code class="language-text">GLIBC_2.38
+<pre class="shell"><code>GLIBC_2.38
 GLIBCXX_3.4.30
 CXXABI_1.3.13</code></pre>
 <div class="table-wrap">
@@ -172,10 +172,10 @@ CXXABI_1.3.13</code></pre>
 <p>
 容器镜像<strong>在镜像里</strong>编那个引擎，用的是 Debian bookworm，所以镜像里那个二进制只要求 glibc 2.34（bookworm 自己提供 2.36），一个 <code>__isoc23_*</code> 符号也没有：
 </p>
-<pre><code class="language-bash">docker create --name sumimi ghcr.io/sumimi-dev/sumimi:0.25.0
+<pre class="shell"><code>docker create --name sumimi ghcr.io/sumimi-dev/sumimi:0.25.0
 docker cp sumimi:/app/sumimi ./sumimi-in-image
 objdump -T ./sumimi-in-image | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
-# GLIBC_2.34</code></pre>
+<span class="cmt"># GLIBC_2.34</span></code></pre>
 <p>
 而容器不在乎宿主有多老：它自带 C 库，自带 C++ 运行时。<strong>跑在 Debian 11 宿主上的容器，跑的是同一个在 Debian 11 上拒绝启动的二进制。</strong>
 </p>
@@ -202,13 +202,13 @@ objdump -T ./sumimi-in-image | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | ta
 <p>
 在发布一个链了预编译引擎的二进制之前，先问它要什么 —— 在将要跑它的那台机器上，以及在你支持的最老那台上：
 </p>
-<pre><code class="language-bash"># 二进制要什么（只算硬要求）
+<pre class="shell"><code><span class="cmt"># 二进制要什么（只算硬要求）</span>
 objdump -T ./your-binary | grep ' DF ' | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -u -V | tail -1
 
-# 它要的 C++ 运行时
+<span class="cmt"># 它要的 C++ 运行时</span>
 objdump -T ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -u -V | tail -3
 
-# 这台机器有什么
+<span class="cmt"># 这台机器有什么</span>
 ldd --version | head -1</code></pre>
 <p>
 第一个数跟最后一个数比：二进制要的<strong>硬</strong> glibc 这台机器没有，它在这里就起不来。<code>grep ' DF '</code> 是关键 —— 弱引用（清单里的 <code>w</code>）是偏好不是要求，而一个二进制两种都带。
@@ -229,7 +229,7 @@ C++ 运行时是第二条底线，有它自己的版本号：一台机器可以�
 <ul>
 <li><strong>跑容器</strong> —— 它自带 C 库与 C++ 运行时，宿主多老就不重要了：</li>
 </ul>
-<pre><code class="language-bash">docker run -d --name sumimi \
+<pre class="shell"><code>docker run -d --name sumimi \
   --restart unless-stopped \
   -p 3000:3000 -p 443:443 \
   -v sumimi-data:/data \
@@ -240,9 +240,9 @@ C++ 运行时是第二条底线，有它自己的版本号：一台机器可以�
 <ul>
 <li><strong>在那台机器上从源码编</strong> —— 默认的构建会在你编的地方编那个引擎，于是二进制继承的是<em>你的</em>系统的库：</li>
 </ul>
-<pre><code class="language-bash">git clone https://github.com/sumimi-dev/sumimi
+<pre class="shell"><code>git clone https://github.com/sumimi-dev/sumimi
 cd sumimi &amp;&amp; cargo build --release
-# 二进制在 target/release/sumimi</code></pre>
+<span class="cmt"># 二进制在 target/release/sumimi</span></code></pre>
 <p>
 在小机器上大约二十分钟 —— C++ 那个引擎是整个构建的 91–95% —— 而结果能跑在那台机器上，也能跑在比它更老的机器上。
 </p>

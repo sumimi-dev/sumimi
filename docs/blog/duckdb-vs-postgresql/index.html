@@ -285,7 +285,7 @@ The four questions you need answered before any of this changes what you run.
 <p>
 <strong>Run these on the box you are already running:</strong>
 </p>
-<pre><code class="language-bash">ls -lh  sumimi/data.duckdb         # the hot file: the live days
+<pre class="shell"><code>ls -lh  sumimi/data.duckdb         # the hot file: the live days
 du -sh  sumimi/data.duckdb.cold/    # the cold tier: the sealed Parquet shards
 sumimi summary &lt;website-id&gt; --from 365d   # your visits for the last year (run it against a copy of the database)
 sumimi config                      # backend, retention window, cold_interval_secs, max_batch</code></pre>

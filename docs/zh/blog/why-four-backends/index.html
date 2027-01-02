@@ -190,9 +190,9 @@
 <p>
 要改它，就给服务进程把 <code>SUMIMI_COLD_INTERVAL_SECS</code> 设成 <code>0</code>，然后重启。<strong>要放在服务读得到环境变量的地方</strong> —— systemd 的 unit 文件里是 <code>[Service]</code> 段下面的 <code>Environment=SUMIMI_COLD_INTERVAL_SECS=0</code> 一行；compose 文件里是那个服务的 <code>environment:</code>：
 </p>
-<pre><code class="language-ini">[Service]
+<pre class="shell"><code>[Service]
 Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
-<pre><code class="language-yaml">environment:
+<pre class="shell"><code>environment:
   SUMIMI_COLD_INTERVAL_SECS: "0"</code></pre>
 <p>
 <strong>然后重启服务</strong> —— 这个设置是启动时读的，光改文件不管用。<strong>它是一个后台作业，不是一条命令</strong> —— 你不用记得每天去跑它，数据也不等你。开了之后：老的那几天变成 Parquet 分片，热层里那些行被删掉，<strong>报表照旧把两边合起来读</strong>，数不会少也不会重。
@@ -366,14 +366,14 @@ SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想�
 <p>
 今天按这个顺序跑一遍，这些数就是你的，而不是我们的：
 </p>
-<pre><code class="language-bash">sumimi websites
+<pre class="shell"><code>sumimi websites
 sumimi summary &lt;site&gt; --from 365d
 sumimi summary &lt;site&gt; --from 90d
 du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code></pre>
 <p>
 保留窗口直接从库里读：
 </p>
-<pre><code class="language-sql">SELECT id, retention_days FROM website;</code></pre>
+<pre class="shell"><code>SELECT id, retention_days FROM website;</code></pre>
 <p>
 <strong>先跑 <code>du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code>；再跑 <code>sumimi summary &lt;site&gt; --from 90d</code> 看读时间 —— 只热层 87 ms，热 + 冷 114 ms。</strong> 今天先从盘开始：<code>du -sh</code> 说你要贴着上限了，冷层本来就开着，那你已经完事了 —— 要是痛的是面板，先量你的写入量，再谈 ClickHouse。
 </p>

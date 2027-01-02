@@ -260,7 +260,7 @@ The maps are not one map of strings: <strong>there are three</strong>, one per v
 <li><strong>the SQL user has to know the type.</strong> <code>props_number['price'] &gt; 100</code> and <code>props_string['plan'] = 'pro'</code> are different questions, and a filter that spans both has to say which one it means. <strong>That is real friction, and we chose it.</strong></li>
 <li><strong>and it is a choice that belongs to a different period.</strong> Plausible chose <code>varchar, varchar</code> — <strong>every value is a string, the type is gone</strong>. That is not a mistake, it is a different period: when we chose three maps, the main consumer of the data was an <strong>AI agent</strong> (which reads the shape, not a hand-written <code>WHERE</code> clause), and Plausible's choice was made when the consumer was a human writing SQL.</li>
 </ul>
-<pre><code class="language-sql">props_number['price'] &gt; 100     -- a comparison of numbers
+<pre class="shell"><code>props_number['price'] &gt; 100     -- a comparison of numbers
 props_string['price'] &gt; '100'   -- a comparison of text</code></pre>
 <p>
 <strong>The reason that should decide it for you, if you write SQL by hand:</strong> a number stored as a number compares against a number. <code>props_number['price'] &gt; 100</code> is a real comparison — it excludes the rows where the price was <code>"100,00"</code> or <code>"100 USD"</code>, which a string comparison cannot do at all. With one string map, <code>props_string['price'] &gt; '100'</code> is a comparison of <em>text</em>, and it will happily include <code>"9"</code> and <code>"1000"</code> in ways you did not mean. That is the whole argument for keeping the types, and it applies whether the query is written by a person or by an agent. <strong>The agent is one reason; the type comparison is the reason that survives when the reader is you.</strong>
@@ -271,7 +271,7 @@ props_string['price'] &gt; '100'   -- a comparison of text</code></pre>
 <p>
 <strong>And the engines do not agree about a missing key.</strong> ClickHouse returns <strong>0</strong>, not NULL, and that has one consequence to state precisely: <strong>a row with a missing key is correctly excluded by a numeric comparison</strong> — it comes back as <code>0</code>, and <code>0 &gt; 100</code> is false — <strong>but it goes wrong under <code>= 0</code>, under <code>IS NULL</code>, and under any existence check.</strong> So on ClickHouse a filter has to say <code>mapContains(props_number, 'price')</code> first (there is a test that checks this, so it cannot rot silently):
 </p>
-<pre><code class="language-sql">mapContains(props_number, 'price')</code></pre>
+<pre class="shell"><code>mapContains(props_number, 'price')</code></pre>
 <p>
 <strong>Why only ClickHouse:</strong> its <code>Map</code> columns have a fixed value type per column, and a map has to return <em>something</em> of that type when the key is not there. A number column has no "nothing" to return, so it returns the type's zero — <code>0</code>, or <code>''</code> for a string map. The other three have a way to say "absent": DuckDB's <code>MAP</code> and SQLite's <code>TEXT</code> return NULL, and PostgreSQL's <code>JSONB</code> returns JSON <code>null</code>. ClickHouse's map lookup API does not have that option.
 </p>
@@ -368,7 +368,7 @@ Three checks, and each one has a command behind it.
 <p>
 <strong>The check:</strong> for a DuckDB install, look at the database file and at the data directory:
 </p>
-<pre><code class="language-bash">ls -lh                              # the database file
+<pre class="shell"><code>ls -lh                              # the database file
 du -sh sumimi/data.duckdb.sites/    # the data directory: one file per site</code></pre>
 <p>
 <strong>Note that the events are not in that file</strong> — the main file holds only the site list and the bookkeeping, and each site has its own file in <code>sumimi/data.duckdb.sites/</code> (named <code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>), so pick the site's file and read the columns inside it. Then look at one column's cost:
@@ -380,7 +380,7 @@ du -sh sumimi/data.duckdb.sites/    # the data directory: one file per site</cod
 <p>
 <strong>And the decision to make:</strong> if you are on the EAV shape and the disk is not your constraint, <strong>leave it alone</strong> — it is the fastest shape to read, and that is a real asset. Move the properties inline when one of these becomes true: the disk is tight; the join's memory is the thing that blows up your queries; or you need to write the same event row more than once. <a href="/cli/">The CLI reference</a> has the commands; <code>sumimi events</code> shows the raw rows, and <code>sumimi config</code> prints the whole resolved configuration — the schema, the backend and the retention window are all in that one dump:
 </p>
-<pre><code class="language-bash">sumimi events
+<pre class="shell"><code>sumimi events
 sumimi config</code></pre>
 <p>
 <strong><code>sumimi events</code> shows the raw rows and <code>sumimi config</code> prints the resolved schema; if the properties are inline there is nothing to move.</strong>

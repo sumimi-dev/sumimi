@@ -273,7 +273,7 @@ The server admits a fixed rate and turns the rest away with a <code>503</code> a
 <p>
 <strong>The variable that sets it is <code>SUMIMI_MAX_ADMIT_RPS</code></strong>, and it is on by default: the server works it out from the memory it has, at <strong>20 000 requests a second for every 512 MB of the machine</strong>. So a 512 MB box gets 20 000/s and a 1 GB box gets 40 000/s without you doing anything. <strong>On a single-core box, set it to 8 000</strong> — that is the number that holds over a real network, and it is the one number in this post worth setting yourself:
 </p>
-<pre><code class="language-bash"># /etc/sumimi/sumimi.env — the systemd deployment
+<pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env — the systemd deployment</span>
 SUMIMI_MAX_ADMIT_RPS=8000
 MALLOC_MMAP_THRESHOLD_=65536</code></pre>
 <p>
@@ -331,19 +331,19 @@ Three commands, on your own box, that tell you whether the numbers above apply t
 <ol>
 <li><strong>The server's own peak, in one line.</strong> The peak is the number to believe, and the server keeps it in its own <code>/proc</code> entry:</li>
 </ol>
-<pre><code class="language-bash">cat /proc/$(pidof sumimi | awk '{print $1}')/status | grep VmHWM</code></pre>
+<pre class="shell"><code>cat /proc/$(pidof sumimi | awk '{print $1}')/status | grep VmHWM</code></pre>
 <p>
 <code>VmHWM</code> is the high-water mark — the most memory the process has ever held. On the minimum tier it should sit <strong>under 256 MB</strong>; on the recommended tier, under 512 MB. If it is above that, something on the box is yours, not the server's. <strong>Do not read this number with <code>ps</code> or <code>top</code></strong> — that is the trap above, and it will give you a parent's number.
 </p>
 <p>
 <strong>One catch: <code>pidof sumimi</code> can return two processes.</strong> Under <code>sumimi service start</code> there is a supervisor and a server, and both are called <code>sumimi</code> — so the first pid may be the supervisor's, whose <code>VmHWM</code> is lower and tells you nothing about the server. <strong>Take the server's pid from <code>sumimi service status</code></strong>, which prints it as <code>server:</code>:
 </p>
-<pre><code class="language-bash">sumimi service status
+<pre class="shell"><code>sumimi service status
 cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep VmHWM</code></pre>
 <ol>
 <li><strong>The same number, over HTTP, without touching the process.</strong> The server publishes its own counters, and the queue depth is the one to watch:</li>
 </ol>
-<pre><code class="language-bash">curl -s https://your-analytics.example.com/api/heartbeat</code></pre>
+<pre class="shell"><code>curl -s https://your-analytics.example.com/api/heartbeat</code></pre>
 <p>
 It returns <code>ok</code>, <code>version</code>, <code>uptimeSeconds</code>, <code>queued</code>, <code>dropped</code> and <code>websites</code>. The <strong><code>queued</code> counter should sit near zero</strong> — that is the events waiting to be written. The <strong><code>dropped</code> counter should be zero</strong>: a non-zero number means the queue overflowed and the server shed the oldest buffered events, which means it was overloaded. If <code>dropped</code> is climbing, lower <code>SUMIMI_MAX_ADMIT_RPS</code>.
 </p>
@@ -353,14 +353,14 @@ The heartbeat also carries the memory itself: <strong><code>peakRssBytes</code> 
 <ol>
 <li><strong>Whether you are near the ceiling, without measuring anything.</strong> The server refuses what is over the gate with a <code>503</code> and a <code>Retry-After</code>:</li>
 </ol>
-<pre><code class="language-bash">journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
+<pre class="shell"><code>journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
 <p>
 <strong>Refusals are not a fault</strong> — they are the gate doing its job. If you see them, your traffic is above what you told the server to expect: either raise <code>SUMIMI_MAX_ADMIT_RPS</code> if the machine has room, or leave it and accept the refusals.
 </p>
 <p>
 <strong>That command is for the systemd deployment.</strong> Under the default <code>sumimi service start</code> the server's output goes to a file instead — <code>&lt;instance dir&gt;/service/log</code> — so read it there:
 </p>
-<pre><code class="language-bash">grep -i '503\|refused\|retry-after' /var/lib/sumimi/service/log | tail -20</code></pre>
+<pre class="shell"><code>grep -i '503\|refused\|retry-after' /var/lib/sumimi/service/log | tail -20</code></pre>
 <p>
 And if you want the memory the server reports rather than the one the kernel sees, the <code>duckdbMemoryBytes</code> field in the same heartbeat response is the engine's own share. It is <strong>not</strong> the whole process — it is the part of the footprint the engine is holding, and the difference between the two is DuckDB's own working memory.
 </p>
@@ -413,13 +413,13 @@ raw reports are published in <a href="https://github.com/sumimi-dev/sumimi/tree/
 <p>
 On a single-core box, put these two lines in the environment file your server reads at start-up — under systemd that is <code>/etc/sumimi/sumimi.env</code>, the unit's <code>EnvironmentFile=</code>; under Docker Compose it is the <code>environment:</code> block — and restart the server, because the variables are read at start-up, not per request:
 </p>
-<pre><code class="language-bash"># /etc/sumimi/sumimi.env — the systemd deployment
+<pre class="shell"><code><span class="cmt"># /etc/sumimi/sumimi.env — the systemd deployment</span>
 SUMIMI_MAX_ADMIT_RPS=8000
 MALLOC_MMAP_THRESHOLD_=65536</code></pre>
 <p>
 Then check the box once, with the two commands that need nothing installed:
 </p>
-<pre><code class="language-bash">curl -s https://your-analytics.example.com/api/heartbeat
+<pre class="shell"><code>curl -s https://your-analytics.example.com/api/heartbeat
 journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
 <p>
 <code>queued</code> near zero and <code>dropped</code> at zero means the box is where it should be; refusals in the log mean the gate is doing its job; and <code>peakRssBytes</code> in the heartbeat is the peak to believe — under 256 MB on the minimum tier, under 512 MB on the recommended tier.

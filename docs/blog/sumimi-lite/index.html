@@ -293,9 +293,9 @@ The mechanism in this article is about one thing you can look at on your own ins
 <p>
 <strong>The check:</strong> <code>sumimi config</code> prints the whole resolved configuration as one multi-line dump — the backend, the retention window and <code>cold_interval_secs</code> are all in there. A default DuckDB install has the instance directory <code>sumimi/</code> and one file in it, <code>sumimi/data.duckdb</code>; with the cold tier on there is a directory of Parquet shards beside it (<code>sumimi/data.duckdb.cold/</code>). Either way the hot copy is temporary and the history is Parquet — <strong>which is this article's idea, already landed.</strong>
 </p>
-<pre><code class="language-bash">sumimi config
-# the backend, the retention window and cold_interval_secs,
-# in one multi-line dump</code></pre>
+<pre class="shell"><code>sumimi config
+<span class="cmt"># the backend, the retention window and cold_interval_secs,</span>
+<span class="cmt"># in one multi-line dump</span></code></pre>
 <h3 id="2-does-every-write-flush-on-its-own">2 · Does every write flush on its own?</h3>
 <p>
 <strong>The check:</strong> look at how often your collector flushes. <code>SUMIMI_FLUSH_INTERVAL_SECS</code> and <code>SUMIMI_MAX_BATCH</code> in the environment file set it. <strong>Where that file is depends on how you run Sumimi</strong>: under systemd it is the unit's <code>EnvironmentFile=</code> line — the shipped deployment points it at <code>/etc/sumimi/sumimi.env</code> — and under Docker Compose it is the service's <code>environment:</code> block. <strong>The mechanism here says that the cost of a write is partly a fixed per-batch cost</strong> — the engine's own flush of what it has buffered. If your batches are very small, you pay that fixed cost very often. That is the knob this article is really about, and it is worth measuring on your own traffic before you change anything else.
@@ -308,9 +308,9 @@ The mechanism in this article is about one thing you can look at on your own ins
 <li><strong>the writes</strong> — the events per day, or the requests per second your collector handles. Run <code>sumimi summary &lt;website-id&gt; --from 7d</code> against a copy of the database and it gives you the visits; <strong>the events are not in the main file</strong> — they are in the site's own file under <code>sumimi/data.duckdb.sites/</code> (<code>s_&lt;id&gt;_&lt;hash&gt;.duckdb</code>), so pick that file and count its rows.</li>
 <li><strong>the reads</strong> — how many people open the panel, and how often. This one is not in the product, because the product cannot see it. Count it yourself: the panel's own access log, or the reverse proxy's.</li>
 </ul>
-<pre><code class="language-bash">sumimi summary &lt;website-id&gt; --from 7d
-# run it against a copy of the database;
-# the events are counted in sumimi/data.duckdb.sites/s_&lt;id&gt;_&lt;hash&gt;.duckdb</code></pre>
+<pre class="shell"><code>sumimi summary &lt;website-id&gt; --from 7d
+<span class="cmt"># run it against a copy of the database;</span>
+<span class="cmt"># the events are counted in sumimi/data.duckdb.sites/s_&lt;id&gt;_&lt;hash&gt;.duckdb</span></code></pre>
 <p>
 <strong>Your read/write ratio decides which side to fix; if the writes dominate, the knob is <code>SUMIMI_FLUSH_INTERVAL_SECS</code> and <code>SUMIMI_MAX_BATCH</code>.</strong> If your reads are rare compared to your writes — a dashboard you check once a day, a report from a cron job — then <strong>the write side is where the time goes, and the 4× and the six times less memory are worth having.</strong> If your panel is open all day, then the read is what people feel, and that is what today's setup is tuned for. <strong>Neither of those two answers needs the hybrid setup.</strong>
 </p>

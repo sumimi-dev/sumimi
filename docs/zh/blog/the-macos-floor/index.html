@@ -108,7 +108,7 @@
 <p>
 拿发布版 <code>duckdb-2.0.1</code> 的 arm64 包复现（部署目标显式写成 15.0）：
 </p>
-<pre><code class="language-bash">pkg=duckdb-2.0.1-aarch64-apple-darwin
+<pre class="shell"><code>pkg=duckdb-2.0.1-aarch64-apple-darwin
 curl -sLO https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-2.0.1/$pkg.tar.xz
 tar xJf $pkg.tar.xz
 clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
@@ -118,7 +118,7 @@ clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
 <p>
 程序没起来，dyld 说：
 </p>
-<pre><code class="language-text">dyld[8554]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
+<pre class="shell"><code>dyld[8554]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
   Referenced from:  /private/tmp/vmchk/cprog_min15
   Expected in:      /usr/lib/libc++.1.dylib</code></pre>
 <p>
@@ -135,8 +135,8 @@ clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
 <p>
 DuckDB 以 C++ 实现。引擎归档里有 <strong>66 处未定义引用</strong>，全部指向 <code>std::__1::__hash_memory</code> —— C++ 标准库的内部符号：
 </p>
-<pre><code class="language-bash">nm -u libduckdb_static.a | grep __hash_memory | wc -l
-# 输出：66</code></pre>
+<pre class="shell"><code>nm -u libduckdb_static.a | grep __hash_memory | wc -l
+<span class="cmt"># 输出：66</span></code></pre>
 <p>
 arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SDK 接口文件中导出，macOS 15 的运行时没有。因为它是 libc++ 的内部符号，编译期不会报错，缺失发生在运行期。
 </p>
@@ -216,12 +216,12 @@ arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SD
 <strong>包增加 408 KB —— 归档 3,181,174 B，xz 之后 408,040 B —— 相对 13.6 MB 的包体积约 3%；链接它的产物基本不变。许可不沾，用户侧的旧系统重新可用。</strong>
 </p>
 <h2 id="你的二进制中招没中招两条命令就有答案">你的二进制中招没中招，两条命令就有答案</h2>
-<pre><code class="language-bash">otool -L your-binary | grep libc++      # 有输出：借了系统的 C++ 运行时
+<pre class="shell"><code>otool -L your-binary | grep libc++      # 有输出：借了系统的 C++ 运行时
 nm -u your-binary | grep __hash_memory  # 有输出：欠了那个符号，macOS 15 上起不来</code></pre>
 <p>
 两条都没有输出，才说明运行时在二进制里。再看部署目标是哪个系统：
 </p>
-<pre><code class="language-bash">otool -l your-binary | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"</code></pre>
+<pre class="shell"><code>otool -l your-binary | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"</code></pre>
 <ul>
 <li><code>LC_BUILD_VERSION</code> 里，<code>minos</code> 是编译器部署目标，也就是你声称支持的最老 macOS；<code>sdk</code> 是编译时用的 SDK 版本。</li>
 <li>老的 Xcode 写的是 <code>LC_VERSION_MIN_MACOSX</code>，字段名不同（<code>version</code> 与 <code>sdk</code>），别把空输出当成「没问题」。</li>
@@ -242,12 +242,12 @@ dyld 那句「built for macOS 27.3 which is newer than running OS」说的是 <s
 <ul>
 <li><strong>自己编引擎</strong> —— 用 <code>bundled</code> 特性，符号自然对上你机器上的 SDK：</li>
 </ul>
-<pre><code class="language-bash"># Cargo.toml
+<pre class="shell"><code><span class="cmt"># Cargo.toml</span>
 duckdb = { package = "duckdbx", version = "0.1", features = ["bundled"] }</code></pre>
 <ul>
 <li><strong>用 zig 链接</strong> —— zig 静态链它自己那份 libc++，运行时进二进制：</li>
 </ul>
-<pre><code class="language-bash">cargo zigbuild --release --target aarch64-apple-darwin</code></pre>
+<pre class="shell"><code>cargo zigbuild --release --target aarch64-apple-darwin</code></pre>
 <p>
 我们发出去的 macOS 产物就是这么编的，sumimi 0.22.0 在 macOS 15.7.7 上实测跑通。
 </p>

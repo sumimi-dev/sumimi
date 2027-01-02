@@ -23,6 +23,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import icons  # noqa: E402
 from mdtext import is_cjk, join, protect, restore, visible  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -48,6 +49,12 @@ WORDS = {
         "RAIL_TITLE": "Blog",
         "RAIL_ARIA": "Blog",
         "RAIL_GROUP": "%s",
+        "RAIL_TITLE_DOCS": "Documentation",
+        "RAIL_ARIA_DOCS": "Documentation",
+        "RAIL_TITLE_STORAGE": "Storage",
+        "RAIL_ARIA_STORAGE": "Storage",
+        "OG_LOCALE_OTHER": "zh_CN",
+        "CRUMB": {"Documentation": "文档", "Storage": "存储", "Blog": "博客"},
         "READ": "min read",
     },
     "zh": {
@@ -67,6 +74,12 @@ WORDS = {
         "RAIL_TITLE": "博客",
         "RAIL_ARIA": "博客",
         "RAIL_GROUP": "%s",
+        "RAIL_TITLE_DOCS": "文档",
+        "RAIL_ARIA_DOCS": "文档",
+        "RAIL_TITLE_STORAGE": "存储",
+        "RAIL_ARIA_STORAGE": "存储",
+        "OG_LOCALE_OTHER": "en_US",
+        "CRUMB": {"Documentation": "文档", "Storage": "存储", "Blog": "博客"},
         "READ": "分钟",
     },
 }
@@ -129,10 +142,26 @@ def dedent(lines):
     return [line[cut:] if line.strip() else "" for line in lines]
 
 
+# **The two rules for a heading's id** ⇒ ⇒ ⇒ — the articles collapse the
+# spaces, the hand-written pages did not ⇒ ⇒ ⇒ ⇒ ⇒. The links between the
+# pages were written by hand, so their rule must not change ⇒ ⇒ ⇒ ⇒ ⇒.
+COLLAPSE_SLUGS = True
+
+
+def heading(text):
+    """A heading — its text and its id (`{#the-id}` at the end, if it has one)."""
+    match = re.match(r"^(.*?)\s*\{#([^}]+)\}\s*$", text)
+    if match:
+        return match.group(1).strip(), match.group(2).strip()
+    return text, slug(text)
+
+
 def slug(text):
     """A heading's id — the way GitHub makes one."""
     out = re.sub(r"[^\w\s-]", "", text.lower())
-    return re.sub(r"\s+", "-", out.strip())
+    if COLLAPSE_SLUGS:
+        return re.sub(r"\s+", "-", out.strip())
+    return re.sub(r"\s", "-", out.strip())
 
 
 def render(lines):
@@ -156,8 +185,8 @@ def render(lines):
                 index += 1
             index += 1
             out.append(
-                '<pre><code class="language-%s">%s</code></pre>'
-                % (language, html.escape("\n".join(dedent(block)), quote=False))
+                '<pre class="shell"><code>%s</code></pre>'
+                % code_body(dedent(block))
             )
             continue
         # **a table**
@@ -218,19 +247,58 @@ def render(lines):
                 index += 1
             out.append(callout_html(block))
             continue
+        # **a directive** — a block the Markdown gives a name
+        if line.startswith("::: "):
+            name = line[4:].strip().split(" ", 1)[0]
+            if name in ("card-grid", "post-list"):
+                # **The cards that follow** — they go into one list.
+                style = "grid" if name == "card-grid" else "list"
+                classes = line[4:].strip()[len(name):].strip()
+                cards = []
+                while index < len(lines) and not lines[index].strip():
+                    index += 1
+                while index < len(lines) and lines[index].startswith("::: card "):
+                    head = lines[index][4:].strip()
+                    card = []
+                    index += 1
+                    while index < len(lines) and lines[index].strip() != ":::":
+                        card.append(lines[index])
+                        index += 1
+                    index += 1
+                    cards.append(
+                        directive_html("card " + style + head[len(style):], card)
+                    )
+                out.append(
+                    '<ul class="%s">\n%s\n</ul>'
+                    % (classes or name, "\n".join(cards))
+                )
+                continue
+            block = []
+            if name != "meta":
+                # **The meta line** — it has no body of its own.
+                while index < len(lines) and lines[index].strip() != ":::":
+                    block.append(lines[index])
+                    index += 1
+                index += 1
+            out.append(directive_html(line[4:].strip(), block))
+            continue
         # **a heading**
         if line.startswith("## "):
-            title = line[3:].strip()
-            out.append('<h2 id="%s">%s</h2>' % (slug(title), inline(title)))
+            title, ident = heading(line[3:].strip())
+            out.append('<h2 id="%s">%s</h2>' % (ident, inline(title)))
             continue
         if line.startswith("### "):
-            title = line[4:].strip()
-            out.append('<h3 id="%s">%s</h3>' % (slug(title), inline(title)))
+            title, ident = heading(line[4:].strip())
+            out.append('<h3 id="%s">%s</h3>' % (ident, inline(title)))
+            continue
+        if line.startswith("#### "):
+            title, ident = heading(line[5:].strip())
+            out.append('<h4 id="%s">%s</h4>' % (ident, inline(title)))
             continue
         # **a paragraph** — the lines until the next block
         para = [line.strip()]
         while index < len(lines) and lines[index].strip() and not re.match(
-            r"^(```|\||[-*] |\d+\. |#|>|---$)", lines[index]
+            r"^(```|\||[-*] |\d+\. |#{2,4} |>|---$|:{3} )", lines[index]
         ):
             para.append(lines[index].strip())
             index += 1
@@ -252,22 +320,43 @@ def callout_html(block):
     """A quote — as the callout box the site already has."""
     paragraphs = []
     current = []
+    code = None
     for line in block:
-        if line.strip():
-            current.append(line.strip())
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            if code is None:
+                code = []
+                continue
+            paragraphs.append(("code", code))
+            code = None
+            continue
+        if code is not None:
+            code.append(stripped)
+            continue
+        if stripped:
+            current.append(stripped)
         elif current:
             paragraphs.append(" ".join(current))
             current = []
     if current:
         paragraphs.append(" ".join(current))
+    if code is not None:
+        paragraphs.append(("code", code))
     if not paragraphs:
         return ""
     out = ['<div class="callout tip">']
+    first = paragraphs[0]
+    title = first[0] if isinstance(first, tuple) else first
     out.append(
-        '<p class="callout-title">%s%s</p>' % (CALLOUT_ICON, inline(paragraphs[0]))
+        '<p class="callout-title">%s%s</p>' % (CALLOUT_ICON, inline(title))
     )
     for paragraph in paragraphs[1:]:
-        out.append("<p>\n%s\n</p>" % inline(paragraph))
+        if isinstance(paragraph, tuple):
+            out.append(
+                '<pre class="shell"><code>%s</code></pre>' % code_body(paragraph[1])
+            )
+        else:
+            out.append("<p>\n%s\n</p>" % inline(paragraph))
     out.append("</div>")
     return "\n".join(out)
 
@@ -510,6 +599,9 @@ def page(meta, body, language, slug, date_label):
     chrome = chrome.replace("{{LANG_LABEL}}", words["LANG_LABEL"])
     chrome = chrome.replace("{{HTML_LANG}}", words["HTML_LANG"])
     chrome = chrome.replace("{{ROOT}}", words["ROOT"])
+    chrome = chrome.replace("{{ASSETS}}", words["ROOT"])
+    chrome = chrome.replace("{{CURRENT_DOCS}}", "")
+    chrome = chrome.replace("{{CURRENT_BLOG}}", ' aria-current="page"')
     for key in ("SKIP", "NAV_ARIA", "HOME", "DOCS", "BLOG", "LICENCE"):
         chrome = chrome.replace("{{%s}}" % key, words[key])
     return chrome
@@ -533,6 +625,81 @@ def main() -> int:
             print("  %s" % target.relative_to(ROOT))
     print("%d page(s) built" % built)
     return 0
+
+
+
+def code_body(lines):
+    """A code block — the comment lines in the class the pages already used."""
+    out = []
+    for line in lines:
+        escaped = html.escape(line, quote=False)
+        if line.lstrip().startswith("#"):
+            pad = line[: len(line) - len(line.lstrip())]
+            out.append(
+                '%s<span class="cmt">%s</span>'
+                % (html.escape(pad, quote=False), escaped[len(pad):])
+            )
+        else:
+            out.append(escaped)
+    return "\n".join(out)
+
+
+def directive_html(head, block):
+    """A `::: name` block — the parts the plain Markdown cannot say.
+
+    **endpoint** — one HTTP endpoint, as the card the API page draws.
+    **card** — one tile in a grid: the icon, the title, the text.
+    **lede** — a paragraph that introduces a section.
+    **html** — a piece of markup the Markdown has no word for.
+    """
+    name = head.split(" ", 1)[0].strip()
+    argument = head[len(name):].strip()
+    body = render(block)
+    if name == "endpoint":
+        method, _, path = argument.partition(" ")
+        return (
+            '<details class="endpoint">\n'
+            '<summary><span class="method %s">%s</span> '
+            '<span class="endpoint-path">%s</span></summary>\n'
+            '<div class="endpoint-body">\n%s\n</div>\n</details>'
+            % (method.lower(), inline(method), inline(path), body)
+        )
+    if name == "card":
+        style, _, argument = argument.partition(" ")
+        icon, _, title = argument.partition("|")
+        if style == "list":
+            # **The date and the reading time** — the post-list shows them
+            # above the title.
+            level = "h3"
+            if " " in icon:
+                level, _, icon = icon.partition(" ")
+            meta = ""
+            if body.startswith("<p class=\"post-meta\">"):
+                cut = body.index("</p>") + 4
+                meta, body = body[:cut], body[cut:].lstrip()
+            return (
+                '<li class="post-item">\n%s\n<%s>%s</%s>\n%s\n</li>'
+                % (meta, level, inline(title.strip()), level, body)
+            )
+        return (
+            "<li>\n"
+            '<div class="card-title">\n%s\n<h3>%s</h3>\n</div>\n%s\n</li>'
+            % (icons.icon(icon.strip()), inline(title.strip()), body)
+        )
+    if name == "meta":
+        pieces = argument.split("|")
+        date = pieces[0].strip() if pieces else ""
+        label = pieces[1].strip() if len(pieces) > 1 else ""
+        read = pieces[2].strip() if len(pieces) > 2 else ""
+        return (
+            '<p class="post-meta"><time datetime="%s">%s</time><span>%s</span></p>'
+            % (attribute(date), inline(label), inline(read))
+        )
+    if name == "lede":
+        return '<p class="lede">\n%s\n</p>' % body
+    if name == "html":
+        return body
+    raise ValueError("unknown directive: %s" % name)
 
 
 if __name__ == "__main__":
