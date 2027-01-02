@@ -309,8 +309,6 @@ SQLite.**
 > column** — because a slow read is one extra second each time you open the
 > panel, while the disk is money you have already spent and that never shrinks
 > back.
-> **If your disk is tight, read the "per page view" column, not the "summary"
-> column.**
 
 **SQLite is the fastest writer and the smallest in memory; the price is a
 panel that reads 15× slower, and no knob takes that back.**

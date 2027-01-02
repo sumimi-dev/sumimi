@@ -196,10 +196,10 @@ is exactly what the export is.
 **This one adds two rounds together:** SQLite's write at **5.3 µs/row** is
 this round's number and the export's **3.8 µs/row** comes from the round
 that measured the export — so the **9.1 µs/row** is an estimate, not one
-measurement. — against DuckDB's **19.6 µs/row** today. That is the whole
-trade in one line: **the two roads together are less than half of today's
-one.** **This is the second round's account (19.6 → 9.1); the one in
-section ③ is the first round's (30 → 9.5).**
+measurement, against DuckDB's **19.6 µs/row** today. That is the whole trade
+in one line: **the two roads together are less than half of today's one.**
+**This is the second round's account (19.6 → 9.1); the one in section ③ is
+the first round's (30 → 9.5).**
 
 **The mechanism behind both is the same sentence — the export is the
 checkpoint.**

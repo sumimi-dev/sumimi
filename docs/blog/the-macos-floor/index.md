@@ -60,7 +60,7 @@ first call. Either way it does not run.
 **When you see a `Symbol not found` for a `std::__1::` symbol, look at the C++ runtime's version
 before you look at your own code.**
 
-## Four layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away
+## Three layers, one cause: the missing symbol, the runtime borrowed from the wrong place, the floor that got away
 
 #
 **Three layers, one cause: the package links the host's runtime, and the

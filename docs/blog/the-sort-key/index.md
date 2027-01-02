@@ -51,8 +51,7 @@ write path, on one machine running DuckDB 2.0.1 (macOS / arm64).
 one.** That dataset is **999,890 visits and 2,439,233 page views** — one
 visit is **2.44 page views** on average. Every cost below is **per page
 view**, not per visit. Multiply your own traffic accordingly: if you are
-counting visits, multiply by 2.44 first. Every cost in this post is per page
-view, not per visit — if you count visits, multiply by 2.44 first.
+counting visits, multiply by 2.44 first.
 
 
 ## The number to start with: 8.5% of a Parquet shard

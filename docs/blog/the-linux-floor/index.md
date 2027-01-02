@@ -1,13 +1,12 @@
 ---
 title: Your program won't start on Debian 11 — the engine was compiled against a newer glibc that lacks the symbols
-description: Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.
+description: Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Three commands say if yours is too.
 nav: The Linux floor
 date: 2027-01-01
 date_label: 1 January 2027
 read: 9 min read
 lede: **On Debian 11 a program can fail before it starts, and the error names a symbol, not the line you got
-                wrong.** Below is the cause, the floor we measured, and the two commands that tell you
-                whether your own binary is affected.
+                wrong.** Below is the cause, the floor we measured, and the three commands that tell you whether your own binary is affected.
 ---
 
 - **Who is affected:** anyone who downloads one of our Linux binaries — the

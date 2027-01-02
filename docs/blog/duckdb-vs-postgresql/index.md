@@ -38,11 +38,11 @@ this is the database, and how much is the data?**
 
 This article answers it with one round of measurements on one dataset. The
 short version: **Look at the shape of your event table first, then at the
-engine.** The shape is worth more than the choice of engine, and the engine
-is worth more than any tuning. — the same rows, the same schema and the same
-report code take 22 times the disk in a row store, and read 16 times slower.
-Below are the numbers, the mechanism behind them, a table that turns them into
-*your* disk usage, and the two numbers that will decide your case.
+engine.** Change the shape first — it is the one you can edit yourself. The
+engine is worth more than any tuning. — the same rows, the same schema and the
+same report code take 22 times the disk in a row store, and read 16 times
+slower. Below are the numbers, the mechanism behind them, a table that turns
+them into *your* disk usage, and the two numbers that will decide your case.
 
 ## One dataset, seven stores, one round — every number below comes from it
 

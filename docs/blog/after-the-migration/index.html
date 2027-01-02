@@ -202,9 +202,6 @@ The same three id columns, before and after: how many bytes each one takes on a 
 <p>
 <strong>The supposedly expensive transformation is the cheap one.</strong> What was expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports never have to reach for a second table. So the useful question is never "can we afford to rewrite the ids" — it is "should the shape have been different".
 </p>
-<p>
-<strong>The expensive part of a migration is the shape, not the rewrite — 8.4 seconds for 7,344,377 rows.</strong>
-</p>
 <h2 id="where-the-imported-rows-land-the-cold-tier-not-the-hot-file">Where the imported rows land — the cold tier, not the hot file</h2>
 <p>
 Two words first: <strong>the hot tier</strong> is the recent days (living in one DuckDB file), and <strong>the cold tier</strong> is the older history (stored as Parquet shards, a Parquet shard being one file in the Parquet format). <strong>The imported rows land in the cold tier</strong> — they are not pushed into that hot file, they sit where the old rows sit. <strong>Iceberg is a standard for the table format</strong> (in the way Parquet is a format for the data files, Iceberg says what a <em>table</em> looks like: which columns it has and what each column's field id is); landing as a standard Iceberg table means <strong>it is not our private format</strong> and other tools can read it.
@@ -213,7 +210,7 @@ Two words first: <strong>the hot tier</strong> is the recent days (living in one
 <strong>Where exactly:</strong> <code>sumimi/data.duckdb.cold/v20/&lt;site&gt;/iceberg/website_event/data/</code> — under the site's own directory in the cold tier, in the Iceberg table's <code>data/</code> folder, with the metadata beside it. <strong>The version level (<code>v20</code>) is the schema version</strong>, so a future schema change starts a cold tier of its own rather than mixing two schemas in one directory.
 </p>
 <p>
-And <strong>the product's path has no "convert the Parquet into a DuckDB file" step</strong>: the imported rows go where old rows go — the cold tier — and the hot tier's file does not hold them. <strong>What that means for you: your reports read across two places</strong> (the hot tier and the cold tier), so a read is slower than it would be with everything in the hot tier — <strong>the reads of the cold tier measure slower</strong> (a summary goes from 87 ms to 114 ms). The whole thing is one command, and it reads your umami database directly — but take umami's own snapshot first, because the ids are rewritten and there is no way back.
+And <strong>the import path has no "convert the Parquet into a DuckDB file" step</strong>: the imported rows go where old rows go — the cold tier — and the hot tier's file does not hold them. <strong>What that means for you: your reports read across two places</strong> (the hot tier and the cold tier), so a read is slower than it would be with everything in the hot tier — <strong>the reads of the cold tier measure slower</strong> (a summary goes from 87 ms to 114 ms). The whole thing is one command, and it reads your umami database directly — but take umami's own snapshot first, because the ids are rewritten and there is no way back.
 </p>
 <h2 id="what-the-same-data-weighs-against-umamis-live-database-418-smaller">What the same data weighs against umami's live database — 41.8× smaller</h2>
 <p>

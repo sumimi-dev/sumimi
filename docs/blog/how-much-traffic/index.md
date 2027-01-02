@@ -1,5 +1,5 @@
 ---
-title: A 512 MB VPS takes 8 000 requests a second — run it at that
+title: A 512 MB VPS does about 8 000 requests a second — set the gate to that
 description: 20 000 requests a second on a 512 MB box — 182 MB of the promised 256 MB — and about 8 000 over a real network on one core.
 nav: How much traffic
 date: 2026-11-09
@@ -7,7 +7,8 @@ date_label: 9 November 2026
 read: 9 min read
 lede: **A 512 MB, 1 vCPU box takes about 8 000 requests a second over a real network,
                 and the memory it needs for that is 182 MB of the 256 MB Sumimi promises.**
-                That 182 MB was measured on a 2 vCPU Linux machine at 20 000 requests a second, where
+                That 182 MB was measured on a 2 vCPU Linux machine at 20 000 requests a second over
+                the loopback, where
                 the peak stops growing: 110 MB at 5 000, 115 MB at 10 000, 182 MB at 20 000 and
                 182 MB at 40 000. The single-core ceiling is derived from that measurement — about
                 10 000/s — and the network takes about a fifth of the memory, which is why 8 000/s is

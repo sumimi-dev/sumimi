@@ -191,8 +191,7 @@ expensive was the **shape** — and we paid it knowingly, because the reports
 never have to reach for a second table. So the useful question is never "can
 we afford to rewrite the ids" — it is "should the shape have been different".
 
-**The expensive part of a migration is the shape, not the rewrite — 8.4
-seconds for 7,344,377 rows.**
+
 
 ## Where the imported rows land — the cold tier, not the hot file
 
@@ -211,7 +210,7 @@ the Iceberg table's `data/` folder, with the metadata beside it. **The version
 level (`v20`) is the schema version**, so a future schema change starts a cold
 tier of its own rather than mixing two schemas in one directory.
 
-And **the product's path has no "convert the Parquet into a DuckDB file"
+And **the import path has no "convert the Parquet into a DuckDB file"
 step**: the imported rows go where old rows go — the cold tier — and the hot
 tier's file does not hold them. **What that means for you: your reports read
 across two places** (the hot tier and the cold tier), so a read is slower

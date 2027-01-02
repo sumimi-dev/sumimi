@@ -126,7 +126,7 @@ Both architectures behaved the same way: arm64 failed natively, x86_64 failed un
 <p>
 <strong>When you see a <code>Symbol not found</code> for a <code>std::__1::</code> symbol, look at the C++ runtime's version before you look at your own code.</strong>
 </p>
-<h2 id="four-layers-the-missing-symbol-the-runtime-borrowed-from-the-wrong-place-the-floor-that-got-away">Four layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away</h2>
+<h2 id="three-layers-one-cause-the-missing-symbol-the-runtime-borrowed-from-the-wrong-place-the-floor-that-got-away">Three layers, one cause: the missing symbol, the runtime borrowed from the wrong place, the floor that got away</h2>
 <p>
 # <strong>Three layers, one cause: the package links the host's runtime, and the host's runtime decides the oldest macOS it runs on.</strong> The <code>minos 15.0</code> the package writes is not the version it can actually run on — a build machine is newer than the user's, and that hides a whole class of defects.
 </p>

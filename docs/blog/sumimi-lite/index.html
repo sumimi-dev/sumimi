@@ -216,7 +216,7 @@ Every knob on DuckDB's side of the mode, and what it buys per row. <strong>This 
 <strong>Compression is not that account</strong>, and <strong>the knobs only buy 27%</strong> — so <strong>SQLite is still 3.7× faster</strong> than DuckDB as it runs today (19.6 against 5.3 µs/row), or <strong>2.7× faster</strong> than the WAL knob turned (14.4 against 5.3). <strong>To get faster you have to move the checkpoint off the write path</strong>, which is exactly what the export is.
 </p>
 <p>
-<strong>This one adds two rounds together:</strong> SQLite's write at <strong>5.3 µs/row</strong> is this round's number and the export's <strong>3.8 µs/row</strong> comes from the round that measured the export — so the <strong>9.1 µs/row</strong> is an estimate, not one measurement. — against DuckDB's <strong>19.6 µs/row</strong> today. That is the whole trade in one line: <strong>the two roads together are less than half of today's one.</strong> <strong>This is the second round's account (19.6 → 9.1); the one in section ③ is the first round's (30 → 9.5).</strong>
+<strong>This one adds two rounds together:</strong> SQLite's write at <strong>5.3 µs/row</strong> is this round's number and the export's <strong>3.8 µs/row</strong> comes from the round that measured the export — so the <strong>9.1 µs/row</strong> is an estimate, not one measurement, against DuckDB's <strong>19.6 µs/row</strong> today. That is the whole trade in one line: <strong>the two roads together are less than half of today's one.</strong> <strong>This is the second round's account (19.6 → 9.1); the one in section ③ is the first round's (30 → 9.5).</strong>
 </p>
 <p>
 <strong>The mechanism behind both is the same sentence — the export is the checkpoint.</strong>

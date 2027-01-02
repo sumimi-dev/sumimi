@@ -227,7 +227,7 @@ are the three costs of the index: disk, write throughput, and query time.
 
 | The table | The disk | The write | The query |
 | --- | --- | --- | --- |
-| with a primary key | +1.0 MB (+10.5 B per page view) | +9% | the same (0.92–1.07× — within the ±8% measurement noise, consistent with the 0.92–1.07× spread) |
+| with a primary key | +1.0 MB (+10.5 B per page view) | +9% | the same (0.92–1.07×, inside the ±8% measurement noise) |
 | without one | — | — | the same |
 
 In plain words: the index costs 1 MB of disk and 9% of the write throughput,
