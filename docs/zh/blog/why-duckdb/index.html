@@ -262,7 +262,7 @@ DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min �
 <li><strong>用文件代替服务器。</strong> 引擎就是盘上的一个文件，于是没有东西要装、要加固、要备份，也不会跑到内存不够。</li>
 </ul>
 <p>
-三个决定加起来：<strong>每天一百万次浏览，一年占 18 GB 而不是 510 GB</strong>；面板也用毫秒回答。
+三个决定加起来：<strong>每天一百万次浏览，一年占 18 GB 而不是 510 GB</strong>；面板也用毫秒回答（8.3 ms 对 SQLite 的 234.7 ms）。
 </p>
 <p>
 一句话记住：<strong>85 倍是列存与索引一起给的</strong> —— 不是压缩，也不是单靠列式布局。<strong>在固定数据集上，索引占 PostgreSQL 空间的 68%</strong>；边际成本那一轮的索引占比没有单独量。

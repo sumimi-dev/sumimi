@@ -20,7 +20,7 @@ lede: **A sort key is the cheapest thing in a database to change** — it is one
   dataset of 2,767,665 rows, and the last section hands you three commands that
   name your case.
 
-So start with the format, not with the key. The [last section](#what-you-can-check-yourself) is three commands and a
+So start with the format, not with the key. The [last section](#start-now-three-commands) is three commands and a
 directory listing — it is the part that tells you which of the two you have.
 
 ## What a sort key actually is
@@ -514,7 +514,7 @@ you need to buy.**
 
 - **One dataset, one machine**: 2,767,665 rows · 56 columns · three sites ·
   DuckDB 2.0.1 (macOS / arm64).
-- **Two rounds, and they are named where they appear**: the key-change round
+- **Three rounds, and they are named where they appear**: the key-change round
   (55.7 MB → 50.6 MB, ClickHouse 80.0 MB at 28.9 B/row) and the four-way
   comparison (55.7 MB, 65.7 MB, 121.4 MB, 50.8 MB). The two share the dataset
   but not the schema, so they are not comparable line by line.
@@ -551,7 +551,7 @@ sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb
 
 That one measures the file against the data inside it, and rewrites it only
 when there is something to take. The key, the cold tier and the batch size are
-all in [the section above](#what-you-can-check-yourself).
+all in [the last section](#start-now-three-commands).
 
 **Run the listing and the compaction before you change anything: the format
 decides whether the key is worth 8% or 1.6%, and one file decides how much of

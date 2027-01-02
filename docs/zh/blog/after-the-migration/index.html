@@ -289,7 +289,7 @@
 <h3 id="二-搬完拿什么验">二 · 搬完拿什么验</h3>
 <ul>
 <li><strong>数要逐项相同</strong>：<code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> 给出的浏览数、访客数、访问数、跳出数、平均时长，要与 umami 面板上的<strong>一样</strong>。我们量过的那一份：2,878,342 次浏览 · 642,990 位访客 · 1,350,876 次访问 · 990,269 次跳出 · 平均 53.58 秒。</li>
-<li><strong>抽查一个站</strong>：<code>sumimi websites</code> 列出所有站 id，<strong>每一个站都该与 umami 那边对得上</strong>（我们量过的那份是八个站逐项相同）。</li>
+<li><strong>抽查每一个站</strong>：<code>sumimi websites</code> 列出所有站 id，<strong>每一个站都该与 umami 那边对得上</strong>（我们量过的那份是八个站逐项相同）。</li>
 <li><strong>看盘</strong>：<code>du -sh</code> 一下实例目录里的冷层目录。<strong>导入这条路写的是 ZSTD，所以这一篇里的那个数就是你该拿到的数</strong> —— 不用再往上加。</li>
 <li><strong>属性要自己验</strong>：<strong>这一块我们没有测过</strong>（那份 umami 库的 <code>event_data</code> 是 0 行）。<strong>你的库如果有属性，搬完自己核一遍</strong> —— 这是你最该自己检查的一项。</li>
 </ul>

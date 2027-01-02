@@ -136,7 +136,7 @@
 说成人话：分片小了 <strong>8.5%</strong>，而一次访问的行从 76% 的时候散着，变成 <strong>99.9%</strong> 的时候挨着。数据本身一点没变，变的只是顺序。
 </p>
 <p>
-<strong>那两行要分开读 —— 它们来自两轮不同的量测。</strong>前两行是<strong>键实验那一轮</strong>：同一个写器、同一个格式，只改行的顺序，量的是键实验那份数据。第三行（整个实例）是 <strong>同一把键的改动</strong>：同一个实例在后面一轮用产品现在的 schema、连归档作业自己的 Parquet 分片一起重新量了一次。<strong>两轮共享同一份数据，但不共享 schema，所以实例那一行不能拿分片那几行去减。</strong>特别是，<strong>55.7 MB 到 50.6 MB 是 −9.2%</strong>，而它<em>不是</em>分片那个 8.5%：分片那个数是单看改键，而实例那个数还带着两轮之间的 schema 变化。
+<strong>那两行要分开读 —— 它们来自两轮不同的量测。</strong>前两行是<strong>键实验那一轮</strong>：同一个写器、同一个格式，只改行的顺序，量的是键实验那份数据。第三行（整个实例）是 <strong>同一把键的改动</strong>：同一个实例在后面一轮用产品现在的 schema、连归档作业自己的 Parquet 分片一起重新量了一次。<strong>三轮共享同一份数据，但不共享 schema，所以实例那一行不能拿分片那几行去减。</strong>特别是，<strong>55.7 MB 到 50.6 MB 是 −9.2%</strong>，而它<em>不是</em>分片那个 8.5%：分片那个数是单看改键，而实例那个数还带着两轮之间的 schema 变化。
 </p>
 <p>
 值得看的是实例那一行：<strong>55.7 MB 对 50.6 MB</strong> —— 存储这件事到这儿就收口了。ClickHouse 不在这张表里，因为它跟这张表不可比：量改键那一轮里，ClickHouse 自己的文件是 <strong>80.0 MB</strong>，那一轮在下面有它自己的位置。
@@ -434,7 +434,7 @@ find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></p
 </p>
 <pre><code class="language-bash">sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code></pre>
 <p>
-那一条把文件跟里面的数据比一比，只在有东西可收的时候才重写。键、冷层与批的大小都在 <a href="#现在就用三条命令">上面那一节</a>。
+那一条把文件跟里面的数据比一比，只在有东西可收的时候才重写。键、冷层与批的大小都在 <a href="#现在就用三条命令">最后一节</a>。
 </p>
 <p>
 <strong>先跑目录列举与压缩，再动任何东西：格式决定这把键值 8% 还是 1.6%，一个文件决定你的盘上有多少是死空间。</strong>

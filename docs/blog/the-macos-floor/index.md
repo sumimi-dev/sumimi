@@ -144,9 +144,8 @@ Two details caused the misreading:
   Darwin 25. When a tool prints "25.5", that is the kernel of macOS 26; there is
   no macOS 25.
 
-**We support macOS 15 and newer; macOS 16 through 25 never existed, and macOS
-15 is Darwin 24.** We support macOS 15 and newer; macOS 14 and older are not
-supported.
+**macOS 16 through 25 never existed, and macOS 15 is Darwin 24.** We support
+macOS 15 and newer; macOS 14 and older are not supported.
 
 ## What the fix costs: 408 KB, and nothing else moves
 

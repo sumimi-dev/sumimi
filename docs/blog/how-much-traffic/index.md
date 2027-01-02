@@ -516,8 +516,8 @@ Here is the whole thing, with the caveats attached:
   day — at the 21 bytes a view our DuckDB tier needs (with the cold tier folding
   the history into Parquet; the same traffic was 30 GB a day at 23 bytes), that
   is **about 27 GB a day** of rows, or 10 TB a year. Keep the history you
-  want, let the retention window and `sumimi prune` do the rest, and keep a backup.The full
-  method, the four limits and the tables are in the [memory and capacity](/memory/) reference; the
+  want, let the retention window and `sumimi prune` do the rest, and keep a backup. The
+  full method, the four limits and the tables are in the [memory and capacity](/memory/) reference; the
 raw reports are published in [benchmarks/](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) — including the ones that did not come out
 the way we expected.
 

@@ -292,12 +292,7 @@ sumimi summary &lt;site&gt; --from 365d</code></pre>
 <h3 id="三-我该做什么决定">三 · 我该做什么决定</h3>
 <ul>
 <li><strong>盘紧：先开冷层</strong>（省 58% 的行存储），见 <a href="/zh/blog/why-four-backends/">四个存储后端</a> 那一篇的「怎么把冷层打开」。<strong>那通常比换引擎划算得多。</strong></li>
-<li><strong>要做按属性的筛选：记住 v0.7 那一处亏的</strong>：属性过滤从 0.6 ms 变成 6.5 ms（因为属性现在住在事实表那一列里）。**不打算按属性筛的话，这一处对你没有影响。</li>
-</ul>
-<p>
-**
-</p>
-<ul>
+<li><strong>要做按属性的筛选：记住 v0.7 那一处亏的</strong>：属性过滤从 0.6 ms 变成 6.5 ms（因为属性现在住在事实表那一列里）。<strong>不打算按属性筛的话，这一处对你没有影响。</strong></li>
 <li><strong>嫌读慢，就别等 v0.9</strong>：它还没发布，也没有可测的加速倍数。<strong>今天能立刻做的是换 ClickHouse</strong>（summary 快 4.3 倍，写入慢 12 倍），或者开冷层但接受读变慢 —— <strong>两件都是明码标价的交易。</strong></li>
 <li><strong>想知道每一版还欠什么</strong>：每一版的发布说明里都带着它自己的数，在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/releases">Releases</a> 里。</li>
 </ul>
