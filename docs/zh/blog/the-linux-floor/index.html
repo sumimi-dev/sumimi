@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号</title>
+<title>Debian 11 上程序起不来？那份预编译引擎在更新的 glibc 上编过，缺符号</title>
 <meta name="description" content="我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-linux-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号">
+<meta property="og:title" content="Debian 11 上程序起不来？那份预编译引擎在更新的 glibc 上编过，缺符号">
 <meta property="og:description" content="我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-linux-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号">
+<meta name="twitter:title" content="Debian 11 上程序起不来？那份预编译引擎在更新的 glibc 上编过，缺符号">
 <meta name="twitter:description" content="我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号", "description": "我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。", "url": "https://sumimi.dev/zh/blog/the-linux-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-linux-floor/"}, "datePublished": "2027-01-01", "dateModified": "2027-01-01", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号", "item": "https://sumimi.dev/zh/blog/the-linux-floor/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Debian 11 上程序起不来？那份预编译引擎在更新的 glibc 上编过，缺符号", "description": "我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。", "url": "https://sumimi.dev/zh/blog/the-linux-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-linux-floor/"}, "datePublished": "2027-01-01", "dateModified": "2027-01-01", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "Debian 11 上程序起不来？那份预编译引擎在更新的 glibc 上编过，缺符号", "item": "https://sumimi.dev/zh/blog/the-linux-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-linux-floor/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-linux-floor/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-linux-floor/">
@@ -58,10 +58,34 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">博客</p>
+<nav class="rail-nav" aria-label="博客">
+<p class="rail-group">从这里开始</p>
+<a href="../the-retrospective/">复盘：六条主张</a>
+<a href="../why-duckdb/">为什么是 DuckDB</a>
+<a href="../how-much-traffic/">小机器能接多少流量</a>
+<p class="rail-group">存储</p>
+<a href="../the-sort-key/">排序键</a>
+<a href="../where-the-properties-live/">事件属性放哪</a>
+<a href="../duckdb-compression/">压缩旋钮</a>
+<a href="../version-by-version/">每一版省了多少</a>
+<a href="../after-the-migration/">把 umami 的库搬过来</a>
+<a href="../leaving-umami/">离开 umami</a>
+<p class="rail-group">引擎与后端</p>
+<a href="../duckdb-vs-postgresql/">DuckDB 对 PostgreSQL</a>
+<a href="../why-four-backends/">四个存储后端</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">两条底线</p>
+<a href="../the-linux-floor/" aria-current="page">Linux 的底线</a>
+<a href="../the-macos-floor/">macOS 的底线</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2027-01-01">2027 年 1 月 1 日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号</h1>
+      <h1 class="page-title">Debian 11 上程序起不来？那份预编译引擎在更新的 glibc 上编过，缺符号</h1>
       <p class="page-lede">
 <strong>在 Debian 11 上，一个程序可以在还没开始跑之前就失败，而报错指的是一个符号，不是你写错的那一行。</strong>下面说清原因、量出底线，并给你两条命令，判断你自己的二进制有没有这个问题。
       </p>
@@ -233,6 +257,7 @@ cd sumimi &amp;&amp; cargo build --release
 <strong>关于这篇。</strong>文里每个数都是在 v0.25.0 发布的产物与镜像上量的：Linux 二进制从发布页下载，失败在 Debian 11（glibc 2.31）与 Debian 12（glibc 2.36）的容器里复现，而要求是用 <code>objdump -T</code> 从二进制里读出来的。跟踪在 <a href="https://github.com/sumimi-dev/mneme/issues/531">mneme #531</a>；引擎包在 <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a>；macOS 那一段是 <a href="/zh/blog/the-macos-floor/">macOS 底线</a>。第三方的名字只是提及。
     </p>
 
+    </div>
   </div>
 </main>
 

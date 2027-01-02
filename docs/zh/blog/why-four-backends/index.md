@@ -1,6 +1,7 @@
 ---
-title: 同一批行装进四个数据库：DuckDB 的盘比 PostgreSQL 少 21.9 倍
+title: 同一批行装进四个数据库，DuckDB 的盘比 PostgreSQL 少 21.9 倍
 description: 同一批行装进四个引擎：盘上 50.8 MB 对 1,110.6 MB（21.9 倍），summary 快 4.3 倍对慢 15 倍。每个后端要你付什么代价。
+nav: 四个存储后端
 date: 2026-12-02
 date_label: 2026 年 12 月 2 日
 read: 约 10 分钟

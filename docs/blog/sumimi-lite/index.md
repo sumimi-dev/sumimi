@@ -1,6 +1,7 @@
 ---
-title: SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower — your read/write ratio says which side to fix
+title: SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower
 description: SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.
+nav: SQLite + Parquet
 date: 2026-12-02
 date_label: 2 December 2026
 read: 10 min read

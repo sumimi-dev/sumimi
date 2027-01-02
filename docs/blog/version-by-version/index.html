@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost</title>
+<title>Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)</title>
 <meta name="description" content="Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.">
 <link rel="canonical" href="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost">
+<meta property="og:title" content="Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)">
 <meta property="og:description" content="Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.">
 <meta property="og:url" content="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost">
+<meta name="twitter:title" content="Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)">
 <meta name="twitter:description" content="Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost", "description": "Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)", "description": "Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/version-by-version/">
@@ -58,10 +58,34 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">Blog</p>
+<nav class="rail-nav" aria-label="Blog">
+<p class="rail-group">Start here</p>
+<a href="../the-retrospective/">The retrospective</a>
+<a href="../why-duckdb/">Why DuckDB</a>
+<a href="../how-much-traffic/">How much traffic</a>
+<p class="rail-group">Storage</p>
+<a href="../the-sort-key/">The sort key</a>
+<a href="../where-the-properties-live/">Where the properties live</a>
+<a href="../duckdb-compression/">The compression knobs</a>
+<a href="../version-by-version/" aria-current="page">Version by version</a>
+<a href="../after-the-migration/">Moving umami across</a>
+<a href="../leaving-umami/">Leaving umami</a>
+<p class="rail-group">Engines and backends</p>
+<a href="../duckdb-vs-postgresql/">DuckDB vs PostgreSQL</a>
+<a href="../why-four-backends/">The four backends</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">The floors</p>
+<a href="../the-linux-floor/">The Linux floor</a>
+<a href="../the-macos-floor/">The macOS floor</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
-      <h1 class="page-title">The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost</h1>
+      <h1 class="page-title">Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)</h1>
       <p class="page-lede">
 <strong>Between v0.5 and v0.8 every release changed one thing about the shape of the data (v0.8 changed more than one), and each change was measured before it was made: on the same traffic and the same disk the event row went from 44.44 bytes to 16.26 bytes, −63%.</strong> This is the running ledger of that: <strong>v0.5 → v0.8</strong>, five versions, the bytes each one took off the disk and the price each one charged — including the change that made things worse. <strong>The version you are running today you can look up yourself</strong>: every row carries it in the <code>ver</code> column (the same column this page keeps coming back to).
       </p>
@@ -281,6 +305,7 @@ So: run the three commands today, divide the disk by the page views, and compare
 Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the Apache-2.0 licence. Third-party names are referenced nominatively.
     </p>
 
+    </div>
   </div>
 </main>
 

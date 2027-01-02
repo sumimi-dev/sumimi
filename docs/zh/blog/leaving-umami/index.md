@@ -1,6 +1,7 @@
 ---
-title: Postgres 的盘只写满不回收 —— 同一块盘现在装得下七十二年的历史
+title: Postgres 的盘只写满不回收；同一块盘现在装得下七十二年的历史
 description: Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下七十二年的历史。
+nav: 离开 umami
 date: 2026-11-05
 date_label: 2026 年 11 月 5 日
 read: 约 7 分钟

@@ -1,6 +1,7 @@
 ---
 title: One page view costs 4 750 bytes on PostgreSQL and 55.6 on DuckDB — 50–85× more history on the same disk
 description: The same rows in two engines: 4 750 bytes per page view on PostgreSQL, 55.6 bytes on DuckDB — 85× on synthetic data, about 50× on a real site.
+nav: Why DuckDB
 date: 2026-11-06
 date_label: 6 November 2026
 read: 9 min read

@@ -1,6 +1,7 @@
 ---
-title: 一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍
+title: 一条命令把 umami 的库搬过来，落到盘上小 41.8 倍
 description: 真的 umami 实例上量出来的迁移结果：搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。三个杠杆给出 +163 MB、−133 MB 与 −202 MB。
+nav: 把 umami 的库搬过来
 date: 2026-12-03
 date_label: 2026 年 12 月 3 日
 read: 约 9 分钟

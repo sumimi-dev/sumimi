@@ -1,6 +1,7 @@
 ---
-title: A 512 MB VPS takes 8 000 requests a second — that is the number to run it at
+title: A 512 MB VPS takes 8 000 requests a second — run it at that
 description: 20 000 requests a second on a 512 MB box, 8 000 over a real network on one core: the measured answer, the memory rule, and two measurement traps.
+nav: How much traffic
 date: 2026-11-07
 date_label: 9 November 2026
 read: 9 min read

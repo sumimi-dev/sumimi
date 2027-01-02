@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DuckDB&#x27;s own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more</title>
+<title>Don&#x27;t tune DuckDB&#x27;s compression — the timestamp unit is worth 9.2%</title>
 <meta name="description" content="DuckDB compression, measured on 51 columns: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
 <link rel="canonical" href="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="DuckDB&#x27;s own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more">
+<meta property="og:title" content="Don&#x27;t tune DuckDB&#x27;s compression — the timestamp unit is worth 9.2%">
 <meta property="og:description" content="DuckDB compression, measured on 51 columns: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
 <meta property="og:url" content="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DuckDB&#x27;s own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more">
+<meta name="twitter:title" content="Don&#x27;t tune DuckDB&#x27;s compression — the timestamp unit is worth 9.2%">
 <meta name="twitter:description" content="DuckDB compression, measured on 51 columns: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DuckDB's own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more", "description": "DuckDB compression, measured on 51 columns: naming a method never beat the engine's own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "DuckDB's own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more", "item": "https://sumimi.dev/blog/duckdb-compression/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Don't tune DuckDB's compression — the timestamp unit is worth 9.2%", "description": "DuckDB compression, measured on 51 columns: naming a method never beat the engine's own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Don't tune DuckDB's compression — the timestamp unit is worth 9.2%", "item": "https://sumimi.dev/blog/duckdb-compression/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-compression/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-compression/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-compression/">
@@ -58,10 +58,34 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">Blog</p>
+<nav class="rail-nav" aria-label="Blog">
+<p class="rail-group">Start here</p>
+<a href="../the-retrospective/">The retrospective</a>
+<a href="../why-duckdb/">Why DuckDB</a>
+<a href="../how-much-traffic/">How much traffic</a>
+<p class="rail-group">Storage</p>
+<a href="../the-sort-key/">The sort key</a>
+<a href="../where-the-properties-live/">Where the properties live</a>
+<a href="../duckdb-compression/" aria-current="page">The compression knobs</a>
+<a href="../version-by-version/">Version by version</a>
+<a href="../after-the-migration/">Moving umami across</a>
+<a href="../leaving-umami/">Leaving umami</a>
+<p class="rail-group">Engines and backends</p>
+<a href="../duckdb-vs-postgresql/">DuckDB vs PostgreSQL</a>
+<a href="../why-four-backends/">The four backends</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">The floors</p>
+<a href="../the-linux-floor/">The Linux floor</a>
+<a href="../the-macos-floor/">The macOS floor</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">DuckDB&#x27;s own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more</h1>
+      <h1 class="page-title">Don&#x27;t tune DuckDB&#x27;s compression — the timestamp unit is worth 9.2%</h1>
       <p class="page-lede">
 <strong>Naming a DuckDB compression method never beat the engine — on all 51 columns where a comparison was possible.</strong> On the string columns the engine's own automatic pick was <strong>8× smaller than the only one you can write by hand</strong>, and on the timestamps and the UUIDs the best method you can name only tied it. The one lever that works is <strong>the unit of your timestamps</strong>: <code>TIMESTAMP_MS</code> instead of <code>TIMESTAMP</code> takes 9.2% off the instance, and no query got slower.
       </p>
@@ -297,6 +321,7 @@ duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duck
 Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the Apache-2.0 licence. Third-party names are referenced nominatively.
     </p>
 
+    </div>
   </div>
 </main>
 

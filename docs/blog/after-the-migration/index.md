@@ -1,6 +1,7 @@
 ---
-title: One command moves your umami database across — it lands 41.8× smaller on disk
+title: One command moves your umami database across, and it lands 41.8× smaller on disk
 description: A migrated umami database, measured on a real instance: 43% smaller than umami's own tables, and 41.8× smaller than the live database it came from.
+nav: Moving umami across
 date: 2026-12-03
 date_label: 3 December 2026
 read: 9 min read

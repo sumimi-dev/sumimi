@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>One command moves your umami database across — it lands 41.8× smaller on disk</title>
+<title>One command moves your umami database across, and it lands 41.8× smaller on disk</title>
 <meta name="description" content="A migrated umami database, measured on a real instance: 43% smaller than umami&#x27;s own tables, and 41.8× smaller than the live database it came from.">
 <link rel="canonical" href="https://sumimi.dev/blog/after-the-migration/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="One command moves your umami database across — it lands 41.8× smaller on disk">
+<meta property="og:title" content="One command moves your umami database across, and it lands 41.8× smaller on disk">
 <meta property="og:description" content="A migrated umami database, measured on a real instance: 43% smaller than umami&#x27;s own tables, and 41.8× smaller than the live database it came from.">
 <meta property="og:url" content="https://sumimi.dev/blog/after-the-migration/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="One command moves your umami database across — it lands 41.8× smaller on disk">
+<meta name="twitter:title" content="One command moves your umami database across, and it lands 41.8× smaller on disk">
 <meta name="twitter:description" content="A migrated umami database, measured on a real instance: 43% smaller than umami&#x27;s own tables, and 41.8× smaller than the live database it came from.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "One command moves your umami database across — it lands 41.8× smaller on disk", "description": "A migrated umami database, measured on a real instance: 43% smaller than umami's own tables, and 41.8× smaller than the live database it came from.", "url": "https://sumimi.dev/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "One command moves your umami database across — it lands 41.8× smaller on disk", "item": "https://sumimi.dev/blog/after-the-migration/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "One command moves your umami database across, and it lands 41.8× smaller on disk", "description": "A migrated umami database, measured on a real instance: 43% smaller than umami's own tables, and 41.8× smaller than the live database it came from.", "url": "https://sumimi.dev/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "One command moves your umami database across, and it lands 41.8× smaller on disk", "item": "https://sumimi.dev/blog/after-the-migration/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/after-the-migration/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/after-the-migration/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/after-the-migration/">
@@ -58,10 +58,34 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">Blog</p>
+<nav class="rail-nav" aria-label="Blog">
+<p class="rail-group">Start here</p>
+<a href="../the-retrospective/">The retrospective</a>
+<a href="../why-duckdb/">Why DuckDB</a>
+<a href="../how-much-traffic/">How much traffic</a>
+<p class="rail-group">Storage</p>
+<a href="../the-sort-key/">The sort key</a>
+<a href="../where-the-properties-live/">Where the properties live</a>
+<a href="../duckdb-compression/">The compression knobs</a>
+<a href="../version-by-version/">Version by version</a>
+<a href="../after-the-migration/" aria-current="page">Moving umami across</a>
+<a href="../leaving-umami/">Leaving umami</a>
+<p class="rail-group">Engines and backends</p>
+<a href="../duckdb-vs-postgresql/">DuckDB vs PostgreSQL</a>
+<a href="../why-four-backends/">The four backends</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">The floors</p>
+<a href="../the-linux-floor/">The Linux floor</a>
+<a href="../the-macos-floor/">The macOS floor</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">One command moves your umami database across — it lands 41.8× smaller on disk</h1>
+      <h1 class="page-title">One command moves your umami database across, and it lands 41.8× smaller on disk</h1>
       <p class="page-lede">
 <strong>Your umami history comes with you, and it lands 41.8× smaller on disk — one command, 55 seconds, and umami keeps serving while it runs.</strong> Measured on a real three-and-a-half-year umami instance: eight sites, 7,344,377 events, a live PostgreSQL 15.20 database of 12,963,655,015 B that became 310,253,706 B of Parquet shards (one file in the Parquet format) in our cold tier (the layer the history lives in).
       </p>
@@ -298,6 +322,7 @@ It reads your source database, computes the shape, writes the rows into the inst
 Sumimi / 数咪咪 is an independent open-source project. It is an open-source alternative to Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the Apache-2.0 licence. Third-party names are referenced nominatively.
     </p>
 
+    </div>
   </div>
 </main>
 

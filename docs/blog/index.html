@@ -52,7 +52,31 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">Blog</p>
+<nav class="rail-nav" aria-label="Blog">
+<p class="rail-group">Start here</p>
+<a href="the-retrospective/">The retrospective</a>
+<a href="why-duckdb/">Why DuckDB</a>
+<a href="how-much-traffic/">How much traffic</a>
+<p class="rail-group">Storage</p>
+<a href="the-sort-key/">The sort key</a>
+<a href="where-the-properties-live/">Where the properties live</a>
+<a href="duckdb-compression/">The compression knobs</a>
+<a href="version-by-version/">Version by version</a>
+<a href="after-the-migration/">Moving umami across</a>
+<a href="leaving-umami/">Leaving umami</a>
+<p class="rail-group">Engines and backends</p>
+<a href="duckdb-vs-postgresql/">DuckDB vs PostgreSQL</a>
+<a href="why-four-backends/">The four backends</a>
+<a href="sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">The floors</p>
+<a href="the-linux-floor/">The Linux floor</a>
+<a href="the-macos-floor/">The macOS floor</a>
+</nav>
+</aside>
 
     <h1 class="page-title">Blog — storage measurements for a small VPS</h1>
     <p><a href="../zh/blog/" lang="zh-CN">中文版</a></p>
@@ -66,7 +90,7 @@
 
 <h2>Where to start</h2>
 <p>
-  Thirteen posts, arranged newest first. If you want to be walked through it, read
+  Fourteen posts, arranged newest first. If you want to be walked through it, read
   them in this order instead — and the order is by <strong>the question you
   have</strong>, not by the date.
 </p>
@@ -136,7 +160,7 @@
 <ul class="post-list">
   <li class="post-item">
     <p class="post-meta"><time datetime="2027-01-01">1 January 2027</time><span>9 min read</span></p>
-    <h2><a href="the-linux-floor/">Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc, and that one lacks the symbols</a></h2>
+    <h2><a href="the-linux-floor/">Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc</a></h2>
     <p>
       <strong>After reading it you will know</strong> whether this affects you at all, why a
       program built against our published engine refuses to start on an older Linux, what
@@ -145,7 +169,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>9 min read</span></p>
-    <h2><a href="the-macos-floor/">Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime, and that one lacks a symbol</a></h2>
+    <h2><a href="the-macos-floor/">Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime</a></h2>
     <p>
       <strong>After reading it you will know</strong> whether this affects you at all, why a
       program built against our published engine refuses to start on macOS 15, what the fix
@@ -163,7 +187,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-04">4 December 2026</time><span>12 min read</span></p>
-    <h2><a href="the-sort-key/">One clause shrinks Parquet history by 8.5% — in DuckDB&#x27;s own file the same key is worth 1.6%</a></h2>
+    <h2><a href="the-sort-key/">One clause shrinks Parquet history by 8.5% — the same key is worth 1.6% in DuckDB&#x27;s own file</a></h2>
     <p>
       <strong>After reading it you will know</strong> whether the order your rows are
       written in is worth changing where your history lives, and how to find out which
@@ -181,7 +205,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>9 min read</span></p>
-    <h2><a href="after-the-migration/">One command moves your umami database across — it lands 41.8× smaller on disk</a></h2>
+    <h2><a href="after-the-migration/">One command moves your umami database across, and it lands 41.8× smaller on disk</a></h2>
     <p>
       <strong>After reading it you will know</strong> what your umami database weighs
       before you move it, after each step, and at the end — and which three levers
@@ -190,7 +214,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time><span>11 min read</span></p>
-    <h2><a href="version-by-version/">The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped, and what it cost</a></h2>
+    <h2><a href="version-by-version/">Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)</a></h2>
     <p>
       <strong>After reading it you will know</strong> what the current shape of your data
       is, and what each of the six changes that got it there bought and gave up.
@@ -207,7 +231,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-12-02">2 December 2026</time><span>10 min read</span></p>
-    <h2><a href="sumimi-lite/">SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower — your read/write ratio says which side to fix</a></h2>
+    <h2><a href="sumimi-lite/">SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower</a></h2>
     <p>
       <strong>After reading it you will know</strong> that writing 3.2–4.2× faster than
       DuckDB is possible, why it is not what Sumimi does, and which idea we kept from
@@ -216,7 +240,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
-    <h2><a href="duckdb-compression/">DuckDB&#x27;s own compression beat every method you can name on all 51 columns — the only lever left is your timestamp unit, worth 9.2% of the instance</a></h2>
+    <h2><a href="duckdb-compression/">Don&#x27;t tune DuckDB&#x27;s compression — the timestamp unit is worth 9.2%</a></h2>
     <p>
       <strong>After reading it you will know</strong> that the per-column compression
       knob is not worth turning, and that the lever that works is the unit of your
@@ -225,7 +249,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-26">26 November 2026</time><span>9 min read</span></p>
-    <h2><a href="duckdb-vs-postgresql/">The same traffic costs 22× the disk in PostgreSQL — a year of history at 10 000 visits a day is 185 MB on DuckDB, 4 GB on PostgreSQL</a></h2>
+    <h2><a href="duckdb-vs-postgresql/">The same traffic costs 22× the disk in PostgreSQL</a></h2>
     <p>
       <strong>After reading it you will know</strong> the headline number and the
       mechanism behind it: four engines, the same 2,767,665 event rows, one machine,
@@ -234,7 +258,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-05">5 November 2026</time><span>7 min read</span></p>
-    <h2><a href="leaving-umami/">Your Postgres disk fills up and never gives the space back — the same disk now holds seventy-two years of history</a></h2>
+    <h2><a href="leaving-umami/">Your Postgres disk fills up and never gives the space back; the same disk now holds seventy-two years of history</a></h2>
     <p>
       <strong>After reading it you will know</strong> which two symptoms come from the
       same cause, and why the fix was a storage engine rather than another analytics
@@ -252,7 +276,7 @@
   </li>
   <li class="post-item">
     <p class="post-meta"><time datetime="2026-11-09">9 November 2026</time><span>9 min read</span></p>
-    <h2><a href="how-much-traffic/">A 512 MB VPS takes 8 000 requests a second — that is the number to run it at</a></h2>
+    <h2><a href="how-much-traffic/">A 512 MB VPS takes 8 000 requests a second — run it at that</a></h2>
     <p>
       <strong>After reading it you will know</strong> the rate a small box actually
       serves, why the memory promise holds with room to spare, and that the CPU is
@@ -320,6 +344,8 @@
   Umami and implements the Umami v2 HTTP API; no Umami assets are used. Licensed under the
   Apache-2.0 licence. Third-party names are referenced nominatively.
 </p>
+  </div>
+    </div>
   </div>
 </main>
 

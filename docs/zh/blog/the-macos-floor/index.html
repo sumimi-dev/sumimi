@@ -58,7 +58,31 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">博客</p>
+<nav class="rail-nav" aria-label="博客">
+<p class="rail-group">从这里开始</p>
+<a href="../the-retrospective/">复盘：六条主张</a>
+<a href="../why-duckdb/">为什么是 DuckDB</a>
+<a href="../how-much-traffic/">小机器能接多少流量</a>
+<p class="rail-group">存储</p>
+<a href="../the-sort-key/">排序键</a>
+<a href="../where-the-properties-live/">事件属性放哪</a>
+<a href="../duckdb-compression/">压缩旋钮</a>
+<a href="../version-by-version/">每一版省了多少</a>
+<a href="../after-the-migration/">把 umami 的库搬过来</a>
+<a href="../leaving-umami/">离开 umami</a>
+<p class="rail-group">引擎与后端</p>
+<a href="../duckdb-vs-postgresql/">DuckDB 对 PostgreSQL</a>
+<a href="../why-four-backends/">四个存储后端</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">两条底线</p>
+<a href="../the-linux-floor/">Linux 的底线</a>
+<a href="../the-macos-floor/" aria-current="page">macOS 的底线</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-25">2026 年 12 月 25 日</time><span>约 9 分钟</span></p>
       <h1 class="page-title">macOS 15 上程序起不来？引擎包借来的系统 C++ 运行时缺一个符号</h1>
@@ -232,6 +256,7 @@ duckdb = { package = "duckdbx", version = "0.1", features = ["bundled"] }</code>
 <strong>关于本文。</strong>除两项 CI 耗时外，全部数据在底线机器上实测：引擎包取自 <code>duckdb-2.0.1</code> 发布版，底线机器为 macOS 15.7.7 虚拟机（arm64，含 Rosetta）。添加 <code>-lc++</code> 的位置在 <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a> 的 <code>crates/duckdbx/build.rs</code>；七步检查清单位于同仓库 <code>scripts/harvest-duckdb.sh</code>；修复方案与验收清单见 <a href="https://github.com/sumimi-dev/duckdbx/issues/3">issue 3</a>。第三方名称仅作指称使用。
     </p>
 
+    </div>
   </div>
 </main>
 

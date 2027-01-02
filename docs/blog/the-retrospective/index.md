@@ -1,6 +1,7 @@
 ---
 title: Your analytics data should cost 21 bytes per page view: three checks tell you if yours does
 description: What your analytics data costs on disk comes down to six storage rules. Ours is 21 bytes per page view — and three checks tell you if yours is.
+nav: The retrospective
 date: 2026-12-05
 date_label: 5 December 2026
 read: 6 min read

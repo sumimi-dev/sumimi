@@ -1,6 +1,7 @@
 ---
-title: DuckDB's own compression beat every method you can name on all 51 columns — your timestamp unit is worth 9.2%, and how much history you keep is worth more
+title: Don't tune DuckDB's compression — the timestamp unit is worth 9.2%
 description: DuckDB compression, measured on 51 columns: naming a method never beat the engine's own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.
+nav: The compression knobs
 date: 2026-11-29
 date_label: 29 November 2026
 read: 9 min read

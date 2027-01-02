@@ -1,6 +1,7 @@
 ---
 title: Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read
 description: Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.
+nav: Where the properties live
 date: 2026-12-03
 date_label: 3 December 2026
 read: 13 min read

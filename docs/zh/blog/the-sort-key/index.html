@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%</title>
+<title>一个从句让 Parquet 历史数据小 8.5% —— 同一个键在 DuckDB 自己的文件里只值 1.6%</title>
 <meta name="description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/the-sort-key/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%">
+<meta property="og:title" content="一个从句让 Parquet 历史数据小 8.5% —— 同一个键在 DuckDB 自己的文件里只值 1.6%">
 <meta property="og:description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/the-sort-key/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%">
+<meta name="twitter:title" content="一个从句让 Parquet 历史数据小 8.5% —— 同一个键在 DuckDB 自己的文件里只值 1.6%">
 <meta name="twitter:description" content="CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%", "description": "CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。", "url": "https://sumimi.dev/zh/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%", "item": "https://sumimi.dev/zh/blog/the-sort-key/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一个从句让 Parquet 历史数据小 8.5% —— 同一个键在 DuckDB 自己的文件里只值 1.6%", "description": "CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。", "url": "https://sumimi.dev/zh/blog/the-sort-key/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/the-sort-key/"}, "datePublished": "2026-12-04", "dateModified": "2026-12-04", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一个从句让 Parquet 历史数据小 8.5% —— 同一个键在 DuckDB 自己的文件里只值 1.6%", "item": "https://sumimi.dev/zh/blog/the-sort-key/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-sort-key/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-sort-key/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-sort-key/">
@@ -58,10 +58,34 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">博客</p>
+<nav class="rail-nav" aria-label="博客">
+<p class="rail-group">从这里开始</p>
+<a href="../the-retrospective/">复盘：六条主张</a>
+<a href="../why-duckdb/">为什么是 DuckDB</a>
+<a href="../how-much-traffic/">小机器能接多少流量</a>
+<p class="rail-group">存储</p>
+<a href="../the-sort-key/" aria-current="page">排序键</a>
+<a href="../where-the-properties-live/">事件属性放哪</a>
+<a href="../duckdb-compression/">压缩旋钮</a>
+<a href="../version-by-version/">每一版省了多少</a>
+<a href="../after-the-migration/">把 umami 的库搬过来</a>
+<a href="../leaving-umami/">离开 umami</a>
+<p class="rail-group">引擎与后端</p>
+<a href="../duckdb-vs-postgresql/">DuckDB 对 PostgreSQL</a>
+<a href="../why-four-backends/">四个存储后端</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">两条底线</p>
+<a href="../the-linux-floor/">Linux 的底线</a>
+<a href="../the-macos-floor/">macOS 的底线</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-04">2026 年 12 月 4 日</time><span>约 12 分钟</span></p>
-      <h1 class="page-title">一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%</h1>
+      <h1 class="page-title">一个从句让 Parquet 历史数据小 8.5% —— 同一个键在 DuckDB 自己的文件里只值 1.6%</h1>
       <p class="page-lede">
 <strong>排序键是数据库里最便宜的一样东西</strong> —— 它是 <code>CREATE TABLE</code> 里的一个从句，不是一次迁移。同一批行，它在 <strong>Parquet 分片（Parquet 格式的一个文件）上值 8.5%</strong>，在 <strong>DuckDB 自己的文件上值 1.6%</strong>。这两个数差了五倍，而它们决定你的历史数据该放在哪一边。三条命令告诉你自己属于哪一种。
       </p>
@@ -424,6 +448,7 @@ find /var/lib/sumimi/sumimi/data.duckdb.cold/ -name '*.parquet' | head</code></p
 Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
+    </div>
   </div>
 </main>
 

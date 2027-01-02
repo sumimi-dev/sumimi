@@ -1,6 +1,7 @@
 ---
-title: Debian 11 上程序起不来？引擎在更新的 glibc 上编过，那份缺符号
+title: Debian 11 上程序起不来？那份预编译引擎在更新的 glibc 上编过，缺符号
 description: 我们的 Linux 二进制要 glibc 2.38，于是 Debian 11 与 Ubuntu 22.04 都拒绝启动它们 —— 容器不受影响。两条命令，判断你自己的二进制有没有事。
+nav: Linux 的底线
 date: 2027-01-01
 date_label: 2027 年 1 月 1 日
 read: 约 9 分钟

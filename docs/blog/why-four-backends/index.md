@@ -1,6 +1,7 @@
 ---
 title: Same rows, four databases: DuckDB needs 21.9× less disk than PostgreSQL
 description: The same rows in four engines: 50.8 MB against 1,110.6 MB on disk (21.9×), a summary 4.3× faster against 15× slower. What each backend costs.
+nav: The four backends
 date: 2026-12-02
 date_label: 2 December 2026
 read: 10 min read

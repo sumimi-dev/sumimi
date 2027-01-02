@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</title>
+<title>一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</title>
 <meta name="description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
+<meta property="og:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
 <meta property="og:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/why-duckdb/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
+<meta name="twitter:title" content="一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史">
 <meta name="twitter:description" content="同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "description": "同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。", "url": "https://sumimi.dev/zh/blog/why-duckdb/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/why-duckdb/"}, "datePublished": "2026-11-06", "dateModified": "2026-11-06", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史", "item": "https://sumimi.dev/zh/blog/why-duckdb/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/why-duckdb/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/why-duckdb/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/why-duckdb/">
@@ -58,10 +58,34 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">博客</p>
+<nav class="rail-nav" aria-label="博客">
+<p class="rail-group">从这里开始</p>
+<a href="../the-retrospective/">复盘：六条主张</a>
+<a href="../why-duckdb/" aria-current="page">为什么是 DuckDB</a>
+<a href="../how-much-traffic/">小机器能接多少流量</a>
+<p class="rail-group">存储</p>
+<a href="../the-sort-key/">排序键</a>
+<a href="../where-the-properties-live/">事件属性放哪</a>
+<a href="../duckdb-compression/">压缩旋钮</a>
+<a href="../version-by-version/">每一版省了多少</a>
+<a href="../after-the-migration/">把 umami 的库搬过来</a>
+<a href="../leaving-umami/">离开 umami</a>
+<p class="rail-group">引擎与后端</p>
+<a href="../duckdb-vs-postgresql/">DuckDB 对 PostgreSQL</a>
+<a href="../why-four-backends/">四个存储后端</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">两条底线</p>
+<a href="../the-linux-floor/">Linux 的底线</a>
+<a href="../the-macos-floor/">macOS 的底线</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-06">2026 年 11 月 6 日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</h1>
+      <h1 class="page-title">一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史</h1>
       <p class="page-lede">
 <strong>你的分析盘能留多少历史，是存储引擎决定的：多一次页面浏览，在 PostgreSQL 上要 4 750 字节，在列式引擎（按列存的那种）上只要 55.6 字节 —— 合成数据上 85 倍，真实站点上大约 50 倍。</strong>换成列式引擎不用改你的前端与埋点脚本 —— 我们实现了 Umami 的接口，同一段脚本照样能用。变的是空间，而这个差别决定了小块盘上是装一年的历史还是装一个月。它既不是压缩带来的，也不单是列式布局带来的。行是同样的行，26 个字段也是同样的字段，换的只是存储。
       </p>
@@ -307,6 +331,7 @@ DuckDB 有 <strong>zonemap</strong> —— 每一列、每个行组一份 min �
 Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
+    </div>
   </div>
 </main>
 

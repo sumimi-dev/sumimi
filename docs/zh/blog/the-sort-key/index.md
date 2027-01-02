@@ -1,6 +1,7 @@
 ---
-title: 一个从句让 Parquet 历史数据小 8.5% —— 在 DuckDB 自己的文件里同一个键只值 1.6%
+title: 一个从句让 Parquet 历史数据小 8.5% —— 同一个键在 DuckDB 自己的文件里只值 1.6%
 description: CREATE TABLE 里的一个从句能让 Parquet 分片小 8.5%；同一个键在 DuckDB 自己的文件里只值 1.6%。2,767,665 行上的实测，外加判断你是哪一种情况的命令。
+nav: 排序键
 date: 2026-12-04
 date_label: 2026 年 12 月 4 日
 read: 约 12 分钟

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍</title>
+<title>一条命令把 umami 的库搬过来，落到盘上小 41.8 倍</title>
 <meta name="description" content="真的 umami 实例上量出来的迁移结果：搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。三个杠杆给出 +163 MB、−133 MB 与 −202 MB。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/after-the-migration/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍">
+<meta property="og:title" content="一条命令把 umami 的库搬过来，落到盘上小 41.8 倍">
 <meta property="og:description" content="真的 umami 实例上量出来的迁移结果：搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。三个杠杆给出 +163 MB、−133 MB 与 −202 MB。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/after-the-migration/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍">
+<meta name="twitter:title" content="一条命令把 umami 的库搬过来，落到盘上小 41.8 倍">
 <meta name="twitter:description" content="真的 umami 实例上量出来的迁移结果：搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。三个杠杆给出 +163 MB、−133 MB 与 −202 MB。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍", "description": "真的 umami 实例上量出来的迁移结果：搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。三个杠杆给出 +163 MB、−133 MB 与 −202 MB。", "url": "https://sumimi.dev/zh/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍", "item": "https://sumimi.dev/zh/blog/after-the-migration/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "一条命令把 umami 的库搬过来，落到盘上小 41.8 倍", "description": "真的 umami 实例上量出来的迁移结果：搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。三个杠杆给出 +163 MB、−133 MB 与 −202 MB。", "url": "https://sumimi.dev/zh/blog/after-the-migration/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/after-the-migration/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "一条命令把 umami 的库搬过来，落到盘上小 41.8 倍", "item": "https://sumimi.dev/zh/blog/after-the-migration/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/after-the-migration/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/after-the-migration/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/after-the-migration/">
@@ -58,10 +58,34 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">博客</p>
+<nav class="rail-nav" aria-label="博客">
+<p class="rail-group">从这里开始</p>
+<a href="../the-retrospective/">复盘：六条主张</a>
+<a href="../why-duckdb/">为什么是 DuckDB</a>
+<a href="../how-much-traffic/">小机器能接多少流量</a>
+<p class="rail-group">存储</p>
+<a href="../the-sort-key/">排序键</a>
+<a href="../where-the-properties-live/">事件属性放哪</a>
+<a href="../duckdb-compression/">压缩旋钮</a>
+<a href="../version-by-version/">每一版省了多少</a>
+<a href="../after-the-migration/" aria-current="page">把 umami 的库搬过来</a>
+<a href="../leaving-umami/">离开 umami</a>
+<p class="rail-group">引擎与后端</p>
+<a href="../duckdb-vs-postgresql/">DuckDB 对 PostgreSQL</a>
+<a href="../why-four-backends/">四个存储后端</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">两条底线</p>
+<a href="../the-linux-floor/">Linux 的底线</a>
+<a href="../the-macos-floor/">macOS 的底线</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-03">2026 年 12 月 3 日</time><span>约 9 分钟</span></p>
-      <h1 class="page-title">一条命令把 umami 的库搬过来 —— 落到盘上小 41.8 倍</h1>
+      <h1 class="page-title">一条命令把 umami 的库搬过来，落到盘上小 41.8 倍</h1>
       <p class="page-lede">
 <strong>umami 的历史能一起搬过来，而且落到盘上小 41.8 倍 —— 一条命令，55 秒，迁移期间 umami 照常服务。</strong>实测取自一个真的三年半 umami 实例：八个站，7,344,377 个事件，一个 12,963,655,015 B 的 PostgreSQL 15.20 活库，落进我们的冷层（历史数据待的那一层）之后是 310,253,706 B 的 Parquet 分片（Parquet 格式的一个文件）。
       </p>
@@ -317,6 +341,7 @@ sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code></pre>
 Sumimi / 数咪咪是一个独立的开源项目，是 Umami 的开源替代品，并实现了 Umami v2 的 HTTP API；未使用 Umami 的任何素材。以 Apache-2.0 授权。第三方名称仅作指代之用。
     </p>
 
+    </div>
   </div>
 </main>
 

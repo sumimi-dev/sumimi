@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol</title>
+<title>Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime</title>
 <meta name="description" content="Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.">
 <link rel="canonical" href="https://sumimi.dev/blog/the-macos-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol">
+<meta property="og:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime">
 <meta property="og:description" content="Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.">
 <meta property="og:url" content="https://sumimi.dev/blog/the-macos-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol">
+<meta name="twitter:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime">
 <meta name="twitter:description" content="Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol", "description": "Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.", "url": "https://sumimi.dev/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol", "item": "https://sumimi.dev/blog/the-macos-floor/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime", "description": "Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.", "url": "https://sumimi.dev/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime", "item": "https://sumimi.dev/blog/the-macos-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-macos-floor/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-macos-floor/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-macos-floor/">
@@ -58,10 +58,34 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">Blog</p>
+<nav class="rail-nav" aria-label="Blog">
+<p class="rail-group">Start here</p>
+<a href="../the-retrospective/">The retrospective</a>
+<a href="../why-duckdb/">Why DuckDB</a>
+<a href="../how-much-traffic/">How much traffic</a>
+<p class="rail-group">Storage</p>
+<a href="../the-sort-key/">The sort key</a>
+<a href="../where-the-properties-live/">Where the properties live</a>
+<a href="../duckdb-compression/">The compression knobs</a>
+<a href="../version-by-version/">Version by version</a>
+<a href="../after-the-migration/">Moving umami across</a>
+<a href="../leaving-umami/">Leaving umami</a>
+<p class="rail-group">Engines and backends</p>
+<a href="../duckdb-vs-postgresql/">DuckDB vs PostgreSQL</a>
+<a href="../why-four-backends/">The four backends</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">The floors</p>
+<a href="../the-linux-floor/">The Linux floor</a>
+<a href="../the-macos-floor/" aria-current="page">The macOS floor</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol</h1>
+      <h1 class="page-title">Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime</h1>
       <p class="page-lede">
 <strong>On macOS 15 a program can fail before it starts, and the error does not point at the line you got wrong.</strong> We found the cause, measured what the fix costs, and give you two commands that decide whether your own binary is affected.
       </p>
@@ -232,6 +256,7 @@ The fix and its acceptance list are in <a href="https://github.com/sumimi-dev/du
 <strong>About this article.</strong>Except for the two CI timings, all of the data was measured on the floor machine: the engine package from the <code>duckdb-2.0.1</code> release, and a macOS 15.7.7 virtual machine (arm64, with Rosetta). The line that adds <code>-lc++</code> is in <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a>'s <code>crates/duckdbx/build.rs</code>; the seven checklist steps are in that repository's <code>scripts/harvest-duckdb.sh</code>; the fix and its acceptance list are in <a href="https://github.com/sumimi-dev/duckdbx/issues/3">issue 3</a>. Third-party names are referenced nominatively.
     </p>
 
+    </div>
   </div>
 </main>
 

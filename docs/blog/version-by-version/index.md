@@ -1,6 +1,7 @@
 ---
-title: The event row went from 44.44 to 16.26 bytes (−63%) — every storage change we shipped and what it cost
+title: Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)
 description: Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.
+nav: Version by version
 date: 2026-12-03
 date_label: 3 December 2026
 read: 11 min read

@@ -1,6 +1,7 @@
 ---
-title: Your Postgres disk fills up and never gives the space back — the same disk now holds seventy-two years of history
+title: Your Postgres disk fills up and never gives the space back; the same disk now holds seventy-two years of history
 description: Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds seventy-two years of history.
+nav: Leaving umami
 date: 2026-11-05
 date_label: 5 November 2026
 read: 7 min read

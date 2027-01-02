@@ -1,6 +1,7 @@
 ---
-title: The same traffic costs 22× the disk in PostgreSQL — a year of history at 10 000 visits a day is 185 MB on DuckDB, 4 GB on PostgreSQL
+title: The same traffic costs 22× the disk in PostgreSQL
 description: Same rows, two engines: 2,767,665 events take 50.8 MB on DuckDB and 1,110.6 MB on PostgreSQL; a summary answers in 114 ms against 1,860 ms.
+nav: DuckDB vs PostgreSQL
 date: 2026-11-26
 date_label: 26 November 2026
 read: 9 min read

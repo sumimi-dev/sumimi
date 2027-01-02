@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc that lacks the symbols</title>
+<title>Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc</title>
 <meta name="description" content="Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.">
 <link rel="canonical" href="https://sumimi.dev/blog/the-linux-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc that lacks the symbols">
+<meta property="og:title" content="Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc">
 <meta property="og:description" content="Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.">
 <meta property="og:url" content="https://sumimi.dev/blog/the-linux-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc that lacks the symbols">
+<meta name="twitter:title" content="Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc">
 <meta name="twitter:description" content="Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on Debian 11 — the engine was compiled against a newer glibc that lacks the symbols", "description": "Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.", "url": "https://sumimi.dev/blog/the-linux-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-linux-floor/"}, "datePublished": "2027-01-01", "dateModified": "2027-01-01", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your program won't start on Debian 11 — the engine was compiled against a newer glibc that lacks the symbols", "item": "https://sumimi.dev/blog/the-linux-floor/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on Debian 11 — the engine was compiled against a newer glibc", "description": "Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.", "url": "https://sumimi.dev/blog/the-linux-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-linux-floor/"}, "datePublished": "2027-01-01", "dateModified": "2027-01-01", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your program won't start on Debian 11 — the engine was compiled against a newer glibc", "item": "https://sumimi.dev/blog/the-linux-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-linux-floor/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-linux-floor/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-linux-floor/">
@@ -58,10 +58,34 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
+  <div class="wrap wrap-wide">
+    <div class="docs-layout">
+<aside class="docs-rail">
+<p class="rail-title">Blog</p>
+<nav class="rail-nav" aria-label="Blog">
+<p class="rail-group">Start here</p>
+<a href="../the-retrospective/">The retrospective</a>
+<a href="../why-duckdb/">Why DuckDB</a>
+<a href="../how-much-traffic/">How much traffic</a>
+<p class="rail-group">Storage</p>
+<a href="../the-sort-key/">The sort key</a>
+<a href="../where-the-properties-live/">Where the properties live</a>
+<a href="../duckdb-compression/">The compression knobs</a>
+<a href="../version-by-version/">Version by version</a>
+<a href="../after-the-migration/">Moving umami across</a>
+<a href="../leaving-umami/">Leaving umami</a>
+<p class="rail-group">Engines and backends</p>
+<a href="../duckdb-vs-postgresql/">DuckDB vs PostgreSQL</a>
+<a href="../why-four-backends/">The four backends</a>
+<a href="../sumimi-lite/">SQLite + Parquet</a>
+<p class="rail-group">The floors</p>
+<a href="../the-linux-floor/" aria-current="page">The Linux floor</a>
+<a href="../the-macos-floor/">The macOS floor</a>
+</nav>
+</aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2027-01-01">1 January 2027</time><span>9 min read</span></p>
-      <h1 class="page-title">Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc that lacks the symbols</h1>
+      <h1 class="page-title">Your program won&#x27;t start on Debian 11 — the engine was compiled against a newer glibc</h1>
       <p class="page-lede">
 <strong>On Debian 11 a program can fail before it starts, and the error names a symbol, not the line you got wrong.</strong>Below is the cause, the floor we measured, and the two commands that tell you whether your own binary is affected.
       </p>
@@ -233,6 +257,7 @@ And if you keep the prebuilt engine: <strong>build on the oldest system you supp
 <strong>About this article.</strong> Every number was measured on the artefacts and the image of the v0.25.0 release: the Linux binaries were downloaded from the release page, the failures were reproduced on Debian 11 (glibc 2.31) and Debian 12 (glibc 2.36) containers, and the requirements were read out of the binaries with <code>objdump -T</code>. The tracking issue is <a href="https://github.com/sumimi-dev/mneme/issues/531">mneme #531</a>; the engine package is <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a>, and the macOS story is <a href="/blog/the-macos-floor/">the macOS floor</a>. Third-party names are referenced nominatively.
     </p>
 
+    </div>
   </div>
 </main>
 

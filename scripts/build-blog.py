@@ -45,6 +45,9 @@ WORDS = {
         "OG_LOCALE": "en_US",
         "IN_LANGUAGE": "en",
         "ROOT": "../../",
+        "RAIL_TITLE": "Blog",
+        "RAIL_ARIA": "Blog",
+        "RAIL_GROUP": "%s",
         "READ": "min read",
     },
     "zh": {
@@ -61,6 +64,9 @@ WORDS = {
         "OG_LOCALE": "zh_CN",
         "IN_LANGUAGE": "zh-CN",
         "ROOT": "../../../",
+        "RAIL_TITLE": "博客",
+        "RAIL_ARIA": "博客",
+        "RAIL_GROUP": "%s",
         "READ": "分钟",
     },
 }
@@ -308,6 +314,56 @@ def list_html(block):
     return "<%s>\n%s\n</%s>" % (tag, "\n".join(html_items), tag)
 
 
+# **The posts, in the order the rail lists them** ⇒ ⇒ ⇒ — grouped by what
+# they are about ⇒ ⇒ ⇒ ⇒ ⇒.
+GROUPS = [
+    (["the-retrospective", "why-duckdb", "how-much-traffic"]),
+    ([
+        "the-sort-key",
+        "where-the-properties-live",
+        "duckdb-compression",
+        "version-by-version",
+        "after-the-migration",
+        "leaving-umami",
+    ]),
+    (["duckdb-vs-postgresql", "why-four-backends", "sumimi-lite"]),
+    (["the-linux-floor", "the-macos-floor"]),
+]
+
+# **The groups, in the two languages** ⇒ ⇒ ⇒ — the rail reads the reader's
+# language ⇒ ⇒ ⇒ ⇒ ⇒.
+GROUP_NAMES = {
+    "en": ["Start here", "Storage", "Engines and backends", "The floors"],
+    "zh": ["从这里开始", "存储", "引擎与后端", "两条底线"],
+}
+
+
+def rail(language, slug, prefix="../"):
+    """The left rail — the posts, grouped, the current one marked."""
+    folder = ROOT / ("docs/zh/blog" if language == "zh" else "docs/blog")
+    labels = {}
+    for markdown in folder.glob("*/index.md"):
+        meta, _ = front_matter(markdown.read_text(encoding="utf-8"))
+        labels[markdown.parent.name] = meta.get("nav", meta.get("title", ""))
+    words = WORDS[language]
+    out = ['<aside class="docs-rail">']
+    out.append('<p class="rail-title">%s</p>' % words["RAIL_TITLE"])
+    out.append('<nav class="rail-nav" aria-label="%s">' % words["RAIL_ARIA"])
+    names = GROUP_NAMES[language]
+    for index, slugs in enumerate(GROUPS):
+        out.append('<p class="rail-group">%s</p>' % names[index])
+        for one in slugs:
+            if one not in labels:
+                continue
+            current = ' aria-current="page"' if one == slug else ""
+            out.append(
+                '<a href="%s%s/"%s>%s</a>' % (prefix, one, current, labels[one])
+            )
+    out.append("</nav>")
+    out.append("</aside>")
+    return "\n".join(out)
+
+
 def page(meta, body, language, slug, date_label):
     """One page — the chrome plus the article."""
     main, _, footnote = body.partition("\n---\n")
@@ -432,6 +488,7 @@ def page(meta, body, language, slug, date_label):
 
     chrome = CHROME.replace("{{HEAD_META}}", head)
     chrome = chrome.replace("{{ARTICLE}}", article)
+    chrome = chrome.replace("{{RAIL}}", rail(language, slug))
     # **The other language** ⇒ ⇒ ⇒ — a relative path ⇒ ⇒ ⇒ ⇒ so the site
     # works under a sub-path too ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
     sibling = "%s%sblog/%s/" % (

@@ -1,6 +1,7 @@
 ---
-title: 一次页面浏览在 PostgreSQL 上占 4 750 字节而在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史
+title: 一次页面浏览在 PostgreSQL 上占 4 750 字节，在 DuckDB 上只要 55.6 字节 —— 同一块盘多装 50–85 倍历史
 description: 同样的行，两个引擎：PostgreSQL 每次浏览 4 750 字节，DuckDB 55.6 字节 —— 合成数据 85 倍，真实站点约 50 倍。差别从哪来。
+nav: 为什么是 DuckDB
 date: 2026-11-06
 date_label: 2026 年 11 月 6 日
 read: 约 9 分钟
