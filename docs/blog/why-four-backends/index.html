@@ -112,8 +112,12 @@ Four words in this post catch people out the first time. Here they are, once:
 <li><strong>The cold tier</strong> — the layer where the older history is stored as Parquet shards (a Parquet shard is one file in the Parquet format). <strong>The hot tier</strong> is the recent days, living in one DuckDB file. <strong>The cold tier is on by default</strong> — the days that are due become shards, so a default install keeps the history at the small size.</li>
 <li><strong>A tier</strong> — which configuration and dataset a measurement was taken with. The numbers in this post come from <strong>one round</strong> (one round = the same rows, the same machine, the same configuration, measured once); "full", "default" and "aligned" are three different configurations, and <strong>they are not comparable with each other</strong>.</li>
 <li><strong>Small batches / 100 small batches</strong> — a way of writing that imitates real traffic: <strong>the same batch of events split into 100 small writes</strong>. That is what your site looks like when it is being visited (a burst of traffic arrives, one write lands), not one bulk load of a million rows.</li>
-<li><strong>The conformance tests</strong> — the tests where each backend runs the same reports and the answers are compared field by field <strong>against the truth</strong>, which the dataset computes for itself in plain Rust. <strong>Each backend is compared with that truth on its own, not with the other backends</strong> — a test that only compared two backends would prove they agree, and both could be wrong the same way. So "changing the backend is not a rewrite" is measured, not asserted.## Your box is small, your disk is tight, and the panel has to be fast</li>
+<li><strong>The conformance tests</strong> — the tests where each backend runs the same reports and the answers are compared field by field <strong>against the truth</strong>, which the dataset computes for itself in plain Rust. <strong>Each backend is compared with that truth on its own, not with the other backends</strong> — a test that only compared two backends would prove they agree, and both could be wrong the same way. So "changing the backend is not a rewrite" is measured, not asserted.</li>
 </ul>
+<p>
+Those four words are enough to read every number in this post correctly — including which two numbers you are allowed to compare.
+</p>
+<h2>Your box is small, your disk is tight, and the panel has to be fast</h2>
 <p>
 Your VPS is small, your disk is tight, your dashboard has to be fast — and when all three of those are true at once, so <strong>pick the one whose cost you can afford.</strong> That is why Sumimi ships four backends: <strong>one default, three for when you have a reason.</strong>
 </p>
@@ -337,12 +341,18 @@ The method is written out in this article; the raw output is in the <a href="htt
 <p>
 The thing to take from this post is <strong>measuring your own database</strong>. Here are three parts: how to tell which case you are in, what to measure with, and what decision the measurement should lead to.
 </p>
+<p>
+# Start with the disk today: if <code>du -sh</code> says you are near the limit, the cold tier is already on and you are done — if the pain is the panel, measure your write volume before you think about ClickHouse.
+</p>
 <h3>One · how I know which case I am in</h3>
 <ul>
 <li><strong>Which backend I run</strong> — the fastest way is to look at how the service was started: <code>--backend duckdb</code> (the default), <code>--backend sqlite</code>, <code>--backend postgres</code> and <code>--backend clickhouse</code> are the four. If you do not remember the flag, look at the environment the process runs with: <code>SUMIMI_BACKEND</code> holds the same choice, and it defaults to <code>duckdb</code>. Check <code>sumimi serve --help</code> and the <a href="/install/">install guide</a>.</li>
 <li><strong>Whether my cold tier is on</strong> — look at <code>SUMIMI_COLD_INTERVAL_SECS</code>: <strong>set to <code>0</code> means it is off</strong>; left unset it takes the default <code>3600</code>, which is on.</li>
 <li><strong>How heavy my data is</strong> — the data file lives in your instance directory, <code>sumimi/data.duckdb</code> by default, and the events themselves sit beside it in <code>sumimi/data.duckdb.sites/</code> (one file per site). <code>du -sh</code> that directory and you have the answer.</li>
 </ul>
+<p>
+#
+</p>
 <h3>Two · what to measure with</h3>
 <ul>
 <li><strong>How many page views you have</strong>: <code>sumimi summary &lt;site&gt; --from 365d</code> (<code>sumimi websites</code> lists the site ids first) — the <strong>Pageviews</strong> line, not the <strong>Views</strong> one (a view is a visit; a page view is a page). That page-view count times 50 bytes is your year of disk — or times 21 with the cold tier on.</li>
@@ -350,6 +360,9 @@ The thing to take from this post is <strong>measuring your own database</strong>
 <li><strong>How fast your panel is</strong>: the time <code>sumimi summary &lt;site&gt; --from 90d</code> takes is the read time of that report. Compare it with the 87 ms (hot tier only) and 114 ms (hot + cold) in this post.</li>
 <li><strong>Whether you will fill the disk</strong>: that page-view count ÷ 365 = your page views a day; times 50 (or 21) bytes times 365 = your year. That is the arithmetic of the table above.</li>
 </ul>
+<p>
+#
+</p>
 <h3>Three · what I should decide</h3>
 <ul>
 <li><strong>A tight disk: the cold tier is the answer.</strong> It is on by default — set <code>SUMIMI_COLD_INTERVAL_SECS=3600</code> and restart the service if you want to be explicit: 58% off the row storage, with nothing to change. <strong>That is not a backend change, it is one environment variable.</strong></li>

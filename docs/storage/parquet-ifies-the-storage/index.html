@@ -162,8 +162,10 @@
           does any other tool that reads Parquet.
         </li>
         <li>
-          <strong>To decide:</strong> turn the cold tier on when the disk, not
-          the CPU, is what limits you. The cost is that the reports read two
+          <strong>To decide:</strong> keep the cold tier on when the disk, not
+          the CPU, is what limits you — the knob is the grace period
+          (<code>SUMIMI_COLD_GRACE_DAYS</code>, two days by default), not on
+          or off; <code>SUMIMI_COLD_INTERVAL_SECS=0</code> stops it entirely. The cost is that the reports read two
           places at once: the overview panel went from 55 ms to 80 ms in the
           measurement on the <a href="../../">home page</a>. If your history is
           small enough to fit, leave it off and keep the simpler shape.

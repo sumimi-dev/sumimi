@@ -246,6 +246,9 @@ One round, one machine (macOS/arm64): 1,000,000 visits (999,890 measured), 2,767
 <p>
 The four questions you need answered before any of this changes what you run.
 </p>
+<p>
+# <strong>Look at your own table structure, not at the numbers above.</strong> Run these on your own machine now: bytes on the disk ÷ visits is your own bytes per visit — run the four commands today, compare the result with the second column of the table above, and you know whether the disk is your constraint, and whether to fix the shape of your event table or of your id column first.
+</p>
 <h3>1 · Which shape is your event table in?</h3>
 <p>
 <strong>Look at your schema, not at the numbers above.</strong> If the properties of an event live in <strong>their own table</strong> — one row per property, with the key and the value in columns — you are paying the umami price, and that price is larger than any engine difference in this article. If they live <strong>inline in the event row</strong>, you are already on the cheap side. In this product the properties are three map columns on the event row: <code>props_string</code>, <code>props_number</code>, <code>props_date</code>.
@@ -253,9 +256,15 @@ The four questions you need answered before any of this changes what you run.
 <p>
 <strong>The check:</strong> list your tables and ask, for each one, "does a row in it belong to exactly one event?" If yes, it is inline. If it belongs to an event but several rows can belong to the same event, it is a separate table.
 </p>
+<p>
+#
+</p>
 <h3>2 · What shape is your id column in?</h3>
 <p>
 <strong>Read one value of <code>session_id</code> or <code>visit_id</code>.</strong> A UUID or a hex string that is different every time is the expensive kind (16 bytes, no compression). A small integer that counts up is the cheap kind (bit-packed to a fraction of a byte). <strong>A UUID whose high bits never change and whose low bits are a dense counter is the cheap kind too</strong> — that is what our own <code>visit_id</code> is. If you write your own id, <strong>you can change this yourself</strong> — a counter is not a random number, it is just "the next number".
+</p>
+<p>
+#
 </p>
 <h3>3 · How much disk are you actually using, and how much is history?</h3>
 <p>
@@ -268,9 +277,15 @@ The four questions you need answered before any of this changes what you run.
 <p>
 <strong>Then divide:</strong> bytes on the disk ÷ visits. That is your own bytes per visit, and comparing it against the second column of the table above tells you which shape you are in and what it would cost to change. The <a href="/cli/">CLI reference</a> has the rest of the commands; <code>sumimi config</code> prints the resolved configuration — the whole thing, as a multi-line dump, so the retention window, the backend and <code>cold_interval_secs</code> are all in there.
 </p>
+<p>
+#
+</p>
 <h3>4 · Where the write-path batch size is set</h3>
 <p>
 <strong>The check:</strong> the collector's batch size is a setting in the resolved configuration, and <code>sumimi config</code> prints it in the same dump as everything else. It is <code>max_batch</code> — <code>SUMIMI_MAX_BATCH</code> in the environment file — and it is the maximum number of events the write path carries in one batch. <strong>That is the "100 small batches" column in the table above</strong>, and it is the one number that describes what a live site feels like.
+</p>
+<p>
+#
 </p>
 <h3>What you should decide</h3>
 <ul>

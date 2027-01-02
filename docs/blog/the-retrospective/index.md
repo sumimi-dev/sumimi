@@ -24,10 +24,10 @@ answer.
   RAM, a 20 GB disk. If your worry is the disk filling up, the **Storage** row
   is yours; if it is the process being killed for using too much RAM, the
   **Memory** row is yours, and it is the one people forget.
-- **Who is not affected:** readers who already have what they came for. The six
-  claims do not change how you use the product, only how the data is stored; and
-  if you never change the storage engine, claim ③ is reassurance rather than a
-  task.
+- **Who is not affected:** readers who already have what they came for. The
+  six claims do not change how you use the product, only how the data is stored;
+  and if you never change the storage engine, claim ③ is reassurance rather than
+  a task.
 - **Where it stands:** all six claims are measured, not planned — four
   measurement rounds, each with its own article linked from the tables below,
   and the cold tier on by default (`SUMIMI_COLD_INTERVAL_SECS=3600`), so a fresh install already runs on the
@@ -38,15 +38,15 @@ answer.
 These come first, because all six claims serve them. We set ourselves three
 goals:
 
-1. **Take storage as far as it goes** — so that a small VPS's disk can sit there
-  for years without the service stopping for lack of disk
+1. **Take storage as far as it goes** — so that a small VPS's disk can sit
+  there for years without the service stopping for lack of disk
 2. **Take query speed as far as it goes** — so that the VPS never answers so
   slowly that a fetch times out and the data comes back incomplete
 3. **Peace of mind** — backups and rotation
 
 The three goals map onto four priorities. This is not a league table, it is
-the **order in which we design and measure**: storage first, then memory must
-not explode, then write speed, and query speed last.
+the **order in which we design and measure**: storage first, then memory
+must not explode, then write speed, and query speed last.
 
 The four rows below are **four things to watch** — storage, memory, write
 speed, query speed — not four kinds of machine and not four kinds of
@@ -55,13 +55,13 @@ binary running on a 512 MB box. The order of the rows is the order we were
 willing to pay for them in, and the reason is on the same row.
 
 The table puts the three goals, the four priorities and the numbers behind
-them side by side. **The fourth column is the number**; the fifth is what that
-thing looks like in the data, and the last column is the round that measured
-it — follow it for the mechanism.
+them side by side. **The fourth column is the number**; the fifth is what
+that thing looks like in the data, and the last column is the round that
+measured it — follow it for the mechanism.
 
 **Read the last column of the table as a condition, not as a source.** These
-four numbers come from **four different measurement rounds**, each in its own
-article — and this page's own rule, below, is that **sizes do not compare
+four numbers come from **four different measurement rounds**, each in its
+own article — and this page's own rule, below, is that **sizes do not compare
 across rows**. So the storage row's number and the query row's number were
 never measured against each other, and you should not read them that way
 either. What each row gives you is the number for *that* priority, with the
@@ -71,10 +71,10 @@ the machine and the conditions behind that number.
 Two words in that first row need defining. The **cold tier** is the layer
 where history lives: the older data sits in **Parquet shards** (one file per
 Parquet-format table slice), while the **hot tier** is the last few days,
-still in the DuckDB file the server writes into. And **a million visits is not
-a million page views**: that round's million visits carried **2,439,233 page
-views** — about 2.44 each. **Every byte figure in this article is per page
-view**, so scale it by your page views, not by your visits.
+still in the DuckDB file the server writes into. And **a million visits is
+not a million page views**: that round's million visits carried **2,439,233
+page views** — about 2.44 each. **Every byte figure in this article is per
+page view**, so scale it by your page views, not by your visits.
 
 |  | Goal | Priority | The number behind it | What it looks like in the data | Which round |
 | --- | --- | --- | --- | --- | --- |
@@ -84,8 +84,8 @@ view**, so scale it by your page views, not by your visits.
 | **Query speed** | query speed taken as far as it goes | **4th** — query speed last | summary over a million visits: ClickHouse **20 ms**, DuckDB **114 ms**; the price is 1,025 s against 88 s for small-batch writes | the storage does not bend to one analysis; the queries that need to be fast get an index | one million visits, four engines — [conditions here](/blog/why-four-backends/) |
 
 The way to read it: **the order on the left is the order in which we are
-willing to pay for the number on the right.** Storage comes first because on a
-small VPS the disk is the wall you hit first. Query speed comes last not
+willing to pay for the number on the right.** Storage comes first because on
+a small VPS the disk is the wall you hit first. Query speed comes last not
 because it does not matter, but because before the data grows enough to make
 queries hurt, the disk gives out.
 
@@ -103,9 +103,9 @@ site is busy.**
 ## The six claims, with the number behind each
 
 These six are six faces of one thing: **how a web analytics product should
-store event data**. Each row gives a sentence you can check, the single number
-that holds it up, and the article with the full experiment — read the first
-column, then the third.
+store event data**. Each row gives a sentence you can check, the single
+number that holds it up, and the article with the full experiment — read the
+first column, then the third.
 
 **If you only want to know which one to act on, read row one and row two.**
 Row one (order) is where the disk comes from; row two (the unit of the
@@ -131,23 +131,23 @@ each one is manageable on its own.**
 Every number above was measured, not estimated. Three rules about how, and if
 you follow them you will not misread a figure.
 
-- **Each set of numbers was measured in its own round**, so sizes do not compare
-  across rows — a number only compares against the numbers in the same article.
-  Every article says where its own numbers stop applying.
+- **Each set of numbers was measured in its own round**, so sizes do not
+  compare across rows — a number only compares against the numbers in the same
+  article. Every article says where its own numbers stop applying.
 - **Every number carries its conditions**: how many rows, which machine, which
   tier, which version. A number without its conditions is not a number, it is an
   impression.
-- **The raw output is in the public repository's [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) directory**, and the method
-  is written in each article — you can run it yourself, or point it at your own
-  data.
+- **The raw output is in the public repository's [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) directory**, and the
+  method is written in each article — you can run it yourself, or point it at
+  your own data.
 
 One more thing is worth saying plainly: **every number above sits on top of a
 trade that was lost somewhere**. Inlining the properties saved 97.3% of the
 disk and cost a filter ten times slower; the column store saved 21.9× the disk
-and cost small-batch writes 1.5× slower (88.1 s against 58.3 s), while ClickHouse's summary is 4.3× faster at
-11× the small-batch write cost (1,025 s against 88 s). A measurement that
-only reports the winning half is not a measurement, so the losing half is
-written down too.
+and cost small-batch writes 1.5× slower (88.1 s against 58.3 s), while
+ClickHouse's summary is 4.3× faster at 11× the small-batch write cost (1,025 s
+against 88 s). A measurement that only reports the winning half is not a
+measurement, so the losing half is written down too.
 
 **A number without its conditions is not a number, it is an impression — and
 every figure here comes with the round that produced it.**
@@ -156,9 +156,9 @@ every figure here comes with the round that produced it.**
 
 The numbers above are measured in **a million visits**, which is a lot more
 than a personal blog sees in a year. Here is the same measurement scaled down
-to you. That round's million visits carried **2,439,233 page views** and took
-**50.8 MB** with the cold tier on — so **about 21 bytes on the disk per page
-view**, and everything scales from there.
+to you. That round's million visits carried **2,439,233 page views** and
+took **50.8 MB** with the cold tier on — so **about 21 bytes on the disk
+per page view**, and everything scales from there.
 
 | Your site | A year of it | What a 20 GB disk holds |
 | --- | --- | --- |
@@ -236,9 +236,9 @@ have installed.
   your own **bytes per page view** — the number this whole article is about.
   Ours is 21 bytes with the cold tier on; if yours is three hundred, something
   in your deployment is storing more than the rows.
-2. **Whether your history is in Parquet or still in DuckDB's own file** — because
-  that decides whether claim ① is worth 8.5% or 1.6% to you. *Again, this needs
-  an instance that has been running*:
+2. **Whether your history is in Parquet or still in DuckDB's own file** —
+  because that decides whether claim ① is worth 8.5% or 1.6% to you. *Again,
+  this needs an instance that has been running*:
 
   ```bash
   find /var/lib/sumimi -name '*.parquet' | head
@@ -249,9 +249,9 @@ have installed.
   the number to expect. If everything is one `.duckdb` file, you are looking at
   DuckDB's own storage and the same change is worth 1.6%. The [sort key article](/blog/the-sort-key/) has the two
   side by side.
-3. **Whether the properties are inlined or in a table of their own** — claim ②'s
-  37× difference. Ask the server for one raw event. *This one needs a running
-  instance and an API token*:
+3. **Whether the properties are inlined or in a table of their own** — claim
+  ②'s 37× difference. Ask the server for one raw event. *This one needs a
+  running instance and an API token*:
 
   ```bash
   curl -s https://your-analytics.example.com/api/websites/<site-id>/events \
@@ -275,9 +275,9 @@ weighs once it is in ours).
 
 **And if you have not installed it yet:** install it first, let it collect a
 little traffic, then run the first check above — `du -sh /var/lib/sumimi/data.duckdb.sites/*.duckdb` — and divide it by the
-page views from `sumimi summary <site-id> --from 30d`. Around **21 bytes** means the deployment is right. If it
-comes out at several times that, something in your setup is storing more than
-the rows — which is the one thing all six claims above are about.
+page views from `sumimi summary <site-id> --from 30d`. Around **21 bytes** means the deployment is right. If
+it comes out at several times that, something in your setup is storing more
+than the rows — which is the one thing all six claims above are about.
 
 ---
 

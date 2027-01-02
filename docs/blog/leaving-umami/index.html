@@ -128,8 +128,9 @@ And here is what made it impossible to plan around: analytics data is <strong>ap
 The second symptom is the dashboard. Every time I opened a panel there was a stutter — a beat of delay before the numbers appear. After six months of history, the stutter had become a wait: the page was aggregating half a year of rows on every click, over a network connection to a database that was itself busy.
 </p>
 <p>
-The two symptoms look unrelated. They are the same problem seen from two sides: a storage model that is a bad fit for data that only ever grows.## Why a row store is the wrong shape for data that only grows
+The two symptoms look unrelated. They are the same problem seen from two sides: a storage model that is a bad fit for data that only ever grows. <strong>Both symptoms are one problem: a storage model that does not fit data that only grows.</strong>
 </p>
+<h2>Why a row store is the wrong shape for data that only grows</h2>
 <p>
 Two sentences, because you do not need the mechanism to make the decision. A row store keeps a whole record together because records get read whole — and analytics records do not get read whole: a panel reads <em>one column</em> across millions of rows and ignores the rest. And it carries a cost per row — a header, a null bitmap, alignment — plus <strong>thirty indexes</strong>, where a column store needs none of them.
 </p>
@@ -264,8 +265,9 @@ The checklist, in the order that saves you the most surprises.
 An instance is one directory, so the backup is a copy of it — and a copy on the same box is not a backup. <strong>Stop the service before you copy</strong>: DuckDB's write-ahead log means a live copy can otherwise come out incomplete, and the same is true of <code>prune</code> — it works on the file directly, never on a file the server has open. The <a href="/self-host/">self-host guide</a> has the whole script, and it is about ten lines. Keep one copy off the box, and keep the old database for as long as you want the old history.
 </p>
 <p>
-And the one thing you do <em>not</em> have to do: <strong>change your frontend or your tracking script</strong>. The Umami v2 HTTP API is implemented, so the official dashboard and the official tracker work against it unchanged.## What you can check yourself before you decide
+And the one thing you do <em>not</em> have to do: <strong>change your frontend or your tracking script</strong>. The Umami v2 HTTP API is implemented, so the official dashboard and the official tracker work against it unchanged. Three things, in this order: migrate the history, set the retention window, add the two cron jobs — skip the last one and you have only traded one slow disk for another.
 </p>
+<h2>What you can check yourself before you decide</h2>
 <p>
 Three things, before you decide.
 </p>

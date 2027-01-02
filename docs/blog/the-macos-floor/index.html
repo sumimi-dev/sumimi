@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime</title>
-<meta name="description" content="Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.">
+<title>Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol</title>
+<meta name="description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <link rel="canonical" href="https://sumimi.dev/blog/the-macos-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime">
-<meta property="og:description" content="Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.">
+<meta property="og:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol">
+<meta property="og:description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <meta property="og:url" content="https://sumimi.dev/blog/the-macos-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime">
-<meta name="twitter:description" content="Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.">
+<meta name="twitter:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol">
+<meta name="twitter:description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime", "description": "Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.", "url": "https://sumimi.dev/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime", "item": "https://sumimi.dev/blog/the-macos-floor/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol", "description": "在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。", "url": "https://sumimi.dev/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol", "item": "https://sumimi.dev/blog/the-macos-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-macos-floor/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-macos-floor/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/the-macos-floor/">
@@ -85,7 +85,7 @@
 </aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-25">25 December 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime</h1>
+      <h1 class="page-title">Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol</h1>
       <p class="page-lede">
 <strong>On macOS 15 a program can fail before it starts, and the error does not point at the line you got wrong.</strong> We found the cause, measured what the fix costs, and give you two commands that decide whether your own binary is affected.
       </p>
@@ -117,7 +117,7 @@ clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
 <p>
 It did not start. dyld said:
 </p>
-<pre><code class="language-text">dyld[8557]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
+<pre><code class="language-text">dyld[8554]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
   Referenced from:  /private/tmp/vmchk/cprog_min15
   Expected in:      /usr/lib/libc++.1.dylib</code></pre>
 <p>
@@ -127,6 +127,9 @@ Both architectures behaved the same way: arm64 failed natively, x86_64 failed un
 <strong>When you see a <code>Symbol not found</code> for a <code>std::__1::</code> symbol, look at the C++ runtime's version before you look at your own code.</strong>
 </p>
 <h2>Three layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away</h2>
+<p>
+# <strong>Three layers, one cause: the package links the host's runtime, and the host's runtime decides the oldest macOS it runs on.</strong> The <code>minos 15.0</code> the package writes is not the version it can actually run on — a build machine is newer than the user's, and that hides a whole class of defects.
+</p>
 <h3>One: the engine depends on a symbol macOS 15 does not provide</h3>
 <p>
 DuckDB is written in C++. The engine archive carries <strong>66 undefined references</strong>, all of them to <code>std::__1::__hash_memory</code>, an internal symbol of the C++ standard library:
@@ -136,6 +139,9 @@ DuckDB is written in C++. The engine archive carries <strong>66 undefined refere
 <p>
 Both the arm64 and the x86_64 archive have 66. The macOS 26 and 27 SDKs export the symbol; the macOS 15 runtime does not. Being an internal symbol of libc++, it draws no complaint at compile time — the copy is missing at run time.
 </p>
+<p>
+#
+</p>
 <h3>Two: the link configuration borrows the host's runtime</h3>
 <p>
 The package's <code>link.txt</code> lists the two archives, and the C++ runtime is added by the crate's build script (<code>cargo:rustc-link-lib=dylib=c++</code> on macOS) — that is, <strong>dynamically linked against the host system's runtime</strong>.
@@ -143,9 +149,15 @@ The package's <code>link.txt</code> lists the two archives, and the C++ runtime 
 <p>
 This is not a missing line: the <code>-lc++</code> is in the reproduction above and it still crashes. The question is where that runtime comes from. The libc++ of macOS 15 does not have <code>std::__1::__hash_memory</code>; the one in macOS 26 and 27 does. Whether the downstream developer chose it or not, they end up with the host's copy.
 </p>
+<p>
+# Shipping the runtime costs 408 KB on the package (about 3%), leaves the product unchanged, involves no licence, and puts the older systems back in reach.
+</p>
 <h3>Three: so the package no longer decides how old a macOS it runs on</h3>
 <p>
 The engine is not at fault; the runtime is the variable. The oldest macOS this package works on is in fact decided by the C++ runtime on the downstream machine, not by the <code>minos 15.0</code> the package advertises. The failure looked like a version problem and was a link configuration problem.
+</p>
+<p>
+# <strong>Look at the deployment target first, then the SDK, then run it once on the old system — one virtual machine is enough.</strong>
 </p>
 <h3>Four: why our CI did not catch it</h3>
 <p>

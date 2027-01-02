@@ -306,6 +306,15 @@ the conditions above.**
 
 The four questions you need answered before any of this changes what you run.
 
+#
+**Look at your own table structure, not at the numbers above.** Run these on
+your own machine now: bytes on the disk ÷ visits is your own bytes per visit —
+run the four commands today, compare the result with the second column of the
+table above, and you know whether the disk is your constraint, and whether to
+fix the shape of your event table or of your id column first.
+
+
+
 ### 1 · Which shape is your event table in?
 
 **Look at your schema, not at the numbers above.** If the properties of an
@@ -319,6 +328,8 @@ properties are three map columns on the event row: `props_string`, `props_number
 belong to exactly one event?" If yes, it is inline. If it belongs to an event
 but several rows can belong to the same event, it is a separate table.
 
+#
+
 ### 2 · What shape is your id column in?
 
 **Read one value of `session_id` or `visit_id`.** A UUID or a hex string that is different
@@ -328,6 +339,8 @@ UUID whose high bits never change and whose low bits are a dense counter is
 the cheap kind too** — that is what our own `visit_id` is. If you write your own id,
 **you can change this yourself** — a counter is not a random number, it is
 just "the next number".
+
+#
 
 ### 3 · How much disk are you actually using, and how much is history?
 
@@ -350,6 +363,8 @@ of the commands; `sumimi config` prints the resolved configuration — the whole
 multi-line dump, so the retention window, the backend and `cold_interval_secs` are all in
 there.
 
+#
+
 ### 4 · Where the write-path batch size is set
 
 **The check:** the collector's batch size is a setting in the resolved
@@ -358,6 +373,8 @@ configuration, and `sumimi config` prints it in the same dump as everything else
 write path carries in one batch. **That is the "100 small batches" column in
 the table above**, and it is the one number that describes what a live site
 feels like.
+
+#
 
 ### What you should decide
 

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)</title>
-<meta name="description" content="Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.">
+<meta name="description" content="从 v0.5 到 v0.8 发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 布局（−63%）、属性（−97.3%）、词汇、排序键（−8.5%）。">
 <link rel="canonical" href="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)">
-<meta property="og:description" content="Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.">
+<meta property="og:description" content="从 v0.5 到 v0.8 发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 布局（−63%）、属性（−97.3%）、词汇、排序键（−8.5%）。">
 <meta property="og:url" content="https://sumimi.dev/blog/version-by-version/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)">
-<meta name="twitter:description" content="Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.">
+<meta name="twitter:description" content="从 v0.5 到 v0.8 发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 布局（−63%）、属性（−97.3%）、词汇、排序键（−8.5%）。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)", "description": "Every storage change from v0.5 to v0.8, measured before it was made: the engine, one file per site, the id layout, the properties, the sort key.", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)", "description": "从 v0.5 到 v0.8 发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 布局（−63%）、属性（−97.3%）、词汇、排序键（−8.5%）。", "url": "https://sumimi.dev/blog/version-by-version/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/version-by-version/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)", "item": "https://sumimi.dev/blog/version-by-version/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/version-by-version/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/version-by-version/">
@@ -262,6 +262,9 @@ And one thing to carry away from the whole list: <strong>the wins on disk came f
 <p>
 This page is about the past, but you can use it for three things today: <strong>measure your own database, work out which shape your data is in, and decide whether to wait.</strong>
 </p>
+<p>
+# That is how heavy your row storage is.
+</p>
 <h3>One · how heavy my disk really is</h3>
 <ul>
 <li><strong>Look at the files</strong>: the data file is in the instance directory, <code>sumimi/data.duckdb</code> by default, and the events themselves sit beside it in <code>sumimi/data.duckdb.sites/</code> (one file per site).</li>
@@ -278,6 +281,9 @@ sumimi summary &lt;site&gt; --from 365d</code></pre>
 <ul>
 <li><strong>Compare it with the numbers on this page</strong>: in the v0.8 shape, <strong>2.44 million page views is about 50.8 MB</strong> (the DuckDB + cold tier row of the four-backend comparison). <strong>If yours is much bigger, it is usually because the cold tier is switched off, or because old rows of an older shape are still in there.</strong></li>
 </ul>
+<p>
+#
+</p>
 <h3>Two · which shape my data is in</h3>
 <ul>
 <li><strong>The event row carries a <code>ver</code> column</strong> — since v0.6 it holds the version string of the deployment that wrote the row. <strong>To know which shape your data grew into, read that column.</strong> It lives in the site's own file under <code>sumimi/data.duckdb.sites/</code>, so one query over that file answers it for one site.</li>
@@ -286,6 +292,9 @@ sumimi summary &lt;site&gt; --from 365d</code></pre>
 <ul>
 <li><strong>A tier is a choice you make when you measure, not a switch in the product</strong> — there is no "I am in the full tier" inside your instance. <strong>What you can see is <code>ver</code>, which is when your rows were written.</strong></li>
 </ul>
+<p>
+#
+</p>
 <h3>Three · what I should decide</h3>
 <ul>
 <li><strong>A tight disk: turn the cold tier on first</strong> (58% off the row storage); see "How to turn the cold tier on" in <a href="/blog/why-four-backends/">the four storage backends</a>. <strong>That is almost always a better trade than changing the engine.</strong></li>

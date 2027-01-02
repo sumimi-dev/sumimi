@@ -1,6 +1,6 @@
 ---
-title: Your program won't start on macOS 15 — the engine borrows the host's C++ runtime
-description: Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why our DuckDB engine package does not start there, and what the fix costs.
+title: Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol
+description: 在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。
 nav: The macOS floor
 date: 2026-12-25
 date_label: 25 December 2026
@@ -47,7 +47,7 @@ clang -O2 -mmacosx-version-min=15.0 -I $pkg cprog.c $pkg/libduckdb_static.a \
 It did not start. dyld said:
 
 ```text
-dyld[8557]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
+dyld[8554]: Symbol not found: __ZNSt3__113__hash_memoryEPKvm
   Referenced from:  /private/tmp/vmchk/cprog_min15
   Expected in:      /usr/lib/libc++.1.dylib
 ```
@@ -61,6 +61,14 @@ first call. Either way it does not run.
 before you look at your own code.**
 
 ## Three layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away
+
+#
+**Three layers, one cause: the package links the host's runtime, and the
+host's runtime decides the oldest macOS it runs on.** The `minos 15.0` the package
+writes is not the version it can actually run on — a build machine is newer
+than the user's, and that hides a whole class of defects.
+
+
 
 ### One: the engine depends on a symbol macOS 15 does not provide
 
@@ -77,6 +85,8 @@ Both the arm64 and the x86_64 archive have 66. The macOS 26 and 27 SDKs export
 the symbol; the macOS 15 runtime does not. Being an internal symbol of libc++,
 it draws no complaint at compile time — the copy is missing at run time.
 
+#
+
 ### Two: the link configuration borrows the host's runtime
 
 The package's `link.txt` lists the two archives, and the C++ runtime is added by the
@@ -88,12 +98,23 @@ crashes. The question is where that runtime comes from. The libc++ of macOS 15
 does not have `std::__1::__hash_memory`; the one in macOS 26 and 27 does. Whether the downstream
 developer chose it or not, they end up with the host's copy.
 
+#
+Shipping the runtime costs 408 KB on the package (about 3%), leaves the
+product unchanged, involves no licence, and puts the older systems back in
+reach.
+
+
 ### Three: so the package no longer decides how old a macOS it runs on
 
 The engine is not at fault; the runtime is the variable. The oldest macOS this
 package works on is in fact decided by the C++ runtime on the downstream
 machine, not by the `minos 15.0` the package advertises. The failure looked like a
 version problem and was a link configuration problem.
+
+#
+**Look at the deployment target first, then the SDK, then run it once on the
+old system — one virtual machine is enough.**
+
 
 ### Four: why our CI did not catch it
 

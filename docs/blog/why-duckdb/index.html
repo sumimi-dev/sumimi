@@ -166,7 +166,7 @@ The other half of it is structural: Umami stores session attributes in a key-val
 That 23× and the 85× are two different measurements, and they are not two answers to the same question. The 85× is the <em>marginal cost</em> — the price of one more row, with the fixed overhead removed. The 23× is the <em>table data</em> on a fixed dataset, so it still carries that overhead. It also compares two schemas that are not the same: Umami keeps session attributes in a separate key-value table and maintains thirty indexes, while Sumimi keeps one <strong>fact table</strong> — the single table the events themselves live in, <code>website_event</code> — and no index on it. So 23× is not our multiplier against Umami — it is the row data of one schema against the row data of another, before indexes are counted on either side. The 85× is the number this post is about.
 </p>
 <p>
-<strong>On this fixed dataset, indexes are 68% of PostgreSQL's space</strong> — the marginal-cost round did not measure the index share on its own, and a row store pays for its indexes whether the values in them repeat or not.
+<strong>On this fixed dataset, indexes are 68% of PostgreSQL's space</strong> — the marginal-cost round did not measure the index share on its own, and a row store pays for its indexes whether the values in them repeat or not. Remember this number: on this fixed dataset the indexes are 68% of PostgreSQL's space (the marginal-cost round did not measure the index share on its own) — whether the values in an index repeat or not, a row store pays for it either way.
 </p>
 <h2>Compression on its own is worth 2.2–5.6× — and that is not where the 85× comes from</h2>
 <p>
@@ -182,7 +182,7 @@ Compression is real, and it is worth measuring rather than assuming. These three
 </table>
 </div>
 <p>
-"Highly repetitive data compresses well" is worth <strong>2.2–5.6×</strong> on its own. So it is a real effect — just not the one the 85× comes from.
+"Highly repetitive data compresses well" is worth <strong>2.2–5.6×</strong> on its own. So it is a real effect — just not the one the 85× comes from. Remember this number: repetition is worth 2.2–5.6× on its own — a real effect, and not the one the 85× comes from.
 </p>
 <h2>Once the file is small, the panels answer in milliseconds</h2>
 <p>
@@ -265,7 +265,7 @@ And one thing to reproduce it: take a small dataset and a large one on each engi
 More on the same subject: <a href="/blog/how-much-traffic/">how much traffic a 512 MB / 1 vCPU server can take</a> is the other measurement — the memory rule, three machines and the measurement traps. The <a href="/memory/">memory and capacity</a> reference has the tables without the story.
 </p>
 <p>
-<strong>A later round, in a different caliber.</strong> The numbers above are the marginal cost; a later round (2026-12-01, v0.7.0) measured the <strong>whole database</strong> instead, with one million visits on one machine: the same traffic took 3 406 MB on Umami v3 + PostgreSQL, <strong>121.4 MB on DuckDB</strong> (28×), and <strong>50.8 MB</strong> with the archive job on (67×). The panels followed the storage — a summary took 996 ms on PostgreSQL and 55 ms on DuckDB. The <a href="/">home page</a> quotes that round; this post quotes the marginal cost, because that is the question it answers.
+<strong>A later round, in a different caliber.</strong> The numbers above are the marginal cost; a later round (2026-12-01, v0.7.0) measured the <strong>whole database</strong> instead, with one million visits on one machine: the same traffic took 3 406 MB on Umami v3 + PostgreSQL, <strong>121.4 MB on DuckDB</strong> (28×), and <strong>50.8 MB</strong> with the archive job on (67×). The panels followed the storage — a summary took 996 ms on PostgreSQL and 55 ms on DuckDB. The <a href="/">home page</a> quotes that round; this post quotes the marginal cost, because that is the question it answers. Remember this one: measure the marginal cost, not the file size — only the slope makes two stores' numbers comparable.
 </p>
 <h2>Check the numbers on your own box now</h2>
 <p>

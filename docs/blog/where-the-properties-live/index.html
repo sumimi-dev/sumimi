@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read</title>
-<meta name="description" content="Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.">
+<meta name="description" content="事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。">
 <link rel="canonical" href="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read">
-<meta property="og:description" content="Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.">
+<meta property="og:description" content="事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。">
 <meta property="og:url" content="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read">
-<meta name="twitter:description" content="Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.">
+<meta name="twitter:description" content="事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read", "description": "Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read", "description": "事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read", "item": "https://sumimi.dev/blog/where-the-properties-live/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/where-the-properties-live/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/where-the-properties-live/">
@@ -333,10 +333,14 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 <strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em> prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so <strong>EAV's filter is 7–10× faster not because of pruning, but because it reads two columns of a narrow table.</strong>
 </p>
 <p>
-The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.## Start now: check which shape you have
+The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository. Take this one: every number here comes from one measured round on DuckDB 2.0 with a 128 MB limit, and the raw output is in the repository — go there before you argue with these numbers.
 </p>
+<h2>Start now: check which shape you have</h2>
 <p>
 Three checks, and each one has a command behind it.
+</p>
+<p>
+# <strong>How to check: one query. Why it matters, in one line: the shape decides what your disk costs.</strong> Run it now: the two commands against your own instance, then a look at your own table structure, and then decide whether your properties table is one you will query or one you will not.
 </p>
 <h3>1 · Which shape is your properties table in?</h3>
 <p>
@@ -344,6 +348,9 @@ Three checks, and each one has a command behind it.
 </p>
 <p>
 <strong>Why it matters, in one sentence:</strong> the EAV shape is the fastest to read and the biggest to store, and the inline shapes are the opposite. Whichever you pick, the properties table is either a table you query or a table you stopped querying.
+</p>
+<p>
+#
 </p>
 <h3>2 · What shape are your properties in, and how many types do you need?</h3>
 <p>
@@ -356,6 +363,9 @@ Three checks, and each one has a command behind it.
 </ul>
 <p>
 <strong>How many types you need is the number of kinds of value your properties actually have</strong> — not the number of properties. One property that is sometimes a number and sometimes a string is two kinds; decide which one wins, and keep the other as text.
+</p>
+<p>
+#
 </p>
 <h3>3 · How much of your disk is the properties?</h3>
 <p>

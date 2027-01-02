@@ -1,5 +1,5 @@
 ---
-title: Your program won't start on Debian 11 — the engine was compiled against a newer glibc
+title: Your program won't start on Debian 11 — the engine was compiled against a newer glibc that lacks the symbols
 description: Debian 11 and Ubuntu 22.04 refuse to start our Linux binaries: they need glibc 2.38. The container is unaffected. Two commands say if yours is too.
 nav: The Linux floor
 date: 2027-01-01

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>时间列的单位是杠杆，值的精度不是</title>
+<title>时间列的单位是杠杆</title>
 <meta name="description" content="DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。">
 <link rel="canonical" href="https://sumimi.dev/zh/storage/the-unit-is-the-lever/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="时间列的单位是杠杆，值的精度不是">
+<meta property="og:title" content="时间列的单位是杠杆">
 <meta property="og:description" content="DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。">
 <meta property="og:url" content="https://sumimi.dev/zh/storage/the-unit-is-the-lever/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="时间列的单位是杠杆，值的精度不是">
+<meta name="twitter:title" content="时间列的单位是杠杆">
 <meta name="twitter:description" content="DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "时间列的单位是杠杆，值的精度不是", "description": "DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。", "url": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "时间列的单位是杠杆，值的精度不是", "item": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "时间列的单位是杠杆", "description": "DuckDB 把时间列位打包，一段的位宽是里面的区间，所以单位决定大小。把值截短一点也省不下。", "url": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "时间列的单位是杠杆", "item": "https://sumimi.dev/zh/storage/the-unit-is-the-lever/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-unit-is-the-lever/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-unit-is-the-lever/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-unit-is-the-lever/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../../assets/style.css">
@@ -72,7 +72,7 @@
 
     <div class="post-head">
       <p class="post-meta"><time datetime="2026-12-05">2026 年 12 月 5 日</time><span>约 4 分钟</span></p>
-      <h1 class="page-title">时间列的单位是杠杆，值的精度不是</h1>
+      <h1 class="page-title">时间列的单位是杠杆</h1>
       <p class="page-lede">
         把时间戳截到毫秒，<strong>一个字节都省不下</strong>；把它的<strong>单位</strong>换成毫秒，省掉那列的三分之一。差别在于位打包量的是什么
       </p>

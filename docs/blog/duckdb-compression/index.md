@@ -1,5 +1,5 @@
 ---
-title: Don't tune DuckDB's compression — the timestamp unit is worth 9.2%
+title: Don't tune DuckDB's compression — changing the timestamp unit saves 9.2% of the instance
 description: DuckDB compression, measured on 51 columns: naming a method never beat the engine's own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.
 nav: The compression knobs
 date: 2026-11-29
@@ -58,6 +58,11 @@ referrers), UUIDs, timestamps, a handful of doubles and some maps — with
 **2,767,665 rows**, on one machine running DuckDB 2.0.1 (macOS / arm64). Of
 the 56 columns, **51 can take more than one writable method**, so those 51
 are the ones a comparison can cover.
+
+#
+The syntax is real, the knob is not: on the 51 columns that can be compared,
+the one the engine picks by itself is the best one.
+
 
 ### What "the baseline" means here
 
@@ -121,10 +126,11 @@ does. A VARCHAR column of the same values lands closer to the `browser` and `cou
 — a bigger gap, not a different conclusion. **The conclusion is about the
 knob, not about the column type: you cannot name a method that beats the
 engine.** **No compression setting is worth tuning, and there is no gap to
-chase.**
+chase.** On strings you are offered a menu of two methods, and the one the
+engine really uses is not on the menu — that is why naming a method never won.
 
-## The menu you can actually write is shorter
-than the syntax suggests — that is why the knob could never have worked
+
+## The menu you can actually write is shorter than the syntax suggests — that is why the knob could never have worked
 
 The reason is the menu. The syntax is there; the accepted list of methods the
 engine will actually write is short:
@@ -223,8 +229,12 @@ write path appends to. The main file holds only the site list and the
 bookkeeping, and it is barely written at all.
 
 So: pick the unit before you pick the codec, and pick the unit your users
-actually asked for.## The correction: DuckDB timestamps are not fixed-width 8
-bytes
+actually asked for. PostgreSQL's and SQLite's fixed-width rule does not carry
+over to DuckDB — find out how the engine stores that column before you reason
+about its size.
+
+
+## The correction: DuckDB timestamps are not fixed-width 8 bytes
 
 A claim that used to circulate in this project was: *"DuckDB's timestamp
 columns are fixed-width 8 bytes, so truncating to seconds does not change the

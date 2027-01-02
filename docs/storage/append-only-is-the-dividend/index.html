@@ -74,7 +74,7 @@
       <p class="post-meta"><time datetime="2026-12-05">5 December 2026</time><span>4 min read</span></p>
       <h1 class="page-title">Append-only data is where the column store wins</h1>
       <p class="page-lede">
-        Our PostgreSQL backend is <strong>21.9 times larger</strong> than our DuckDB one for the same rows. The reason is not a missing feature: event data is <strong>append-only</strong>, and only a column store can exploit that.
+        For the same rows, our PostgreSQL backend is <strong>larger than our DuckDB one</strong>: 1,110.6 MB against 50.8 MB with the cold tier on, and 121.4 MB with only the hot tier. The reason is not a missing feature: event data is <strong>append-only</strong>, and only a column store can exploit that.
       </p>
     </div>
 
@@ -176,7 +176,7 @@
         <strong>The test is one question:</strong> does your data ever get
         updated or deleted? If not, a column store is the right shape and the
         saving is real. If part of it does, keep that part out of the event
-        rows — you keep the 50 B a page view and you lose nothing.
+        rows — you keep the 50 B a page view that the hot tier costs, and you lose nothing.
       </p>
       <ul>
         <li>

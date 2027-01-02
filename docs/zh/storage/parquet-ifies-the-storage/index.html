@@ -127,7 +127,7 @@
           <strong>能不能自己打开那些分片</strong>：能 —— 一个分片就是一个普通的 Parquet 文件。<code>duckdb</code> 能直接读，任何能读 Parquet 的工具都行
         </li>
         <li>
-          <strong>该做什么决定</strong>：限住你的是盘而不是 CPU 的时候，再把冷层打开。代价是报表要读两个地方：
+          <strong>该做什么决定</strong>：限住你的是盘而不是 CPU 的时候，冷层就开着 —— 旋钮是那两天的宽限期（<code>SUMIMI_COLD_GRACE_DAYS</code>，默认 2 天），不是开不开；<code>SUMIMI_COLD_INTERVAL_SECS=0</code> 才是彻底不跑。代价是报表要读两个地方：
           在<a href="../../">首页</a>那张表里，概览面板从 55 ms 变成 80 ms。
           历史小到装得下，就别开，让形状保持简单
         </li>

@@ -114,8 +114,9 @@ Two words you will meet more than once. The <strong>cold tier</strong> is histor
 Everything below was measured on one dataset: <strong>three sites, 45 days, 1,000,000 visits, 2,767,665 event rows, 56 columns</strong>, written by a production write path, on one machine running DuckDB 2.0.1 (macOS / arm64).
 </p>
 <p>
-<strong>One unit, said out loud, because every per-view number in this post is one.</strong> That dataset is <strong>999,890 visits and 2,439,233 page views</strong> — one visit is <strong>2.44 page views</strong> on average. Every cost below is <strong>per page view</strong>, not per visit. Multiply your own traffic accordingly: if you are counting visits, multiply by 2.44 first.## The number to start with: 8.5% of a Parquet shard
+<strong>One unit, said out loud, because every per-view number in this post is one.</strong> That dataset is <strong>999,890 visits and 2,439,233 page views</strong> — one visit is <strong>2.44 page views</strong> on average. Every cost below is <strong>per page view</strong>, not per visit. Multiply your own traffic accordingly: if you are counting visits, multiply by 2.44 first. Every cost in this post is per page view, not per visit — if you count visits, multiply by 2.44 first.
 </p>
+<h2>The number to start with: 8.5% of a Parquet shard</h2>
 <p>
 The baseline is a Parquet shard written <code>ORDER BY created_at</code> — the arrival order, which is what you get for free from a write path that appends. The change is to write it <code>ORDER BY (day, visit_id, event_id)</code> instead. The rows, the schema and the file format are identical; only the order of the rows inside the file changes.
 </p>
@@ -139,6 +140,9 @@ In words: the shard got <strong>8.5% smaller</strong>, and a visit's rows went f
 </p>
 <p>
 The instance row is the one to notice: <strong>55.7 MB against 50.6 MB</strong> — the storage question closes there. ClickHouse is not in this table because it is not comparable with it: ClickHouse's own file in the round that measured the key change was <strong>80.0 MB</strong>, and that round has its own place below.
+</p>
+<p>
+# The shard got 8.5% smaller, and a visit's rows went from being scattered 76% of the time to being together 99.9% of the time — the same rows, the same schema, the same format.
 </p>
 <h3>Why that key</h3>
 <p>
@@ -226,8 +230,9 @@ So the rule that falls out of this is not "sort your table" in general. It is: <
 The three encodings that make that true, in one line each: a <strong>dictionary</strong> replaces each value with an index into a list of the distinct values, so it is cheap exactly when the same values repeat; <strong>bit-packing</strong> stores a whole number in the fewest bits its range needs; <strong>run-length</strong> encoding stores "this value, this many times", so it is cheap exactly when the same value sits next to itself. Only the third one cares about what is adjacent — which is why the ordering bought almost nothing in DuckDB's file and 8.5% in Parquet.
 </p>
 <p>
-<strong>There is one thing in that explanation we have not worked out.</strong> The claim above is that only the run-length encoding rewards adjacency — but we did not measure how many bytes each of the three encodings occupies, so we cannot say what share of the 8.5% came from run-lengths and what share came from the other encodings reading their column segment differently. <strong>The mechanism is an explanation, not a measurement</strong>; the measurement is the 8.5%.## Where the difference sits, column by column
+<strong>There is one thing in that explanation we have not worked out.</strong> The claim above is that only the run-length encoding rewards adjacency — but we did not measure how many bytes each of the three encodings occupies, so we cannot say what share of the 8.5% came from run-lengths and what share came from the other encodings reading their column segment differently. <strong>The mechanism is an explanation, not a measurement</strong>; the measurement is the 8.5%. The gap is concentrated in the session id, the two long text columns and the five web vitals — and the two most expensive columns here are the timestamp and the session id.
 </p>
+<h2>Where the difference sits, column by column</h2>
 <p>
 The same run, broken down per column, in bytes per row. The last column is the difference; a negative number means the left side is smaller.
 </p>
@@ -241,7 +246,7 @@ The same run, broken down per column, in bytes per row. The last column is the d
 </table>
 </div>
 <p>
-The difference concentrates in three places: the session id, the two long text columns, and the five web vitals. Two more things in the table are worth reading. <strong>A null map can cost a byte a row</strong> — the five vitals are empty in this traffic and ClickHouse charges for them anyway, while DuckDB's validity mask is nearly free. And <strong>the two most expensive columns here are the timestamp and the event id</strong>; both have known cheaper shapes, which is a separate question from the key.
+The difference concentrates in three places: the session id, the two long text columns, and the five web vitals. Two more things in the table are worth reading. <strong>A null map can cost a byte a row</strong> — the five vitals are empty in this traffic and ClickHouse charges for them anyway, while DuckDB's validity mask is nearly free. And <strong>the two most expensive columns here are the timestamp and the session id</strong>; both have known cheaper shapes, which is a separate question from the key.
 </p>
 <p>
 The last row is the sum of the columns, <strong>17.40 against 28.31</strong>. The whole ClickHouse file is <strong>28.9 bytes/row</strong> — the difference between the two is the file's own overhead, not more data.
@@ -250,7 +255,7 @@ The last row is the sum of the columns, <strong>17.40 against 28.31</strong>. Th
 <strong>Those are two different units, and they do not add up to the same thing.</strong> 28.31 B/row is the <strong>sum of the compressed column bytes</strong>; 28.9 B/row is the <strong>whole file</strong>, which also carries the file header, the row-group indexes and the block granularity. So 28.31 × 2,767,665 rows is about 78.4 MB of column data, and the file that holds it measures <strong>80.0 MB</strong> — the extra 1.6 MB is the file's own overhead, not more data.
 </p>
 <p>
-<strong>The gap concentrates in the session id, the two long text columns and the five web vitals — and the two most expensive columns are the timestamp and the event id.</strong>
+<strong>The gap concentrates in the session id, the two long text columns and the five web vitals — and the two most expensive columns are the timestamp and the session id.</strong>
 </p>
 <h2>The other thing that makes a file bigger than its rows</h2>
 <p>
@@ -335,6 +340,9 @@ Three things: <strong>which format is holding your history</strong>, <strong>how
 <p>
 <strong>The commands below all assume Sumimi is installed</strong> — <code>sumimi --help</code> lists the full set, and every command in this post is one of them.
 </p>
+<p>
+# One dataset, one machine, two rounds each named where it appears — the raw output is in the public repository, and every number in this post can be checked.
+</p>
 <h3>1 · Which format is holding your history</h3>
 <p>
 Your instance is one directory. Beside the main <code>.duckdb</code> file there are two directories, and they tell you the answer without any of this post's theory:
@@ -360,6 +368,9 @@ The path inside it is deeper than one directory per day: it is <strong>one direc
 <p>
 <strong>If that directory is missing or empty, all of your history is in DuckDB's own file</strong>, and reordering buys about 1.6% — there is nothing to chase there. You can check whether the cold tier is switched on with <code>sumimi config</code>: it prints the whole configuration as a Rust debug dump — dozens of lines — and the one to read is <code>cold_interval_secs</code>, the sealing clock. It is <code>0</code> when the cold tier is off; the default is <code>3600</code>, so the tier runs.
 </p>
+<p>
+# Run the directory listing and the compression first, before changing anything: the format decides whether this key is worth 8% or 1.6%, and one file decides how much of your disk is dead space.
+</p>
 <h3>2 · How much of your disk is dead space</h3>
 <p>
 The single command that answers it — <code>sumimi compact</code> — measures the file, compares it with the data inside it, and tells you whether there is anything to gain. It rewrites the file only when there is:
@@ -381,6 +392,9 @@ The same numbers are visible without rewriting anything, through DuckDB itself �
 #   FROM pragma_database_size();</code></pre>
 <p>
 <strong>free_blocks is the dead space</strong>, and it is the number no row count would ever show you.
+</p>
+<p>
+#
 </p>
 <h3>3 · What that means for the disk you are buying</h3>
 <p>

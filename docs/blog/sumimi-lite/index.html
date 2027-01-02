@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower</title>
-<meta name="description" content="SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.">
+<meta name="description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。">
 <link rel="canonical" href="https://sumimi.dev/blog/sumimi-lite/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower">
-<meta property="og:description" content="SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.">
+<meta property="og:description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。">
 <meta property="og:url" content="https://sumimi.dev/blog/sumimi-lite/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower">
-<meta name="twitter:description" content="SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.">
+<meta name="twitter:description" content="SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower", "description": "SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.", "url": "https://sumimi.dev/blog/sumimi-lite/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/sumimi-lite/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower", "description": "SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。", "url": "https://sumimi.dev/blog/sumimi-lite/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/sumimi-lite/"}, "datePublished": "2026-12-02", "dateModified": "2026-12-02", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower", "item": "https://sumimi.dev/blog/sumimi-lite/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/sumimi-lite/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/sumimi-lite/">
@@ -133,6 +133,9 @@ And the reason it could work at all: <strong>DuckDB's SQLite extension is alread
 <strong>Nothing has to be installed: DuckDB's SQLite extension is already in the binary.</strong>
 </p>
 <h2>What we measured: the fastest writer, the cheapest history, and why the export is the checkpoint</h2>
+<p>
+# <strong>The mechanism is one sentence: the export is the checkpoint.</strong> SQLite is the fastest writer of the four and the Parquet history is the cheapest half, and both rest on one sentence — the export is the checkpoint — which takes the write path from 30 µs/row to 9.5 µs/row in the first round and from 19.6 µs/row to 9.1 µs/row in the second.
+</p>
 <h3>① SQLite is the fastest writer of the four</h3>
 <p>
 The same data, the same machine. This is the <em>aligned tier</em> — <strong>the tier is the measurement setup</strong>: a set of data and a set of knobs that every engine is given identically, so their numbers can be read side by side. ("Tier" here means "which measurement configuration", not "a level of service" — there are three of them across this blog: full, default and aligned.) This is the aligned one, where the engines were all given the same shape of work:
@@ -149,6 +152,9 @@ The same data, the same machine. This is the <em>aligned tier</em> — <strong>t
 <p>
 <strong>SQLite writes 3.2–4.2× faster than DuckDB</strong> (4.2× on the bulk load, 3.2× on the small batches), and it holds <strong>six times less memory</strong> under load — the write peak at 20,000/s is <strong>33 MB against DuckDB's 214 MB</strong>. <strong>The history is a different row of the same ledger: three years of history on the disk is 372 MB against DuckDB's 3,086 MB.</strong> <strong>"Push the write down as far as it goes" — SQLite already had that half.</strong>
 </p>
+<p>
+# There are two reasons, and neither is about performance — they are about the shape of the design.
+</p>
 <h3>② The history half is the cheapest we have</h3>
 <p>
 The same 2,767,665 rows, as Parquet, read by DuckDB:
@@ -164,6 +170,9 @@ The same 2,767,665 rows, as Parquet, read by DuckDB:
 </div>
 <p>
 <strong>Columnar for the history, vectorized for the reads</strong> — that half was never in doubt.
+</p>
+<p>
+# And this is where your site may be different — in both directions.
 </p>
 <h3>③ The mechanism: <strong>the export <em>is</em> the checkpoint</strong></h3>
 <p>
@@ -189,6 +198,9 @@ And there is a second consequence, which is the deeper one: <strong>the shards a
 </p>
 <p>
 And the reads have <strong>one</strong> path: DuckDB reads both sides in one query, so <strong>the reports run on one engine from end to end.</strong>
+</p>
+<p>
+# That setup did not ship. The idea did.
 </p>
 <h3>And the knobs on DuckDB's side</h3>
 <p>
@@ -280,6 +292,9 @@ The method is written out in this article; the raw output is in the <a href="htt
 <p>
 The mechanism in this article is about one thing you can look at on your own installation: <strong>does your write path pay a fixed cost on every batch?</strong>
 </p>
+<p>
+#
+</p>
 <h3>1 · Which shape is your hot store, and is it a row store or a column store?</h3>
 <p>
 <strong>The check:</strong> <code>sumimi config</code> prints the whole resolved configuration as one multi-line dump — the backend, the retention window and <code>cold_interval_secs</code> are all in there. A default DuckDB install has the instance directory <code>sumimi/</code> and one file in it, <code>sumimi/data.duckdb</code>; with the cold tier on there is a directory of Parquet shards beside it (<code>sumimi/data.duckdb.cold/</code>). Either way the hot copy is temporary and the history is Parquet — <strong>which is this article's idea, already landed.</strong>
@@ -287,9 +302,15 @@ The mechanism in this article is about one thing you can look at on your own ins
 <pre><code class="language-bash">sumimi config
 # the backend, the retention window and cold_interval_secs,
 # in one multi-line dump</code></pre>
+<p>
+#
+</p>
 <h3>2 · Does every write flush on its own?</h3>
 <p>
 <strong>The check:</strong> look at how often your collector flushes. <code>SUMIMI_FLUSH_INTERVAL_SECS</code> and <code>SUMIMI_MAX_BATCH</code> in the environment file set it. <strong>Where that file is depends on how you run Sumimi</strong>: under systemd it is the unit's <code>EnvironmentFile=</code> line — the shipped deployment points it at <code>/etc/sumimi/sumimi.env</code> — and under Docker Compose it is the service's <code>environment:</code> block. <strong>The mechanism here says that the cost of a write is partly a fixed per-batch cost</strong> — the engine's own flush of what it has buffered. If your batches are very small, you pay that fixed cost very often. That is the knob this article is really about, and it is worth measuring on your own traffic before you change anything else.
+</p>
+<p>
+#
 </p>
 <h3>3 · What is your read/write ratio, in numbers?</h3>
 <p>

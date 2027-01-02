@@ -1,6 +1,6 @@
 ---
 title: SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower
-description: SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and the history read in 0.03 s.
+description: SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。
 nav: SQLite + Parquet
 date: 2026-12-02
 date_label: 2 December 2026
@@ -71,6 +71,15 @@ binary.**
 
 ## What we measured: the fastest writer, the cheapest history, and why the export is the checkpoint
 
+#
+**The mechanism is one sentence: the export is the checkpoint.** SQLite is
+the fastest writer of the four and the Parquet history is the cheapest half,
+and both rest on one sentence — the export is the checkpoint — which takes the
+write path from 30 µs/row to 9.5 µs/row in the first round and from 19.6
+µs/row to 9.1 µs/row in the second.
+
+
+
 ### ① SQLite is the fastest writer of the four
 
 The same data, the same machine. This is the *aligned tier* — **the tier is
@@ -94,6 +103,11 @@ history is a different row of the same ledger: three years of history on the
 disk is 372 MB against DuckDB's 3,086 MB.** **"Push the write down as far as
 it goes" — SQLite already had that half.**
 
+#
+There are two reasons, and neither is about performance — they are about the
+shape of the design.
+
+
 ### ② The history half is the cheapest we have
 
 The same 2,767,665 rows, as Parquet, read by DuckDB:
@@ -104,6 +118,10 @@ The same 2,767,665 rows, as Parquet, read by DuckDB:
 
 **Columnar for the history, vectorized for the reads** — that half was never
 in doubt.
+
+#
+And this is where your site may be different — in both directions.
+
 
 ### ③ The mechanism: **the export *is* the checkpoint**
 
@@ -150,6 +168,10 @@ hot data takes is temporary, so the write can compress less.
 
 And the reads have **one** path: DuckDB reads both sides in one query, so
 **the reports run on one engine from end to end.**
+
+#
+That setup did not ship. The idea did.
+
 
 ### And the knobs on DuckDB's side
 
@@ -301,6 +323,8 @@ section and 19.6 µs/row in another.**
 The mechanism in this article is about one thing you can look at on your own
 installation: **does your write path pay a fixed cost on every batch?**
 
+#
+
 ### 1 · Which shape is your hot store, and is it a row store or a column store?
 
 **The check:** `sumimi config` prints the whole resolved configuration as one multi-line
@@ -316,6 +340,8 @@ sumimi config
 # in one multi-line dump
 ```
 
+#
+
 ### 2 · Does every write flush on its own?
 
 **The check:** look at how often your collector flushes. `SUMIMI_FLUSH_INTERVAL_SECS` and `SUMIMI_MAX_BATCH` in the
@@ -327,6 +353,8 @@ per-batch cost** — the engine's own flush of what it has buffered. If your
 batches are very small, you pay that fixed cost very often. That is the knob
 this article is really about, and it is worth measuring on your own traffic
 before you change anything else.
+
+#
 
 ### 3 · What is your read/write ratio, in numbers?
 

@@ -1,6 +1,6 @@
 ---
 title: Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read
-description: Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk and write faster, the EAV table wins every read.
+description: 事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。
 nav: Where the properties live
 date: 2026-12-03
 date_label: 3 December 2026
@@ -36,8 +36,8 @@ There are three shapes worth comparing, and they are genuinely different:
 
 - **the EAV table** — one row per property, with the key, the value and the
   value's type in columns;
-- **map columns** — the properties inline in the event row, as one `MAP` per value
-  type;
+- **map columns** — the properties inline in the event row, as one `MAP` per
+  value type;
 - **parallel arrays** — the properties inline in the event row, as a `key[]` array
   next to a `value[]` array.
 
@@ -57,40 +57,40 @@ numbers here are the ones to argue with.
   of values.** ("The range of values a column can take" — a flag column with
   three possible values has a small range; one that can be any string does not.)
 
-**Reading does not take part in this decision — even though the EAV table wins
-every read we measured.** Here is the whole truth in one paragraph. **EAV wins
-the reads outright**, and the gap is large: an order of magnitude on some of
-the seven questions. **And it still loses the decision**, because a read is
-not what you are sizing for and not what you are paying for. The disk is what
-you pay for, and the join's memory is what breaks your queries; neither is a
-read. So the criterion for choosing EAV over the inline shapes is **not "it
-reads faster"** — it wins that, and it still loses. The criterion is **whether
-you can afford the disk and the join**: if the disk is tight, or if the join
-is what blows up your query memory, the inline shapes win even though every
-read gets slower.
+**Reading does not take part in this decision — even though the EAV table
+wins every read we measured.** Here is the whole truth in one paragraph.
+**EAV wins the reads outright**, and the gap is large: an order of magnitude
+on some of the seven questions. **And it still loses the decision**, because
+a read is not what you are sizing for and not what you are paying for. The
+disk is what you pay for, and the join's memory is what breaks your queries;
+neither is a read. So the criterion for choosing EAV over the inline shapes is
+**not "it reads faster"** — it wins that, and it still loses. The criterion
+is **whether you can afford the disk and the join**: if the disk is tight,
+or if the join is what blows up your query memory, the inline shapes win even
+though every read gets slower.
 
 Here is the reasoning, spelled out. **Nobody can enumerate the reports a
-product will be asked for.** The filters a user clicks, the groupings they ask
-for, the properties they will want to slice by — that list is not knowable in
-advance, and a storage shape designed for one particular report freezes that
-report into the data while the next one still has nowhere to go. So we did not
-design the shape for any read. What we did instead is keep the storage fixed —
-a wide table with the properties inline — and put the reads in a **second
-layer** — a layer of views and aggregates derived on top of the fact table,
-which can be added later without touching how the data is stored.
+product will be asked for.** The filters a user clicks, the groupings they
+ask for, the properties they will want to slice by — that list is not knowable
+in advance, and a storage shape designed for one particular report freezes
+that report into the data while the next one still has nowhere to go. So we
+did not design the shape for any read. What we did instead is keep the storage
+fixed — a wide table with the properties inline — and put the reads in a
+**second layer** — a layer of views and aggregates derived on top of the
+fact table, which can be added later without touching how the data is stored.
 
-**So the question is: which five questions will you actually ask?**** Go and
-write them down: the five reports your panel runs most, the five filters you
-actually use, the five properties you slice by. That list is finite, and it is
-yours. Those are the reads your second layer has to serve. The measurement
-below tells you what the base shape costs for each kind of read, so you can
-see whether the gap matters at your scale.
+**So the question is: which five questions will you actually ask?**** Go
+and write them down: the five reports your panel runs most, the five filters
+you actually use, the five properties you slice by. That list is finite, and
+it is yours. Those are the reads your second layer has to serve. The
+measurement below tells you what the base shape costs for each kind of read,
+so you can see whether the gap matters at your scale.
 
-**What that list looks like in practice.** For a small shop, the five pages
-might be `/`, `/pricing`, `/cart`, `/checkout` and `/thank-you`; the five filters might be `country`, `device`, `referrer`,
-`plan` and a date range; and the five properties might be `price`, `plan`, `variant`, `coupon`
-and `order_id`. Write your own five of each — the point is not the ones above, it is
-that the list is short enough to write down.
+**What that list looks like in practice.** For a small shop, the five
+pages might be `/`, `/pricing`, `/cart`, `/checkout` and `/thank-you`; the five filters might be `country`, `device`,
+`referrer`, `plan` and a date range; and the five properties might be `price`, `plan`, `variant`,
+`coupon` and `order_id`. Write your own five of each — the point is not the ones above,
+it is that the list is short enough to write down.
 
 Everything below is measured against 1, 2 and 3.
 
@@ -101,9 +101,9 @@ write down the five questions you will actually ask.**
 
 The EAV table has one great property: **it is narrow.** A filter that reads
 one property value reads two columns of a small table, and it wins every read
-question we measured. **All seven rows below are from one round** — 1,000,000
-events, 690,000 property rows, the product's DuckDB 2.0, a 128 MB limit, two
-threads, the median of 3×5 runs:
+question we measured. **All seven rows below are from one round** —
+1,000,000 events, 690,000 property rows, the product's DuckDB 2.0, a 128 MB
+limit, two threads, the median of 3×5 runs:
 
 | question (ms) | **EAV** | map | arrays |
 | --- | --- | --- | --- |
@@ -120,21 +120,22 @@ column**, sometimes by an order of magnitude.
 
 And it has three prices:
 
-1. **It is a second table**, so there is a join, and a join's memory is the thing
-  we were trying to protect: at 4 million rows the EAV join peaked at **133.2
-  MiB** in the process, against **39.0 MiB** for the same question without the
-  join. (The 128 MB limit and the 1 GB limit were equally fast — 50 ms — so the
-  peak went past the 128 MB line, and the spill did not make it slower.)
+1. **It is a second table**, so there is a join, and a join's memory is the
+  thing we were trying to protect: at 4 million rows the EAV join peaked at
+  **133.2 MiB** in the process, against **39.0 MiB** for the same question
+  without the join. (The 128 MB limit and the 1 GB limit were equally fast — 50
+  ms — so the peak went past the 128 MB line, and the spill did not make it
+  slower.)
 2. **It is written twice** — the event row *and* the property row.
-3. **It is big**: the properties' part is **13,880,845 B** against **375,063 B**
-  for the same properties in three map columns — **97% smaller**.
+3. **It is big**: the properties' part is **13,880,845 B** against **375,063
+  B** for the same properties in three map columns — **97% smaller**.
 
 **It was not thrown away.** The EAV table stays as a **view to be derived
 later** (which is what umami does with `event_data_pivot_mv`) — except that ours would have to
 **keep the types**, which umami's does not.
 
-**The EAV table becomes a view you derive later; what it costs you is the disk
-and the join's memory.**
+**The EAV table becomes a view you derive later; what it costs you is the
+disk and the join's memory.**
 
 ## On the disk the map and the arrays tie; on the write the map wins
 
@@ -150,15 +151,16 @@ DuckDB 2.0, a 128 MB limit, two threads, median of 3×5 runs).
 | six parallel arrays | 375,011 (+ 147,041) |
 
 The three rows hold the properties' part of each candidate. The arrays and the
-map are the same on the disk, and both are **97% smaller than the EAV table**.
+map are the same on the disk, and both are **97% smaller than the EAV
+table**.
 
-**The 97% is the offsets-excluded figure.** It is computed against the 375,063
-B of the map's own values, not against the 375,063 B plus the 146,852 B of
-offsets and validity the table lists in brackets. Those offsets are the
+**The 97% is the offsets-excluded figure.** It is computed against the
+375,063 B of the map's own values, not against the 375,063 B plus the 146,852
+B of offsets and validity the table lists in brackets. Those offsets are the
 per-list bookkeeping — where each list starts and which entries are valid —
 and they are part of the file, but they are not part of the properties'
-values. **If you count the offsets too, the map is 375,063 + 146,852 = 521,915
-B against 13,880,845 B, which is 96.2% smaller rather than 97%.**
+values. **If you count the offsets too, the map is 375,063 + 146,852 =
+521,915 B against 13,880,845 B, which is 96.2% smaller rather than 97%.**
 
 **"I only have one or two property values, and a few hundred events a month —
 is this worth designing for?"** Short answer: **the size saving is not the
@@ -211,9 +213,9 @@ appenders at once, which is point three above.
 **The arrays are Plausible's shape** (`meta.key[]` + `meta.value[]`, and it runs in production),
 and **on ClickHouse the arrays are 2.5× smaller than the map** (946,181 B
 against 2,355,659 B). That is the one column the arrays win. **But a map
-carrying ZSTD(3)** (the default codec of a map is LZ4) brings it to **559,022
-B**, so **with the right codec the map is 1.7× smaller than the arrays on
-ClickHouse too**.
+carrying ZSTD(3)** (the default codec of a map is LZ4) brings it to
+**559,022 B**, so **with the right codec the map is 1.7× smaller than the
+arrays on ClickHouse too**.
 
 **And the arrays lose where it counts.** Our own API's two questions are
 slower (a page of events 11.6 against 9.0 ms; a whole page read 12.7 against
@@ -227,8 +229,8 @@ slower (a page of events 11.6 against 9.0 ms; a whole page read 12.7 against
 | **map** | NULL (**ClickHouse: 0**) | **an error** (one key, one value) |
 | **arrays** | NULL (the position is not found) | **both are kept** |
 
-**Write NULL rather than an empty map, and on ClickHouse give the map ZSTD(3):
-then the map is 1.7× smaller than the arrays as well.**
+**Write NULL rather than an empty map, and on ClickHouse give the map
+ZSTD(3): then the map is 1.7× smaller than the arrays as well.**
 
 ## Why three types of map, and what it costs the SQL user
 
@@ -247,11 +249,12 @@ The maps are not one map of strings: **there are three**, one per value type
 - **the SQL user has to know the type.** `props_number['price'] > 100` and `props_string['plan'] = 'pro'` are different questions,
   and a filter that spans both has to say which one it means. **That is real
   friction, and we chose it.**
-- **and it is a choice that belongs to a different period.** Plausible chose `varchar, varchar`
-  — **every value is a string, the type is gone**. That is not a mistake, it is
-  a different period: when we chose three maps, the main consumer of the data
-  was an **AI agent** (which reads the shape, not a hand-written `WHERE` clause),
-  and Plausible's choice was made when the consumer was a human writing SQL.
+- **and it is a choice that belongs to a different period.** Plausible chose
+  `varchar, varchar` — **every value is a string, the type is gone**. That is not a mistake,
+  it is a different period: when we chose three maps, the main consumer of the
+  data was an **AI agent** (which reads the shape, not a hand-written `WHERE`
+  clause), and Plausible's choice was made when the consumer was a human writing
+  SQL.
 
 ```sql
 props_number['price'] > 100     -- a comparison of numbers
@@ -268,16 +271,16 @@ is written by a person or by an agent. **The agent is one reason; the type
 comparison is the reason that survives when the reader is you.**
 
 **Our trade is the types**: we keep them, so the SQL user has to know them,
-because the main consumer is an agent. **Their trade is the values**: they are
-strings, so the SQL user does not have to know — and the agent gets the
+because the main consumer is an agent. **Their trade is the values**: they
+are strings, so the SQL user does not have to know — and the agent gets the
 strings.
 
 **And the engines do not agree about a missing key.** ClickHouse returns
-**0**, not NULL, and that has one consequence to state precisely: **a row with
-a missing key is correctly excluded by a numeric comparison** — it comes back
-as `0`, and `0 > 100` is false — **but it goes wrong under `= 0`, under `IS NULL`, and under
-any existence check.** So on ClickHouse a filter has to say `mapContains(props_number, 'price')` first (there
-is a test that checks this, so it cannot rot silently):
+**0**, not NULL, and that has one consequence to state precisely: **a row
+with a missing key is correctly excluded by a numeric comparison** — it
+comes back as `0`, and `0 > 100` is false — **but it goes wrong under `= 0`, under
+`IS NULL`, and under any existence check.** So on ClickHouse a filter has to say
+`mapContains(props_number, 'price')` first (there is a test that checks this, so it cannot rot silently):
 
 ```sql
 mapContains(props_number, 'price')
@@ -305,13 +308,13 @@ that says **whether a row has properties**, and a second column that is
 **always 0 for now**. Both of them exist to make a *derived* view fast — and
 if you have no derived views, neither of them earns its keep.
 
-The fact table's column is an integer, and it says **which level**: **0 none ·
-1 event · 2 session · 3 visit**. The second column, `props_mask`, is **the site's own
-acceleration bits** — one bit per property that a derived view wants to be
-fast on.
+The fact table's column is an integer, and it says **which level**: **0
+none · 1 event · 2 session · 3 visit**. The second column, `props_mask`, is **the
+site's own acceleration bits** — one bit per property that a derived view
+wants to be fast on.
 
-**Why one integer instead of a boolean plus an integer** (7.34M rows, 5% with
-properties, the properties scattered):
+**Why one integer instead of a boolean plus an integer** (7.34M rows, 5%
+with properties, the properties scattered):
 
 | layout | the hot tier | the cold tier | "has properties" | "the session-level rows" |
 | --- | --- | --- | --- | --- |
@@ -322,29 +325,29 @@ properties, the properties scattered):
 The middle row is the winner on both sizes and both filters. **One integer
 answers two questions** — "has properties" is `> 0`, "which level" is `= 2` — and
 **that one filter is 25.5% faster** (1.61 ms against 1.20 ms), and the two
-together are 17% faster (2.70 ms against 2.23 ms) when the
-properties are scattered. (When they are clustered, the two are equal.) The
-price: `has_props` is no longer a boolean, and the docs have to fix the 0-3 range of
-values.
+together are 17% faster (2.70 ms against 2.23 ms) when the properties are
+scattered. (When they are clustered, the two are equal.) The price: `has_props` is no
+longer a boolean, and the docs have to fix the 0-3 range of values.
 
 **And one mechanism that decided the layout**: the dimension being filtered
-must be **its own column, with a small range of values**. Pack it into another
-column's bits and the filter degrades into a **bit test**, which the row
-groups cannot skip: `(x & 3) = 2` took 1.42 ms against `x = 2`'s 1.03 ms — **38% slower**.
+must be **its own column, with a small range of values**. Pack it into
+another column's bits and the filter degrades into a **bit test**, which the
+row groups cannot skip: `(x & 3) = 2` took 1.42 ms against `x = 2`'s 1.03 ms — **38%
+slower**.
 
-**Two different comparisons, and they are not the same number.** The 25.5% is
-**one filter against two filters**, in the same layout — a filter you can
+**Two different comparisons, and they are not the same number.** The 25.5%
+is **one filter against two filters**, in the same layout — a filter you can
 express against one column. The 38% is **the same filter written two ways**,
 `x = 2` against `(x & 3) = 2`, in the packed layout. One is about how many questions you
 ask; the other is about how the column is laid out.
 
-**And why `props_mask` is added now, while it is still empty**: a column added later is
-**NULL** on the old shards, and `NULL & 8` is NULL, not 0, so **the acceleration's
-bit test would silently drop the historical rows**. So it is added now, not
-when it has something to say. **That reason applies to you only if you already
-have a second layer** — one derived view, or an aggregate you rebuild —
-because that is what the bits are for. A single-file site with no derived
-views has nothing to accelerate.
+**And why `props_mask` is added now, while it is still empty**: a column added later
+is **NULL** on the old shards, and `NULL & 8` is NULL, not 0, so **the
+acceleration's bit test would silently drop the historical rows**. So it is
+added now, not when it has something to say. **That reason applies to you
+only if you already have a second layer** — one derived view, or an aggregate
+you rebuild — because that is what the bits are for. A single-file site with
+no derived views has nothing to accelerate.
 
 **And a note on the range of values**: it stopped at {0, 1} for a while —
 boolean wins on the disk (0.109 against 0.216 B/row in the hot tier) and the
@@ -360,18 +363,18 @@ add `props_mask` before it has any bits to set.**
 
 1. **The EAV table wins every read question and loses on everything else** — it
   is not the storage layer; it is **a view to derive later**.
-2. **Three maps beat six arrays** — the same on the disk, faster to write, faster
-  for a full-page read — and on ClickHouse they win **1.7×** once the codec is
-  right. **The arrays are Plausible's shape**, which is why we measured them
-  rather than guessing.
+2. **Three maps beat six arrays** — the same on the disk, faster to write,
+  faster for a full-page read — and on ClickHouse they win **1.7×** once the
+  codec is right. **The arrays are Plausible's shape**, which is why we
+  measured them rather than guessing.
 3. **The types are worth their friction** — a report should not have to turn a
   number into text to compare it, and `'9' > '100'` is a comparison of text, not of
   numbers. **Plausible chose strings, in a different period, for a different
   consumer.**
-4. **A flag that will be filtered on must be its own column with a small range of
-  values**, and the column that will hold bits **must exist before the bits do**
-  — otherwise `NULL & 8` quietly loses your history. **Both of those only pay off once
-  you have a second layer to accelerate.**
+4. **A flag that will be filtered on must be its own column with a small range
+  of values**, and the column that will hold bits **must exist before the bits
+  do** — otherwise `NULL & 8` quietly loses your history. **Both of those only pay
+  off once you have a second layer to accelerate.**
 
 **Inline the properties, keep the types, and give the flag its own column.**
 
@@ -391,9 +394,22 @@ on either side — the narrower the filter, the flatter the time (EAV
 two columns of a narrow table.**
 
 The method is written out in this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder
-of the public repository.## Start now: check which shape you have
+of the public repository. Take this one: every number here comes from one
+measured round on DuckDB 2.0 with a 128 MB limit, and the raw output is in the
+repository — go there before you argue with these numbers.
+
+
+## Start now: check which shape you have
 
 Three checks, and each one has a command behind it.
+
+#
+**How to check: one query. Why it matters, in one line: the shape decides
+what your disk costs.** Run it now: the two commands against your own
+instance, then a look at your own table structure, and then decide whether
+your properties table is one you will query or one you will not.
+
+
 
 ### 1 · Which shape is your properties table in?
 
@@ -403,10 +419,12 @@ and a value column — you have the EAV shape, and every read of an event has to
 join to it. If the properties are columns on the event row — a map column, or
 a key array and a value array — you are on one of the two inline shapes.
 
-**Why it matters, in one sentence:** the EAV shape is the fastest to read and
-the biggest to store, and the inline shapes are the opposite. Whichever you
-pick, the properties table is either a table you query or a table you stopped
-querying.
+**Why it matters, in one sentence:** the EAV shape is the fastest to read
+and the biggest to store, and the inline shapes are the opposite. Whichever
+you pick, the properties table is either a table you query or a table you
+stopped querying.
+
+#
 
 ### 2 · What shape are your properties in, and how many types do you need?
 
@@ -418,14 +436,16 @@ querying.
 - **Everything else** (`pro`, `/pricing`) — a string column.
 
 **How many types you need is the number of kinds of value your properties
-actually have** — not the number of properties. One property that is sometimes
-a number and sometimes a string is two kinds; decide which one wins, and keep
-the other as text.
+actually have** — not the number of properties. One property that is
+sometimes a number and sometimes a string is two kinds; decide which one wins,
+and keep the other as text.
+
+#
 
 ### 3 · How much of your disk is the properties?
 
-**The check:** for a DuckDB install, look at the database file and at the data
-directory:
+**The check:** for a DuckDB install, look at the database file and at the
+data directory:
 
 ```bash
 ls -lh                              # the database file
@@ -445,9 +465,9 @@ column's cost:
   number of properties you have, and each one carries a key and a value in
   separate columns.
 
-**And the decision to make:** if you are on the EAV shape and the disk is not
-your constraint, **leave it alone** — it is the fastest shape to read, and
-that is a real asset. Move the properties inline when one of these becomes
+**And the decision to make:** if you are on the EAV shape and the disk is
+not your constraint, **leave it alone** — it is the fastest shape to read,
+and that is a real asset. Move the properties inline when one of these becomes
 true: the disk is tight; the join's memory is the thing that blows up your
 queries; or you need to write the same event row more than once. [The CLI reference](/cli/) has the
 commands; `sumimi events` shows the raw rows, and `sumimi config` prints the whole resolved

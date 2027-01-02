@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Six principles for storing web-analytics data</title>
-<meta name="description" content="Six rules for storing website analytics on a small disk, each with its measurement: row order, indexes versus shape, one shared schema, append-only data, Parquet.">
+<meta name="description" content="Six rules for storing website analytics on a small disk, each with its measurement: row order, indexes versus shape, one shared schema, append-only data, Parquet history, the unit of a timestamp.">
 <link rel="canonical" href="https://sumimi.dev/storage/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
@@ -91,7 +91,7 @@
 </p>
 <p>
   Three of the six are about parts of the product you will never touch — the shape shared
-  by four engines, the tiering, the internal write path. Two of them, the order of the rows
+  by four engines, the tiering, the internal write path. Two more, the order of the rows
   and the unit of a timestamp, are about data you write yourself — the sort key and the
   unit are yours to pick. Read the
   summaries: each one ends with what it means for the person running the thing.

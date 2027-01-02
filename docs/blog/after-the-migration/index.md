@@ -1,6 +1,6 @@
 ---
 title: One command moves your umami database across, and it lands 41.8× smaller on disk
-description: A migrated umami database, measured on a real instance: 43% smaller than umami's own tables, and 41.8× smaller than the live database it came from.
+description: 真的 umami 实例上量出来的迁移结果：搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。三个杠杆给出 +163 MB、−133 MB 与 −202 MB。
 nav: Moving umami across
 date: 2026-12-03
 date_label: 3 December 2026
@@ -20,8 +20,8 @@ lede: **Your umami history comes with you, and it lands 41.8× smaller on disk �
 - **Who is not affected:** you, if you are not moving anything — the migration
   only reads your umami database, and umami can keep serving through the whole
   run, so nobody has to stop it first.
-- **Where it stands:** the command exists today (`sumimi migrate umami --pg <url>`); every number below comes
-  from one real instance — umami v2.20.2 on PostgreSQL 15.20, snapshot of
+- **Where it stands:** the command exists today (`sumimi migrate umami --pg <url>`); every number below
+  comes from one real instance — umami v2.20.2 on PostgreSQL 15.20, snapshot of
   2026-11-27, eight sites — and the property mapping was not on that data, so
   that one part still needs another sample.
 
@@ -31,18 +31,18 @@ events.
 
 ## Eight sites, three and a half years, one real umami database
 
-A local **umami v2.20.2 on PostgreSQL 15.20**, snapshot of 2026-11-27, **eight
-sites**. The table below is the inventory of that snapshot: how much of what
-there is, and the two gaps in it.
+A local **umami v2.20.2 on PostgreSQL 15.20**, snapshot of 2026-11-27,
+**eight sites**. The table below is the inventory of that snapshot: how much
+of what there is, and the two gaps in it.
 
 **Two words used throughout, in plain terms.** A **page view** is one page
 load. A **custom event** is something *you* decided to record yourself —
 "added to cart", "signed up" — with a name you give it; it is not a page load,
-and it does not appear in the page-view count. A **visitor** is the person; a
-**visit** is one continuous run of that person's activity. **Umami's names put
-those the other way round**: umami's `session_id` is the visitor and its `visit_id` is the run
-of activity. **This article keeps umami's names**, because they are the names
-in the table you are about to read.
+and it does not appear in the page-view count. A **visitor** is the person;
+a **visit** is one continuous run of that person's activity. **Umami's
+names put those the other way round**: umami's `session_id` is the visitor and its
+`visit_id` is the run of activity. **This article keeps umami's names**, because
+they are the names in the table you are about to read.
 
 | what | how much |
 | --- | --- |
@@ -56,9 +56,9 @@ in the table you are about to read.
 
 Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD.
 The four rows are four states of the same data, in three steps: **step one,
-the shape** (swap in our table structure), **step two, the row order** (sort
-by time), **step three, the ids** (swap in our kind of id). The numbering of
-the three steps is the numbering of the three sections below.
+the shape** (swap in our table structure), **step two, the row order**
+(sort by time), **step three, the ids** (swap in our kind of id). The
+numbering of the three steps is the numbering of the three sections below.
 
 | state | size | per row |
 | --- | --- | --- |
@@ -67,10 +67,16 @@ the three steps is the numbering of the three sections below.
 | **after step two** · the same + their ids + **sorted by time** | 427.7 MB | 58.2 B |
 | **after step three** · our shape + **our** ids | **225.6 MB** | **30.7 B** |
 
-Read it as a budget. The reshape **adds** 163 MB, the row order **takes back
-133 MB of that** (82% of the 163), and the id rewrite **takes back more than
-the reshape cost** — 202 MB. **All three are computed from the four states in
-that table** (397.6 → 560.7 → 427.7 → 225.6 MB), not measured one at a time.
+Read it as a budget. The reshape **adds** 163 MB, the row order **takes
+back 133 MB of that** (82% of the 163), and the id rewrite **takes back more
+than the reshape cost** — 202 MB. **All three are computed from the four
+states in that table** (397.6 → 560.7 → 427.7 → 225.6 MB), not measured one
+at a time.
+
+#
+The same rows, the same format, and more columns from us: 43% smaller, 51
+columns against umami's 26.
+
 
 ### Step one, the shape: it makes the database bigger
 
@@ -79,13 +85,18 @@ it is the price of our shape:
 
 - umami stores the visitor's dimensions **once**, in a session table of 2.2M
   rows; **we carry them on every event row** — 7.3M of them;
-- and we carry one more column, `session_start` — **the moment the visit started**. Its job
-  is **to anchor the visit's duration**: the id of a visit has no room for that
-  time, so it is stored beside it and the reports use it as the start of the
-  visit.
+- and we carry one more column, `session_start` — **the moment the visit started**. Its
+  job is **to anchor the visit's duration**: the id of a visit has no room for
+  that time, so it is stored beside it and the reports use it as the start of
+  the visit.
 
 **Our shape is bigger on purpose**: a report never has to reach for a second
 table. The price has to be paid back twice over, and it is.
+
+#
+The expensive part of a migration is the shape, not the rewrite — 7.3 million
+rows in 8.4 seconds, so the rewrite is never what stops you.
+
 
 ### Step two, the row order: it takes the money back
 
@@ -94,15 +105,22 @@ Same data, same columns, same ids — **sorted by time**: **−18.1 bytes a row
 only put in a different order.
 
 **The 23.7% is against the step before it** — the 560.7 MB the reshape left
-behind — so **it is what the row order gives back on the migrated database**.
-The same reasoning is worth **8.5%** on our own Parquet shards, but that is a
-different measurement on a different object, and the two percentages do not
-describe the same thing.
+behind — so **it is what the row order gives back on the migrated
+database**. The same reasoning is worth **8.5%** on our own Parquet shards,
+but that is a different measurement on a different object, and the two
+percentages do not describe the same thing.
 
-**One column explains most of it**: `page_title` differs by 8.5 bytes a row on its own.
-**The same titles, next to each other, are what ZSTD can actually compress** —
-a high-cardinality text column only compresses when the values that repeat sit
-next to each other. **And the same trick works on our cold tier's shards.**
+**One column explains most of it**: `page_title` differs by 8.5 bytes a row on its
+own. **The same titles, next to each other, are what ZSTD can actually
+compress** — a high-cardinality text column only compresses when the values
+that repeat sit next to each other. **And the same trick works on our cold
+tier's shards.**
+
+#
+The imported rows land in the cold tier as a standard Iceberg table — so your
+reports read across two places, and the cold-tier reads measure slower (a
+summary goes from 87 ms to 114 ms).
+
 
 ### Step three, the ids: the saving
 
@@ -112,15 +130,15 @@ a row, and what the difference is.
 **Three words for the three columns, because they are three different
 things.** **An event** is one row — one page view or one custom event. **A
 visit** is one visitor's time on the site: a run of events that share an id.
-**A session** is the visitor themselves, across visits: it is the id that says
-"the same person", and it is what umami keeps in its own `session` table. **All
-three of umami's are random uuids** — 16 raw bytes each.
+**A session** is the visitor themselves, across visits: it is the id that
+says "the same person", and it is what umami keeps in its own `session` table.
+**All three of umami's are random uuids** — 16 raw bytes each.
 
-**And the bytes in that table are the compressed ones, not the raw ones.** `event_id`
-comes out at 16.00 B/row because a fresh random uuid on every row compresses
-to nothing. `visit_id` and `session_id` come out at 10.00 and 10.07 B/row because they repeat
-— every row of the same visit or session carries the same value — so the
-dictionary eats most of the 16 bytes, but not all of them.
+**And the bytes in that table are the compressed ones, not the raw ones.**
+`event_id` comes out at 16.00 B/row because a fresh random uuid on every row
+compresses to nothing. `visit_id` and `session_id` come out at 10.00 and 10.07 B/row because
+they repeat — every row of the same visit or session carries the same value —
+so the dictionary eats most of the 16 bytes, but not all of them.
 
 | column | their id (B/row) | our id (B/row) | the difference (B/row) |
 | --- | --- | --- | --- |
@@ -129,28 +147,36 @@ dictionary eats most of the 16 bytes, but not all of them.
 | `session_id` | 10.07 | **4.68** | **−5.39** |
 | **together** | 36.07 | 6.48 | **−29.59 B/row (−217 MB)** |
 
-**Ours are not random uuids.** `event_id` and `visit_id` are a v8 uuid made of **one random
-half per instance plus a dense counter**, so the random half is the same on
-every row (the dictionary eats it) and the counter is dense (the engine's
-difference code eats it). The three ids in umami are random uuids, **and a
-random uuid does not compress**.
+**Ours are not random uuids.** `event_id` and `visit_id` are a v8 uuid made of **one
+random half per instance plus a dense counter**, so the random half is the
+same on every row (the dictionary eats it) and the counter is dense (the
+engine's difference code eats it). The three ids in umami are random uuids,
+**and a random uuid does not compress**.
 
 **One number here does not match the table above, and the difference is worth
-stating.** The three id columns lose **29.59 bytes a row** on their own, which
-on 7,344,377 rows is **217 MB**. **Step three only cashes in 202 MB of it** —
-the 15 MB in between is not rounding. **The two numbers measure different
-things**: the id table measures the three columns in isolation, while step
-three measures the file as a whole, so the file's saving is the smaller of the
-two. **Use the 202 MB when you ask "how much smaller is the file", and the
-29.59 bytes a row when you ask "how much smaller are the ids".**
+stating.** The three id columns lose **29.59 bytes a row** on their own,
+which on 7,344,377 rows is **217 MB**. **Step three only cashes in 202 MB
+of it** — the 15 MB in between is not rounding. **The two numbers measure
+different things**: the id table measures the three columns in isolation,
+while step three measures the file as a whole, so the file's saving is the
+smaller of the two. **Use the 202 MB when you ask "how much smaller is the
+file", and the 29.59 bytes a row when you ask "how much smaller are the
+ids".**
+
+#
+Against umami's live database, the same rows are 41.8× smaller in our cold
+tier and 57.5× smaller as a Parquet file — and the panel numbers come out
+identical.
+
 
 ### The net: 43% smaller than umami, with 51 columns to its 26
 
 **225.6 MB against umami's 397.6 MB — 43% smaller**, and ours has **51
-columns** against umami's 26. That is table against table, both sides exported
-as Parquet, which is the only comparison in this article where the two sides
-hold the same thing.## The id rewrite costs 8.4 seconds — the shape is what
-costs
+columns** against umami's 26. That is table against table, both sides
+exported as Parquet, which is the only comparison in this article where the
+two sides hold the same thing.
+
+## The id rewrite takes 8.4 seconds — the shape is what costs
 
 **The rewrite that produces the 202 MB saving takes 8.4 seconds** for
 7,344,377 rows — the implementation is two `row_number()`s and the first 8 bytes of an
@@ -172,14 +198,14 @@ seconds for 7,344,377 rows.**
 ## Where the imported rows land — the cold tier, not the hot file
 
 Two words first: **the hot tier** is the recent days (living in one DuckDB
-file), and **the cold tier** is the older history (stored as Parquet shards, a
-Parquet shard being one file in the Parquet format). **The imported rows land
-in the cold tier** — they are not pushed into that hot file, they sit where
-the old rows sit. **Iceberg is a standard for the table format** (in the way
-Parquet is a format for the data files, Iceberg says what a *table* looks
-like: which columns it has and what each column's field id is); landing as a
-standard Iceberg table means **it is not our private format** and other tools
-can read it.
+file), and **the cold tier** is the older history (stored as Parquet shards,
+a Parquet shard being one file in the Parquet format). **The imported rows
+land in the cold tier** — they are not pushed into that hot file, they sit
+where the old rows sit. **Iceberg is a standard for the table format** (in
+the way Parquet is a format for the data files, Iceberg says what a *table*
+looks like: which columns it has and what each column's field id is); landing
+as a standard Iceberg table means **it is not our private format** and other
+tools can read it.
 
 **Where exactly:** `sumimi/data.duckdb.cold/v20/<site>/iceberg/website_event/data/` — under the site's own directory in the cold tier, in
 the Iceberg table's `data/` folder, with the metadata beside it. **The version
@@ -189,10 +215,14 @@ tier of its own rather than mixing two schemas in one directory.
 And **the product's path has no "convert the Parquet into a DuckDB file"
 step**: the imported rows go where old rows go — the cold tier — and the hot
 tier's file does not hold them. **What that means for you: your reports read
-across two places** (the hot tier and the cold tier), so a read is slower than
-it would be with everything in the hot tier — **the reads of the cold tier
-measure slower** (a summary goes from 87 ms to 114 ms).## What the same data
-weighs against umami's live database — 41.8× smaller
+across two places** (the hot tier and the cold tier), so a read is slower
+than it would be with everything in the hot tier — **the reads of the cold
+tier measure slower** (a summary goes from 87 ms to 114 ms). The whole thing
+is one command, and it reads your umami database directly — but take umami's
+own snapshot first, because the ids are rewritten and there is no way back.
+
+
+## What the same data weighs against umami's live database — 41.8× smaller
 
 The three rows below are **three byte counts of the same 7,344,377 rows, and
 they measure different things**: the cold tier on the disk, umami's live
@@ -205,48 +235,56 @@ multipliers are against the second row** (umami's live database, 12.96 GB).
 | **umami's live PostgreSQL database** | 12,963,655,015 B | a live database, with its indexes, its materialized summaries and its dead space |
 | **the same data as ZSTD Parquet** | 225,579,945 B | the same rows as a file, with nothing else in it |
 
-**The same data, against umami's live database:** the copy in the cold tier is
-**41.8× smaller** (12.96 GB against 310 MB), and the Parquet file of the raw
-rows is **57.5× smaller** (12.96 GB against 225.6 MB). **Both sides are live
-systems** — umami's PostgreSQL serving the traffic with its thirty indexes and
-its materialized summaries, and ours serving the same traffic with DuckDB
-reading the Parquet in place — so these are the numbers a person with the same
-data measures on their own machine. **The 43% is the lab measurement** (table
-against table, the same rows as Parquet files): it takes the indexes out of
-the question and leaves what the shape and the format are worth on their own.
+**The same data, against umami's live database:** the copy in the cold tier
+is **41.8× smaller** (12.96 GB against 310 MB), and the Parquet file of the
+raw rows is **57.5× smaller** (12.96 GB against 225.6 MB). **Both sides are
+live systems** — umami's PostgreSQL serving the traffic with its thirty
+indexes and its materialized summaries, and ours serving the same traffic with
+DuckDB reading the Parquet in place — so these are the numbers a person with
+the same data measures on their own machine. **The 43% is the lab
+measurement** (table against table, the same rows as Parquet files): it takes
+the indexes out of the question and leaves what the shape and the format are
+worth on their own.
 
 **The numbers come out identical, item by item**: 2,878,342 page views ·
 642,990 visitors · 1,350,876 visits · 990,269 bounces · 53.58 s average —
 **the same as umami's**.
 
 **Four kinds of reader can open it**: our own reports (the command line too:
-`sumimi summary <site> --from 2023-01-01 --to 2026-12-31` → 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg.## Expect
-about 310 MB — there is no surcharge
+`sumimi summary <site> --from 2023-01-01 --to 2026-12-31` → 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg. None of
+the three checks costs anything: where the rows land, whether the numbers
+match item by item, and what the backup should be — then run the command.
+
+
+## Expect about 310 MB — there is no surcharge
 
 **The 310 MB is what the import produces, because the import path writes ZSTD
-too.** The cold tier row's 310 MB is computed with ZSTD, and **the import path
-writes ZSTD too** (level 9): the Iceberg tables the import produces are
-compressed the same way the shards we write ourselves are. **So expect roughly
-310 MB for that database, not more.**
+too.** The cold tier row's 310 MB is computed with ZSTD, and **the import
+path writes ZSTD too** (level 9): the Iceberg tables the import produces are
+compressed the same way the shards we write ourselves are. **So expect
+roughly 310 MB for that database, not more.** Three comparisons, not one: 43%
+is table against table, 41.8× and 57.5× are live database against live
+database — read every number against the thing it measures.
+
 
 ## What the rewrite costs, said plainly
 
 Four things to know before you rely on the rewritten ids.
 
-- **The rewritten ids no longer correspond one-to-one with umami's.** Two of the
-  three can be lined up again, and one cannot:
+- **The rewritten ids no longer correspond one-to-one with umami's.** Two of
+  the three can be lined up again, and one cannot:
 
   - **`session_id` is recomputable** — it is the first 8 bytes of the md5 of umami's own
     `session_id`, so given umami's value you can recompute ours and match the two sides
     yourself.
   - **`event_id` and `visit_id` are not.** They are counters that were renumbered for this
-    instance, and **umami's original values were not kept** — there is nothing to
-    recompute them from.
-- **The import command does not produce those mapping tables.** The `sumimi migrate umami` command
-  writes the rows and prints a summary; it does not emit a visitor-to-visitor or
-  session-to-session table. **So if you need to reconcile against umami's books,
-  you must derive the mapping yourself** — and only the `session_id` side of it can be
-  derived, by recomputing the md5.
+    instance, and **umami's original values were not kept** — there is nothing
+    to recompute them from.
+- **The import command does not produce those mapping tables.** The `sumimi migrate umami`
+  command writes the rows and prints a summary; it does not emit a
+  visitor-to-visitor or session-to-session table. **So if you need to reconcile
+  against umami's books, you must derive the mapping yourself** — and only the
+  `session_id` side of it can be derived, by recomputing the md5.
 - **The rewritten `event_id` / `visit_id` belong to *this* instance**, so they are only
   meaningful here — which is what our ids are defined to be.
 - **`session_id` becomes a different value, but not a random one** — the implementation
@@ -279,19 +317,21 @@ computes the shape and writes it into the instance's cold tier:
 sumimi migrate umami --pg postgresql://user:password@host/dbname
 ```
 
-**One thing is downloaded, and only the first time:** DuckDB's `postgres` extension,
-which is fetched on the first run that needs it. After that the extension is
-on the machine, and everything else the command needs is already there.
+**One thing is downloaded, and only the first time:** DuckDB's `postgres`
+extension, which is fetched on the first run that needs it. After that the
+extension is on the machine, and everything else the command needs is already
+there.
 
 **How long is the downtime?** The database we measured was **eight sites ·
 7.3M rows · 55 seconds** from start to finish (reading the source, computing
 the shape, writing the Iceberg tables). **Your database's size decides the
 time** — a few million rows is **tens of seconds to a minute**, not hours.
-**Umami can keep serving during it**; if you want a completely still snapshot,
-stop umami yourself first.
+**Umami can keep serving during it**; if you want a completely still
+snapshot, stop umami yourself first.
 
-**The move is one-way**: the ids are rewritten, so **there is no "undo" step**
-— the way back is **umami's own snapshot** (take a backup before you start).
+**The move is one-way**: the ids are rewritten, so **there is no "undo"
+step** — the way back is **umami's own snapshot** (take a backup before you
+start).
 
 **The whole move is one command that reads your umami database directly — but
 take umami's own snapshot first, because the ids are rewritten and there is no
@@ -303,16 +343,20 @@ This post is for people about to do it, so here are three things: **how to
 tell which case you are in, what to verify afterwards, and what decision to
 make.**
 
+#
+
 ### One · where my database will land
 
 - **The imported rows land in the cold tier**, as a standard Iceberg table;
-  **the hot tier's file does not hold them**. So **your reports read across two
-  places**.
-- **Whether your cold tier is on** — look at `SUMIMI_COLD_INTERVAL_SECS` (default `3600`, i.e. on). **The
-  migration path does not depend on it**: the imported rows go into the cold
-  tier regardless of the sealing job.
+  **the hot tier's file does not hold them**. So **your reports read across
+  two places**.
+- **Whether your cold tier is on** — look at `SUMIMI_COLD_INTERVAL_SECS` (default `3600`, i.e. on).
+  **The migration path does not depend on it**: the imported rows go into the
+  cold tier regardless of the sealing job.
 - **How many rows you have** — the row counts of your umami `session` and `website_event` tables
   are what it will weigh.
+
+#
 
 ### Two · what to verify afterwards
 
@@ -320,32 +364,35 @@ make.**
   bounces and average duration from `sumimi summary <site> --from 2023-01-01 --to 2026-12-31` must be **the same** as on umami's
   panel. The database we measured: 2,878,342 page views · 642,990 visitors ·
   1,350,876 visits · 990,269 bounces · 53.58 s average.
-- **Spot-check every site**: `sumimi websites` lists the site ids, and **each of them should
-  match umami** (the eight sites of the database we measured matched one by
-  one).
-- **Look at the disk**: `du -sh` the cold tier directory in your instance directory.
-  **The import writes ZSTD, so the number in this post is the number you get** —
-  no surcharge to add.
-- **Check the properties yourself**: **this part was not measured** (that umami
-  database had zero rows in `event_data`). **If your database has properties, verify them
-  after the move** — it is the one thing most worth checking yourself.
+- **Spot-check every site**: `sumimi websites` lists the site ids, and **each of them
+  should match umami** (the eight sites of the database we measured matched one
+  by one).
+- **Look at the disk**: `du -sh` the cold tier directory in your instance
+  directory. **The import writes ZSTD, so the number in this post is the number
+  you get** — no surcharge to add.
+- **Check the properties yourself**: **this part was not measured** (that
+  umami database had zero rows in `event_data`). **If your database has properties,
+  verify them after the move** — it is the one thing most worth checking
+  yourself.
+
+#
 
 ### Three · what to decide
 
 - **Back up umami first** — the move is one-way, and the way back is that
   snapshot.
 - **Wanting to reconcile: derive the mapping yourself** (2,307,917 visitors +
-  4,600,970 visits). **The import command does not export those tables for you**
-  — you build them from umami's own side. The `session_id` side can be derived by
+  4,600,970 visits). **The import command does not export those tables for
+  you** — you build them from umami's own side. The `session_id` side can be derived by
   recomputing the md5; **`event_id` and `visit_id` cannot be** — they were renumbered and
   umami's original values were not kept, and they only mean something inside
   this instance anyway.
 - **Worried about the disk: remember the imported rows are in the cold tier**,
-  and **cold tier reads are slower**. Whether your panel gets slower depends on
-  how much of the range you query falls in the cold tier — measure the time of
-  `sumimi summary` after the move.
-- **A different umami version** — this post was measured on **umami v2.20.2 with
-  PostgreSQL 15.20**. **Umami's own tables have changed between its major
+  and **cold tier reads are slower**. Whether your panel gets slower depends
+  on how much of the range you query falls in the cold tier — measure the time
+  of `sumimi summary` after the move.
+- **A different umami version** — this post was measured on **umami v2.20.2
+  with PostgreSQL 15.20**. **Umami's own tables have changed between its major
   versions**, and **we have measured exactly that one version**; for another
   one, run it against a copy first and check it with the three items under "what
   to verify afterwards".
@@ -357,14 +404,14 @@ command.**
 ## What these numbers do and do not cover
 
 - **Three different comparisons, and they are not the same one.** 397.6 MB
-  against 225.6 MB is **table against table** (both as Parquet) → 43% smaller —
-  the lab measurement, with the indexes taken out of the question. The 12.96 GB
-  against 310 MB is **database against database** (umami's live PostgreSQL, with
-  its indexes, its materialized summaries and its dead space, against our cold
-  tier) → 41.8× smaller. The 12.96 GB against 225.6 MB is **their live database
-  against our history** → 57.5× smaller. **The last two are live against live**
-  — both sides are running systems, and a person with the same data measures
-  both on their own machine.
+  against 225.6 MB is **table against table** (both as Parquet) → 43% smaller
+  — the lab measurement, with the indexes taken out of the question. The 12.96
+  GB against 310 MB is **database against database** (umami's live PostgreSQL,
+  with its indexes, its materialized summaries and its dead space, against our
+  cold tier) → 41.8× smaller. The 12.96 GB against 225.6 MB is **their live
+  database against our history** → 57.5× smaller. **The last two are live
+  against live** — both sides are running systems, and a person with the same
+  data measures both on their own machine.
 - **The properties were not on this data** (umami's `event_data` had zero rows), so the
   property mapping needs another sample.
 - **2.6% of the visitors have no session row**, so their dimensions are empty
@@ -373,10 +420,12 @@ command.**
 - **The cold tier row is computed with ZSTD, and the import path writes ZSTD
   too** (level 9), so that row is the number the import produces — there is no
   surcharge to add for it.
-- **The imported rows land at** `<data file>.cold/v<schema version>/<site>/iceberg/website_event/data/` — the Iceberg table's data files, under the
-  site's own directory in the cold tier.
+- **The imported rows land at** `<data file>.cold/v<schema version>/<site>/iceberg/website_event/data/` — the Iceberg table's data files, under
+  the site's own directory in the cold tier.
 - The method is written up in [version by version](/blog/version-by-version/); the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder of the
-  public repository.## Start now — move a copy and weigh the result
+  public repository.
+
+## Start now — move a copy and weigh the result
 
 If you would rather have the number for your own database than for mine, the
 fastest way to get it is to move a copy and weigh the result. Take umami's own
@@ -394,9 +443,9 @@ sumimi summary <site> --from 2023-01-01 --to 2026-12-31
 
 It reads your source database, computes the shape, writes the rows into the
 instance's cold tier as Iceberg tables and prints a summary — on the database
-measured here that was **eight sites, 7.3M rows, 55 seconds**, and umami kept
-serving throughout. The disk number you get afterwards is the number you will
-keep.
+measured here that was **eight sites, 7.3M rows, 55 seconds**, and umami
+kept serving throughout. The disk number you get afterwards is the number you
+will keep.
 
 **Start now: take umami's snapshot, run the migration against a copy, and
 weigh the two.**

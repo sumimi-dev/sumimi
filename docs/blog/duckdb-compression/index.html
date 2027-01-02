@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Don&#x27;t tune DuckDB&#x27;s compression — the timestamp unit is worth 9.2%</title>
+<title>Don&#x27;t tune DuckDB&#x27;s compression — changing the timestamp unit saves 9.2% of the instance</title>
 <meta name="description" content="DuckDB compression, measured on 51 columns: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
 <link rel="canonical" href="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
-<meta property="og:title" content="Don&#x27;t tune DuckDB&#x27;s compression — the timestamp unit is worth 9.2%">
+<meta property="og:title" content="Don&#x27;t tune DuckDB&#x27;s compression — changing the timestamp unit saves 9.2% of the instance">
 <meta property="og:description" content="DuckDB compression, measured on 51 columns: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
 <meta property="og:url" content="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
@@ -20,11 +20,11 @@
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Don&#x27;t tune DuckDB&#x27;s compression — the timestamp unit is worth 9.2%">
+<meta name="twitter:title" content="Don&#x27;t tune DuckDB&#x27;s compression — changing the timestamp unit saves 9.2% of the instance">
 <meta name="twitter:description" content="DuckDB compression, measured on 51 columns: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Don't tune DuckDB's compression — the timestamp unit is worth 9.2%", "description": "DuckDB compression, measured on 51 columns: naming a method never beat the engine's own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Don't tune DuckDB's compression — the timestamp unit is worth 9.2%", "item": "https://sumimi.dev/blog/duckdb-compression/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Don't tune DuckDB's compression — changing the timestamp unit saves 9.2% of the instance", "description": "DuckDB compression, measured on 51 columns: naming a method never beat the engine's own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Don't tune DuckDB's compression — changing the timestamp unit saves 9.2% of the instance", "item": "https://sumimi.dev/blog/duckdb-compression/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-compression/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-compression/">
 <link rel="alternate" hreflang="x-default" href="https://sumimi.dev/blog/duckdb-compression/">
@@ -85,7 +85,7 @@
 </aside>
 <div class="post-head">
       <p class="post-meta"><time datetime="2026-11-29">29 November 2026</time><span>9 min read</span></p>
-      <h1 class="page-title">Don&#x27;t tune DuckDB&#x27;s compression — the timestamp unit is worth 9.2%</h1>
+      <h1 class="page-title">Don&#x27;t tune DuckDB&#x27;s compression — changing the timestamp unit saves 9.2% of the instance</h1>
       <p class="page-lede">
 <strong>Naming a DuckDB compression method never beat the engine — on all 51 columns where a comparison was possible.</strong> On the string columns the engine's own automatic pick was <strong>8× smaller than the only one you can write by hand</strong>, and on the timestamps and the UUIDs the best method you can name only tied it. The one lever that works is <strong>the unit of your timestamps</strong>: <code>TIMESTAMP_MS</code> instead of <code>TIMESTAMP</code> takes 9.2% off the instance, and no query got slower.
       </p>
@@ -110,6 +110,9 @@ It reads like the handle you need when a table is too big. The measurements belo
 </p>
 <p>
 The dataset is one event table — <strong>56 columns</strong> of strings (paths, titles, referrers), UUIDs, timestamps, a handful of doubles and some maps — with <strong>2,767,665 rows</strong>, on one machine running DuckDB 2.0.1 (macOS / arm64). Of the 56 columns, <strong>51 can take more than one writable method</strong>, so those 51 are the ones a comparison can cover.
+</p>
+<p>
+# The syntax is real, the knob is not: on the 51 columns that can be compared, the one the engine picks by itself is the best one.
 </p>
 <h3>What "the baseline" means here</h3>
 <p>
@@ -147,12 +150,9 @@ Read the two middle columns as one comparison: the left is what you get for free
 <strong>So the per-column compression knob is not a knob.</strong> It can only make things worse, or do nothing. The choice is the engine's, and it is a good one.
 </p>
 <p>
-<strong>"But my <code>session_id</code> is VARCHAR, not BLOB — does the conclusion still hold?"</strong> Yes, and for a slightly better reason than the one in the table. <code>VARCHAR</code> and <code>BLOB</code> are given <strong>the same two writable methods</strong> — <code>uncompressed</code> and <code>zstd</code> — so they are on the same menu and the same comparison applies: the engine's automatic pick beats the only alternative you are allowed to write. The one number that differs is the size: the <code>session_id</code> column measured here was a BLOB at 4.93 B/row with a 1.8× gap, because a 16-byte identifier compresses less well than a short string does. A VARCHAR column of the same values lands closer to the <code>browser</code> and <code>country</code> rows — a bigger gap, not a different conclusion. <strong>The conclusion is about the knob, not about the column type: you cannot name a method that beats the engine.</strong> <strong>No compression setting is worth tuning, and there is no gap to chase.</strong>
+<strong>"But my <code>session_id</code> is VARCHAR, not BLOB — does the conclusion still hold?"</strong> Yes, and for a slightly better reason than the one in the table. <code>VARCHAR</code> and <code>BLOB</code> are given <strong>the same two writable methods</strong> — <code>uncompressed</code> and <code>zstd</code> — so they are on the same menu and the same comparison applies: the engine's automatic pick beats the only alternative you are allowed to write. The one number that differs is the size: the <code>session_id</code> column measured here was a BLOB at 4.93 B/row with a 1.8× gap, because a 16-byte identifier compresses less well than a short string does. A VARCHAR column of the same values lands closer to the <code>browser</code> and <code>country</code> rows — a bigger gap, not a different conclusion. <strong>The conclusion is about the knob, not about the column type: you cannot name a method that beats the engine.</strong> <strong>No compression setting is worth tuning, and there is no gap to chase.</strong> On strings you are offered a menu of two methods, and the one the engine really uses is not on the menu — that is why naming a method never won.
 </p>
-<h2>The menu you can actually write is shorter</h2>
-<p>
-than the syntax suggests — that is why the knob could never have worked
-</p>
+<h2>The menu you can actually write is shorter than the syntax suggests — that is why the knob could never have worked</h2>
 <p>
 The reason is the menu. The syntax is there; the accepted list of methods the engine will actually write is short:
 </p>
@@ -228,8 +228,9 @@ The same traffic, the same write path, one change of unit:
 The dead blocks in that table are on the <strong>per-site files</strong> — the ones the write path appends to. The main file holds only the site list and the bookkeeping, and it is barely written at all.
 </p>
 <p>
-So: pick the unit before you pick the codec, and pick the unit your users actually asked for.## The correction: DuckDB timestamps are not fixed-width 8 bytes
+So: pick the unit before you pick the codec, and pick the unit your users actually asked for. PostgreSQL's and SQLite's fixed-width rule does not carry over to DuckDB — find out how the engine stores that column before you reason about its size.
 </p>
+<h2>The correction: DuckDB timestamps are not fixed-width 8 bytes</h2>
 <p>
 A claim that used to circulate in this project was: <em>"DuckDB's timestamp columns are fixed-width 8 bytes, so truncating to seconds does not change the width."</em>
 </p>

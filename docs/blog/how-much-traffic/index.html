@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A 512 MB VPS takes 8 000 requests a second — run it at that</title>
-<meta name="description" content="20 000 requests a second on a 512 MB box, 8 000 over a real network on one core: the measured answer, the memory rule, and two measurement traps.">
+<meta name="description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
 <link rel="canonical" href="https://sumimi.dev/blog/how-much-traffic/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="A 512 MB VPS takes 8 000 requests a second — run it at that">
-<meta property="og:description" content="20 000 requests a second on a 512 MB box, 8 000 over a real network on one core: the measured answer, the memory rule, and two measurement traps.">
+<meta property="og:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
 <meta property="og:url" content="https://sumimi.dev/blog/how-much-traffic/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="A 512 MB VPS takes 8 000 requests a second — run it at that">
-<meta name="twitter:description" content="20 000 requests a second on a 512 MB box, 8 000 over a real network on one core: the measured answer, the memory rule, and two measurement traps.">
+<meta name="twitter:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "A 512 MB VPS takes 8 000 requests a second — run it at that", "description": "20 000 requests a second on a 512 MB box, 8 000 over a real network on one core: the measured answer, the memory rule, and two measurement traps.", "url": "https://sumimi.dev/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-07", "dateModified": "2026-11-07", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "A 512 MB VPS takes 8 000 requests a second — run it at that", "description": "实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。", "url": "https://sumimi.dev/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-07", "dateModified": "2026-11-07", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "A 512 MB VPS takes 8 000 requests a second — run it at that", "item": "https://sumimi.dev/blog/how-much-traffic/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/how-much-traffic/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/how-much-traffic/">
@@ -153,7 +153,7 @@ In plain words: the minimum tier's 256 MB promise is met at every rate on this t
 <div class="callout tip">
 <p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>The curve is flat</strong></p>
 <p>
-110 MB at 5 000 a second, 115 MB at 10 000, and <strong>182 MB whether you offer 20 000 or 40 000</strong>. The growth over that range is one megabyte per 1 000 requests a second — <strong>seven times flatter</strong> than the rule it replaced, and it stops at the ceiling.
+110 MB at 5 000 a second, 115 MB at 10 000, and <strong>182 MB whether you offer 20 000 or 40 000</strong>. From 5 000 to 10 000 the peak grows by one megabyte per 1 000 requests a second — <strong>seven times flatter</strong> than the rule it replaced, and it stops at the ceiling.
 </p>
 <p>
 So the old rule was not a law that got more accurate. <strong>It was a description of a bug</strong>: the peak grew with the traffic because the allocator kept every request's pages, and because the queue moved itself every time it grew. Fix those and the growth goes away.
@@ -188,8 +188,12 @@ Then the search for where the memory actually went turned up five things. The bi
 <li><strong>There was no batch.</strong> The writer only waited when the queue was empty, so one request was usually one DuckDB transaction. Now it waits for a full batch: <strong>1 000 requests are 3 transactions, not 1 000</strong> — and that is where the 17% of extra throughput came from, because the ceiling had been the CPU all along.</li>
 <li><strong>The payload was a tree.</strong> The body was parsed into a <code>serde_json::Value</code> tree, copied into a map, and every field copied out of it again: <strong>697 bytes</strong> of tree per request, now <strong>49</strong>.</li>
 <li><strong>The channel lookup lowercased the referrer once per domain</strong> — over a hundred times over the same string. <strong>1 731 bytes</strong> per request, now nothing.</li>
-<li><strong>The allocator kept the pages it took</strong> instead of giving them back.## One line of the environment file gives back 23% of the peak</li>
+<li><strong>The allocator kept the pages it took</strong> instead of giving them back.</li>
 </ul>
+<p>
+The curve that used to climb was five bugs, and the biggest one was the queue moving itself: a push into a 1 000-row queue cost 10 331 bytes, and now costs 1 054.
+</p>
+<h2>One line of the environment file gives back 23% of the peak</h2>
 <p>
 glibc keeps the pages of a freed <em>large</em> block instead of returning them to the operating system: it expects to be asked for the same size again, which is usually true and is not true here. The peak was therefore a high-water mark that <strong>never came back down</strong>, even after the burst that caused it was over.
 </p>
@@ -207,6 +211,9 @@ glibc keeps the pages of a freed <em>large</em> block instead of returning them 
 </div>
 <p>
 The cost is a syscall per large block: the pages come back, but the CPU pays for them. Measured on the 2 vCPU box, that is <strong>about 5% of the throughput</strong> — 19 724 → 18 665 requests a second. It is a knob, not a free win. The Docker image sets it; a bare-metal deployment should set it in the environment file.
+</p>
+<p>
+#
 </p>
 <h3>Why the table above only believes Linux</h3>
 <p>
@@ -303,9 +310,15 @@ Offering 30 000/s to a server limited to 20 000/s produces 180 313 refusals — 
 <p>
 Both of these produced numbers that were wrong, and both had to be found before the rule could be believed.
 </p>
+<p>
+# <strong>Take the peak from the server itself: one line, and it is the only number to trust.</strong> Before you size the machine, run those three commands — the peak, the heartbeat's counters, the refusals in the log — and they tell you where your own machine stands.
+</p>
 <h3>The container that thought it had 7.7 GB</h3>
 <p>
 The server sizes itself from the memory it can see. In a container it read <code>/proc/meminfo</code> — which is the <strong>host's</strong> memory, not the container's. A container limited to 512 MB believed it had 7.7 GB, sized the engine at 256 MB, set the gate at 40 000/s, and got OOM-killed. Fixed in v0.4.1: the cgroup limit is read too, and the smaller of the two wins.
+</p>
+<p>
+# An ordinary small site sits four to six orders of magnitude below the ceiling; what fills a small box is the disk and the bots, not the request rate.
 </p>
 <h3>The peak that was not the server's</h3>
 <p>

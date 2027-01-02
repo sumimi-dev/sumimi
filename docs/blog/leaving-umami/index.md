@@ -17,10 +17,10 @@ lede: **Your Postgres disk fills up and never gives the space back, and every
 - **Who is affected:** self-hosters running Umami — or any PostgreSQL-backed
   analytics — on one small box, where the disk only ever grows and every panel
   aggregates months of rows on each click.
-- **Who is not affected:** you, if your disk is fine and your panels open fast;
-  and nobody has to touch their frontend or their tracking script — the Umami v2
-  HTTP API is implemented, so the official dashboard and the official tracker
-  work against it unchanged.
+- **Who is not affected:** you, if your disk is fine and your panels open
+  fast; and nobody has to touch their frontend or their tracking script — the
+  Umami v2 HTTP API is implemented, so the official dashboard and the official
+  tracker work against it unchanged.
 - **Where it stands:** Sumimi is open source and the migration command exists
   (`sumimi migrate umami --pg <url>`); every number below was measured on one 1 GB / 1 core / 20 GB box whose
   PostgreSQL had grown to 12.96 GB, **83% of it indexes**.
@@ -50,9 +50,9 @@ the same workload.
 **What it takes to install, so the comparison is fair:** Umami wants
 **PostgreSQL and Redis** — a database server, a cache, and the queue between
 them, each one something to install, secure, back up and upgrade. What I
-wanted was **one binary and one directory**: no database server, no cache, no
-queue, no object store, no container orchestration. Copy one file to the box,
-run one systemd unit.
+wanted was **one binary and one directory**: no database server, no cache,
+no queue, no object store, no container orchestration. Copy one file to the
+box, run one systemd unit.
 
 **One binary and one directory, against a database server, a cache and a
 queue.**
@@ -67,10 +67,10 @@ in a table with about thirty columns — and on top of that it maintains
 indexes** — 10.78 GB of the 12.96 GB it takes.
 
 And here is what made it impossible to plan around: analytics data is
-**append-only**. Almost everything that arrives is new. Almost nothing is ever
-updated or deleted. PostgreSQL does not hand space back to the filesystem — it
-needs `VACUUM FULL` — and Umami has no automatic retention window. So the file only ever
-grows, and the only question was when I would notice.
+**append-only**. Almost everything that arrives is new. Almost nothing is
+ever updated or deleted. PostgreSQL does not hand space back to the filesystem
+— it needs `VACUUM FULL` — and Umami has no automatic retention window. So the file only
+ever grows, and the only question was when I would notice.
 
 **The disk did not fill up because there was too much data; it filled up
 because 83% of it was indexes, and nothing ever handed the space back.**
@@ -84,8 +84,12 @@ of rows on every click, over a network connection to a database that was
 itself busy.
 
 The two symptoms look unrelated. They are the same problem seen from two
-sides: a storage model that is a bad fit for data that only ever grows.## Why
-a row store is the wrong shape for data that only grows
+sides: a storage model that is a bad fit for data that only ever grows.
+**Both symptoms are one problem: a storage model that does not fit data that
+only grows.**
+
+
+## Why a row store is the wrong shape for data that only grows
 
 Two sentences, because you do not need the mechanism to make the decision. A
 row store keeps a whole record together because records get read whole — and
@@ -95,18 +99,19 @@ header, a null bitmap, alignment — plus **thirty indexes**, where a column
 store needs none of them.
 
 **Where the waste actually is:** not evenly spread, but in three places. The
-**indexes** are most of the space — 83% on the database we measured. The **session attributes** — the
-referrer, the browser, the screen, the country — are kept in a **separate
-key-value table**, one row per attribute per session, which is a table of
-mostly-repeated short strings. And the **URL and the title** are stored in
-full on every row, so the same page path is written out again and again. Those
-are the three places the space goes; the mechanism behind it is in [why a columnar engine](/blog/why-duckdb/).
+**indexes** are most of the space — 83% on the database we measured. The
+**session attributes** — the referrer, the browser, the screen, the country
+— are kept in a **separate key-value table**, one row per attribute per
+session, which is a table of mostly-repeated short strings. And the **URL and
+the title** are stored in full on every row, so the same page path is
+written out again and again. Those are the three places the space goes; the
+mechanism behind it is in [why a columnar engine](/blog/why-duckdb/).
 
 **The question stopped being which analytics tool to use and became which
-storage engine to use.** If the same 20 GB disk could hold **seventy-two years
-of history instead of 1.25 years**, then the pruning chore would disappear —
-and something else would appear in its place: a history long enough to be
-worth reading.
+storage engine to use.** If the same 20 GB disk could hold **seventy-two
+years of history instead of 1.25 years**, then the pruning chore would
+disappear — and something else would appear in its place: a history long
+enough to be worth reading.
 
 > **What the number actually is**
 >
@@ -171,8 +176,8 @@ care about: what your disk would look like afterwards.
 
   **Two thirds of that total is the part a column store does not need.** Write
   the total down — that is the number the second step divides.
-2. **Count your views and your pages.** The saving depends on how repetitive your
-  URLs and titles are:
+2. **Count your views and your pages.** The saving depends on how repetitive
+  your URLs and titles are:
 
   ```bash
   psql -c "SELECT count(*) AS events FROM website_event;"
@@ -183,12 +188,12 @@ care about: what your disk would look like afterwards.
   the conservative end** — the same URLs written out over and over compress
   well. If almost every view has its own URL (query strings, unique
   identifiers), you are at the aggressive end and the saving is smaller.
-3. **Do the arithmetic, roughly.** Take the total from step one and divide it by
-  **50** — that gives a rough estimate of what the same history weighs after the
-  move. Then, if your URLs are mostly unique (step two), use **85** instead of
-  50; if they repeat a lot, stay at 50. **This is a rough estimate: two
-  different calibers are being mixed** — the total on your disk divided by a
-  marginal-cost ratio — so the error can be a factor of several either way.
+3. **Do the arithmetic, roughly.** Take the total from step one and divide it
+  by **50** — that gives a rough estimate of what the same history weighs
+  after the move. Then, if your URLs are mostly unique (step two), use **85**
+  instead of 50; if they repeat a lot, stay at 50. **This is a rough estimate:
+  two different calibers are being mixed** — the total on your disk divided by
+  a marginal-cost ratio — so the error can be a factor of several either way.
 
   **Concretely: if your PostgreSQL is 14 GB and you have six months of history,
   the same history lands somewhere between 170 MB and 280 MB** — and a 20 GB
@@ -205,10 +210,10 @@ act on, not an opinion.**
 
 ## What changes when the engine changes: DuckDB, compiled into the binary
 
-**DuckDB**: a columnar engine that is compiled into the binary. That last part
-is what makes it fit the box. There is no database server to install, secure,
-back up, upgrade or run out of memory — the whole engine is a file on disk,
-and the file is the database.
+**DuckDB**: a columnar engine that is compiled into the binary. That last
+part is what makes it fit the box. There is no database server to install,
+secure, back up, upgrade or run out of memory — the whole engine is a file on
+disk, and the file is the database.
 
 This choice also opened up a few things that are not about the storage engine
 itself but came out of it:
@@ -247,9 +252,9 @@ So, the two symptoms this post opened with:
 - **The disk.** It stopped being the thing I think about. Seventy-two years of
   history now fit where 1.25 years used to, and the pruning chore went away with
   them.
-- **The stutter.** It is gone, for two reasons at once: the panels read a column
-  instead of aggregating a row store, and there is a fraction as much history
-  left to aggregate.
+- **The stutter.** It is gone, for two reasons at once: the panels read a
+  column instead of aggregating a row store, and there is a fraction as much
+  history left to aggregate.
 
 **When the data only ever grows, the storage model is the thing to choose.**
 
@@ -290,8 +295,12 @@ The checklist, in the order that saves you the most surprises.
 
 And the one thing you do *not* have to do: **change your frontend or your
 tracking script**. The Umami v2 HTTP API is implemented, so the official
-dashboard and the official tracker work against it unchanged.## What you can
-check yourself before you decide
+dashboard and the official tracker work against it unchanged. Three things, in
+this order: migrate the history, set the retention window, add the two cron
+jobs — skip the last one and you have only traded one slow disk for another.
+
+
+## What you can check yourself before you decide
 
 Three things, before you decide.
 

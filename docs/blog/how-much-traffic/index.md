@@ -1,6 +1,6 @@
 ---
 title: A 512 MB VPS takes 8 000 requests a second — run it at that
-description: 20 000 requests a second on a 512 MB box, 8 000 over a real network on one core: the measured answer, the memory rule, and two measurement traps.
+description: 实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。
 nav: How much traffic
 date: 2026-11-07
 date_label: 9 November 2026
@@ -32,24 +32,25 @@ lede: **A 512 MB, 1 vCPU box takes about 8 000 requests a second over a real net
 fires at the analytics endpoint. The table near the end turns your own site's
 daily traffic into the requests per second that number means.
 
-**Two words first, because the tables below use them everywhere.** A **tier**
-is the memory budget the server sizes itself to, and there are only two:
-**minimum** (a 1 vCPU / 512 MB box, the process stays under 256 MB) and
-**recommended** (a 1 vCPU / 1 GB box, under 512 MB). In plain terms: **a box
-with 512 MB of RAM or less lands on the minimum tier, and a box with 1 GB or
-less lands on the recommended tier**. The server picks the tier from the
-memory it can see, so **if you have not set anything, you are on the tier your
-box's RAM puts you on** — and you can override it. **On a 512 MB VPS there is
-nothing to set**: whichever way you count it, that box belongs to one tier or
-the other. The **gate** is the rate limit in front of the collector: the
-server admits that many requests a second and refuses the rest with a `503`.
+**Two words first, because the tables below use them everywhere.** A
+**tier** is the memory budget the server sizes itself to, and there are only
+two: **minimum** (a 1 vCPU / 512 MB box, the process stays under 256 MB) and
+**recommended** (a 1 vCPU / 1 GB box, under 512 MB). In plain terms: **a
+box with 512 MB of RAM or less lands on the minimum tier, and a box with 1 GB
+or less lands on the recommended tier**. The server picks the tier from the
+memory it can see, so **if you have not set anything, you are on the tier
+your box's RAM puts you on** — and you can override it. **On a 512 MB VPS
+there is nothing to set**: whichever way you count it, that box belongs to
+one tier or the other. The **gate** is the rate limit in front of the
+collector: the server admits that many requests a second and refuses the rest
+with a `503`.
 
 ## The question, in numbers you can use
 
-Sumimi promises to stay inside **256 MB on a 512 MB box** and **512 MB on a 1
-GB box**. A promise like that is only useful if you can turn it into a number
-of visitors. So: how many requests a second can a one-core VPS take before the
-promise breaks?
+Sumimi promises to stay inside **256 MB on a 512 MB box** and **512 MB on a
+1 GB box**. A promise like that is only useful if you can turn it into a
+number of visitors. So: how many requests a second can a one-core VPS take
+before the promise breaks?
 
 The answer has to be a measurement, because the memory a request costs is not
 a property of the request. It is a property of the churn — how fast the
@@ -68,8 +69,8 @@ and a probe that cannot disagree cannot find anything.
 
 Three rules made the numbers comparable:
 
-- **The server reports its own peak.** The exact high-water mark comes from `/proc/self/status`
-  (`VmHWM`) — the process's own number, not the parent's guess about it. Every
+- **The server reports its own peak.** The exact high-water mark comes from
+  `/proc/self/status` (`VmHWM`) — the process's own number, not the parent's guess about it. Every
   report says which machine was measured, so a number without a machine is not a
   number.
 - **A fresh server for every row.** The promise is about the peak, so every
@@ -87,17 +88,18 @@ server.**
 ## The curve is flat: the table you size a deployment from
 
 Here is the rule first, because it is the one you size a deployment from:
-**the peak stops climbing with the traffic rate above 20 000/s**. The table below was
-measured on a **2 vCPU Linux machine**, with the peak taken from `/proc/self/status` (`VmHWM`),
-and **every row is a brand-new server** — so each row is that point's own
-peak, not a running average. Read the second column for the cost and the last
-column for what it fits. **The section after this one is where the rule came
-from** — what it used to be, and the five fixes that changed it.
+**the peak stops climbing with the traffic rate above 20 000/s**. The table
+below was measured on a **2 vCPU Linux machine**, with the peak taken from
+`/proc/self/status` (`VmHWM`), and **every row is a brand-new server** — so each row is that
+point's own peak, not a running average. Read the second column for the cost
+and the last column for what it fits. **The section after this one is where
+the rule came from** — what it used to be, and the five fixes that changed
+it.
 
-The third column, "the engine holds", is **DuckDB's own share of the memory**
-— the buffer it is holding, not the whole process. On a small box most of the
-peak is not the engine at all: it is the collector's queue and the pages the
-allocator kept.
+The third column, "the engine holds", is **DuckDB's own share of the
+memory** — the buffer it is holding, not the whole process. On a small box
+most of the peak is not the engine at all: it is the collector's queue and the
+pages the allocator kept.
 
 | The rate offered | The peak RSS | The engine holds | What it fits |
 | --- | --- | --- | --- |
@@ -115,7 +117,7 @@ numbers in this post are derived from it, not measured on it.
 > **The curve is flat**
 >
 > 110 MB at 5 000 a second, 115 MB at 10 000, and **182 MB whether you offer 20
-> 000 or 40 000**. The growth over that range is one megabyte per 1 000 requests
+> 000 or 40 000**. From 5 000 to 10 000 the peak grows by one megabyte per 1 000 requests
 > a second — **seven times flatter** than the rule it replaced, and it stops at
 > the ceiling.
 >
@@ -125,15 +127,16 @@ numbers in this post are derived from it, not measured on it.
 > those and the growth goes away.
 
 **And a word about the other tables in this post, because they do not agree
-with this one.** There are three tables of peaks, and they were measured under
-three different conditions, so **they are not comparable side by side**:
+with this one.** There are three tables of peaks, and they were measured
+under three different conditions, so **they are not comparable side by
+side**:
 
 - **This table** is the current release, with the allocator's line set, on a 2
   vCPU Linux box. It is the one to size from.
-- **The two-machine table** is the same release *without* the allocator's line —
-  which is why its 5 000/s row reads 138 MB against this table's 110 MB.
-- **The refusals table** is from **v0.4.0**, before the five fixes, so its peaks
-  are the old ones. Its point is the refusals, not the peaks.
+- **The two-machine table** is the same release *without* the allocator's line
+  — which is why its 5 000/s row reads 138 MB against this table's 110 MB.
+- **The refusals table** is from **v0.4.0**, before the five fixes, so its
+  peaks are the old ones. Its point is the refusals, not the peaks.
 
 Each table says its own conditions at the top. If you are comparing two
 numbers, check that they come from the same table first.
@@ -159,21 +162,27 @@ memory reached a higher rate**.
 Then the search for where the memory actually went turned up five things. The
 biggest was not where anyone would have guessed:
 
-- **The queue moved every hit in it.** Growing a `VecDeque` copies the whole queue, so
-  the longer the queue was, the more each request allocated — and the queue's
+- **The queue moved every hit in it.** Growing a `VecDeque` copies the whole queue,
+  so the longer the queue was, the more each request allocated — and the queue's
   length is exactly what the traffic rate decides. A push into a queue of 1 000
   rows cost **10 331 bytes**; into the new one, **1 054**.
 - **There was no batch.** The writer only waited when the queue was empty, so
   one request was usually one DuckDB transaction. Now it waits for a full batch:
   **1 000 requests are 3 transactions, not 1 000** — and that is where the 17%
   of extra throughput came from, because the ceiling had been the CPU all along.
-- **The payload was a tree.** The body was parsed into a `serde_json::Value` tree, copied into a
-  map, and every field copied out of it again: **697 bytes** of tree per
+- **The payload was a tree.** The body was parsed into a `serde_json::Value` tree, copied into
+  a map, and every field copied out of it again: **697 bytes** of tree per
   request, now **49**.
 - **The channel lookup lowercased the referrer once per domain** — over a
-  hundred times over the same string. **1 731 bytes** per request, now nothing.
-- **The allocator kept the pages it took** instead of giving them back.## One
-  line of the environment file gives back 23% of the peak
+  hundred times over the same string. **1 731 bytes** per request, now
+  nothing.
+- **The allocator kept the pages it took** instead of giving them back.
+The curve that used to climb was five bugs, and the biggest one was the queue
+moving itself: a push into a 1 000-row queue cost 10 331 bytes, and now costs
+1 054.
+
+
+## One line of the environment file gives back 23% of the peak
 
 glibc keeps the pages of a freed *large* block instead of returning them to
 the operating system: it expects to be asked for the same size again, which is
@@ -192,21 +201,23 @@ same server, at the same rate, changing nothing else:
 | `MALLOC_ARENA_MAX=2` | 227 MB | −17% |
 
 The cost is a syscall per large block: the pages come back, but the CPU pays
-for them. Measured on the 2 vCPU box, that is **about 5% of the throughput** —
-19 724 → 18 665 requests a second. It is a knob, not a free win. The Docker
+for them. Measured on the 2 vCPU box, that is **about 5% of the throughput**
+— 19 724 → 18 665 requests a second. It is a knob, not a free win. The Docker
 image sets it; a bare-metal deployment should set it in the environment file.
+
+#
 
 ### Why the table above only believes Linux
 
 On macOS the setting does nothing at all — that is Apple's allocator, not
 glibc's — and the server is fine there, it just does not need the help. Which
-is also why **the table only believes Linux**: the macOS peak is the kernel's
-`ru_maxrss`, which counts the shared pages, and the same binary at 5 000 requests a
-second measured 104 MB in one round and 133 MB in the next. Linux repeats to
-±2 MB.
+is also why **the table only believes Linux**: the macOS peak is the
+kernel's `ru_maxrss`, which counts the shared pages, and the same binary at 5 000
+requests a second measured 104 MB in one round and 133 MB in the next. Linux
+repeats to ±2 MB.
 
-**Set `MALLOC_MMAP_THRESHOLD_=65536` on a bare-metal Linux box: the peak falls from 274 MB to 210 MB, and
-the price is about 5% of the throughput.**
+**Set `MALLOC_MMAP_THRESHOLD_=65536` on a bare-metal Linux box: the peak falls from 274 MB to 210 MB,
+and the price is about 5% of the throughput.**
 
 ## Same memory, different ceiling: the machine decides how much traffic you get
 
@@ -224,28 +235,28 @@ could actually serve.
 | 40 000 /s | 210 MB (served 19 281/s) | 270 MB |
 | **what the machine could serve** | about 19 700 /s | more than 40 000 /s |
 
-**The memory a request costs is the same on both** — 138 MB against 139 MB at
-5 000 requests a second, 145 against 147 at 10 000. What differs is how much
-traffic the box can take. So sizing a box is two questions: how much traffic
-do you get, and can this machine take it?
+**The memory a request costs is the same on both** — 138 MB against 139 MB
+at 5 000 requests a second, 145 against 147 at 10 000. What differs is how
+much traffic the box can take. So sizing a box is two questions: how much
+traffic do you get, and can this machine take it?
 
 Above the small box's ceiling the two columns stop being comparable: it never
 served 20 000 requests a second, so it did less work, and its peak is lower
 because it finished less — not because it was more frugal.
 
-**And what about one core — the machine most people buy?** We did not measure
-a single-core box directly, so here is the honest derivation: the ceiling is
-set by how fast the CPU can parse requests, and the two measured ceilings are
-**about 19 700/s on two cores** and **more than 40 000/s on ten cores** —
-which is 19 700/s for two cores, or about 10 000/s per core, with the ten-core
-box reaching its own limit before the CPU does. **One core is therefore about
-10 000 requests a second**, and over a real network, where the memory costs
-about a fifth more, **about 8 000/s**. Treat that as a number to plan with,
-not a measured one: the way to find your own is to set the gate below it and
-read the refusals.
+**And what about one core — the machine most people buy?** We did not
+measure a single-core box directly, so here is the honest derivation: the
+ceiling is set by how fast the CPU can parse requests, and the two measured
+ceilings are **about 19 700/s on two cores** and **more than 40 000/s on
+ten cores** — which is 19 700/s for two cores, or about 10 000/s per core,
+with the ten-core box reaching its own limit before the CPU does. **One core
+is therefore about 10 000 requests a second**, and over a real network, where
+the memory costs about a fifth more, **about 8 000/s**. Treat that as a
+number to plan with, not a measured one: the way to find your own is to set
+the gate below it and read the refusals.
 
-**One core works out at about 10 000 requests a second, and about 8 000/s over
-a real network.**
+**One core works out at about 10 000 requests a second, and about 8 000/s
+over a real network.**
 
 ## The network takes about a fifth of the memory
 
@@ -274,8 +285,8 @@ loopback, so they carry no margin, and the network takes about a fifth of it.
 **30 000/s only holds on a multi-core box**; a 1 GB / 1 vCPU machine runs at
 the same 8 000/s as a 512 MB one.
 
-**Over a real network the memory costs about a fifth more, so run 8 000/s on a
-single-core box.**
+**Over a real network the memory costs about a fifth more, so run 8 000/s on
+a single-core box.**
 
 ## Refusing traffic is a feature: 180 313 refusals and no memory growth
 
@@ -285,8 +296,8 @@ MB engine. The columns are: the rate offered, the peak, how many requests were
 refused, and the queue depth at the end. Read the third column — that is the
 point of the table.
 
-**This table only covers the minimum tier.** There is no matching row for the
-recommended tier, so read your own number off the CPU count instead: the
+**This table only covers the minimum tier.** There is no matching row for
+the recommended tier, so read your own number off the CPU count instead: the
 ceiling in this table is the gate's default of 20 000/s on the minimum tier,
 and the same formula (20 000/s per 128 MB of the database's budget) gives the
 recommended tier 40 000/s on the memory side — but over a real network on one
@@ -307,8 +318,8 @@ MALLOC_MMAP_THRESHOLD_=65536
 
 **Where that file goes depends on how you run it.** Under systemd it is the
 unit's `EnvironmentFile=`; under Docker Compose it is the `environment:` block. **Either way the server
-has to be restarted for it to take** — the variables are read at start-up, not
-per request.
+has to be restarted for it to take** — the variables are read at start-up,
+not per request.
 
 Setting it to `0` turns the gate off, which is a bad idea on a small box: a
 server that never says no is a server that runs out of memory. If the traffic
@@ -339,25 +350,38 @@ into 503s instead of an out-of-memory kill.**
 Both of these produced numbers that were wrong, and both had to be found
 before the rule could be believed.
 
+#
+**Take the peak from the server itself: one line, and it is the only number
+to trust.** Before you size the machine, run those three commands — the peak,
+the heartbeat's counters, the refusals in the log — and they tell you where
+your own machine stands.
+
+
+
 ### The container that thought it had 7.7 GB
 
 The server sizes itself from the memory it can see. In a container it read `/proc/meminfo`
-— which is the **host's** memory, not the container's. A container limited to
-512 MB believed it had 7.7 GB, sized the engine at 256 MB, set the gate at 40
-000/s, and got OOM-killed. Fixed in v0.4.1: the cgroup limit is read too, and
-the smaller of the two wins.
+— which is the **host's** memory, not the container's. A container limited
+to 512 MB believed it had 7.7 GB, sized the engine at 256 MB, set the gate at
+40 000/s, and got OOM-killed. Fixed in v0.4.1: the cgroup limit is read too,
+and the smaller of the two wins.
+
+#
+An ordinary small site sits four to six orders of magnitude below the ceiling;
+what fills a small box is the disk and the bots, not the request rate.
+
 
 ### The peak that was not the server's
 
-`ru_maxrss` on Linux is **not** the child's peak: Linux does not reset it on `exec`, so a
-child's high-water mark still carries the parent's resident set from the
+`ru_maxrss` on Linux is **not** the child's peak: Linux does not reset it on `exec`, so
+a child's high-water mark still carries the parent's resident set from the
 moment of the fork. The load generator was a big process by the third
 measurement, so its memory was reported as the server's. The same rate
 measured **418 MB and then 831 MB** — while the server's own `VmHWM` sat at
 130–140 MB the whole time.
 
-The rule that came out of it: **the server reports its own peak**, in `/api/heartbeat`, and
-that is the number to believe.
+The rule that came out of it: **the server reports its own peak**, in `/api/heartbeat`,
+and that is the number to believe.
 
 **Both wrong answers came from measuring the wrong process — the server's own
 `VmHWM`, reported in `/api/heartbeat`, is the only peak to believe.**
@@ -367,8 +391,8 @@ that is the number to believe.
 Three commands, on your own box, that tell you whether the numbers above apply
 to you. None of them needs anything installed.
 
-1. **The server's own peak, in one line.** The peak is the number to believe, and
-  the server keeps it in its own `/proc` entry:
+1. **The server's own peak, in one line.** The peak is the number to believe,
+  and the server keeps it in its own `/proc` entry:
 
   ```bash
   cat /proc/$(pidof sumimi | awk '{print $1}')/status | grep VmHWM
@@ -396,11 +420,11 @@ to you. None of them needs anything installed.
   curl -s https://your-analytics.example.com/api/heartbeat
   ```
 
-  It returns `ok`, `version`, `uptimeSeconds`, `queued`, `dropped` and `websites`. The **`queued` counter should sit near
-  zero** — that is the events waiting to be written. The **`dropped` counter should be
-  zero**: a non-zero number means the queue overflowed and the server shed the
-  oldest buffered events, which means it was overloaded. If `dropped` is climbing,
-  lower `SUMIMI_MAX_ADMIT_RPS`.
+  It returns `ok`, `version`, `uptimeSeconds`, `queued`, `dropped` and `websites`. The **`queued` counter should sit
+  near zero** — that is the events waiting to be written. The **`dropped` counter
+  should be zero**: a non-zero number means the queue overflowed and the
+  server shed the oldest buffered events, which means it was overloaded. If `dropped`
+  is climbing, lower `SUMIMI_MAX_ADMIT_RPS`.
 
   The heartbeat also carries the memory itself: **`peakRssBytes` is the peak** — the same
   high-water mark the memory budgets are asserted against, and the number to
@@ -438,8 +462,8 @@ stands.**
 "Eight thousand requests a second" is not a thing you can picture. Here is the
 translation, and it is worth doing before you buy a bigger box.
 
-**The table assumes one visit carries 2.44 page views on average** — the ratio
-in the measurement dataset — and spreads the day's traffic evenly over
+**The table assumes one visit carries 2.44 page views on average** — the
+ratio in the measurement dataset — and spreads the day's traffic evenly over
 twenty-four hours.
 
 | Your site | How many visits a day | That is, in requests a second | Against the 8 000/s ceiling |
@@ -474,26 +498,26 @@ Here is the whole thing, with the caveats attached:
 - **A 512 MB / 1 vCPU box** holds 20 000 requests a second on memory alone —
   measured on a 2 vCPU machine, 182 MB of the 256 MB it is promised, 74 MB to
   spare. Over a real network on one core, run it at **8 000/s**.
-- **A 1 GB / 1 vCPU box** has twice the memory budget, so the ceiling doubles to
-  40 000/s on the memory side — but it is still one core, so over a real network
-  it runs at the same **8 000/s** as the 512 MB box. **30 000/s only holds on a
-  multi-core machine.**
+- **A 1 GB / 1 vCPU box** has twice the memory budget, so the ceiling doubles
+  to 40 000/s on the memory side — but it is still one core, so over a real
+  network it runs at the same **8 000/s** as the 512 MB box. **30 000/s only
+  holds on a multi-core machine.**
 - **The CPU is the limit, not the memory.** A 2 vCPU EPYC box served about 19
   700 requests a second and refused everything above it; the 10-core M5 served
   more than 40 000. **One core — the machine most people buy — works out at
   about 10 000/s, and about 8 000/s over a real network** (derived from the two
   measured ceilings, not measured directly). The gate has to be set *below* the
   machine's ceiling, not above it.
-- **Your own site is far below all of these.** 500 views a day is 0.006 requests
-  a second — about a one-and-a-half-millionth of the ceiling. The distance
-  between an ordinary site and the point where the machine starts refusing is
-  four to six orders of magnitude.
-- **The disk fills first.** 15 000 page views a second is 1.3 **billion** a day
-  — at the 21 bytes a view our DuckDB tier needs (with the cold tier folding the
-  history into Parquet; the same traffic was 30 GB a day at 23 bytes), that is
-  **about 27 GB a day** of rows, or 10 TB a year. Keep the history you want, let
-  the retention window and `sumimi prune` do the rest, and keep a backup.The full method,
-  the four limits and the tables are in the [memory and capacity](/memory/) reference; the
+- **Your own site is far below all of these.** 500 views a day is 0.006
+  requests a second — about a one-and-a-half-millionth of the ceiling. The
+  distance between an ordinary site and the point where the machine starts
+  refusing is four to six orders of magnitude.
+- **The disk fills first.** 15 000 page views a second is 1.3 **billion** a
+  day — at the 21 bytes a view our DuckDB tier needs (with the cold tier folding
+  the history into Parquet; the same traffic was 30 GB a day at 23 bytes), that
+  is **about 27 GB a day** of rows, or 10 TB a year. Keep the history you
+  want, let the retention window and `sumimi prune` do the rest, and keep a backup.The full
+  method, the four limits and the tables are in the [memory and capacity](/memory/) reference; the
 raw reports are published in [benchmarks/](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) — including the ones that did not come out
 the way we expected.
 
