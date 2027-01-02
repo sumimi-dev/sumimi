@@ -137,8 +137,7 @@
       涨（六个月 73 MB，三年 322 MB），SQLite 的却一直平在 54 MB。SQLite 是用秒换来的小身板，不是毫秒。
 
       装不下的查询大多是<strong>慢，不是死</strong>：DuckDB 会溢写到磁盘。上限决定的是速度和进程的峰值，而峰值
-      大约是上限再加 60 MB。所以给机器定尺寸的规则是<strong>引擎的 <code>memory_limit</code> 再加约
-      60 MB</strong>，而且不要超过那一档。
+      大约是上限再加 50 MB。所以给机器定尺寸的规则是<strong>引擎的 <code>memory_limit</code> 再加约 50 MB</strong>，而且不要超过那一档。
       <strong>上限决定的是速度、进程的峰值，以及在边缘处答案出不来得出来。</strong>
     </p>
     <p>

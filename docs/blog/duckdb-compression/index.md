@@ -1,6 +1,6 @@
 ---
 title: Don't tune DuckDB's compression — changing the timestamp unit saves 9.2% of the instance
-description: DuckDB compression, measured on 51 of 56 columns: naming a method never beat the engine's own choice. The lever is the timestamp unit — TIMESTAMP_MS saves 9.2%.
+description: DuckDB compression on 51 of 56 columns: naming a method never beat the engine's own choice. The lever is the timestamp unit — TIMESTAMP_MS saves 9.2%.
 nav: The compression knobs
 date: 2026-11-29
 date_label: 29 November 2026
