@@ -148,6 +148,8 @@ ClickHouse's summary is 5.7× faster at 11× the small-batch write cost (1,025 s
 against 88 s). A measurement that only reports the winning half is not a
 measurement, so the losing half is written down too.
 
+**Every number carries the round that measured it.**
+
 ## Your traffic and your disk: 21 bytes per page view
 
 The numbers above are measured in **a million visits**, which is a lot more
@@ -174,10 +176,10 @@ Two caveats on the arithmetic. This is the **DuckDB-with-the-cold-tier**
 number from one measurement round; **in that same round, the same million
 visits took 121.4 MB before the history was folded into the cold tier** — so
 if your history is still in DuckDB's own file, multiply the second column by
-2.4 instead. That is the state of an install whose cold tier is switched off
-(`SUMIMI_COLD_INTERVAL_SECS=0`) — the default is `3600`, so a fresh install is on the smaller number. And
-it counts the rows only — the indexes and the operating system's own files are
-not in it.
+2.4 and divide the third one by 2.4 instead. That is the state of an install
+whose cold tier is switched off (`SUMIMI_COLD_INTERVAL_SECS=0`) — the default is `3600`, so a fresh install
+is on the smaller number. And it counts the rows only — the indexes and the
+operating system's own files are not in it.
 
 **500 page views a day writes 3.7 MB a year; a 20 GB disk then holds more
 than 5 600 years of it — what fills a disk is a crawler or a bot loop.**

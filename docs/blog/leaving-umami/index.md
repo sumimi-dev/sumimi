@@ -317,8 +317,8 @@ Three things, before you decide.
   df -h /
   ```
 
-  That is the number you divide by 50 (or by 85 if your URLs are mostly unique)
-  to get a rough estimate of the weight after the move. And if the answer is "my
+  That is the number you divide by 50 (or by 85 if your URLs repeat a lot) to
+  get a rough estimate of the weight after the move. And if the answer is "my
   disk is fine, actually", then the case for switching is the other symptom: the
   panel that stops when you click it.
 

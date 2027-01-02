@@ -117,13 +117,14 @@ tenth is roughly the same on both sides of the comparison:
 
 **The key-change round and the four-way comparison share the dataset but not
 the schema, so their absolute sizes do not compare line by line.** The 80.0
-MB and the 50.6 MB are from the **round that measured the key change**: the
-column store measured with the product's [current column layout](#where-the-difference-sits-column-by-column) and the archive job's own Parquet
-shards. The 55.7 MB and the 50.6 MB in the first table are the **key-change
-round** — the same instance measured again in a later round, on the current
-product schema, with the archive job's own Parquet shards. The later round's
-numbers are the smaller ones, because the schema changed between the two
-rounds. Anywhere a number appears below, the round it came from is named.
+MB and the 50.6 MB are from the **round that measured the key change**:
+ClickHouse's own file, measured on the product's [current column layout](#where-the-difference-sits-column-by-column), against the archive
+job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first table are
+the **key-change round** — the same instance measured again in a later
+round, on the current product schema, with the archive job's own Parquet
+shards. The later round's numbers are the smaller ones, because the schema
+changed between the two rounds. Anywhere a number appears below, the round it
+came from is named.
 
 That number is what the trick is worth, and applying it to the Parquet side is
 what closed the storage gap: **50.8 MB against 65.7 MB** for ClickHouse, and
@@ -139,10 +140,10 @@ arrival order. *(This is the four-way comparison round.)*
 Two more figures from other runs, kept separate because they are not the same
 round. A re-run of the storage figure in the **four-way comparison round**
 gave **50.8 MB**. And in one run of the comparison tool with the product's
-*current* schema shape, the column store measured **80.0 MB** against the
-Parquet cold tier's **50.6 MB** — 1.58× smaller — with the other product's
-ClickHouse at 92.3 MB. *(That is the current-schema round; it is a third
-round, and it is the one that has both numbers side by side.)*
+*current* schema shape, ClickHouse's own file measured **80.0 MB** against
+the Parquet cold tier's **50.6 MB** — 1.58× smaller — with the other
+product's ClickHouse at 92.3 MB. *(That is the current-schema round; it is a
+third round, and it is the one that has both numbers side by side.)*
 
 **Our writer under ClickHouse's own key also lands on 17.5 bytes a row, while
 ClickHouse's own file is 28.9 — 65% bigger on the same rows.**

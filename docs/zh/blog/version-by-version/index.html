@@ -165,7 +165,7 @@
 同一版还带来了<strong>归档</strong>（Parquet 冷层 —— 历史数据待的那一层 · 报表就地读它 · 分片带着 Iceberg 要的字段 id，<strong>它是一张标准表，不是一个私有格式</strong>）与 <strong><code>ver</code> 那一列</strong>。
 </p>
 <p>
-<strong>id 的布局改一次，两列扛下了这件事：访客的 id 15.99 → 3.41 B/行，访问的 id 15.99 → 0.39 B/行 —— 事件行 44.44 → 16.26 字节，−63%，这块盘上的每一行便宜 63%。</strong>
+<strong>id 的布局改一次，两列扛下了这件事：访客的 id 15.99 → 3.41 B/行，访问的 id 15.99 → 0.39 B/行 —— 事件行 44.44 → 16.26 字节，−63%。</strong>
 </p>
 <h2 id="v07-属性搬进事件行盘上省-973">v0.7 —— 属性搬进事件行，盘上省 97.3%</h2>
 <p>
@@ -220,7 +220,7 @@
 <strong>那个键值分片的十分之一左右</strong>。<strong>第一行与第三行量的是两样不同的东西</strong>：第一行是一个 Parquet 分片的字节，第三行是开了冷层的整个实例。那张表的三行都是改键那一轮的数，但<strong>它们量在不同的对象上，所以那两个百分数不是同一次量测，谁也不是谁</strong>。四后端对照里的 50.8 MB 又是另一轮，与它们都不能逐项比。那个故事的其余部分（<strong>为什么同一个键在 DuckDB 自己的存储里只值 1.6%</strong>）在 <a href="/zh/blog/the-sort-key/">排序键那一篇</a> 里。
 </p>
 <p>
-<strong>分片上 19.1 → 17.5 B/行，实例上 55.7 → 50.6 MB —— 两个对象，所以 −8.5% 与 −9.2% 不是同一次量测。那个键值一个 Parquet 分片的十分之一左右，也把 99.9% 的访问变成一串；两个百分数不能混着用。</strong>
+<strong>分片上 19.1 → 17.5 B/行，实例上 55.7 → 50.6 MB —— 两个对象，所以 −8.5% 与 −9.2% 不是同一次量测。</strong>
 </p>
 <h2 id="v09-读那一侧还没发布">v0.9 —— 读那一侧，还没发布</h2>
 <p>
@@ -248,18 +248,18 @@
 <tr><th>版本</th><th>动了什么</th><th>数</th></tr>
 </thead>
 <tbody>
-<tr><td><strong>v0.5</strong></td><td>引擎，量过一次</td><td>盘上 8 倍 · 延迟 95~238 倍 · 内存反过来 6.6 倍</td></tr><tr><td><strong>v0.5.4</strong></td><td>一个站一个文件</td><td>breakdown 4.8 → 0.6 ms · 缓存 211 → 39 MB</td></tr><tr><td><strong>v0.6</strong></td><td>id 的布局</td><td>那一行 44.44 → 16.26 字节（<strong>−63%</strong>）</td></tr><tr><td><strong>v0.7</strong></td><td>属性搬回行里</td><td>属性 −97.3% · 写 9.43 → 8.81 s · 属性过滤 0.6 → 6.5 ms（<strong>那一处是亏的</strong>）</td></tr><tr><td><strong>v0.8</strong></td><td>词汇，然后是键</td><td>Parquet 分片 −8.5% · 实例 55.7 → 50.6 MB（−9.2%）</td></tr><tr><td><strong>v0.9</strong></td><td>读（索引）</td><td><strong>还没发布</strong></td></tr></tbody>
+<tr><td><strong>v0.5</strong></td><td>引擎，量过一次</td><td>盘上 8 倍 · 延迟 95~238 倍 · 内存反过来 6.6 倍</td></tr><tr><td><strong>v0.5.4</strong></td><td>一个站一个文件</td><td>breakdown 4.8 → 0.6 ms · 缓存 211 → 39 MB</td></tr><tr><td><strong>v0.6</strong></td><td>id 的布局</td><td>那一行 44.44 → 16.26 字节（<strong>−63%</strong>）</td></tr><tr><td><strong>v0.7</strong></td><td>属性搬进行里</td><td>属性 −97.3% · 写 9.43 → 8.81 s · 属性过滤 0.6 → 6.5 ms（<strong>那一处是亏的</strong>）</td></tr><tr><td><strong>v0.8</strong></td><td>词汇，然后是键</td><td>Parquet 分片 −8.5% · 实例 55.7 → 50.6 MB（−9.2%）</td></tr><tr><td><strong>v0.9</strong></td><td>读（索引）</td><td><strong>还没发布</strong></td></tr></tbody>
 </table>
 </div>
 <p>
-<strong>五个版本，每一版一处形状改动：引擎、一个站一个文件、id 布局、属性、词汇 —— 每一处都在这张表上，亏的那一处也在里面：属性过滤 0.6 → 6.5 ms。只报赚的那一半的不是量测。</strong>
+<strong>五个版本，每一版一处形状改动：引擎、一个站一个文件、id 布局、属性、词汇 —— 亏的那一处也在里面：属性过滤 0.6 → 6.5 ms。</strong>
 </p>
 <h2 id="盘上那些赢来自哪里">盘上那些赢来自哪里</h2>
 <p>
 每一版的数都在<strong>它自己那一轮 · 它自己那份数据</strong>上量的 —— <strong>跨版本的体积不可比，只有每一版自己的改前对改后可比</strong>。方法写在 <a href="/zh/blog/the-sort-key/">排序键那一篇</a> 里，原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录里，每一版的发布说明里也带着它自己的数。
 </p>
 <p>
-而整张表有一句要记住：<strong>同样那批行，引擎值 22 倍、形状值 3 倍；剩下的那些是 id 与属性带来的。</strong>id 是 63%，属性是 97.3%，键是 8.5% —— <strong>换成另一个数据库引擎不会让你省下这些；是数据长什么样省下来的。</strong>
+而整张表有一句要记住：<strong>同样那批行，引擎值 22 倍、形状值 3 倍；剩下的那些是 id 与属性带来的。</strong>id 那一项是 63%，属性是 97.3%，键在分片上是 8.5% —— <strong>换成另一个数据库引擎不会让你省下这些；是数据长什么样省下来的。</strong>
 </p>
 <h2 id="今天量一量自己的盘-三条命令">今天量一量自己的盘 —— 三条命令</h2>
 <p>
@@ -300,7 +300,7 @@ sumimi summary &lt;site&gt; --from 365d</code></pre>
 所以：今天就跑那三条命令，盘除以页面浏览数，拿结果与这一页的数比一比。
 </p>
 <p>
-<strong>今天就跑那三条命令；如果开了冷层之后每次页面浏览仍然远高于 21 字节，先把冷层打开 —— 省 58% 的行存储，比换引擎划算得多。</strong>
+<strong>今天就跑那三条命令；如果每次页面浏览仍然远高于 21 字节，先查 <code>SUMIMI_COLD_INTERVAL_SECS</code> —— 冷层能省掉 58% 的行存储，默认是开着的，而且比换引擎划算得多。</strong>
 </p>
     </article>
 

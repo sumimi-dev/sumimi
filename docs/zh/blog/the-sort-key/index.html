@@ -87,7 +87,7 @@
       <p class="post-meta"><time datetime="2026-12-04">2026 年 12 月 4 日</time><span>约 12 分钟</span></p>
       <h1 class="page-title">一个从句让 Parquet 历史数据小 8.5% —— 同一个键在 DuckDB 自己的文件里只值 1.6%</h1>
       <p class="page-lede">
-<strong>排序键是数据库里最便宜的一样东西</strong> —— 它是 <code>CREATE TABLE</code> 里的一个从句，不是一次迁移。同一批行，它在 <strong>Parquet 分片（Parquet 格式的一个文件）上值 8.5%</strong>，在 <strong>DuckDB 自己的文件上值 1.6%</strong>。这两个数差了五倍，而它们决定你的历史数据该放在哪一边。三条命令告诉你自己属于哪一种。
+<strong>排序键是数据库里最便宜的一样东西</strong> —— 它是 <code>CREATE TABLE</code> 里的一个从句，不是一次迁移。同一批行，它在 <strong>Parquet 分片（Parquet 格式的一个文件）上值 8.5%</strong>，在 <strong>DuckDB 自己的文件上值 1.6%</strong>。三条命令告诉你自己属于哪一种。
       </p>
     </div>
 
@@ -154,7 +154,7 @@
 把你会按它过滤的那个实体放第一，然后是你会按它聚合的那个，最后一个平局裁决。对网站分析来说，那个实体通常是会话或者访问。
 </p>
 <p>
-<strong>同一把键：Parquet 那一侧 19.1 → 17.5 字节一行，DuckDB 自己的文件里 30.5 → 30.0，一次访问的行从 24.0% 连成串（散着的时候是 76%）变成 99.9% 的时候挨着 —— 同样的行、同样的 schema、同样的格式。</strong>
+<strong>同一把键：Parquet 那一侧 19.1 → 17.5 字节一行，DuckDB 自己的文件里 30.5 → 30.0，一次访问的行从 24.0% 连成串（散着的时候是 76%）变成 99.9% 的时候挨着 —— 同样的行、同样的格式。</strong>
 </p>
 <h2 id="这把键在两边各值多少-以及每个数来自哪一轮">这把键在两边各值多少 —— 以及每个数来自哪一轮</h2>
 <p>
@@ -177,7 +177,7 @@
 另有两次跑的数，与上面那些不是同一轮，所以单列在这里。存储那个数在<strong>四种放法对照那一轮</strong>重跑是 <strong>50.8 MB</strong>。另一次用产品<strong>现在</strong>的形状跑对照工具，ClickHouse 是 <strong>80.0 MB</strong>，Parquet 冷层是 <strong>50.6 MB</strong>，小 <strong>1.58 倍</strong>；另一个产品的 ClickHouse 是 92.3 MB。<em>（那是用现在的 schema 跑的一轮，是第三轮，也是唯一把两个数并排放的一轮。）</em>
 </p>
 <p>
-<strong>我们的写器用 ClickHouse 的键也落在 17.5 字节一行，而 ClickHouse 自己的文件是 28.9 —— 同样那批行上大了 65%。一把键，两边：Parquet 分片上 8.5%，同样那批行对 ClickHouse 自己的文件是 1.58 倍。</strong>
+<strong>我们的写器用 ClickHouse 的键也落在 17.5 字节一行，而 ClickHouse 自己的文件是 28.9 —— 同样那批行上大了 65%。</strong>
 </p>
 <h2 id="对照那一组只有键在变">对照那一组：只有键在变</h2>
 <p>
@@ -291,7 +291,7 @@
 批放大二十倍，死块一点没动。只有重写能清掉它。
 </p>
 <p>
-<strong>重写是唯一能清掉死块的事：322 块对 453 块，一次写完的文件是 43.4 → 30.5 字节一行。重写要回了 26% —— 118.4 MB 变成 88.0 MB —— 而更大的批与 <code>VACUUM</code> 一样都拿不回任何东西。</strong>
+<strong>重写是唯一能清掉死块的事：322 块对 453 块，一次写完的文件是 43.4 → 30.5 字节一行。</strong>
 </p>
 <h2 id="这对两层的存储意味着什么">这对两层的存储意味着什么</h2>
 <p>
@@ -319,7 +319,7 @@
 这笔账一句话就是：<strong>存储少一半多，而查询是要付代价的 —— 但不是每一条查询付同样的代价。</strong>summary 查询从 87 毫秒变成 114 毫秒，那是<strong>慢 1.3 倍</strong>。top pages 从 10 毫秒变成 25 毫秒，那是<strong>慢 2.5 倍</strong> —— 2.5 倍说的是它，而它才是面板上要紧的那一条。存储这一侧已经定了。查询这一侧是活儿落在那儿 —— 而对 ClickHouse 这样的列式存储来说，把那部分买回来的办法是索引。
 </p>
 <p>
-<strong>存储这一侧赢了；查询这一侧没有赢 —— 列式存储把那部分买回来靠的是索引，不是更好的键。存储少一半多（121.4 MB → 50.8 MB，−58%），面板上的 top pages 慢 2.5 倍（10 毫秒 → 25 毫秒）—— 这笔账就这么摆着。</strong>
+<strong>存储这一侧赢了；查询这一侧没有赢 —— 列式存储把那部分买回来靠的是索引，不是更好的键。</strong>
 </p>
 <h2 id="你可以怎么做">你可以怎么做</h2>
 <ol>
@@ -376,7 +376,7 @@
 第一行就是检查：<strong>「nothing to gain」</strong>就是说你的文件是紧的，没有死空间可收。第二行是重写 —— 唯一能把死块要回来的那件事。
 </p>
 <p>
-<strong><code>sumimi compact</code> 在死空间不到 1 MB 而且不到文件的 5% 时打印 "nothing to gain"；<code>--force</code> 无条件重写。</strong>重写要花一次整份拷贝，所以紧的文件原样放过；上面第二行是一个有 30% 死空间的文件：那个会被重写。
+<strong><code>sumimi compact</code> 在死空间不到 1 MB 而且不到文件的 5% 时打印 "nothing to gain"；<code>--force</code> 无条件重写。</strong>
 </p>
 <p>
 不重写也能看到同样的数，用 DuckDB 自己就能看 —— 记住死块长在<strong>每个站自己的文件</strong>上，所以要跑在那一类文件上：

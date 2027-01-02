@@ -110,7 +110,7 @@
 </p>
 <ul>
 <li><strong>冷层（cold tier）</strong>：历史数据单独存成 Parquet 分片（Parquet 格式的一个文件）的那一层。<strong>热层</strong>是最近几天的数据，它住在一个 DuckDB 文件里。<strong>冷层默认是开的</strong> —— 到期的那几天就封成分片，所以默认安装里历史是以小的那一份留在盘上。</li>
-<li><strong>档（tier）</strong>：量测的时候用哪一套配置与数据集。这篇文章的数来自<strong>一轮</strong>（一轮 = 同一批行、同一台机器、同一套配置量一遍）；「full 档」「default 档」「aligned 档」是三轮不同的配置，<strong>彼此不可比</strong>。</li>
+<li><strong>档（tier）</strong>：量测的时候用哪一套配置与数据集。这篇文章的数来自<strong>一轮</strong>（一轮 = 同一批行、同一台机器、同一套配置量一遍）；「full 档」「default 档」「aligned 档」是三种不同的配置，<strong>彼此不可比</strong>。</li>
 <li><strong>小批写 / 100 次小批写</strong>：模拟真实流量的写法 —— 把同一批事件<strong>拆成 100 次小批量的写</strong>。它代表你的站被访问时真实的写入形态（访问来一批、落一次盘），而不是一次把百万行灌进去。</li>
 <li><strong>conformance 测试</strong>：每个后端跑同一套报表，把结果<strong>逐条跟一份真值比</strong> —— 而那份真值是数据集<strong>用普通 Rust 算出来的</strong>。<strong>每个后端是各自跟真值比，不是后端之间互比</strong> —— 只比两个后端只能证明它们一致，而它们可能一致地错。所以「换后端不重写」这句话是测过的，不是说的。</li>
 </ul>
@@ -160,7 +160,7 @@
 </p>
 <h2 id="duckdb默认">DuckDB：默认</h2>
 <p>
-<strong>一个文件，不用起服务。</strong> 装完就是一个可执行文件加一个目录，没有数据库进程要守护、没有端口要开、没有连接串要配。<strong>小批写最快的是 SQLite</strong>：100 次小批写它 23.7 秒、DuckDB 88 秒，而 ClickHouse 是 1,025 秒 —— 这不是快一点，是快一个数量级，而这一列决定的正是「你的站被访问时，产品感觉慢不慢」。
+<strong>一个文件，不用起服务。</strong> 装完就是一个可执行文件加一个目录，没有数据库进程要守护、没有端口要开、没有连接串要配。<strong>小批写最快的是 SQLite</strong>：100 次小批写它 23.7 秒、DuckDB 88 秒，而 ClickHouse 是 1,025 秒 —— 跟 DuckDB 差着三四倍，跟 ClickHouse 差着一个数量级，而这一列决定的正是「你的站被访问时，产品感觉慢不慢」。
 </p>
 <p>
 <strong>盘上也最省。</strong> 同样那 2,439,233 次页面浏览，单靠热库是 121.4 MB（每浏览 50 B）；把冷层打开、老的那些天封成 Parquet 之后是 <strong>50.8 MB（每浏览 21 B）</strong>，省掉 58%。代价是读：summary 从 87 ms 变成 114 ms（慢 1.3 倍），top pages 从 10 ms 变成 25 ms（慢 2.5 倍）。<strong>那是拿慢一些的查询换一半的盘</strong>，在小盘上这笔买卖通常很划算。
@@ -274,7 +274,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 </table>
 </div>
 <p>
-<strong>每行 5.3 µs 对 DuckDB 的 19.6，负载下的内存峰值 33 MB 对 214 MB。</strong> SQLite 写得快 3.2~4.2 倍，内存少六倍。
+<strong>每行 5.3 µs 对 DuckDB 的 19.6，负载下的内存峰值 33 MB 对 214 MB。</strong> SQLite 写得快 3.7 倍，内存峰值少六倍多。
 </p>
 <p>
 <strong>而它的短板在读：summary 1,714 ms 对 DuckDB 的 114 ms，慢 15 倍。</strong> 这就是那笔取舍 —— 一个普通文件换来读慢 15 倍。而且<strong>那不是一个旋钮能修的</strong>：索引能覆盖常规查询，但报表是自定义查询（任意组合的过滤与分组），很难用索引加速。
@@ -282,11 +282,14 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 <p>
 <strong>什么时候该用它：</strong> 你要的是一个任何工具都能直接打开的普通数据库文件，或者你的机器内存很小而写入量很大 —— SQLite 在负载下只占 33 MB 内存，DuckDB 是 214 MB。<strong>读多写少就用 DuckDB，写多读少、且能接受面板变慢，SQLite 是划算的。</strong>
 </p>
-<div class="callout tip">
-<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>这四个数里最该先记住的，是盘上那 21.9 倍</strong></p>
 <p>
-<strong>盘上差 21.9 倍这件事，比读慢 15 倍更该影响你的决定</strong> —— 因为读慢是你每次开面 板时多等一秒，而盘是多花的、不会自己缩回去的钱。<strong>如果你的盘紧张，去看每浏览那 一列，不要去看 summary 那一列。</strong>
+<strong>两个数，先记哪一个：</strong>
 </p>
+<p>
+&gt;
+</p>
+<div class="callout tip">
+<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>如果你的盘紧张，看「每次页面浏览」那一列，不要看「summary」那一列</strong> —— 因为读慢是你每次开面板时多等一秒，而盘是多花的、不会自己缩回去的钱。</p>
 </div>
 <p>
 <strong>批量写 4.9 秒、小批写 23.7 秒，两项都是第一 —— 而 summary 是 1,714 ms 对 DuckDB 的 114 ms。</strong> SQLite 是最快的写者、也是最省内存的那个；代价是面板读慢 15 倍，而且没有旋钮能把那笔代价收回来。

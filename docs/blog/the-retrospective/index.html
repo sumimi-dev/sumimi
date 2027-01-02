@@ -173,6 +173,9 @@ Three rules about how, and if you follow them you will not misread a figure.
 <p>
 One more thing is worth saying plainly: <strong>every number above sits on top of a trade that was lost somewhere</strong>. Inlining the properties saved 97.3% of the disk and cost a filter ten times slower; the column store saved 21.9× the disk and cost small-batch writes 1.5× slower (88.1 s against 58.3 s), while ClickHouse's summary is 5.7× faster at 11× the small-batch write cost (1,025 s against 88 s). A measurement that only reports the winning half is not a measurement, so the losing half is written down too.
 </p>
+<p>
+<strong>Every number carries the round that measured it.</strong>
+</p>
 <h2 id="your-traffic-and-your-disk-21-bytes-per-page-view">Your traffic and your disk: 21 bytes per page view</h2>
 <p>
 The numbers above are measured in <strong>a million visits</strong>, which is a lot more than a personal blog sees in a year. Here is the same measurement scaled down to you. That round's million visits carried <strong>2,439,233 page views</strong> and took <strong>50.8 MB</strong> with the cold tier on — so <strong>about 21 bytes on the disk per page view</strong>, and everything scales from there.
@@ -190,7 +193,7 @@ The numbers above are measured in <strong>a million visits</strong>, which is a 
 Those last numbers are deliberately absurd: they are what you get if nothing ever deletes anything, which is the point. <strong>The disk on a small VPS is not the problem for an ordinary site</strong> — a personal blog with 500 views a day writes under 4 MB a year. What fills a disk is a crawler, a bot loop, or a site with a hundred times the traffic. If your numbers look like the bottom of this table, your disk will not be what wakes you up at night; the <a href="/blog/how-much-traffic/">memory</a> will.
 </p>
 <p>
-Two caveats on the arithmetic. This is the <strong>DuckDB-with-the-cold-tier</strong> number from one measurement round; <strong>in that same round, the same million visits took 121.4 MB before the history was folded into the cold tier</strong> — so if your history is still in DuckDB's own file, multiply the second column by 2.4 instead. That is the state of an install whose cold tier is switched off (<code>SUMIMI_COLD_INTERVAL_SECS=0</code>) — the default is <code>3600</code>, so a fresh install is on the smaller number. And it counts the rows only — the indexes and the operating system's own files are not in it.
+Two caveats on the arithmetic. This is the <strong>DuckDB-with-the-cold-tier</strong> number from one measurement round; <strong>in that same round, the same million visits took 121.4 MB before the history was folded into the cold tier</strong> — so if your history is still in DuckDB's own file, multiply the second column by 2.4 and divide the third one by 2.4 instead. That is the state of an install whose cold tier is switched off (<code>SUMIMI_COLD_INTERVAL_SECS=0</code>) — the default is <code>3600</code>, so a fresh install is on the smaller number. And it counts the rows only — the indexes and the operating system's own files are not in it.
 </p>
 <p>
 <strong>500 page views a day writes 3.7 MB a year; a 20 GB disk then holds more than 5 600 years of it — what fills a disk is a crawler or a bot loop.</strong>

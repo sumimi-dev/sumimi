@@ -191,7 +191,7 @@
 </p>
 <pre><code class="language-text">7,344,377 rows in 8.4 seconds</code></pre>
 <p>
-<strong>改形状是入场费：报表永远不用去够第二张表，而行序加上 id rewrite 拿回 335 MB，对上改形状花掉的 163 MB。</strong> 那个「贵」的变换其实是便宜的那个；<strong>贵的是形状 </strong> —— 而那个我们买得心甘情愿。所以真正该问的从来不是「rewrite 划不划算」，而是「形状本来该不该是那样」。
+<strong>改形状是入场费：报表永远不用去够第二张表，而行序加上 id rewrite 拿回 335 MB，对上改形状花掉的 163 MB。</strong>
 </p>
 <p>
 <strong>迁移里贵的是形状，不是 rewrite —— 730 万行 8.4 秒，所以挡住你的从来不会是 rewrite。</strong>
@@ -268,7 +268,7 @@
 <strong>只有一样东西要下载，而且只在第一次：</strong>DuckDB 的 <code>postgres</code> 扩展 —— 第一次跑、第一次用到它时会被取下来。之后它就在机器上了，这条命令要用的别的东西也都已经在。
 </p>
 <p>
-<strong>要停多久？</strong> 我们量过的这份库是<strong>八个站 · 730 万行 · 55 秒</strong>搬完（读源库、算形状、写 Iceberg 表，全都在这 55 秒里）。<strong>你的库多大，时间就按那个量级走 </strong> —— 百万行那个量级是<strong>十几秒到一分钟</strong>，不是几小时。<strong>umami 的服务在这段时间里可以继续跑</strong>；要拿一份完全静止的快照，就先自己停一下 umami。
+<strong>要停多久？</strong> 我们量过的这份库是<strong>八个站 · 730 万行 · 55 秒</strong>搬完（读源库、算形状、写 Iceberg 表，全都在这 55 秒里）。<strong>你的库多大，时间就按那个量级走 </strong> —— 几百万行那个量级是<strong>几十秒到一分钟</strong>，不是几小时。<strong>umami 的服务在这段时间里可以继续跑</strong>；要拿一份完全静止的快照，就先自己停一下 umami。
 </p>
 <p>
 <strong>迁移是单向的</strong>：id 被重写了，所以<strong>没有「退回去」这一步</strong> —— 退路是 <strong>umami 自己那份快照</strong>（迁移前先备份）。

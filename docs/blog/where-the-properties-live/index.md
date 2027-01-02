@@ -1,6 +1,6 @@
 ---
 title: Inlining your event properties shrinks their storage by 97% — the EAV table wins every read, loses on disk, and is second on the write
-description: Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk, the EAV table wins every read, a NULL map is 33% faster.
+description: Three ways to store event properties, on 1,000,000 events: inlined properties take 97% less disk, the EAV table wins every read, a NULL map is 33% faster.
 nav: Where the properties live
 date: 2026-12-03
 date_label: 3 December 2026

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Don&#x27;t tune DuckDB&#x27;s compression — changing the timestamp unit saves 9.2% of the instance</title>
-<meta name="description" content="DuckDB compression, measured on 51 of the 56 columns of one event table: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
+<meta name="description" content="DuckDB compression, measured on 51 of 56 columns: naming a method never beat the engine&#x27;s own choice. The lever is the timestamp unit — TIMESTAMP_MS saves 9.2%.">
 <link rel="canonical" href="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Don&#x27;t tune DuckDB&#x27;s compression — changing the timestamp unit saves 9.2% of the instance">
-<meta property="og:description" content="DuckDB compression, measured on 51 of the 56 columns of one event table: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
+<meta property="og:description" content="DuckDB compression, measured on 51 of 56 columns: naming a method never beat the engine&#x27;s own choice. The lever is the timestamp unit — TIMESTAMP_MS saves 9.2%.">
 <meta property="og:url" content="https://sumimi.dev/blog/duckdb-compression/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Don&#x27;t tune DuckDB&#x27;s compression — changing the timestamp unit saves 9.2% of the instance">
-<meta name="twitter:description" content="DuckDB compression, measured on 51 of the 56 columns of one event table: naming a method never beat the engine&#x27;s own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.">
+<meta name="twitter:description" content="DuckDB compression, measured on 51 of 56 columns: naming a method never beat the engine&#x27;s own choice. The lever is the timestamp unit — TIMESTAMP_MS saves 9.2%.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Don't tune DuckDB's compression — changing the timestamp unit saves 9.2% of the instance", "description": "DuckDB compression, measured on 51 of the 56 columns of one event table: naming a method never beat the engine's own choice. Your timestamp unit is the lever — TIMESTAMP_MS saves 9.2%.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Don't tune DuckDB's compression — changing the timestamp unit saves 9.2% of the instance", "description": "DuckDB compression, measured on 51 of 56 columns: naming a method never beat the engine's own choice. The lever is the timestamp unit — TIMESTAMP_MS saves 9.2%.", "url": "https://sumimi.dev/blog/duckdb-compression/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/duckdb-compression/"}, "datePublished": "2026-11-29", "dateModified": "2026-11-29", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Don't tune DuckDB's compression — changing the timestamp unit saves 9.2% of the instance", "item": "https://sumimi.dev/blog/duckdb-compression/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/duckdb-compression/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/duckdb-compression/">

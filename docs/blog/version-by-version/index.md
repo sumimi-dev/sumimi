@@ -246,7 +246,9 @@ the public repository, along with the release notes of each version.
 
 And one thing to carry away from the whole list: **the engine is worth 22× on
 the same rows and the shape 3× — the ids and the properties are where the rest
-came from. It is what the data looks like that saves it.**
+came from. The ids are 63%, the properties 97.3%, the key 8.5% on a shard — a
+different database engine will not save you these; it is what the data looks
+like that saves it.**
 
 ## Measure your own disk today — three commands
 

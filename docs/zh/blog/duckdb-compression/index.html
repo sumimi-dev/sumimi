@@ -228,7 +228,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 那张表里的死块长在<strong>每个站自己的文件</strong>上 —— 就是写路径一直追加的那几份。主文件只有站清单与账本，几乎不写。
 </p>
 <p>
-所以：<strong>先定单位，再定压法</strong>，而单位要定在用户真正要的那一档。
+所以：<strong>先定单位，再定压法</strong>，而单位要定在用户真正要的那一档。PostgreSQL 与 SQLite 那条定宽的规矩在 DuckDB 上不成立 —— 在推一列有多大之前，先弄清楚引擎到底怎么存这一列。
 </p>
 <p>
 <strong>先定单位，再定压法：单位值整个实例的 9.2%，而且没有一条查询因为它变慢。</strong>
@@ -281,7 +281,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 <strong>另外两个杠杆在另外两篇里。</strong>行的顺序能省多少盘，在 <a href="/zh/blog/the-sort-key/">排序键那篇</a>；事件属性放哪儿 —— 那通常是一个事件表里更大的那一块 —— 在 <a href="/zh/blog/where-the-properties-live/">属性放哪那篇</a>。
 </p>
 <p>
-<strong>你还能控制的是保留多少历史，那比这一篇里任何一个数都大：每天 10 000 次页面浏览，一年下来在 DuckDB 独自是 183 MB、开着冷层 77 MB，对 Umami + PostgreSQL 的 5.1 GB。每次页面浏览 21 字节对 50 字节，而且它不需要你改一张表。</strong>
+<strong>你还能控制的是保留多少历史，那比这一篇里任何一个数都大：每天 10 000 次页面浏览，一年下来在 DuckDB 独自是 183 MB、开着冷层 77 MB，对 Umami + PostgreSQL 的 5.1 GB。</strong>
 </p>
 <h2 id="这些数的边界">这些数的边界</h2>
 <ul>
