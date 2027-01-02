@@ -93,9 +93,10 @@
 
     <article class="post-body">
 <ul>
-<li><strong>Who is affected:</strong> anyone who downloads one of our Linux binaries — the <code>x86_64</code> or the <code>aarch64</code> — and runs it on a host whose C library is older than glibc 2.38. That is Debian 11 and 12, Ubuntu 18.04, 20.04 and 22.04, RHEL 8 and 9, and CentOS 7. <strong>Alpine is a different failure</strong>: there is no glibc at all, so the loader is missing and the error is <code>not found</code>, not a version.</li>
+<li><strong>Who is affected:</strong> anyone who downloads one of our Linux binaries — the <code>x86_64</code> or the <code>aarch64</code> — or links our prebuilt engine package, and runs it on a host whose C library is older than <strong>glibc 2.38</strong>, or whose C++ runtime is older than <strong>GLIBCXX_3.4.30</strong>. That is Debian 11 and 12, Ubuntu 18.04, 20.04 and 22.04, RHEL 8 and 9, and CentOS 7. <strong>Alpine is a different failure</strong>: there is no glibc at all, so the loader is missing and the error is <code>not found</code>, not a version.</li>
 <li><strong>Who is not affected:</strong> the container image, the macOS and Windows builds, and any Linux host from 2024 on: Ubuntu 24.04, Debian 13, Fedora 39 and newer.</li>
 <li><strong>Where it stands:</strong> the cause is confirmed, the floor is measured, and <strong>the fix is decided: older machines run the container</strong>. The floor is in the <a href="/install/">install page</a>; what the other two ways would cost is below.</li>
+<li><strong>The three commands:</strong> <code>objdump -T ./your-binary</code> twice — once for <code>GLIBC_</code>, once for <code>GLIBCXX_</code> and <code>CXXABI_</code> — and <code>ldd --version | head -1</code> for what the machine has. They are written out in the section below.</li>
 </ul>
 <p>
 <strong>This one is written for downstream linkers</strong> — the people who download our Linux binary or link our prebuilt engine package. If you run your own PostgreSQL for analytics, this article does not apply to you.

@@ -10,15 +10,19 @@ lede: **On Debian 11 a program can fail before it starts, and the error names a 
 ---
 
 - **Who is affected:** anyone who downloads one of our Linux binaries — the
-  `x86_64` or the `aarch64` — and runs it on a host whose C library is older than glibc
-  2.38. That is Debian 11 and 12, Ubuntu 18.04, 20.04 and 22.04, RHEL 8 and 9,
-  and CentOS 7. **Alpine is a different failure**: there is no glibc at all,
-  so the loader is missing and the error is `not found`, not a version.
+  `x86_64` or the `aarch64` — or links our prebuilt engine package, and runs it on a host
+  whose C library is older than **glibc 2.38**, or whose C++ runtime is older
+  than **GLIBCXX_3.4.30**. That is Debian 11 and 12, Ubuntu 18.04, 20.04 and
+  22.04, RHEL 8 and 9, and CentOS 7. **Alpine is a different failure**: there
+  is no glibc at all, so the loader is missing and the error is `not found`, not a
+  version.
 - **Who is not affected:** the container image, the macOS and Windows builds,
   and any Linux host from 2024 on: Ubuntu 24.04, Debian 13, Fedora 39 and newer.
 - **Where it stands:** the cause is confirmed, the floor is measured, and
   **the fix is decided: older machines run the container**. The floor is in
   the [install page](/install/); what the other two ways would cost is below.
+- **The three commands:** `objdump -T ./your-binary` twice — once for `GLIBC_`, once for `GLIBCXX_` and `CXXABI_` — and
+  `ldd --version | head -1` for what the machine has. They are written out in the section below.
 
 **This one is written for downstream linkers** — the people who download our
 Linux binary or link our prebuilt engine package. If you run your own

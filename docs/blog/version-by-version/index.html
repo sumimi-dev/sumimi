@@ -159,7 +159,7 @@ Two columns were the reason, and both were ids. The last column is the mechanism
 <strong>The event row: 44.44 bytes → 16.26.</strong> <strong>The same traffic on the same disk: −63%.</strong> On a small box that is the difference between a year of history and three.
 </p>
 <p>
-The same release brought the <strong>archive</strong> — the Parquet cold tier, which the reports read in place, and whose shards carry the field ids Iceberg asks for, so it is a standard table and not a private format — and the <strong><code>ver</code> column</strong>.
+The same release brought the <strong>archive</strong> — the Parquet cold tier (the layer the history lives in), which the reports read in place, and whose shards carry the field ids Iceberg asks for, so it is a standard table and not a private format — and the <strong><code>ver</code> column</strong>.
 </p>
 <p>
 <strong>Two columns carried it: the visitor's id 15.99 → 3.41 B/row and the visit's id 15.99 → 0.39 B/row — the event row went 44.44 → 16.26 bytes, −63%.</strong>

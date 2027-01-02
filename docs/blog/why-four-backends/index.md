@@ -18,8 +18,8 @@ answer, and the answer is in the numbers below.
   tight, or whose panel takes a moment to open in the morning. The backend
   decides the disk bill and the read time.
 - **Who is not affected** — a site with light traffic and disk to spare: the
-  default DuckDB backend answers in milliseconds and the cold tier is already
-  on, so nothing here needs changing.
+  default DuckDB backend answers in milliseconds and the cold tier (the layer
+  the history lives in) is already on, so nothing here needs changing.
 - **Where it stands** — DuckDB is the default and the cold tier is on by
   default, so a fresh install already keeps the history at the small size. The
   other three exist for a reason, and moving between the four is not a rewrite.

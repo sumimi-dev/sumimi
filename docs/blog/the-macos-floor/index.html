@@ -93,9 +93,10 @@
 
     <article class="post-body">
 <ul>
-<li><strong>Who is affected:</strong> downstream developers building macOS applications on the DuckDB engine package we publish.</li>
+<li><strong>Who is affected:</strong> downstream developers building macOS applications on the DuckDB engine package we publish, <strong>when they ship to macOS 15</strong> — that runtime has no <code>std::__1::__hash_memory</code>, while macOS 26 and 27 do.</li>
 <li><strong>Who is not affected:</strong> Sumimi itself, Linux self-hosting, and the browser. Sumimi's macOS build was exercised on macOS 15.7.7: it wrote a database, read it back and answered queries.</li>
-<li><strong>Where it stands:</strong> the cause is confirmed, the cost is measured, the fix is decided, and <strong>none of it is in a release yet</strong>; the tracking issue and the acceptance list are in <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>.</li>
+<li><strong>Where it stands:</strong> the cause is confirmed, <strong>the fix costs 408 KB on the package</strong> (about 3%), the fix is decided, and <strong>none of it is in a release yet</strong>; the tracking issue and the acceptance list are in <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>.</li>
+<li><strong>What to do today, without waiting for a release:</strong> build the engine yourself with the <code>bundled</code> feature, or link with zig — zig links its own libc++ statically, so the runtime ends up inside your binary.</li>
 </ul>
 <p>
 <strong>This one is for the people who ship the binary, not the ones who run the service.</strong> If you link our prebuilt engine package, the <code>minos</code> it declares and the C++ runtime it needs are your problem. If you only run the product, our own macOS build is already verified (the third bullet above) and this article does not apply to you.

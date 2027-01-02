@@ -51,8 +51,9 @@ numbers here are the ones to argue with.
 1. **A query must not blow the memory, and a spill must not turn into a slow
   query.**
 2. **Writing must not be slow** — the collector is mostly writing.
-3. **The disk must not be big.** The hot tier does not matter much; **the cold
-  tier does** — that is the cost.
+3. **The disk must not be big.** The hot tier (the layer new rows land in) does
+  not matter much; **the cold tier (the layer the history lives in) does** —
+  that is the cost.
 4. **A flag that will be filtered on must be its own column, with a small range
   of values.** ("The range of values a column can take" — a flag column with
   three possible values has a small range; one that can be any string does not.)

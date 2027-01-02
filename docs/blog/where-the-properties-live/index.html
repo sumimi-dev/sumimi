@@ -115,7 +115,7 @@ This article measures all three on the same 1,000,000 events, and then covers tw
 <ol>
 <li><strong>A query must not blow the memory, and a spill must not turn into a slow query.</strong></li>
 <li><strong>Writing must not be slow</strong> — the collector is mostly writing.</li>
-<li><strong>The disk must not be big.</strong> The hot tier does not matter much; <strong>the cold tier does</strong> — that is the cost.</li>
+<li><strong>The disk must not be big.</strong> The hot tier (the layer new rows land in) does not matter much; <strong>the cold tier (the layer the history lives in) does</strong> — that is the cost.</li>
 <li><strong>A flag that will be filtered on must be its own column, with a small range of values.</strong> ("The range of values a column can take" — a flag column with three possible values has a small range; one that can be any string does not.)</li>
 </ol>
 <p>

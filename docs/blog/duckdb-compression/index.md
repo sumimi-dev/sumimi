@@ -266,7 +266,8 @@ the instance; only two methods are writable on a string.**
 
 **What you can still control is how much history you keep**, and that is a
 bigger lever than any of the numbers in this post. The retention setting is in
-the [memory and capacity](/memory/) reference; the cost per page view is in the table below:
+the [memory and capacity](/memory/) reference; the cost per page view is in the table below (**cold
+tier** is the layer the history lives in):
 
 | your traffic | Umami + PostgreSQL | Sumimi, DuckDB only | Sumimi, cold tier on |
 | --- | --- | --- | --- |

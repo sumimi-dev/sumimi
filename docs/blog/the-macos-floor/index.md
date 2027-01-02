@@ -11,19 +11,23 @@ lede: **On macOS 15 a program can fail before it starts, and the error does not 
 ---
 
 - **Who is affected:** downstream developers building macOS applications on
-  the DuckDB engine package we publish.
+  the DuckDB engine package we publish, **when they ship to macOS 15** — that
+  runtime has no `std::__1::__hash_memory`, while macOS 26 and 27 do.
 - **Who is not affected:** Sumimi itself, Linux self-hosting, and the browser.
   Sumimi's macOS build was exercised on macOS 15.7.7: it wrote a database, read
   it back and answered queries.
-- **Where it stands:** the cause is confirmed, the cost is measured, the fix
-  is decided, and **none of it is in a release yet**; the tracking issue and
-  the acceptance list are in [duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3).
+- **Where it stands:** the cause is confirmed, **the fix costs 408 KB on the
+  package** (about 3%), the fix is decided, and **none of it is in a release
+  yet**; the tracking issue and the acceptance list are in [duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3).
+- **What to do today, without waiting for a release:** build the engine
+  yourself with the `bundled` feature, or link with zig — zig links its own libc++
+  statically, so the runtime ends up inside your binary.
 
 **This one is for the people who ship the binary, not the ones who run the
 service.** If you link our prebuilt engine package, the `minos` it declares and
-the C++ runtime it needs are your problem. If you only run the product, our own
-macOS build is already verified (the third bullet above) and this article does
-not apply to you.
+the C++ runtime it needs are your problem. If you only run the product, our
+own macOS build is already verified (the third bullet above) and this article
+does not apply to you.
 
 ## One command reproduces it: what a program that will not start looks like
 

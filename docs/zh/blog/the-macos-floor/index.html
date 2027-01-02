@@ -93,9 +93,10 @@
 
     <article class="post-body">
 <ul>
-<li><strong>受影响：</strong>在 macOS 上用我们发布的 DuckDB 引擎包构建应用的下游开发者。</li>
+<li><strong>受影响：</strong>在 macOS 上用我们发布的 DuckDB 引擎包构建应用、并且<strong>要发到 macOS 15</strong> 的下游开发者 —— macOS 15 那份运行时没有 <code>std::__1::__hash_memory</code>，macOS 26 与 27 有。</li>
 <li><strong>不受影响：</strong>Sumimi 自身、Linux 自托管、浏览器端。Sumimi 的 macOS 产物已在 macOS 15.7.7 上实测通过：写库、读回、查询都正常。</li>
-<li><strong>状态：</strong>根因已确认、代价已量化、方案已定，<strong>尚未进入任何发行版</strong>；跟踪与验收清单见 <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>。</li>
+<li><strong>状态：</strong>根因已确认、<strong>修法的代价是包上 408 KB（约 3%）</strong>、方案已定，<strong>尚未进入任何发行版</strong>；跟踪与验收清单见 <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>。</li>
+<li><strong>不等发版，今天就能做的两件：</strong>用 <code>bundled</code> 这个 feature 自己编引擎，或者用 zig 去链 —— zig 自带的 libc++ 是静态链进去的，于是运行时就在你的二进制里。</li>
 </ul>
 <p>
 <strong>这一篇写给发二进制的人，不是给跑服务的人。</strong> 你要是链我们那份预编译引擎包，包里写的 <code>minos</code> 与它要的那个 C++ 运行时就是你的事。你要是只跑 Sumimi 自己，macOS 产物已经验过（上面第三条），这篇对你没有用。

@@ -393,7 +393,7 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 <strong>一个普通的小站离天花板远得很。</strong>一个每天 500 次浏览的个人博客要的是每秒 0.006 个请求，摊在二十四小时里；就算它们全部挤在同一秒到，服务器也只用掉预算的一个四舍五入误差。8 000/s 这个数不是你够不着的目标 —— 它是机器开始拒绝的那一点，而你的站和那一点之间隔着四到六个数量级。
 </p>
 <p>
-<em>不</em>远的是盘。每天 500 次访问的行，开着冷层是一年 9 MB，不开是一年 22 MB（这个算术在 <a href="/zh/blog/the-retrospective/">那六条主张</a> 里），所以小站也不会把盘撑满。真正会把小机器撑满的是爬虫和机器人循环 —— 而这两样在盘满之前，先在 <code>queued</code> 和 <code>dropped</code> 这两个计数器上露出来。
+<em>不</em>远的是盘。每天 500 次访问的行，开着<strong>冷层</strong>（历史数据待的那一层）是一年 9 MB，不开是一年 22 MB（这个算术在 <a href="/zh/blog/the-retrospective/">那六条主张</a> 里），所以小站也不会把盘撑满。真正会把小机器撑满的是爬虫和机器人循环 —— 而这两样在盘满之前，先在 <code>queued</code> 和 <code>dropped</code> 这两个计数器上露出来。
 </p>
 <p>
 <strong>每天 500 次访问的行，开着冷层是一年 9 MB，不开是一年 22 MB；爬虫和机器人循环先在 <code>queued</code> 和 <code>dropped</code> 上露出来。</strong> 一个普通的小站离天花板隔着四到六个数量级；把小机器撑满的是盘和机器人，不是请求速率。

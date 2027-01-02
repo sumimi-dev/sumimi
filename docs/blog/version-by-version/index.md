@@ -120,9 +120,10 @@ to store only the difference between two neighbouring rows.
 disk: −63%.** On a small box that is the difference between a year of history
 and three.
 
-The same release brought the **archive** — the Parquet cold tier, which the
-reports read in place, and whose shards carry the field ids Iceberg asks for,
-so it is a standard table and not a private format — and the **`ver` column**.
+The same release brought the **archive** — the Parquet cold tier (the layer
+the history lives in), which the reports read in place, and whose shards carry
+the field ids Iceberg asks for, so it is a standard table and not a private
+format — and the **`ver` column**.
 
 **Two columns carried it: the visitor's id 15.99 → 3.41 B/row and the visit's
 id 15.99 → 0.39 B/row — the event row went 44.44 → 16.26 bytes, −63%.**

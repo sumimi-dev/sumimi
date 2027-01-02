@@ -10,7 +10,7 @@ lede: **On an instance that is written all the time, the write path is where the
                 where people are waiting.**
                 We built that setup — SQLite hot writes + Parquet history — measured it, and did not put it
                 into production. **What you are running today is the landed version of that
-                experiment: the cold tier.** Below are the numbers, the two reasons we did not ship
+                experiment: the cold tier (the layer the history lives in).** Below are the numbers, the two reasons we did not ship
                 it, and the three checks you can run on your own instance.
 ---
 

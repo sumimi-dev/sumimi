@@ -162,7 +162,7 @@
 <strong>那一行：44.44 字节 → 16.26 字节</strong>。<strong>同样的流量、同一块盘：−63%</strong>。<strong>在小机器上，那就是一年的历史和三年的差别</strong>。
 </p>
 <p>
-同一版还带来了<strong>归档</strong>（Parquet 冷层 · 报表就地读它 · 分片带着 Iceberg 要的字段 id，<strong>它是一张标准表，不是一个私有格式</strong>）与 <strong><code>ver</code> 那一列</strong>。
+同一版还带来了<strong>归档</strong>（Parquet 冷层 —— 历史数据待的那一层 · 报表就地读它 · 分片带着 Iceberg 要的字段 id，<strong>它是一张标准表，不是一个私有格式</strong>）与 <strong><code>ver</code> 那一列</strong>。
 </p>
 <p>
 <strong>id 的布局改一次，两列扛下了这件事：访客的 id 15.99 → 3.41 B/行，访问的 id 15.99 → 0.39 B/行 —— 事件行 44.44 → 16.26 字节，−63%，这块盘上的每一行便宜 63%。</strong>

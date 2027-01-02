@@ -475,11 +475,11 @@ refusing, and the distance between your site and that point is four to six
 orders of magnitude.
 
 What is *not* far away is the disk. At 500 visits a day the rows are 9 MB a
-year with the cold tier on and 22 MB a year without it (the arithmetic is in
-[the six claims](/blog/the-retrospective/)), so a small site will not fill a disk either. The two things that do fill
-a small box are a crawler hitting you thousands of times an hour, and a bot
-loop — and both of those show up in the `queued` and `dropped` counters before they show
-up on the disk.
+year with the cold tier (the layer the history lives in) on and 22 MB a year
+without it (the arithmetic is in [the six claims](/blog/the-retrospective/)), so a small site will not fill a disk
+either. The two things that do fill a small box are a crawler hitting you
+thousands of times an hour, and a bot loop — and both of those show up in the
+`queued` and `dropped` counters before they show up on the disk.
 
 **At 500 visits a day the rows are 9 MB a year with the cold tier on and 22
 MB without it; a crawler and a bot loop show up in `queued` and `dropped` first.**
