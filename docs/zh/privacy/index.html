@@ -371,7 +371,8 @@ utm_source = newsletter</code></pre>
       <li>
         <strong>没有把你的数据带出去的调用。</strong> 没有遥测，没有崩溃上报，没有更新检查，没有使用情况上报，
         没有第三方脚本。这个服务<strong>唯一</strong>发出去的对外请求，就是你要求的那些：可用性检查发给你列出的
-        那些网站，另外 —— 如果你开了 <code>--ssl</code> —— 证书会跟 ACME 服务商之间签发和续期。别的东西都留在这台
+        那些网站，另外 —— 如果你开了 <code>--ssl</code> —— 证书会跟 ACME 服务商之间签发和续期。面板要画站点的图标时
+        还会向站点自己要一次 favicon —— 那是发给你自己的站，不是发给别人。别的东西都留在这台
         机器上。地理定位数据库是你自己用 <code>sumimi geoip download</code> 下载的，不是这个服务下的。
       </li>
       <li>
@@ -502,7 +503,7 @@ curl -X DELETE https://analytics.example.com/api/websites/3f2a... \
           <tr><td>Do Not Track</td><td>默认发出去；<code>data-do-not-track="true"</code> 生效</td></tr>
           <tr><td>Global Privacy Control</td><td>默认发出去；<code>data-do-not-track="true"</code> 生效</td></tr>
           <tr><td>地理信息</td><td>只来自配好的边缘请求头或你下载的数据库，否则什么都没有</td></tr>
-          <tr><td>把你的数据带出去的对外调用</td><td><span class="pill no">没有</span> —— 只有你要求的可用性检查，以及你用 <code>--ssl</code> 时的证书</td></tr>
+          <tr><td>把你的数据带出去的对外调用</td><td><span class="pill no">没有</span> —— 只有你要求的可用性检查、你用 <code>--ssl</code> 时的证书，以及面板向站点自己要的那次 favicon</td></tr>
           <tr><td>日志里的请求体</td><td><span class="pill no">从不</span></td></tr>
           <tr><td>保留期</td><td>按网站可配，由 <code>sumimi prune</code> 强制执行</td></tr>
           <tr><td>擦除</td><td><span class="pill yes"><code>sumimi erase</code> 和 <code>DELETE /api/websites/:id</code></span></td></tr>

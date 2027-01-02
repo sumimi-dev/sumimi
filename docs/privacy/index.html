@@ -411,7 +411,8 @@ utm_source = newsletter</code></pre>
         <strong>only</strong> outbound requests the service makes are the ones you asked for:
         the uptime checks go to the websites you listed, and — if you turned
         <code>--ssl</code> on — the certificate is issued and renewed with the ACME
-        provider. Everything else stays on the box. The geolocation database is downloaded by
+        provider. The panel also asks a website for its icon when it draws the logo, and that
+        request goes to that website, not to a third party. Everything else stays on the box. The geolocation database is downloaded by
         you, with <code>sumimi geoip download</code>, not by the service.
       </li>
       <li>
@@ -569,7 +570,7 @@ curl -X DELETE https://analytics.example.com/api/websites/3f2a... \
           <tr><td>Do Not Track</td><td>sent by default; <code>data-do-not-track="true"</code> honours it</td></tr>
           <tr><td>Global Privacy Control</td><td>sent by default; <code>data-do-not-track="true"</code> honours it</td></tr>
           <tr><td>Geography</td><td>only from a configured edge header or a database you downloaded, else nothing</td></tr>
-          <tr><td>Outbound calls that carry your data away</td><td><span class="pill no">none</span> — only the uptime checks you asked for, and the certificate if you use <code>--ssl</code></td></tr>
+          <tr><td>Outbound calls that carry your data away</td><td><span class="pill no">none</span> — only the uptime checks you asked for, the certificate if you use <code>--ssl</code>, and the favicon the panel asks your own site for</td></tr>
           <tr><td>Request bodies in logs</td><td><span class="pill no">never</span></td></tr>
           <tr><td>Retention</td><td>configurable per website, enforced by <code>sumimi prune</code></td></tr>
           <tr><td>Erasure</td><td><span class="pill yes"><code>sumimi erase</code> and <code>DELETE /api/websites/:id</code></span></td></tr>
