@@ -55,8 +55,8 @@ So the question this page answers is a narrow one, and it is worth stating
 plainly: **on the storage side, what did each change actually save, and what
 did it cost?** Everything else about a release is in its own release notes.
 
-**Read each version's before-and-after pair on its own, and never line the
-absolute sizes up across versions.**
+**The `full` tier fills every column and the `default` tier is the scoreboard's setup
+— different datasets, so their absolute sizes were never comparable.**
 
 ## v0.5 — the engine wins the disk and loses the memory
 
@@ -100,8 +100,8 @@ being per site**: one instance carrying every site is as fast as a dedicated
 instance — so "one file per site" is not "one process per site", it is still
 **one process**.
 
-**The win is a smaller cache, and it only shows when one instance carries
-many sites.**
+**211 MB → 39 MB of cache, because one file for all the sites holds every
+site's rows and one file per site holds only that site's.**
 
 ## v0.6 — the event row shrinks from 44.44 to 16.26 bytes
 
@@ -124,7 +124,8 @@ The same release brought the **archive** — the Parquet cold tier, which the
 reports read in place, and whose shards carry the field ids Iceberg asks for,
 so it is a standard table and not a private format — and the **`ver` column**.
 
-**The ids were the whole story.**
+**Two columns carried it: the visitor's id 15.99 → 3.41 B/row and the visit's
+id 15.99 → 0.39 B/row — the event row went 44.44 → 16.26 bytes, −63%.**
 
 ## v0.7 — the properties move into the row and shrink 97.3%
 
@@ -153,8 +154,8 @@ LZ4** shape instead (2,355,659 B), the three maps are **559,022 B,
 
 The write is also one request instead of two.
 
-**The properties cost 97.3% less on disk and one request less to write, and
-they cost you 0.6 ms → 6.5 ms on every report that filters by a property.**
+**13,880,845 B → 375,063 B on DuckDB and 18,849,104 B → 559,022 B on
+ClickHouse; the write 9.43 → 8.81 s; the filter 0.6 → 6.5 ms.**
 
 ## v0.8 — the vocabulary, then a sort key worth a tenth of the shard
 
@@ -187,8 +188,8 @@ two percentages are not the same measurement and neither one is the other. The
 comparable with any of them. The rest of that story — including why the same
 key is worth 1.6% in DuckDB's own storage — is in [the sort key article](/blog/the-sort-key/).
 
-**The sort key is worth about a tenth of a Parquet shard — the shard and the
-whole instance are different objects.**
+**19.1 → 17.5 B/row on the shard, 55.7 → 50.6 MB on the instance — two
+objects, so −8.5% and −9.2% are not the same measurement.**
 
 ## v0.9 — the reads, not released yet
 
@@ -202,11 +203,11 @@ a structure kept *beside* the data that lets one kind of question be answered
 without scanning the whole table, **and it does not change the data by a
 single byte**.
 
-**Why indexes and not something else, in one line: the analysis demands
-diverge.** You cannot guess in advance what you will ask, so the data cannot
-be designed for one particular question (that would freeze a single query into
-the data), and every new way of asking gets its own index. **How the data is
-stored stays how it is stored.**
+**Why indexes and not something else: the analysis demands diverge.** You
+cannot guess in advance what you will ask, so the data cannot be designed for
+one particular question (that would freeze a single query into the data), and
+every new way of asking gets its own index. **How the data is stored stays
+how it is stored.**
 
 **What that means for you:** the panel getting faster has a direction and a
 plan, but **there is no timetable and no measured speed-up yet**. **The
@@ -215,8 +216,9 @@ numbers you can count on today are still the ones in the table on this page**
 the reads are too slow right now**, the thing you can do today is switch to
 ClickHouse (a summary 4.3× faster, writes 12× slower) — see [the four storage backends](/blog/why-four-backends/).
 
-**Do not wait for v0.9 — today's trade is the cold tier or ClickHouse, each
-with its price on it.**
+**Today: the cold tier (storage −58%, summary 87 → 114 ms) or ClickHouse
+(summary 4.3× faster, writes 12× slower) — v0.9 is not released and has no
+measured speed-up.**
 
 ## The whole ledger, one line per version
 
@@ -232,8 +234,9 @@ changed; the last column is the measurement that version was judged by.
 | **v0.8** | the vocabulary, then the key | the Parquet shard −8.5%, the instance 55.7 → 50.6 MB (−9.2%) |
 | **v0.9** | the reads (indexes) | **not released yet** |
 
-**Every version moved the shape of the data, and every change is on this
-list** — including the loss.
+**Five versions, one shape change each: engine, file per site, id layout,
+properties, vocabulary — and the loss is in the list too: the property filter,
+0.6 → 6.5 ms.**
 
 ## Where the wins came from
 
@@ -250,9 +253,7 @@ This page is about the past, but you can use it for three things today:
 **measure your own database, work out which shape your data is in, and decide
 whether to wait.**
 
-#
-That is how heavy your row storage is.
-
+**That is how heavy your row storage is.**
 
 ### One · how heavy my disk really is
 
@@ -263,7 +264,8 @@ That is how heavy your row storage is.
 du -sh <instance directory>/sumimi/data.duckdb.sites/
 ```
 
-**That is your row storage.**
+**`du -sh` on `sumimi/data.duckdb.sites/` is your row storage; the main file holds only the site list and
+the bookkeeping.**
 
 - **Turn it into "bytes per page view"**: `sumimi summary <site> --from 365d` gives you a year of page views —
   the **Pageviews** line, not the **Views** one (`sumimi websites` lists the site ids
@@ -283,8 +285,6 @@ sumimi summary <site> --from 365d
   the cold tier is switched off, or because old rows of an older shape are still
   in there.**
 
-#
-
 ### Two · which shape my data is in
 
 - **The event row carries a `ver` column** — since v0.6 it holds the version
@@ -299,8 +299,6 @@ SELECT ver, count(*) … GROUP BY ver
 - **A tier is a choice you make when you measure, not a switch in the
   product** — there is no "I am in the full tier" inside your instance. **What
   you can see is `ver`, which is when your rows were written.**
-
-#
 
 ### Three · what I should decide
 

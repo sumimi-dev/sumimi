@@ -111,7 +111,7 @@ What follows is not an argument against it — it is about what a <em>different 
 <strong>What it takes to install, so the comparison is fair:</strong> Umami wants <strong>PostgreSQL and Redis</strong> — a database server, a cache, and the queue between them, each one something to install, secure, back up and upgrade. What I wanted was <strong>one binary and one directory</strong>: no database server, no cache, no queue, no object store, no container orchestration. Copy one file to the box, run one systemd unit.
 </p>
 <p>
-<strong>One binary and one directory, against a database server, a cache and a queue.</strong>
+<strong>Umami wants PostgreSQL and Redis — a database server, a cache and the queue between them; Sumimi is one file and one systemd unit, with no object store and no container orchestration.</strong>
 </p>
 <h2 id="symptom-one-the-disk-fills-up-and-83-of-it-is-indexes">Symptom one: the disk fills up, and 83% of it is indexes</h2>
 <p>
@@ -121,7 +121,7 @@ The disk kept filling up. Not slowly, and not at a rate I could plan around: eve
 And here is what made it impossible to plan around: analytics data is <strong>append-only</strong>. Almost everything that arrives is new. Almost nothing is ever updated or deleted. PostgreSQL does not hand space back to the filesystem — it needs <code>VACUUM FULL</code> — and Umami has no automatic retention window. So the file only ever grows, and the only question was when I would notice.
 </p>
 <p>
-<strong>The disk did not fill up because there was too much data; it filled up because 83% of it was indexes, and nothing ever handed the space back.</strong>
+<strong>83% of the 12.96 GB was indexes — 10.78 GB — and PostgreSQL hands space back only with <code>VACUUM FULL</code>, while Umami has no automatic retention window.</strong>
 </p>
 <h2 id="symptom-two-every-panel-opens-with-a-stutter">Symptom two: every panel opens with a stutter</h2>
 <p>
@@ -135,10 +135,10 @@ The two symptoms look unrelated. They are the same problem seen from two sides: 
 Two sentences, because you do not need the mechanism to make the decision. A row store keeps a whole record together because records get read whole — and analytics records do not get read whole: a panel reads <em>one column</em> across millions of rows and ignores the rest. And it carries a cost per row — a header, a null bitmap, alignment — plus <strong>thirty indexes</strong>, where a column store needs none of them.
 </p>
 <p>
-<strong>Where the waste actually is:</strong> not evenly spread, but in three places. The <strong>indexes</strong> are most of the space — 83% on the database we measured. The <strong>session attributes</strong> — the referrer, the browser, the screen, the country — are kept in a <strong>separate key-value table</strong>, one row per attribute per session, which is a table of mostly-repeated short strings. And the <strong>URL and the title</strong> are stored in full on every row, so the same page path is written out again and again. Those are the three places the space goes; the mechanism behind it is in <a href="/blog/why-duckdb/">why a columnar engine</a>.
+<strong>Where the waste actually is:</strong> three places, not an even spread. The <strong>indexes</strong> are most of the space — 83% on the database we measured. The <strong>session attributes</strong> — the referrer, the browser, the screen, the country — are kept in a <strong>separate key-value table</strong>, one row per attribute per session, which is a table of mostly-repeated short strings. And the <strong>URL and the title</strong> are stored in full on every row, so the same page path is written out again and again. Those are the three places the space goes; the mechanism behind it is in <a href="/blog/why-duckdb/">why a columnar engine</a>.
 </p>
 <p>
-<strong>The question stopped being which analytics tool to use and became which storage engine to use.</strong> If the same 20 GB disk could hold <strong>seventy-two years of history instead of 1.25 years</strong>, then the pruning chore would disappear — and something else would appear in its place: a history long enough to be worth reading.
+<strong>One storage model, two symptoms: a row store carries per-row overhead plus thirty indexes on data that is almost never updated, and a panel reads one column across millions of rows.</strong> If the same 20 GB disk could hold <strong>seventy-two years of history instead of 1.25 years</strong>, then the pruning chore would disappear — and something else would appear in its place: a history long enough to be worth reading.
 </p>
 <div class="callout tip">
 <p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>What the number actually is</strong></p>
@@ -209,13 +209,13 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <strong>50</strong>; if they repeat a lot, use <strong>85</strong>. <strong>This is a rough estimate: two different calibers are being mixed</strong> — the total on your disk divided by a marginal-cost ratio — so the error can be a factor of several either way.
 </p>
 <p>
-<strong>Concretely: if your PostgreSQL is 14 GB and you have six months of history, the same history lands somewhere between 170 MB and 280 MB</strong> — and a 20 GB disk that held 1.25 years now holds seventy-two years. <strong>The pruning chore disappears, and with it the disk.</strong>
+<strong>Concretely: a 14 GB PostgreSQL with six months of history lands between 170 MB and 280 MB — and the pruning chore disappears with it.</strong> And a 20 GB disk that held 1.25 years now holds seventy-two years.
 </p>
 <p>
 And if you would rather not do the arithmetic at all: <strong>migrate a copy and look.</strong> The <code>sumimi migrate umami --pg &lt;url&gt;</code> command reads your existing database without changing it, and <a href="/blog/after-the-migration/">what a migrated database weighs</a> has the measurements.
 </p>
 <p>
-<strong>Three queries are enough to know whether your own disk is at the conservative end or the aggressive one — and the answer is a number you can act on, not an opinion.</strong>
+<strong>Step three is the arithmetic: divide the total from step one by 50 for mostly-unique URLs or by 85 for repeating ones — the error can be a factor of several either way.</strong>
 </p>
 <h2 id="what-changes-when-the-engine-changes-duckdb-compiled-into-the-binary">What changes when the engine changes: DuckDB, compiled into the binary</h2>
 <p>
@@ -231,7 +231,7 @@ This choice also opened up a few things that are not about the storage engine it
 <li><strong>Backups became trivial.</strong> An instance is one directory, so a backup is one directory copy; a nightly cron job and an off-box copy are the whole disaster-recovery story.</li>
 </ul>
 <p>
-<strong>One file to copy, and panels fast enough to keep every row.</strong>
+<strong>Backups are a directory copy — a nightly cron and one copy off the box is the whole disaster-recovery story.</strong>
 </p>
 <h2 id="where-the-two-symptoms-stand-now-a-status-monitor-not-a-chore">Where the two symptoms stand now: a status monitor, not a chore</h2>
 <p>
@@ -245,7 +245,7 @@ So, the two symptoms this post opened with:
 <li><strong>The stutter.</strong> It is gone, for two reasons at once: the panels read a column instead of aggregating a row store, and there is a fraction as much history left to aggregate.</li>
 </ul>
 <p>
-<strong>When the data only ever grows, the storage model is the thing to choose.</strong>
+<strong>A row store keeps whole records because records get read whole; an analytics panel reads one column across millions of rows.</strong>
 </p>
 <h2 id="three-things-to-do-after-you-switch">Three things to do after you switch</h2>
 <p>
@@ -288,7 +288,7 @@ That is the number you divide by 50 (or by 85 if your URLs are mostly unique) to
 The measurement behind the number is in <a href="/blog/why-duckdb/">why a columnar engine</a>; how much traffic the box can actually take is in <a href="/blog/how-much-traffic/">how much traffic a 512 MB / 1 vCPU server can take</a>. Or go straight to the <a href="/docs/">documentation</a>, if you would rather just install it.
 </p>
 <p>
-<strong>These three checks cost nothing and they tell you whether the switch is worth it on your box — before you install anything.</strong>
+<strong>If 83% of your PostgreSQL space is indexes and your URLs repeat, your disk after the move is roughly the total ÷ 50 — measure before you install.</strong>
 </p>
 <h2 id="start-now-migrate-a-copy-and-look-at-the-size">Start now: migrate a copy and look at the size</h2>
 <p>
@@ -299,7 +299,7 @@ If you would rather have the number for your own data than an estimate, the fast
 It reads the old database without changing it, and <a href="/blog/after-the-migration/">what a migrated database weighs</a> has the measurements. Do it before you turn anything off, and keep the old database until the new one has been running for a few days.
 </p>
 <p>
-<strong>Start now: run that one command against a copy of your database and compare the two sizes — it changes nothing in your old database.</strong>
+<strong><code>sumimi migrate umami --pg &lt;url&gt;</code> reads the old database without changing it — keep the old database until the new one has run for a few days.</strong>
 </p>
     </article>
 

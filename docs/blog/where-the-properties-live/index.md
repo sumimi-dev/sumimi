@@ -130,12 +130,16 @@ And it has three prices:
 3. **It is big**: the properties' part is **13,880,845 B** against **375,063
   B** for the same properties in three map columns — **97% smaller**.
 
+**At 4 million rows the EAV join peaked at 133.2 MiB against 39.0 MiB without
+the join — and it is written twice, the event row and the property row.**
+
 **It was not thrown away.** The EAV table stays as a **view to be derived
 later** (which is what umami does with `event_data_pivot_mv`) — except that ours would have to
 **keep the types**, which umami's does not.
 
-**The EAV table becomes a view you derive later; what it costs you is the
-disk and the join's memory.**
+**The EAV table wins all seven reads and still loses: 13,880,845 B against
+375,063 B on disk, and a join that peaked at 133.2 MiB against 39.0 MiB
+without one.**
 
 ## On the disk the map and the arrays tie; on the write the map wins
 
@@ -229,8 +233,9 @@ slower (a page of events 11.6 against 9.0 ms; a whole page read 12.7 against
 | **map** | NULL (**ClickHouse: 0**) | **an error** (one key, one value) |
 | **arrays** | NULL (the position is not found) | **both are kept** |
 
-**Write NULL rather than an empty map, and on ClickHouse give the map
-ZSTD(3): then the map is 1.7× smaller than the arrays as well.**
+**An empty map costs every row: three empty columns take 6.31 s for a million
+rows; NULL is 33% faster (13.17 → 8.82 s) and `ZSTD(3)` brings ClickHouse's map to
+559,022 B against the arrays' 946,181 B.**
 
 ## Why three types of map, and what it costs the SQL user
 
@@ -270,10 +275,11 @@ is the whole argument for keeping the types, and it applies whether the query
 is written by a person or by an agent. **The agent is one reason; the type
 comparison is the reason that survives when the reader is you.**
 
-**Our trade is the types**: we keep them, so the SQL user has to know them,
-because the main consumer is an agent. **Their trade is the values**: they
-are strings, so the SQL user does not have to know — and the agent gets the
-strings.
+**The friction is one line of SQL per type — `props_number['price'] > 100` and `props_string['plan'] = 'pro'` are different
+questions — and the payoff is that a number stays a number.** We keep the
+types, so the SQL user has to know them, because the main consumer is an
+agent. **Their trade is the values**: they are strings, so the SQL user does
+not have to know — and the agent gets the strings.
 
 **And the engines do not agree about a missing key.** ClickHouse returns
 **0**, not NULL, and that has one consequence to state precisely: **a row
@@ -298,8 +304,8 @@ containment, **not comparisons of values** — that is PostgreSQL's price, and
 it is the price of the one backend that stores the properties as a single JSON
 document rather than as three typed columns.
 
-**The types cost the SQL writer some friction and buy a number that compares
-as a number; the agent is the second reason, not the first.**
+**`props_number['price'] > 100` is a comparison of numbers and excludes `"100,00"`; `props_string['price'] > '100'` compares text and
+includes `"9"`.**
 
 ## One integer answers two questions, and the range of values is 0–3
 
@@ -356,8 +362,9 @@ noise). So **the criterion is not "how many values can it take", it is "will
 it grow"**, and the migration is lossless (TRUE → 1, FALSE → 0), so the type
 can change whenever.
 
-**Give the filterable flag its own column with a small range of values, and
-add `props_mask` before it has any bits to set.**
+**`(x & 3) = 2` took 1.42 ms against `x = 2`'s 1.03 ms — 38% slower — so the filterable
+dimension needs its own column, and `props_mask` must exist before the bits do (`NULL & 8` is
+NULL).**
 
 ## Four things to take away
 
@@ -376,7 +383,8 @@ add `props_mask` before it has any bits to set.**
   do** — otherwise `NULL & 8` quietly loses your history. **Both of those only pay
   off once you have a second layer to accelerate.**
 
-**Inline the properties, keep the types, and give the flag its own column.**
+**Inline the properties: 13,880,845 B → 375,063 B (−97.3%), one write request
+instead of two, and a property filter 0.6 → 6.5 ms.**
 
 ## What these numbers do and do not cover
 
@@ -391,25 +399,21 @@ re-measured.
 on either side — the narrower the filter, the flatter the time (EAV
 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so
 **EAV's filter is faster — 29/31/31/30 ms against the map's 34/35/34/31 ms —
-not because of pruning, but because it reads two columns of a narrow table.**
+because it reads two columns of a narrow table, not because of pruning.**
 
 The method is written out in this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder
 of the public repository. Take this one: every number here comes from one
 measured round on DuckDB 2.0 with a 128 MB limit, and the raw output is in the
 repository —
 
-
 ## Start now: check which shape you have
 
 Three checks, and each one has a command behind it.
 
-#
 **How to check: one query. Why it matters, in one line: the shape decides
 what your disk costs.** Run it now: the two commands against your own
 instance, then a look at your own table structure, and then decide whether
 your properties table is one you will query or one you will not.
-
-
 
 ### 1 · Which shape is your properties table in?
 
@@ -424,8 +428,6 @@ and the biggest to store, and the inline shapes are the opposite. Whichever
 you pick, the properties table is either a table you query or a table you
 stopped querying.
 
-#
-
 ### 2 · What shape are your properties in, and how many types do you need?
 
 **The check:** one property, one value. Look at it:
@@ -439,8 +441,6 @@ stopped querying.
 actually have** — not the number of properties. One property that is
 sometimes a number and sometimes a string is two kinds; decide which one wins,
 and keep the other as text.
-
-#
 
 ### 3 · How much of your disk is the properties?
 
@@ -479,9 +479,8 @@ sumimi events
 sumimi config
 ```
 
-**Start now: run those two commands against your own install, look at your
-schema, and decide whether your properties table is a table you query or a
-table you stopped querying.**
+**`sumimi events` shows the raw rows and `sumimi config` prints the resolved schema; if the
+properties are inline there is nothing to move.**
 
 ---
 

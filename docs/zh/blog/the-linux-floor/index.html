@@ -128,7 +128,7 @@ tar xJf $version.tar.xz &amp;&amp; ./sumimi --version</code></pre>
 <strong>这里头没有你的代码什么事。</strong>程序连第一条指令都没走到：动态加载器找不到它被链上的那几个符号。两个架构的表现一样，<code>aarch64</code> 那份要的是同样那几个库的同样几个版本。
 </p>
 <p>
-<strong>看到程序还没打印任何东西就报 <code>version 'GLIBC_2.3x' not found</code>，先看它是在什么系统上链的，别先看你的代码。</strong>
+<strong>加载器在第一条指令之前就拒绝了：<code>objdump -T</code> 给出二进制要的 glibc 版本，在你支持的最老那台机器上做同样的检查就是全部的测试。先看它是在什么系统上链的，别先看你的代码。</strong>
 </p>
 <h2 id="两条底线c-运行时与-c-运行时">两条底线：C 运行时与 C++ 运行时</h2>
 <p>
@@ -155,7 +155,7 @@ CXXABI_1.3.13</code></pre>
 <strong>真正的底线是一对，不是一个数：glibc 2.38 或更新，且 C++ 运行时来自 GCC 12 或更新。</strong>也就是说 2023 年发布的 Debian 12 都不够格，Debian 13（2025）与 Ubuntu 24.04（2024）够。
 </p>
 <p>
-<strong>Debian 12 是 2023 年发布的，也不够格；Debian 13（2025）与 Ubuntu 24.04（2024）够。</strong>
+<strong>Debian 12 是 2023 年发布的，glibc 是 2.36 而二进制要 2.38，所以仍然不够格；它的 C++ 运行时（GLIBCXX_3.4.30）已经够格，Debian 13（2025）与 Ubuntu 24.04（2024）也够。</strong>
 </p>
 <h2 id="为什么链接的那个引擎是在更新的系统上编的">为什么：链接的那个引擎是在更新的系统上编的</h2>
 <p>
@@ -219,7 +219,7 @@ C++ 运行时是第二条底线，有它自己的版本号：一台机器可以�
 同样的检查，在目标机器上是 <code>readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1</code>；C++ 运行时那条是 <code>strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -V | tail -1</code>。
 </p>
 <p>
-<strong>两条底线要一起看：只查 glibc 是不够的。</strong>
+<strong>两条底线要一起看：一条是 <code>objdump -T</code> 查硬性 glibc 要求（<code>GLIBC_2.38</code>），另一条是 C++ 运行时（<code>GLIBCXX_3.4.30</code>、<code>CXXABI_1.3.13</code>）；一台机器可能有其中一条而缺另一条，只查 glibc 是不够的。</strong>
 </p>
 <h2 id="现在就能做两条路都不用等">现在就能做：两条路，都不用等</h2>
 <p>

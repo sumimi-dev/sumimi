@@ -64,8 +64,9 @@ instruction: the dynamic loader could not find the symbols it was linked
 against. Both architectures behaved the same way — the `aarch64` build wants the
 same versions of the same libraries.
 
-**When you see a `version 'GLIBC_2.3x' not found` before your program prints anything, look at what the
-binary was linked against, not at what your code does.**
+**The loader refused before the first instruction: `objdump -T` names the glibc
+version the binary needs, and the same check on the oldest host you support is
+the whole test.**
 
 ## Two floors: the C runtime and the C++ runtime
 
@@ -94,8 +95,8 @@ CXXABI_1.3.13
 runtime from GCC 12 or newer.** Which means Debian 12 — released in 2023 —
 still does not qualify, while Debian 13 (2025) and Ubuntu 24.04 (2024) do.
 
-**Debian 12, released in 2023, still does not qualify; Debian 13 (2025) and
-Ubuntu 24.04 (2024) do.**
+**Debian 12 has glibc 2.36 against the 2.38 the binary needs; its C++ runtime
+(GLIBCXX_3.4.30) already qualifies.**
 
 ## Why: the engine we link was built on a newer system
 
@@ -185,7 +186,8 @@ have glibc 2.38 and still be missing `GLIBCXX_3.4.30`. That one is easy to forge
 
 The same check, on the box itself, is `readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1`, and for the C++ runtime `strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -V | tail -1`.
 
-**Look at both floors: checking glibc alone is not enough.**
+**Two checks, not one: `objdump -T` for the hard glibc requirement (`GLIBC_2.38`) and the C++
+runtime (`GLIBCXX_3.4.30`, `CXXABI_1.3.13`) — a box can have one and miss the other.**
 
 ## Do this now: two ways, no need to wait
 

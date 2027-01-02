@@ -98,7 +98,7 @@
 <li><strong>状态：</strong>根因已确认、代价已量化、方案已定，<strong>尚未进入任何发行版</strong>；跟踪与验收清单见 <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>。</li>
 </ul>
 <p>
-<strong>这一篇写给下游</strong> —— 链我们那份预编译引擎包的人。你要是自己跑服务，Sumimi 自己的 macOS 产物已经验过（上面第三条），这篇对你没有用。
+<strong>这一篇写给发二进制的人，不是给跑服务的人。</strong> 你要是链我们那份预编译引擎包，包里写的 <code>minos</code> 与它要的那个 C++ 运行时就是你的事。你要是只跑 Sumimi 自己，macOS 产物已经验过（上面第三条），这篇对你没有用。
 </p>
 <h2 id="一条命令就能复现程序起不来时长什么样">一条命令就能复现：程序起不来时长什么样</h2>
 <p>
@@ -155,7 +155,7 @@ arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SD
 我们的 macOS 产物在 Linux 机器上用 zig 交叉编译，zig 会静态链接自身的 libc++。内部构建路径与下游构建路径并不相同：前者能在 macOS 15 上跑，后者不能。CI 验的是前者。
 </p>
 <p>
-<strong>包自己写的 <code>minos 15.0</code> 不等于它真能跑的版本 —— 构建机比用户机器新，会把一整类缺陷藏起来。</strong>
+<strong>我们的 macOS 产物在 Linux 上用 zig 交叉编译，zig 会静态链接它自己的 libc++ —— CI 验的是下游从不走的那条路，故障是在一台 macOS 15.7.7 的机器上才出现的。包自己写的 <code>minos 15.0</code> 不等于它真能跑的版本 —— 构建机比用户机器新，会把一整类缺陷藏起来。</strong>
 </p>
 <h2 id="macos-15-看着很老其实它才是我们在支持的那一版">macOS 15 看着很老，其实它才是我们在支持的那一版</h2>
 <div class="table-wrap">
@@ -212,7 +212,7 @@ arm64 与 x86_64 两个归档都是 66 处。该符号在 macOS 26 与 27 的 SD
 <strong>哪台机器做得了哪一步，是机器决定的</strong>：有目标平台工具链的机器能<em>链</em>（第 2、4、6 步），只有目标平台那台机器能<em>跑</em>（第 3、5 步）。Linux 构建机跑不了 mac 二进制，所以两个 macOS 包此前只完成七步中的五步。现在有 macOS 15.7 虚拟机可以跑这两步，下一版 macOS 包将是首个完成全部七步的版本。
 </p>
 <p>
-<strong>自带运行时的代价是包上 408 KB（约 3%），产物不变，许可不沾，用户侧的旧系统重新可用。</strong>
+<strong>包增加 408 KB —— 归档 3,181,174 B，xz 之后 408,040 B —— 相对 13.6 MB 的包体积约 3%；链接它的产物基本不变。许可不沾，用户侧的旧系统重新可用。</strong>
 </p>
 <h2 id="你的二进制中招没中招两条命令就有答案">你的二进制中招没中招，两条命令就有答案</h2>
 <pre><code class="language-bash">otool -L your-binary | grep libc++      # 有输出：借了系统的 C++ 运行时
@@ -229,7 +229,7 @@ nm -u your-binary | grep __hash_memory  # 有输出：欠了那个符号，macOS
 dyld 那句「built for macOS 27.3 which is newer than running OS」说的是 <strong>minos</strong>，不是 sdk；它只是提示，不是拒绝 —— 真正让程序起不来的，是缺失的运行时符号。显式写了 <code>-mmacosx-version-min=15.0</code> 的二进制连这句提示都没有。
 </p>
 <p>
-<strong>先看 <code>minos</code>，再看 <code>sdk</code>；然后在旧系统上真跑一次 —— 一台虚拟机就够，那是我们找到这个问题用的机器。</strong>
+<strong><code>minos</code> 是部署目标，<code>sdk</code> 是编译时对着的那份；dyld 那句「built for macOS 27.3 which is newer than running OS」说的是 <code>minos</code>，它只是一句提示，不是拒绝。读完这两个字段，在旧系统上真跑一次 —— 一台虚拟机就够，那是我们找到这个问题用的机器。</strong>
 </p>
 <h2 id="现在就用今天有两条路不用等">现在就用：今天有两条路，不用等</h2>
 <p>

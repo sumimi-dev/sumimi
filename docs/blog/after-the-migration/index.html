@@ -133,7 +133,7 @@ Everything below is the same 7,344,377 rows, exported to Parquet with ZSTD. The 
 Read it as a budget. The reshape <strong>adds</strong> 163 MB, the row order <strong>takes back 133 MB of that</strong> (82% of the 163), and the id rewrite <strong>takes back more than the reshape cost</strong> — 202 MB. <strong>All three are computed from the four states in that table</strong> (397.6 → 560.7 → 427.7 → 225.6 MB), not measured one at a time.
 </p>
 <p>
-# The same rows, the same format, and more columns from us: 43% smaller, 51 columns against umami's 26.
+<strong>The same rows, the same format, and more columns from us: 43% smaller, 51 columns against umami's 26.</strong>
 </p>
 <h3 id="step-one-the-shape-it-makes-the-database-bigger">Step one, the shape: it makes the database bigger</h3>
 <p>
@@ -147,7 +147,7 @@ Read it as a budget. The reshape <strong>adds</strong> 163 MB, the row order <st
 <strong>Our shape is bigger</strong>: a report never has to reach for a second table. The price has to be paid back twice over, and it is.
 </p>
 <p>
-# The expensive part of a migration is the shape, not the rewrite — 7.3 million rows in 8.4 seconds, so the rewrite is never what stops you.
+<strong>The expensive part of a migration is the shape, not the rewrite — 7.3 million rows in 8.4 seconds, so the rewrite is never what stops you.</strong>
 </p>
 <h3 id="step-two-the-row-order-it-takes-the-money-back">Step two, the row order: it takes the money back</h3>
 <p>
@@ -160,7 +160,7 @@ Same data, same columns, same ids — <strong>sorted by time</strong>: <strong>�
 <strong>One column explains most of it</strong>: <code>page_title</code> differs by 8.5 bytes a row on its own. <strong>The same titles, next to each other, are what ZSTD can actually compress</strong> — a high-cardinality text column only compresses when the values that repeat sit next to each other. <strong>And the same trick works on our cold tier's shards.</strong>
 </p>
 <p>
-# The imported rows land in the cold tier as a standard Iceberg table — so your reports read across two places, and the cold-tier reads measure slower (a summary goes from 87 ms to 114 ms).
+<strong>The imported rows land in the cold tier as a standard Iceberg table — so your reports read across two places, and the cold-tier reads measure slower (a summary goes from 87 ms to 114 ms).</strong>
 </p>
 <h3 id="step-three-the-ids-the-saving">Step three, the ids: the saving</h3>
 <p>
@@ -188,7 +188,7 @@ The same three id columns, before and after: how many bytes each one takes on a 
 <strong>One number here does not match the table above, and the difference is worth stating.</strong> The three id columns lose <strong>29.59 bytes a row</strong> on their own, which on 7,344,377 rows is <strong>217 MB</strong>. <strong>Step three only cashes in 202 MB of it</strong> — the 15 MB in between is not rounding. <strong>The two numbers measure different things</strong>: the id table measures the three columns in isolation, while step three measures the file as a whole, so the file's saving is the smaller of the two. <strong>Use the 202 MB when you ask "how much smaller is the file", and the 29.59 bytes a row when you ask "how much smaller are the ids".</strong>
 </p>
 <p>
-# Against umami's live database, the same rows are 41.8× smaller in our cold tier and 57.5× smaller as a Parquet file — and the panel numbers come out identical.
+<strong>Against umami's live database, the same rows are 41.8× smaller in our cold tier and 57.5× smaller as a Parquet file — and the panel numbers come out identical.</strong>
 </p>
 <h3 id="the-net-43-smaller-than-umami-with-51-columns-to-its-26">The net: 43% smaller than umami, with 51 columns to its 26</h3>
 <p>
@@ -196,11 +196,11 @@ The same three id columns, before and after: how many bytes each one takes on a 
 </p>
 <h2 id="the-id-rewrite-takes-84-seconds-the-shape-is-what-costs">The id rewrite takes 8.4 seconds — the shape is what costs</h2>
 <p>
-<strong>The rewrite that produces the 202 MB saving takes 8.4 seconds</strong> for 7,344,377 rows — the implementation is two <code>row_number()</code>s and the first 8 bytes of an md5. <strong>The rewrite does not get in the way; it is not your downtime.</strong>
+<strong>The shape costs 163 MB once; the rewrite that recovers 202 MB takes 8.4 seconds for 7,344,377 rows.</strong> The implementation is two <code>row_number()</code>s and the first 8 bytes of an md5. <strong>The rewrite does not get in the way; it is not your downtime.</strong>
 </p>
 <pre><code class="language-text">7,344,377 rows in 8.4 seconds</code></pre>
 <p>
-<strong>The supposedly expensive transformation is the cheap one.</strong> What was expensive was the <strong>shape</strong> — and we paid it knowingly, because the reports never have to reach for a second table. So the useful question is never "can we afford to rewrite the ids" — it is "should the shape have been different".
+<strong>The reshape is the price of admission: a report never has to reach for a second table, and the row order plus the id rewrite take 335 MB back against the 163 MB the reshape cost.</strong>
 </p>
 <h2 id="where-the-imported-rows-land-the-cold-tier-not-the-hot-file">Where the imported rows land — the cold tier, not the hot file</h2>
 <p>
@@ -254,7 +254,7 @@ Four things to know before you rely on the rewritten ids.
 <li><strong><code>session_id</code> becomes a different value, but not a random one</strong> — the implementation detail is that <strong>it is the first 8 bytes of the md5 of umami's session id</strong> (not our own kind of hash). <strong>What that means for you: the same visitor still lines up before and after the migration</strong> (because it is computed from the same original value, not freshly made up), <strong>but it is not one-to-one with umami's own value</strong> — to reconcile against umami's books, you recompute the md5 yourself.</li>
 </ul>
 <p>
-<strong>The rewritten ids belong to this instance: the session side can be recomputed from umami's own value, the event and visit sides cannot — so if you need to reconcile against umami's books, you rebuild that mapping yourself.</strong>
+<strong>Only <code>session_id</code> can be lined up again — it is the first 8 bytes of the md5 of umami's own value — so take umami's snapshot before the move, not after.</strong> The <code>event_id</code> and <code>visit_id</code> sides cannot be lined up again: if you need to reconcile against umami's books, you rebuild that mapping yourself.
 </p>
 <h2 id="how-to-do-the-move-in-one-command">How to do the move in one command</h2>
 <p>
@@ -274,14 +274,11 @@ Four things to know before you rely on the rewritten ids.
 <strong>The move is one-way</strong>: the ids are rewritten, so <strong>there is no "undo" step</strong> — the way back is <strong>umami's own snapshot</strong> (take a backup before you start).
 </p>
 <p>
-<strong>The whole move is one command that reads your umami database directly — but take umami's own snapshot first, because the ids are rewritten and there is no way back.</strong>
+<strong>One command, 55 seconds for eight sites and 7.3M rows, umami serving throughout — but the ids are rewritten and there is no way back.</strong>
 </p>
 <h2 id="what-you-can-check-yourself-and-what-to-decide">What you can check yourself — and what to decide</h2>
 <p>
 This post is for people about to do it, so here are three things: <strong>how to tell which case you are in, what to verify afterwards, and what decision to make.</strong>
-</p>
-<p>
-#
 </p>
 <h3 id="one-where-my-database-will-land">One · where my database will land</h3>
 <ul>
@@ -289,9 +286,6 @@ This post is for people about to do it, so here are three things: <strong>how to
 <li><strong>Whether your cold tier is on</strong> — look at <code>SUMIMI_COLD_INTERVAL_SECS</code> (default <code>3600</code>, i.e. on). <strong>The migration path does not depend on it</strong>: the imported rows go into the cold tier regardless of the sealing job.</li>
 <li><strong>How many rows you have</strong> — the row counts of your umami <code>session</code> and <code>website_event</code> tables are what it will weigh.</li>
 </ul>
-<p>
-#
-</p>
 <h3 id="two-what-to-verify-afterwards">Two · what to verify afterwards</h3>
 <ul>
 <li><strong>The numbers must match item by item</strong>: the page views, visitors, visits, bounces and average duration from <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> must be <strong>the same</strong> as on umami's panel. The database we measured: 2,878,342 page views · 642,990 visitors · 1,350,876 visits · 990,269 bounces · 53.58 s average.</li>
@@ -299,9 +293,6 @@ This post is for people about to do it, so here are three things: <strong>how to
 <li><strong>Look at the disk</strong>: <code>du -sh</code> the cold tier directory in your instance directory. <strong>The import writes ZSTD, so the number in this post is the number you get</strong> — no surcharge to add.</li>
 <li><strong>Check the properties yourself</strong>: <strong>this part was not measured</strong> (that umami database had zero rows in <code>event_data</code>). <strong>If your database has properties, verify them after the move</strong> — it is the one thing most worth checking yourself.</li>
 </ul>
-<p>
-#
-</p>
 <h3 id="three-what-to-decide">Three · what to decide</h3>
 <ul>
 <li><strong>Back up umami first</strong> — the move is one-way, and the way back is that snapshot.</li>
@@ -321,6 +312,9 @@ This post is for people about to do it, so here are three things: <strong>how to
 <li><strong>The imported rows land at</strong> <code>&lt;data file&gt;.cold/v&lt;schema version&gt;/&lt;site&gt;/iceberg/website_event/data/</code> — the Iceberg table's data files, under the site's own directory in the cold tier.</li>
 <li>The method is written up in <a href="/blog/version-by-version/">version by version</a>; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.</li>
 </ul>
+<p>
+<strong>The properties are the one thing this measurement could not check: that database had zero rows in <code>event_data</code>, so verify them yourself after the move.</strong>
+</p>
 <h2 id="start-now-move-a-copy-and-weigh-the-result">Start now — move a copy and weigh the result</h2>
 <p>
 If you would rather have the number for your own database than for mine, the fastest way to get it is to move a copy and weigh the result. Take umami's own snapshot first, then run:
@@ -336,7 +330,7 @@ sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code></pre>
 It reads your source database, computes the shape, writes the rows into the instance's cold tier as Iceberg tables and prints a summary — on the database measured here that was <strong>eight sites, 7.3M rows, 55 seconds</strong>, and umami kept serving throughout. The disk number you get afterwards is the number you will keep.
 </p>
 <p>
-<strong>Start now: take umami's snapshot, run the migration against a copy, and weigh the two.</strong>
+<strong>Take umami's snapshot, run the migration against a copy, and weigh it: eight sites and 7.3M rows took 55 seconds and produced 310 MB in the cold tier.</strong>
 </p>
     </article>
 

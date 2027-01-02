@@ -53,7 +53,6 @@ visit is **2.44 page views** on average. Every cost below is **per page
 view**, not per visit. Multiply your own traffic accordingly: if you are
 counting visits, multiply by 2.44 first.
 
-
 ## The number to start with: 8.5% of a Parquet shard
 
 The baseline is a Parquet shard written `ORDER BY created_at` — the arrival order, which is what
@@ -90,11 +89,8 @@ storage question closes there. ClickHouse is not in this table because it is
 not comparable with it: ClickHouse's own file in the round that measured the
 key change was **80.0 MB**, and that round has its own place below.
 
-#
-The shard got 8.5% smaller, and a visit's rows went from being scattered 76%
-of the time to being together 99.9% of the time — the same rows, the same
-schema, the same format.
-
+**The same key: 19.1 → 17.5 bytes a row on the Parquet side, 30.5 → 30.0 in
+DuckDB's own file, and the visit's rows go from 24.0% contiguous to 99.9%.**
 
 ### Why that key
 
@@ -110,8 +106,6 @@ Put the entity you will filter by first, then the entity you will aggregate
 by, then a tiebreaker. For web analytics that entity is usually the session or
 the visit.
 
-
-
 ## How much the key is worth on each side — and which round each number comes from
 
 The key order is worth **about a tenth** of the file it applies to — and the
@@ -121,15 +115,15 @@ tenth is roughly the same on both sides of the comparison:
 - **1.58× on the ClickHouse side** — its own file at 80.0 MB against our
   Parquet cold tier's 50.6 MB, on the same rows.
 
-**Those two numbers come from different rounds. Every number below says which
-round it came from.** The 80.0 MB and the 50.6 MB are from the **round that
-measured the key change**: the column store measured with the product's [current column layout](#where-the-difference-sits-column-by-column)
-and the archive job's own Parquet shards. The 55.7 MB and the 50.6 MB in the
-first table are the **key-change round** — the same instance measured again
-in a later round, on the current product schema, with the archive job's own
-Parquet shards. The later round's numbers are the smaller ones, because the
-schema changed between the two rounds. Anywhere a number appears below, the
-round it came from is named.
+**The key-change round and the four-way comparison share the dataset but not
+the schema, so their absolute sizes do not compare line by line.** The 80.0
+MB and the 50.6 MB are from the **round that measured the key change**: the
+column store measured with the product's [current column layout](#where-the-difference-sits-column-by-column) and the archive job's own Parquet
+shards. The 55.7 MB and the 50.6 MB in the first table are the **key-change
+round** — the same instance measured again in a later round, on the current
+product schema, with the archive job's own Parquet shards. The later round's
+numbers are the smaller ones, because the schema changed between the two
+rounds. Anywhere a number appears below, the round it came from is named.
 
 That number is what the trick is worth, and applying it to the Parquet side is
 what closed the storage gap: **50.8 MB against 65.7 MB** for ClickHouse, and
@@ -150,8 +144,8 @@ Parquet cold tier's **50.6 MB** — 1.58× smaller — with the other product's
 ClickHouse at 92.3 MB. *(That is the current-schema round; it is a third
 round, and it is the one that has both numbers side by side.)*
 
-**One key, two sides: 8.5% on a Parquet shard, and 1.58× against ClickHouse's
-own file on the same rows.**
+**Our writer under ClickHouse's own key also lands on 17.5 bytes a row, while
+ClickHouse's own file is 28.9 — 65% bigger on the same rows.**
 
 ## The control: only the key changes
 
@@ -225,7 +219,6 @@ concentrated in the session id, the two long text columns and the five web
 vitals — and the two most expensive columns here are the timestamp and the
 session id.
 
-
 ## Where the difference sits, column by column
 
 The same run, broken down per column, in bytes per row. The last column is the
@@ -260,9 +253,8 @@ and the block granularity. So 28.31 × 2,767,665 rows is about 78.4 MB of
 column data, and the file that holds it measures **80.0 MB** — the extra 1.6
 MB is the file's own overhead, not more data.
 
-**The gap concentrates in the session id, the two long text columns and the
-five web vitals — and the two most expensive columns are the timestamp and the
-session id.**
+**In bytes per row: `session_id` −2.41, `page_title` −1.64, `url_path` −1.23, the five vitals −1.00
+each — and `created_at` goes the other way, +1.29.**
 
 ## The other thing that makes a file bigger than its rows
 
@@ -312,8 +304,8 @@ append sizes:
 Twenty times the batch size, and the dead space does not move. Only the
 rewrite clears it.
 
-**A rewrite gave 26% back — 118.4 MB down to 88.0 MB — and neither a bigger
-append batch nor `VACUUM` gave back anything.**
+**The rewrite is the only thing that clears dead blocks: 322 blocks against
+453, and 43.4 → 30.5 bytes a row for a file written once.**
 
 ## What this means for a two-tier design
 
@@ -347,16 +339,16 @@ ms.
 row is a configuration; the DuckDB + Parquet cold tier row is the one you get
 after sealing the old days into Parquet, not the one you start with.
 
-That is the trade in one line: **storage down by more than half, and the
-queries pay for it — but not all of them by the same amount.** The summary
-query went from 87 ms to 114 ms, which is **1.3× slower**. The top-pages
-query went from 10 ms to 25 ms, which is **2.5× slower** — that is where the
-2.5× comes from, and it is the one that matters for a panel. The storage side
-is settled. The query side is where the work went, and for a column store the
-way to buy it back is an index.
+That is the trade: **storage down by more than half, and the queries pay for
+it — but not all of them by the same amount.** The summary query went from 87
+ms to 114 ms, which is **1.3× slower**. The top-pages query went from 10 ms
+to 25 ms, which is **2.5× slower** — that is where the 2.5× comes from, and
+it is the one that matters for a panel. The storage side is settled. The query
+side is where the work went, and for a column store the way to buy it back is
+an index.
 
-**Storage down by more than half (121.4 MB → 50.8 MB, −58%); the top-pages
-query 2.5× slower (10 ms → 25 ms).**
+**The storage side is won; the query side is not — a column store buys that
+back with an index, not with a better key.**
 
 ## What to do with this
 
@@ -391,11 +383,9 @@ disk is dead space**, and **what that means for the disk you are buying**.
 **The commands below all assume Sumimi is installed** — `sumimi --help` lists the full
 set, and every command in this post is one of them.
 
-#
-One dataset, one machine, two rounds each named where it appears — the raw
+**One dataset, one machine, two rounds each named where it appears — the raw
 output is in the public repository, and every number in this post can be
-checked.
-
+checked.**
 
 ### 1 · Which format is holding your history
 
@@ -439,11 +429,8 @@ whole configuration as a Rust debug dump — dozens of lines — and the one to
 read is `cold_interval_secs`, the sealing clock. It is `0` when the cold tier is off; the
 default is `3600`, so the tier runs.
 
-#
-Run the directory listing and the compression first, before changing anything:
-the format decides whether this key is worth 8% or 1.6%, and one file decides
-how much of your disk is dead space.
-
+**One directory listing decides it: `data.duckdb.cold/` with shards means the key is worth
+8.5%; one `.duckdb` file means 1.6%.**
 
 ### 2 · How much of your disk is dead space
 
@@ -461,11 +448,10 @@ The first line is the check: **"nothing to gain"** means your file is tight
 and there is no dead space to reclaim. The second is the rewrite — the one
 thing that gives dead blocks back.
 
-**When do you get which line?** The rewrite is worth its cost only when
-there is something to take, so `sumimi compact` prints *nothing to gain* when the dead
-space is **under 1 MB and under 5% of the file** — a tight file is left
-alone. The second line above is a file with 30% dead space: that one is
-rewritten. If you want the rewrite anyway, `--force` does it.
+**`sumimi compact` prints "nothing to gain" when the dead space is under 1 MB and under 5%
+of the file; `--force` rewrites anyway.** The rewrite is worth its cost only when
+there is something to take. The second line above is a file with 30% dead
+space: that one is rewritten.
 
 The same numbers are visible without rewriting anything, through DuckDB itself
 — and remember that the dead blocks are on the **per-site files**, so run it
@@ -479,8 +465,6 @@ duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_<site>_<hash>.duckdb
 
 **free_blocks is the dead space**, and it is the number no row count would
 ever show you.
-
-#
 
 ### 3 · What that means for the disk you are buying
 
@@ -505,6 +489,10 @@ figures are what you multiply your own page views by.
 A 40 GB disk with 10 000 page views a day holds about **eight years** of
 Umami + PostgreSQL. On Sumimi it is **decades** — the disk stops being the
 thing that ends your subscription. That is the disk argument, in one table.
+
+**21 bytes a page view with the cold tier on and 50 without, against 1 396 on
+Umami + PostgreSQL — at 10 000 page views a day, 77 MB a year against 5.1
+GB.**
 
 **Two commands tell you which format holds your history, one tells you how
 much of your disk is dead space, and the table above turns both into the disk

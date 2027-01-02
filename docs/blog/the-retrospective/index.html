@@ -140,7 +140,7 @@ The way to read it: <strong>the order on the left is the order in which we are w
 For a reader on a small VPS, the practical version of that is: <strong>read row one and row two.</strong> Row one (storage) is how much disk your history takes; row two (memory) is the one that gets your process killed — and it is the one people forget. Rows three and four (write speed, query speed) are the ones you feel only when the site is busy, and on a small box the server keeps its memory flat either way.
 </p>
 <p>
-<strong>On a small VPS the disk is the first wall and memory is the one that kills the process — so read rows one and two; the other two only matter once the site is busy.</strong>
+<strong>Read rows one and two: storage 50.8 MB against 1,110.6 MB (21.9×), and memory — inlining the properties cut 97.3% of the disk, but a property filter went 0.6 ms → 6.5 ms.</strong>
 </p>
 <h2 id="the-six-claims-with-the-number-behind-each">The six claims, with the number behind each</h2>
 <p>
@@ -159,7 +159,7 @@ These six are six faces of one thing: <strong>how a web analytics product should
 </table>
 </div>
 <p>
-<strong>What decides the bytes on your disk is the order, the unit and the shape; what decides how fast a query is an index; what decides whether you can change engines is that one shape that is written once — three separate things, and each one is manageable on its own.</strong>
+<strong>Three levers, three numbers: the sort key is worth 8.5% on a Parquet shard (1.6% in DuckDB's own file), the timestamp unit 9.2% of the instance, the properties 97.3%.</strong>
 </p>
 <h2 id="how-every-number-was-measured-and-how-to-read-it">How every number was measured, and how to read it</h2>
 <p>
@@ -193,9 +193,9 @@ Those last numbers are deliberately absurd: they are what you get if nothing eve
 Two caveats on the arithmetic. This is the <strong>DuckDB-with-the-cold-tier</strong> number from one measurement round; <strong>in that same round, the same million visits took 121.4 MB before the history was folded into the cold tier</strong> — so if your history is still in DuckDB's own file, multiply the second column by 2.4 instead. That is the state of an install whose cold tier is switched off (<code>SUMIMI_COLD_INTERVAL_SECS=0</code>) — the default is <code>3600</code>, so a fresh install is on the smaller number. And it counts the rows only — the indexes and the operating system's own files are not in it.
 </p>
 <p>
-<strong>At about 21 bytes per page view, an ordinary site's history fits on a disk you will never think about again — what fills a disk is a crawler or a bot loop, not a blog.</strong>
+<strong>500 page views a day writes 3.7 MB a year; a 20 GB disk then holds more than 5 600 years of it — what fills a disk is a crawler or a bot loop.</strong>
 </p>
-<h2 id="the-six-sentences-in-one-place">The six sentences, in one place</h2>
+<h2 id="the-six-sentences-together">The six sentences together</h2>
 <p>
 If you remember six sentences, these are the six:
 </p>
@@ -211,7 +211,7 @@ If you remember six sentences, these are the six:
 For the full experiment behind any of them — how it was set up, how many rounds it took, where it went wrong, what it cost — start from the last column of the table above.
 </p>
 <p>
-<strong>Event data is append-only; the order, the unit and the shape decide the bytes, an index decides query speed, and one shape written once decides whether you can change engines.</strong>
+<strong>Six claims, three levers: order (8.5%), unit (9.2%), shape (97.3%) — and one shape written once, which makes a backend change a change of backend, not a rewrite.</strong>
 </p>
 <h2 id="what-you-can-check-yourself-right-now">What you can check yourself right now</h2>
 <p>

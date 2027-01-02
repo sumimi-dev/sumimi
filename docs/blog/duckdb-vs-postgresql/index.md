@@ -76,9 +76,8 @@ configuration: **ClickHouse** (ours) at **65.7 MB** and **plausible CE**
 at **92.3 MB**. If you are running ClickHouse, read [the four backends](/blog/why-four-backends/) instead — it has the
 per-backend numbers and the reason each one exists.
 
-**One round, one machine, one dataset: so these numbers are a scale between
-the stores, and every one of them was asked the same questions with the same
-rows.**
+**Every number here is from the 2026-12-01 round, the "default" tier —
+addresses and user agents hashed, the web vitals off.**
 
 ## What your own traffic costs you in disk, a year from now
 
@@ -196,12 +195,13 @@ cost nothing and the dense counter is bit-packed down to a fraction of a byte.
 In PostgreSQL the same id is **16 bytes of UUID inside the row**,
 uncompressed — **about twenty times the bytes** for the same information.
 
-**Which column, and where 0.83 comes from.** It is the `visit_id` column. The 0.83
-B/row is the **measured size of that one column** in the DuckDB store,
-divided by the row count — the column's own compressed bytes, not the file's
-and not the row's. It is below one byte because the column is bit-packed: the
-counter in the low bits is narrow, so a whole value costs a fraction of the 16
-bytes it takes as a raw UUID.
+**One id column shows it: `visit_id` costs 0.83 B/row in DuckDB against 16 bytes of
+UUID inside a PostgreSQL row.** It is the `visit_id` column. The 0.83 B/row is the
+**measured size of that one column** in the DuckDB store, divided by the row
+count — the column's own compressed bytes, not the file's and not the row's.
+It is below one byte because the column is bit-packed: the counter in the low
+bits is narrow, so a whole value costs a fraction of the 16 bytes it takes as
+a raw UUID.
 
 **A row store repeats the cost of a value once per row, while a column store
 can compress a value once per column segment. When your data is 2,767,665 rows
@@ -253,13 +253,15 @@ the shape:
 - the smaller one keeps **one row per event**, with the properties inline as
   three map columns, and derives the sessions from it.
 
-**The properties are the big one.** Our own v0.6 used that separate-table
-shape, and v0.7 moved them into the event row as three map columns. Measured
-on the same properties in both shapes: **13.9 MB against 375 KB** — a 97.3%
-saving from the move. (That is a separate measurement, on a separate dataset —
-the properties themselves, not the whole database — which is why it is not in
-the table above.) That saving is measured on the properties alone; it is not
-the same object as the whole-database figure in the table above.
+**The separate properties table is where the 3× sits: 13.9 MB against 375 KB
+for the same properties, 97.3% smaller.** Our own v0.6 used that
+separate-table shape, and v0.7 moved them into the event row as three map
+columns. Measured on the same properties in both shapes: **13.9 MB against
+375 KB** — a 97.3% saving from the move. (That is a separate measurement, on
+a separate dataset — the properties themselves, not the whole database — which
+is why it is not in the table above.) That saving is measured on the
+properties alone; it is not the same object as the whole-database figure in
+the table above.
 
 The two PostgreSQL stores differ by 3× on the disk (1,110.6 MB against 3,406.0
 MB), and the property table is where that difference sits: the separate
@@ -287,8 +289,8 @@ measured against each other.
   is the wrong advantage for a dashboard**: 16× slower reads is what a panel
   actually feels.
 
-**Change the shape of your event table first and the shape of your id column
-second; the engine is the one you cannot change by editing a schema.**
+**The shape is 3× between two PostgreSQL installs, the engine 22× — and only
+the shape is yours to edit.**
 
 ## Caveats: one round, one machine (macOS/arm64), and where 22× comes from
 
@@ -299,21 +301,18 @@ view) — still 9× smaller than our PostgreSQL backend. The 22× is 1,110.6 ÷
 50.8 = 21.9, rounded to the nearest whole number. The method is written out in
 this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder of the public repository.
 
-**The 22× is the scale between two engines on the same rows, measured under
-the conditions above.**
+**The 22× is 1,110.6 ÷ 50.8 = 21.9, rounded; one round, one machine
+(macOS/arm64), and the DuckDB figure includes the Parquet cold tier.**
 
 ## What you can check yourself: four checks, then one command
 
 The four questions you need answered before any of this changes what you run.
 
-#
 **Look at your own table structure, not at the numbers above.** Run these on
 your own machine now: bytes on the disk ÷ visits is your own bytes per visit —
 run the four commands today, compare the result with the second column of the
 table above, and you know whether the disk is your constraint, and whether to
 fix the shape of your event table or of your id column first.
-
-
 
 ### 1 · Which shape is your event table in?
 
@@ -328,8 +327,6 @@ properties are three map columns on the event row: `props_string`, `props_number
 belong to exactly one event?" If yes, it is inline. If it belongs to an event
 but several rows can belong to the same event, it is a separate table.
 
-#
-
 ### 2 · What shape is your id column in?
 
 **Read one value of `session_id` or `visit_id`.** A UUID or a hex string that is different
@@ -339,8 +336,6 @@ UUID whose high bits never change and whose low bits are a dense counter is
 the cheap kind too** — that is what our own `visit_id` is. If you write your own id,
 **you can change this yourself** — a counter is not a random number, it is
 just "the next number".
-
-#
 
 ### 3 · How much disk are you actually using, and how much is history?
 
@@ -363,8 +358,6 @@ of the commands; `sumimi config` prints the resolved configuration — the whole
 multi-line dump, so the retention window, the backend and `cold_interval_secs` are all in
 there.
 
-#
-
 ### 4 · Where the write-path batch size is set
 
 **The check:** the collector's batch size is a setting in the resolved
@@ -373,8 +366,6 @@ configuration, and `sumimi config` prints it in the same dump as everything else
 write path carries in one batch. **That is the "100 small batches" column in
 the table above**, and it is the one number that describes what a live site
 feels like.
-
-#
 
 ### What you should decide
 
@@ -391,7 +382,7 @@ feels like.
   a row store reading itself one row at a time. That is the 16× in the table,
   and no amount of index tuning on a row store closes it.
 
-**Run this now, on the box you are already running:**
+**Run these on the box you are already running:**
 
 ```bash
 ls -lh  sumimi/data.duckdb         # the hot file: the live days
@@ -400,9 +391,8 @@ sumimi summary <website-id> --from 365d   # your visits for the last year (run i
 sumimi config                      # backend, retention window, cold_interval_secs, max_batch
 ```
 
-**Bytes on the disk ÷ visits is your own bytes per visit. Compare it with the
-second column of the table above and you know whether the disk is your
-constraint.**
+**Compare your own number with 50.8 B (DuckDB + cold tier), 1,110.6 B (our
+PostgreSQL) and 3,406 B (umami v3).**
 
 ---
 

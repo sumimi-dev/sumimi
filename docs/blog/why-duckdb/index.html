@@ -141,7 +141,7 @@ That comparison is only worth anything if the two sides hold the same data, so w
 <strong>One thing about the field counts, because two of them appear below.</strong> The <strong>26 fields</strong> are the event table as it stood in the comparison round: the columns Umami's <code>website_event</code> and ours had in common. The <strong>42 columns</strong> are the product's own schema in a later round — the same table, with the web vitals, the properties and the geography added since. They are <strong>the same table at two points in its life</strong>, not two different tables, and the 42-column round is the later one. The schema has grown again since (it is wider today), but no number in this post depends on the current column count. Where a number comes from the later round, the text says so.
 </p>
 <p>
-<strong>The number that decides your disk is the cost of one more row — 4 750 bytes against 55.6 bytes, which is 85× on synthetic data and about 50× on a real site.</strong>
+<strong>The same 100 000 page views are 453 MB on PostgreSQL and 4.8 MB on DuckDB; it is the slope between a small and a large file that makes the 85×.</strong>
 </p>
 <h2 id="two-thirds-of-postgresqls-space-is-indexes-and-compression-is-not-the-reason">Two thirds of PostgreSQL's space is indexes — and compression is not the reason</h2>
 <p>
@@ -157,7 +157,7 @@ Here is a real 100 000-page-view dataset, taken apart table by table. The table 
 </table>
 </div>
 <p>
-In plain words: <strong>two thirds of the space is indexes</strong>. And that has nothing to do with compression or columnar layout: a B-tree index entry costs 50–70 bytes whether the value in it is unique or repeated a million times. The indexes are not smaller on a row store. They are just there.
+<strong>Two thirds of the space is indexes.</strong> And that has nothing to do with compression or columnar layout: a B-tree index entry costs 50–70 bytes whether the value in it is unique or repeated a million times. The indexes are not smaller on a row store. They are just there.
 </p>
 <p>
 The other half of it is structural: Umami stores session attributes in a key-value table — one row per attribute per session — while Sumimi derives the session and the visitor from the event table and stores neither. The table data itself is 179 MB on PostgreSQL against 7.8 MB on DuckDB: <strong>23×</strong> for the rows alone.
@@ -198,7 +198,7 @@ The same batch of queries, the same data, run on two engines: DuckDB and SQLite 
 </table>
 </div>
 <p>
-In plain words: the panels answer in milliseconds on DuckDB and in tens to hundreds of milliseconds on SQLite, and the file underneath is 11× smaller too.
+The panels answer in milliseconds on DuckDB and in tens to hundreds of milliseconds on SQLite, and the file underneath is 11× smaller too.
 </p>
 <p>
 <strong>The last two rows are the exceptions, and they are worth stating.</strong> Sessions and the event log are the two places where <strong>SQLite is faster</strong> — a row store answers a small keyed lookup without scanning a column. That is the trade in the other direction: a row store wins on point lookups, a column store wins on aggregates over many rows.
@@ -207,7 +207,7 @@ In plain words: the panels answer in milliseconds on DuckDB and in tens to hundr
 SQLite is not the villain here — it is the other end of the same trade-off. It is a row store with a page cache, and it is not what a columnar engine is for. It ships alongside, for the teams who want an ordinary database file. But for a table like the fact table above — 42 columns in that round, only ever appended to and read one column at a time — DuckDB is the right shape.
 </p>
 <p>
-<strong>On the panels DuckDB answers in milliseconds and the file underneath is 11× smaller — while SQLite stays the faster choice for the two point-lookup cases, sessions and the event log.</strong>
+<strong>Summary 8.3 ms against SQLite's 234.7 ms (28×), top 50 pages 1.4 ms against 70.9 ms (51×), the file 6.8 MB against 77.8 MB — except sessions (2.9×) and the event log (25×), where the row store wins.</strong>
 </p>
 <h2 id="the-fact-table-carries-no-index-because-the-index-bought-a-cliff-instead-of-speed">The fact table carries no index, because the index bought a cliff instead of speed</h2>
 <p>
@@ -226,7 +226,7 @@ But the schema had <code>website_event.event_id BIGINT PRIMARY KEY</code>, and D
 </table>
 </div>
 <p>
-In plain words: the index costs 1 MB of disk and 9% of the write throughput, and buys nothing measurable on the query side.
+The index costs 1 MB of disk and 9% of the write throughput, and buys nothing measurable on the query side.
 </p>
 <p>
 So what it bought instead was <strong>a cliff</strong>, not speed:
@@ -241,7 +241,7 @@ That is the whole argument. An index on a table that is only ever appended to bu
 </p>
 </div>
 <p>
-<strong>And it put a ~1 GB memory cliff on a 512 MB box — so the fact table carries no index.</strong>
+<strong>At 128 MB, 256 MB and 512 MB a bulk load with a primary key runs out of memory and dies at the 13-millionth row; without one the same rows need 128 MB — and the index costs 15% of the disk on synthetic data, 9.5% on real data.</strong>
 </p>
 <h2 id="three-decisions-each-measured-rather-than-assumed">Three decisions, each measured rather than assumed</h2>
 <p>
@@ -311,7 +311,7 @@ Two files, two sizes, two row counts — that is the slope. And <code>sumimi com
 The <a href="/blog/the-sort-key/">sort key</a> post is where the dead-space half of that is written up, and the <a href="/blog/duckdb-compression/">compression</a> post is where the per-column half is.
 </p>
 <p>
-<strong>Now: run <code>sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb</code> on your own box, take the two file sizes against the two row counts, and read the slope — that number is your own marginal cost, and it is the one your next month of traffic has to pay.</strong>
+<strong><code>sumimi compact</code> prints "nothing to gain" when the dead space is under 1 MB and under 5% of the file; the dead blocks are on the per-site files, not the main one.</strong>
 </p>
     </article>
 

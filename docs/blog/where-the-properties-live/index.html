@@ -161,10 +161,13 @@ And it has three prices:
 <li><strong>It is big</strong>: the properties' part is <strong>13,880,845 B</strong> against <strong>375,063 B</strong> for the same properties in three map columns — <strong>97% smaller</strong>.</li>
 </ol>
 <p>
+<strong>At 4 million rows the EAV join peaked at 133.2 MiB against 39.0 MiB without the join — and it is written twice, the event row and the property row.</strong>
+</p>
+<p>
 <strong>It was not thrown away.</strong> The EAV table stays as a <strong>view to be derived later</strong> (which is what umami does with <code>event_data_pivot_mv</code>) — except that ours would have to <strong>keep the types</strong>, which umami's does not.
 </p>
 <p>
-<strong>The EAV table becomes a view you derive later; what it costs you is the disk and the join's memory.</strong>
+<strong>The EAV table wins all seven reads and still loses: 13,880,845 B against 375,063 B on disk, and a join that peaked at 133.2 MiB against 39.0 MiB without one.</strong>
 </p>
 <h2 id="on-the-disk-the-map-and-the-arrays-tie-on-the-write-the-map-wins">On the disk the map and the arrays tie; on the write the map wins</h2>
 <p>
@@ -237,7 +240,7 @@ The fastest row is <code>map (NULL)</code> at 8.82 s; the slowest is the empty m
 </table>
 </div>
 <p>
-<strong>Write NULL rather than an empty map, and on ClickHouse give the map ZSTD(3): then the map is 1.7× smaller than the arrays as well.</strong>
+<strong>An empty map costs every row: three empty columns take 6.31 s for a million rows; NULL is 33% faster (13.17 → 8.82 s) and <code>ZSTD(3)</code> brings ClickHouse's map to 559,022 B against the arrays' 946,181 B.</strong>
 </p>
 <h2 id="why-three-types-of-map-and-what-it-costs-the-sql-user">Why three types of map, and what it costs the SQL user</h2>
 <p>
@@ -263,7 +266,7 @@ props_string['price'] &gt; '100'   -- a comparison of text</code></pre>
 <strong>The reason that should decide it for you, if you write SQL by hand:</strong> a number stored as a number compares against a number. <code>props_number['price'] &gt; 100</code> is a real comparison — it excludes the rows where the price was <code>"100,00"</code> or <code>"100 USD"</code>, which a string comparison cannot do at all. With one string map, <code>props_string['price'] &gt; '100'</code> is a comparison of <em>text</em>, and it will happily include <code>"9"</code> and <code>"1000"</code> in ways you did not mean. That is the whole argument for keeping the types, and it applies whether the query is written by a person or by an agent. <strong>The agent is one reason; the type comparison is the reason that survives when the reader is you.</strong>
 </p>
 <p>
-<strong>Our trade is the types</strong>: we keep them, so the SQL user has to know them, because the main consumer is an agent. <strong>Their trade is the values</strong>: they are strings, so the SQL user does not have to know — and the agent gets the strings.
+<strong>The friction is one line of SQL per type — <code>props_number['price'] &gt; 100</code> and <code>props_string['plan'] = 'pro'</code> are different questions — and the payoff is that a number stays a number.</strong> We keep the types, so the SQL user has to know them, because the main consumer is an agent. <strong>Their trade is the values</strong>: they are strings, so the SQL user does not have to know — and the agent gets the strings.
 </p>
 <p>
 <strong>And the engines do not agree about a missing key.</strong> ClickHouse returns <strong>0</strong>, not NULL, and that has one consequence to state precisely: <strong>a row with a missing key is correctly excluded by a numeric comparison</strong> — it comes back as <code>0</code>, and <code>0 &gt; 100</code> is false — <strong>but it goes wrong under <code>= 0</code>, under <code>IS NULL</code>, and under any existence check.</strong> So on ClickHouse a filter has to say <code>mapContains(props_number, 'price')</code> first (there is a test that checks this, so it cannot rot silently):
@@ -276,7 +279,7 @@ props_string['price'] &gt; '100'   -- a comparison of text</code></pre>
 And PostgreSQL's <code>JSONB</code> <strong>drops the type</strong> and its GIN index only helps containment, <strong>not comparisons of values</strong> — that is PostgreSQL's price, and it is the price of the one backend that stores the properties as a single JSON document rather than as three typed columns.
 </p>
 <p>
-<strong>The types cost the SQL writer some friction and buy a number that compares as a number; the agent is the second reason, not the first.</strong>
+<strong><code>props_number['price'] &gt; 100</code> is a comparison of numbers and excludes <code>"100,00"</code>; <code>props_string['price'] &gt; '100'</code> compares text and includes <code>"9"</code>.</strong>
 </p>
 <h2 id="one-integer-answers-two-questions-and-the-range-of-values-is-03">One integer answers two questions, and the range of values is 0–3</h2>
 <p>
@@ -313,7 +316,7 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 <strong>And a note on the range of values</strong>: it stopped at {0, 1} for a while — boolean wins on the disk (0.109 against 0.216 B/row in the hot tier) and the integer only wins on the filter (1.10 against 1.50 ms, at the edge of the noise). So <strong>the criterion is not "how many values can it take", it is "will it grow"</strong>, and the migration is lossless (TRUE → 1, FALSE → 0), so the type can change whenever.
 </p>
 <p>
-<strong>Give the filterable flag its own column with a small range of values, and add <code>props_mask</code> before it has any bits to set.</strong>
+<strong><code>(x &amp; 3) = 2</code> took 1.42 ms against <code>x = 2</code>'s 1.03 ms — 38% slower — so the filterable dimension needs its own column, and <code>props_mask</code> must exist before the bits do (<code>NULL &amp; 8</code> is NULL).</strong>
 </p>
 <h2 id="four-things-to-take-away">Four things to take away</h2>
 <ol>
@@ -323,14 +326,14 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 <li><strong>A flag that will be filtered on must be its own column with a small range of values</strong>, and the column that will hold bits <strong>must exist before the bits do</strong> — otherwise <code>NULL &amp; 8</code> quietly loses your history. <strong>Both of those only pay off once you have a second layer to accelerate.</strong></li>
 </ol>
 <p>
-<strong>Inline the properties, keep the types, and give the flag its own column.</strong>
+<strong>Inline the properties: 13,880,845 B → 375,063 B (−97.3%), one write request instead of two, and a property filter 0.6 → 6.5 ms.</strong>
 </p>
 <h2 id="what-these-numbers-do-and-do-not-cover">What these numbers do and do not cover</h2>
 <p>
 1,000,000 events and 690,000 property rows for the three-way comparison (the read table, the disk table and the write table are all from that one round); 7,340,000 rows for the flag layouts. Our DuckDB 2.0, a 128 MB limit, two threads, the median of 3×5 runs. <strong>A single run is not a number</strong> — and we once called "25% slower" a conclusion that turned out to be 6% when we re-measured.
 </p>
 <p>
-<strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em> prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so <strong>EAV's filter is faster — 29/31/31/30 ms against the map's 34/35/34/31 ms — not because of pruning, but because it reads two columns of a narrow table.</strong>
+<strong>A negative result we kept</strong>: naming the column in the SQL does <em>not</em> prune on either side — the narrower the filter, the flatter the time (EAV 29/31/31/30 ms, map 34/35/34/31 ms, across 10% / 1% / 0.1% / no filter), so <strong>EAV's filter is faster — 29/31/31/30 ms against the map's 34/35/34/31 ms — because it reads two columns of a narrow table, not because of pruning.</strong>
 </p>
 <p>
 The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository. Take this one: every number here comes from one measured round on DuckDB 2.0 with a 128 MB limit, and the raw output is in the repository —
@@ -340,7 +343,7 @@ The method is written out in this article; the raw output is in the <a href="htt
 Three checks, and each one has a command behind it.
 </p>
 <p>
-# <strong>How to check: one query. Why it matters, in one line: the shape decides what your disk costs.</strong> Run it now: the two commands against your own instance, then a look at your own table structure, and then decide whether your properties table is one you will query or one you will not.
+<strong>How to check: one query. Why it matters, in one line: the shape decides what your disk costs.</strong> Run it now: the two commands against your own instance, then a look at your own table structure, and then decide whether your properties table is one you will query or one you will not.
 </p>
 <h3 id="1-which-shape-is-your-properties-table-in">1 · Which shape is your properties table in?</h3>
 <p>
@@ -348,9 +351,6 @@ Three checks, and each one has a command behind it.
 </p>
 <p>
 <strong>Why it matters, in one sentence:</strong> the EAV shape is the fastest to read and the biggest to store, and the inline shapes are the opposite. Whichever you pick, the properties table is either a table you query or a table you stopped querying.
-</p>
-<p>
-#
 </p>
 <h3 id="2-what-shape-are-your-properties-in-and-how-many-types-do-you-need">2 · What shape are your properties in, and how many types do you need?</h3>
 <p>
@@ -363,9 +363,6 @@ Three checks, and each one has a command behind it.
 </ul>
 <p>
 <strong>How many types you need is the number of kinds of value your properties actually have</strong> — not the number of properties. One property that is sometimes a number and sometimes a string is two kinds; decide which one wins, and keep the other as text.
-</p>
-<p>
-#
 </p>
 <h3 id="3-how-much-of-your-disk-is-the-properties">3 · How much of your disk is the properties?</h3>
 <p>
@@ -386,7 +383,7 @@ du -sh sumimi/data.duckdb.sites/    # the data directory: one file per site</cod
 <pre><code class="language-bash">sumimi events
 sumimi config</code></pre>
 <p>
-<strong>Start now: run those two commands against your own install, look at your schema, and decide whether your properties table is a table you query or a table you stopped querying.</strong>
+<strong><code>sumimi events</code> shows the raw rows and <code>sumimi config</code> prints the resolved schema; if the properties are inline there is nothing to move.</strong>
 </p>
     </article>
 

@@ -96,9 +96,9 @@ forget. Rows three and four (write speed, query speed) are the ones you feel
 only when the site is busy, and on a small box the server keeps its memory
 flat either way.
 
-**On a small VPS the disk is the first wall and memory is the one that kills
-the process — so read rows one and two; the other two only matter once the
-site is busy.**
+**Read rows one and two: storage 50.8 MB against 1,110.6 MB (21.9×), and
+memory — inlining the properties cut 97.3% of the disk, but a property filter
+went 0.6 ms → 6.5 ms.**
 
 ## The six claims, with the number behind each
 
@@ -122,10 +122,9 @@ ordered the way it is.
 | **⑤** | [The storage problem can be solved by Parquet-ifying it](/storage/parquet-ifies-the-storage/) | a row store writes fast and reads slowly, a column store the other way round — but **the hot copy is temporary**: the hot days in a row store, the history in Parquet, the queries in the columnar engine | SQLite writes **3.2–4.2×** faster than DuckDB; the same history as Parquet is **52.9 MB** and DuckDB reads it in **0.03 s** *(the SQLite round, one dataset — conditions in the linked article; note this 52.9 MB is a different dataset from the 50.8 MB in the storage row above, so the two do not compare)* | [SQLite writes fast](/blog/sumimi-lite/) |
 | **⑥** | [The unit of a timestamp is the lever](/storage/the-unit-is-the-lever/) | **Bit-packing** means storing each value in a fixed number of bits, chosen from the range the column can hold — so a column of timestamps from 0 to 10 needs four bits per value, however jittery the values are. Truncating the values buys nothing; changing the unit takes ten whole bits off the width | `created_at`: microseconds **3.98 bytes a row** (31.8 bits) → milliseconds **2.65 bytes** (21.2 bits); the same values merely truncated to milliseconds are still **3.98 bytes**. On the whole instance **−9.2%**, with the query times unchanged *(the compression round, one dataset — conditions in the linked article)* | [DuckDB's compression knobs](/blog/duckdb-compression/) |
 
-**What decides the bytes on your disk is the order, the unit and the shape;
-what decides how fast a query is an index; what decides whether you can change
-engines is that one shape that is written once — three separate things, and
-each one is manageable on its own.**
+**Three levers, three numbers: the sort key is worth 8.5% on a Parquet shard
+(1.6% in DuckDB's own file), the timestamp unit 9.2% of the instance, the
+properties 97.3%.**
 
 ## How every number was measured, and how to read it
 
@@ -148,8 +147,6 @@ and cost small-batch writes 1.5× slower (88.1 s against 58.3 s), while
 ClickHouse's summary is 5.7× faster at 11× the small-batch write cost (1,025 s
 against 88 s). A measurement that only reports the winning half is not a
 measurement, so the losing half is written down too.
-
-
 
 ## Your traffic and your disk: 21 bytes per page view
 
@@ -182,11 +179,10 @@ if your history is still in DuckDB's own file, multiply the second column by
 it counts the rows only — the indexes and the operating system's own files are
 not in it.
 
-**At about 21 bytes per page view, an ordinary site's history fits on a disk
-you will never think about again — what fills a disk is a crawler or a bot
-loop, not a blog.**
+**500 page views a day writes 3.7 MB a year; a 20 GB disk then holds more
+than 5 600 years of it — what fills a disk is a crawler or a bot loop.**
 
-## The six sentences, in one place
+## The six sentences together
 
 If you remember six sentences, these are the six:
 
@@ -211,9 +207,9 @@ For the full experiment behind any of them — how it was set up, how many
 rounds it took, where it went wrong, what it cost — start from the last column
 of the table above.
 
-**Event data is append-only; the order, the unit and the shape decide the
-bytes, an index decides query speed, and one shape written once decides
-whether you can change engines.**
+**Six claims, three levers: order (8.5%), unit (9.2%), shape (97.3%) — and
+one shape written once, which makes a backend change a change of backend, not
+a rewrite.**
 
 ## What you can check yourself right now
 

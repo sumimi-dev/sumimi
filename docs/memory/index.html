@@ -361,7 +361,7 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
         215 MB, 128 MB at 178.8 MB, 96 MB at 148.6 MB, 64 MB at 108 MB. So the
         rule for sizing a box is
         <strong>the engine's <code>memory_limit</code> plus about 50 MB, and not
-        more than the tier</strong>. The default limit is **half** the machine's
+        more than the tier</strong>. The default limit is <strong>half</strong> the machine's
         RAM — the other half is the page cache and the operating system.
       </p>
     <p><img src="https://x-cmd.com/draw?type=line&title=The+peak+against+the+engine%27s+limit&unit=MB&labels=64+MB%2C96+MB%2C128+MB%2C160+MB%2C256+MB&w=960&h=520&series=the+peak%3A154.1%2C183.9%2C239.9%2C283.6%2C319.1" alt="The peak against the engine's limit" width="760"></p>
@@ -406,8 +406,8 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
     <p>
       The same sweep, the same release, the same tool, back to back — on a 2 vCPU
       AMD EPYC box, on a 10-core Apple M5, and on that same M5 with the server in
-      a Linux container (which is how most deployments run). **The EPYC column is the
-      round of 2026-11-08; the other two are the round of 2026-11-09** — the same
+      a Linux container (which is how most deployments run). <strong>The EPYC column is the
+      round of 2026-11-08; the other two are the round of 2026-11-09</strong> — the same
       method, a day apart.
     </p>
     <div class="table-wrap">

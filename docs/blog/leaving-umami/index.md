@@ -53,8 +53,9 @@ wanted was **one binary and one directory**: no database server, no cache,
 no queue, no object store, no container orchestration. Copy one file to the
 box, run one systemd unit.
 
-**One binary and one directory, against a database server, a cache and a
-queue.**
+**Umami wants PostgreSQL and Redis — a database server, a cache and the queue
+between them; Sumimi is one file and one systemd unit, with no object store
+and no container orchestration.**
 
 ## Symptom one: the disk fills up, and 83% of it is indexes
 
@@ -71,8 +72,8 @@ ever updated or deleted. PostgreSQL does not hand space back to the filesystem
 — it needs `VACUUM FULL` — and Umami has no automatic retention window. So the file only
 ever grows, and the only question was when I would notice.
 
-**The disk did not fill up because there was too much data; it filled up
-because 83% of it was indexes, and nothing ever handed the space back.**
+**83% of the 12.96 GB was indexes — 10.78 GB — and PostgreSQL hands space
+back only with `VACUUM FULL`, while Umami has no automatic retention window.**
 
 ## Symptom two: every panel opens with a stutter
 
@@ -87,7 +88,6 @@ sides: a storage model that is a bad fit for data that only ever grows.
 **Both symptoms are one problem: a storage model that does not fit data that
 only grows.**
 
-
 ## Why a row store is the wrong shape for data that only grows
 
 Two sentences, because you do not need the mechanism to make the decision. A
@@ -97,7 +97,7 @@ millions of rows and ignores the rest. And it carries a cost per row — a
 header, a null bitmap, alignment — plus **thirty indexes**, where a column
 store needs none of them.
 
-**Where the waste actually is:** not evenly spread, but in three places. The
+**Where the waste actually is:** three places, not an even spread. The
 **indexes** are most of the space — 83% on the database we measured. The
 **session attributes** — the referrer, the browser, the screen, the country
 — are kept in a **separate key-value table**, one row per attribute per
@@ -106,11 +106,12 @@ the title** are stored in full on every row, so the same page path is
 written out again and again. Those are the three places the space goes; the
 mechanism behind it is in [why a columnar engine](/blog/why-duckdb/).
 
-**The question stopped being which analytics tool to use and became which
-storage engine to use.** If the same 20 GB disk could hold **seventy-two
-years of history instead of 1.25 years**, then the pruning chore would
-disappear — and something else would appear in its place: a history long
-enough to be worth reading.
+**One storage model, two symptoms: a row store carries per-row overhead plus
+thirty indexes on data that is almost never updated, and a panel reads one
+column across millions of rows.** If the same 20 GB disk could hold
+**seventy-two years of history instead of 1.25 years**, then the pruning
+chore would disappear — and something else would appear in its place: a
+history long enough to be worth reading.
 
 > **What the number actually is**
 >
@@ -195,18 +196,17 @@ care about: what your disk would look like afterwards.
 different calibers are being mixed** — the total on your disk divided by a
 marginal-cost ratio — so the error can be a factor of several either way.
 
-**Concretely: if your PostgreSQL is 14 GB and you have six months of history,
-the same history lands somewhere between 170 MB and 280 MB** — and a 20 GB
-disk that held 1.25 years now holds seventy-two years. **The pruning chore
-disappears, and with it the disk.**
+**Concretely: a 14 GB PostgreSQL with six months of history lands between 170
+MB and 280 MB — and the pruning chore disappears with it.** And a 20 GB disk
+that held 1.25 years now holds seventy-two years.
 
 And if you would rather not do the arithmetic at all: **migrate a copy and
 look.** The `sumimi migrate umami --pg <url>` command reads your existing database without changing it, and
 [what a migrated database weighs](/blog/after-the-migration/) has the measurements.
 
-**Three queries are enough to know whether your own disk is at the
-conservative end or the aggressive one — and the answer is a number you can
-act on, not an opinion.**
+**Step three is the arithmetic: divide the total from step one by 50 for
+mostly-unique URLs or by 85 for repeating ones — the error can be a factor of
+several either way.**
 
 ## What changes when the engine changes: DuckDB, compiled into the binary
 
@@ -235,7 +235,8 @@ itself but came out of it:
   directory copy; a nightly cron job and an off-box copy are the whole
   disaster-recovery story.
 
-**One file to copy, and panels fast enough to keep every row.**
+**Backups are a directory copy — a nightly cron and one copy off the box is
+the whole disaster-recovery story.**
 
 ## Where the two symptoms stand now: a status monitor, not a chore
 
@@ -256,7 +257,8 @@ So, the two symptoms this post opened with:
   column instead of aggregating a row store, and there is a fraction as much
   history left to aggregate.
 
-**When the data only ever grows, the storage model is the thing to choose.**
+**A row store keeps whole records because records get read whole; an
+analytics panel reads one column across millions of rows.**
 
 ## Three things to do after you switch
 
@@ -299,7 +301,6 @@ dashboard and the official tracker work against it unchanged. Three things, in
 this order: migrate the history, set the retention window, add the two cron
 jobs — skip the last one and you have only traded one slow disk for another.
 
-
 ## What you can check yourself before you decide
 
 Three things, before you decide.
@@ -325,8 +326,8 @@ The measurement behind the number is in [why a columnar engine](/blog/why-duckdb
 actually take is in [how much traffic a 512 MB / 1 vCPU server can take](/blog/how-much-traffic/). Or go straight to the [documentation](/docs/), if you would rather just
 install it.
 
-**These three checks cost nothing and they tell you whether the switch is
-worth it on your box — before you install anything.**
+**If 83% of your PostgreSQL space is indexes and your URLs repeat, your disk
+after the move is roughly the total ÷ 50 — measure before you install.**
 
 ## Start now: migrate a copy and look at the size
 
@@ -341,8 +342,8 @@ It reads the old database without changing it, and [what a migrated database wei
 Do it before you turn anything off, and keep the old database until the new
 one has been running for a few days.
 
-**Start now: run that one command against a copy of your database and compare
-the two sizes — it changes nothing in your old database.**
+**`sumimi migrate umami --pg <url>` reads the old database without changing it — keep the old database
+until the new one has run for a few days.**
 
 ---
 

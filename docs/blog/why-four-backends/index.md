@@ -55,7 +55,6 @@ Four words in this post catch people out the first time. Here they are, once:
 Those four words are enough to read every number in this post correctly —
 including which two numbers you are allowed to compare.
 
-
 ## Your box is small, your disk is tight, and the panel has to be fast
 
 Your VPS is small, your disk is tight, your dashboard has to be fast — and
@@ -120,8 +119,8 @@ The four backends in one line each:
 - **SQLite** — for when you want an ordinary database file that other tools
   can open; it also holds our management metadata.
 
-**Two columns decide the whole choice: what the disk costs you per page view,
-and how the product feels while your site is being visited.**
+**DuckDB + cold tier is 50.8 MB (21 B a page view) against 1,110.6 MB on our
+PostgreSQL (455 B) and 3,406.0 MB on umami v3 (1,396 B).**
 
 ## DuckDB: the default
 
@@ -155,11 +154,11 @@ those two stops being enough.**
 
 ## How the cold tier runs
 
-**The cold tier is on by default** (`SUMIMI_COLD_INTERVAL_SECS` defaults to `3600`), so a default
-install already keeps the history at the small size: the tier is sealed every
-hour, and the days that are due become Parquet shards. Set the variable to `0`
-and the sealing job never starts — the rows stay in the hot file, and the disk
-is the bigger one:
+**`SUMIMI_COLD_INTERVAL_SECS=3600` seals the due days into Parquet shards every hour and `SUMIMI_COLD_GRACE_DAYS=2` keeps two
+days open; set the first to `0` and the rows stay in the hot file.** A
+default install already keeps the history at the small size: the tier is
+sealed every hour, and the days that are due become Parquet shards. Set the
+variable to `0` and the sealing job never starts — the disk is the bigger one:
 
 | Environment variable | Default | What it is |
 | --- | --- | --- |
@@ -198,8 +197,8 @@ from 87 ms to 114 ms, top pages from 10 ms to 25 ms (**both from that same
 round of the table above**). A tight disk wants it on; a panel that has to be
 fast wants it off. It is a trade you make for your own situation.
 
-**The cold tier is the cheapest win on this page: one environment variable,
-58% off the row storage, and it is already on in a default install.**
+**With the cold tier on, DuckDB is 50.8 MB and a 114 ms summary; without it,
+121.4 MB and 87 ms — disk and read trade against each other.**
 
 ## Your traffic, turned into disk
 
@@ -223,17 +222,19 @@ year. **A 40 GB disk, at 50 bytes a page view, carries about 2.2 million page
 views a day** (800 million a year) **with the cold tier off**, and about
 **5.2 million a day** with it on.
 
-**Do this arithmetic before you buy the disk: your own page-view count times
-50 bytes (or 21 with the cold tier on) is what a year of storage costs you.**
+**At 10 000 page views a day that is 174 MB a year with the cold tier off and
+73 MB with it on; a 40 GB disk then carries about 2.2 million page views a
+day, or 5.2 million with the cold tier on.**
 
 ## ClickHouse: the fast one
 
-**The same rows in ClickHouse are 65.7 MB (27 B per page view), and the
-summary answers 4.3× faster**: 20 ms against DuckDB's hot tier's 87 ms.
-**But the top-pages report is the other way round** — 19 ms against DuckDB's
-10 ms, so on that one report ClickHouse is **1.9× slower**. If your site has
-grown until "opening the dashboard in the morning takes a few seconds" is
-true, this is the tier for you.
+**Read "per page view" and "100 small batches" together: DuckDB + cold tier
+21 B and 88.1 s, ClickHouse 27 B and 1,025.2 s, our PostgreSQL 455 B and 58.3
+s.** The summary answers 4.3× faster: 20 ms against DuckDB's hot tier's 87
+ms. **But the top-pages report is the other way round** — 19 ms against
+DuckDB's 10 ms, so on that one report ClickHouse is **1.9× slower**. If your
+site has grown until "opening the dashboard in the morning takes a few
+seconds" is true, this is the tier for you.
 
 **But the price of getting there is real**: small batches take **1,025
 seconds against DuckDB's 88** (12× slower), and the bulk write 43.1 s against
@@ -247,9 +248,8 @@ problem. **The other way round — high writes, low reads** (a campaign that
 brings a burst of visits, but a dashboard you open once a day) **means
 staying on DuckDB is the cheaper choice.**
 
-**ClickHouse is the right answer only when the reads hurt and the writes
-still fit in the budget; it buys a 4.3× faster summary with 12× slower small
-batches.**
+**A summary in 20 ms against DuckDB's 87 ms, but 100 small batches take
+1,025.2 s against 88.1 s — and the write is the one every visitor pays.**
 
 ## PostgreSQL: because you already have one
 
@@ -273,7 +273,8 @@ fewer component" matters more to you than "21.9× less disk". If your disk is
 tight, **that 21.9× is the whole trade** — the same 2.44 million page views,
 **1.1 GB where DuckDB needs 50.8 MB**.
 
-**PostgreSQL's 21.9× is the whole price of not running a second database.**
+**1,110.6 MB against 50.8 MB for the same rows, and a summary in 1,860 ms
+against 114 ms — one fewer component is all the 21.9× buys.**
 
 ## SQLite: an ordinary file, and the price is on the read side
 
@@ -289,7 +290,8 @@ memory side by side: **SQLite on the left, DuckDB on the right**.
 | **SQLite** | **5.3 µs/row** | **33 MB** |
 | DuckDB | 19.6 µs/row | 214 MB |
 
-**SQLite writes 3.2–4.2× faster and holds six times less memory.**
+**5.3 µs/row against DuckDB's 19.6, and 33 MB of peak under load against 214
+MB.**
 
 **And its weak side is the read: a summary in 1,714 ms against DuckDB's 114
 ms, 15× slower.** That is the whole trade — an ordinary file in exchange for
@@ -310,8 +312,8 @@ SQLite.**
 > panel, while the disk is money you have already spent and that never shrinks
 > back.
 
-**SQLite is the fastest writer and the smallest in memory; the price is a
-panel that reads 15× slower, and no knob takes that back.**
+**4.9 s for the bulk load and 23.7 s for the small batches, first on both
+counts — and a summary in 1,714 ms against DuckDB's 114 ms.**
 
 ## One more setup we tried and did not ship
 
@@ -327,12 +329,14 @@ can be solved by Parquet-ifying it" came out of it — and that became the cold
 tier**: the DuckDB + Parquet cold tier you are using is the landed version of
 that idea, except the hot half is still DuckDB rather than SQLite.
 
-**The idea that did ship is the cold tier you already run; the SQLite
-hot-write half did not earn its place.**
+**The experiment's sentence — the storage problem can be solved by
+Parquet-ifying it — became the cold tier: 52.9 MB of Parquet read in 0.03
+s.**
 
 ## How to choose: one table
 
-**The left column is the situation, the right one is what it costs you.**
+**Each row is a decision with numbers attached: 21 B and 114 ms for DuckDB +
+cold tier, 27 B and 20 ms for ClickHouse, 1,396 B and 996 ms for umami v3.**
 Find yourself in one of the rows:
 
 | backend | when to use it | what it costs you |
@@ -365,8 +369,8 @@ when the reads start to hurt" is an ordinary path, not a rebuild.**
   writer and the smallest in memory, but the reports read 15× slower, and that
   cannot be tuned away.
 
-**In one line: stay on DuckDB, keep the cold tier on, and move to ClickHouse
-only when the reads are what hurt.**
+**Switch on the signal "the reads are slow", not "the disk is full": the disk
+is fixed by `SUMIMI_COLD_INTERVAL_SECS`, which is already on.**
 
 ## The limits of these numbers
 
@@ -380,7 +384,8 @@ from another.
 The method is written out in this article; the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder
 of the public repository.
 
-**Compare a number only with numbers from the same round.**
+**The write numbers are a second round and the memory numbers a third (three
+years of history, 20,000/s) — do not compare across columns.**
 
 ## What you can check yourself, and what to do today
 
@@ -388,11 +393,9 @@ The thing to take from this post is **measuring your own database**. Here
 are three parts: how to tell which case you are in, what to measure with, and
 what decision the measurement should lead to.
 
-#
-Start with the disk today: if `du -sh` says you are near the limit, the cold tier
-is already on and you are done — if the pain is the panel, measure your write
-volume before you think about ClickHouse.
-
+**Start with the disk today: if `du -sh` says you are near the limit, the cold
+tier is already on and you are done — if the pain is the panel, measure your
+write volume before you think about ClickHouse.**
 
 ### One · how I know which case I am in
 
@@ -405,8 +408,6 @@ volume before you think about ClickHouse.
 - **How heavy my data is** — the data file lives in your instance directory,
   `sumimi/data.duckdb` by default, and the events themselves sit beside it in `sumimi/data.duckdb.sites/` (one file per
   site). `du -sh` that directory and you have the answer.
-
-#
 
 ### Two · what to measure with
 
@@ -422,8 +423,6 @@ volume before you think about ClickHouse.
 - **Whether you will fill the disk**: that page-view count ÷ 365 = your page
   views a day; times 50 (or 21) bytes times 365 = your year. That is the
   arithmetic of the table above.
-
-#
 
 ### Three · what I should decide
 
@@ -455,9 +454,8 @@ The retention window is read straight out of the database:
 SELECT id, retention_days FROM website;
 ```
 
-**Start today with the disk: if `du -sh` says you are near your limit, the cold
-tier is already on and you are done — if it is the panel that hurts, measure
-your write volume before you think about ClickHouse.**
+**`du -sh <instance>/sumimi/data.duckdb.sites/` first; then `sumimi summary <site> --from 90d` for the read time — 87 ms hot, 114 ms with the cold
+tier.**
 
 ---
 

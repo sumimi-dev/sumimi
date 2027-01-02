@@ -104,9 +104,8 @@ is the later one. The schema has grown again since (it is wider today), but no
 number in this post depends on the current column count. Where a number comes
 from the later round, the text says so.
 
-**The number that decides your disk is the cost of one more row — 4 750 bytes
-against 55.6 bytes, which is 85× on synthetic data and about 50× on a real
-site.**
+**The same 100 000 page views are 453 MB on PostgreSQL and 4.8 MB on DuckDB;
+it is the slope between a small and a large file that makes the 85×.**
 
 ## Two thirds of PostgreSQL's space is indexes — and compression is not the reason
 
@@ -122,10 +121,10 @@ size is indexes. Read the last column — it is the one that carries the story.
 | `session` | 100 000 | 99 MB | 85 MB |
 | **The total** | — | **557 MB** | **378 MB (68%)** |
 
-In plain words: **two thirds of the space is indexes**. And that has nothing
-to do with compression or columnar layout: a B-tree index entry costs 50–70
-bytes whether the value in it is unique or repeated a million times. The
-indexes are not smaller on a row store. They are just there.
+**Two thirds of the space is indexes.** And that has nothing to do with
+compression or columnar layout: a B-tree index entry costs 50–70 bytes whether
+the value in it is unique or repeated a million times. The indexes are not
+smaller on a row store. They are just there.
 
 The other half of it is structural: Umami stores session attributes in a
 key-value table — one row per attribute per session — while Sumimi derives the
@@ -148,7 +147,6 @@ side. The 85× is the number this post is about.
 marginal-cost round did not measure the index share on its own, and a row
 store pays for its indexes whether the values in them repeat or not.
 
-
 ## Compression on its own is worth 2.2–5.6× — and that is not where the 85× comes from
 
 Compression is real, and it is worth measuring rather than assuming. These
@@ -167,8 +165,6 @@ then costs.
 So it is a real effect — just not the one the 85× comes from. Remember this
 number: repetition is worth 2.2–5.6× on its own — a real effect, and not the
 one the 85× comes from.
-
-
 
 ## Once the file is small, the panels answer in milliseconds
 
@@ -190,9 +186,8 @@ the absolute cost.
 | event log (50) | 2.5 ms | **0.1 ms** | SQLite 25× faster |
 | the file on disk | 6.8 MB | 77.8 MB | 11× |
 
-In plain words: the panels answer in milliseconds on DuckDB and in tens to
-hundreds of milliseconds on SQLite, and the file underneath is 11× smaller
-too.
+The panels answer in milliseconds on DuckDB and in tens to hundreds of
+milliseconds on SQLite, and the file underneath is 11× smaller too.
 
 **The last two rows are the exceptions, and they are worth stating.**
 Sessions and the event log are the two places where **SQLite is faster** — a
@@ -206,9 +201,9 @@ It ships alongside, for the teams who want an ordinary database file. But for
 a table like the fact table above — 42 columns in that round, only ever
 appended to and read one column at a time — DuckDB is the right shape.
 
-**On the panels DuckDB answers in milliseconds and the file underneath is 11×
-smaller — while SQLite stays the faster choice for the two point-lookup cases,
-sessions and the event log.**
+**Summary 8.3 ms against SQLite's 234.7 ms (28×), top 50 pages 1.4 ms against
+70.9 ms (51×), the file 6.8 MB against 77.8 MB — except sessions (2.9×) and
+the event log (25×), where the row store wins.**
 
 ## The fact table carries no index, because the index bought a cliff instead of speed
 
@@ -230,8 +225,8 @@ are the three costs of the index: disk, write throughput, and query time.
 | with a primary key | +1.0 MB (+10.5 B per page view) | +9% | the same (0.92–1.07×, inside the ±8% measurement noise) |
 | without one | — | — | the same |
 
-In plain words: the index costs 1 MB of disk and 9% of the write throughput,
-and buys nothing measurable on the query side.
+The index costs 1 MB of disk and 9% of the write throughput, and buys nothing
+measurable on the query side.
 
 So what it bought instead was **a cliff**, not speed:
 
@@ -250,8 +245,9 @@ So what it bought instead was **a cliff**, not speed:
 > on real site data** — the same +10.5 bytes per page view, a bigger share of a
 > smaller file. The index came out.
 
-**And it put a ~1 GB memory cliff on a 512 MB box — so the fact table carries
-no index.**
+**At 128 MB, 256 MB and 512 MB a bulk load with a primary key runs out of
+memory and dies at the 13-millionth row; without one the same rows need 128 MB
+— and the index costs 15% of the disk on synthetic data, 9.5% on real data.**
 
 ## Three decisions, each measured rather than assumed
 
@@ -294,8 +290,6 @@ a summary took 996 ms on PostgreSQL and 55 ms on DuckDB. The [home page](/) quot
 round; this post quotes the marginal cost, because that is the question it
 answers. Remember this one: measure the marginal cost, not the file size —
 only the slope makes two stores' numbers comparable.
-
-
 
 ## Check the numbers on your own box now
 
@@ -359,9 +353,8 @@ path appends.
 The [sort key](/blog/the-sort-key/) post is where the dead-space half of that is written up, and the [compression](/blog/duckdb-compression/)
 post is where the per-column half is.
 
-**Now: run `sumimi compact --db /var/lib/sumimi/sumimi/data.duckdb` on your own box, take the two file sizes against the two row
-counts, and read the slope — that number is your own marginal cost, and it is
-the one your next month of traffic has to pay.**
+**`sumimi compact` prints "nothing to gain" when the dead space is under 1 MB and under 5%
+of the file; the dead blocks are on the per-site files, not the main one.**
 
 ---
 

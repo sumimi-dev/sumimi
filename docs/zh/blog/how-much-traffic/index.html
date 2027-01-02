@@ -111,7 +111,7 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 答案只能来自实测，因为一个请求花多少内存并不是请求本身的属性。它是内存周转的属性 —— 分配器被要内存的频率有多高，以及它要来的内存留下了多少。
 </p>
 <p>
-<strong>流量天花板只能实测：一个请求占多少内存取决于 churn，不取决于请求本身。</strong>
+<strong>单核大约每秒 10 000 个请求，走真实网络大约 8 000/s，而它要用的内存是承诺的 256 MB 里的 182 MB。</strong> 流量天花板只能实测：一个请求占多少内存取决于 churn，不取决于请求本身。
 </p>
 <h2 id="这些数是怎么量的">这些数是怎么量的</h2>
 <p>
@@ -129,7 +129,7 @@ Sumimi 承诺<strong>在 512 MB 的机器上待在 256 MB 以内</strong>，<str
 一件可以照着做的：峰值要从服务器自己的 <code>/proc/self/status</code>（<code>VmHWM</code>）取，每个点用一台全新的服务器，每个点跑两遍。别的任何峰值数 —— 父进程的 <code>ru_maxrss</code>、共享容器的 <code>/proc/meminfo</code> —— 都会给你一个错的答案。
 </p>
 <p>
-<strong>峰值要从服务器自己的 <code>VmHWM</code> 读，每个点一台新服务器，跑两遍 —— 别的峰值数都属于父进程或者宿主机，不属于服务器。</strong>
+<strong>服务器自己的 <code>VmHWM</code>，每个点一台新服务器，每个点跑两遍：父进程的 <code>ru_maxrss</code> 报出 418 MB，接着是 831 MB，而服务器自己的峰值全程停在 130–140 MB。别的峰值数都属于父进程或者宿主机，不属于服务器。</strong>
 </p>
 <h2 id="曲线是平的部署时照着估的那张表">曲线是平的：部署时照着估的那张表</h2>
 <p>
@@ -223,7 +223,7 @@ glibc 会把释放掉的<em>大块</em>内存的页留着，而不是还给操�
 在 macOS 上这个设置一点用都没有 —— 那是 Apple 的分配器，不是 glibc 的 —— 而服务器在那边跑得好好的，只是不需要这个帮手。这也是为什么<strong>那张表只信 Linux</strong>：macOS 上的峰值是内核的 <code>ru_maxrss</code>，它把共享页也算进去，同一个二进制在每秒 5 000 请求下，这一轮量到 104 MB，下一轮量到 133 MB。Linux 上的重复测量误差在 ±2 MB。
 </p>
 <p>
-<strong>裸机的 Linux 机器上设上 <code>MALLOC_MMAP_THRESHOLD_=65536</code>：峰值从 274 MB 降到 210 MB，代价是大约 5% 的吞吐。</strong>
+<strong>裸机的 Linux 机器上，<code>MALLOC_MMAP_THRESHOLD_=65536</code> 是有效的那一个：210 MB 对 274 MB，代价是大约 5% 的吞吐（19 724 → 18 665/s）。</strong>
 </p>
 <h2 id="一样的内存不同的天花板机器决定你能接多少流量">一样的内存，不同的天花板：机器决定你能接多少流量</h2>
 <p>
@@ -248,7 +248,7 @@ glibc 会把释放掉的<em>大块</em>内存的页留着，而不是还给操�
 <strong>那么单核呢 —— 那正是大多数人买的机器？</strong>我们没有直接量过单核的机器，所以这里只能老实推：天花板是 CPU 解析请求的速度定下来的，而量到的两个天花板是<strong>两核上大约 19 700/s</strong> 和 <strong>十核上多于 40 000/s</strong> —— 两核是 19 700/s，也就是每核大约 10 000/s，而十核那台在自己的天花板之前还没把 CPU 用满。<strong>所以单核大约是每秒 10 000 个请求</strong>；走真实网络（内存要多花大约五分之一），<strong>大约 8 000/s</strong>。这个数拿来做规划可以，别当成量出来的数：想知道自己机器的那个数，就把闸门设在它下面，然后数拒绝。
 </p>
 <p>
-<strong>一个请求在任何机器上花掉的内存都一样；变的是天花板 —— 单核算出来大约 10 000/s，走真实网络大约 8 000/s。</strong>
+<strong>把 10 000/s 当成推出来的数，不是量出来的：量到的两个天花板是两核上 19 700/s，十核上多于 40 000/s。</strong> 一个请求在任何机器上花掉的内存都一样；变的是天花板 —— 单核算出来大约 10 000/s，走真实网络大约 8 000/s。
 </p>
 <h2 id="网络要吃掉大约五分之一的内存">网络要吃掉大约五分之一的内存</h2>
 <p>
@@ -270,7 +270,7 @@ glibc 会把释放掉的<em>大块</em>内存的页留着，而不是还给操�
 这就是为什么真正该跑的数是<strong>单核机器 8 000/s</strong> —— 最小档与推荐档都一样，因为两档都是单核机器，而限制是核：内存那些数是走回环量的，一点余量都没有，而网络要吃掉其中大约五分之一。<strong>30 000/s 只在多核机器上成立</strong>；一台 1 GB / 1 vCPU 的机器走真实网络，跟 512 MB 那台一样是 8 000/s。
 </p>
 <p>
-<strong>走真实网络，内存要多花大约五分之一，所以单核机器就跑 8 000/s —— 30 000/s 只在多核机器上成立。</strong>
+<strong>公网 261 MB，对回环 215 MB；每秒 5 000 时 75 000 个请求里有 529 个超时。</strong> 走真实网络，内存要多花大约五分之一，所以单核机器就跑 8 000/s —— 30 000/s 只在多核机器上成立。
 </p>
 <h2 id="拒绝是一种功能180-313-次拒绝内存一点不涨">拒绝是一种功能：180 313 次拒绝，内存一点不涨</h2>
 <p>
@@ -313,6 +313,9 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
 <p>
 下面两处都产出了错的数，两个都得先找到，那条规则才敢信。
 </p>
+<p>
+<strong>容器读了宿主的 <code>/proc/meminfo</code>，在 512 MB 的限制下以为自己有 7.7 GB；v0.4.1 也读 cgroup 的限制，取两者里小的那个。</strong>
+</p>
 <h3 id="那个以为自己有-77-gb-的容器">那个以为自己有 7.7 GB 的容器</h3>
 <p>
 服务器按自己看得见的内存来给自己定规格。在容器里它读的是 <code>/proc/meminfo</code> —— 那是<strong>宿主机 </strong> 的内存，不是容器的。一个限死 512 MB 的容器以为自己有 7.7 GB，于是把引擎定在 256 MB，把闸门设到 40 000/s，然后被 OOM killer 干掉了。v0.4.1 修了：cgroup 的限制也一起读，取两者里小的那个。
@@ -325,7 +328,7 @@ Linux 上的 <code>ru_maxrss</code> <strong>不是</strong>子进程的峰值：
 于是定下的规矩是：<strong>服务器自己报自己的峰值</strong>，报在 <code>/api/heartbeat</code> 里，那个数才是该信的。
 </p>
 <p>
-<strong>两个错的答案都出在量错了进程 —— 只有服务器自己的 <code>VmHWM</code>（报在 <code>/api/heartbeat</code> 里）才是该信的峰值。</strong>
+<strong>最小档上 <code>VmHWM</code> 应该读到 256 MB 以下，推荐档上 512 MB 以下；<code>dropped</code> 大于零就意味着队列溢出了。</strong> 两个错的答案都出在量错了进程 —— 只有服务器自己的 <code>VmHWM</code>（报在 <code>/api/heartbeat</code> 里）才是该信的峰值。
 </p>
 <h2 id="三条命令告诉你这些数适不适用于你">三条命令告诉你这些数适不适用于你</h2>
 <p>
@@ -393,7 +396,7 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 <em>不</em>远的是盘。每天 500 次访问的行，开着冷层是一年 9 MB，不开是一年 22 MB（这个算术在 <a href="/zh/blog/the-retrospective/">那六条主张</a> 里），所以小站也不会把盘撑满。真正会把小机器撑满的是爬虫和机器人循环 —— 而这两样在盘满之前，先在 <code>queued</code> 和 <code>dropped</code> 这两个计数器上露出来。
 </p>
 <p>
-<strong>一个普通的小站离天花板隔着四到六个数量级；把小机器撑满的是盘和机器人，不是请求速率。</strong>
+<strong>每天 500 次访问的行，开着冷层是一年 9 MB，不开是一年 22 MB；爬虫和机器人循环先在 <code>queued</code> 和 <code>dropped</code> 上露出来。</strong> 一个普通的小站离天花板隔着四到六个数量级；把小机器撑满的是盘和机器人，不是请求速率。
 </p>
 <h2 id="这一篇你能带走什么">这一篇你能带走什么</h2>
 <p>
@@ -413,7 +416,7 @@ cat /proc/$(sumimi service status | awk '/^server:/ {print $2}')/status | grep V
 完整方法、四个限制和那些表在 <a href="/zh/memory/">内存与容量</a> 那一份参考里；原始报告公开发在 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks">benchmarks/</a> —— 包括那些结果出乎意料的。
 </p>
 <p>
-<strong>限制从内存换成了 CPU；单核机器上该跑的数是每秒 8 000 个请求。</strong>
+<strong>峰值不再跟着流量涨：20 000/s 时是 182 MB，40 000/s 时还是 182 MB，对着承诺的 256 MB 还剩 74 MB。</strong> 限制从内存换成了 CPU；单核机器上该跑的数是每秒 8 000 个请求。
 </p>
 <h2 id="现在就做设一个变量然后数拒绝">现在就做：设一个变量，然后数拒绝</h2>
 <p>
@@ -431,7 +434,7 @@ journalctl -u sumimi -n 200 | grep -i '503\|refused\|retry-after'</code></pre>
 <code>queued</code> 贴近零、<code>dropped</code> 是零，说明这台机器站在它该站的位置；日志里有拒绝，说明闸门在干活；而 heartbeat 里的 <code>peakRssBytes</code> 才是该信的峰值 —— 最小档上低于 256 MB，推荐档上低于 512 MB。
 </p>
 <p>
-<strong>今天就在单核机器上把闸门设成 8 000，重启服务器，然后读 heartbeat 和拒绝数：整个答案就是这两条命令。</strong>
+<strong>把 <code>SUMIMI_MAX_ADMIT_RPS=8000</code> 和 <code>MALLOC_MMAP_THRESHOLD_=65536</code> 写进 <code>/etc/sumimi/sumimi.env</code>，然后重启：这些变量是启动时读的。</strong> 今天就在单核机器上把闸门设成 8 000，重启服务器，然后读 heartbeat 和拒绝数：整个答案就是这两条命令。
 </p>
 <p>
 相关的另一篇：<a href="/zh/blog/why-duckdb/">为什么该用列式引擎</a> 是同一个问题的存储那一面 —— 多一次浏览在那里要 55.6 字节，在行式存储上要 4 750 字节。

@@ -59,10 +59,8 @@ referrers), UUIDs, timestamps, a handful of doubles and some maps — with
 the 56 columns, **51 can take more than one writable method**, so those 51
 are the ones a comparison can cover.
 
-#
-The syntax is real, the knob is not: on the 51 columns that can be compared,
-the one the engine picks by itself is the best one.
-
+**The syntax is real, the knob is not: on the 51 columns that can be
+compared, the one the engine picks by itself is the best one.**
 
 ### What "the baseline" means here
 
@@ -73,8 +71,6 @@ what you get for free, and what you would have shipped anyway.
 So the question these numbers answer is not "is zstd small". It is **"does
 naming a method ever beat what the engine would have picked?"** For 51
 columns, the answer was no, every time.
-
-
 
 ## The engine's own choice was 8× smaller on the best string column, and tied on the timestamps and the UUIDs
 
@@ -127,7 +123,6 @@ engine.** **No compression setting is worth tuning, and there is no gap to
 chase.** On strings you are offered a menu of two methods, and the one the
 engine really uses is not on the menu — that is why naming a method never won.
 
-
 ## The menu you can actually write is shorter than the syntax suggests — that is why the knob could never have worked
 
 The reason is the menu. The syntax is there; the accepted list of methods the
@@ -147,8 +142,8 @@ picks it, you cannot ask for it.
 That last point is worth sitting with, because it explains the result: the
 method the engine reaches for on your behalf is not on the menu you are given.
 
-**You are given a menu of two on strings, and the method the engine actually
-picks is not on it — which is why naming a method never won.**
+**Only two methods are writable on a string — `uncompressed` and `zstd` — and the engine's
+own `DICT_FSST` is not on the menu, which is why the `browser` gap is 8.0×.**
 
 ## The lever that does work is the unit of your timestamps, not the values inside them
 
@@ -156,17 +151,16 @@ DuckDB's timestamp columns are **bit-packed**, and the width of a segment is
 **the range of values inside it**. That is the whole mechanism, and it has
 two consequences you can act on.
 
-**One detail worth being precise about: the width is computed segment by
-segment, not for the whole column.** A segment is a chunk of a row group's
-values, and **each segment gets its own width from the range of the values
-inside that segment**. The ranges are small: a row group holds on the order
-of 122,000 rows, and on this traffic one segment covers a few minutes of
-wall-clock time. A few minutes of microseconds is about 10⁸ microseconds —
-roughly 27 bits — and a few minutes of milliseconds is about 10⁵ milliseconds
-— roughly 17 bits. The 31.8 bits and 21.2 bits in the table below come from
-the range of the **whole history**, which is far wider than a few minutes —
-and that is why the width is not a property of the column but of the data
-inside each segment.
+**The width is per segment, not per column: a few minutes of traffic needs
+roughly 17 bits in milliseconds against 27 in microseconds.** A segment is a
+chunk of a row group's values, and **each segment gets its own width from the
+range of the values inside that segment**. The ranges are small: a row group
+holds on the order of 122,000 rows, and on this traffic one segment covers a
+few minutes of wall-clock time. A few minutes of microseconds is about 10⁸
+microseconds, and a few minutes of milliseconds is about 10⁵ milliseconds. The
+31.8 bits and 21.2 bits in the table below come from the range of the **whole
+history**, which is far wider than a few minutes — and that is why the width
+is not a property of the column but of the data inside each segment.
 
 **The unit is the lever.** A millisecond spans a thousand times less range
 than a microsecond, so a column stored in milliseconds needs ten whole bits
@@ -231,7 +225,6 @@ actually asked for. PostgreSQL's and SQLite's fixed-width rule does not carry
 over to DuckDB — find out how the engine stores that column before you reason
 about its size.
 
-
 ## The correction: DuckDB timestamps are not fixed-width 8 bytes
 
 A claim that used to circulate in this project was: *"DuckDB's timestamp
@@ -251,8 +244,8 @@ about a column's size, find out how that particular engine stores it.**
 A promise of millisecond resolution is unaffected: `TIMESTAMP_MS` *is* milliseconds. What
 changes is how it is stored — and it happens to line up with ClickHouse's `DateTime64(3)`.
 
-**PostgreSQL and SQLite store timestamps in fixed-width fields; DuckDB
-bit-packs them, so the unit decides the width.**
+**The old rule — "DuckDB timestamps are fixed-width 8 bytes" — was true for
+PostgreSQL and SQLite and false for DuckDB.**
 
 ## Three things to do about it
 
@@ -266,8 +259,8 @@ bit-packs them, so the unit decides the width.**
   syntax.** In 2.0 the methods `dictionary`, `fsst`, `chimp` and `patas` are read-only, and `DICT_FSST` —
   the choice you see in the docs — cannot be written by hand at all.
 
-**The codec is not worth tuning; the unit is, and the writable method list is
-worth reading before you design around the syntax.**
+**On 51 of 51 columns the engine's own pick was best; `TIMESTAMP_MS` is worth 9.2% of
+the instance; only two methods are writable on a string.**
 
 ## What you can still control: how much history you keep
 
@@ -295,8 +288,8 @@ a schema.
 saves is in [the sort key](/blog/the-sort-key/); where the event properties live — and that is usually the
 bigger part of an event table — is in [where the properties live](/blog/where-the-properties-live/).
 
-**How much history you keep is a bigger lever than any number in this post:
-21 bytes per page view against 50, and it needs no schema change.**
+**At 10 000 page views a day the history costs 183 MB a year on DuckDB alone
+and 77 MB with the cold tier on, against 5.1 GB on Umami + PostgreSQL.**
 
 ## What these numbers do and do not cover
 
@@ -306,8 +299,8 @@ bigger part of an event table — is in [where the properties live](/blog/where-
   they cannot be written.
 - The numbers and the raw output are in the [`benchmarks/duckdb-compression-2026-11-29`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29) folder of the public repository.
 
-**Every number here comes from one dataset on one machine; the read-only
-methods were not measured because they cannot be written.**
+**One dataset: 2,767,665 rows, 56 columns, 999,890 visits, 2,439,233 page
+views, DuckDB 2.0.1 (macOS / arm64).**
 
 ## Start now: one query tells you which unit your timestamps are on
 
@@ -350,8 +343,8 @@ in this article is the two prohibitions below, not the unit change.
 - **Do not truncate timestamps.** It saves exactly nothing, and it costs you
   the precision your users were promised.
 
-**Start now: run that one query against one of your per-site files and read
-the unit out of the type name.**
+**Run that one query against one of your per-site files and read the unit out
+of the type name.**
 
 ---
 

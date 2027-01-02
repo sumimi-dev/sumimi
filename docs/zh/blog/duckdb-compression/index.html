@@ -172,14 +172,14 @@ DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 最后这一条值得停一下，因为它解释了结果：<strong>引擎替你自己挑的那个方法，不在你拿到的那张菜单上。</strong>
 </p>
 <p>
-<strong>字符串上给你的是两个方法的菜单，而引擎真正用的那个不在菜单上 —— 这就是点名一个方法从来赢不了的原因。</strong>
+<strong>字符串上能写的只有两个方法 —— <code>uncompressed</code> 与 <code>zstd</code> —— 而引擎自己的 <code>DICT_FSST</code> 不在那张菜单上：这就是 <code>browser</code> 那一行差 8.0 倍的原因，也是点名一个方法从来赢不了的原因。</strong>
 </p>
 <h2 id="真正管用的杠杆是时间列的单位不是列里的值">真正管用的杠杆是时间列的单位，不是列里的值</h2>
 <p>
 DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>那一段里值的区间跨度</strong>。机制就这一句，而它带来两个你能动手的后果。
 </p>
 <p>
-<strong>有一处细节要说准：位宽是逐段算的，不是整列算一次。</strong>段是行组里的一段值，<strong>每一段按它自己那一段里的值域定自己的位宽</strong>。段很小：一个行组大约是 122,000 行，在这份流量上一段覆盖的是几分钟的墙上时间。几分钟的微秒大约是 10⁸ 微秒 —— 差不多 27 位；几分钟的毫秒大约是 10⁵ 毫秒 —— 差不多 17 位。下面那张表里的 31.8 位与 21.2 位是<strong>整段历史</strong>的值域定的 —— 那比几分钟宽得多；而这就是为什么位宽不是列的性质，而是每一段里数据的性质。
+<strong>位宽是逐段的，不是整列的：几分钟的流量用毫秒大约要 17 位，用微秒大约要 27 位。</strong>段是行组里的一段值，<strong>每一段按它自己那一段里的值域定自己的位宽</strong>。段很小：一个行组大约是 122,000 行，在这份流量上一段覆盖的是几分钟的墙上时间。几分钟的微秒大约是 10⁸ 微秒 —— 差不多 27 位；几分钟的毫秒大约是 10⁵ 毫秒 —— 差不多 17 位。下面那张表里的 31.8 位与 21.2 位是<strong>整段历史</strong>的值域定的 —— 那比几分钟宽得多；而这就是为什么位宽不是列的性质，而是每一段里数据的性质。
 </p>
 <p>
 <strong>单位是杠杆。</strong> 一毫秒跨的区间比一微秒小一千倍，所以用毫秒存的一列，每个值少要整整十位。
@@ -247,7 +247,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 保留毫秒这个承诺不受影响：<code>TIMESTAMP_MS</code> <em>就是</em>毫秒。变的是<strong>怎么存</strong> —— 而它顺带与 ClickHouse 的 <code>DateTime64(3)</code> 对齐了。
 </p>
 <p>
-<strong>PostgreSQL 与 SQLite 那个定宽的规矩搬不到 DuckDB 上 —— 先弄清楚那个引擎怎么存这一列，再推它有多大。</strong>
+<strong>那句老规矩 ——「DuckDB 的时间列是定宽 8 字节」—— 对 PostgreSQL 与 SQLite 成立，对 DuckDB 不成立。先弄清楚那个引擎具体怎么存这一列，再推它有多大。</strong>
 </p>
 <h2 id="关于这件事要做的三件事">关于这件事要做的三件事</h2>
 <ol>
@@ -256,7 +256,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 <li><strong>设计之前先看引擎到底肯写什么。</strong> 2.0 里 <code>dictionary</code> · <code>fsst</code> · <code>chimp</code> · <code>patas</code> 是只读的，而 <code>DICT_FSST</code> —— 文档里那个选择 —— 根本没法手写。</li>
 </ol>
 <p>
-<strong>别去调压法，改单位；设计之前先看引擎到底肯写哪些方法。</strong>
+<strong>51 列上引擎自己的选择都是最好的；<code>TIMESTAMP_MS</code> 值整个实例的 9.2%；字符串上只有两个方法能写。</strong>
 </p>
 <h2 id="你还能控制的是保留多少历史">你还能控制的是保留多少历史</h2>
 <p>
@@ -281,7 +281,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 <strong>另外两个杠杆在另外两篇里。</strong>行的顺序能省多少盘，在 <a href="/zh/blog/the-sort-key/">排序键那篇</a>；事件属性放哪儿 —— 那通常是一个事件表里更大的那一块 —— 在 <a href="/zh/blog/where-the-properties-live/">属性放哪那篇</a>。
 </p>
 <p>
-<strong>你还能控制的是保留多少历史，那比这一篇里任何一个数都大：每次页面浏览 21 字节对 50 字节，而且它不需要你改一张表。</strong>
+<strong>你还能控制的是保留多少历史，那比这一篇里任何一个数都大：每天 10 000 次页面浏览，一年下来在 DuckDB 独自是 183 MB、开着冷层 77 MB，对 Umami + PostgreSQL 的 5.1 GB。每次页面浏览 21 字节对 50 字节，而且它不需要你改一张表。</strong>
 </p>
 <h2 id="这些数的边界">这些数的边界</h2>
 <ul>
@@ -290,7 +290,7 @@ DuckDB 的时间列是<strong>位打包</strong>的，一段的位宽 = <strong>
 <li>数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 目录里。</li>
 </ul>
 <p>
-<strong>一份数据，一台机器，一个引擎版本 —— 而那几个只读的压法量不了，因为它们写不出来。</strong>
+<strong>一份数据，一台机器，一个引擎版本：2,767,665 行、56 列、999,890 次访问、2,439,233 次页面浏览、DuckDB 2.0.1（macOS / arm64）。而那几个只读的压法量不了，因为它们写不出来。</strong>
 </p>
 <h2 id="现在就用一条查询查出你的时间戳是哪个单位">现在就用：一条查询查出你的时间戳是哪个单位</h2>
 <p>

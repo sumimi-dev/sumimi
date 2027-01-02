@@ -187,11 +187,11 @@
 </p>
 <h2 id="id-rewrite-只要-84-秒贵的是形状">id rewrite 只要 8.4 秒，贵的是形状</h2>
 <p>
-<strong>省下那 202 MB 的 rewrite 只要 8.4 秒</strong>（7,344,377 行）—— 实现上是两个 <code>row_number()</code> 加一个 md5 的前 8 字节。<strong>对要迁移的你来说，只需要知道这一句：它不构成阻碍，不构成停机时间。</strong>
+<strong>形状这一次花掉 163 MB；拿回那 202 MB 的 rewrite 只要 8.4 秒，7,344,377 行。</strong> —— 实现上是两个 <code>row_number()</code> 加一个 md5 的前 8 字节。<strong>对要迁移的你来说，只需要知道这一句：它不构成阻碍，不构成停机时间。</strong>
 </p>
 <pre><code class="language-text">7,344,377 rows in 8.4 seconds</code></pre>
 <p>
-<strong>那个「贵」的变换其实是便宜的那个</strong>。<strong>贵的是形状</strong> —— 而那个我们买得心甘情愿，因为报表永远不用去够第二张表。所以真正该问的从来不是「rewrite 划不划算」，而是「形状本来该不该是那样」。
+<strong>改形状是入场费：报表永远不用去够第二张表，而行序加上 id rewrite 拿回 335 MB，对上改形状花掉的 163 MB。</strong> 那个「贵」的变换其实是便宜的那个；<strong>贵的是形状 </strong> —— 而那个我们买得心甘情愿。所以真正该问的从来不是「rewrite 划不划算」，而是「形状本来该不该是那样」。
 </p>
 <p>
 <strong>迁移里贵的是形状，不是 rewrite —— 730 万行 8.4 秒，所以挡住你的从来不会是 rewrite。</strong>
@@ -254,7 +254,7 @@
 <li><strong><code>session_id</code> 被换成了另一个值，但不是随机的</strong> —— 实现细节是：<strong>它是 umami 那个 session id 的 md5 的前 8 个字节</strong>（不是我们自己的哈希办法）。<strong>对你的意义是：同一个访客在迁移前后仍然是对得上的</strong>（因为它是从同一个原值算出来的，不是新编的），<strong>但它跟 umami 那个值本身不是一一对应的</strong> —— 要跟 umami 的账对上，得自己重算那个 md5。</li>
 </ul>
 <p>
-<strong>重写后的 id 属于这个实例：session 那一半能拿 umami 的原值重算出来，event 与 visit 那两半不能 —— 所以要跟 umami 的账对上，那张映射表得自己造。</strong>
+<strong>重写后的 id 属于这个实例，而只有 <code>session_id</code> 能对回去 —— 它是 umami 那个原值的 md5 的前 8 个字节 —— 所以要拿 umami 的快照，在搬之前拿，不是搬之后。</strong><code>event_id</code> 与 <code>visit_id</code> 那两半造不出来，所以要跟 umami 的账对上，那张映射表得自己造。
 </p>
 <h2 id="怎么搬-一条命令">怎么搬 —— 一条命令</h2>
 <p>
@@ -274,7 +274,7 @@
 <strong>迁移是单向的</strong>：id 被重写了，所以<strong>没有「退回去」这一步</strong> —— 退路是 <strong>umami 自己那份快照</strong>（迁移前先备份）。
 </p>
 <p>
-<strong>整件事就是一条命令，它直接去读你的 umami 库 —— 但先拿一份 umami 自己的快照，因为 id 被重写了，没有退路。</strong>
+<strong>一条命令，它直接去读你的 umami 库，八个站、730 万行、55 秒，umami 全程照常服务 —— 但 id 被重写了，没有退路，所以先拿一份 umami 自己的快照。</strong>
 </p>
 <h2 id="你可以自己查什么-以及该做什么决定">你可以自己查什么 —— 以及该做什么决定</h2>
 <p>
@@ -315,6 +315,9 @@
 <p>
 <strong>三个比法，不是一个：43% 是表对表，41.8 倍与 57.5 倍是活的库对活的库 —— 每个数都要对着它量的那个东西读。</strong>
 </p>
+<p>
+<strong>属性是这次量测唯一没能验的一项：那个库的 <code>event_data</code> 是 0 行，所以搬完自己核一遍。</strong>
+</p>
 <h2 id="现在就开始-搬一份副本称一称">现在就开始 —— 搬一份副本，称一称</h2>
 <p>
 与其要我的那个数，不如要你自己库上的那个数；最快的办法是搬一份副本，然后称一称。先拿一份 umami 自己的快照，然后跑：
@@ -330,7 +333,7 @@ sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code></pre>
 它读你的源库、算好形状、把行写成实例冷层里的 Iceberg 表，再打印一份摘要 —— 我们量过的那份库是<strong>八个站、730 万行、55 秒</strong>，而 umami 在整个过程中照常服务。搬完你在盘上看到的那个数，就是你以后要一直带着的那个数。
 </p>
 <p>
-<strong>现在就开始：先拿一份 umami 的快照，对着副本跑一次迁移，把两个数称一称 —— 我们量过的那份库花了 55 秒，而迁移期间 umami 照常服务。</strong>
+<strong>先拿一份 umami 的快照，对着副本跑一次迁移，把结果称一称：八个站、730 万行花了 55 秒，在冷层里落成 310 MB。我们量过的那份库迁移期间 umami 照常服务。</strong>
 </p>
     </article>
 

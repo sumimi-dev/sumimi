@@ -73,10 +73,8 @@ than the reshape cost** — 202 MB. **All three are computed from the four
 states in that table** (397.6 → 560.7 → 427.7 → 225.6 MB), not measured one
 at a time.
 
-#
-The same rows, the same format, and more columns from us: 43% smaller, 51
-columns against umami's 26.
-
+**The same rows, the same format, and more columns from us: 43% smaller, 51
+columns against umami's 26.**
 
 ### Step one, the shape: it makes the database bigger
 
@@ -93,10 +91,8 @@ it is the price of our shape:
 **Our shape is bigger**: a report never has to reach for a second table. The
 price has to be paid back twice over, and it is.
 
-#
-The expensive part of a migration is the shape, not the rewrite — 7.3 million
-rows in 8.4 seconds, so the rewrite is never what stops you.
-
+**The expensive part of a migration is the shape, not the rewrite — 7.3
+million rows in 8.4 seconds, so the rewrite is never what stops you.**
 
 ### Step two, the row order: it takes the money back
 
@@ -116,11 +112,9 @@ compress** — a high-cardinality text column only compresses when the values
 that repeat sit next to each other. **And the same trick works on our cold
 tier's shards.**
 
-#
-The imported rows land in the cold tier as a standard Iceberg table — so your
-reports read across two places, and the cold-tier reads measure slower (a
-summary goes from 87 ms to 114 ms).
-
+**The imported rows land in the cold tier as a standard Iceberg table — so
+your reports read across two places, and the cold-tier reads measure slower (a
+summary goes from 87 ms to 114 ms).**
 
 ### Step three, the ids: the saving
 
@@ -163,11 +157,9 @@ smaller of the two. **Use the 202 MB when you ask "how much smaller is the
 file", and the 29.59 bytes a row when you ask "how much smaller are the
 ids".**
 
-#
-Against umami's live database, the same rows are 41.8× smaller in our cold
+**Against umami's live database, the same rows are 41.8× smaller in our cold
 tier and 57.5× smaller as a Parquet file — and the panel numbers come out
-identical.
-
+identical.**
 
 ### The net: 43% smaller than umami, with 51 columns to its 26
 
@@ -178,20 +170,18 @@ two sides hold the same thing.
 
 ## The id rewrite takes 8.4 seconds — the shape is what costs
 
-**The rewrite that produces the 202 MB saving takes 8.4 seconds** for
-7,344,377 rows — the implementation is two `row_number()`s and the first 8 bytes of an
-md5. **The rewrite does not get in the way; it is not your downtime.**
+**The shape costs 163 MB once; the rewrite that recovers 202 MB takes 8.4
+seconds for 7,344,377 rows.** The implementation is two `row_number()`s and the first 8
+bytes of an md5. **The rewrite does not get in the way; it is not your
+downtime.**
 
 ```text
 7,344,377 rows in 8.4 seconds
 ```
 
-**The supposedly expensive transformation is the cheap one.** What was
-expensive was the **shape** — and we paid it knowingly, because the reports
-never have to reach for a second table. So the useful question is never "can
-we afford to rewrite the ids" — it is "should the shape have been different".
-
-
+**The reshape is the price of admission: a report never has to reach for a
+second table, and the row order plus the id rewrite take 335 MB back against
+the 163 MB the reshape cost.**
 
 ## Where the imported rows land — the cold tier, not the hot file
 
@@ -218,7 +208,6 @@ than it would be with everything in the hot tier — **the reads of the cold
 tier measure slower** (a summary goes from 87 ms to 114 ms). The whole thing
 is one command, and it reads your umami database directly — but take umami's
 own snapshot first, because the ids are rewritten and there is no way back.
-
 
 ## What the same data weighs against umami's live database — 41.8× smaller
 
@@ -253,7 +242,6 @@ worth on their own.
 the three checks costs anything: where the rows land, whether the numbers
 match item by item, and what the backup should be — then run the command.
 
-
 ## Expect about 310 MB
 
 **The 310 MB is what the import produces, because the import path writes ZSTD
@@ -262,7 +250,6 @@ same way the shards we write ourselves are. **So expect roughly 310 MB for
 that database, not more.** Three comparisons, not one: 43% is table against
 table, 41.8× and 57.5× are live database against live database — read every
 number against the thing it measures.
-
 
 ## What the rewrite costs, said plainly
 
@@ -292,10 +279,10 @@ Four things to know before you rely on the rewritten ids.
   umami's own value** — to reconcile against umami's books, you recompute the
   md5 yourself.
 
-**The rewritten ids belong to this instance: the session side can be
-recomputed from umami's own value, the event and visit sides cannot — so if
-you need to reconcile against umami's books, you rebuild that mapping
-yourself.**
+**Only `session_id` can be lined up again — it is the first 8 bytes of the md5 of
+umami's own value — so take umami's snapshot before the move, not after.**
+The `event_id` and `visit_id` sides cannot be lined up again: if you need to reconcile
+against umami's books, you rebuild that mapping yourself.
 
 ## How to do the move in one command
 
@@ -330,17 +317,14 @@ snapshot, stop umami yourself first.
 step** — the way back is **umami's own snapshot** (take a backup before you
 start).
 
-**The whole move is one command that reads your umami database directly — but
-take umami's own snapshot first, because the ids are rewritten and there is no
-way back.**
+**One command, 55 seconds for eight sites and 7.3M rows, umami serving
+throughout — but the ids are rewritten and there is no way back.**
 
 ## What you can check yourself — and what to decide
 
 This post is for people about to do it, so here are three things: **how to
 tell which case you are in, what to verify afterwards, and what decision to
 make.**
-
-#
 
 ### One · where my database will land
 
@@ -352,8 +336,6 @@ make.**
   cold tier regardless of the sealing job.
 - **How many rows you have** — the row counts of your umami `session` and `website_event` tables
   are what it will weigh.
-
-#
 
 ### Two · what to verify afterwards
 
@@ -371,8 +353,6 @@ make.**
   umami database had zero rows in `event_data`). **If your database has properties,
   verify them after the move** — it is the one thing most worth checking
   yourself.
-
-#
 
 ### Three · what to decide
 
@@ -422,6 +402,9 @@ command.**
 - The method is written up in [version by version](/blog/version-by-version/); the raw output is in the [`benchmarks`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks) folder of the
   public repository.
 
+**The properties are the one thing this measurement could not check: that
+database had zero rows in `event_data`, so verify them yourself after the move.**
+
 ## Start now — move a copy and weigh the result
 
 If you would rather have the number for your own database than for mine, the
@@ -444,8 +427,9 @@ measured here that was **eight sites, 7.3M rows, 55 seconds**, and umami
 kept serving throughout. The disk number you get afterwards is the number you
 will keep.
 
-**Start now: take umami's snapshot, run the migration against a copy, and
-weigh the two.**
+**Take umami's snapshot, run the migration against a copy, and weigh it:
+eight sites and 7.3M rows took 55 seconds and produced 310 MB in the cold
+tier.**
 
 ---
 

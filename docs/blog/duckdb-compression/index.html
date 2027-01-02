@@ -112,7 +112,7 @@ It reads like the handle you need when a table is too big. The measurements belo
 The dataset is one event table — <strong>56 columns</strong> of strings (paths, titles, referrers), UUIDs, timestamps, a handful of doubles and some maps — with <strong>2,767,665 rows</strong>, on one machine running DuckDB 2.0.1 (macOS / arm64). Of the 56 columns, <strong>51 can take more than one writable method</strong>, so those 51 are the ones a comparison can cover.
 </p>
 <p>
-# The syntax is real, the knob is not: on the 51 columns that can be compared, the one the engine picks by itself is the best one.
+<strong>The syntax is real, the knob is not: on the 51 columns that can be compared, the one the engine picks by itself is the best one.</strong>
 </p>
 <h3 id="what-the-baseline-means-here">What "the baseline" means here</h3>
 <p>
@@ -169,14 +169,14 @@ The reason is the menu. The syntax is there; the accepted list of methods the en
 That last point is worth sitting with, because it explains the result: the method the engine reaches for on your behalf is not on the menu you are given.
 </p>
 <p>
-<strong>You are given a menu of two on strings, and the method the engine actually picks is not on it — which is why naming a method never won.</strong>
+<strong>Only two methods are writable on a string — <code>uncompressed</code> and <code>zstd</code> — and the engine's own <code>DICT_FSST</code> is not on the menu, which is why the <code>browser</code> gap is 8.0×.</strong>
 </p>
 <h2 id="the-lever-that-does-work-is-the-unit-of-your-timestamps-not-the-values-inside-them">The lever that does work is the unit of your timestamps, not the values inside them</h2>
 <p>
 DuckDB's timestamp columns are <strong>bit-packed</strong>, and the width of a segment is <strong>the range of values inside it</strong>. That is the whole mechanism, and it has two consequences you can act on.
 </p>
 <p>
-<strong>One detail worth being precise about: the width is computed segment by segment, not for the whole column.</strong> A segment is a chunk of a row group's values, and <strong>each segment gets its own width from the range of the values inside that segment</strong>. The ranges are small: a row group holds on the order of 122,000 rows, and on this traffic one segment covers a few minutes of wall-clock time. A few minutes of microseconds is about 10⁸ microseconds — roughly 27 bits — and a few minutes of milliseconds is about 10⁵ milliseconds — roughly 17 bits. The 31.8 bits and 21.2 bits in the table below come from the range of the <strong>whole history</strong>, which is far wider than a few minutes — and that is why the width is not a property of the column but of the data inside each segment.
+<strong>The width is per segment, not per column: a few minutes of traffic needs roughly 17 bits in milliseconds against 27 in microseconds.</strong> A segment is a chunk of a row group's values, and <strong>each segment gets its own width from the range of the values inside that segment</strong>. The ranges are small: a row group holds on the order of 122,000 rows, and on this traffic one segment covers a few minutes of wall-clock time. A few minutes of microseconds is about 10⁸ microseconds, and a few minutes of milliseconds is about 10⁵ milliseconds. The 31.8 bits and 21.2 bits in the table below come from the range of the <strong>whole history</strong>, which is far wider than a few minutes — and that is why the width is not a property of the column but of the data inside each segment.
 </p>
 <p>
 <strong>The unit is the lever.</strong> A millisecond spans a thousand times less range than a microsecond, so a column stored in milliseconds needs ten whole bits less per value.
@@ -241,7 +241,7 @@ The mistake had a mechanism worth naming, because it is easy to repeat: the fixe
 A promise of millisecond resolution is unaffected: <code>TIMESTAMP_MS</code> <em>is</em> milliseconds. What changes is how it is stored — and it happens to line up with ClickHouse's <code>DateTime64(3)</code>.
 </p>
 <p>
-<strong>PostgreSQL and SQLite store timestamps in fixed-width fields; DuckDB bit-packs them, so the unit decides the width.</strong>
+<strong>The old rule — "DuckDB timestamps are fixed-width 8 bytes" — was true for PostgreSQL and SQLite and false for DuckDB.</strong>
 </p>
 <h2 id="three-things-to-do-about-it">Three things to do about it</h2>
 <ol>
@@ -250,7 +250,7 @@ A promise of millisecond resolution is unaffected: <code>TIMESTAMP_MS</code> <em
 <li><strong>Check what the engine will actually write before you design around the syntax.</strong> In 2.0 the methods <code>dictionary</code>, <code>fsst</code>, <code>chimp</code> and <code>patas</code> are read-only, and <code>DICT_FSST</code> — the choice you see in the docs — cannot be written by hand at all.</li>
 </ol>
 <p>
-<strong>The codec is not worth tuning; the unit is, and the writable method list is worth reading before you design around the syntax.</strong>
+<strong>On 51 of 51 columns the engine's own pick was best; <code>TIMESTAMP_MS</code> is worth 9.2% of the instance; only two methods are writable on a string.</strong>
 </p>
 <h2 id="what-you-can-still-control-how-much-history-you-keep">What you can still control: how much history you keep</h2>
 <p>
@@ -275,7 +275,7 @@ Which is another way of saying what the timestamp unit is worth: <strong>9.2%</s
 <strong>Two more levers are in the other articles.</strong> How much disk the row order saves is in <a href="/blog/the-sort-key/">the sort key</a>; where the event properties live — and that is usually the bigger part of an event table — is in <a href="/blog/where-the-properties-live/">where the properties live</a>.
 </p>
 <p>
-<strong>How much history you keep is a bigger lever than any number in this post: 21 bytes per page view against 50, and it needs no schema change.</strong>
+<strong>At 10 000 page views a day the history costs 183 MB a year on DuckDB alone and 77 MB with the cold tier on, against 5.1 GB on Umami + PostgreSQL.</strong>
 </p>
 <h2 id="what-these-numbers-do-and-do-not-cover">What these numbers do and do not cover</h2>
 <ul>
@@ -284,7 +284,7 @@ Which is another way of saying what the timestamp unit is worth: <strong>9.2%</s
 <li>The numbers and the raw output are in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> folder of the public repository.</li>
 </ul>
 <p>
-<strong>Every number here comes from one dataset on one machine; the read-only methods were not measured because they cannot be written.</strong>
+<strong>One dataset: 2,767,665 rows, 56 columns, 999,890 visits, 2,439,233 page views, DuckDB 2.0.1 (macOS / arm64).</strong>
 </p>
 <h2 id="start-now-one-query-tells-you-which-unit-your-timestamps-are-on">Start now: one query tells you which unit your timestamps are on</h2>
 <p>
@@ -311,7 +311,7 @@ duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duck
 <li><strong>Do not truncate timestamps.</strong> It saves exactly nothing, and it costs you the precision your users were promised.</li>
 </ul>
 <p>
-<strong>Start now: run that one query against one of your per-site files and read the unit out of the type name.</strong>
+<strong>Run that one query against one of your per-site files and read the unit out of the type name.</strong>
 </p>
     </article>
 

@@ -98,7 +98,7 @@
 <li><strong>Where it stands:</strong> the cause is confirmed, the cost is measured, the fix is decided, and <strong>none of it is in a release yet</strong>; the tracking issue and the acceptance list are in <a href="https://github.com/sumimi-dev/duckdbx/issues/3">duckdbx #3</a>.</li>
 </ul>
 <p>
-<strong>This one is written for downstream linkers</strong> — the people who link our prebuilt engine package. If you are running the product yourself, our own macOS build is already verified (the third bullet above) and this article does not apply to you.
+<strong>This one is for the people who ship the binary, not the ones who run the service.</strong> If you link our prebuilt engine package, the <code>minos</code> it declares and the C++ runtime it needs are your problem. If you only run the product, our own macOS build is already verified (the third bullet above) and this article does not apply to you.
 </p>
 <h2 id="one-command-reproduces-it-what-a-program-that-will-not-start-looks-like">One command reproduces it: what a program that will not start looks like</h2>
 <p>
@@ -128,7 +128,7 @@ Both architectures behaved the same way: arm64 failed natively, x86_64 failed un
 </p>
 <h2 id="three-layers-one-cause-the-missing-symbol-the-runtime-borrowed-from-the-wrong-place-the-floor-that-got-away">Three layers, one cause: the missing symbol, the runtime borrowed from the wrong place, the floor that got away</h2>
 <p>
-# <strong>Three layers, one cause: the package links the host's runtime, and the host's runtime decides the oldest macOS it runs on.</strong> The <code>minos 15.0</code> the package writes is not the version it can actually run on — a build machine is newer than the user's, and that hides a whole class of defects.
+<strong>Three layers, one cause: the package links the host's runtime, and the host's runtime decides the oldest macOS it runs on.</strong> The <code>minos 15.0</code> the package writes is not the version it can actually run on — a build machine is newer than the user's, and that hides a whole class of defects.
 </p>
 <h3 id="one-the-engine-depends-on-a-symbol-macos-15-does-not-provide">One: the engine depends on a symbol macOS 15 does not provide</h3>
 <p>
@@ -139,9 +139,6 @@ DuckDB is written in C++. The engine archive carries <strong>66 undefined refere
 <p>
 Both the arm64 and the x86_64 archive have 66. The macOS 26 and 27 SDKs export the symbol; the macOS 15 runtime does not. Being an internal symbol of libc++, it draws no complaint at compile time — the copy is missing at run time.
 </p>
-<p>
-#
-</p>
 <h3 id="two-the-link-configuration-borrows-the-hosts-runtime">Two: the link configuration borrows the host's runtime</h3>
 <p>
 The package's <code>link.txt</code> lists the two archives, and the C++ runtime is added by the crate's build script (<code>cargo:rustc-link-lib=dylib=c++</code> on macOS) — that is, <strong>dynamically linked against the host system's runtime</strong>.
@@ -149,22 +146,19 @@ The package's <code>link.txt</code> lists the two archives, and the C++ runtime 
 <p>
 This is not a missing line: the <code>-lc++</code> is in the reproduction above and it still crashes. The question is where that runtime comes from. The libc++ of macOS 15 does not have <code>std::__1::__hash_memory</code>; the one in macOS 26 and 27 does. Whether the downstream developer chose it or not, they end up with the host's copy.
 </p>
-<p>
-# Shipping the runtime costs 408 KB on the package (about 3%), leaves the product unchanged, involves no licence, and puts the older systems back in reach.
-</p>
 <h3 id="three-so-the-package-no-longer-decides-how-old-a-macos-it-runs-on">Three: so the package no longer decides how old a macOS it runs on</h3>
 <p>
 The engine is not at fault; the runtime is the variable. The oldest macOS this package works on is in fact decided by the C++ runtime on the downstream machine, not by the <code>minos 15.0</code> the package advertises. The failure looked like a version problem and was a link configuration problem.
 </p>
 <p>
-# <strong>Look at the deployment target first, then the SDK, then run it once on the old system — one virtual machine is enough.</strong>
+<strong>Look at the deployment target first, then the SDK, then run it once on the old system — one virtual machine is enough.</strong>
 </p>
 <h3 id="four-why-our-ci-did-not-catch-it">Four: why our CI did not catch it</h3>
 <p>
 Our macOS products are cross-compiled on Linux with zig, and zig links its own libc++ statically. The internal build path and the downstream build path are not the same path: the first runs on macOS 15, the second does not. CI verified the first.
 </p>
 <p>
-<strong>The <code>minos 15.0</code> a package declares is not the version it actually runs on — and a build machine newer than your users' machines hides a whole class of defects.</strong>
+<strong>Our macOS products are cross-compiled on Linux with zig, which links its own libc++ statically — CI verified a path the downstream never takes; the failure appeared on a macOS 15.7.7 machine.</strong> A build machine newer than your users' machines hides a whole class of defects, and the <code>minos 15.0</code> a package declares is not the version it actually runs on.
 </p>
 <h2 id="macos-15-looks-old-and-it-is-the-version-we-support">macOS 15 looks old, and it is the version we support</h2>
 <div class="table-wrap">
@@ -221,7 +215,7 @@ The pipeline improvement goes with it. <strong>Every package passes a seven-step
 <strong>The machine decides how much of it it can do</strong>: a machine with the target's toolchain can <em>link</em> (steps 2, 4, 6); only the target's machine can <em>run</em> it (steps 3, 5). A Linux builder cannot run macOS binaries, so the two macOS packages shipped with five of the seven steps done. A macOS 15.7 virtual machine now runs both, and the next release of the macOS packages is the first to complete all seven.
 </p>
 <p>
-<strong>Shipping the runtime costs 408 KB on the package (about three percent), leaves the product unchanged, involves no licence, and puts the older systems back in reach.</strong>
+<strong>The package grows by 408 KB — 3,181,174 B of archives, 408,040 B after xz — about 3% of a 13.6 MB package, and the product that links it barely moves.</strong>
 </p>
 <h2 id="two-commands-tell-you-whether-your-binary-is-affected">Two commands tell you whether your binary is affected</h2>
 <pre><code class="language-bash">otool -L your-binary | grep libc++      # output: it borrows the system C++ runtime
@@ -238,7 +232,7 @@ Only when both commands print nothing is the runtime inside the binary. Then che
 dyld's "built for macOS 27.3 which is newer than running OS" names the <strong>minos</strong>, not the sdk, and it is a note rather than a refusal — what stopped the program was the missing runtime symbol. A binary built with an explicit <code>-mmacosx-version-min=15.0</code> does not get that note at all.
 </p>
 <p>
-<strong>Read <code>minos</code> first, then <code>sdk</code>; then run the binary once on an old system — a virtual machine is enough, and that is the machine we found this on.</strong>
+<strong><code>minos</code> is the deployment target and <code>sdk</code> what it was compiled against; dyld's "built for macOS 27.3 which is newer than running OS" names the <code>minos</code>, and it is a note, not the refusal.</strong>
 </p>
 <h2 id="do-this-now-two-ways-no-need-to-wait">Do this now: two ways, no need to wait</h2>
 <p>

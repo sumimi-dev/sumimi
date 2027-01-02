@@ -19,8 +19,9 @@ lede: **On macOS 15 a program can fail before it starts, and the error does not 
   is decided, and **none of it is in a release yet**; the tracking issue and
   the acceptance list are in [duckdbx #3](https://github.com/sumimi-dev/duckdbx/issues/3).
 
-**This one is written for downstream linkers** — the people who link our
-prebuilt engine package. If you are running the product yourself, our own
+**This one is for the people who ship the binary, not the ones who run the
+service.** If you link our prebuilt engine package, the `minos` it declares and
+the C++ runtime it needs are your problem. If you only run the product, our own
 macOS build is already verified (the third bullet above) and this article does
 not apply to you.
 
@@ -62,13 +63,10 @@ before you look at your own code.**
 
 ## Three layers, one cause: the missing symbol, the runtime borrowed from the wrong place, the floor that got away
 
-#
 **Three layers, one cause: the package links the host's runtime, and the
 host's runtime decides the oldest macOS it runs on.** The `minos 15.0` the package
 writes is not the version it can actually run on — a build machine is newer
 than the user's, and that hides a whole class of defects.
-
-
 
 ### One: the engine depends on a symbol macOS 15 does not provide
 
@@ -85,8 +83,6 @@ Both the arm64 and the x86_64 archive have 66. The macOS 26 and 27 SDKs export
 the symbol; the macOS 15 runtime does not. Being an internal symbol of libc++,
 it draws no complaint at compile time — the copy is missing at run time.
 
-#
-
 ### Two: the link configuration borrows the host's runtime
 
 The package's `link.txt` lists the two archives, and the C++ runtime is added by the
@@ -98,12 +94,6 @@ crashes. The question is where that runtime comes from. The libc++ of macOS 15
 does not have `std::__1::__hash_memory`; the one in macOS 26 and 27 does. Whether the downstream
 developer chose it or not, they end up with the host's copy.
 
-#
-Shipping the runtime costs 408 KB on the package (about 3%), leaves the
-product unchanged, involves no licence, and puts the older systems back in
-reach.
-
-
 ### Three: so the package no longer decides how old a macOS it runs on
 
 The engine is not at fault; the runtime is the variable. The oldest macOS this
@@ -111,10 +101,8 @@ package works on is in fact decided by the C++ runtime on the downstream
 machine, not by the `minos 15.0` the package advertises. The failure looked like a
 version problem and was a link configuration problem.
 
-#
 **Look at the deployment target first, then the SDK, then run it once on the
 old system — one virtual machine is enough.**
-
 
 ### Four: why our CI did not catch it
 
@@ -123,9 +111,11 @@ libc++ statically. The internal build path and the downstream build path are
 not the same path: the first runs on macOS 15, the second does not. CI
 verified the first.
 
-**The `minos 15.0` a package declares is not the version it actually runs on — and a
-build machine newer than your users' machines hides a whole class of
-defects.**
+**Our macOS products are cross-compiled on Linux with zig, which links its
+own libc++ statically — CI verified a path the downstream never takes; the
+failure appeared on a macOS 15.7.7 machine.** A build machine newer than your
+users' machines hides a whole class of defects, and the `minos 15.0` a package declares
+is not the version it actually runs on.
 
 ## macOS 15 looks old, and it is the version we support
 
@@ -192,9 +182,8 @@ macOS packages shipped with five of the seven steps done. A macOS 15.7 virtual
 machine now runs both, and the next release of the macOS packages is the first
 to complete all seven.
 
-**Shipping the runtime costs 408 KB on the package (about three percent),
-leaves the product unchanged, involves no licence, and puts the older systems
-back in reach.**
+**The package grows by 408 KB — 3,181,174 B of archives, 408,040 B after xz —
+about 3% of a 13.6 MB package, and the product that links it barely moves.**
 
 ## Two commands tell you whether your binary is affected
 
@@ -220,8 +209,9 @@ dyld's "built for macOS 27.3 which is newer than running OS" names the
 stopped the program was the missing runtime symbol. A binary built with an
 explicit `-mmacosx-version-min=15.0` does not get that note at all.
 
-**Read `minos` first, then `sdk`; then run the binary once on an old system — a
-virtual machine is enough, and that is the machine we found this on.**
+**`minos` is the deployment target and `sdk` what it was compiled against; dyld's
+"built for macOS 27.3 which is newer than running OS" names the `minos`, and it is
+a note, not the refusal.**
 
 ## Do this now: two ways, no need to wait
 

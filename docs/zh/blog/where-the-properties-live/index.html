@@ -166,10 +166,13 @@ EAV 表有一个非常好的性质：<strong>它是窄的。</strong> 读一个�
 <li><strong>它大</strong>：属性那部分是 <strong>13,880,845 B</strong>，而同样的属性放进三个 map 列是 <strong>375,063 B</strong> —— <strong>小 97%</strong>。</li>
 </ol>
 <p>
+<strong>带走这一句：400 万行时 EAV 的 join 峰值是 133.2 MiB，没有 join 时是 39.0 MiB；而它被写两遍 —— 事件行与属性行。</strong>
+</p>
+<p>
 <strong>它没有被扔掉。</strong>EAV 表<strong>留着，将来作为派生视图的来源</strong>（umami 就是那么做的 —— <code>event_data_pivot_mv</code>）—— <strong>只是我们那一层要保住类型，而 umami 那一层不保类型</strong>。
 </p>
 <p>
-<strong>带走这一句：EAV 表不是存的那一层 —— 它是一个以后要派生出来的视图，而它真正的价钱是那份盘与那个 join 的内存。</strong>
+<strong>带走这一句：EAV 表赢下全部七个读，却还是输 —— 盘上 13,880,845 B 对 375,063 B，而那个 join 的峰值是 133.2 MiB，没有 join 时是 39.0 MiB。它仍然是一个以后要派生出来的视图，不是你存数据的那一层。</strong>
 </p>
 <h2 id="盘上-map-与数组打平写上-map-赢">盘上 map 与数组打平，写上 map 赢</h2>
 <p>
@@ -242,7 +245,7 @@ EAV 表有一个非常好的性质：<strong>它是窄的。</strong> 读一个�
 </table>
 </div>
 <p>
-<strong>带走这一句：盘上 map 与数组打平，写上 map 赢 —— 写 NULL 而不是空 map；在 ClickHouse 上给 map 配上 ZSTD(3)，它也比数组小 1.7 倍。</strong>
+<strong>带走这一句：空 map 每行都要付：三个空列一百万行要 6.31 s；NULL 快 33%（13.17 → 8.82 s），而 <code>ZSTD(3)</code> 把 ClickHouse 上的 map 带到 559,022 B，对上数组的 946,181 B。盘上 map 与数组打平，写上 map 赢 —— 配了 codec 的 map 在 ClickHouse 上也比数组小 1.7 倍。</strong>
 </p>
 <h2 id="为何是三个类型的-map以及它让-sql-用户付了什么">为何是三个类型的 map，以及它让 SQL 用户付了什么</h2>
 <p>
@@ -268,7 +271,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <strong>如果你自己手写 SQL，这条理由才是决定性的：</strong> 存成数字的数才能与数字比。<code>props_number['price'] &gt; 100</code> 是一次真的比较 —— 它会把价格写成 <code>"100,00"</code> 或 <code>"100 USD"</code> 的那些行排除掉，而字符串比较根本做不到这件事。用一个装字符串的 map 时，<code>props_string['price'] &gt; '100'</code> 比的是<em>文本</em>，而且会把 <code>"9"</code> 和 <code>"1000"</code> 一起算进来，以一种你没想到的方式。<strong>保住类型就是这么个道理 —— 不管那个查询是人写的还是 agent 写的。agent 是一个理由，「类型比较」是那个在读者是你的时候仍然站得住的理由。</strong>
 </p>
 <p>
-<strong>我们的取舍是类型</strong>：我们保住类型，所以 SQL 用户得知道类型，因为主要消费者是 agent。<strong>他们的取舍是值</strong>：他们的值是字符串，所以 SQL 用户不用知道 —— 而 agent 拿到的是字符串。
+<strong>那份麻烦是每种类型一行 SQL —— <code>props_number['price'] &gt; 100</code> 与 <code>props_string['plan'] = 'pro'</code> 是两个问题 —— 换来的是「数还是数」。</strong> 我们保住类型，所以 SQL 用户得知道类型，因为主要消费者是 agent。<strong>他们的取舍是值</strong>：他们的值是字符串，所以 SQL 用户不用知道 —— 而 agent 拿到的是字符串。
 </p>
 <p>
 <strong>而引擎之间对缺键并不一致。</strong> ClickHouse 返回 <strong>0</strong> 而不是 NULL，而这有一句要说准的话：<strong>缺 key 的行在数值比较下被正确排除</strong> —— 它回来是 <code>0</code>，而 <code>0 &gt; 100</code> 是假 —— <strong>但在 <code>= 0</code>、<code>IS NULL</code> 以及任何存在性判断下会出错。</strong>所以在 ClickHouse 上过滤得先写 <code>mapContains(props_number, 'price')</code>（那个有测试守着，所以它不会悄悄地坏掉）：
@@ -281,7 +284,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 而 PostgreSQL 的 <code>JSONB</code> <strong>丢掉类型</strong>，GIN 索引只帮 containment，<strong>帮不了值的比较</strong> —— 那是 PG 的价钱，也是「把属性存成一份 JSON 文档、而不是三个带类型的列」这一件事的价钱。
 </p>
 <p>
-<strong>带走这一句：三个带类型的 map 要让 SQL 用户费点劲，而它换来的是一个「按数比较」的数字 —— 不管读者是 agent 还是你，这条理由都站得住。</strong>
+<strong>带走这一句：<code>props_number['price'] &gt; 100</code> 是数与数的比较，会把价格写成 <code>"100,00"</code> 的那些行排除掉；<code>props_string['price'] &gt; '100'</code> 比的是文本，会把 <code>"9"</code> 一起算进来。三个带类型的 map 要让 SQL 用户费点劲 —— 而不管读者是 agent 还是你，这条理由都站得住。</strong>
 </p>
 <h2 id="一个整数答两个问题而取值范围是-03">一个整数答两个问题，而取值范围是 0–3</h2>
 <p>
@@ -318,7 +321,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <strong>还有一句关于那个取值范围</strong>：在早期版本里它有一阵子停在 {0, 1} —— boolean 在盘上赢（热层 0.109 对 0.216 B/行），而整数只在筛选上赢（1.10 对 1.50 ms，差在噪声的边缘）。所以<strong>判据不是「它能取多少个值」，是「以后会不会长大」</strong>，而迁移是<strong>无损的</strong>（TRUE → 1，FALSE → 0），所以类型那件事什么时候改都来得及。
 </p>
 <p>
-<strong>带走这一句：将来要被筛的标志必须自己一列、取值范围要小；而将来要装位的那一列，必须在那些位之前就存在 —— 否则 <code>NULL &amp; 8</code> 会悄悄把你的历史弄丢。</strong>
+<strong>带走这一句：<code>(x &amp; 3) = 2</code> 要 1.42 ms，<code>x = 2</code> 要 1.03 ms —— 慢 38% —— 所以被筛的那一维必须自己一列、取值范围要小，而 <code>props_mask</code> 必须在那些位之前就存在（<code>NULL &amp; 8</code> 是 NULL，不是 0，所以那个位测试会悄悄把你的历史弄丢）。</strong>
 </p>
 <h2 id="能带走的四件事">能带走的四件事</h2>
 <ol>
@@ -328,7 +331,7 @@ props_string['price'] &gt; '100'   -- 文本与文本的比较</code></pre>
 <li><strong>将来要被筛的标志，必须是自己一列、取值范围要小</strong>，而将来要装位的那一列，<strong>必须在那些位之前就存在</strong> —— 否则 <code>NULL &amp; 8</code> 会悄悄把你的历史弄丢。<strong>这两条都只有在你已经有第二层要加速时才划算。</strong></li>
 </ol>
 <p>
-<strong>带走这一句：把属性内联、把类型留住、给标志自己一列 —— EAV 表是一个以后再派生的视图，不是你存数据的那张表。</strong>
+<strong>带走这一句：把属性内联：13,880,845 B → 375,063 B（−97.3%），一次写入请求而不是两次，属性过滤 0.6 → 6.5 ms。把类型留住、给标志自己一列 —— EAV 表是一个以后再派生的视图，不是你存数据的那张表。</strong>
 </p>
 <h2 id="这些数的边界">这些数的边界</h2>
 <p>
@@ -385,7 +388,7 @@ du -sh sumimi/data.duckdb.sites/    # 数据目录：每个站一个文件</code
 <pre><code class="language-bash">sumimi events
 sumimi config</code></pre>
 <p>
-<strong>现在就跑：对着自己的实例跑那两条命令，再看一眼自己的表结构，然后决定你的属性表是一张你要查的表，还是一张你不再查的表。</strong>
+<strong><code>sumimi events</code> 看原始行，<code>sumimi config</code> 打印生效的表结构 —— 属性要是已经是内联的，就没有什么可搬的。现在就跑：对着自己的实例跑那两条命令，再看一眼自己的表结构，然后决定你的属性表是一张你要查的表，还是一张你不再查的表。</strong>
 </p>
     </article>
 

@@ -128,7 +128,7 @@ On Debian 12 — glibc 2.36 — the C++ lines go away and one line is left:
 <strong>Nothing here is about your code.</strong> The program never reached its first instruction: the dynamic loader could not find the symbols it was linked against. Both architectures behaved the same way — the <code>aarch64</code> build wants the same versions of the same libraries.
 </p>
 <p>
-<strong>When you see a <code>version 'GLIBC_2.3x' not found</code> before your program prints anything, look at what the binary was linked against, not at what your code does.</strong>
+<strong>The loader refused before the first instruction: <code>objdump -T</code> names the glibc version the binary needs, and the same check on the oldest host you support is the whole test.</strong>
 </p>
 <h2 id="two-floors-the-c-runtime-and-the-c-runtime">Two floors: the C runtime and the C++ runtime</h2>
 <p>
@@ -155,7 +155,7 @@ CXXABI_1.3.13</code></pre>
 <strong>The real floor is a pair, not a number: glibc 2.38 or newer, and a C++ runtime from GCC 12 or newer.</strong> Which means Debian 12 — released in 2023 — still does not qualify, while Debian 13 (2025) and Ubuntu 24.04 (2024) do.
 </p>
 <p>
-<strong>Debian 12, released in 2023, still does not qualify; Debian 13 (2025) and Ubuntu 24.04 (2024) do.</strong>
+<strong>Debian 12 has glibc 2.36 against the 2.38 the binary needs; its C++ runtime (GLIBCXX_3.4.30) already qualifies.</strong>
 </p>
 <h2 id="why-the-engine-we-link-was-built-on-a-newer-system">Why: the engine we link was built on a newer system</h2>
 <p>
@@ -219,7 +219,7 @@ The C++ runtime is a second floor with its own version number: a machine can hav
 The same check, on the box itself, is <code>readelf --version-info ./your-binary | grep GLIBC_ | sort -V | tail -1</code>, and for the C++ runtime <code>strings ./your-binary | grep -oE 'GLIBCXX_[0-9.]+|CXXABI_[0-9.]+' | sort -V | tail -1</code>.
 </p>
 <p>
-<strong>Look at both floors: checking glibc alone is not enough.</strong>
+<strong>Two checks, not one: <code>objdump -T</code> for the hard glibc requirement (<code>GLIBC_2.38</code>) and the C++ runtime (<code>GLIBCXX_3.4.30</code>, <code>CXXABI_1.3.13</code>) — a box can have one and miss the other.</strong>
 </p>
 <h2 id="do-this-now-two-ways-no-need-to-wait">Do this now: two ways, no need to wait</h2>
 <p>

@@ -156,7 +156,7 @@
 <li><strong>SQLite</strong> —— 想要一个普通数据库文件、能被别的工具直接打开的时候用；也管着我们的管理元数据。</li>
 </ul>
 <p>
-<strong>整篇的选择由两列决定：每次页面浏览的盘价，以及你的站被访问时产品的体感。</strong>
+<strong>DuckDB + 冷层是 50.8 MB（每浏览 21 B），我们的 PostgreSQL 是 1,110.6 MB（455 B），umami v3 是 3,406.0 MB（1,396 B）。</strong> 整篇的选择由两列决定：每次页面浏览的盘价，以及你的站被访问时产品的体感。
 </p>
 <h2 id="duckdb默认">DuckDB：默认</h2>
 <p>
@@ -176,7 +176,7 @@
 </p>
 <h2 id="冷层怎么跑">冷层怎么跑</h2>
 <p>
-<strong>冷层默认是开的</strong>（<code>SUMIMI_COLD_INTERVAL_SECS</code> 默认 <code>3600</code>），所以默认安装里历史已经是以小的那一份留在盘上：每个小时封一次，到期的那几天变成 Parquet 分片。把这个环境变量设成 <code>0</code>，那个封口作业就不启动 —— 行留在热层里，盘是大的那一份：
+<strong><code>SUMIMI_COLD_INTERVAL_SECS=3600</code> 每个小时把到期的那些天封成 Parquet 分片，<code>SUMIMI_COLD_GRACE_DAYS=2</code> 让两天开着不封；把第一个设成 <code>0</code>，那个封口作业就不启动 —— 行留在热层里，盘是大的那一份。</strong>冷层默认是开的，所以默认安装里历史已经是以小的那一份留在盘上：
 </p>
 <div class="table-wrap">
 <table>
@@ -204,7 +204,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 一句实话：<strong>开着冷层的读会变慢</strong> —— summary 从 87 ms 变成 114 ms，top pages 从 10 ms 变成 25 ms（<strong>这两个数都来自上面那张表的那一轮</strong>）。盘紧就开，面板要紧就别开 —— 这是一笔你按自己的处境做的交易。
 </p>
 <p>
-<strong>冷层是这一页里最便宜的一笔：改一个环境变量，行存储省掉 58%，而默认安装里它已经开着了。</strong>
+<strong>开着冷层，DuckDB 是 50.8 MB、summary 114 ms；不开是 121.4 MB、87 ms —— 盘与读是互相换的。</strong> 改一个环境变量，行存储省掉 58%，而默认安装里它已经开着了。
 </p>
 <h2 id="我的流量换算成我的盘">我的流量换算成我的盘</h2>
 <p>
@@ -226,11 +226,11 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 算的是<strong>行本身占的盘</strong>，不含索引、不含 SQLite 的管理元数据、不含日志，也<strong> 不含你自己写的那些自定义事件</strong>。你现在有多少页面浏览，面板上就有那个数；乘上去就是一年。<strong>40 GB 的盘、按每浏览 50 字节算，撑得住每天约 220 万次页面浏览的流量</strong>（一年约 8 亿次）<strong>（不开冷层）</strong>，开冷层则是每天约 520 万次。
 </p>
 <p>
-<strong>买盘之前先算这笔账：你自己的页面浏览数乘 50 字节（开着冷层是 21 字节），就是一年要花的存储。</strong>
+<strong>每天 10 000 次页面浏览，一年是关冷层 174 MB、开着冷层 73 MB；那么一块 40 GB 的盘大约能撑每天 220 万次页面浏览，开着冷层是 520 万次。</strong> 你自己的页面浏览数乘 50 字节（开着冷层是 21 字节），就是一年要花的存储。
 </p>
 <h2 id="clickhouse最快的那一头">ClickHouse：最快的那一头</h2>
 <p>
-<strong>同一批行进 ClickHouse 是 65.7 MB（每浏览 27 B），summary 快 4.3 倍</strong>：20 ms 对 DuckDB 热库的 87 ms。<strong>但 top pages 那个报表是反过来的</strong> —— 19 ms 对 DuckDB 的 10 ms，所以在那一个报表上 ClickHouse <strong>反而慢 1.9 倍</strong>。如果你的站点已经大到「每天早上打开面板要等几秒」，这一档是给你的。
+<strong>把「每浏览」与「100 次小批写」放在一起看：DuckDB + 冷层是 21 B 与 88.1 s，ClickHouse 是 27 B 与 1,025.2 s，我们的 PostgreSQL 是 455 B 与 58.3 s。</strong>同一批行进 ClickHouse 是 65.7 MB，summary 快 4.3 倍：20 ms 对 DuckDB 热库的 87 ms。<strong>但 top pages 那个报表是反过来的</strong> —— 19 ms 对 DuckDB 的 10 ms，所以在那一个报表上 ClickHouse <strong>反而慢 1.9 倍</strong>。如果你的站点已经大到「每天早上打开面板要等几秒」，这一档是给你的。
 </p>
 <p>
 <strong>但那笔涨上去的价钱是真的</strong>：小批写 <strong>1,025 秒对 DuckDB 的 88 秒</strong>（慢 12 倍），批量写 43.1 秒对 20.6 秒。<strong>也就是说：ClickHouse 是拿写入换读取的。</strong> 它读得越快，写入的账单越贵 —— 而写入是每个访客都要付的那一笔。
@@ -239,7 +239,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 <strong>什么时候该换：</strong> 你的站点大到查询耗时开始被感觉到，而写入量还没有大到让 1,025 秒成为问题。<strong>反过来，如果你的站是高写入、低读取</strong>（比如一次活动带来大量访问、但你一天只看一次面板），<strong>留在 DuckDB 上更划算</strong>。
 </p>
 <p>
-<strong>ClickHouse 只在「读成为痛、而写入还付得起」的时候才是对的答案：它用慢 12 倍的小批写，换一个快 4.3 倍的 summary。</strong>
+<strong>summary 是 20 ms 对 DuckDB 的 87 ms，而 100 次小批写是 1,025.2 s 对 88.1 s —— 而写入是每个访客都要付的那一笔。</strong> ClickHouse 只在「读成为痛、而写入还付得起」的时候才是对的答案：它用慢 12 倍的小批写，换一个快 4.3 倍的 summary。
 </p>
 <h2 id="postgresql因为你已经有一个">PostgreSQL：因为你已经有一个</h2>
 <p>
@@ -255,7 +255,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 <strong>什么时候该用它：</strong> 你已经有一个 PostgreSQL 在跑，且你更在意「少一个组件」而不是「少 21.9 倍的盘」。如果你的盘是紧的，<strong>那 21.9 倍就是这笔交易的全貌</strong> —— 同样那 244 万次页面浏览，<strong>1.1 GB 换成 50.8 MB</strong>。
 </p>
 <p>
-<strong>PostgreSQL 的 21.9 倍，就是「不用再跑一个数据库」这份便利的全部价钱。</strong>
+<strong>同样那批行，1,110.6 MB 对 50.8 MB，summary 1,860 ms 对 114 ms —— 那 21.9 倍换来的就是少一个组件。</strong> PostgreSQL 的 21.9 倍，就是「不用再跑一个数据库」这份便利的全部价钱。
 </p>
 <h2 id="sqlite一个普通文件代价在读上">SQLite：一个普通文件，代价在读上</h2>
 <p>
@@ -274,7 +274,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 </table>
 </div>
 <p>
-<strong>SQLite 写得快 3.2~4.2 倍，内存少六倍。</strong>
+<strong>每行 5.3 µs 对 DuckDB 的 19.6，负载下的内存峰值 33 MB 对 214 MB。</strong> SQLite 写得快 3.2~4.2 倍，内存少六倍。
 </p>
 <p>
 <strong>而它的短板在读：summary 1,714 ms 对 DuckDB 的 114 ms，慢 15 倍。</strong> 这就是那笔取舍 —— 一个普通文件换来读慢 15 倍。而且<strong>那不是一个旋钮能修的</strong>：索引能覆盖常规查询，但报表是自定义查询（任意组合的过滤与分组），很难用索引加速。
@@ -289,18 +289,18 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 </p>
 </div>
 <p>
-<strong>SQLite 是最快的写者、也是最省内存的那个；代价是面板读慢 15 倍，而且没有旋钮能把那笔代价收回来。</strong>
+<strong>批量写 4.9 秒、小批写 23.7 秒，两项都是第一 —— 而 summary 是 1,714 ms 对 DuckDB 的 114 ms。</strong> SQLite 是最快的写者、也是最省内存的那个；代价是面板读慢 15 倍，而且没有旋钮能把那笔代价收回来。
 </p>
 <h2 id="还有一个我们试过但没有用的写法">还有一个我们试过、但没有用的写法</h2>
 <p>
 SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想法：<strong>如果写归行式存储、读归列式存储呢</strong> —— 热的那几天住在 SQLite（写快），老的那几天导出成 Parquet（列式、压得狠、格式标准），查询用 DuckDB 读两边。<strong>我们做了那个实验，测了，它不划算，所以没有上线</strong> —— <a href="/zh/blog/sumimi-lite/">SQLite 热写 + Parquet 历史</a> 那一篇有三个数（写快 3.2~4.2 倍 · 内存少六倍 · 历史 52.9 MB 读 0.03 s）与放弃的两个理由。<strong>但「存储这一层可以用 Parquet 化解决」这句话是从它来的 —— 而它变成了冷层</strong>：你现在用的 DuckDB + Parquet 冷层就是那个想法的落地版，只是热的那一半仍然是 DuckDB 而不是 SQLite。
 </p>
 <p>
-<strong>真正落地的是你已经在跑的冷层；SQLite 热写的那一半没挣到自己的位置。</strong>
+<strong>那个实验里的话 —— 存储这一层可以用 Parquet 化解决 —— 变成了冷层：52.9 MB 的 Parquet 读 0.03 s。</strong> 真正落地的是你已经在跑的冷层；SQLite 热写的那一半没挣到自己的位置。
 </p>
 <h2 id="怎么选一张对照表">怎么选：一张对照表</h2>
 <p>
-<strong>左边是「什么情况下用它」，右边是「它要你付什么」。</strong> 按你现在的处境对号入座：
+<strong>每一行都是一个带数的决定：DuckDB + 冷层是 21 B 与 114 ms，ClickHouse 是 27 B 与 20 ms，umami v3 是 1,396 B 与 996 ms。</strong> 左边是「什么情况下用它」，右边是「它要你付什么」。按你现在的处境对号入座：
 </p>
 <div class="table-wrap">
 <table>
@@ -325,7 +325,7 @@ SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想�
 <li><strong>SQLite 的代价是读，不是写。</strong> 它是最快的写者、最省内存的那个，但报表读慢 15 倍，而那修不了。</li>
 </ol>
 <p>
-<strong>一句话：留在 DuckDB、让冷层开着，只在读成为痛的时候才换到 ClickHouse。</strong>
+<strong>该换的信号是「读慢」，不是「磁盘不够」：磁盘那件事由 <code>SUMIMI_COLD_INTERVAL_SECS</code> 定，而它已经是开着的。</strong> 一句话：留在 DuckDB、让冷层开着，只在读成为痛的时候才换到 ClickHouse。
 </p>
 <h2 id="这些数的边界">这些数的边界</h2>
 <p>
@@ -335,7 +335,7 @@ SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想�
 方法写在这一篇里，原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> 目录。
 </p>
 <p>
-<strong>这里的每个数都属于某一轮、某一台机器，所以只跟同一轮里的数比。</strong>
+<strong>写的那些数是另一轮，内存那两个数是第三轮（三年历史 · 20,000/s）—— 别把一列的数拿去和另一列的数比。</strong> 这里的每个数都属于某一轮、某一台机器，所以只跟同一轮里的数比。
 </p>
 <h2 id="你可以自己查什么-今天先做哪一步">你可以自己查什么 —— 今天先做哪一步</h2>
 <p>
@@ -372,7 +372,7 @@ du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code></pre>
 </p>
 <pre><code class="language-sql">SELECT id, retention_days FROM website;</code></pre>
 <p>
-<strong>今天先从盘开始：<code>du -sh</code> 说你要贴着上限了，冷层本来就开着，那你已经完事了 —— 要是痛的是面板，先量你的写入量，再谈 ClickHouse。</strong>
+<strong>先跑 <code>du -sh &lt;实例目录&gt;/sumimi/data.duckdb.sites/</code>；再跑 <code>sumimi summary &lt;site&gt; --from 90d</code> 看读时间 —— 只热层 87 ms，热 + 冷 114 ms。</strong> 今天先从盘开始：<code>du -sh</code> 说你要贴着上限了，冷层本来就开着，那你已经完事了 —— 要是痛的是面板，先量你的写入量，再谈 ClickHouse。
 </p>
     </article>
 
