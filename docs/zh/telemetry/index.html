@@ -80,7 +80,7 @@
     <p class="page-lede">
       Sumimi 用 OTLP 收 OpenTelemetry 的信号 —— collector 本来就认识的地址，JSON 或 protobuf，
       HTTP 或 gRPC。collector、agent，或者任何一个说 OTLP 的客户端，都可以把日志、指标、链路与
-      性能剖析发过来，不必知道 Sumimi 是什么：路径是标准自己的路径，落下来的行也是标准自己的行。
+      性能剖析发过来，不必知道 Sumimi 是什么：路径是标准自己的路径，落下来的行则进 Sumimi 自己的表 —— <code>otel_log</code>、<code>otel_metric</code>、<code>otel_span</code> 和 <code>otel_profile</code>。
     </p>
 
     <h2>四个接收端</h2>
@@ -190,13 +190,12 @@
     <h2>留了什么</h2>
     <p>
       每个信号有自己的一张表 —— <code>otel_log</code>、<code>otel_metric</code>、
-      <code>otel_span</code> 和 <code>otel_profile</code> —— 而这些行所指向的 resource 也是一行，
-      用它的属性的哈希来认。名字都是 OpenTelemetry 自己的：时间戳是纳秒，severity 是 OTel 的数字，
+      <code>otel_span</code> 和 <code>otel_profile</code> —— 而这些行所指向的 resource 自己也占一行，用它的属性的哈希来认。名字都是 OpenTelemetry 自己的：时间戳是纳秒，severity 是 OTel 的数字，
       span 的 trace id 与 span id 是十六进制。
     </p>
     <p>
       属性放进三张 map —— 文本的、数字的和日期的 —— 键就是它带来的那个带点的名字，所以
-      <code>service.name</code> 就是 <code>service.name</code>，不是单独一列。常用的那几个会被提出来：
+      <code>service.name</code> 就是 <code>service.name</code>，不是单独一列。约定俗成的那几个会被提出来：
       查询筛的是 <code>service_name</code>，不是一张 map。
     </p>
     <p>

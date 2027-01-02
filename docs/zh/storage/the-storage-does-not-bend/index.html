@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>存储不迁就分析需求</title>
-<meta name="description" content="分析需求是发散的，所以事先猜不出来，存储不能为某一个分析需求设计。用索引满足：索引加在数据旁边，不改数据本身。">
+<meta name="description" content="分析需求是发散的：列不出来，也猜不到。所以存储不能迁就它们 —— 用索引来满足：索引加在数据旁边，不改数据本身。">
 <link rel="canonical" href="https://sumimi.dev/zh/storage/the-storage-does-not-bend/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="存储不迁就分析需求">
-<meta property="og:description" content="分析需求是发散的，所以事先猜不出来，存储不能为某一个分析需求设计。用索引满足：索引加在数据旁边，不改数据本身。">
+<meta property="og:description" content="分析需求是发散的：列不出来，也猜不到。所以存储不能迁就它们 —— 用索引来满足：索引加在数据旁边，不改数据本身。">
 <meta property="og:url" content="https://sumimi.dev/zh/storage/the-storage-does-not-bend/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="存储不迁就分析需求">
-<meta name="twitter:description" content="分析需求是发散的，所以事先猜不出来，存储不能为某一个分析需求设计。用索引满足：索引加在数据旁边，不改数据本身。">
+<meta name="twitter:description" content="分析需求是发散的：列不出来，也猜不到。所以存储不能迁就它们 —— 用索引来满足：索引加在数据旁边，不改数据本身。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "存储不迁就分析需求", "description": "分析需求是发散的，所以事先猜不出来，存储不能为某一个分析需求设计。用索引满足：索引加在数据旁边，不改数据本身。", "url": "https://sumimi.dev/zh/storage/the-storage-does-not-bend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/the-storage-does-not-bend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "存储不迁就分析需求", "description": "分析需求是发散的：列不出来，也猜不到。所以存储不能迁就它们 —— 用索引来满足：索引加在数据旁边，不改数据本身。", "url": "https://sumimi.dev/zh/storage/the-storage-does-not-bend/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/storage/the-storage-does-not-bend/"}, "datePublished": "2026-12-05", "dateModified": "2026-12-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "存储不迁就分析需求", "item": "https://sumimi.dev/zh/storage/the-storage-does-not-bend/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/storage/the-storage-does-not-bend/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/storage/the-storage-does-not-bend/">
 <meta name="color-scheme" content="light dark">
@@ -129,7 +129,7 @@
       </ul>
       <p>
         而那两个时间是跟<a href="../../">首页</a>上面板查询同一类的数：<strong>0.6 ms 与 6.5 ms 都远在人察觉不到的范围里</strong>。人感觉不到 6.5 ms；要到 100 ms 上下才开始有感觉，那已经是一次要跑一个来回的请求通常落在的地方。
-        所以这张表诚实的读法是：<strong>一个站小到一百万个事件只等于几个月的流量时，这十倍是一笔你根本感觉不到的交换</strong>，那就拿那 97.3%
+        所以诚实地读这张表是：<strong>一个站小到一百万个事件只等于几个月的流量时，这十倍是一笔你根本感觉不到的交换</strong>，那就拿那 97.3%
       </p>
       <p>
         一个站大到一百万个事件只等于一周时，属性过滤才开始要紧 —— 而那时候答案不是改形状，是给它加一个索引，那正是这一页讲的那条规矩
@@ -147,7 +147,7 @@
       </p>
       <p>
         <strong>第二层</strong>就是这笔交换该被付回来的地方。它今天还不在产品里。它是这样一个打算：<strong>以一张宽表打底</strong> —— 每个真会被查的属性值一列 —— 上面再放<strong>轻量的聚合视图</strong>，
-        于是要快的那些报表读窄表，其余的读事件行。它做出来的那天，你会能把它打开；在那之前，<strong>你不需要知道它</strong>，而你现在这个形状，对你那个体量的站就是对的
+        于是要快的那些报表读窄表，其余的读事件行。它做出来的那天，你就能把它打开；在那之前，<strong>你不需要知道它</strong>，而你现在这个形状，对你那个体量的站就是对的
       </p>
       <p>
         同一条规矩也是为什么列保住类型。数是数，日期是日期。报表不用把它变成文本再比。而带类型的列，索引才是真的索引

@@ -604,7 +604,7 @@ sumimi serve --db ./demo.duckdb --port 3000</code></pre>
 
     <h3>Does the CLI write to my database? Does it modify anything?</h3>
     <p>
-      Not unless you ask it to. The file is opened read-only, with four exceptions:
+      Not unless you ask it to. The file is opened read-only, with three exceptions:
       <code>prune</code> enforces the retention window, <code>erase</code> deletes a
       website's data and <code>seed</code> writes synthetic demo traffic. Only
       <code>erase</code> asks for confirmation — it prints the website id and wants you to

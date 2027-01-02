@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>存网站分析数据的六条原则</title>
-<meta name="description" content="在小盘上存网站分析的六条规矩，每一条背后都有实测：行序、索引与形状、共用一套 schema、只追加的数据、Parquet 的历史、以及时间戳的单位。">
+<meta name="description" content="在小盘上存网站分析的六条规矩，每一条背后都有实测：行序、索引、共用一套 schema、只追加的数据、Parquet、时间的单位。">
 <link rel="canonical" href="https://sumimi.dev/zh/storage/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sumimi 数咪咪">
@@ -88,7 +88,7 @@
 <p>
   六条里有三条讲的是你永远碰不到的部分 —— 四个引擎共用的形状、分层、内部写路径。
   有两条（行的顺序、时间列的单位）讲的是你自己写的数据 —— 排序键与单位是你自己挑。
-  第六条（只追加的数据）你也能问自己的表：你的数据会被改写吗？
+  
   摘要读一遍就行：每一条最后都写了它对运行这个产品的人意味着什么
 </p>
 <ul class="post-list">

@@ -116,12 +116,12 @@ Retention is a
           <tr>
             <td>Page URL</td>
             <td>The tracker</td>
-            <td>The path. The query string is parsed — the marketing parameters come out of it — and then dropped. <strong>Not stored.</strong></td>
+            <td>The path. The query string is parsed — the marketing parameters come out of it — and the raw string is kept by default. Set <code>SUMIMI_KEEP_QUERY=0</code> to drop it.</td>
           </tr>
           <tr>
             <td>Referrer</td>
             <td>The tracker</td>
-            <td>The host and the path. The query is dropped. <strong>Not stored:</strong> the query.</td>
+            <td>The host and the path. The query is kept by default. Set <code>SUMIMI_STORE_REFERRER_QUERY=0</code> to drop it.</td>
           </tr>
           <tr>
             <td>Page title</td>
@@ -337,9 +337,10 @@ Retention is a
     <p>
       The tracker sends the page URL and the referrer in full, and the server splits them
       apart: it keeps the path, and the marketing parameters that come out of the query
-      string. The query string itself — and the referrer's query — are <strong>not
-      stored</strong>. They are where the personal data lives (session tokens, email
-      addresses, search terms), and the marketing parameters do not need them.
+      string. The query string itself is <strong>kept</strong> by default, and so is the referrer's query — set
+      <code>SUMIMI_KEEP_QUERY=0</code> and <code>SUMIMI_STORE_REFERRER_QUERY=0</code> to drop them.
+      They are where the personal data lives (session tokens, email addresses, search
+      terms), and the marketing parameters do not need them.
     </p>
     <pre class="shell"><code><span class="cmt"># what the visitor visits</span>
 https://blog.example.com/posts/hello?utm_source=newsletter&amp;email=ada@example.com
@@ -354,18 +355,18 @@ utm_source = newsletter</code></pre>
       columns. The ad click ids (<code>gclid</code>, <code>fbclid</code>,
       <code>msclkid</code>, <code>ttclid</code>, <code>li_fat_id</code> —
       <code>lifatid</code> is accepted too — <code>twclid</code>) are parsed out of it
-      too, but <strong>their values are not stored</strong>: the only thing that is done
+      too, and their <strong>values are kept by default</strong>, as in Umami: the only thing that is done
       with them is to tell a paid search from an organic one at the moment of collection
       (a <code>Google</code> visit that carries a <code>gclid</code> is a paid one). Set
-      <code>SUMIMI_STORE_CLICK_IDS=1</code> to keep the values themselves.
+      <code>SUMIMI_STORE_CLICK_IDS=0</code> to drop the values themselves.
     </p>
     <p>
       The referrer is treated the same way: the host and the path are kept, and the query is
       kept unless you set <code>SUMIMI_STORE_REFERRER_QUERY=0</code>.
     </p>
     <p>
-      If you want the query string itself — Umami keeps it, and it is the one place where
-      a campaign's own parameters end up — set <code>SUMIMI_KEEP_QUERY=1</code>.
+      The query string itself is kept by default — Umami keeps it too, and it is the one place where
+      a campaign's own parameters end up — set <code>SUMIMI_KEEP_QUERY=0</code> to drop it.
     </p>
 
     <h2>Geography</h2>
@@ -562,9 +563,9 @@ curl -X DELETE https://analytics.example.com/api/websites/3f2a... \
           <tr><td>Fingerprinting</td><td><span class="pill no">never attempted</span></td></tr>
           <tr><td>IP address</td><td><span class="pill no">not stored</span> — only its hash and its readings; <code>SUMIMI_STORE_RAW=1</code> keeps it; <strong>never written to a log line</strong></td></tr>
           <tr><td>User agent</td><td><span class="pill no">not stored raw</span> — only its readings; <code>SUMIMI_STORE_RAW=1</code> keeps it</td></tr>
-          <tr><td>Visitor identifier</td><td>a one-way hash of the address, the user agent and the site — sixteen bytes, rotated</td></tr>
+          <tr><td>Visitor identifier</td><td>a one-way hash of the address, the user agent and the site — sixteen bytes, rotated only if you set <code>SUMIMI_SESSION_ROTATION</code></td></tr>
           <tr><td>Session identifier</td><td>sixteen bytes — a hash of the visitor and the second the session began</td></tr>
-          <tr><td>URL query strings</td><td><strong>kept</strong> by default (the marketing parameters are still parsed out of them); <code>SUMIMI_KEEP_QUERY=1</code> keeps the raw query string</td></tr>
+          <tr><td>URL query strings</td><td><strong>kept</strong> by default (the marketing parameters are still parsed out of them); <code>SUMIMI_KEEP_QUERY=0</code> drops the raw query string</td></tr>
           <tr><td>Do Not Track</td><td>sent by default; <code>data-do-not-track="true"</code> honours it</td></tr>
           <tr><td>Global Privacy Control</td><td>sent by default; <code>data-do-not-track="true"</code> honours it</td></tr>
           <tr><td>Geography</td><td>only from a configured edge header or a database you downloaded, else nothing</td></tr>

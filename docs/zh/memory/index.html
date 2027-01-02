@@ -120,7 +120,7 @@
           <tr><td><strong>DuckDB 的摄入</strong></td><td>追加器里的行、预写日志、checkpoint</td><td><code>memory_limit</code></td><td><strong>就是峰值本身：20 000/s 时约 150 MB</strong></td></tr>
           <tr><td>采集器</td><td>读、解析并入队一个请求</td><td>下面那四道限制</td><td>实测：<strong>几乎不占</strong> —— 换成 SQLite 后端，同样的 20 000/s 只用 32.8 MB</td></tr>
           <tr><td>队列</td><td>等着被写进去的命中</td><td><code>SUMIMI_MAX_QUEUE</code>（行数）</td><td>每 10 000 行约 5 MB 的结构体，外加字符串</td></tr>
-          <tr><td>分配器</td><td>glibc 拿了没还的页</td><td><code>MALLOC_MMAP_THRESHOLD_</code></td><td>设上以后，<strong>峰值是 −12% 到 −21%</strong></td></tr>
+          <tr><td>分配器</td><td>glibc 拿了没还的页</td><td><code>MALLOC_MMAP_THRESHOLD_</code></td><td>设上以后，<strong>峰值会降 12% 到 21%</strong></td></tr>
         </tbody>
       </table>
     </div>
@@ -408,7 +408,7 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
       超过小机器的顶之后，那一列就没法比了：它从来没服务过每秒 20 000 个请求，
       所以干的活更少，峰值更低是因为收尾收得少 —— 不是因为它更省。
       要比就按每台机器各自能服务的速率来比：每秒 40 000 个请求时，
-      容器峰值 270 MB，服务了 39 107/s；双核那台峰值 182 MB，服务了 18 400/s。
+      容器峰值 270 MB，服务了 39 107/s；双核那台峰值 210 MB，服务了 19 281/s。
       <strong>CPU 决定你能在速率轴上走多远，内存决定这要花多少。</strong>
     </p>
     <p class="footnote">

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>存储的问题可以用 Parquet 化解决</title>
-<meta name="description" content="热数据占的地方是临时的，所以写的时候可以少压一点。历史是 Parquet，由列式引擎读。那就是冷层。而它是从一个我们没有发货的实验里长出来的。">
+<meta name="description" content="行式存储写得快、读得慢；列式存储写得慢、读得快。热数据占的地方是临时的 —— 那些热的日子留在行式存储里。">
 <link rel="canonical" href="https://sumimi.dev/zh/storage/parquet-ifies-the-storage/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
@@ -111,8 +111,8 @@
         那变成了冷层 —— 同样那些 Parquet 分片，由产品自己写，就地读
       </p>
       <p>
-        <strong>冷层默认是开的。</strong>它是一个后台作业，自己走表：每个小时把到期的那几天封成
-        分片、校验，那些行离开热文件 —— 盘上装的就是小的那一份。它搬走的，是比 <code>SUMIMI_COLD_GRACE_DAYS</code> 天更老的那部分（默认 2 天）
+        <strong>冷层默认是开的。</strong>它是一个后台作业，自己按自己的节奏走：每个小时把到期的那几天封成
+        分片，那些行离开热层 —— 盘上装的就是小的那一份，不用你开口要。它搬走的，是比 <code>SUMIMI_COLD_GRACE_DAYS</code> 天更老的那部分（默认 2 天）。把 <code>SUMIMI_COLD_INTERVAL_SECS</code> 设成 <code>0</code>，它就永远不跑
       </p>
       <h2>作为使用者，这条对你意味着什么</h2>
       <p>
@@ -135,7 +135,7 @@
       <h2>想看完整实验</h2>
       <p>
         那三个数、那个机制与放弃的两个理由，在
-        <a href="../../blog/sumimi-lite/">《SQLite 写得比 DuckDB 快 3.2~4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头》</a>那一篇。
+        <a href="../../blog/sumimi-lite/">《SQLite 写得比 DuckDB 快 3.2–4.2 倍，却读得慢 15 倍 —— 你的读写比告诉你该修哪一头》</a>那一篇。
         这一页只讲那条规矩与冷层的来处；我们动过的每一个旋钮，在那一篇里
       </p>
 

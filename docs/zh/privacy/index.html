@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>隐私与数据保护 —— Sumimi 网站分析</title>
-<meta name="description" content="Sumimi 到底采了什么、拒绝了什么、访客标识怎么算出来的，以及怎么把它抹掉：这一页的每一条都是我们自己设计里的验收标准。">
+<meta name="description" content="Sumimi 到底采了什么、拒绝了什么、访客标识怎么算出来的、怎么把它抹掉，以及服务器从不往外发什么：这一页的每一条都是我们自己设计里的验收标准。">
 <link rel="canonical" href="https://sumimi.dev/zh/privacy/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
@@ -18,7 +18,7 @@
 <meta name="twitter:description" content="Sumimi 到底采了什么、拒绝了什么、访客标识怎么算出来的，以及怎么把它抹掉：这一页的每一条都是我们自己设计里的验收标准。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "隐私与数据保护 —— Sumimi 网站分析", "description": "Sumimi 到底采了什么、拒绝了什么、访客标识怎么算出来的，以及怎么把它抹掉：这一页的每一条都是我们自己设计里的验收标准。", "url": "https://sumimi.dev/zh/privacy/", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "isPartOf": {"@type": "WebSite", "name": "Sumimi", "url": "https://sumimi.dev/"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "隐私与数据保护 —— Sumimi 网站分析", "item": "https://sumimi.dev/zh/privacy/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://sumimi.dev/zh/docs/"}, {"@type": "ListItem", "position": 3, "name": "隐私与数据保护 —— Sumimi 网站分析", "item": "https://sumimi.dev/zh/privacy/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/privacy/"><link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/privacy/"><link rel="alternate" hreflang="x-default" href="https://sumimi.dev/privacy/">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../../assets/style.css">
@@ -85,7 +85,7 @@
         没有 Cookie。没有 <code>localStorage</code>。没有指纹。访客的 IP 地址和 user agent
         <strong>不</strong>存 —— 留下来的是这两者的单向哈希，而那个哈希<em>就是</em>访客的标识；另外留下的就是
         那些读数（地区、城市、浏览器、系统、设备）。设成 <code>SUMIMI_STORE_RAW=1</code> 可以把原始地址和
-        原始 user agent 也留着。查询串默认<strong>留着</strong> —— 营销参数照样从里面解析出来 —— 所以设成 <code>SUMIMI_KEEP_QUERY=0</code>
+        原始 user agent 也留着。查询串默认<strong>留着</strong> —— 营销参数照样从里面解析出来 —— 所以设成 <code>SUMIMI_KEEP_QUERY=0</code> 才丢掉原文。
         才留原文。Do Not Track 和 Global Privacy Control 默认都发出去；给脚本加上
         <code>data-do-not-track="true"</code> 就会尊重它们。地理信息只有在你配了边缘请求头或者下载了地理定位
         数据库时才会记。这个服务不做任何把你的数据带出去的对外调用 —— 只有你要求的可用性检查，以及你开了
@@ -106,12 +106,12 @@
           <tr>
             <td>页面 URL</td>
             <td>采集器</td>
-            <td>路径。查询串会被解析 —— 营销参数就是从它里面出来的 —— 然后丢掉。<strong>不存。</strong></td>
+            <td>路径。查询串会被解析 —— 营销参数就是从它里面出来的 —— 原文默认留着。设成 <code>SUMIMI_KEEP_QUERY=0</code> 才丢掉。</td>
           </tr>
           <tr>
             <td>来源页</td>
             <td>采集器</td>
-            <td>主机名和路径。查询串丢掉。<strong>不存：</strong>查询串。</td>
+            <td>主机名和路径。查询串默认留着。设成 <code>SUMIMI_STORE_REFERRER_QUERY=0</code> 才丢掉。</td>
           </tr>
           <tr>
             <td>页面标题</td>
@@ -171,7 +171,7 @@
           <tr>
             <td>访客 id</td>
             <td>服务端生成</td>
-            <td>十六字节 —— 地址、user agent 和站点三者的一个单向哈希。不可逆，从不轮换。</td>
+            <td>十六字节 —— 地址、user agent 和站点三者的一个单向哈希。不可逆；默认不轮换，只有设了 <code>SUMIMI_SESSION_ROTATION</code> 才会轮换。</td>
           </tr>
           <tr>
             <td>会话 id</td>
@@ -228,8 +228,7 @@
     </p>
     <ul>
       <li>
-        <strong>它是单向的，而密钥不公开。</strong> 这个哈希没法反推回地址或者 user agent。<em>公式</em>写在这一页上 ——
-        那不是秘密，藏起来对谁都没好处 —— 但<em>密钥</em>是秘密：它首次运行时生成，权限 <code>0600</code> 放在
+        <strong>它是单向的，而密钥不公开。</strong> 这个哈希没法反推回地址或者 user agent。<em>公式</em>写在这一页上，但<em>密钥</em>不在页面上：它首次运行时生成，权限 <code>0600</code> 放在
         实例旁边的文件里，而且从不写进数据库，所以它不会跟着你的数据备份一起走。只有数据的人，算不出哪个访客
         对应哪个。
       </li>
@@ -312,8 +311,9 @@
     <h2>URL 与查询串</h2>
     <p>
       采集器把页面 URL 和来源页完整地发过来，服务器把它们拆开：它留路径，以及从查询串里拆出来的营销参数。
-      查询串本身 —— 以及来源页的查询串 —— <strong>不存</strong>。个人数据就在那儿（会话令牌、邮箱地址、搜索词），
-      而营销参数不需要它们。
+      查询串本身默认<strong>留着</strong>，来源页的查询串也一样 —— 设成 <code>SUMIMI_KEEP_QUERY=0</code> 和
+      <code>SUMIMI_STORE_REFERRER_QUERY=0</code> 才丢掉它们。个人数据就在那儿（会话令牌、邮箱地址、
+      搜索词），而营销参数不需要它们。
     </p>
     <pre class="shell"><code><span class="cmt"># what the visitor visits</span>
 https://blog.example.com/posts/hello?utm_source=newsletter&amp;email=ada@example.com
@@ -326,16 +326,16 @@ utm_source = newsletter</code></pre>
       <code>utm_content</code>、<code>utm_term</code>）从查询串里解析出来，存成各自的列。广告点击 id
       （<code>gclid</code>、<code>fbclid</code>、<code>msclkid</code>、<code>ttclid</code>、
       <code>li_fat_id</code> —— <code>lifatid</code> 也接受 —— <code>twclid</code>）也从里面解析出来，
-      但<strong>它们的值不存</strong>：对它们唯一的用处，是在采集的那一刻分辨付费搜索和自然搜索
+      而且<strong>它们的值默认留着</strong>（跟 Umami 一样）：对它们唯一的用处，是在采集的那一刻分辨付费搜索和自然搜索
       （一个 <code>Google</code> 访问带着 <code>gclid</code> 就是付费的）。设成
-      <code>SUMIMI_STORE_CLICK_IDS=1</code> 可以把这些值本身也留着。
+      <code>SUMIMI_STORE_CLICK_IDS=0</code> 可以把这些值本身也丢掉。
     </p>
     <p>
-      来源页按同样的方式处理：留主机名和路径，丢掉查询串。
+      来源页按同样的方式处理：主机名和路径都留着，查询串也留着，除非你设成 <code>SUMIMI_STORE_REFERRER_QUERY=0</code>。
     </p>
     <p>
-      如果你要查询串本身 —— Umami 留着它，而且它正是一个活动自己的参数最终落地的唯一地方 —— 设成
-      <code>SUMIMI_KEEP_QUERY=1</code>。
+      查询串本身默认就留着 —— Umami 也留着它，而且它正是一个活动自己的参数最终落地的唯一地方 —— 设成
+      <code>SUMIMI_KEEP_QUERY=0</code> 才丢掉它。
     </p>
 
     <h2>地理信息</h2>
@@ -496,9 +496,9 @@ curl -X DELETE https://analytics.example.com/api/websites/3f2a... \
           <tr><td>指纹</td><td><span class="pill no">从不尝试</span></td></tr>
           <tr><td>IP 地址</td><td><span class="pill no">不存</span> —— 只留它的哈希和它的读数；<code>SUMIMI_STORE_RAW=1</code> 可以留着；<strong>从不写进日志行</strong></td></tr>
           <tr><td>User agent</td><td><span class="pill no">不存原串</span> —— 只留它的读数；<code>SUMIMI_STORE_RAW=1</code> 可以留着</td></tr>
-          <tr><td>访客标识</td><td>地址、user agent 和站点三者的一个单向哈希 —— 十六字节，从不轮换</td></tr>
+          <tr><td>访客标识</td><td>地址、user agent 和站点三者的一个单向哈希 —— 十六字节，默认不轮换（设了 <code>SUMIMI_SESSION_ROTATION</code> 才轮换）</td></tr>
           <tr><td>会话标识</td><td>十六字节 —— 访客和会话开始那一秒的一个哈希</td></tr>
-          <tr><td>URL 查询串</td><td>默认<strong>丢掉</strong>（营销参数照样解析出来）；<code>SUMIMI_KEEP_QUERY=1</code> 才留原文</td></tr>
+          <tr><td>URL 查询串</td><td>默认<strong>留着</strong>（营销参数照样解析出来）；<code>SUMIMI_KEEP_QUERY=0</code> 才丢掉原文</td></tr>
           <tr><td>Do Not Track</td><td>默认发出去；<code>data-do-not-track="true"</code> 生效</td></tr>
           <tr><td>Global Privacy Control</td><td>默认发出去；<code>data-do-not-track="true"</code> 生效</td></tr>
           <tr><td>地理信息</td><td>只来自配好的边缘请求头或你下载的数据库，否则什么都没有</td></tr>

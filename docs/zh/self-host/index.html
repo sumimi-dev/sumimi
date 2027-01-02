@@ -106,7 +106,7 @@
     <pre class="shell"><code>MALLOC_MMAP_THRESHOLD_=65536</code></pre>
     <p>
       glibc 会把释放掉的大块的页留着，不还给操作系统，于是峰值再也降不下来。
-      这一句是让它把超过 64 KB 的东西单独映射，块一释放页就还回去：
+      这一条是让它把超过 64 KB 的东西单独映射，块一释放页就还回去：
       在同一台服务器、同一速率下实测，<strong>峰值降 −12% 到 −21%</strong>。
       代价是每个大块一次系统调用，大约是吞吐的 5% —— 它是一个旋钮，不是白捡的便宜。
       <a href="../install/#1-docker--the-default">容器镜像</a>已经替你设好了。
@@ -445,8 +445,7 @@ curl -s http://127.0.0.1:$SUMIMI_PORT/api/heartbeat</code></pre>
 
     <h2>方案 C：交给 systemd 管</h2>
     <p>
-      有些机器交给系统管更省事。一个 systemd 单元就是四行配置，
-      它把日志放在 <code>journalctl</code> 里，把重启策略也放在一处。
+      有些机器交给系统管更省事。一个 systemd 单元把日志放在 <code>journalctl</code> 里，把重启策略也放在一处。
       服务器不在乎你选哪一个。
     </p>
     <h3>环境文件</h3>

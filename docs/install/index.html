@@ -262,7 +262,7 @@ sudo cp -r js docs /opt/sumimi/</code></pre>
     <p>
       <code>sumimi service start</code> runs the server under a <strong>supervisor</strong>: a
       second process that owns the server and restarts it when it dies. Two processes, because
-      a process that the kernel kills — the OOM killer, a segfault — cannot restart itself, and
+      a process that the kernel kills — the OOM killer, a segfault — cannot restart itself, and the promise is that a traffic spike does not take the whole machine down.
       
     </p>
     <p>

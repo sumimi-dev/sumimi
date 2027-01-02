@@ -136,9 +136,8 @@
       DuckDB 在盘上和延迟上赢得很漂亮，却<strong>输在内存</strong>上：写入才是峰值，而一个长区间聚合的内存随区间
       涨（六个月 73 MB，三年 322 MB），SQLite 的却一直平在 54 MB。SQLite 是用秒换来的小身板，不是毫秒。
 
-      装不下的查询大多是<strong>慢，不是死</strong>：DuckDB 会溢写到磁盘。上限决定的是速度和进程的峰值，而峰值
-      大约是上限再加 50 MB。所以给机器定尺寸的规则是<strong>引擎的 <code>memory_limit</code> 再加约 50 MB</strong>，而且不要超过那一档。
-      <strong>上限决定的是速度、进程的峰值，以及在边缘处答案出不来得出来。</strong>
+      装不下的查询大多是<strong>慢，不是死</strong>：DuckDB 会溢写到磁盘。<strong>上限决定的是速度、进程的峰值，以及在边缘处答案出不来得出来。</strong>
+      DuckDB 会溢写到磁盘而不是失败，所以装不下的查询大多是<strong>慢，不是死</strong>。峰值大约是上限再加 50 MB，所以给机器定尺寸的规则是<strong>引擎的 <code>memory_limit</code> 再加约 50 MB</strong>，而且不要超过那一档。
     </p>
     <p>
       上限还有<strong>第三</strong>笔代价，而且正是小机器会撞上的那一笔：<strong>磁盘</strong>。同一份历史、
@@ -450,8 +449,7 @@ sumimi serve --db ./demo.duckdb --port 3000</code></pre>
 
     <h3>Sumimi 会存 IP 地址吗？</h3>
     <p>
-      不会。数据库里没有，日志里没有，也没有被哈希成一个稳定的标识。服务器只用地址的一个粗前缀算出一个不可
-      逆的 id，然后就把地址扔了。细节都在<a href="../privacy/">隐私那页</a>。
+      不会。数据库里没有，日志里没有，也没有被哈希成一个稳定的标识。服务器把访客地址（整个 IPv4 地址，或者 IPv6 地址的 /64）哈希成一个不可逆的 id，然后就把地址扔了。细节都在<a href="../privacy/">隐私那页</a>。
     </p>
 
     <h3>采集器会设 Cookie 吗？</h3>
