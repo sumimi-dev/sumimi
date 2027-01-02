@@ -322,7 +322,8 @@ Retention is a
     <h2>Do Not Track and Global Privacy Control</h2>
     <p>
       The tracker checks <code>navigator.doNotTrack</code> and
-      <code>navigator.globalPrivacyControl</code> before it does anything else. If DNT is
+      <code>navigator.globalPrivacyControl</code> when the script tag carries
+      <code>data-do-not-track="true"</code>. If DNT is
       <code>"1"</code> or <code>"yes"</code>, or GPC is <code>true</code>, the tracker returns
       immediately: no request is made, no payload is assembled, nothing about the visit leaves
       the browser.

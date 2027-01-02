@@ -300,12 +300,13 @@
 
     <h2>Do Not Track 与 Global Privacy Control</h2>
     <p>
-      采集器在做任何别的事情之前，先检查 <code>navigator.doNotTrack</code> 和
-      <code>navigator.globalPrivacyControl</code>。如果 DNT 是 <code>"1"</code> 或 <code>"yes"</code>，
-      或者 GPC 是 <code>true</code>，采集器立刻返回：不发请求，不组装载荷，这次访问的任何东西都不离开浏览器。
+      脚本标签上带 <code>data-do-not-track="true"</code> 时，采集器会检查
+      <code>navigator.doNotTrack</code> 和 <code>navigator.globalPrivacyControl</code>。
+      如果 DNT 是 <code>"1"</code> 或 <code>"yes"</code>，或者 GPC 是 <code>true</code>，
+      采集器立刻返回：不发请求，不组装载荷，这次访问的任何东西都不离开浏览器。
     </p>
     <p>
-      注意保护的方向：是访客选择退出，而默认就是尊重这个选择。服务端没有任何办法推翻它。
+      注意保护的方向：是访客选择退出；站点自己决定尊不尊重，默认是发出去。
     </p>
 
     <h2>URL 与查询串</h2>
