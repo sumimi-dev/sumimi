@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>命令行</title>
-<meta name="description" content="那个离线分析器：直接读数据库文件，或者跟一个跑着的服务器说话。一个二进制，两种用法，还有给 agent 用的 MCP 服务器。">
+<title>命令行 —— 离线分析数据</title>
+<meta name="description" content="sumimi 命令行：直接读数据库文件，或者跟一个跑着的服务器说话；导出报表、备份、裁剪数据，还能跑 MCP 服务器。">
 <link rel="canonical" href="https://sumimi.dev/zh/cli/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
@@ -106,7 +106,7 @@
           <tr><td>导入 Search Console 的行</td><td><code>sumimi gsc import gsc.csv --website &lt;id&gt;</code>、<code>sumimi gsc list --website &lt;id&gt;</code></td></tr>
           <tr><td>存下某个服务器的凭据</td><td><code>sumimi login &lt;url&gt;</code></td></tr>
           <tr><td>把别的系统的数据搬进来</td><td><code>sumimi migrate umami --pg postgresql://…</code>、<code>sumimi migrate plausible --clickhouse http://… --pg postgresql://…</code></td></tr>
-          <tr><td>把一份 Parquet 文件的语料装进来</td><td><code>sumimi import --dir &lt;directory&gt;</code></td></tr>
+          <tr><td>把一份 Parquet 语料装进来</td><td><code>sumimi import --dir &lt;directory&gt;</code></td></tr>
         </tbody>
       </table>
     </div>
@@ -421,7 +421,7 @@ sumimi prune --db /var/lib/sumimi/sumimi.duckdb 3f2a...</code></pre>
     <h3><code>compact</code></h3>
     <p>
       把死空间还回来。它是复制一份再换上去：那些表被写进一个新文件，复制完成之后新文件替掉老文件。
-      DuckDB 从不把删掉或改掉的那部分块还回来，所以一个写过又改过的文件就一直带着它们
+      DuckDB 从不把删掉或改掉的那部分块还回来，所以一个写过又改过的文件就一直带着它们。
     </p>
     <pre class="shell"><code><span class="cmt"># 实例的每一个文件</span>
 sumimi compact --db /var/lib/sumimi/sumimi.duckdb
@@ -433,19 +433,24 @@ sumimi compact --db /var/lib/sumimi/sumimi.duckdb 3f2a...
 sumimi compact --db /var/lib/sumimi/sumimi.duckdb --force</code></pre>
     <p>
       死空间不到一兆字节，而且不到文件的二十分之一，就不值得复制 —— 因为复制要把整个文件读一遍再写一遍。
-      <code>--force</code> 会不管这些照做。命令会打出复制前后的大小，以及还回来多少
+      <code>--force</code> 会不管这些照做。命令会打出复制前后的大小，以及还回来多少。
+    </p>
+    <p>
+      跟 <code>prune</code> 和 <code>erase</code> 一样，这一条只能本地跑，而且它
+      <strong>只支持 DuckDB</strong>：换别的后端会直接报错，因为死空间是 DuckDB 才有的。
+      跑的时候服务器必须停着 —— 在打开的文件句柄下改名，会让服务器继续读老文件。
     </p>
 
     <h3><code>gsc import</code>、<code>gsc list</code></h3>
     <p>
       Search Console 的导入：<code>sumimi gsc import</code> 读一份 Search Console 的导出，把那些行写进一个站；
       <code>sumimi gsc list</code> 列出已经导入的东西。导出是一个 CSV 文件，站是必填的 ——
-      <code>--website</code> 拿站号
+      <code>--website</code> 拿站号。
     </p>
     <pre class="shell"><code>sumimi gsc import gsc.csv --website 3f2a...
 sumimi gsc list --website 3f2a...</code></pre>
     <p>
-      <code>gsc list</code> 默认显示 20 行；<code>--limit</code> 能改
+      <code>gsc list</code> 默认显示 20 行；<code>--limit</code> 能改。
     </p>
 
     <h3><code>migrate umami</code>，<code>migrate plausible</code></h3>
@@ -540,7 +545,7 @@ sumimi uptime --website 3f2a... --check-all</code></pre>
     <h3><code>service</code></h3>
     <p>
       把服务器当服务跑 —— <strong>不用 systemd，不用 root，不用 init 脚本</strong>。
-      服务器跑在一个监管进程下面：一个由它负责、它挂了就把它重启的第二个进程。
+      服务器跑在一个监管进程下面：那是第二个进程，它管着服务器，服务器挂了它就把它重启。
       所有东西都在实例目录里面，所以这个服务是以安装它的那个用户的身份跑的。
     </p>
     <pre class="shell"><code><span class="cmt"># 启动，带一个域名：证书就是为它签的</span>
@@ -662,8 +667,8 @@ logged in to http://127.0.0.1:3000</code></pre>
 
     <h2>安全规则</h2>
     <ul>
-      <li>CLI 以<strong>只读</strong>方式打开本地数据库，<code>prune</code>、<code>erase</code>
-        和 <code>seed</code> 除外。</li>
+      <li>CLI 以<strong>只读</strong>方式打开本地数据库，<code>prune</code>、<code>erase</code>、
+        <code>compact</code> 和 <code>seed</code> 除外。</li>
       <li>它绝不写服务器正打开着的数据库。</li>
       <li>破坏性的操作作用在数据库文件上，所以要服务器先停下来。服务器开着的时候要删一个站点，
         就用 API（<code>DELETE /api/websites/:id</code>），它跟别的东西一样受同一套授权管着。</li>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HTTP API</title>
+<title>HTTP API —— 与 Umami v2 兼容</title>
 <meta name="description" content="Sumimi 的每一个 HTTP 接口：请求体、响应形状、认证规则，以及每个指标到底是什么意思。">
 <link rel="canonical" href="https://sumimi.dev/zh/api/">
 <meta property="og:type" content="article">
@@ -184,7 +184,7 @@
               <tr><td><code>type</code></td><td><code>event</code>、<code>screenview</code> 或 <code>identify</code>。</td></tr>
               <tr><td><code>url</code>、<code>referrer</code>、<code>hostname</code>、<code>title</code>、<code>language</code>、<code>screen</code></td><td>常见的那几个 payload 字段。</td></tr>
               <tr><td><code>name</code></td><td>自定义事件的名字。</td></tr>
-              <tr><td><code>sessionId</code></td><td>客户端自己给的会话 id。只有看起来像 id 的时候才收 —— 字母、数字和 <code>-_.@:/</code> —— 随便什么用户输入都收。</td></tr>
+              <tr><td><code>sessionId</code></td><td>客户端自己给的会话 id。只有看起来像 id 的时候才收 —— 字母、数字和 <code>-_.@:/</code> —— 绝不收随意的用户输入。</td></tr>
               <tr><td><code>data</code></td><td>Base64 编码的 JSON。解码后原样存。</td></tr>
             </tbody>
           </table>
@@ -238,7 +238,7 @@
         <p>
           三个 <code>refused*</code> 计数器说的是准入门挡下了什么：按速率、按同时在途太多、按请求体太大。
           内存那几个数（<code>duckdbMemoryBytes</code>、<code>rssBytes</code>、<code>peakRssBytes</code>）
-          就是<a href="../memory/">内存那页</a>讲的东西
+          就是<a href="../memory/">内存那页</a>讲的东西。
         </p>
       </div>
     </details>
@@ -271,7 +271,7 @@
         <p>
           <strong>报警是在还有余量的时候就报。</strong>磁盘的可用空间低于
           <code>SUMIMI_WARN_DISK_PERCENT</code>（默认 30%）就报警 —— 磁盘满了，实例早就停了。
-          内存占用的比例超过 <code>SUMIMI_WARN_MEMORY_PERCENT</code>（默认 80%）也报警。
+          内存占用超过它可用内存的 <code>SUMIMI_WARN_MEMORY_PERCENT</code>（默认 80%）也报警。
         </p>
       </div>
     </details>
@@ -452,7 +452,7 @@ curl -X POST https://analytics.example.com/api/websites \
           <tr><td><code>offset</code></td><td>整数</td><td>跳过多少行，用于翻页。</td></tr>
           <tr><td><code>event</code></td><td>字符串</td><td>按事件名过滤。事件分解和事件列表都收。</td></tr>
           <tr><td><code>query</code></td><td>字符串</td><td>对事件数据做子串过滤。只有事件列表收。</td></tr>
-          <tr><td><code>markers</code></td><td>字符串</td><td>要照样算进去的<strong>被标记</strong>流量，逗号分隔 —— <code>dev</code>、<code>test</code>、<code>bot-ai</code>、<code>bot-se</code>、<code>bot-social</code>、<code>bot-other</code>。被标记的流量<strong>默认不计入</strong>这些数字，所以要靠这个参数把它放进来。一个组算它里面所有的种类（<code>bot-ai</code> 覆盖 OpenAI · Anthropic · Perplexity · Apple）；服务器不认识的字什么都不算。</td></tr>
+          <tr><td><code>markers</code></td><td>字符串</td><td>要照样算进去的<strong>被标记</strong>流量，逗号分隔 —— <code>dev</code>、<code>test</code>、<code>bot-ai</code>、<code>bot-se</code>、<code>bot-social</code>、<code>bot-other</code>。被标记的流量<strong>默认不计入</strong>这些数字，所以要靠这个参数把它放进来。一个组算它里面所有的种类（<code>bot-ai</code> 覆盖 OpenAI · Anthropic · Perplexity · Apple）；服务器不认识的名称什么都不算。</td></tr>
         </tbody>
       </table>
     </div>
@@ -522,17 +522,18 @@ curl -X POST https://analytics.example.com/api/websites \
     </details>
 
     <details class="endpoint">
-      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/stats/{dimension}</span></summary>
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/stats/&lt;名字&gt;</span></summary>
       <div class="endpoint-body">
         <p>
-          分解接口有
+          每一项分解都是自己的路径 —— 没有通配的那一种 —— 它们是
           <code>pages</code>、<code>referrers</code>、<code>browsers</code>、<code>os</code>、
           <code>devices</code>、<code>regions</code>、<code>subdivisions</code>、
           <code>cities</code>、<code>languages</code>、<code>screens</code>、
           <code>channels</code>、<code>hosts</code>、<code>events</code>、
           <code>tags</code>、<code>query-parameters</code> 和 <code>urls</code>。
           <br><br>
-          <strong>渠道</strong>说的是这次访问从哪儿来：直接、搜索、社交、邮件或者广告。它在事件
+          <strong>渠道</strong>说的是这次访问从哪儿来：direct、search、social、email、paidAds、
+          referral、affiliate、sms、llm、shopping 或 video。它在事件
           被采集的时候就算出来一次，跟事件一起存下 —— 所以报表不用每次都从 referrer 里猜。
           <br><br>
           <strong>查询参数</strong>是被访问页面的那些查询参数，按名字和按取值统计：
@@ -715,7 +716,7 @@ curl -X POST https://analytics.example.com/api/websites \
           <code>languages</code>、<code>screens</code>、<code>channels</code>、
           <code>hosts</code>、<code>events</code>、<code>tags</code>、
           <code>queryParameters</code> 或 <code>sessions</code>。
-          完整的那一份就是 <code>GET /api/websites/:id/stats/{dimension}</code> 接受的东西
+          完整的那一份就是那些分解接口接受的东西。
         </p>
       </div>
     </details>
@@ -846,36 +847,54 @@ curl -X POST https://analytics.example.com/api/websites \
     </details>
 
     <details class="endpoint">
-      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/websites/:id/uptime/check</span></summary>
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/uptime/targets</span></summary>
       <div class="endpoint-body">
         <p>
-          检查一个站点的<strong>每一个</strong>接口 —— 它自己的域名和每个额外的那些 ——
-          并把结果记下来。
+          <strong>目标</strong> —— 这个实例盯着的那几台服务器。可用性是另一类东西：被盯着的是
+          一个地址，站点只是能被盯的东西之一。
         </p>
         <p>
-          检查失败的时候还会问两个参照物（<code>bing.com</code> 和
-          <code>8.8.8.8:53</code>），所以「站挂了」和「这台机器没网」不会搞混。
+          <code>POST</code> 加一个。请求体里是 <code>url</code>（要去问的那个地址）与
+          <code>name</code>（读者认识它的名字）。<code>monitorType</code> 是探针的种类
+          （<code>http</code>、<code>tcp</code>、<code>ping</code>），
+          <code>intervalSecs</code>、<code>timeoutSecs</code>、<code>maxRetries</code> 与
+          <code>retryIntervalSecs</code> 是 Kuma 的那几个旋钮。<code>orgId</code> 把目标放进
+          你的某一个 org 里。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../uptime/check \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/uptime/targets \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{ "timeout": 10 }'</code></pre>
+  -d '{ "name": "My server", "url": "https://example.com/health" }'</code></pre>
       </div>
     </details>
 
     <details class="endpoint">
-      <summary><span class="method get">POST</span> <span class="endpoint-path">/api/websites/:id/uptime/endpoints</span></summary>
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/uptime/targets/:id</span></summary>
       <div class="endpoint-body">
         <p>
-          一个站点的<strong>额外</strong>接口 —— 健康检查、登录页、API。站点自己的域名一直
-          在看着，这些是另外的那些。
+          一个目标。<code>PATCH</code> 改它，<code>DELETE</code> 不再看它。
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../uptime/endpoints \
-  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{ "url": "https://example.com/health" }'</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/uptime/targets/:id/check</span></summary>
+      <div class="endpoint-body">
         <p>
-          <code>GET</code> 把它们列出来，<code>DELETE</code> 不再看某一个
-          （URL 放在查询串里：
-          <code>?url=https%3A%2F%2Fexample.com%2Fhealth</code>）。
+          <strong>现在</strong>检查这个目标，并把结果记下来。检查失败的时候还会问两个参照物
+          （<code>bing.com</code> 和 <code>8.8.8.8:53</code>），所以「服务器挂了」和
+          「这台机器没网」不会搞混。
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/uptime/targets/9f1c.../check \
+  -H "authorization: Bearer $TOKEN"'</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/uptime/events</span></summary>
+      <div class="endpoint-body">
+        <p>
+          <strong>那些变化</strong> —— 读者盯着的那张表。<code>limit</code> 说要多少条：
+          默认 25，最多 500。
         </p>
       </div>
     </details>

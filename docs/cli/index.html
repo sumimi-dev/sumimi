@@ -514,7 +514,8 @@ sumimi migrate plausible --clickhouse http://host:8123 \
 
     <h3><code>import</code></h3>
     <p>
-      Install a corpus — a directory of Parquet files, one per site — into this instance. The
+      Install a corpus — a directory with one sub-directory per site, each holding a Parquet
+      file — into this instance. The
       rows land in the <strong>cold tier</strong>, as standard Iceberg tables, the same place
       <code>migrate</code> puts them, so the reports read them and any Iceberg reader reads
       them too. Nothing is compiled and nothing is downloaded: the corpus is the data, and this

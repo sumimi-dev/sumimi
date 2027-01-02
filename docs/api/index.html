@@ -404,7 +404,7 @@
           <code>store_screen</code> and <code>session_scope</code> — a name the server does not
           know is rejected with <code>400</code>.
         </p>
-        <pre class="shell"><code><span class="cmt"># a site that keeps the raw address and the page title</span>
+        <pre class="shell"><code><span class="cmt"># a site that drops the raw address and the page title</span>
 curl -X POST https://analytics.example.com/api/websites \
   -H 'content-type: application/json' \
   -H "authorization: Bearer $TOKEN" \
@@ -547,11 +547,11 @@ curl -X POST https://analytics.example.com/api/websites \
     </details>
 
     <details class="endpoint">
-      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/stats/{dimension}</span></summary>
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/websites/:id/stats/&lt;name&gt;</span></summary>
       <div class="endpoint-body">
         <p>
-          The breakdown endpoints are
-          <code>pages</code>, <code>referrers</code>, <code>browsers</code>, <code>os</code>,
+          Each breakdown is a path of its own — there is no wildcard — and they
+          are <code>pages</code>, <code>referrers</code>, <code>browsers</code>, <code>os</code>,
           <code>devices</code>, <code>regions</code>, <code>subdivisions</code>,
           <code>cities</code>, <code>languages</code>, <code>screens</code>,
           <code>channels</code>, <code>hosts</code>, <code>events</code>,
@@ -742,14 +742,14 @@ curl -X POST https://analytics.example.com/api/websites \
               "startAt": 1772323200000, "endAt": 1772409600000 }
   }'</code></pre>
         <p>
-          <code>report</code> is one of the sixteen reports — <code>summary</code>,
+          <code>report</code> is one of the eighteen reports — <code>summary</code>,
           <code>timeseries</code>, <code>pages</code>, <code>referrers</code>,
           <code>browsers</code>, <code>os</code>, <code>devices</code>,
           <code>regions</code>, <code>subdivisions</code>, <code>cities</code>,
           <code>languages</code>, <code>screens</code>, <code>channels</code>,
           <code>hosts</code>, <code>events</code>, <code>tags</code>,
           <code>queryParameters</code> or <code>sessions</code>. The full list is what
-          <code>GET /api/websites/:id/stats/{dimension}</code> takes.
+          the breakdown endpoints take.
         </p>
       </div>
     </details>
@@ -788,7 +788,8 @@ curl -X POST https://analytics.example.com/api/websites \
         <p>
           Ask a question, get an answer. The question is turned into a report — the same
           report the dashboard asks for — the report is run, and the answer is written from
-          the numbers that came back. The answer needs no API key: nothing leaves the box.
+          the numbers that came back. The answer never contradicts the dashboard and never invents a number, so it needs
+          no API key: nothing leaves the box.
         </p>
         <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/chat/sessions/9f1c.../ask \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
@@ -887,38 +888,56 @@ curl -X POST https://analytics.example.com/api/websites \
     </details>
 
     <details class="endpoint">
-      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/websites/:id/uptime/check</span></summary>
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/uptime/targets</span></summary>
       <div class="endpoint-body">
         <p>
-          Check <strong>every</strong> endpoint of a website — its own domain and
-          each of the extra ones — and record the answers.
+          The <strong>targets</strong> — the servers this instance watches. The uptime is
+          its own kind of thing: what is watched is an address, and a website is only one
+          of the things that can be watched.
         </p>
         <p>
-          A failed check also asks two references (<code>bing.com</code> and
-          <code>8.8.8.8:53</code>), so "the site is down" and "this machine has no
-          internet" are never confused.
+          <code>POST</code> adds one. The body takes <code>url</code> — the address that is
+          asked — and <code>name</code>, the name a reader knows it by.
+          <code>monitorType</code> is the kind of probe (<code>http</code>,
+          <code>tcp</code>, <code>ping</code>), and <code>intervalSecs</code>,
+          <code>timeoutSecs</code>, <code>maxRetries</code> and
+          <code>retryIntervalSecs</code> are Kuma's knobs. <code>orgId</code> puts the
+          target into one of your orgs.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../uptime/check \
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/uptime/targets \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{ "timeout": 10 }'</code></pre>
+  -d '{ "name": "My server", "url": "https://example.com/health" }'</code></pre>
       </div>
     </details>
 
     <details class="endpoint">
-      <summary><span class="method get">POST</span> <span class="endpoint-path">/api/websites/:id/uptime/endpoints</span></summary>
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/uptime/targets/:id</span></summary>
       <div class="endpoint-body">
         <p>
-          The <strong>extra</strong> endpoints of a website — the health check,
-          the login page, the API. The website's own domain is always watched;
-          these are the others.
+          One target. <code>PATCH</code> changes it, <code>DELETE</code> stops watching it.
         </p>
-        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/websites/3f2a.../uptime/endpoints \
-  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{ "url": "https://example.com/health" }'</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method post">POST</span> <span class="endpoint-path">/api/uptime/targets/:id/check</span></summary>
+      <div class="endpoint-body">
         <p>
-          <code>GET</code> lists them, <code>DELETE</code> stops watching one
-          (the URL goes in the query string:
-          <code>?url=https%3A%2F%2Fexample.com%2Fhealth</code>).
+          Check the target <strong>now</strong> and record the answer. A failed check also
+          asks two references (<code>bing.com</code> and <code>8.8.8.8:53</code>), so "the
+          server is down" and "this machine has no internet" are never confused.
+        </p>
+        <pre class="shell"><code>curl -X POST http://127.0.0.1:3000/api/uptime/targets/9f1c.../check \
+  -H "authorization: Bearer $TOKEN"'</code></pre>
+      </div>
+    </details>
+
+    <details class="endpoint">
+      <summary><span class="method get">GET</span> <span class="endpoint-path">/api/uptime/events</span></summary>
+      <div class="endpoint-body">
+        <p>
+          The <strong>changes</strong> — the table the reader watches. <code>limit</code>
+          says how many: 25 by default, 500 at the most.
         </p>
       </div>
     </details>
