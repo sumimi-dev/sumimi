@@ -98,9 +98,9 @@
 <li><strong>Where it stands:</strong> the measurements are done and reproducible — 51 of the 56 columns of one event table with <strong>2,767,665 rows</strong>, on DuckDB 2.0.1 (macOS / arm64), with the numbers and the raw output in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> folder of the public repository. The last section has the one query that tells you which unit your own timestamps are on.</li>
 </ul>
 <p>
-<strong>This article is for two kinds of reader.</strong> If you <strong>run the product</strong>, two things in this post are yours and the rest is not: <strong>do not spend time tuning compression parameters, and do not truncate timestamps to save space</strong> — truncating the values saves exactly nothing. The lever that does work — storing timestamps in milliseconds rather than microseconds — needs a schema you do not own, so the <a href="#what-you-can-check-yourself">last section</a> says how to find out which unit you are on, and what to do about it if you cannot change it. If you <strong>write the engine</strong>, the mechanism and the measurements are in the sections after this one.
+<strong>This article is for two kinds of reader.</strong> If you <strong>run the product</strong>, two things in this post are yours and the rest is not: <strong>do not spend time tuning compression parameters, and do not truncate timestamps to save space</strong> — truncating the values saves exactly nothing. The lever that does work — storing timestamps in milliseconds rather than microseconds — needs a schema you do not own, so the <a href="#start-now-one-query-tells-you-which-unit-your-timestamps-are-on">last section</a> says how to find out which unit you are on, and what to do about it if you cannot change it. If you <strong>write the engine</strong>, the mechanism and the measurements are in the sections after this one.
 </p>
-<h2>DuckDB 2.0 lets you name a compression method — on all 51 columns, naming one never won</h2>
+<h2 id="duckdb-20-lets-you-name-a-compression-method-on-all-51-columns-naming-one-never-won">DuckDB 2.0 lets you name a compression method — on all 51 columns, naming one never won</h2>
 <p>
 DuckDB 2.0 added a per-column compression clause. The syntax is inviting:
 </p>
@@ -114,14 +114,14 @@ The dataset is one event table — <strong>56 columns</strong> of strings (paths
 <p>
 # The syntax is real, the knob is not: on the 51 columns that can be compared, the one the engine picks by itself is the best one.
 </p>
-<h3>What "the baseline" means here</h3>
+<h3 id="what-the-baseline-means-here">What "the baseline" means here</h3>
 <p>
 Every measurement below is compared against <strong>the engine's own automatic choice</strong> — the compression it picks when you write <code>USING COMPRESSION</code> not at all. That is what you get for free, and what you would have shipped anyway.
 </p>
 <p>
 So the question these numbers answer is not "is zstd small". It is <strong>"does naming a method ever beat what the engine would have picked?"</strong> For 51 columns, the answer was no, every time.
 </p>
-<h2>The engine's own choice was 8× smaller on string columns and equal everywhere else</h2>
+<h2 id="the-engines-own-choice-was-8-smaller-on-string-columns-and-equal-everywhere-else">The engine's own choice was 8× smaller on string columns and equal everywhere else</h2>
 <p>
 Each column was written into its own file, once per writable method, and the bytes each method produced were measured. The table below shows <strong>8 representative columns of the 51</strong>; the complete 51-column table is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> folder of the public repository.
 </p>
@@ -149,7 +149,7 @@ It can only make things worse, or do nothing. The choice is the engine's.
 <p>
 <strong>"But my <code>session_id</code> is VARCHAR, not BLOB — does the conclusion still hold?"</strong> Yes, and for a slightly better reason than the one in the table. <code>VARCHAR</code> and <code>BLOB</code> are given <strong>the same two writable methods</strong> — <code>uncompressed</code> and <code>zstd</code> — so they are on the same menu and the same comparison applies: the engine's automatic pick beats the only alternative you are allowed to write. The one number that differs is the size: the <code>session_id</code> column measured here was a BLOB at 4.93 B/row with a 1.8× gap, because a 16-byte identifier compresses less well than a short string does. A VARCHAR column of the same values lands closer to the <code>browser</code> and <code>country</code> rows — a bigger gap, not a different conclusion. <strong>The conclusion is about the knob, not about the column type: you cannot name a method that beats the engine.</strong> <strong>No compression setting is worth tuning, and there is no gap to chase.</strong> On strings you are offered a menu of two methods, and the one the engine really uses is not on the menu — that is why naming a method never won.
 </p>
-<h2>The menu you can actually write is shorter than the syntax suggests — that is why the knob could never have worked</h2>
+<h2 id="the-menu-you-can-actually-write-is-shorter-than-the-syntax-suggests-that-is-why-the-knob-could-never-have-worked">The menu you can actually write is shorter than the syntax suggests — that is why the knob could never have worked</h2>
 <p>
 The reason is the menu. The syntax is there; the accepted list of methods the engine will actually write is short:
 </p>
@@ -171,7 +171,7 @@ That last point is worth sitting with, because it explains the result: the metho
 <p>
 <strong>You are given a menu of two on strings, and the method the engine actually picks is not on it — which is why naming a method never won.</strong>
 </p>
-<h2>The lever that does work is the unit of your timestamps, not the values inside them</h2>
+<h2 id="the-lever-that-does-work-is-the-unit-of-your-timestamps-not-the-values-inside-them">The lever that does work is the unit of your timestamps, not the values inside them</h2>
 <p>
 DuckDB's timestamp columns are <strong>bit-packed</strong>, and the width of a segment is <strong>the range of values inside it</strong>. That is the whole mechanism, and it has two consequences you can act on.
 </p>
@@ -205,7 +205,7 @@ Two comparisons live in that table. Rows one and four say that <strong>the value
 <p>
 <strong><code>TIMESTAMP_MS</code> stores 2.65 B/row against 3.98 B/row for <code>TIMESTAMP</code>; truncating the values changes nothing.</strong>
 </p>
-<h2>One unit of change saved 9.2% of the instance and made no query slower</h2>
+<h2 id="one-unit-of-change-saved-92-of-the-instance-and-made-no-query-slower">One unit of change saved 9.2% of the instance and made no query slower</h2>
 <p>
 The same traffic, the same write path, one change of unit:
 </p>
@@ -227,7 +227,7 @@ The dead blocks in that table are on the <strong>per-site files</strong> — the
 <p>
 So: pick the unit before you pick the codec, and pick the unit your users actually asked for. PostgreSQL's and SQLite's fixed-width rule does not carry over to DuckDB — find out how the engine stores that column before you reason about its size.
 </p>
-<h2>The correction: DuckDB timestamps are not fixed-width 8 bytes</h2>
+<h2 id="the-correction-duckdb-timestamps-are-not-fixed-width-8-bytes">The correction: DuckDB timestamps are not fixed-width 8 bytes</h2>
 <p>
 A claim that used to circulate in this project was: <em>"DuckDB's timestamp columns are fixed-width 8 bytes, so truncating to seconds does not change the width."</em>
 </p>
@@ -243,7 +243,7 @@ A promise of millisecond resolution is unaffected: <code>TIMESTAMP_MS</code> <em
 <p>
 <strong>PostgreSQL and SQLite store timestamps in fixed-width fields; DuckDB bit-packs them, so the unit decides the width.</strong>
 </p>
-<h2>Three things to do about it</h2>
+<h2 id="three-things-to-do-about-it">Three things to do about it</h2>
 <ol>
 <li><strong>Do not fight the engine's compression choice.</strong> On 51 of the 51 columns where a comparison was possible it was the best available, and on a string column it was 8× better than the only alternative you are allowed to write.</li>
 <li><strong>If your timestamps are big, change the unit, not the values.</strong> Truncating the values buys exactly nothing; <code>TIMESTAMP_MS</code> against <code>TIMESTAMP</code> buys about a third of the column, and 9.2% of the whole instance.</li>
@@ -252,7 +252,7 @@ A promise of millisecond resolution is unaffected: <code>TIMESTAMP_MS</code> <em
 <p>
 <strong>The codec is not worth tuning; the unit is, and the writable method list is worth reading before you design around the syntax.</strong>
 </p>
-<h2>What you can still control: how much history you keep</h2>
+<h2 id="what-you-can-still-control-how-much-history-you-keep">What you can still control: how much history you keep</h2>
 <p>
 <strong>What you can still control is how much history you keep</strong>, and that is a bigger lever than any of the numbers in this post. The retention setting is in the <a href="/memory/">memory and capacity</a> reference; the cost per page view is in the table below:
 </p>
@@ -277,7 +277,7 @@ Which is another way of saying what the timestamp unit is worth: <strong>9.2%</s
 <p>
 <strong>How much history you keep is a bigger lever than any number in this post: 21 bytes per page view against 50, and it needs no schema change.</strong>
 </p>
-<h2>What these numbers do and do not cover</h2>
+<h2 id="what-these-numbers-do-and-do-not-cover">What these numbers do and do not cover</h2>
 <ul>
 <li><strong>One dataset, one machine</strong>: 2,767,665 rows · 56 columns · 999,890 visits · 2,439,233 page views · DuckDB 2.0.1 (macOS / arm64).</li>
 <li>Only the writable methods were measured. The read-only ones were not, because they cannot be written.</li>
@@ -286,7 +286,7 @@ Which is another way of saying what the timestamp unit is worth: <strong>9.2%</s
 <p>
 <strong>Every number here comes from one dataset on one machine; the read-only methods were not measured because they cannot be written.</strong>
 </p>
-<h2>Start now: one query tells you which unit your timestamps are on</h2>
+<h2 id="start-now-one-query-tells-you-which-unit-your-timestamps-are-on">Start now: one query tells you which unit your timestamps are on</h2>
 <p>
 <strong>Which unit are my timestamps on?</strong> That is the one thing worth looking at, because it is the only lever in this post that changes anything. It is one query against your own file — and note which file: the events are <strong>not</strong> in the main file. The main file (<code>sumimi/data.duckdb</code>) holds only the site list and the bookkeeping; the event rows live in one file per site, under <code>sumimi/data.duckdb.sites/</code>. Pick one and run the query against it:
 </p>
@@ -304,7 +304,7 @@ duckdb /var/lib/sumimi/sumimi/data.duckdb.sites/s_&lt;site&gt;_&lt;hash&gt;.duck
 <strong><code>TIMESTAMP</code> means microseconds</strong> — DuckDB's default timestamp type, and what Sumimi's schema uses. <code>TIMESTAMP_MS</code> is the millisecond type, and it is about a third smaller for that column. The type name in <code>information_schema</code> is the unit: one query tells you which side of that line you are on.
 </p>
 <p>
-<strong>And if you run a product you cannot change the schema?</strong> Then the honest answer is that this lever is not yours, and the two things that <em>are</em> yours still hold. In particular: <strong>if you run Sumimi, the timestamp column is already on the worst of the three tiers</strong> — it is <code>TIMESTAMP</code>, microseconds — <strong>and there is no setting in Sumimi that changes it.</strong> What is useful to you in this article is the two prohibitions below, not the unit change.
+<strong>And if you run a product you cannot change the schema?</strong> Then the honest answer is that this lever is not yours, and the two things that <em>are</em> yours still hold. In particular: <strong>if you run Sumimi, the timestamp column is already on the largest of the three tiers</strong> — it is <code>TIMESTAMP</code>, microseconds — <strong>and there is no setting in Sumimi that changes it.</strong> What is useful to you in this article is the two prohibitions below, not the unit change.
 </p>
 <ul>
 <li><strong>Do not spend time on compression parameters.</strong> The measurement is unambiguous: the engine's own choice was the best on every column where a choice was possible. There is no setting to find.</li>

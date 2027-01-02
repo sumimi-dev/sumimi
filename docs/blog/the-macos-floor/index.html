@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol</title>
-<meta name="description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
+<meta name="description" content="Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why it happens, what the fix costs (408 KB), two commands to check your binary.">
 <link rel="canonical" href="https://sumimi.dev/blog/the-macos-floor/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol">
-<meta property="og:description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
+<meta property="og:description" content="Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why it happens, what the fix costs (408 KB), two commands to check your binary.">
 <meta property="og:url" content="https://sumimi.dev/blog/the-macos-floor/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Your program won&#x27;t start on macOS 15 — the engine borrows the host&#x27;s C++ runtime and that one lacks a symbol">
-<meta name="twitter:description" content="在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。">
+<meta name="twitter:description" content="Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why it happens, what the fix costs (408 KB), two commands to check your binary.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol", "description": "在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。", "url": "https://sumimi.dev/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol", "description": "Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why it happens, what the fix costs (408 KB), two commands to check your binary.", "url": "https://sumimi.dev/blog/the-macos-floor/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/the-macos-floor/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol", "item": "https://sumimi.dev/blog/the-macos-floor/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/the-macos-floor/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/the-macos-floor/">
@@ -100,7 +100,7 @@
 <p>
 <strong>This one is written for downstream linkers</strong> — the people who link our prebuilt engine package. If you are running the product yourself, our own macOS build is already verified (the third bullet above) and this article does not apply to you.
 </p>
-<h2>One command reproduces it: what a program that will not start looks like</h2>
+<h2 id="one-command-reproduces-it-what-a-program-that-will-not-start-looks-like">One command reproduces it: what a program that will not start looks like</h2>
 <p>
 We publish a built DuckDB engine to save compilation time: the C++ build is <strong>91–95% of the whole build</strong> — 2 minutes 24 seconds on a 16-core Mac, 11.5 to 20.8 minutes per target in CI. The package carries the engine archive and the link instructions, and a downstream developer links it as written.
 </p>
@@ -126,11 +126,11 @@ Both architectures behaved the same way: arm64 failed natively, x86_64 failed un
 <p>
 <strong>When you see a <code>Symbol not found</code> for a <code>std::__1::</code> symbol, look at the C++ runtime's version before you look at your own code.</strong>
 </p>
-<h2>Four layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away</h2>
+<h2 id="four-layers-the-missing-symbol-the-runtime-borrowed-from-the-wrong-place-the-floor-that-got-away">Four layers: the missing symbol, the runtime borrowed from the wrong place, the floor that got away</h2>
 <p>
 # <strong>Three layers, one cause: the package links the host's runtime, and the host's runtime decides the oldest macOS it runs on.</strong> The <code>minos 15.0</code> the package writes is not the version it can actually run on — a build machine is newer than the user's, and that hides a whole class of defects.
 </p>
-<h3>One: the engine depends on a symbol macOS 15 does not provide</h3>
+<h3 id="one-the-engine-depends-on-a-symbol-macos-15-does-not-provide">One: the engine depends on a symbol macOS 15 does not provide</h3>
 <p>
 DuckDB is written in C++. The engine archive carries <strong>66 undefined references</strong>, all of them to <code>std::__1::__hash_memory</code>, an internal symbol of the C++ standard library:
 </p>
@@ -142,7 +142,7 @@ Both the arm64 and the x86_64 archive have 66. The macOS 26 and 27 SDKs export t
 <p>
 #
 </p>
-<h3>Two: the link configuration borrows the host's runtime</h3>
+<h3 id="two-the-link-configuration-borrows-the-hosts-runtime">Two: the link configuration borrows the host's runtime</h3>
 <p>
 The package's <code>link.txt</code> lists the two archives, and the C++ runtime is added by the crate's build script (<code>cargo:rustc-link-lib=dylib=c++</code> on macOS) — that is, <strong>dynamically linked against the host system's runtime</strong>.
 </p>
@@ -152,21 +152,21 @@ This is not a missing line: the <code>-lc++</code> is in the reproduction above 
 <p>
 # Shipping the runtime costs 408 KB on the package (about 3%), leaves the product unchanged, involves no licence, and puts the older systems back in reach.
 </p>
-<h3>Three: so the package no longer decides how old a macOS it runs on</h3>
+<h3 id="three-so-the-package-no-longer-decides-how-old-a-macos-it-runs-on">Three: so the package no longer decides how old a macOS it runs on</h3>
 <p>
 The engine is not at fault; the runtime is the variable. The oldest macOS this package works on is in fact decided by the C++ runtime on the downstream machine, not by the <code>minos 15.0</code> the package advertises. The failure looked like a version problem and was a link configuration problem.
 </p>
 <p>
 # <strong>Look at the deployment target first, then the SDK, then run it once on the old system — one virtual machine is enough.</strong>
 </p>
-<h3>Four: why our CI did not catch it</h3>
+<h3 id="four-why-our-ci-did-not-catch-it">Four: why our CI did not catch it</h3>
 <p>
 Our macOS products are cross-compiled on Linux with zig, and zig links its own libc++ statically. The internal build path and the downstream build path are not the same path: the first runs on macOS 15, the second does not. CI verified the first.
 </p>
 <p>
 <strong>The <code>minos 15.0</code> a package declares is not the version it actually runs on — and a build machine newer than your users' machines hides a whole class of defects.</strong>
 </p>
-<h2>macOS 15 looks old, and it is the version we support</h2>
+<h2 id="macos-15-looks-old-and-it-is-the-version-we-support">macOS 15 looks old, and it is the version we support</h2>
 <div class="table-wrap">
 <table>
 <thead>
@@ -186,7 +186,7 @@ Two details caused the misreading:
 <p>
 <strong>We support macOS 15 and newer; macOS 16 through 25 never existed, and macOS 15 is Darwin 24.</strong> We support macOS 15 and newer; macOS 14 and older are not supported.
 </p>
-<h2>What the fix costs: 408 KB, and nothing else moves</h2>
+<h2 id="what-the-fix-costs-408-kb-and-nothing-else-moves">What the fix costs: 408 KB, and nothing else moves</h2>
 <p>
 The package carries the C++ runtime, and the link instructions stop asking the downstream to link the host system's runtime.
 </p>
@@ -223,7 +223,7 @@ The pipeline improvement goes with it. <strong>Every package passes a seven-step
 <p>
 <strong>Shipping the runtime costs 408 KB on the package (about three percent), leaves the product unchanged, involves no licence, and puts the older systems back in reach.</strong>
 </p>
-<h2>Two commands tell you whether your binary is affected</h2>
+<h2 id="two-commands-tell-you-whether-your-binary-is-affected">Two commands tell you whether your binary is affected</h2>
 <pre><code class="language-bash">otool -L your-binary | grep libc++      # output: it borrows the system C++ runtime
 nm -u your-binary | grep __hash_memory  # output: it owes the symbol, and will not start on macOS 15</code></pre>
 <p>
@@ -240,7 +240,7 @@ dyld's "built for macOS 27.3 which is newer than running OS" names the <strong>m
 <p>
 <strong>Read <code>minos</code> first, then <code>sdk</code>; then run the binary once on an old system — a virtual machine is enough, and that is the machine we found this on.</strong>
 </p>
-<h2>Do this now: two ways, no need to wait</h2>
+<h2 id="do-this-now-two-ways-no-need-to-wait">Do this now: two ways, no need to wait</h2>
 <p>
 If some of your users are on macOS 15, do two things today: find out on which system the binary you ship stops starting (the two commands above are enough), and put an old system into your release pipeline.
 </p>
@@ -265,7 +265,7 @@ The fix and its acceptance list are in <a href="https://github.com/sumimi-dev/du
     </article>
 
     <p class="footnote">
-<strong>About this article.</strong>Except for the two CI timings, all of the data was measured on the floor machine: the engine package from the <code>duckdb-2.0.1</code> release, and a macOS 15.7.7 virtual machine (arm64, with Rosetta). The line that adds <code>-lc++</code> is in <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a>'s <code>crates/duckdbx/build.rs</code>; the seven checklist steps are in that repository's <code>scripts/harvest-duckdb.sh</code>; the fix and its acceptance list are in <a href="https://github.com/sumimi-dev/duckdbx/issues/3">issue 3</a>. Third-party names are referenced nominatively.
+<strong>About this article.</strong> Except for the two CI timings, all of the data was measured on the floor machine: the engine package from the <code>duckdb-2.0.1</code> release, and a macOS 15.7.7 virtual machine (arm64, with Rosetta). The line that adds <code>-lc++</code> is in <a href="https://github.com/sumimi-dev/duckdbx">sumimi-dev/duckdbx</a>'s <code>crates/duckdbx/build.rs</code>; the seven checklist steps are in that repository's <code>scripts/harvest-duckdb.sh</code>; the fix and its acceptance list are in <a href="https://github.com/sumimi-dev/duckdbx/issues/3">issue 3</a>. Third-party names are referenced nominatively.
     </p>
 
     </div>

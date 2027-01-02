@@ -1,8 +1,8 @@
 ---
 title: A 512 MB VPS takes 8 000 requests a second — run it at that
-description: 实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。
+description: 20 000 requests a second on a 512 MB box — 182 MB of the promised 256 MB — and about 8 000 over a real network on one core.
 nav: How much traffic
-date: 2026-11-07
+date: 2026-11-09
 date_label: 9 November 2026
 read: 9 min read
 lede: **A 512 MB, 1 vCPU box takes about 8 000 requests a second over a real network,

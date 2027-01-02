@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your Postgres disk fills up and never gives the space back; the same disk now holds 50–85× the history</title>
-<meta name="description" content="Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds seventy-two years of history.">
+<meta name="description" content="Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds 50–85× the history.">
 <link rel="canonical" href="https://sumimi.dev/blog/leaving-umami/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Your Postgres disk fills up and never gives the space back; the same disk now holds 50–85× the history">
-<meta property="og:description" content="Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds seventy-two years of history.">
+<meta property="og:description" content="Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds 50–85× the history.">
 <meta property="og:url" content="https://sumimi.dev/blog/leaving-umami/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Your Postgres disk fills up and never gives the space back; the same disk now holds 50–85× the history">
-<meta name="twitter:description" content="Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds seventy-two years of history.">
+<meta name="twitter:description" content="Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds 50–85× the history.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your Postgres disk fills up and never gives the space back; the same disk now holds 50–85× the history", "description": "Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds seventy-two years of history.", "url": "https://sumimi.dev/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Your Postgres disk fills up and never gives the space back; the same disk now holds 50–85× the history", "description": "Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds 50–85× the history.", "url": "https://sumimi.dev/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Your Postgres disk fills up and never gives the space back; the same disk now holds 50–85× the history", "item": "https://sumimi.dev/blog/leaving-umami/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/leaving-umami/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/leaving-umami/">
@@ -100,7 +100,7 @@
 <p>
 This post is about <strong>Sumimi</strong> — the tool I built — and why I moved off Umami and PostgreSQL to get it: what I did about it, what it cost, and why the two symptoms turned out to be one problem rather than two. The fact that decided it for me is that <strong>Sumimi implements the Umami v2 HTTP API</strong>. The official Umami dashboard and the official Umami tracker both work against it unchanged — I kept my frontend and my tracking snippet and replaced only what was behind them. There is no rewrite, and there is a migration command for the data I already had (<code>sumimi migrate umami --pg &lt;url&gt;</code> — the old database's URL is required). Everything below is about what the storage engine does to the same workload.
 </p>
-<h2>The box, and what it takes to run Umami on it</h2>
+<h2 id="the-box-and-what-it-takes-to-run-umami-on-it">The box, and what it takes to run Umami on it</h2>
 <p>
 The setup was a small VPS: <strong>1 GB of RAM, one core, a 20 GB disk</strong>, running <a href="https://umami.is">Umami</a> for the traffic statistics of several small sites — a personal blog, a static site, a couple of side projects. It is not a big machine and it was never meant to be one. It was the box I already paid for, and the sites were small.
 </p>
@@ -113,7 +113,7 @@ What follows is not an argument against it — it is about what a <em>different 
 <p>
 <strong>One binary and one directory, against a database server, a cache and a queue.</strong>
 </p>
-<h2>Symptom one: the disk fills up, and 83% of it is indexes</h2>
+<h2 id="symptom-one-the-disk-fills-up-and-83-of-it-is-indexes">Symptom one: the disk fills up, and 83% of it is indexes</h2>
 <p>
 The disk kept filling up. Not slowly, and not at a rate I could plan around: every few months I noticed the box was unhappy, looked at what had grown, and pruned by hand. Umami stores every page view in PostgreSQL — one row per view, in a table with about thirty columns — and on top of that it maintains <strong>thirty indexes</strong>. Measured on that database: <strong>83% of the space was indexes</strong> — 10.78 GB of the 12.96 GB it takes.
 </p>
@@ -123,14 +123,14 @@ And here is what made it impossible to plan around: analytics data is <strong>ap
 <p>
 <strong>The disk did not fill up because there was too much data; it filled up because 83% of it was indexes, and nothing ever handed the space back.</strong>
 </p>
-<h2>Symptom two: every panel opens with a stutter</h2>
+<h2 id="symptom-two-every-panel-opens-with-a-stutter">Symptom two: every panel opens with a stutter</h2>
 <p>
 The second symptom is the dashboard. Every time I opened a panel there was a stutter — a beat of delay before the numbers appear. After six months of history, the stutter had become a wait: the page was aggregating half a year of rows on every click, over a network connection to a database that was itself busy.
 </p>
 <p>
 The two symptoms look unrelated. They are the same problem seen from two sides: a storage model that is a bad fit for data that only ever grows. <strong>Both symptoms are one problem: a storage model that does not fit data that only grows.</strong>
 </p>
-<h2>Why a row store is the wrong shape for data that only grows</h2>
+<h2 id="why-a-row-store-is-the-wrong-shape-for-data-that-only-grows">Why a row store is the wrong shape for data that only grows</h2>
 <p>
 Two sentences, because you do not need the mechanism to make the decision. A row store keeps a whole record together because records get read whole — and analytics records do not get read whole: a panel reads <em>one column</em> across millions of rows and ignores the rest. And it carries a cost per row — a header, a null bitmap, alignment — plus <strong>thirty indexes</strong>, where a column store needs none of them.
 </p>
@@ -179,7 +179,7 @@ The second thing that moves the number is how repetitive your data is — that i
 <tr><td>Synthetic data with 5 000 URLs</td><td><strong>36.8 B</strong></td></tr><tr><td>Realistic data with 50 000 long URLs</td><td><strong>81.4 B</strong></td></tr><tr><td>Worst case — every value unique</td><td><strong>204.6 B</strong></td></tr></tbody>
 </table>
 </div>
-<h2>How to judge for yourself how much you would save — three queries</h2>
+<h2 id="how-to-judge-for-yourself-how-much-you-would-save-three-queries">How to judge for yourself how much you would save — three queries</h2>
 <p>
 A rough method, in three steps, using what you already have. It will not give you the 50× to two decimal places; it will tell you whether you are at the conservative end or the aggressive one, and it will tell you the number you care about: what your disk would look like afterwards.
 </p>
@@ -192,7 +192,7 @@ A rough method, in three steps, using what you already have. It will not give yo
 FROM pg_stat_user_tables
 ORDER BY pg_total_relation_size(relid) DESC;"</code></pre>
 <p>
-<strong>Two thirds of that total is the part a column store does not need.</strong> Write the total down — that is the number the second step divides.
+<strong>Most of that total is the part a column store does not need</strong> — 83% on the database we measured. Write the total down — that is the number the second step divides.
 </p>
 <ol>
 <li><strong>Count your views and your pages.</strong> The saving depends on how repetitive your URLs and titles are:</li>
@@ -203,8 +203,11 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <strong>If the number of distinct URLs is a small fraction of the views, you are at the conservative end</strong> — the same URLs written out over and over compress well. If almost every view has its own URL (query strings, unique identifiers), you are at the aggressive end and the saving is smaller.
 </p>
 <ol>
-<li><strong>Do the arithmetic, roughly.</strong> Take the total from step one and divide it by <strong>50</strong> — that gives a rough estimate of what the same history weighs after the move. Then, if your URLs are mostly unique (step two), use <strong>85</strong> instead of 50; if they repeat a lot, stay at 50. <strong>This is a rough estimate: two different calibers are being mixed</strong> — the total on your disk divided by a marginal-cost ratio — so the error can be a factor of several either way.</li>
+<li><strong>Do the arithmetic, roughly.</strong> Take the total from step one and divide it by <strong>50</strong> — that gives a rough estimate of what the same history weighs after the move. Then, if your URLs are mostly unique (step two), stay at</li>
 </ol>
+<p>
+<strong>50</strong>; if they repeat a lot, use <strong>85</strong>. <strong>This is a rough estimate: two different calibers are being mixed</strong> — the total on your disk divided by a marginal-cost ratio — so the error can be a factor of several either way.
+</p>
 <p>
 <strong>Concretely: if your PostgreSQL is 14 GB and you have six months of history, the same history lands somewhere between 170 MB and 280 MB</strong> — and a 20 GB disk that held 1.25 years now holds seventy-two years. <strong>The pruning chore disappears, and with it the disk.</strong>
 </p>
@@ -214,7 +217,7 @@ And if you would rather not do the arithmetic at all: <strong>migrate a copy and
 <p>
 <strong>Three queries are enough to know whether your own disk is at the conservative end or the aggressive one — and the answer is a number you can act on, not an opinion.</strong>
 </p>
-<h2>What changes when the engine changes: DuckDB, compiled into the binary</h2>
+<h2 id="what-changes-when-the-engine-changes-duckdb-compiled-into-the-binary">What changes when the engine changes: DuckDB, compiled into the binary</h2>
 <p>
 <strong>DuckDB</strong>: a columnar engine that is compiled into the binary. That last part is what makes it fit the box. There is no database server to install, secure, back up, upgrade or run out of memory — the whole engine is a file on disk, and the file is the database.
 </p>
@@ -230,7 +233,7 @@ This choice also opened up a few things that are not about the storage engine it
 <p>
 <strong>One file to copy, and panels fast enough to keep every row.</strong>
 </p>
-<h2>Where the two symptoms stand now: a status monitor, not a chore</h2>
+<h2 id="where-the-two-symptoms-stand-now-a-status-monitor-not-a-chore">Where the two symptoms stand now: a status monitor, not a chore</h2>
 <p>
 The tool stopped being a chore and started being a <strong>status monitor</strong>. The last step is the one that is easy to miss: once the history is cheap enough to keep for years, the analytics stop being a report I look at when something feels wrong and start being a signal I can compare against. Did that deploy actually help? Is the traffic shape healthy? Did that outage show up? A dashboard with six months of history answers those; a dashboard with a fortnight of history does not.
 </p>
@@ -244,7 +247,7 @@ So, the two symptoms this post opened with:
 <p>
 <strong>When the data only ever grows, the storage model is the thing to choose.</strong>
 </p>
-<h2>Three things to do after you switch</h2>
+<h2 id="three-things-to-do-after-you-switch">Three things to do after you switch</h2>
 <p>
 The checklist, in the order that saves you the most surprises.
 </p>
@@ -267,7 +270,7 @@ An instance is one directory, so the backup is a copy of it — and a copy on th
 <p>
 And the one thing you do <em>not</em> have to do: <strong>change your frontend or your tracking script</strong>. The Umami v2 HTTP API is implemented, so the official dashboard and the official tracker work against it unchanged. Three things, in this order: migrate the history, set the retention window, add the two cron jobs — skip the last one and you have only traded one slow disk for another.
 </p>
-<h2>What you can check yourself before you decide</h2>
+<h2 id="what-you-can-check-yourself-before-you-decide">What you can check yourself before you decide</h2>
 <p>
 Three things, before you decide.
 </p>
@@ -287,7 +290,7 @@ The measurement behind the number is in <a href="/blog/why-duckdb/">why a column
 <p>
 <strong>These three checks cost nothing and they tell you whether the switch is worth it on your box — before you install anything.</strong>
 </p>
-<h2>Start now: migrate a copy and look at the size</h2>
+<h2 id="start-now-migrate-a-copy-and-look-at-the-size">Start now: migrate a copy and look at the size</h2>
 <p>
 If you would rather have the number for your own data than an estimate, the fastest way to get it is to move a copy and weigh it:
 </p>

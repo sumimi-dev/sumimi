@@ -1,6 +1,6 @@
 ---
 title: Every storage change we shipped, measured: the event row went from 44.44 to 16.26 bytes (−63%)
-description: 从 v0.5 到 v0.8 发过的每一次存储改动，动手之前都量过：引擎、一个站一个文件、id 布局（−63%）、属性（−97.3%）、词汇、排序键（−8.5%）。
+description: Every storage change from v0.5 to v0.8: the engine, one file per site, the id layout (−63%), the properties (−97.3%), the vocabulary, the sort key (−8.5%).
 nav: Version by version
 date: 2026-12-03
 date_label: 3 December 2026
@@ -305,10 +305,10 @@ SELECT ver, count(*) … GROUP BY ver
 
 ### Three · what I should decide
 
-- **A tight disk: turn the cold tier on first** (58% off the row storage); see
-  "How to turn the cold tier on" in [the four storage
-  backends](/blog/why-four-backends/). **That is almost always a better trade
-  than changing the engine.**
+- **A tight disk: keep the cold tier on** (58% off the row storage); see "How
+  to turn the cold tier on" in [the four storage
+  backends](/blog/why-four-backends/). **That is almost always a better trade than
+  changing the engine.**
 - **If you intend to filter by a property: remember v0.7's one loss**: the
   property filter goes from 0.6 ms to 6.5 ms (the properties now live in a
   column of the fact table). **If you are not going to filter by properties,
@@ -325,9 +325,8 @@ So: run the three commands today, divide the disk by the page views, and
 compare the result with the numbers on this page.
 
 **Run those commands today; if you are far above 21 bytes per page view,
-check `SUMIMI_COLD_INTERVAL_SECS`** — the cold tier takes 58% off the row storage and is on by
-default the cold tier on, turn the cold tier on first — 58% off the row
-storage, and a far better trade than changing the engine.**
+check `SUMIMI_COLD_INTERVAL_SECS`** — the cold tier takes 58% off the row storage, it is on by
+default, and it is a far better trade than changing the engine.**
 
 ---
 

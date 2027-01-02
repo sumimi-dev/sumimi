@@ -6,7 +6,7 @@ date: 2027-01-01
 date_label: 1 January 2027
 read: 9 min read
 lede: **On Debian 11 a program can fail before it starts, and the error names a symbol, not the line you got
-                wrong.**Below is the cause, the floor we measured, and the two commands that tell you
+                wrong.** Below is the cause, the floor we measured, and the two commands that tell you
                 whether your own binary is affected.
 ---
 

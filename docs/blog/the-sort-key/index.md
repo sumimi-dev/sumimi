@@ -322,7 +322,7 @@ design you can copy: keep the last few days in the format that writes fastest,
 and move the rest into the format that stores best.
 
 In one full round on the dataset above (1,000,000 visits · 2,767,665 rows, one
-machine), the four ways of holding the same rows came out like this. **100
+machine), the three ways of holding the same rows came out like this. **100
 small batches** means the rows written a hundred times over in small chunks —
 the way real traffic arrives, rather than one bulk write. The per-page-view
 column is per page view, not per visit: our dataset is 999,890 visits and

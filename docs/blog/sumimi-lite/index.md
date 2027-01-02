@@ -1,6 +1,6 @@
 ---
 title: SQLite writes 3.2–4.2× faster than DuckDB but reads 15× slower
-description: SQLite 热写 + Parquet 历史 + DuckDB 联查：写得快 3.2~4.2 倍、内存少六倍、历史 52.9 MB 读 0.03 s。机制是「导出就是 checkpoint」。
+description: SQLite hot writes + Parquet history + DuckDB over both: writes 3.2–4.2× faster, six times less memory, and 52.9 MB of history read in 0.03 s.
 nav: SQLite + Parquet
 date: 2026-12-02
 date_label: 2 December 2026

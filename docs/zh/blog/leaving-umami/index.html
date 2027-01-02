@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Postgres 的盘只写满不回收；同一块盘现在装得下 50 到 85 倍的历史</title>
-<meta name="description" content="Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下七十二年的历史。">
+<meta name="description" content="Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下 50 到 85 倍的历史。">
 <link rel="canonical" href="https://sumimi.dev/zh/blog/leaving-umami/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Postgres 的盘只写满不回收；同一块盘现在装得下 50 到 85 倍的历史">
-<meta property="og:description" content="Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下七十二年的历史。">
+<meta property="og:description" content="Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下 50 到 85 倍的历史。">
 <meta property="og:url" content="https://sumimi.dev/zh/blog/leaving-umami/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Postgres 的盘只写满不回收；同一块盘现在装得下 50 到 85 倍的历史">
-<meta name="twitter:description" content="Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下七十二年的历史。">
+<meta name="twitter:description" content="Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下 50 到 85 倍的历史。">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Postgres 的盘只写满不回收；同一块盘现在装得下 50 到 85 倍的历史", "description": "Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下七十二年的历史。", "url": "https://sumimi.dev/zh/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Postgres 的盘只写满不回收；同一块盘现在装得下 50 到 85 倍的历史", "description": "Postgres 的盘只写满不回收，面板每次打开都先卡一下 —— 换一个存储引擎，两样一起解决。同一块 20 GB 的盘，现在装得下 50 到 85 倍的历史。", "url": "https://sumimi.dev/zh/blog/leaving-umami/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/zh/blog/leaving-umami/"}, "datePublished": "2026-11-05", "dateModified": "2026-11-05", "inLanguage": "zh-CN", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://sumimi.dev/zh/"}, {"@type": "ListItem", "position": 2, "name": "博客", "item": "https://sumimi.dev/zh/blog/"}, {"@type": "ListItem", "position": 3, "name": "Postgres 的盘只写满不回收；同一块盘现在装得下 50 到 85 倍的历史", "item": "https://sumimi.dev/zh/blog/leaving-umami/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/leaving-umami/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/leaving-umami/">
@@ -100,7 +100,7 @@
 <p>
 这一篇说的是 <strong>Sumimi</strong> —— 我做出来的那个工具 —— 以及我为什么从 Umami 和 PostgreSQL 换过去：怎么办的、代价是什么，以及为什么那两个症状本来就是一个问题而不是两个。替我拍板的那条事实是：<strong>Sumimi 实现了 Umami v2 的 HTTP API</strong>。官方的 Umami 面板和官方的 Umami 埋点脚本，对着它<strong>不用改就能用</strong> —— 前端和埋点我原样留着，换掉的只是背后的东西。不用重写，已有的数据也有迁移命令（<code>sumimi migrate umami --pg &lt;url&gt;</code> —— 旧库的 URL 是必填的）。下面讲的是存储引擎换掉之后，同样的活会变成什么样。
 </p>
-<h2>事情发生的那台机器，以及在它上面跑 Umami 要什么</h2>
+<h2 id="事情发生的那台机器以及在它上面跑-umami-要什么">事情发生的那台机器，以及在它上面跑 Umami 要什么</h2>
 <p>
 当时的处境是一台小 VPS：<strong>1 GB 内存，一个核，20 GB 盘</strong>，跑着 <a href="https://umami.is">Umami</a>，给自己几个小站点统计流量 —— 一个个人博客、一个静态站、几个业余项目。它不是大机器，本来也没打算是。它就是我已经付过钱的机器，而那些站点都很小。
 </p>
@@ -113,7 +113,7 @@
 <p>
 <strong>所以这不是「好软件对坏软件」的比法：一个二进制加一个目录，对上一个数据库服务器、一个缓存和一条队列。</strong>
 </p>
-<h2>症状一：盘一直写满，而其中 83% 是索引</h2>
+<h2 id="症状一盘一直写满而其中-83-是索引">症状一：盘一直写满，而其中 83% 是索引</h2>
 <p>
 盘一直写满。不是慢慢地写满，也不是慢到能提前规划的那种：每隔几个月我发现这台机器不太对了，看一眼是什么涨起来的，然后手工剪掉。Umami 把每一次浏览都存进 PostgreSQL —— 一次浏览一行，放在一张大约三十列的表里 —— 并且在它之上还维护着 <strong> 三十个索引</strong>。在那个库上量过：<strong>83% 的空间是索引</strong> —— 它占的 12.96 GB 里的 10.78 GB。
 </p>
@@ -123,7 +123,7 @@
 <p>
 <strong>盘写满不是因为数据太多，而是因为其中 83% 是索引，而且没有任何机制把空间还回来。</strong>
 </p>
-<h2>症状二：每开一个面板都先卡一下</h2>
+<h2 id="症状二每开一个面板都先卡一下">症状二：每开一个面板都先卡一下</h2>
 <p>
 第二个症状是面板。每次打开一个面板都要卡一下 —— 数字出来之前先停一拍。历史攒到六个月之后，这一卡变成了一段等待：每点一次，页面就在一个本身也很忙的数据库上，隔着网络把半年的行聚合一遍。
 </p>
@@ -133,7 +133,7 @@
 <p>
 <strong>两个症状是一个问题：存储模型不适合只增不减的数据。</strong>
 </p>
-<h2>为什么行式存储是这种数据不该有的形状</h2>
+<h2 id="为什么行式存储是这种数据不该有的形状">为什么行式存储是这种数据不该有的形状</h2>
 <p>
 两句话就够了 —— 你不需要机制才能做这个决定。行式存储把一整条记录放在一起，因为记录总是整条被读的，而分析记录不是整条被读的：一个面板读的是几百上百万行里的<em>一列</em>，其余的一概不看。而且它每一行都带着自己的开销（表头、空值位图、对齐），外加<strong>三十个索引</strong> —— 列存一样都不需要。
 </p>
@@ -182,7 +182,7 @@
 <tr><td>合成数据，5 000 个 URL</td><td><strong>36.8 B</strong></td></tr><tr><td>现实数据，50 000 个长 URL</td><td><strong>81.4 B</strong></td></tr><tr><td>最坏情况 —— 每个值都不一样</td><td><strong>204.6 B</strong></td></tr></tbody>
 </table>
 </div>
-<h2>怎么自己判断能省多少 —— 三条查询</h2>
+<h2 id="怎么自己判断能省多少-三条查询">怎么自己判断能省多少 —— 三条查询</h2>
 <p>
 一个粗糙但能用的方法，三步，用的都是你手头已经有的东西。它不会把 50 倍算到小数点后两位，但它能告诉你自己在保守的一头还是激进的一头，也能告诉你真正在意的那个数：换完之后你的盘长什么样。
 </p>
@@ -217,7 +217,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <p>
 <strong>三条查询就够你知道自己站在保守的一头还是激进的一头 —— 拿到的是一个能拿去做决定的数，不是一个说法。</strong>
 </p>
-<h2>换了引擎之后变了什么：把 DuckDB 编译进二进制</h2>
+<h2 id="换了引擎之后变了什么把-duckdb-编译进二进制">换了引擎之后变了什么：把 DuckDB 编译进二进制</h2>
 <p>
 <strong>DuckDB</strong>：一个编译进二进制文件里的列式引擎。最后这半句是它能塞进这台机器的原因。没有数据库服务器要装、要加固、要备份、要升级，也不会跑到内存不够 —— 整个引擎就是盘上的一个文件，而这个文件就是数据库。
 </p>
@@ -233,7 +233,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <p>
 <strong>换引擎这件事，把「要装一个数据库」变成「拷一个文件」—— 面板也快到值得把每一行都留下。</strong>
 </p>
-<h2>开头那两个症状，现在怎么样了：它从杂活变成了状态监控</h2>
+<h2 id="开头那两个症状现在怎么样了它从杂活变成了状态监控">开头那两个症状，现在怎么样了：它从杂活变成了状态监控</h2>
 <p>
 一个不再是杂活、而是<strong>状态监控</strong>的工具。最后一步是最容易漏掉的一步：一旦历史便宜到可以留好几年，分析就不再是「觉得不对劲时才去看一眼」的报表，而变成一个能拿来对比的信号。那次上线到底有没有帮上忙？流量形状健康吗？那次故障在数据里看得见吗？一个有六个月历史的面板答得上这些；一个只有两星期的面板答不上。
 </p>
@@ -247,7 +247,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <p>
 <strong>一件可以记住的事：数据只会变大的时候，该选的是存储模型，不是工具</strong> —— 这里那两个症状本来就是一个问题。
 </p>
-<h2>换过去之后你要做的三件事</h2>
+<h2 id="换过去之后你要做的三件事">换过去之后你要做的三件事</h2>
 <p>
 这份清单，按最能免掉意外的顺序排。
 </p>
@@ -273,7 +273,7 @@ psql -c "SELECT count(DISTINCT url_path) AS distinct_urls FROM website_event;"</
 <p>
 <strong>三件事，按这个顺序：搬历史、设保留窗口、加上那两个 cron —— 少了最后一件，你只是换了一个慢慢变满的盘。</strong>
 </p>
-<h2>决定之前你可以自己查什么</h2>
+<h2 id="决定之前你可以自己查什么">决定之前你可以自己查什么</h2>
 <p>
 决定之前，三件事。
 </p>
@@ -293,7 +293,7 @@ df -h /</code></pre>
 <p>
 <strong>这三项检查不花钱，而且在装任何东西之前就能告诉你这次换值不值。</strong>
 </p>
-<h2>现在就做：搬一份过去看看它有多重</h2>
+<h2 id="现在就做搬一份过去看看它有多重">现在就做：搬一份过去看看它有多重</h2>
 <p>
 如果你更想要自己数据上的那个数，而不是估算，最快的办法是搬一份过去称一称：
 </p>

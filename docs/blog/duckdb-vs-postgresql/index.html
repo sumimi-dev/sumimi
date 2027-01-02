@@ -103,7 +103,7 @@ You are running a website analytics product on a small box. The disk fills up, t
 <p>
 This article answers it with one round of measurements on one dataset. The short version: <strong>Look at the shape of your event table first, then at the engine.</strong> The shape is worth more than the choice of engine, and the engine is worth more than any tuning. — the same rows, the same schema and the same report code take 22 times the disk in a row store, and read 16 times slower. Below are the numbers, the mechanism behind them, a table that turns them into <em>your</em> disk usage, and the two numbers that will decide your case.
 </p>
-<h2>One dataset, seven stores, one round — every number below comes from it</h2>
+<h2 id="one-dataset-seven-stores-one-round-every-number-below-comes-from-it">One dataset, seven stores, one round — every number below comes from it</h2>
 <p>
 One dataset: <strong>three sites, 45 days, 1,000,000 visits, 2,767,665 event rows, 56 columns</strong>. The same rows were loaded into seven stores, on one machine, in one round. <strong>Every number in this article is from that one round</strong> — the 2026-12-01 round, the "default" tier (the scoreboard tier: addresses and user agents hashed, the web vitals off). When a later round measures the same thing differently, it says so. Five of the seven stores are in the table below:
 </p>
@@ -125,7 +125,7 @@ Two more stores were measured in the same round and are left out of the table ab
 <p>
 <strong>One round, one machine, one dataset: so these numbers are a scale between the stores, and every one of them was asked the same questions with the same rows.</strong>
 </p>
-<h2>What your own traffic costs you in disk, a year from now</h2>
+<h2 id="what-your-own-traffic-costs-you-in-disk-a-year-from-now">What your own traffic costs you in disk, a year from now</h2>
 <p>
 The table above is one dataset: a million visits in 45 days. To get to your own site, take the <strong>bytes per visit</strong> from the second column and multiply by your own traffic. Here is that second column, and what a year of it looks like.
 </p>
@@ -156,7 +156,7 @@ Every one of these stores answers the same questions with the same numbers: <str
 <p>
 <strong>The span across the table is wide: the smallest store holds the dataset in 50.8 MB (21 B a page view), the largest in 3,406.0 MB (1,396 B a page view) — a factor of 67 between them, on the same rows.</strong>
 </p>
-<h2>Where the 22× comes from: 9.1× is the engine, the other 2.4× is the format</h2>
+<h2 id="where-the-22-comes-from-91-is-the-engine-the-other-24-is-the-format">Where the 22× comes from: 9.1× is the engine, the other 2.4× is the format</h2>
 <p>
 PostgreSQL ends up at <strong>455 bytes a page view</strong>. DuckDB, with the same rows and the same schema, ends up at 21 bytes a page view. The difference is not tuning, and it is not the reports. It is what each engine does with a row.
 </p>
@@ -186,7 +186,7 @@ In DuckDB that id column took <strong>0.83 bytes a row</strong> — the constant
 <p>
 <strong>A row store repeats the cost of a value once per row, while a column store can compress a value once per column segment. When your data is 2,767,665 rows of mostly-repeating strings and numbers, that difference compounds into the 22×.</strong>
 </p>
-<h2>The read is where PostgreSQL loses: the summary takes 1,860 ms against 114 ms</h2>
+<h2 id="the-read-is-where-postgresql-loses-the-summary-takes-1860-ms-against-114-ms">The read is where PostgreSQL loses: the summary takes 1,860 ms against 114 ms</h2>
 <p>
 The same stores with the disk column left out, so the write and read columns can be read side by side:
 </p>
@@ -208,7 +208,7 @@ The same stores with the disk column left out, so the write and read columns can
 <p>
 <strong>A row store reads your rows one at a time; a column store reads them in columns. For an analytics product — where the write is small and rare, and the read is wide and often — the column store wins.</strong> That is why the DuckDB number is the one to look at when you are sizing a disk, and the 11.0 s bulk load is the one to look at only if you are loading in one enormous batch.
 </p>
-<h2>The shape of the data is worth more than the engine: 3× between two PostgreSQL installs</h2>
+<h2 id="the-shape-of-the-data-is-worth-more-than-the-engine-3-between-two-postgresql-installs">The shape of the data is worth more than the engine: 3× between two PostgreSQL installs</h2>
 <p>
 Here is the part that is not about the database at all. Two of the stores in the first table are both PostgreSQL, and they differ by 3×: 1,110.6 MB against 3,406.0 MB, same rows, same kind of database, same round. The difference is in the shape:
 </p>
@@ -225,7 +225,7 @@ Here is the part that is not about the database at all. Two of the stores in the
 <p>
 <strong>Before you blame the engine, check what your events look like: a separate properties table is the single biggest size mistake available to an analytics schema, and it is invisible until you measure it.</strong> <a href="/blog/where-the-properties-live/">Where the properties live</a> has the three shapes measured against each other.
 </p>
-<h2>What to take away</h2>
+<h2 id="what-to-take-away">What to take away</h2>
 <ol>
 <li><strong>The engine difference here is 22×; the shape difference is 3×.</strong> Two PostgreSQL installations differ by 3× on the same rows, and the reason is the properties table, not the version.</li>
 <li><strong>The engine is worth more than the tuning.</strong> The same rows, the same schema, the same reports: 9.1× on the disk between a row store and a column store on its own, and 22× once the Parquet cold tier is in the picture too.</li>
@@ -235,21 +235,21 @@ Here is the part that is not about the database at all. Two of the stores in the
 <p>
 <strong>Change the shape of your event table first and the shape of your id column second; the engine is the one you cannot change by editing a schema.</strong>
 </p>
-<h2>Caveats: one round, one machine (macOS/arm64), and where 22× comes from</h2>
+<h2 id="caveats-one-round-one-machine-macosarm64-and-where-22-comes-from">Caveats: one round, one machine (macOS/arm64), and where 22× comes from</h2>
 <p>
 One round, one machine (macOS/arm64): 1,000,000 visits (999,890 measured), 2,767,665 rows, 2,439,233 page views, 56 columns. The DuckDB figure includes the Parquet cold tier; without it the hot tier alone is 121.4 MB (50 B a page view) — still 9× smaller than our PostgreSQL backend. The 22× is 1,110.6 ÷ 50.8 = 21.9, rounded to the nearest whole number. The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository.
 </p>
 <p>
 <strong>The 22× is the scale between two engines on the same rows, measured under the conditions above.</strong>
 </p>
-<h2>What you can check yourself: four checks, then one command</h2>
+<h2 id="what-you-can-check-yourself-four-checks-then-one-command">What you can check yourself: four checks, then one command</h2>
 <p>
 The four questions you need answered before any of this changes what you run.
 </p>
 <p>
 # <strong>Look at your own table structure, not at the numbers above.</strong> Run these on your own machine now: bytes on the disk ÷ visits is your own bytes per visit — run the four commands today, compare the result with the second column of the table above, and you know whether the disk is your constraint, and whether to fix the shape of your event table or of your id column first.
 </p>
-<h3>1 · Which shape is your event table in?</h3>
+<h3 id="1-which-shape-is-your-event-table-in">1 · Which shape is your event table in?</h3>
 <p>
 <strong>Look at your schema, not at the numbers above.</strong> If the properties of an event live in <strong>their own table</strong> — one row per property, with the key and the value in columns — you are paying the umami price, and that price is larger than any engine difference in this article. If they live <strong>inline in the event row</strong>, you are already on the cheap side. In this product the properties are three map columns on the event row: <code>props_string</code>, <code>props_number</code>, <code>props_date</code>.
 </p>
@@ -259,14 +259,14 @@ The four questions you need answered before any of this changes what you run.
 <p>
 #
 </p>
-<h3>2 · What shape is your id column in?</h3>
+<h3 id="2-what-shape-is-your-id-column-in">2 · What shape is your id column in?</h3>
 <p>
 <strong>Read one value of <code>session_id</code> or <code>visit_id</code>.</strong> A UUID or a hex string that is different every time is the expensive kind (16 bytes, no compression). A small integer that counts up is the cheap kind (bit-packed to a fraction of a byte). <strong>A UUID whose high bits never change and whose low bits are a dense counter is the cheap kind too</strong> — that is what our own <code>visit_id</code> is. If you write your own id, <strong>you can change this yourself</strong> — a counter is not a random number, it is just "the next number".
 </p>
 <p>
 #
 </p>
-<h3>3 · How much disk are you actually using, and how much is history?</h3>
+<h3 id="3-how-much-disk-are-you-actually-using-and-how-much-is-history">3 · How much disk are you actually using, and how much is history?</h3>
 <p>
 <strong>The check:</strong> the size of your own database file, and how many visits you actually have:
 </p>
@@ -280,14 +280,14 @@ The four questions you need answered before any of this changes what you run.
 <p>
 #
 </p>
-<h3>4 · Where the write-path batch size is set</h3>
+<h3 id="4-where-the-write-path-batch-size-is-set">4 · Where the write-path batch size is set</h3>
 <p>
 <strong>The check:</strong> the collector's batch size is a setting in the resolved configuration, and <code>sumimi config</code> prints it in the same dump as everything else. It is <code>max_batch</code> — <code>SUMIMI_MAX_BATCH</code> in the environment file — and it is the maximum number of events the write path carries in one batch. <strong>That is the "100 small batches" column in the table above</strong>, and it is the one number that describes what a live site feels like.
 </p>
 <p>
 #
 </p>
-<h3>What you should decide</h3>
+<h3 id="what-you-should-decide">What you should decide</h3>
 <ul>
 <li><strong>Set a retention window first.</strong> It is the one lever that caps the disk regardless of which engine you run, and it costs you nothing to set. It is <code>SUMIMI_RETENTION_DAYS</code> in the environment file — <code>.env</code> next to the Sumimi service on a default install — and it is enforced by <code>sumimi prune</code>. <a href="/self-host/">The self-hosting guide</a> has the deployment.</li>
 <li><strong>If your disk is fine and your reads are fine</strong> — do nothing else. The difference in this article only matters once you are near the limit.</li>

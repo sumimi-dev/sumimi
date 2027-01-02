@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read</title>
-<meta name="description" content="事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。">
+<meta name="description" content="Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk, the EAV table wins every read, a NULL map is 33% faster.">
 <link rel="canonical" href="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read">
-<meta property="og:description" content="事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。">
+<meta property="og:description" content="Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk, the EAV table wins every read, a NULL map is 33% faster.">
 <meta property="og:url" content="https://sumimi.dev/blog/where-the-properties-live/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read">
-<meta name="twitter:description" content="事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。">
+<meta name="twitter:description" content="Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk, the EAV table wins every read, a NULL map is 33% faster.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read", "description": "事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read", "description": "Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk, the EAV table wins every read, a NULL map is 33% faster.", "url": "https://sumimi.dev/blog/where-the-properties-live/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/where-the-properties-live/"}, "datePublished": "2026-12-03", "dateModified": "2026-12-03", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read", "item": "https://sumimi.dev/blog/where-the-properties-live/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/where-the-properties-live/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/where-the-properties-live/">
@@ -111,7 +111,7 @@ There are three shapes worth comparing, and they are genuinely different:
 <p>
 This article measures all three on the same 1,000,000 events, and then covers two things that come out of the choice: the three map types, and the flag column that has to stand alone. If you are designing an analytics schema, the numbers here are the ones to argue with.
 </p>
-<h2>The four lines every candidate was measured against</h2>
+<h2 id="the-four-lines-every-candidate-was-measured-against">The four lines every candidate was measured against</h2>
 <ol>
 <li><strong>A query must not blow the memory, and a spill must not turn into a slow query.</strong></li>
 <li><strong>Writing must not be slow</strong> — the collector is mostly writing.</li>
@@ -125,7 +125,7 @@ This article measures all three on the same 1,000,000 events, and then covers tw
 Here is the reasoning, spelled out. <strong>Nobody can enumerate the reports a product will be asked for.</strong> The filters a user clicks, the groupings they ask for, the properties they will want to slice by — that list is not knowable in advance, and a storage shape designed for one particular report freezes that report into the data while the next one still has nowhere to go. So we did not design the shape for any read. What we did instead is keep the storage fixed — a wide table with the properties inline — and put the reads in a <strong>second layer</strong> — a layer of views and aggregates derived on top of the fact table, which can be added later without touching how the data is stored.
 </p>
 <p>
-<strong>So the question is: which five questions will you actually ask?</strong>** Go and write them down: the five reports your panel runs most, the five filters you actually use, the five properties you slice by. That list is finite, and it is yours. Those are the reads your second layer has to serve. The measurement below tells you what the base shape costs for each kind of read, so you can see whether the gap matters at your scale.
+<strong>So the question is: which five questions will you actually ask?</strong> Go and write them down: the five reports your panel runs most, the five filters you actually use, the five properties you slice by. That list is finite, and it is yours. Those are the reads your second layer has to serve. The measurement below tells you what the base shape costs for each kind of read, so you can see whether the gap matters at your scale.
 </p>
 <p>
 <strong>What that list looks like in practice.</strong> For a small shop, the five pages might be <code>/</code>, <code>/pricing</code>, <code>/cart</code>, <code>/checkout</code> and <code>/thank-you</code>; the five filters might be <code>country</code>, <code>device</code>, <code>referrer</code>, <code>plan</code> and a date range; and the five properties might be <code>price</code>, <code>plan</code>, <code>variant</code>, <code>coupon</code> and <code>order_id</code>. Write your own five of each — the point is not the ones above, it is that the list is short enough to write down.
@@ -136,7 +136,7 @@ Everything below is measured against 1, 2 and 3.
 <p>
 <strong>Choose the shape by what you pay for — the disk and the join's memory — and write down the five questions you will actually ask.</strong>
 </p>
-<h2>The EAV table wins every read and loses everything else</h2>
+<h2 id="the-eav-table-wins-every-read-and-loses-everything-else">The EAV table wins every read and loses everything else</h2>
 <p>
 The EAV table has one great property: <strong>it is narrow.</strong> A filter that reads one property value reads two columns of a small table, and it wins every read question we measured. <strong>All seven rows below are from one round</strong> — 1,000,000 events, 690,000 property rows, the product's DuckDB 2.0, a 128 MB limit, two threads, the median of 3×5 runs:
 </p>
@@ -166,7 +166,7 @@ And it has three prices:
 <p>
 <strong>The EAV table becomes a view you derive later; what it costs you is the disk and the join's memory.</strong>
 </p>
-<h2>On the disk the map and the arrays tie; on the write the map wins</h2>
+<h2 id="on-the-disk-the-map-and-the-arrays-tie-on-the-write-the-map-wins">On the disk the map and the arrays tie; on the write the map wins</h2>
 <p>
 Three candidates, measured on 1,000,000 events and 690,000 property rows (our DuckDB 2.0, a 128 MB limit, two threads, median of 3×5 runs).
 </p>
@@ -239,7 +239,7 @@ The fastest row is <code>map (NULL)</code> at 8.82 s; the slowest is the empty m
 <p>
 <strong>Write NULL rather than an empty map, and on ClickHouse give the map ZSTD(3): then the map is 1.7× smaller than the arrays as well.</strong>
 </p>
-<h2>Why three types of map, and what it costs the SQL user</h2>
+<h2 id="why-three-types-of-map-and-what-it-costs-the-sql-user">Why three types of map, and what it costs the SQL user</h2>
 <p>
 The maps are not one map of strings: <strong>there are three</strong>, one per value type (<code>props_string</code> · <code>props_number</code> · <code>props_date</code>), so the value keeps its type.
 </p>
@@ -278,7 +278,7 @@ And PostgreSQL's <code>JSONB</code> <strong>drops the type</strong> and its GIN 
 <p>
 <strong>The types cost the SQL writer some friction and buy a number that compares as a number; the agent is the second reason, not the first.</strong>
 </p>
-<h2>One integer answers two questions, and the range of values is 0–3</h2>
+<h2 id="one-integer-answers-two-questions-and-the-range-of-values-is-03">One integer answers two questions, and the range of values is 0–3</h2>
 <p>
 <strong>If you have no second layer yet, skip this section.</strong> It is about a column that says <strong>whether a row has properties</strong>, and a second column that is <strong>always 0 for now</strong>. Both of them exist to make a <em>derived</em> view fast — and if you have no derived views, neither of them earns its keep.
 </p>
@@ -315,7 +315,7 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 <p>
 <strong>Give the filterable flag its own column with a small range of values, and add <code>props_mask</code> before it has any bits to set.</strong>
 </p>
-<h2>Four things to take away</h2>
+<h2 id="four-things-to-take-away">Four things to take away</h2>
 <ol>
 <li><strong>The EAV table wins every read question and loses on everything else</strong> — it is not the storage layer; it is <strong>a view to derive later</strong>.</li>
 <li><strong>Three maps match six arrays on the disk and beat them on the write</strong> — the same on the disk, faster to write, faster for a full-page read — and on ClickHouse they win <strong>1.7×</strong> once the codec is right. <strong>The arrays are Plausible's shape</strong>, which is why we measured them rather than guessing.</li>
@@ -325,7 +325,7 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 <p>
 <strong>Inline the properties, keep the types, and give the flag its own column.</strong>
 </p>
-<h2>What these numbers do and do not cover</h2>
+<h2 id="what-these-numbers-do-and-do-not-cover">What these numbers do and do not cover</h2>
 <p>
 1,000,000 events and 690,000 property rows for the three-way comparison (the read table, the disk table and the write table are all from that one round); 7,340,000 rows for the flag layouts. Our DuckDB 2.0, a 128 MB limit, two threads, the median of 3×5 runs. <strong>A single run is not a number</strong> — and we once called "25% slower" a conclusion that turned out to be 6% when we re-measured.
 </p>
@@ -335,14 +335,14 @@ The middle row is the winner on both sizes and both filters. <strong>One integer
 <p>
 The method is written out in this article; the raw output is in the <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks"><code>benchmarks</code></a> folder of the public repository. Take this one: every number here comes from one measured round on DuckDB 2.0 with a 128 MB limit, and the raw output is in the repository —
 </p>
-<h2>Start now: check which shape you have</h2>
+<h2 id="start-now-check-which-shape-you-have">Start now: check which shape you have</h2>
 <p>
 Three checks, and each one has a command behind it.
 </p>
 <p>
 # <strong>How to check: one query. Why it matters, in one line: the shape decides what your disk costs.</strong> Run it now: the two commands against your own instance, then a look at your own table structure, and then decide whether your properties table is one you will query or one you will not.
 </p>
-<h3>1 · Which shape is your properties table in?</h3>
+<h3 id="1-which-shape-is-your-properties-table-in">1 · Which shape is your properties table in?</h3>
 <p>
 <strong>The check:</strong> look at your schema. If there is a table whose rows are <em>properties</em> rather than <em>events</em> — one row per property, with a key column and a value column — you have the EAV shape, and every read of an event has to join to it. If the properties are columns on the event row — a map column, or a key array and a value array — you are on one of the two inline shapes.
 </p>
@@ -352,7 +352,7 @@ Three checks, and each one has a command behind it.
 <p>
 #
 </p>
-<h3>2 · What shape are your properties in, and how many types do you need?</h3>
+<h3 id="2-what-shape-are-your-properties-in-and-how-many-types-do-you-need">2 · What shape are your properties in, and how many types do you need?</h3>
 <p>
 <strong>The check:</strong> one property, one value. Look at it:
 </p>
@@ -367,7 +367,7 @@ Three checks, and each one has a command behind it.
 <p>
 #
 </p>
-<h3>3 · How much of your disk is the properties?</h3>
+<h3 id="3-how-much-of-your-disk-is-the-properties">3 · How much of your disk is the properties?</h3>
 <p>
 <strong>The check:</strong> for a DuckDB install, look at the database file and at the data directory:
 </p>

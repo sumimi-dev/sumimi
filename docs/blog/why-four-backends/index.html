@@ -92,7 +92,7 @@
     </div>
 
     <article class="post-body">
-<h2>Who this is for, and what it decides</h2>
+<h2 id="who-this-is-for-and-what-it-decides">Who this is for, and what it decides</h2>
 <p>
 You are here because you have to pick a backend, or because you want to know whether the one you are running is the right one. Both questions have the same answer, and the answer is in the numbers below.
 </p>
@@ -104,7 +104,7 @@ You are here because you have to pick a backend, or because you want to know whe
 <p>
 <strong>For most sites the default is the right answer; the rest of this post is for the people whose disk or whose panel says otherwise.</strong>
 </p>
-<h2>Four words to know first</h2>
+<h2 id="four-words-to-know-first">Four words to know first</h2>
 <p>
 Four words in this post catch people out the first time. Here they are, once:
 </p>
@@ -117,7 +117,7 @@ Four words in this post catch people out the first time. Here they are, once:
 <p>
 Those four words are enough to read every number in this post correctly — including which two numbers you are allowed to compare.
 </p>
-<h2>Your box is small, your disk is tight, and the panel has to be fast</h2>
+<h2 id="your-box-is-small-your-disk-is-tight-and-the-panel-has-to-be-fast">Your box is small, your disk is tight, and the panel has to be fast</h2>
 <p>
 Your VPS is small, your disk is tight, your dashboard has to be fast — and when all three of those are true at once, so <strong>pick the one whose cost you can afford.</strong> That is why Sumimi ships four backends: <strong>one default, three for when you have a reason.</strong>
 </p>
@@ -127,7 +127,7 @@ All four store <strong>the same tables</strong>, run <strong>the same reports</s
 <p>
 This post gives each backend its scenario, its cost, and the point at which switching is worth it. Every number here was measured; the method and the limits of the numbers are at the end. <strong>All four answer the same questions with the same numbers, so the choice is about cost, not about correctness.</strong>
 </p>
-<h2>The same rows, four backends</h2>
+<h2 id="the-same-rows-four-backends">The same rows, four backends</h2>
 <p>
 Every line of the table below holds <strong>the same rows: 999,890 visits, 2,439,233 page views, 2,767,665 event rows</strong>. "On the disk" is the total bytes; <strong>"per view" is that divided by the page views</strong> — not by the visits, and a visit is not a page view (about 2.44 page views per visit in this round, so multiplying by your visit count instead would over-estimate by 2.44×). The two write columns are how long the same rows took to load; the last two are how long a summary and a top-pages report took to answer. <strong>Bold marks the best value in that column.</strong> This round, one machine:
 </p>
@@ -158,7 +158,7 @@ The four backends in one line each:
 <p>
 <strong>Two columns decide the whole choice: what the disk costs you per page view, and how the product feels while your site is being visited.</strong>
 </p>
-<h2>DuckDB: the default</h2>
+<h2 id="duckdb-the-default">DuckDB: the default</h2>
 <p>
 <strong>One file, no server to run.</strong> Installing it gives you an executable and a directory: no database process to babysit, no port to open, no connection string to configure. <strong>SQLite writes faster</strong>: 100 small batches take 23.7 seconds against DuckDB's 88 and ClickHouse's 1,025 — and that column is what decides whether the product feels slow while your site is being visited.
 </p>
@@ -174,7 +174,7 @@ The four backends in one line each:
 <p>
 <strong>DuckDB is the default because it is the cheapest on disk and the fastest while traffic arrives; the other three are here for the sites where one of those two stops being enough.</strong>
 </p>
-<h2>How the cold tier runs</h2>
+<h2 id="how-the-cold-tier-runs">How the cold tier runs</h2>
 <p>
 <strong>The cold tier is on by default</strong> (<code>SUMIMI_COLD_INTERVAL_SECS</code> defaults to <code>3600</code>), so a default install already keeps the history at the small size: the tier is sealed every hour, and the days that are due become Parquet shards. Set the variable to <code>0</code> and the sealing job never starts — the rows stay in the hot file, and the disk is the bigger one:
 </p>
@@ -206,7 +206,7 @@ One honest word: <strong>reads get slower with the cold tier on</strong> — a s
 <p>
 <strong>The cold tier is the cheapest win on this page: one environment variable, 58% off the row storage, and it is already on in a default install.</strong>
 </p>
-<h2>Your traffic, turned into disk</h2>
+<h2 id="your-traffic-turned-into-disk">Your traffic, turned into disk</h2>
 <p>
 The "per page view" column is there so you can work this out: <strong>a day's page views × the bytes per page view × 365</strong>. The table below uses the measured bytes per page view (<strong>this round is the one with 999,890 visits, 2,439,233 page views and 2,767,665 event rows</strong>), on the default backend:
 </p>
@@ -223,12 +223,12 @@ The "per page view" column is there so you can work this out: <strong>a day's pa
 <em>(These are MiB; the 1.8 MB and 77 MB in the other articles are the same numbers in MB.)</em>
 </p>
 <p>
-That is <strong>the rows themselves</strong> — no indexes, no SQLite management metadata, no log, and none of the custom events you write yourself. Your dashboard already holds the number of page views you have; multiply it and that is your year. <strong>A 40 GB disk, at 50 bytes a page view, carries a year of 2.2 million page views</strong> (about 6 000 a day) <strong>with the cold tier off</strong>, and about <strong>5.2 million</strong> with it on.
+That is <strong>the rows themselves</strong> — no indexes, no SQLite management metadata, no log, and none of the custom events you write yourself. Your dashboard already holds the number of page views you have; multiply it and that is your year. <strong>A 40 GB disk, at 50 bytes a page view, carries about 2.2 million page views a day</strong> (800 million a year) <strong>with the cold tier off</strong>, and about <strong>5.2 million a day</strong> with it on.
 </p>
 <p>
 <strong>Do this arithmetic before you buy the disk: your own page-view count times 50 bytes (or 21 with the cold tier on) is what a year of storage costs you.</strong>
 </p>
-<h2>ClickHouse: the fast one</h2>
+<h2 id="clickhouse-the-fast-one">ClickHouse: the fast one</h2>
 <p>
 <strong>The same rows in ClickHouse are 65.7 MB (27 B per page view), and the summary answers 4.3× faster</strong>: 20 ms against DuckDB's hot tier's 87 ms. <strong>But the top-pages report is the other way round</strong> — 19 ms against DuckDB's 10 ms, so on that one report ClickHouse is <strong>1.9× slower</strong>. If your site has grown until "opening the dashboard in the morning takes a few seconds" is true, this is the tier for you.
 </p>
@@ -241,7 +241,7 @@ That is <strong>the rows themselves</strong> — no indexes, no SQLite managemen
 <p>
 <strong>ClickHouse is the right answer only when the reads hurt and the writes still fit in the budget; it buys a 4.3× faster summary with 12× slower small batches.</strong>
 </p>
-<h2>PostgreSQL: because you already have one</h2>
+<h2 id="postgresql-because-you-already-have-one">PostgreSQL: because you already have one</h2>
 <p>
 <strong>It is here for one reason: your cluster is already running.</strong> Asking somebody to install a second database because ours is nicer is a bad trade — one more process to babysit, one more thing to back up, one more component that can wake up at 3 a.m. and be down.
 </p>
@@ -254,7 +254,7 @@ That is <strong>the rows themselves</strong> — no indexes, no SQLite managemen
 <p>
 <strong>PostgreSQL's 21.9× is the whole price of not running a second database.</strong>
 </p>
-<h2>SQLite: an ordinary file, and the price is on the read side</h2>
+<h2 id="sqlite-an-ordinary-file-and-the-price-is-on-the-read-side">SQLite: an ordinary file, and the price is on the read side</h2>
 <p>
 <strong>It holds our own management metadata</strong> (accounts, site configuration) and it is also <strong>the fastest writer of the four</strong>: 4.9 s for the bulk load, 23.7 s for the small batches — first on both counts.
 </p>
@@ -291,14 +291,14 @@ The per-row numbers say the same thing. The table below puts the write and the m
 <p>
 <strong>SQLite is the fastest writer and the smallest in memory; the price is a panel that reads 15× slower, and no knob takes that back.</strong>
 </p>
-<h2>One more setup we tried and did not ship</h2>
+<h2 id="one-more-setup-we-tried-and-did-not-ship">One more setup we tried and did not ship</h2>
 <p>
 Put SQLite's write and memory numbers next to each other and one idea follows naturally: <strong>what if the writes go to a row store and the reads go to a columnar one</strong> — the hot days live in SQLite (fast writes), the older days are exported as Parquet (columnar, compressed hard, a standard format), and the queries run in DuckDB over both. <strong>We built that experiment, measured it, and it did not pay off, so it did not ship</strong> — <a href="/blog/sumimi-lite/">SQLite hot writes + Parquet history</a> has the three numbers (writes 3.2–4.2× faster · six times less memory · the history 52.9 MB read in 0.03 s) and the two reasons it was dropped. <strong>But the sentence "the storage can be solved by Parquet-ifying it" came out of it — and that became the cold tier</strong>: the DuckDB + Parquet cold tier you are using is the landed version of that idea, except the hot half is still DuckDB rather than SQLite.
 </p>
 <p>
 <strong>The idea that did ship is the cold tier you already run; the SQLite hot-write half did not earn its place.</strong>
 </p>
-<h2>How to choose: one table</h2>
+<h2 id="how-to-choose-one-table">How to choose: one table</h2>
 <p>
 <strong>The left column is the situation, the right one is what it costs you.</strong> Find yourself in one of the rows:
 </p>
@@ -317,7 +317,7 @@ Put SQLite's write and memory numbers next to each other and one idea follows na
 <p>
 <strong>Find your row, take its number, and you have your answer.</strong>
 </p>
-<h2>What you can take away</h2>
+<h2 id="what-you-can-take-away">What you can take away</h2>
 <ol>
 <li><strong>DuckDB is the default.</strong> One file, no server, the smallest on the disk — most sites need nothing else.</li>
 <li><strong>The signal to switch is "the reads are slow", not "the disk is full".</strong> If the disk is full, the cold tier is the answer (58% less off the row storage) — <strong>it is on by default</strong>, so that is already the case; set <code>SUMIMI_COLD_INTERVAL_SECS=0</code> to turn it off. That is usually enough; ClickHouse is for when the queries really start to be felt.</li>
@@ -327,7 +327,7 @@ Put SQLite's write and memory numbers next to each other and one idea follows na
 <p>
 <strong>In one line: stay on DuckDB, keep the cold tier on, and move to ClickHouse only when the reads are what hurt.</strong>
 </p>
-<h2>The limits of these numbers</h2>
+<h2 id="the-limits-of-these-numbers">The limits of these numbers</h2>
 <p>
 The four-backend table is <strong>one round on one machine</strong>: 999,890 visits, 2,439,233 page views, 2,767,665 rows. The write numbers come from a second round and the memory numbers from a third (three years of history, 20,000/s). <strong>Each comparison is inside its own round</strong>, and the rounds are not interchangeable — so do not compare a number from one column against a number from another.
 </p>
@@ -337,14 +337,14 @@ The method is written out in this article; the raw output is in the <a href="htt
 <p>
 <strong>Compare a number only with numbers from the same round.</strong>
 </p>
-<h2>What you can check yourself, and what to do today</h2>
+<h2 id="what-you-can-check-yourself-and-what-to-do-today">What you can check yourself, and what to do today</h2>
 <p>
 The thing to take from this post is <strong>measuring your own database</strong>. Here are three parts: how to tell which case you are in, what to measure with, and what decision the measurement should lead to.
 </p>
 <p>
 # Start with the disk today: if <code>du -sh</code> says you are near the limit, the cold tier is already on and you are done — if the pain is the panel, measure your write volume before you think about ClickHouse.
 </p>
-<h3>One · how I know which case I am in</h3>
+<h3 id="one-how-i-know-which-case-i-am-in">One · how I know which case I am in</h3>
 <ul>
 <li><strong>Which backend I run</strong> — the fastest way is to look at how the service was started: <code>--backend duckdb</code> (the default), <code>--backend sqlite</code>, <code>--backend postgres</code> and <code>--backend clickhouse</code> are the four. If you do not remember the flag, look at the environment the process runs with: <code>SUMIMI_BACKEND</code> holds the same choice, and it defaults to <code>duckdb</code>. Check <code>sumimi serve --help</code> and the <a href="/install/">install guide</a>.</li>
 <li><strong>Whether my cold tier is on</strong> — look at <code>SUMIMI_COLD_INTERVAL_SECS</code>: <strong>set to <code>0</code> means it is off</strong>; left unset it takes the default <code>3600</code>, which is on.</li>
@@ -353,7 +353,7 @@ The thing to take from this post is <strong>measuring your own database</strong>
 <p>
 #
 </p>
-<h3>Two · what to measure with</h3>
+<h3 id="two-what-to-measure-with">Two · what to measure with</h3>
 <ul>
 <li><strong>How many page views you have</strong>: <code>sumimi summary &lt;site&gt; --from 365d</code> (<code>sumimi websites</code> lists the site ids first) — the <strong>Pageviews</strong> line, not the <strong>Views</strong> one (a view is a visit; a page view is a page). That page-view count times 50 bytes is your year of disk — or times 21 with the cold tier on.</li>
 <li><strong>What is really on the disk</strong>: <code>du -sh &lt;instance directory&gt;/sumimi/data.duckdb.sites/</code>. <strong>With the cold tier on, the Parquet shards are in another directory</strong> (<code>sumimi/data.duckdb.cold/</code>) — that one counts too.</li>
@@ -363,7 +363,7 @@ The thing to take from this post is <strong>measuring your own database</strong>
 <p>
 #
 </p>
-<h3>Three · what I should decide</h3>
+<h3 id="three-what-i-should-decide">Three · what I should decide</h3>
 <ul>
 <li><strong>A tight disk: the cold tier is the answer.</strong> It is on by default — set <code>SUMIMI_COLD_INTERVAL_SECS=3600</code> and restart the service if you want to be explicit: 58% off the row storage, with nothing to change. <strong>That is not a backend change, it is one environment variable.</strong></li>
 <li><strong>A slow panel: only then consider ClickHouse</strong>, and check your write volume first: ClickHouse's small batches are 12× slower, trading writes for reads.</li>

@@ -36,7 +36,7 @@ two things in this post are yours and the rest is not: **do not spend time
 tuning compression parameters, and do not truncate timestamps to save space**
 — truncating the values saves exactly nothing. The lever that does work —
 storing timestamps in milliseconds rather than microseconds — needs a schema
-you do not own, so the [last section](#what-you-can-check-yourself) says how to find out which unit you are on, and
+you do not own, so the [last section](#start-now-one-query-tells-you-which-unit-your-timestamps-are-on) says how to find out which unit you are on, and
 what to do about it if you cannot change it. If you **write the engine**,
 the mechanism and the measurements are in the sections after this one.
 
@@ -340,9 +340,9 @@ which side of that line you are on.
 **And if you run a product you cannot change the schema?** Then the honest
 answer is that this lever is not yours, and the two things that *are* yours
 still hold. In particular: **if you run Sumimi, the timestamp column is
-already on the worst of the three tiers** — it is `TIMESTAMP`, microseconds — **and
-there is no setting in Sumimi that changes it.** What is useful to you in
-this article is the two prohibitions below, not the unit change.
+already on the largest of the three tiers** — it is `TIMESTAMP`, microseconds —
+**and there is no setting in Sumimi that changes it.** What is useful to you
+in this article is the two prohibitions below, not the unit change.
 
 - **Do not spend time on compression parameters.** The measurement is
   unambiguous: the engine's own choice was the best on every column where a

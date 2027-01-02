@@ -1,6 +1,6 @@
 ---
 title: Inlining your event properties shrinks their storage by 97% — the EAV table still wins every read
-description: 事件属性的三种存法，在 100 万个事件上量过：内联的属性在盘上小 97%、写得更快，EAV 表赢下每一次读，NULL 的 map 比空 map 快 33%。
+description: Three ways to store event properties, measured on 1,000,000 events: inlined properties take 97% less disk, the EAV table wins every read, a NULL map is 33% faster.
 nav: Where the properties live
 date: 2026-12-03
 date_label: 3 December 2026
@@ -79,12 +79,12 @@ fixed — a wide table with the properties inline — and put the reads in a
 **second layer** — a layer of views and aggregates derived on top of the
 fact table, which can be added later without touching how the data is stored.
 
-**So the question is: which five questions will you actually ask?**** Go
-and write them down: the five reports your panel runs most, the five filters
-you actually use, the five properties you slice by. That list is finite, and
-it is yours. Those are the reads your second layer has to serve. The
-measurement below tells you what the base shape costs for each kind of read,
-so you can see whether the gap matters at your scale.
+**So the question is: which five questions will you actually ask?** Go and
+write them down: the five reports your panel runs most, the five filters you
+actually use, the five properties you slice by. That list is finite, and it is
+yours. Those are the reads your second layer has to serve. The measurement
+below tells you what the base shape costs for each kind of read, so you can
+see whether the gap matters at your scale.
 
 **What that list looks like in practice.** For a small shop, the five
 pages might be `/`, `/pricing`, `/cart`, `/checkout` and `/thank-you`; the five filters might be `country`, `device`,

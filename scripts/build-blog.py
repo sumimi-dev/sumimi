@@ -129,6 +129,12 @@ def dedent(lines):
     return [line[cut:] if line.strip() else "" for line in lines]
 
 
+def slug(text):
+    """A heading's id — the way GitHub makes one."""
+    out = re.sub(r"[^\w\s-]", "", text.lower())
+    return re.sub(r"\s+", "-", out.strip())
+
+
 def render(lines):
     """The Markdown — as HTML. The subset the articles use."""
     out = []
@@ -214,10 +220,12 @@ def render(lines):
             continue
         # **a heading**
         if line.startswith("## "):
-            out.append("<h2>%s</h2>" % inline(line[3:].strip()))
+            title = line[3:].strip()
+            out.append('<h2 id="%s">%s</h2>' % (slug(title), inline(title)))
             continue
         if line.startswith("### "):
-            out.append("<h3>%s</h3>" % inline(line[4:].strip()))
+            title = line[4:].strip()
+            out.append('<h3 id="%s">%s</h3>' % (slug(title), inline(title)))
             continue
         # **a paragraph** — the lines until the next block
         para = [line.strip()]

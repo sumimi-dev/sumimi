@@ -35,7 +35,7 @@ marginal cost of one more page view. The other multiples in this post (50, 23,
 28, 61) are the same finding cut at different edges: the same traffic, the
 same rows, the same two stores. If you are sizing a disk, the slope is the
 number that matters, because that is what your next month of traffic adds. The
-[last section](#what-you-can-check-yourself) turns it into your own number.
+[last section](#check-the-numbers-on-your-own-box-now) turns it into your own number.
 
 **One more thing before the numbers, because it is what you are actually
 deciding.** If you are moving from Umami: Umami's fact table is called `website_event`,
@@ -76,7 +76,7 @@ Put in plain words: one more page view costs PostgreSQL 4 750 bytes and DuckDB
 — with the 36-character UUIDs a server actually issues, and URLs and titles
 that repeat the way yours do — the same measurement comes out at about
 **50×**. The difference is the identifier format and how much your URLs and
-titles repeat. **So promise 50–85×, and say which one you mean.** The [last section](#what-you-can-check-yourself)
+titles repeat. **So promise 50–85×, and say which one you mean.** The [last section](#check-the-numbers-on-your-own-box-now)
 shows how to work out roughly where your own site sits in that range.
 
 **Keep the two calibers apart.** Those two numbers are **marginal costs**
@@ -146,10 +146,7 @@ side. The 85× is the number this post is about.
 
 **On this fixed dataset, indexes are 68% of PostgreSQL's space** — the
 marginal-cost round did not measure the index share on its own, and a row
-store pays for its indexes whether the values in them repeat or not. Remember
-this number: on this fixed dataset the indexes are 68% of PostgreSQL's space
-(the marginal-cost round did not measure the index share on its own) — whether
-the values in an index repeat or not, a row store pays for it either way.
+store pays for its indexes whether the values in them repeat or not.
 
 
 ## Compression on its own is worth 2.2–5.6× — and that is not where the 85× comes from

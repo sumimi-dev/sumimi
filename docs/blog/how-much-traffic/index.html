@@ -4,26 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A 512 MB VPS takes 8 000 requests a second — run it at that</title>
-<meta name="description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
+<meta name="description" content="20 000 requests a second on a 512 MB box — 182 MB of the promised 256 MB — and about 8 000 over a real network on one core.">
 <link rel="canonical" href="https://sumimi.dev/blog/how-much-traffic/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Sumimi 数咪咪">
 <meta property="og:title" content="A 512 MB VPS takes 8 000 requests a second — run it at that">
-<meta property="og:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
+<meta property="og:description" content="20 000 requests a second on a 512 MB box — 182 MB of the promised 256 MB — and about 8 000 over a real network on one core.">
 <meta property="og:url" content="https://sumimi.dev/blog/how-much-traffic/">
 <meta property="og:image" content="https://sumimi.dev/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Sumimi — self-hosted web analytics for a cheap VPS">
-<meta property="article:published_time" content="2026-11-07">
+<meta property="article:published_time" content="2026-11-09">
 <meta property="article:author" content="Sumimi 数咪咪">
 <meta property="article:publisher" content="Sumimi 数咪咪">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="A 512 MB VPS takes 8 000 requests a second — run it at that">
-<meta name="twitter:description" content="实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。">
+<meta name="twitter:description" content="20 000 requests a second on a 512 MB box — 182 MB of the promised 256 MB — and about 8 000 over a real network on one core.">
 <meta name="twitter:image" content="https://sumimi.dev/assets/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "A 512 MB VPS takes 8 000 requests a second — run it at that", "description": "实测答案：512 MB 的机器上每秒 2 万个请求，占承诺的 256 MB 里的 182 MB；单核走真实网络大约每秒 8 千。内存那条规则、分配器那个旋钮，以及两个把数弄错的坑。", "url": "https://sumimi.dev/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-07", "dateModified": "2026-11-07", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "A 512 MB VPS takes 8 000 requests a second — run it at that", "description": "20 000 requests a second on a 512 MB box — 182 MB of the promised 256 MB — and about 8 000 over a real network on one core.", "url": "https://sumimi.dev/blog/how-much-traffic/", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://sumimi.dev/blog/how-much-traffic/"}, "datePublished": "2026-11-09", "dateModified": "2026-11-09", "inLanguage": "en", "image": "https://sumimi.dev/assets/og.png", "author": {"@type": "Organization", "name": "Sumimi 数咪咪"}, "publisher": {"@type": "Organization", "name": "Sumimi 数咪咪", "logo": {"@type": "ImageObject", "url": "https://sumimi.dev/assets/og.png"}}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumimi.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://sumimi.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "A 512 MB VPS takes 8 000 requests a second — run it at that", "item": "https://sumimi.dev/blog/how-much-traffic/"}]}</script>
 <link rel="alternate" hreflang="en" href="https://sumimi.dev/blog/how-much-traffic/">
 <link rel="alternate" hreflang="zh-CN" href="https://sumimi.dev/zh/blog/how-much-traffic/">
@@ -84,7 +84,7 @@
 </nav>
 </aside>
 <div class="post-head">
-      <p class="post-meta"><time datetime="2026-11-07">9 November 2026</time><span>9 min read</span></p>
+      <p class="post-meta"><time datetime="2026-11-09">9 November 2026</time><span>9 min read</span></p>
       <h1 class="page-title">A 512 MB VPS takes 8 000 requests a second — run it at that</h1>
       <p class="page-lede">
 <strong>A 512 MB, 1 vCPU box takes about 8 000 requests a second over a real network, and the memory it needs for that is 182 MB of the 256 MB Sumimi promises.</strong> That 182 MB was measured on a 2 vCPU Linux machine at 20 000 requests a second, where the peak stops growing: 110 MB at 5 000, 115 MB at 10 000, 182 MB at 20 000 and 182 MB at 40 000. The single-core ceiling is derived from that measurement — about 10 000/s — and the network takes about a fifth of the memory, which is why 8 000/s is the number to run. Below: where each number comes from, what it is worth, and the two traps that made the first answer wrong.
@@ -103,7 +103,7 @@
 <p>
 <strong>Two words first, because the tables below use them everywhere.</strong> A <strong>tier</strong> is the memory budget the server sizes itself to, and there are only two: <strong>minimum</strong> (a 1 vCPU / 512 MB box, the process stays under 256 MB) and <strong>recommended</strong> (a 1 vCPU / 1 GB box, under 512 MB). In plain terms: <strong>a box with 512 MB of RAM or less lands on the minimum tier, and a box with 1 GB or less lands on the recommended tier</strong>. The server picks the tier from the memory it can see, so <strong>if you have not set anything, you are on the tier your box's RAM puts you on</strong> — and you can override it. <strong>On a 512 MB VPS there is nothing to set</strong>: whichever way you count it, that box belongs to one tier or the other. The <strong>gate</strong> is the rate limit in front of the collector: the server admits that many requests a second and refuses the rest with a <code>503</code>.
 </p>
-<h2>The question, in numbers you can use</h2>
+<h2 id="the-question-in-numbers-you-can-use">The question, in numbers you can use</h2>
 <p>
 Sumimi promises to stay inside <strong>256 MB on a 512 MB box</strong> and <strong>512 MB on a 1 GB box</strong>. A promise like that is only useful if you can turn it into a number of visitors. So: how many requests a second can a one-core VPS take before the promise breaks?
 </p>
@@ -113,7 +113,7 @@ The answer has to be a measurement, because the memory a request costs is not a 
 <p>
 <strong>The traffic ceiling has to be measured: what a request costs in memory depends on the churn, not on the request.</strong>
 </p>
-<h2>How the numbers were measured</h2>
+<h2 id="how-the-numbers-were-measured">How the numbers were measured</h2>
 <p>
 The load generator and the probe live in a separate repository, <a href="https://github.com/sumimi-dev/sumimi-gotest">sumimi-gotest</a>. It is written in Go with the standard library only, so it runs on a machine that has nothing on it but the server. It is a <strong>second implementation of the API on purpose</strong>: a probe that shares code with the server cannot disagree with it, and a probe that cannot disagree cannot find anything.
 </p>
@@ -131,7 +131,7 @@ One thing to reproduce: measure the peak from <code>/proc/self/status</code> (<c
 <p>
 <strong>Read the peak from the server's own <code>VmHWM</code>, on a fresh server per point, twice each — every other peak number belongs to a parent or to the host, not to the server.</strong>
 </p>
-<h2>The curve is flat: the table you size a deployment from</h2>
+<h2 id="the-curve-is-flat-the-table-you-size-a-deployment-from">The curve is flat: the table you size a deployment from</h2>
 <p>
 Here is the rule first, because it is the one you size a deployment from: <strong>the peak is the same at 20 000/s and at 40 000/s (182 MB)</strong>. The table below was measured on a <strong>2 vCPU Linux machine</strong>, with the peak taken from <code>/proc/self/status</code> (<code>VmHWM</code>), and <strong>every row is a brand-new server</strong> — so each row is that point's own peak, not a running average. Read the second column for the cost and the last column for what it fits. <strong>The section after this one is where the rule came from</strong> — what it used to be, and the five fixes that changed it.
 </p>
@@ -173,7 +173,7 @@ Each table says its own conditions at the top. If you are comparing two numbers,
 <p>
 <strong>Size your deployment from this table — each row is that point's own peak, taken from a fresh server.</strong>
 </p>
-<h2>How the flat curve was built: five fixes and the rule they replaced</h2>
+<h2 id="how-the-flat-curve-was-built-five-fixes-and-the-rule-they-replaced">How the flat curve was built: five fixes and the rule they replaced</h2>
 <p>
 This is the history, not the rule you should plan with — the rule is the table above. <strong>If you only want the conclusion, it is this: the memory stopped growing with the traffic, five fixes did it, and the biggest fix was not where anyone expected.</strong> The first machine gave a clean line: <strong>the peak ≈ 68 MB + 7.8 MB per 1 000 requests a second</strong>. The engine was only 2–12 MB of it. The rest was the collection path and the allocator.
 </p>
@@ -193,7 +193,7 @@ Then the search for where the memory actually went turned up five things. The bi
 <p>
 The curve that used to climb was five bugs, and the biggest one was the queue moving itself: a push into a 1 000-row queue cost 10 331 bytes, and now costs 1 054.
 </p>
-<h2>One line of the environment file gives back 23% of the peak</h2>
+<h2 id="one-line-of-the-environment-file-gives-back-23-of-the-peak">One line of the environment file gives back 23% of the peak</h2>
 <p>
 glibc keeps the pages of a freed <em>large</em> block instead of returning them to the operating system: it expects to be asked for the same size again, which is usually true and is not true here. The peak was therefore a high-water mark that <strong>never came back down</strong>, even after the burst that caused it was over.
 </p>
@@ -215,14 +215,14 @@ The cost is a syscall per large block: the pages come back, but the CPU pays for
 <p>
 #
 </p>
-<h3>Why the table above only believes Linux</h3>
+<h3 id="why-the-table-above-only-believes-linux">Why the table above only believes Linux</h3>
 <p>
 On macOS the setting does nothing at all — that is Apple's allocator, not glibc's — and the server is fine there, it just does not need the help. Which is also why <strong>the table only believes Linux</strong>: the macOS peak is the kernel's <code>ru_maxrss</code>, which counts the shared pages, and the same binary at 5 000 requests a second measured 104 MB in one round and 133 MB in the next. Linux repeats to ±2 MB.
 </p>
 <p>
 <strong>Set <code>MALLOC_MMAP_THRESHOLD_=65536</code> on a bare-metal Linux box: the peak falls from 274 MB to 210 MB, and the price is about 5% of the throughput.</strong>
 </p>
-<h2>Same memory, different ceiling: the machine decides how much traffic you get</h2>
+<h2 id="same-memory-different-ceiling-the-machine-decides-how-much-traffic-you-get">Same memory, different ceiling: the machine decides how much traffic you get</h2>
 <p>
 The same sweep, the same release, the same tool, back to back — on a 2 vCPU AMD EPYC box and on a 10-core Apple M5. Neither column has the allocator's line, so the two are the same variant and can be compared with each other. Read the two columns against each other; the last row is what each machine could actually serve.
 </p>
@@ -247,7 +247,7 @@ Above the small box's ceiling the two columns stop being comparable: it never se
 <p>
 <strong>One core works out at about 10 000 requests a second, and about 8 000/s over a real network.</strong>
 </p>
-<h2>The network takes about a fifth of the memory</h2>
+<h2 id="the-network-takes-about-a-fifth-of-the-memory">The network takes about a fifth of the memory</h2>
 <p>
 Every number above was loopback traffic. The controlled measurement — the same container, the same server, the same rate, the server restarted every time, the generator inside the container and then out on the laptop over the public internet (39 ms of round trip):
 </p>
@@ -269,7 +269,7 @@ This is why the numbers to run are <strong>8 000/s on a 1 vCPU box</strong> — 
 <p>
 <strong>Over a real network the memory costs about a fifth more, so run 8 000/s on a single-core box.</strong>
 </p>
-<h2>Refusing traffic is a feature: 180 313 refusals and no memory growth</h2>
+<h2 id="refusing-traffic-is-a-feature-180-313-refusals-and-no-memory-growth">Refusing traffic is a feature: 180 313 refusals and no memory growth</h2>
 <p>
 The server admits a fixed rate and turns the rest away with a <code>503</code> and a <code>Retry-After</code>. Measured in a container, with the released binary and the minimum tier's 128 MB engine. The columns are: the rate offered, the peak, how many requests were refused, and the queue depth at the end. Read the third column — that is the point of the table.
 </p>
@@ -306,21 +306,21 @@ Offering 30 000/s to a server limited to 20 000/s produces 180 313 refusals — 
 <p>
 <strong>The gate is what protects the box: <code>SUMIMI_MAX_ADMIT_RPS=8000</code> on a single-core box turns a burst into 503s instead of an out-of-memory kill.</strong>
 </p>
-<h2>The two traps that made the first numbers wrong</h2>
+<h2 id="the-two-traps-that-made-the-first-numbers-wrong">The two traps that made the first numbers wrong</h2>
 <p>
 Both of these produced numbers that were wrong, and both had to be found before the rule could be believed.
 </p>
 <p>
 # <strong>Take the peak from the server itself: one line, and it is the only number to trust.</strong> Before you size the machine, run those three commands — the peak, the heartbeat's counters, the refusals in the log — and they tell you where your own machine stands.
 </p>
-<h3>The container that thought it had 7.7 GB</h3>
+<h3 id="the-container-that-thought-it-had-77-gb">The container that thought it had 7.7 GB</h3>
 <p>
 The server sizes itself from the memory it can see. In a container it read <code>/proc/meminfo</code> — which is the <strong>host's</strong> memory, not the container's. A container limited to 512 MB believed it had 7.7 GB, sized the engine at 256 MB, set the gate at 40 000/s, and got OOM-killed. Fixed in v0.4.1: the cgroup limit is read too, and the smaller of the two wins.
 </p>
 <p>
 # An ordinary small site sits four to six orders of magnitude below the ceiling; what fills a small box is the disk and the bots, not the request rate.
 </p>
-<h3>The peak that was not the server's</h3>
+<h3 id="the-peak-that-was-not-the-servers">The peak that was not the server's</h3>
 <p>
 <code>ru_maxrss</code> on Linux is <strong>not</strong> the child's peak: Linux does not reset it on <code>exec</code>, so a child's high-water mark still carries the parent's resident set from the moment of the fork. The load generator was a big process by the third measurement, so its memory was reported as the server's. The same rate measured <strong>418 MB and then 831 MB</strong> — while the server's own <code>VmHWM</code> sat at 130–140 MB the whole time.
 </p>
@@ -330,7 +330,7 @@ The rule that came out of it: <strong>the server reports its own peak</strong>, 
 <p>
 <strong>Both wrong answers came from measuring the wrong process — the server's own <code>VmHWM</code>, reported in <code>/api/heartbeat</code>, is the only peak to believe.</strong>
 </p>
-<h2>Three commands tell you whether these numbers apply to you</h2>
+<h2 id="three-commands-tell-you-whether-these-numbers-apply-to-you">Three commands tell you whether these numbers apply to you</h2>
 <p>
 Three commands, on your own box, that tell you whether the numbers above apply to you. None of them needs anything installed.
 </p>
@@ -373,7 +373,7 @@ And if you want the memory the server reports rather than the one the kernel see
 <p>
 <strong>Run those three commands before you size anything: the peak, the heartbeat counters and the refusals in the log tell you where your own box actually stands.</strong>
 </p>
-<h2>From 8 000 requests a second to your own traffic</h2>
+<h2 id="from-8-000-requests-a-second-to-your-own-traffic">From 8 000 requests a second to your own traffic</h2>
 <p>
 "Eight thousand requests a second" is not a thing you can picture. Here is the translation, and it is worth doing before you buy a bigger box.
 </p>
@@ -398,7 +398,7 @@ What is <em>not</em> far away is the disk. At 500 visits a day the rows are 9 MB
 <p>
 <strong>What fills a small box is the disk and the bots, not the request rate.</strong>
 </p>
-<h2>What you can take away from this</h2>
+<h2 id="what-you-can-take-away-from-this">What you can take away from this</h2>
 <p>
 Here is the whole thing, with the caveats attached:
 </p>
@@ -415,7 +415,7 @@ raw reports are published in <a href="https://github.com/sumimi-dev/sumimi/tree/
 <p>
 <strong>The memory stopped being the limit and the CPU took over; the number to run on a single-core box is 8 000 requests a second.</strong>
 </p>
-<h2>Do this now: set one variable, then read the refusals</h2>
+<h2 id="do-this-now-set-one-variable-then-read-the-refusals">Do this now: set one variable, then read the refusals</h2>
 <p>
 On a single-core box, put these two lines in the environment file your server reads at start-up — under systemd that is <code>/etc/sumimi/sumimi.env</code>, the unit's <code>EnvironmentFile=</code>; under Docker Compose it is the <code>environment:</code> block — and restart the server, because the variables are read at start-up, not per request:
 </p>

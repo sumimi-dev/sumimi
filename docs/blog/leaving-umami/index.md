@@ -1,6 +1,6 @@
 ---
 title: Your Postgres disk fills up and never gives the space back; the same disk now holds 50–85× the history
-description: Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds seventy-two years of history.
+description: Your Postgres disk fills up and never gives the space back, and every panel opens with a stutter. The same 20 GB disk now holds 50–85× the history.
 nav: Leaving umami
 date: 2026-11-05
 date_label: 5 November 2026
@@ -173,8 +173,9 @@ care about: what your disk would look like afterwards.
   ORDER BY pg_total_relation_size(relid) DESC;"
   ```
 
-  **Two thirds of that total is the part a column store does not need.** Write
-  the total down — that is the number the second step divides.
+  **Most of that total is the part a column store does not need** — 83% on the
+  database we measured. Write the total down — that is the number the second
+  step divides.
 2. **Count your views and your pages.** The saving depends on how repetitive
   your URLs and titles are:
 
@@ -189,15 +190,15 @@ care about: what your disk would look like afterwards.
   identifiers), you are at the aggressive end and the saving is smaller.
 3. **Do the arithmetic, roughly.** Take the total from step one and divide it
   by **50** — that gives a rough estimate of what the same history weighs
-  after the move. Then, if your URLs are mostly unique (step two), use **85**
-  instead of 50; if they repeat a lot, stay at 50. **This is a rough estimate:
-  two different calibers are being mixed** — the total on your disk divided by
-  a marginal-cost ratio — so the error can be a factor of several either way.
+  after the move. Then, if your URLs are mostly unique (step two), stay at
+**50**; if they repeat a lot, use **85**. **This is a rough estimate: two
+different calibers are being mixed** — the total on your disk divided by a
+marginal-cost ratio — so the error can be a factor of several either way.
 
-  **Concretely: if your PostgreSQL is 14 GB and you have six months of history,
-  the same history lands somewhere between 170 MB and 280 MB** — and a 20 GB
-  disk that held 1.25 years now holds seventy-two years. **The pruning chore
-  disappears, and with it the disk.**
+**Concretely: if your PostgreSQL is 14 GB and you have six months of history,
+the same history lands somewhere between 170 MB and 280 MB** — and a 20 GB
+disk that held 1.25 years now holds seventy-two years. **The pruning chore
+disappears, and with it the disk.**
 
 And if you would rather not do the arithmetic at all: **migrate a copy and
 look.** The `sumimi migrate umami --pg <url>` command reads your existing database without changing it, and

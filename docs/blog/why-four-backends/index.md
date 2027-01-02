@@ -219,9 +219,9 @@ numbers in MB.)*
 That is **the rows themselves** — no indexes, no SQLite management metadata,
 no log, and none of the custom events you write yourself. Your dashboard
 already holds the number of page views you have; multiply it and that is your
-year. **A 40 GB disk, at 50 bytes a page view, carries a year of 2.2 million
-page views** (about 6 000 a day) **with the cold tier off**, and about
-**5.2 million** with it on.
+year. **A 40 GB disk, at 50 bytes a page view, carries about 2.2 million page
+views a day** (800 million a year) **with the cold tier off**, and about
+**5.2 million a day** with it on.
 
 **Do this arithmetic before you buy the disk: your own page-view count times
 50 bytes (or 21 with the cold tier on) is what a year of storage costs you.**

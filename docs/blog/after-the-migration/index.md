@@ -1,6 +1,6 @@
 ---
 title: One command moves your umami database across, and it lands 41.8× smaller on disk
-description: 真的 umami 实例上量出来的迁移结果：搬过来的表比 umami 自己的表小 43%，比那个活的库小 41.8 倍。三个杠杆给出 +163 MB、−133 MB 与 −202 MB。
+description: A migrated umami database on a real instance: 43% smaller than umami's own tables, 41.8× smaller than the live database. Three levers: +163 MB, −133 MB, −202 MB.
 nav: Moving umami across
 date: 2026-12-03
 date_label: 3 December 2026

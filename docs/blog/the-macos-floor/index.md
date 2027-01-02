@@ -1,6 +1,6 @@
 ---
 title: Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol
-description: 在 macOS 15 上程序可能连启动都做不到，报错指向的不是你写错的那行代码。为什么起不来、修起来要花多少（408 KB），以及两条能自己查的命令。
+description: Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why it happens, what the fix costs (408 KB), two commands to check your binary.
 nav: The macOS floor
 date: 2026-12-25
 date_label: 25 December 2026
@@ -255,7 +255,7 @@ carries the C++ runtime and completes all seven checklist steps.
 
 ---
 
-**About this article.**Except for the two CI timings, all of the data was measured
+**About this article.** Except for the two CI timings, all of the data was measured
       on the floor machine: the engine package from the `duckdb-2.0.1` release, and a
       macOS 15.7.7 virtual machine (arm64, with Rosetta). The line that adds `-lc++` is
       in [sumimi-dev/duckdbx](https://github.com/sumimi-dev/duckdbx)'s
