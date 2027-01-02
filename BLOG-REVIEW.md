@@ -43,14 +43,16 @@ title or the first screen is what changes.
 
 ## The order of work
 
-1. **The Markdown is the source.** `docs/blog/<slug>/index.md` and
-   `docs/zh/blog/<slug>/index.md`; the HTML is built from it.
+1. **The Markdown is the source.** Every page has one: `docs/<page>/index.md`
+   and `docs/zh/<page>/index.md`; the HTML is built from it. The articles are
+   built by `scripts/build-blog.py`, the rest by `scripts/build-pages.py`.
 2. **Fix the facts first.** A rewrite that covers a contradiction hides it.
 3. **Then the prose**, in the order the reviewers listed it.
 4. **Fold, build, check**:
    ```
-   python3 scripts/fold-md.py docs/blog/<slug>/index.md docs/zh/blog/<slug>/index.md
+   python3 scripts/fold-md.py docs/<page>/index.md docs/zh/<page>/index.md
    python3 scripts/build-blog.py
+   python3 scripts/build-pages.py
    python3 scripts/check-articles.py
    ```
    The folding tool has to be the renderer's other direction, or the line
@@ -80,7 +82,7 @@ Two rules that only apply to those pages:
 - Every number, percentage, byte count, duration, version number, command,
   error message, issue number, product version and file name.
 - The table structure and the table contents.
-- The URL of every page. The articles are `index.md` rendered to `index.html`
+- The URL of every page. Every page is `index.md` rendered to `index.html`
   at the same path, so the path never changes.
 - The old `docs/` pages' HTML — they are published from the same files the
   server serves at `/docs`.
