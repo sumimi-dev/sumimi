@@ -119,6 +119,32 @@
       </table>
     </div>
     <p>
+      One request, and the rows are there. This is a span, in the standard's own JSON:
+    </p>
+    <pre class="shell"><code>curl -s -X POST http://127.0.0.1:3000/v1/traces \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceSpans": [{
+      "resource": {
+        "attributes": [{ "key": "service.name", "value": { "stringValue": "web-frontend" } }]
+      },
+      "scopeSpans": [{
+        "scope": { "name": "web-frontend" },
+        "spans": [{
+          "traceId": "fa3b5591d0252abdef78bc70702690c5",
+          "spanId": "f77258ecb4691836",
+          "name": "GET /products",
+          "kind": 2,
+          "startTimeUnixNano": "1793998201537338128",
+          "endTimeUnixNano": "1793998201612168922",
+          "attributes": [{ "key": "http.method", "value": { "stringValue": "GET" } }],
+          "status": { "code": 1 }
+        }]
+      }]
+    }]
+  }'</code></pre>
+    <p>
       Every receiver takes the payload in the encoding the caller asks for: the
       <code>content-type</code> says which. <code>application/x-protobuf</code> is the
       collector's default, <code>application/json</code> is the standard's JSON encoding of the

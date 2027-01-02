@@ -118,6 +118,32 @@
       </table>
     </div>
     <p>
+      一个请求发过去，行就落下来了。下面是一个 span，用标准自己的 JSON 写的：
+    </p>
+    <pre class="shell"><code>curl -s -X POST http://127.0.0.1:3000/v1/traces \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceSpans": [{
+      "resource": {
+        "attributes": [{ "key": "service.name", "value": { "stringValue": "web-frontend" } }]
+      },
+      "scopeSpans": [{
+        "scope": { "name": "web-frontend" },
+        "spans": [{
+          "traceId": "fa3b5591d0252abdef78bc70702690c5",
+          "spanId": "f77258ecb4691836",
+          "name": "GET /products",
+          "kind": 2,
+          "startTimeUnixNano": "1793998201537338128",
+          "endTimeUnixNano": "1793998201612168922",
+          "attributes": [{ "key": "http.method", "value": { "stringValue": "GET" } }],
+          "status": { "code": 1 }
+        }]
+      }]
+    }]
+  }'</code></pre>
+    <p>
       每个接收端都按调用方要的那种编码来收：<code>content-type</code> 说它是哪一种。
       <code>application/x-protobuf</code> 是 collector 的默认，<code>application/json</code> 是
       同一条消息的标准 JSON 编码，gzip 的请求体会先解开再读。

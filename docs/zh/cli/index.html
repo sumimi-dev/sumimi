@@ -448,6 +448,36 @@ sumimi gsc list --website 3f2a...</code></pre>
       <code>gsc list</code> 默认显示 20 行；<code>--limit</code> 能改
     </p>
 
+    <h3><code>migrate umami</code>，<code>migrate plausible</code></h3>
+    <p>
+      把另一个系统的数据搬进这个实例。行落在<strong>冷层</strong>里，是标准的 Iceberg 表 ——
+      报表读得到，任何 Iceberg 读法也读得到。什么都不下载、什么都不装：产品自己的引擎直接
+      去问源数据库。
+    </p>
+    <pre class="shell"><code><span class="cmt"># Umami 的 PostgreSQL</span>
+sumimi migrate umami --pg postgresql://user:password@host/dbname
+
+<span class="cmt"># Plausible 的 ClickHouse（站点在它的 PostgreSQL 里）</span>
+sumimi migrate plausible --clickhouse http://host:8123 \
+  --pg postgresql://user:password@host/dbname</code></pre>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>参数</th><th>默认</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>--pg &lt;url&gt;</code></td><td><strong>必填</strong></td><td>PostgreSQL 的 URL，要能从这台机器连上。<code>migrate plausible</code> 时站点也在里面。</td></tr>
+          <tr><td><code>--clickhouse &lt;url&gt;</code></td><td><code>http://localhost:8123</code></td><td>ClickHouse 的 HTTP 接口。只有 <code>migrate plausible</code> 用。</td></tr>
+          <tr><td><code>--database &lt;name&gt;</code></td><td><code>plausible_events</code></td><td>事件所在的库。只有 <code>migrate plausible</code> 用。</td></tr>
+          <tr><td><code>--user &lt;name&gt;</code></td><td>无</td><td>ClickHouse 的用户。只有 <code>migrate plausible</code> 用。</td></tr>
+          <tr><td><code>--password &lt;pass&gt;</code></td><td>无</td><td>ClickHouse 的密码。只有 <code>migrate plausible</code> 用。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      这一条只能本地跑：它写进实例自己的 DuckDB 文件，所以 <code>--url</code> 对它不适用。
+    </p>
+
     <h3><code>import</code></h3>
     <p>
       把一份语料装进本实例 —— 一个目录，每个站点一个子目录，里面是 Parquet 文件。那些行落在
