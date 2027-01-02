@@ -237,9 +237,9 @@ The three rows below are <strong>three byte counts of the same 7,344,377 rows, a
 <p>
 <strong>Four kinds of reader can open it</strong>: our own reports (the command line too: <code>sumimi summary &lt;site&gt; --from 2023-01-01 --to 2026-12-31</code> → 2,878,342) · DuckDB · pyiceberg · anything that speaks Iceberg. None of the three checks costs anything: where the rows land, whether the numbers match item by item, and what the backup should be — then run the command.
 </p>
-<h2 id="expect-about-310-mb-there-is-no-surcharge">Expect about 310 MB — there is no surcharge</h2>
+<h2 id="expect-about-310-mb">Expect about 310 MB</h2>
 <p>
-<strong>The 310 MB is what the import produces, because the import path writes ZSTD too.</strong> The cold tier row's 310 MB is computed with ZSTD, and <strong>the import path writes ZSTD too</strong> (level 9): the Iceberg tables the import produces are compressed the same way the shards we write ourselves are. <strong>So expect roughly 310 MB for that database, not more.</strong> Three comparisons, not one: 43% is table against table, 41.8× and 57.5× are live database against live database — read every number against the thing it measures.
+<strong>The 310 MB is what the import produces, because the import path writes ZSTD too</strong> (level 9): the Iceberg tables the import produces are compressed the same way the shards we write ourselves are. <strong>So expect roughly 310 MB for that database, not more.</strong> Three comparisons, not one: 43% is table against table, 41.8× and 57.5× are live database against live database — read every number against the thing it measures.
 </p>
 <h2 id="what-the-rewrite-costs-said-plainly">What the rewrite costs, said plainly</h2>
 <p>

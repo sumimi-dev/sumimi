@@ -95,7 +95,7 @@
 <ul>
 <li><strong>受影响：</strong>你在调一张 DuckDB 事件表的压缩，或者你的时间列不在正确的单位上。两件事不管那张表是谁的都是你的：<strong>别花时间去调压缩参数，也别为了省空间去截短时间戳</strong> —— 截短值一点都省不下来。</li>
 <li><strong>不受影响：</strong>你的时间戳已经是毫秒的人，或者表很小的人；而且谁都不用改一张表就能守住上面那两条禁止项。那张表不是你的，单位也不是你的 —— 属于你的是保留多少历史，那比这一篇里任何一个数都大。</li>
-<li><strong>当前状态：</strong>量测已经做完，而且可复现 —— 一张 <strong>2,767,665 行</strong>的 56 列事件表里能比的 51 列，DuckDB 2.0.1（macOS / arm64），数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 目录里。最后一节里有一条查询，能查出你自己的时间戳是哪个单位。</li>
+<li><strong>当前状态：</strong>量测已经做完 —— 一张 <strong>2,767,665 行</strong>的 56 列事件表里能比的 51 列，DuckDB 2.0.1（macOS / arm64），数与原始输出在公开仓的 <a href="https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29"><code>benchmarks/duckdb-compression-2026-11-29</code></a> 目录里。最后一节里有一条查询，能查出你自己的时间戳是哪个单位。</li>
 </ul>
 <p>
 <strong>这一篇写给两类人。</strong>如果你是<strong>跑产品的人</strong>，这一篇里只有两件事是你的，其余都不是：<strong>别花时间去调压缩参数，也别为了省空间去截短时间戳</strong> —— 截短值一点都省不下来。真正管用的那个杠杆 —— 时间戳存毫秒而不是微秒 —— 需要一张你不拥有的表，所以 <a href="#现在就用一条查询查出你的时间戳是哪个单位">最后一节</a> 说的是：怎么查出你现在是哪个单位，以及改不了的时候该怎么办。如果你是<strong> 写引擎的人</strong>，机制与量测都在这一段之后的几节里。

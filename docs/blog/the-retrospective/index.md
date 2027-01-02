@@ -148,8 +148,7 @@ ClickHouse's summary is 4.3× faster at 11× the small-batch write cost (1,025 s
 against 88 s). A measurement that only reports the winning half is not a
 measurement, so the losing half is written down too.
 
-**A number without its conditions is not a number, it is an impression — and
-every figure here comes with the round that produced it.**
+
 
 ## Your traffic and your disk: 21 bytes per page view
 

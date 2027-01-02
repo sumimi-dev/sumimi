@@ -173,9 +173,6 @@ Three rules about how, and if you follow them you will not misread a figure.
 <p>
 One more thing is worth saying plainly: <strong>every number above sits on top of a trade that was lost somewhere</strong>. Inlining the properties saved 97.3% of the disk and cost a filter ten times slower; the column store saved 21.9× the disk and cost small-batch writes 1.5× slower (88.1 s against 58.3 s), while ClickHouse's summary is 4.3× faster at 11× the small-batch write cost (1,025 s against 88 s). A measurement that only reports the winning half is not a measurement, so the losing half is written down too.
 </p>
-<p>
-<strong>A number without its conditions is not a number, it is an impression — and every figure here comes with the round that produced it.</strong>
-</p>
 <h2 id="your-traffic-and-your-disk-21-bytes-per-page-view">Your traffic and your disk: 21 bytes per page view</h2>
 <p>
 The numbers above are measured in <strong>a million visits</strong>, which is a lot more than a personal blog sees in a year. Here is the same measurement scaled down to you. That round's million visits carried <strong>2,439,233 page views</strong> and took <strong>50.8 MB</strong> with the cold tier on — so <strong>about 21 bytes on the disk per page view</strong>, and everything scales from there.

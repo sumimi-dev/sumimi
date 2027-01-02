@@ -25,11 +25,11 @@ lede: **Naming a DuckDB compression method never beat the engine — on all
   prohibitions above. If the schema is not yours, the unit is not yours either —
   what is yours is how much history you keep, and that is a bigger lever than
   any number in this post.
-- **Where it stands:** the measurements are done and reproducible — 51 of the
-  56 columns of one event table with **2,767,665 rows**, on DuckDB 2.0.1
-  (macOS / arm64), with the numbers and the raw output in the [`benchmarks/duckdb-compression-2026-11-29`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29) folder of the
-  public repository. The last section has the one query that tells you which
-  unit your own timestamps are on.
+- **Where it stands:** the measurements are done — 51 of the 56 columns of one
+  event table with **2,767,665 rows**, on DuckDB 2.0.1 (macOS / arm64), with
+  the numbers and the raw output in the [`benchmarks/duckdb-compression-2026-11-29`](https://github.com/sumimi-dev/sumimi/tree/main/benchmarks/duckdb-compression-2026-11-29) folder of the public repository. The
+  last section has the one query that tells you which unit your own timestamps
+  are on.
 
 **This article is for two kinds of reader.** If you **run the product**,
 two things in this post are yours and the rest is not: **do not spend time

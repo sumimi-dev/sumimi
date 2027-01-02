@@ -234,9 +234,9 @@
 <p>
 <strong>对着 umami 那个活的库，同一批行在我们冷层里小 41.8 倍、作为 Parquet 文件小 57.5 倍 —— 而面板上的数字逐项相同。</strong>
 </p>
-<h2 id="你该预期多大-大约-310-mb没有额外的加成">你该预期多大 —— 大约 310 MB，没有额外的加成</h2>
+<h2 id="你该预期多大-大约-310-mb">你该预期多大 —— 大约 310 MB</h2>
 <p>
-<strong>就按上面那个数 —— 没有额外的加成。</strong>上面冷层那一行的 310 MB 是按 ZSTD 算的，<strong>而导入这条路写的也是 ZSTD</strong>（level 9）：导入产出的那些 Iceberg 表，与我们自己写的那些冷层分片压得一样。<strong>所以你拿到的就是大约 310 MB，不会更多。</strong>
+<strong>就按上面那个数。</strong>上面冷层那一行的 310 MB 是按 ZSTD 算的，<strong>而导入这条路写的也是 ZSTD</strong>（level 9）：导入产出的那些 Iceberg 表，与我们自己写的那些冷层分片压得一样。<strong>所以你拿到的就是大约 310 MB，不会更多。</strong>
 </p>
 <h2 id="rewrite-的代价说清楚">rewrite 的代价，说清楚</h2>
 <p>

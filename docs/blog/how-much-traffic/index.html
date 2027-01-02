@@ -170,9 +170,6 @@ So the old rule was not a law that got more accurate. <strong>It was a descripti
 <p>
 Each table says its own conditions at the top. If you are comparing two numbers, check that they come from the same table first.
 </p>
-<p>
-<strong>Size your deployment from this table — each row is that point's own peak, taken from a fresh server.</strong>
-</p>
 <h2 id="how-the-flat-curve-was-built-five-fixes-and-the-rule-they-replaced">How the flat curve was built: five fixes and the rule they replaced</h2>
 <p>
 This is the history, not the rule you should plan with — the rule is the table above. <strong>If you only want the conclusion, it is this: the memory stopped growing with the traffic, five fixes did it, and the biggest fix was not where anyone expected.</strong> The first machine gave a clean line: <strong>the peak ≈ 68 MB + 7.8 MB per 1 000 requests a second</strong>. The engine was only 2–12 MB of it. The rest was the collection path and the allocator.

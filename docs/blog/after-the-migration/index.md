@@ -255,15 +255,14 @@ the three checks costs anything: where the rows land, whether the numbers
 match item by item, and what the backup should be — then run the command.
 
 
-## Expect about 310 MB — there is no surcharge
+## Expect about 310 MB
 
 **The 310 MB is what the import produces, because the import path writes ZSTD
-too.** The cold tier row's 310 MB is computed with ZSTD, and **the import
-path writes ZSTD too** (level 9): the Iceberg tables the import produces are
-compressed the same way the shards we write ourselves are. **So expect
-roughly 310 MB for that database, not more.** Three comparisons, not one: 43%
-is table against table, 41.8× and 57.5× are live database against live
-database — read every number against the thing it measures.
+too** (level 9): the Iceberg tables the import produces are compressed the
+same way the shards we write ourselves are. **So expect roughly 310 MB for
+that database, not more.** Three comparisons, not one: 43% is table against
+table, 41.8× and 57.5× are live database against live database — read every
+number against the thing it measures.
 
 
 ## What the rewrite costs, said plainly

@@ -54,7 +54,7 @@ no queue, no object store, no container orchestration. Copy one file to the
 box, run one systemd unit.
 
 **One binary and one directory, against a database server, a cache and a
-queue.**
+queue.** queue.**
 
 ## Symptom one: the disk fills up, and 83% of it is indexes
 

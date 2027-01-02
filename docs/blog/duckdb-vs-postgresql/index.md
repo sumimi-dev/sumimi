@@ -261,13 +261,12 @@ the properties themselves, not the whole database — which is why it is not in
 the table above.) That saving is measured on the properties alone; it is not
 the same object as the whole-database figure in the table above.
 
-**The properties are the whole of it.** The two PostgreSQL stores differ by
-3× on the disk (1,110.6 MB against 3,406.0 MB), and the property table is
-where that difference sits: the separate properties table is the large one,
-and moving the properties inline is what took it down. The session table is
-the second difference, and it is much smaller. **So: same engine, same rows,
-and the properties alone account for the gap** — the engine was never the
-variable between these two.
+The two PostgreSQL stores differ by 3× on the disk (1,110.6 MB against 3,406.0
+MB), and the property table is where that difference sits: the separate
+properties table is the large one, and moving the properties inline is what
+took it down. The session table is the second difference, and it is much
+smaller. **So: same engine, same rows, and the properties alone account for
+the gap** — the engine was never the variable between these two.
 
 **Before you blame the engine, check what your events look like: a separate
 properties table is the single biggest size mistake available to an analytics

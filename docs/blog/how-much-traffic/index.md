@@ -141,8 +141,7 @@ side**:
 Each table says its own conditions at the top. If you are comparing two
 numbers, check that they come from the same table first.
 
-**Size your deployment from this table — each row is that point's own peak,
-taken from a fresh server.**
+
 
 ## How the flat curve was built: five fixes and the rule they replaced
 
