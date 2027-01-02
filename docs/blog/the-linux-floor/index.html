@@ -95,7 +95,7 @@
 <ul>
 <li><strong>Who is affected:</strong> anyone who downloads one of our Linux binaries — the <code>x86_64</code> or the <code>aarch64</code> — and runs it on a host whose C library is older than glibc 2.38. That is Debian 11 and 12, Ubuntu 18.04, 20.04 and 22.04, RHEL 8 and 9, and CentOS 7. <strong>Alpine is a different failure</strong>: there is no glibc at all, so the loader is missing and the error is <code>not found</code>, not a version.</li>
 <li><strong>Who is not affected:</strong> the container image, the macOS and Windows builds, and any Linux host from 2024 on: Ubuntu 24.04, Debian 13, Fedora 39 and newer.</li>
-<li><strong>Where it stands:</strong> the cause is confirmed and the floor is measured, but <strong>the fix is not decided yet</strong>. The three ways out and what each of them costs are below. Whatever we decide, the floor goes into the <a href="/install/">install page</a>, so the next release says it out loud.</li>
+<li><strong>Where it stands:</strong> the cause is confirmed, the floor is measured, and <strong>the fix is decided: older machines run the container</strong>. The floor is in the <a href="/install/">install page</a>; what the other two ways would cost is below.</li>
 </ul>
 <p>
 <strong>This one is written for downstream linkers</strong> — the people who download our Linux binary or link our prebuilt engine package. If you run your own PostgreSQL for analytics, this article does not apply to you.
@@ -165,7 +165,7 @@ The prebuilt engine is compiled on the CI runners, and those runners are newer t
 The symptom is invisible until it is fatal: <code>ldd</code> on a machine with the right libraries shows nothing unusual, the build succeeds, the tests pass, and the binary is uploaded. The requirement only shows up on a host that lacks the symbols, and there it is not a warning — it is the loader refusing to start.
 </p>
 <p>
-The same mechanism bit us on the other side of the tree, and it is written up in <a href="/blog/the-macos-floor/">the macOS floor</a>: on macOS the engine links the host's C++ runtime, and macOS 15's does not have the symbols the engine wants. There the fix was to carry the runtime inside the binary. <strong>On Linux the equivalent is to compile the engine against the oldest system you support</strong> — which is the third way out, below.
+The same mechanism bit us on the other side of the tree, and it is written up in <a href="/blog/the-macos-floor/">the macOS floor</a>: on macOS the engine links the host's C++ runtime, and macOS 15's does not have the symbols the engine wants. There the fix was to carry the runtime inside the binary. <strong>On Linux the equivalent is to compile the engine against the oldest system you support</strong> — which is B, below.
 </p>
 <h2>The container is not affected, and that is not an accident</h2>
 <p>
@@ -181,9 +181,9 @@ And the container does not care how old the host is: it brings its own C library
 <p>
 That is the practical answer for the boxes we cannot reach: <strong>the container is the portable form</strong>, and the single file is the fast one. We tried to make the image use the prebuilt engine as well — it would have cut the image build from 25 minutes to 3 — and it does not link, for exactly the reason this article is about: the prebuilt wants glibc 2.38 and the image's base is 2.36.
 </p>
-<h2>What the three ways out cost</h2>
+<h2>We took A; here is what the other two would cost</h2>
 <p>
-The floor is a decision about who we support, and it is not a technical question alone. Three ways out, with what each one costs:
+The floor is a decision about who we support, and it is not a technical question alone. <strong>We took A</strong>: the floor goes into the documentation and older machines run the container — it costs nothing, and the image is checked on every release (pulled, started, logged into, given a site and an event, asked for its numbers).
 </p>
 <div class="table-wrap">
 <table>
@@ -195,7 +195,7 @@ The floor is a decision about who we support, and it is not a technical question
 </table>
 </div>
 <p>
-<strong>Two of the three are about the same thing</strong>: the floor is set by the system the engine was compiled on, and nothing else moves it. A is free and leaves the old boxes to Docker; B and C buy the single file back for them, at the price of a slower build or a second package.
+<strong>B and C are about the same thing</strong>: the floor is set by the system the engine was compiled on, and nothing else moves it — they only put the cost in different places. <strong>B</strong> is about 20 minutes more per Linux target per release; <strong>C</strong> is the work in layer 0 plus a package to keep publishing. Whether to pay either depends on whether older machines hard-need the <strong>single file</strong>. They do not today, so we do not pay it yet.
 </p>
 <h2>Two commands tell you whether your binary is affected</h2>
 <p>

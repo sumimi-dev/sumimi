@@ -10,17 +10,16 @@ lede: **On Debian 11 a program can fail before it starts, and the error names a 
                 whether your own binary is affected.
 ---
 
-- **Who is affected:** anyone who downloads one of our Linux binaries — the `x86_64`
-  or the `aarch64` — and runs it on a host whose C library is older than glibc 2.38.
-  That is Debian 11 and 12, Ubuntu 18.04, 20.04 and 22.04, RHEL 8 and 9, and
-  CentOS 7. **Alpine is a different failure**: there is no glibc at all, so the
-  loader is missing and the error is `not found`, not a version.
+- **Who is affected:** anyone who downloads one of our Linux binaries — the
+  `x86_64` or the `aarch64` — and runs it on a host whose C library is older than glibc
+  2.38. That is Debian 11 and 12, Ubuntu 18.04, 20.04 and 22.04, RHEL 8 and 9,
+  and CentOS 7. **Alpine is a different failure**: there is no glibc at all,
+  so the loader is missing and the error is `not found`, not a version.
 - **Who is not affected:** the container image, the macOS and Windows builds,
   and any Linux host from 2024 on: Ubuntu 24.04, Debian 13, Fedora 39 and newer.
-- **Where it stands:** the cause is confirmed and the floor is measured, but
-  **the fix is not decided yet**. The three ways out and what each of them costs
-  are below. Whatever we decide, the floor goes into the [install page](/install/), so the next
-  release says it out loud.
+- **Where it stands:** the cause is confirmed, the floor is measured, and
+  **the fix is decided: older machines run the container**. The floor is in
+  the [install page](/install/); what the other two ways would cost is below.
 
 **This one is written for downstream linkers** — the people who download our
 Linux binary or link our prebuilt engine package. If you run your own
@@ -29,13 +28,13 @@ PostgreSQL for analytics, this article does not apply to you.
 ## One command reproduces it: what a program that will not start looks like
 
 We publish a built DuckDB engine to save compilation time: the C++ build is
-**91–95% of the whole build** — 2 minutes 24 seconds on a 16-core Mac, 11.5 to
-20.8 minutes per target in CI. The package carries the engine archive and the
-link instructions, and a downstream developer links it as written.
+**91–95% of the whole build** — 2 minutes 24 seconds on a 16-core Mac, 11.5
+to 20.8 minutes per target in CI. The package carries the engine archive and
+the link instructions, and a downstream developer links it as written.
 
-Take the Linux build we ship, put it on a Debian 11 box, and run it. **Install
-the two packages first** — a bare Debian 11 has neither the decompressor nor
-the binary reader:
+Take the Linux build we ship, put it on a Debian 11 box, and run it.
+**Install the two packages first** — a bare Debian 11 has neither the
+decompressor nor the binary reader:
 
 ```bash
 apt-get install -y xz-utils binutils
@@ -115,7 +114,7 @@ The same mechanism bit us on the other side of the tree, and it is written up
 in [the macOS floor](/blog/the-macos-floor/): on macOS the engine links the host's C++ runtime, and macOS 15's does
 not have the symbols the engine wants. There the fix was to carry the runtime
 inside the binary. **On Linux the equivalent is to compile the engine against
-the oldest system you support** — which is the third way out, below.
+the oldest system you support** — which is B, below.
 
 ## The container is not affected, and that is not an accident
 
@@ -134,16 +133,19 @@ And the container does not care how old the host is: it brings its own C
 library and its own C++ runtime with it. **A container on a Debian 11 host
 runs the same binary that refuses to run on Debian 11.**
 
-That is the practical answer for the boxes we cannot reach: **the container is
-the portable form**, and the single file is the fast one. We tried to make the
-image use the prebuilt engine as well — it would have cut the image build from
-25 minutes to 3 — and it does not link, for exactly the reason this article is
-about: the prebuilt wants glibc 2.38 and the image's base is 2.36.
+That is the practical answer for the boxes we cannot reach: **the container
+is the portable form**, and the single file is the fast one. We tried to make
+the image use the prebuilt engine as well — it would have cut the image build
+from 25 minutes to 3 — and it does not link, for exactly the reason this
+article is about: the prebuilt wants glibc 2.38 and the image's base is 2.36.
 
-## What the three ways out cost
+## We took A; here is what the other two would cost
 
 The floor is a decision about who we support, and it is not a technical
-question alone. Three ways out, with what each one costs:
+question alone. **We took A**: the floor goes into the documentation and
+older machines run the container — it costs nothing, and the image is checked
+on every release (pulled, started, logged into, given a site and an event,
+asked for its numbers).
 
 | way | what it does | what it costs |
 | --- | --- | --- |
@@ -151,10 +153,12 @@ question alone. Three ways out, with what each one costs:
 | **B · compile the engine in the Linux builds too** | Build the amalgamation on the oldest supported base image, the way the container does. The floor moves down to wherever that base image sits. | Each Linux target's build gets about 20 minutes longer, and the build needs the oldest base image around. |
 | **C · publish an older-glibc engine** | Layer 0 publishes a second package, compiled on an old base image, and the Linux builds link that. | Work in layer 0, and a package to keep publishing. |
 
-**Two of the three are about the same thing**: the floor is set by the system
-the engine was compiled on, and nothing else moves it. A is free and leaves
-the old boxes to Docker; B and C buy the single file back for them, at the
-price of a slower build or a second package.
+**B and C are about the same thing**: the floor is set by the system the
+engine was compiled on, and nothing else moves it — they only put the cost in
+different places. **B** is about 20 minutes more per Linux target per
+release; **C** is the work in layer 0 plus a package to keep publishing.
+Whether to pay either depends on whether older machines hard-need the
+**single file**. They do not today, so we do not pay it yet.
 
 ## Two commands tell you whether your binary is affected
 
@@ -189,8 +193,8 @@ The same check, on the box itself, is `readelf --version-info ./your-binary | gr
 If you run servers on an older distribution, you have two moves today, and
 neither of them waits for us:
 
-- **Run the container** — it carries its own C library and its own C++ runtime,
-  so the age of the host stops mattering:
+- **Run the container** — it carries its own C library and its own C++
+  runtime, so the age of the host stops mattering:
 
   ```bash
   docker run -d --name sumimi \\
@@ -204,8 +208,8 @@ neither of them waits for us:
   on every release: it is pulled, started, logged into, given a site and an
   event, and asked for its numbers. The administrator's password is printed in
   the container's log — `docker logs sumimi` — because a fresh instance has to have one.
-- **Build from source on that machine** — the default build compiles the engine
-  where you build, so the binary inherits *your* system's libraries:
+- **Build from source on that machine** — the default build compiles the
+  engine where you build, so the binary inherits *your* system's libraries:
 
   ```bash
   git clone https://github.com/sumimi-dev/sumimi
