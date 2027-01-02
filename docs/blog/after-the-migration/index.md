@@ -1,6 +1,6 @@
 ---
 title: One command moves your umami database across, and it lands 41.8× smaller on disk
-description: A migrated umami database on a real instance: 43% smaller than umami's own tables, 41.8× smaller than the live database. Three levers: +163 MB, −133 MB, −202 MB.
+description: A migrated umami database on a real instance: 43% smaller than umami's tables, 41.8× smaller than the live one. Three levers: +163 MB, −133 MB, −202 MB.
 nav: Moving umami across
 date: 2026-12-03
 date_label: 3 December 2026

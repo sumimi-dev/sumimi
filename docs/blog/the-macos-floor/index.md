@@ -1,6 +1,6 @@
 ---
 title: Your program won't start on macOS 15 — the engine borrows the host's C++ runtime and that one lacks a symbol
-description: Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why it happens, what the fix costs (408 KB), two commands to check your binary.
+description: Your program can fail to start on macOS 15 and the error names a symbol, not your code. Why it happens, what the fix costs (408 KB), two commands to check yours.
 nav: The macOS floor
 date: 2026-12-25
 date_label: 25 December 2026
