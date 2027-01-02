@@ -325,7 +325,7 @@ compare the result with the numbers on this page.
 
 **Run those commands today; if you are far above 21 bytes per page view,
 check `SUMIMI_COLD_INTERVAL_SECS`** — the cold tier takes 58% off the row storage, it is on by
-default, and it is a far better trade than changing the engine.**
+default, and it is a far better trade than changing the engine.
 
 ---
 

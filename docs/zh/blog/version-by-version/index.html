@@ -95,10 +95,10 @@
 <ul>
 <li><strong>受影响：</strong>所有自托管并且盘不够用的人，尤其是「一个实例管很多站」（v0.5.4）与「报表要按属性筛」（v0.7）的那两类。从 v0.5 到 v0.8，数据的形状一共改了六次，每一次改动都在动手之前量过。</li>
 <li><strong>不受影响：</strong>只有一个站、又从不按属性筛的实例。v0.5.4 对它几乎没有影响 —— 缓存只有在一个实例管很多站的时候才掉下来 —— 而 v0.7 那一处亏的（按属性筛的报表从 0.6 ms 变成 6.5 ms）根本不会发生。盘与读都还够用的话，这一页上没有什么急事。</li>
-<li><strong>当前状态：</strong>v0.5 到 v0.8 都已发布、都量过；<strong>v0.9 还没有发布</strong>（最新的一版是 v0.8.0），读这一侧有方向也有计划，但**没有时间表，也没有可测的加速倍数</li>
+<li><strong>当前状态：</strong>v0.5 到 v0.8 都已发布、都量过；<strong>v0.9 还没有发布</strong>（最新的一版是 v0.8.0），读这一侧有方向也有计划，但<strong>没有时间表，也没有可测的加速倍数</strong>。</li>
 </ul>
 <p>
-<strong>。每一版自己的「改前对改后」可比，跨版本的绝对体积不可比。</strong>今天值得做的一件事是量一量自己的盘** —— 末尾那三条命令。
+每一版自己的「改前对改后」可比，跨版本的绝对体积不可比。<strong>今天值得做的一件事是量一量自己的盘</strong> —— 末尾那三条命令。
 </p>
 <h2 id="这里的每个数只在同一轮里可比-怎么读">这里的每个数只在同一轮里可比 —— 怎么读</h2>
 <p>
@@ -274,11 +274,8 @@
 <strong>那就是你的行存储有多重。</strong>
 </p>
 <ul>
-<li><strong>把它换算成「每次页面浏览多少字节」</strong>：<code>sumimi summary &lt;site&gt; --from 365d</code> 给你一年的页面浏览数 —— 取 <strong>Pageviews</strong> 那一行，不是 <strong>Views</strong> 那一行（<code>sumimi websites</code> 先列站 id）。<strong>盘 ÷ 页面浏览数 = 你自己的「每浏览」。</strong>默认的 DuckDB + 冷层应该在 <strong>21 字节</strong>附近；<strong>不开冷层</strong>的话是 <strong>50 字节</strong>附近 —— **差的那一半就是冷层还没开</li>
+<li><strong>把它换算成「每次页面浏览多少字节」</strong>：<code>sumimi summary &lt;site&gt; --from 365d</code> 给你一年的页面浏览数 —— 取 <strong>Pageviews</strong> 那一行，不是 <strong>Views</strong> 那一行（<code>sumimi websites</code> 先列站 id）。<strong>盘 ÷ 页面浏览数 = 你自己的「每浏览」。</strong>默认的 DuckDB + 冷层应该在 <strong>21 字节</strong>附近；<strong>不开冷层</strong>的话是 <strong>50 字节</strong>附近 —— <strong>差的那一半就是冷层还没开</strong>。</li>
 </ul>
-<p>
-**。
-</p>
 <pre><code class="language-bash">sumimi websites
 sumimi summary &lt;site&gt; --from 365d</code></pre>
 <ul>

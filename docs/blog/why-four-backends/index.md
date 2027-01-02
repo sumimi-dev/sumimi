@@ -356,9 +356,8 @@ when the reads start to hurt" is an ordinary path, not a rebuild.**
   most sites need nothing else.
 2. **The signal to switch is "the reads are slow", not "the disk is full".** If
   the disk is full, the cold tier is the answer (58% less off the row storage) —
-  **it is on by default**, so that is already the case; set `SUMIMI_COLD_INTERVAL_SECS=0` to turn it
-  off. That is usually enough; ClickHouse is for when the queries really start
-  to be felt.
+  **it is on by default** — `SUMIMI_COLD_INTERVAL_SECS=3600`; set `SUMIMI_COLD_INTERVAL_SECS=0` to turn it off. That is usually
+  enough; ClickHouse is for when the queries really start to be felt.
 3. **PostgreSQL's 21.9× is the whole trade, not a defect** — what it buys you
   is not having to run a second database. Whether that is worth it depends on
   how tight your disk is.

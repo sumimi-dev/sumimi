@@ -109,7 +109,7 @@ first column, then the third.
 
 **If you only want to know which one to act on, read row one (order) and row
 six (the unit of the timestamp) — together they are the disk.** Row one
-(order) is where the disk comes from; row two (the unit of the timestamp) is
+(order) is where the disk comes from; row six (the unit of the timestamp) is
 the other half of it. The other four rows are there to explain why the list is
 ordered the way it is.
 

@@ -305,10 +305,10 @@ core, both come down to about 8 000/s.
 
 **The variable that sets it is `SUMIMI_MAX_ADMIT_RPS`**, and it is on by default: the server
 works it out from the memory it has, at **20 000 requests a second for every
-128 MB of the database's budget**. So a 512 MB box gets 20 000/s and a 1 GB
-box gets 40 000/s without you doing anything. **On a single-core box, set it
-to 8 000** — that is the number that holds over a real network, and it is the
-one number in this post worth setting yourself:
+512 MB of the machine**. So a 512 MB box gets 20 000/s and a 1 GB box gets 40
+000/s without you doing anything. **On a single-core box, set it to 8 000**
+— that is the number that holds over a real network, and it is the one number
+in this post worth setting yourself:
 
 ```bash
 # /etc/sumimi/sumimi.env — the systemd deployment

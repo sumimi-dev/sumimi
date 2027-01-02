@@ -162,10 +162,10 @@ The key order is worth <strong>about a tenth</strong> of the file it applies to 
 </p>
 <ul>
 <li><strong>8.5% on the Parquet shard</strong> — 19.1 → 17.5 bytes/row;</li>
-<li><strong>1.58× on the ClickHouse side</strong> — its own file at 80.0 MB against our Parquet cold tier's 50.6 MB, on the same rows.**Those two numbers come from different rounds. Every number below says which</li>
+<li><strong>1.58× on the ClickHouse side</strong> — its own file at 80.0 MB against our Parquet cold tier's 50.6 MB, on the same rows.</li>
 </ul>
 <p>
-round it came from.<strong> The 80.0 MB and the 50.6 MB are from the </strong>round that measured the key change<strong>: the column store measured with the product's <a href="#where-the-difference-sits-column-by-column">current column layout</a> and the archive job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first table are the </strong>key-change round** — the same instance measured again in a later round, on the current product schema, with the archive job's own Parquet shards. The later round's numbers are the smaller ones, because the schema changed between the two rounds. Anywhere a number appears below, the round it came from is named.
+<strong>Those two numbers come from different rounds. Every number below says which round it came from.</strong> The 80.0 MB and the 50.6 MB are from the <strong>round that measured the key change</strong>: the column store measured with the product's <a href="#where-the-difference-sits-column-by-column">current column layout</a> and the archive job's own Parquet shards. The 55.7 MB and the 50.6 MB in the first table are the <strong>key-change round</strong> — the same instance measured again in a later round, on the current product schema, with the archive job's own Parquet shards. The later round's numbers are the smaller ones, because the schema changed between the two rounds. Anywhere a number appears below, the round it came from is named.
 </p>
 <p>
 That number is what the trick is worth, and applying it to the Parquet side is what closed the storage gap: <strong>50.8 MB against 65.7 MB</strong> for ClickHouse, and against 92.3 MB for the same engine driven by another product. Not by switching engines — by giving the rows the same key.

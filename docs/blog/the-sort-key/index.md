@@ -119,8 +119,9 @@ tenth is roughly the same on both sides of the comparison:
 
 - **8.5% on the Parquet shard** — 19.1 → 17.5 bytes/row;
 - **1.58× on the ClickHouse side** — its own file at 80.0 MB against our
-  Parquet cold tier's 50.6 MB, on the same rows.**Those two numbers come from
-  different rounds. Every number below says which
+  Parquet cold tier's 50.6 MB, on the same rows.
+
+**Those two numbers come from different rounds. Every number below says which
 round it came from.** The 80.0 MB and the 50.6 MB are from the **round that
 measured the key change**: the column store measured with the product's [current column layout](#where-the-difference-sits-column-by-column)
 and the archive job's own Parquet shards. The 55.7 MB and the 50.6 MB in the

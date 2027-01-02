@@ -184,7 +184,7 @@
 <tr><th>环境变量</th><th>默认</th><th>是什么</th></tr>
 </thead>
 <tbody>
-<tr><td><code>SUMIMI_COLD_INTERVAL_SECS</code></td><td><code>3600</code>（开）</td><td><strong>冷层多久封一次。</strong>每小时封一次：把到期的那些天写成 Parquet 分片，读完校验过之后，热层里那些天的行删掉。设成 <code>0</code> 它就从不运行。</td></tr><tr><td><code>SUMIMI_COLD_GRACE_DAYS</code></td><td><code>2</code></td><td>一天留几天不封（默认 2 天）。因为行上带的是客户端的时钟，「昨天」的行可能今天才到，留两天它们还在热层里，报表才不会漏。</td></tr><tr><td><code>SUMIMI_COLD_SOURCE</code></td><td><code>local</code></td><td>分片放在哪：<code>local</code>（默认，跟着数据文件）或 <code>remote</code>（放在对象存储里，配合 <code>SUMIMI_COLD_URL</code>）。</td></tr></tbody>
+<tr><td><code>SUMIMI_COLD_INTERVAL_SECS</code></td><td><code>3600</code>（开）</td><td><strong>冷层多久封一次。</strong>每小时封一次：把到期的那些天写成 Parquet 分片，读完校验过之后，热层里那些天的行删掉。设成 <code>0</code> 它就从不运行。</td></tr><tr><td><code>SUMIMI_COLD_GRACE_DAYS</code></td><td><code>2</code></td><td>有几天不封口（默认 2 天）。因为行上带的是客户端的时钟，「昨天」的行可能今天才到，留两天它们还在热层里，报表才不会漏。</td></tr><tr><td><code>SUMIMI_COLD_SOURCE</code></td><td><code>local</code></td><td>分片放在哪：<code>local</code>（默认，跟着数据文件）或 <code>remote</code>（放在对象存储里，配合 <code>SUMIMI_COLD_URL</code>）。</td></tr></tbody>
 </table>
 </div>
 <p>
@@ -223,7 +223,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 <em>（这张表的数是 MiB；别的文章里写成 1.8 MB 与 77 MB 的是同一个数换算成 MB 之后的样子。）</em>
 </p>
 <p>
-算的是<strong>行本身占的盘</strong>，不含索引、不含 SQLite 的管理元数据、不含日志，也<strong> 不含你自己写的那些不算浏览的浏览量</strong>。你现在有多少页面浏览，面板上就有那个数；乘上去就是一年。<strong>40 GB 的盘、按每浏览 50 字节算，撑得住每天约 220 万次页面浏览的流量</strong>（一年约 8 亿次）<strong>（不开冷层）</strong>，开冷层则是每天约 520 万次。
+算的是<strong>行本身占的盘</strong>，不含索引、不含 SQLite 的管理元数据、不含日志，也<strong> 不含你自己写的那些自定义事件</strong>。你现在有多少页面浏览，面板上就有那个数；乘上去就是一年。<strong>40 GB 的盘、按每浏览 50 字节算，撑得住每天约 220 万次页面浏览的流量</strong>（一年约 8 亿次）<strong>（不开冷层）</strong>，开冷层则是每天约 520 万次。
 </p>
 <p>
 <strong>买盘之前先算这笔账：你自己的页面浏览数乘 50 字节（开着冷层是 21 字节），就是一年要花的存储。</strong>
@@ -283,7 +283,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 <strong>什么时候该用它：</strong> 你要的是一个任何工具都能直接打开的普通数据库文件，或者你的机器内存很小而写入量很大 —— SQLite 在负载下只占 33 MB 内存，DuckDB 是 214 MB。<strong>读多写少就用 DuckDB，写多读少、且能接受面板变慢，SQLite 是划算的。</strong>
 </p>
 <div class="callout tip">
-<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>这四个数里最该先记住的一个</strong></p>
+<p class="callout-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><strong>这四个数里最该先记住的，是盘上那 21.9 倍</strong></p>
 <p>
 <strong>盘上差 21.9 倍这件事，比读慢 15 倍更该影响你的决定</strong> —— 因为读慢是你每次开面 板时多等一秒，而盘是多花的、不会自己缩回去的钱。<strong>如果你的盘紧张，去看每浏览那 一列，不要去看 summary 那一列。</strong>
 </p>
@@ -293,7 +293,7 @@ Environment=SUMIMI_COLD_INTERVAL_SECS=0</code></pre>
 </p>
 <h2 id="还有一个我们试过但没有用的写法">还有一个我们试过、但没有用的写法</h2>
 <p>
-SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想法：<strong>如果写归行式存储、读归列式存储呢</strong> —— 热的那几天住在 SQLite（写快），老的那几天导出成 Parquet（列式、压得狠、格式标准），查询用 DuckDB 读两边。<strong>我们做了那个实验，测了，它不划算，所以没发货</strong> —— <a href="/zh/blog/sumimi-lite/">SQLite 热写 + Parquet 历史</a> 那一篇有三个数（写快 3.2~4.2 倍 · 内存少六倍 · 历史 52.9 MB 读 0.03 s）与放弃的两个理由。<strong>但「存储这一层可以用 Parquet 化解决」这句话是从它来的 —— 而它变成了冷层</strong>：你现在用的 DuckDB + Parquet 冷层就是那个想法的落地版，只是热的那一半仍然是 DuckDB 而不是 SQLite。
+SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想法：<strong>如果写归行式存储、读归列式存储呢</strong> —— 热的那几天住在 SQLite（写快），老的那几天导出成 Parquet（列式、压得狠、格式标准），查询用 DuckDB 读两边。<strong>我们做了那个实验，测了，它不划算，所以没有上线</strong> —— <a href="/zh/blog/sumimi-lite/">SQLite 热写 + Parquet 历史</a> 那一篇有三个数（写快 3.2~4.2 倍 · 内存少六倍 · 历史 52.9 MB 读 0.03 s）与放弃的两个理由。<strong>但「存储这一层可以用 Parquet 化解决」这句话是从它来的 —— 而它变成了冷层</strong>：你现在用的 DuckDB + Parquet 冷层就是那个想法的落地版，只是热的那一半仍然是 DuckDB 而不是 SQLite。
 </p>
 <p>
 <strong>真正落地的是你已经在跑的冷层；SQLite 热写的那一半没挣到自己的位置。</strong>
@@ -320,7 +320,7 @@ SQLite 的写与内存那两个数摆在一起，会引出一个很自然的想�
 <h2 id="你能带走的四件事">你能带走的四件事</h2>
 <ol>
 <li><strong>默认是 DuckDB。</strong> 一个文件、不用起服务、盘上最省；绝大多数站点不需要别的。</li>
-<li><strong>该换的信号是「读慢」，不是「磁盘不够」。</strong> 磁盘不够就用冷层（省 58% 的行存储）—— <strong>它默认就是开的</strong>，所以那已经是你的现状；设 <code>SUMIMI_COLD_INTERVAL_SECS=0</code> 才关掉它；那通常就够了；换 ClickHouse 是等查询真的开始被感觉到的时候。</li>
+<li><strong>该换的信号是「读慢」，不是「磁盘不够」。</strong> 磁盘不够就用冷层（省 58% 的行存储）—— <strong>它默认就是开的 —— <code>SUMIMI_COLD_INTERVAL_SECS=3600</code></strong>，所以那已经是你的现状；设 <code>SUMIMI_COLD_INTERVAL_SECS=0</code> 才关掉它；那通常就够了；换 ClickHouse 是等查询真的开始被感觉到的时候。</li>
 <li><strong>PostgreSQL 的 21.9 倍是这笔交易的全貌</strong>，不是它的缺陷 —— 它换来的是「你不用再装一个数据库」。你的盘紧不紧，决定了这笔交易对你值不值。</li>
 <li><strong>SQLite 的代价是读，不是写。</strong> 它是最快的写者、最省内存的那个，但报表读慢 15 倍，而那修不了。</li>
 </ol>

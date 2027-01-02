@@ -150,7 +150,7 @@ DuckDB 2.0 加了逐列的压法子句。语法很诱人：
 <strong>「我的 <code>session_id</code> 是 VARCHAR 不是 BLOB，结论还成立吗？」</strong>成立，而且理由比表里那个还好一点。<code>VARCHAR</code> 与 <code>BLOB</code> 拿到的是<strong>同样两种可写的压法</strong> —— <code>uncompressed</code> 与 <code>zstd</code> —— 也就是说它们在同一张菜单上，同一个比较也适用：引擎的自动选择赢过你能手写的那一种。不一样的只是大小：这里量到的 <code>session_id</code> 是 BLOB，4.93 B/行、差 1.8 倍，因为 16 字节的标识符比短字符串更难压。同样的值做成 VARCHAR 列，会更靠近 <code>browser</code> 与 <code>country</code> 那两行 —— 差距更大，不是结论不同。<strong>这个结论讲的是那个旋钮，不是列的类型：你点不出一个能赢过引擎的压法。</strong>
 </p>
 <p>
-<strong>结论与前面一样：没有一个压缩设置值得你去调，也没有差距可追。</strong>
+<strong>结论与前面一样：没有一个压缩设置值得你去调，也没有差距可追。</strong>字符串上给你的是两个方法的菜单，而引擎真正用的那个不在菜单上<strong> —— 这就是点名一个方法从来赢不了的原因。</strong>
 </p>
 <h2 id="你能真正写下的方法比语法看上去少得多-这就是那个旋钮从来不可能管用的原因">你能真正写下的方法比语法看上去少得多 —— 这就是那个旋钮从来不可能管用的原因</h2>
 <p>
