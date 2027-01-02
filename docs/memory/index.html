@@ -336,7 +336,7 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
           <tr><td><strong>10 000</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>the minimum tier, with 141 MB to spare</td></tr>
           <tr><td><strong>20 000</strong></td><td><strong>182 MB</strong></td><td>3 MB</td><td>the minimum tier, with <strong>74 MB to spare</strong></td></tr>
           <tr><td>40 000</td><td>182 MB</td><td>3 MB</td><td>the minimum tier — and the box is at its ceiling</td></tr>
-          <tr><td>100 000</td><td>about 850 MB</td><td>—</td><td>neither — it needs a bigger box</td></tr>
+          <tr><td>100 000</td><td>about 600 MB</td><td>—</td><td>neither — it needs a bigger box</td></tr>
           <tr><td>200 000</td><td>about 600 MB, and it stops growing</td><td>—</td><td>the traffic is refused, not stored</td></tr>
         </tbody>
       </table>
@@ -406,7 +406,9 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
     <p>
       The same sweep, the same release, the same tool, back to back — on a 2 vCPU
       AMD EPYC box, on a 10-core Apple M5, and on that same M5 with the server in
-      a Linux container (which is how most deployments run).
+      a Linux container (which is how most deployments run). **The EPYC column is the
+      round of 2026-11-08; the other two are the round of 2026-11-09** — the same
+      method, a day apart.
     </p>
     <div class="table-wrap">
       <table>

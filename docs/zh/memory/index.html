@@ -308,7 +308,7 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
           <tr><td><strong>10 000</strong></td><td><strong>115 MB</strong></td><td>2 MB</td><td>最低档，还余 141 MB</td></tr>
           <tr><td><strong>20 000</strong></td><td><strong>182 MB</strong></td><td>3 MB</td><td>最低档，还余 <strong>74 MB</strong></td></tr>
           <tr><td>40 000</td><td>182 MB</td><td>3 MB</td><td>最低档 —— 而机器已经到了顶</td></tr>
-          <tr><td>100 000</td><td>约 850 MB</td><td>—</td><td>两样都不行 —— 得换更大的机器</td></tr>
+          <tr><td>100 000</td><td>约 600 MB</td><td>—</td><td>两样都不行 —— 得换更大的机器</td></tr>
           <tr><td>200 000</td><td>约 600 MB，而且不再涨</td><td>—</td><td>流量被拒绝，不是被存下</td></tr>
         </tbody>
       </table>
@@ -373,6 +373,8 @@ MALLOC_MMAP_THRESHOLD_=65536</code></pre>
       同一轮扫测、同一个版本、同一个工具，一轮接一轮地跑 ——
       在 2 vCPU 的 AMD EPYC 上，在 10 核的 Apple M5 上，
       还有在同一台 M5 上把服务器放进 Linux 容器里（大多数部署就是这么跑的）。
+      **EPYC 那一列是 2026-11-08 那一轮，另外两列是 2026-11-09 那一轮** ——
+      同样的量法，隔一天。
     </p>
     <div class="table-wrap">
       <table>
