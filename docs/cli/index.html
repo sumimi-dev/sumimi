@@ -144,12 +144,13 @@
       </table>
     </div>
     <p>
-      Five subcommands are local-only, because they touch the database file itself rather
+      Six subcommands are local-only, because they touch the database file itself rather
       than the data in it: <code>seed</code> (writes demo traffic), <code>prune</code>
       (enforces the retention window), <code>erase</code> (deletes a website),
-      <code>compact</code> (copies the files and swaps them in) and
+      <code>compact</code> (copies the files and swaps them in),
       <code>migrate</code> (reads another system's database and writes the rows into this
-      instance's cold tier).
+      instance's cold tier) and <code>import</code> (installs a corpus into this instance's
+      cold tier).
     </p>
     <pre class="shell"><code><span class="cmt"># read a database file</span>
 sumimi summary --db /var/lib/sumimi/sumimi.duckdb 3f2a...
