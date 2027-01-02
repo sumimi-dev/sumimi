@@ -88,11 +88,11 @@ best value in that column.** This round, one machine:
 |  | on the disk | per page view | bulk write | 100 small batches | summary | top pages |
 | --- | --- | --- | --- | --- | --- | --- |
 | **our DuckDB + Parquet cold tier** | **50.8 MB** | **21 B** | 35.1 s | 88.1 s | 114 ms | 25 ms |
-| our ClickHouse | 65.7 MB | 27 B | 43.1 s | 1,025.2 s | **20 ms** | 19 ms |
-| our DuckDB (hot tier only) | 121.4 MB | 50 B | **20.6 s** | 98.2 s | 87 ms | **10 ms** |
+| our ClickHouse | 65.7 MB | 27 B | 43.1 s | 1,025.2 s | 20 ms | 19 ms |
+| our DuckDB (hot tier only) | 121.4 MB | 50 B | 20.6 s | 98.2 s | 87 ms | **10 ms** |
 | plausible CE (ClickHouse) | 92.3 MB | 38 B | 26.6 s | 889.5 s | **17 ms** | 17 ms |
 | **our SQLite** | 1,072.0 MB | 439 B | **4.9 s** | **23.7 s** | 1,714 ms | 470 ms |
-| **our PostgreSQL** | **1,110.6 MB** | **455 B** | 11.0 s | 58.3 s | 1,860 ms | 295 ms |
+| our PostgreSQL | 1,110.6 MB | 455 B | 11.0 s | 58.3 s | 1,860 ms | 295 ms |
 | umami v3 (PostgreSQL) | 3,406.0 MB | 1,396 B | 87.1 s | 112.2 s | 996 ms | 1,995 ms |
 
 Read two columns of that table first: **"per page view" is what the disk
