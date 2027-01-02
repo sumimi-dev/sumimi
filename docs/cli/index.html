@@ -306,7 +306,7 @@ sumimi export --db ./sumimi/data.duckdb 3f2a... summary --format json > traffic.
     <div class="callout warn">
       <p class="callout-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-        Event properties are yours
+        Custom event properties
       </p>
       <p>
         Custom event properties are free-form data that you supplied when tracking. The CLI
@@ -663,9 +663,9 @@ sumimi mcp --db ./sumimi/data.duckdb
 <span class="cmt"># register it with a client</span>
 claude mcp add sumimi -- sumimi mcp --url http://127.0.0.1:3000 --token '...'</code></pre>
     <p>
-      There are <strong>no write tools</strong>: nothing creates a website, changes a
-      setting, prunes data or erases anything. The server can look, count and record —
-      and nothing else. Every number it returns comes from the same reports the
+      There are <strong>no tools that change anything</strong>: nothing creates a
+      website, changes a setting, prunes data or erases anything. The server can look,
+      count and record a page view or a custom event — and nothing else. Every number it returns comes from the same reports the
       dashboard runs, so the agent and the owner cannot see different numbers.
     </p>
 

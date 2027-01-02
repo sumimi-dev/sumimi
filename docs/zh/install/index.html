@@ -131,16 +131,16 @@
       不是宿主机那个 —— 所以限定在 512&nbsp;MB 的容器就按 512&nbsp;MB 来算自己的用量。
       仪表盘前端由容器自己提供（<code>SUMIMI_APP_URL=/app</code>），所以整套东西一个
       外发请求都不需要。内存分配器也调好了（<code>MALLOC_MMAP_THRESHOLD_=65536</code>），
-      这一项值<strong>峰值的 12% 到 21%</strong> —— 比这份文件里任何别的设置都值钱。
+      这一项值<strong>峰值的 12% 到 21%</strong> —— 下面那一项写的是峰值移动的符号。
     </p>
     <div class="callout tip">
       <p class="callout-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-        镜像还没发布
+        拉取被拒，或者镜像比你想要的版本旧 —— 自己构建
       </p>
       <p>
         发布它的工作流在仓库里（<code>.github/workflows/publish-container.yml</code>），
-        每个发行 tag 都会跑一遍。第一个 tag 走完之前，你先自己构建 —— 第一次要花点
+        每个发行 tag 都会跑一遍。拉取被拒、或者镜像比你想要的版本旧的时候，你自己构建 —— 第一次要花点
         时间，因为 DuckDB 是从源码编的：
       </p>
       <pre class="shell"><code>docker build -t sumimi:local .

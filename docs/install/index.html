@@ -134,12 +134,13 @@
       (<code>SUMIMI_APP_URL=/app</code>), so the whole thing works with no outbound request
       at all. And the allocator is already set
       (<code>MALLOC_MMAP_THRESHOLD_=65536</code>), which is worth
-      <strong>12% to 21% of the peak</strong>.
+      <strong>12% to 21% of the peak</strong> — the same setting, listed below with the sign
+      the peak moves by.
     </p>
     <div class="callout tip">
       <p class="callout-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-        If the pull is refused — the package is not public — build it yourself
+        If the pull is refused, or the image is older than the release you want — build it yourself
       </p>
       <p>
         The workflow that publishes the image is in the repository

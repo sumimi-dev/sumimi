@@ -295,7 +295,7 @@ sumimi export --db ./sumimi/data.duckdb 3f2a... summary --format json > traffic.
     <div class="callout warn">
       <p class="callout-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v5"/><path d="M12 17.5v.01"/><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-        事件属性是你的事
+        自定义事件属性
       </p>
       <p>
         自定义事件的属性是自由格式的数据，是你埋点的时候给的。CLI 会原样打印它们，导出也会把它们
@@ -591,7 +591,7 @@ sumimi mcp --db ./sumimi/data.duckdb
 <span class="cmt"># 在客户端里注册它</span>
 claude mcp add sumimi -- sumimi mcp --url http://127.0.0.1:3000 --token '...'</code></pre>
     <p>
-      <strong>没有写入类的工具</strong>：它不会建站点、不会改设置、不会裁数据、不会删任何东西。
+      <strong>没有会改东西的工具</strong>：它不会建站点、不会改设置、不会裁数据、不会删任何东西。
       这个服务器能看、能数、能记 —— 别的都不会。它返回的每个数字都来自面板跑的那些同一批报表，
       所以 agent 和站主不可能看到不一样的数字。
     </p>
